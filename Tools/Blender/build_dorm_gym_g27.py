@@ -7,6 +7,9 @@ Without names every asset is built. Names may leave out "SM_Dorm_" (Gym_Bench, Y
 Built on dorm_detail_kit.py; this file adds the shapes the kit does not have (cast plates, chain links, straps, chipped
 concrete, twisted rope, patches that follow a surface) and shader extras: worn / stained zones, knurling, printed paper,
 cracks in leather, pits in concrete and the weave of sackcloth.
+
+Since G-124 the bag, the dumbbells and the plates are meshes of their own that can move. Their shapes are still made here (moving()
+says which parts come loose); build_dorm_gym_g124.py bakes and cuts Gym_Sandbag, Gym_Dumbbells and Gym_PlateStack.
 """
 import math
 import os
@@ -271,6 +274,14 @@ def exact(a):
         yield
     finally:
         a.rng = r
+
+
+@contextmanager
+def moving(a, name, M):
+    """What is added inside comes loose from the asset (G-124); M: the frame of that part, its origin and axes, in the asset."""
+    n0 = len(a.bm.faces)
+    yield
+    a.__dict__.setdefault("moving", []).append((name, M, n0, len(a.bm.faces)))
 
 
 @contextmanager
@@ -971,7 +982,12 @@ def dumbbells():
         a.box((0.27, 0.026, 0.005), (0, y, 0.125), "steel_rusty", bevel=0.001)
     beam(a, (0, -0.49, 0.137), (0, 0.49, 0.137), 0.030, 0.020, "steel_rusty", bevel=0.002)
     e0 = xr + 0.011  # inner side of the heads
-    lie = lambda y, spin=0.0: move(0, y, zr + r) @ frame(X) @ rotm("Z", spin)
+
+    @contextmanager
+    def weight(i, y, spin=0.0):
+        M = move(0, y, zr + r)
+        with moving(a, "Dumbbell_%02d" % i, M), at(a, M @ frame(X) @ rotm("Z", spin)):
+            yield
 
     def grip(mat, rad=r):
         with exact(a):
@@ -982,7 +998,7 @@ def dumbbells():
             with at(a, move(0, 0, s * e0) @ (ID if s > 0 else rotm("X", 180))):
                 yield s
     # 1: cast hexagon
-    with at(a, lie(-0.42, 10)):
+    with weight(1, -0.42, 10):
         grip("knurl")
         for s in ends():
             d = 0.062
@@ -990,7 +1006,7 @@ def dumbbells():
             a.cyl(0.024, 0.006, (0, 0, -0.002), "iron_plate", segs=14, bevel=0.002)
             relief(a, "10", 0.05, 0.0035, "iron_relief", move(0, 0, d) @ rotm("Z", 80 * s))
     # 2: short bar with loose plates and a nut
-    with at(a, lie(-0.205, 25)):
+    with weight(2, -0.205, 25):
         grip("knurl")
         for s in ends():
             z = 0.0
@@ -1001,7 +1017,7 @@ def dumbbells():
             a.cyl(0.022, 0.014, (0, 0, z + 0.007), "steel", segs=6, bevel=0.002)
             a.cyl(r, 0.024, (0, 0, z + 0.012), "steel_rusty", segs=12)
     # 3: home-made, two food tins full of concrete
-    with at(a, lie(0.005, -15)):
+    with weight(3, 0.005, -15):
         grip("steel_rusty")
         for s in ends():
             R, d = 0.052, 0.105
@@ -1017,7 +1033,7 @@ def dumbbells():
                     a.sphere(0.006, (0.034 * math.cos(g), 0.034 * math.sin(g), d - 0.006), "concrete", scale=(1.2, 1, 0.5), u=8, v=5)
         wrap(a, (0, 0, -0.06), (0, 0, 0.06), r, "cloth_tape", width=0.022)
     # 4: home-made big: paint tins on a pipe, the handle wrapped in duct tape
-    with at(a, lie(0.22, 30)):
+    with weight(4, 0.22, 30):
         grip("steel_rusty")
         for s in ends():
             R, d = 0.076, 0.115
@@ -1029,7 +1045,7 @@ def dumbbells():
                 a.tube([(0.0, -0.030, d - 0.012), (0.0, -0.030, d + 0.010), (0.008, -0.030, d + 0.016)], 0.005, "steel_rusty", segs=7)
         wrap(a, (0, 0, -0.065), (0, 0, 0.065), r, "duct_tape", width=0.026)
     # 5: old globe dumbbell
-    with at(a, lie(0.42)):
+    with weight(5, 0.42):
         turn(a, [(r * 1.15, -e0), (r, -0.05), (r * 1.2, 0), (r, 0.05), (r * 1.15, e0)], (0, 0, 0), "shaft", segs=14)
         for s in ends():
             a.sphere(0.052, (0, 0, 0.046), "iron_plate", u=22, v=14)
@@ -1056,28 +1072,28 @@ def plate_stack():
     weld_ring(a, (0, -rp - 0.001, 0.54), Y, 0.008, 0.0035, 9)
     wrap(a, (0, 0, 0.43), (0, 0, 0.50), rp, "cloth_tape", width=0.022, n=18)
 
-    def lean(make, R, t, label, tilt, yaw, spin, z0=0.0):
+    def disc(i, make, M, R, t, label, **kw):
+        with moving(a, "Plate_%02d" % i, M), at(a, M):
+            make(a, R, t, label, **kw)
+
+    def lean(i, make, R, t, label, tilt, yaw, spin, z0=0.0):
         """A disc leaning back against the post: its upper back edge touches the pipe, its lower edge stands at z0."""
         n, u = Vector((0, -math.cos(tilt), math.sin(tilt))), Vector((0, math.sin(tilt), math.cos(tilt)))
         c = Vector((0, -rp - 0.001, 0)) - u * R + n * t / 2
         c.z = R * math.cos(tilt) + t / 2 * math.sin(tilt) + z0
-        with at(a, rotm("Z", yaw) @ frame(n, Z, c) @ rotm("Z", spin)):
-            make(a, R, t, label)
+        disc(i, make, rotm("Z", yaw) @ frame(n, Z, c) @ rotm("Z", spin), R, t, label)
         return c, n, u
     # front: the 20 on the post, the 10 on the 20
-    c, n, u = lean(iron_plate, 0.205, 0.046, "20", math.radians(20), 0, 12)
+    c, n, u = lean(1, iron_plate, 0.205, 0.046, "20", math.radians(20), 0, 12)
     R2, t2 = 0.150, 0.034
     c2 = c + n * (0.046 / 2 + t2 / 2 + 0.0005) + X * 0.055
     c2 += u * ((R2 * u.z + t2 / 2 * n.z - c2.z) / u.z)
-    with at(a, frame(n, Z, c2) @ rotm("Z", -28)):
-        iron_plate(a, R2, t2, "10", ribs=2)
-    lean(tin_disc, 0.200, 0.062, "20", math.radians(24), 172, -10)
-    lean(iron_plate, 0.115, 0.026, "5", math.radians(12), 90, 30, z0=0.058)
+    disc(2, iron_plate, frame(n, Z, c2) @ rotm("Z", -28), R2, t2, "10", ribs=2)
+    lean(3, tin_disc, 0.200, 0.062, "20", math.radians(24), 172, -10)
+    lean(4, iron_plate, 0.115, 0.026, "5", math.radians(12), 90, 30, z0=0.058)
     # flat on the ground with a little one on it
-    with at(a, move(-0.42, -0.10, 0.0215) @ rotm("Z", 35)):
-        iron_plate(a, 0.180, 0.043, "15")
-    with at(a, move(-0.405, -0.085, 0.043 + 0.0092) @ rotm("Z", -60)):
-        iron_plate(a, 0.080, 0.018, "", ribs=0, segs=26)
+    disc(5, iron_plate, move(-0.42, -0.10, 0.0215) @ rotm("Z", 35), 0.180, 0.043, "15")
+    disc(6, iron_plate, move(-0.405, -0.085, 0.043 + 0.0092) @ rotm("Z", -60), 0.080, 0.018, "", ribs=0, segs=26)
     return a, 1024, dict(cam=(0.35, -1.35, 0.75)), [("back", (-0.05, 0.05, 0.22), 0.42, (-0.6, 1.1, 0.6)), ("side", (0.0, 0.0, 0.22), 0.42, (1.2, -0.3, 0.4))]
 
 
@@ -1113,6 +1129,7 @@ def sandbag():
     style("bag", like="canvas_bag", zones=[zone((0, -0.16, 1.32), (0.15, 0.09, 0.20), HAND_GRIME, k=0.55), zone((0, 0, 0.74), (0.5, 0.5, 0.07), dict(col="#6E5F45", rough=0.95, metal=0.0, k=0.6))])
     z0, z1, R, N = 0.72, 1.80, 0.180, 28
     off = Vector((4, 9, 2))
+    hang = move(0, 0, 2.27)  # the last link in the hook
 
     def rad(g, z):
         u = (z - z0) / (z1 - z0)
@@ -1131,45 +1148,46 @@ def sandbag():
     P = lambda g, z, d=0.0: Vector((math.cos(g) * (rad(g, z) + d), math.sin(g) * (rad(g, z) + d), z))
     zs = [z0, z0 + 0.012, z0 + 0.03, z0 + 0.054] + [z0 + 0.054 + (z1 - z0 - 0.09) * i / 24 for i in range(1, 25)] + [z1 - 0.018, z1]
     rings = [[P(2 * PI * k / N, z) for k in range(N)] for z in zs]
-    loft(a, [[Vector((v.x * 0.5, v.y * 0.5, z0 - 0.010)) for v in rings[0]]] + rings + [[Vector((v.x * 0.5, v.y * 0.5, z1 - 0.012)) for v in rings[-1]]], "bag")
-    # seams: one down the side, hems at top and bottom
-    g0 = -PI / 2 + 0.75
-    a.tube([P(g0, z, 0.0008) for z in zs[2:-1]], 0.0045, "bag", segs=6)
-    for z in (z0 + 0.065, z1 - 0.075):
-        a.tube([P(2 * PI * k / N, z, 0.0005) for k in range(N)], 0.0035, "bag", segs=5, closed=True)
+    with moving(a, "Bag", hang):
+        loft(a, [[Vector((v.x * 0.5, v.y * 0.5, z0 - 0.010)) for v in rings[0]]] + rings + [[Vector((v.x * 0.5, v.y * 0.5, z1 - 0.012)) for v in rings[-1]]], "bag")
+        # seams: one down the side, hems at top and bottom
+        g0 = -PI / 2 + 0.75
+        a.tube([P(g0, z, 0.0008) for z in zs[2:-1]], 0.0045, "bag", segs=6)
+        for z in (z0 + 0.065, z1 - 0.075):
+            a.tube([P(2 * PI * k / N, z, 0.0005) for k in range(N)], 0.0035, "bag", segs=5, closed=True)
 
-    def stitch(p, q, w=0.0028):
-        beam(a, p, q, w, w * 0.8, "thread", up=Vector((p.x, p.y, 0)).normalized(), bevel=0)
-    for k in range(48):
-        z = z0 + 0.06 + k * 0.0208
-        stitch(P(g0 - 0.055, z, 0.0012), P(g0 + 0.055, z + 0.006, 0.0012))
-    for z in (z0 + 0.080, z1 - 0.060):
-        for k in range(44):
-            g = 2 * PI * k / 44
-            stitch(P(g, z, 0.001), P(g + 0.075, z, 0.001), 0.0022)
-    # tape: two wound bands, a cross where the canvas burst, a sewn patch
-    for zb, turns in ((z0 + 0.30 * (z1 - z0), 2), (z0 + 0.62 * (z1 - z0), 3)):
-        for k in range(turns):
-            z, tilt = zb + (k - turns / 2 + 0.5) * 0.036, a.rng.uniform(-0.012, 0.012)
-            loft(a, [[P(2 * PI * j / N, z + dz + tilt * math.sin(2 * PI * j / N), d + 0.0009 * k) for j in range(N)]
-                     for dz, d in ((-0.0255, -0.001), (-0.025, 0.0022), (0.0, 0.0026), (0.025, 0.0022), (0.0255, -0.001))], "duct_tape", cap=False)
+        def stitch(p, q, w=0.0028):
+            beam(a, p, q, w, w * 0.8, "thread", up=Vector((p.x, p.y, 0)).normalized(), bevel=0)
+        for k in range(48):
+            z = z0 + 0.06 + k * 0.0208
+            stitch(P(g0 - 0.055, z, 0.0012), P(g0 + 0.055, z + 0.006, 0.0012))
+        for z in (z0 + 0.080, z1 - 0.060):
+            for k in range(44):
+                g = 2 * PI * k / 44
+                stitch(P(g, z, 0.001), P(g + 0.075, z, 0.001), 0.0022)
+        # tape: two wound bands, a cross where the canvas burst, a sewn patch
+        for zb, turns in ((z0 + 0.30 * (z1 - z0), 2), (z0 + 0.62 * (z1 - z0), 3)):
+            for k in range(turns):
+                z, tilt = zb + (k - turns / 2 + 0.5) * 0.036, a.rng.uniform(-0.012, 0.012)
+                loft(a, [[P(2 * PI * j / N, z + dz + tilt * math.sin(2 * PI * j / N), d + 0.0009 * k) for j in range(N)]
+                         for dz, d in ((-0.0255, -0.001), (-0.025, 0.0022), (0.0, 0.0026), (0.025, 0.0022), (0.0255, -0.001))], "duct_tape", cap=False)
 
-    def patch(gc, zc, w, h, rot, mat, d, nu=6, nv=6, wob=0.0):
-        def place(u, v):
-            s, t = (u - 0.5) * w, (v - 0.5) * h
-            if wob and (u in (0, 1) or v in (0, 1)):
-                s += wob * noise.noise(Vector((u * 9, v * 9, gc)))
-                t += wob * noise.noise(Vector((v * 9, u * 9, zc)))
-            return gc + (s * math.cos(rot) - t * math.sin(rot)) / R, zc + s * math.sin(rot) + t * math.cos(rot)
-        shell(a, lambda u, v, k: P(*place(u, v), d if k else -0.002), nu, nv, mat)
-        return place
-    for rot in (0.75, -0.6):
-        patch(-PI / 2 - 0.35, 1.19, 0.17, 0.045, rot, "duct_tape", 0.0026 if rot > 0 else 0.0036, 6, 2)
-    m = patch(-PI / 2 + 0.05, 1.63, 0.15, 0.13, 0.10, "canvas_patch", 0.003, wob=0.012)
-    for k in range(8):
-        e = 0.06 + k * 0.115
-        for u0, v0, du, dv in ((e, 0.05, 0.07, 0), (e, 0.95, 0.07, 0), (0.05, e, 0, 0.07), (0.95, e, 0, 0.07)):
-            stitch(P(*m(u0, v0), 0.0038), P(*m(u0 + du, v0 + dv), 0.0038))
+        def patch(gc, zc, w, h, rot, mat, d, nu=6, nv=6, wob=0.0):
+            def place(u, v):
+                s, t = (u - 0.5) * w, (v - 0.5) * h
+                if wob and (u in (0, 1) or v in (0, 1)):
+                    s += wob * noise.noise(Vector((u * 9, v * 9, gc)))
+                    t += wob * noise.noise(Vector((v * 9, u * 9, zc)))
+                return gc + (s * math.cos(rot) - t * math.sin(rot)) / R, zc + s * math.sin(rot) + t * math.cos(rot)
+            shell(a, lambda u, v, k: P(*place(u, v), d if k else -0.002), nu, nv, mat)
+            return place
+        for rot in (0.75, -0.6):
+            patch(-PI / 2 - 0.35, 1.19, 0.17, 0.045, rot, "duct_tape", 0.0026 if rot > 0 else 0.0036, 6, 2)
+        m = patch(-PI / 2 + 0.05, 1.63, 0.15, 0.13, 0.10, "canvas_patch", 0.003, wob=0.012)
+        for k in range(8):
+            e = 0.06 + k * 0.115
+            for u0, v0, du, dv in ((e, 0.05, 0.07, 0), (e, 0.95, 0.07, 0), (0.05, e, 0, 0.07), (0.95, e, 0, 0.07)):
+                stitch(P(*m(u0, v0), 0.0038), P(*m(u0 + du, v0 + dv), 0.0038))
     # sand trickled out of the bottom seam: a small heap below
     heap = bmesh.new()
     bmesh.ops.create_cone(heap, cap_ends=True, segments=18, radius1=0.15, radius2=0.02, depth=0.030)
@@ -1179,18 +1197,19 @@ def sandbag():
     a.add(heap, "sand", (0.06, -0.05, 0.015), smooth=True)
     # hanger: four straps, four short chains, two rings, the long chain
     zr, ztop = 2.06, 2.36
-    for k in range(4):
-        g = PI / 4 + k * PI / 2
-        c, s = Vector((math.cos(g), math.sin(g), 0)), Vector((-math.sin(g), math.cos(g), 0))
-        q = [P(g, z1 - 0.12, 0.003), P(g, z1 - 0.06, 0.004), P(g, z1 - 0.004, 0.006), Z * (z1 + 0.030) + c * (R - 0.012), Z * (z1 + 0.024) + c * (R - 0.026), P(g, z1 - 0.004, -0.016) + Z * 0.006]
-        strap(a, smooth_pts(q, 3), s, 0.034, 0.004, "leather_old")
-        for z in (z1 - 0.105, z1 - 0.045):
-            for d in (-1, 1):
-                a.sphere(0.0055, P(g, z, 0.0055) + s * 0.009 * d, "steel", scale=(1, 1, 0.8), u=8, v=5)
-        chain(a, [Z * (z1 + 0.020) + c * (R - 0.018), Z * (zr - 0.018) + c * 0.022], "chain", ln=0.038, w=0.025, r=0.0036, segs=5)
-    a.tube([p + Z * (zr - 0.012) for p in circle(0.027, 16)], 0.005, "chain", segs=7, closed=True)
-    a.tube([(p.x, 0, zr + p.y) for p in circle(0.026, 16)], 0.005, "chain", segs=7, closed=True)
-    chain(a, [(0, 0, zr + 0.020), (0, 0, ztop - 0.092)], "chain", ln=0.050, w=0.032, r=0.0046, segs=6)
+    with moving(a, "Bag", hang):
+        for k in range(4):
+            g = PI / 4 + k * PI / 2
+            c, s = Vector((math.cos(g), math.sin(g), 0)), Vector((-math.sin(g), math.cos(g), 0))
+            q = [P(g, z1 - 0.12, 0.003), P(g, z1 - 0.06, 0.004), P(g, z1 - 0.004, 0.006), Z * (z1 + 0.030) + c * (R - 0.012), Z * (z1 + 0.024) + c * (R - 0.026), P(g, z1 - 0.004, -0.016) + Z * 0.006]
+            strap(a, smooth_pts(q, 3), s, 0.034, 0.004, "leather_old")
+            for z in (z1 - 0.105, z1 - 0.045):
+                for d in (-1, 1):
+                    a.sphere(0.0055, P(g, z, 0.0055) + s * 0.009 * d, "steel", scale=(1, 1, 0.8), u=8, v=5)
+            chain(a, [Z * (z1 + 0.020) + c * (R - 0.018), Z * (zr - 0.018) + c * 0.022], "chain", ln=0.038, w=0.025, r=0.0036, segs=5)
+        a.tube([p + Z * (zr - 0.012) for p in circle(0.027, 16)], 0.005, "chain", segs=7, closed=True)
+        a.tube([(p.x, 0, zr + p.y) for p in circle(0.026, 16)], 0.005, "chain", segs=7, closed=True)
+        chain(a, [(0, 0, zr + 0.020), (0, 0, ztop - 0.092)], "chain", ln=0.050, w=0.032, r=0.0046, segs=6)
     # gallows
     py, T = 0.78, 0.065
     beam(a, (0, py, 0.05), (0, py, 2.40), T, T, "gallow", up=Y, bevel=0.006)
@@ -1550,13 +1569,17 @@ def water_tap():
 BUILD = dict(Gym_PullUpBars=pull_up_bars, Gym_ParallelBars=parallel_bars, Gym_Bench=bench, Gym_Barbell=barbell, Gym_Dumbbells=dumbbells, Gym_PlateStack=plate_stack,
              Gym_Sandbag=sandbag, Yard_LampPost=lamp_post, Yard_Loudspeaker=loudspeaker, Yard_WaterTap=water_tap)
 
+LOOSE = ("Gym_Dumbbells", "Gym_PlateStack", "Gym_Sandbag")  # with parts that move
+
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     tex = next((int(x[6:]) for x in argv if x.startswith("--tex=")), None)
     names = [x.replace("SM_", "").replace("Dorm_", "") for x in argv if not x.startswith("--")] or list(BUILD)
     base = {k: dict(v) for k, v in STYLES.items()}
-    for nm in names:
+    for nm in [n for n in names if n in LOOSE]:
+        print("[GYM] %s: build_dorm_gym_g124.py makes this one" % nm)
+    for nm in [n for n in names if n not in LOOSE]:
         STYLES.clear()
         STYLES.update({k: dict(v) for k, v in base.items()})
         a, full, view, close = BUILD[nm]()

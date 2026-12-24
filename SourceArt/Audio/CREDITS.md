@@ -87,3 +87,4 @@ AMB_Volcano_MineEcho, radyo sesleri) G-07'de değiştirilmedi.
 | `Dorm/SFX_Dorm_*.wav` | G-47: depodaki kilit, kapi, adim ve su kayitlarindan kesildi ya da sentezlendi — `Tools/Audio/make_dorm_sounds_g47.py` |
 | `Casino/*.wav` | G-09: hepsi kodla sentezlendi, kayit yok — `Tools/Audio/make_casino_sounds_g09.py` |
 | `Club/*.wav` | G-100: hepsi kodla sentezlendi, kendi ezgilerimiz, kayit yok — `Tools/Blender/generate_club_sounds_g100.py` |
+| `Gym/*.wav` | G-124: depodaki yumruk, tas, kilit, kapi ve adim kayitlarindan kesildi, metal cinlamalari sentezlendi — `Tools/Audio/make_gym_sounds_g124.py` |

@@ -9,6 +9,7 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymStation.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
@@ -119,6 +120,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(FromSeat);
 					bShowPrompt = !RawPrompt.IsEmpty();
 				}
+			}
+
+			// G-124: on the bars or the bench of the dorm yard
+			if (!bShowPrompt)
+			{
+				RawPrompt = AGymStation::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
 			// G-18: while a station is worked by hand its mini-game panel says it all: no interact card over it
@@ -237,8 +245,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					bForceBarOnly = MatProgress > 0.f;
 				}
 			}
+			// G-124: a weight in the hands, or the punch bag before him
+			if (Hands && !bIsInventoryOpen && !bWorkingStation && (!bShowPrompt || Hands->GetGymCharge() > 0.f))
+			{
+				const FText GymPrompt = Hands->GetGymPrompt();
+				if (!GymPrompt.IsEmpty())
+				{
+					RawPrompt = GymPrompt;
+					bShowPrompt = true;
+					bShowMatRow = false;
+					MatProgress = Hands->GetGymCharge();
+					bForceBarOnly = MatProgress > 0.f;
+				}
+			}
 			// G-103: the drop key, behind what the other keys do; not while a throw is being charged
-			if (Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
+			if (Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetGymCharge() <= 0.f && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
 			{
 				const FString Drop = TactilePrisoner->GetCarryComponent()->GetDropHint(!bShowPrompt);
 				if (!Drop.IsEmpty())

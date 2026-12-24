@@ -1,7 +1,7 @@
 """
 G-122: the dorm yard at the game's own night (IslandAtmosphereController's preset), without opening the game. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1] [noshadow=1,2,3] [hide=<part of a label>]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1] [noshadow=1,2,3] [hide=<part of a label>] [gym=1]"
 """
 import sys
 import time
@@ -24,6 +24,9 @@ VIEWS = {                                                    # eye, target, fov,
     "head": ((12350, -14250, 1150), (13230, -14340, 1390), 40, False),
     "over": ((14700, -12700, 1900), (11600, -15800, 600), 70, False),
     "lamp2": ((11300, -15000, 610), (11080, -16180, 1200), 60, False),
+    # G-124: the gym; gym=1 adds what the game itself puts there
+    "gym": ((12830, -16200, 620), (13180, -15900, 500), 90, True),
+    "gym2": ((13330, -15400, 640), (13040, -15800, 520), 90, True),
     # G-123: the horns on the front wall and the board before it
     "front": ((12050, -15350, 610), (12150, -16450, 640), 80, True),
     "horn": ((12560, -16130, 610), (12620, -16451, 690), 50, False),
@@ -45,6 +48,8 @@ for a in EAS.get_all_level_actors():
         a.set_is_temporarily_hidden_in_editor(True)
     elif "noshadow" in opt and isinstance(a, unreal.SpotLight) and a.get_actor_label()[:6] in ["G122_" + i for i in opt["noshadow"].split(",")]:
         a.light_component.set_cast_shadows(False)            # what the shadows cost
+if "gym" in opt:
+    unreal.GymStation.spawn_for_yard_picture(world)
 cap = EAS.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False

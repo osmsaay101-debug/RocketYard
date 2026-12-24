@@ -3445,10 +3445,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     5. Her tekrar ve yumruk enerji harcar. Can ya da hasar yok, ödül yok.
     6. Her şeye sunucu karar verir; sonradan giren de doğru hâli görür. Yeni ışık yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
-    - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
+    - [x] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı. (Işık 19. Gece avlusu, 7 bakışın ortalaması: önce 6,9 ms, sonra 6,3 ms; fark ölçüm oynaması kadar, yavaşlama yok.)
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: kod, model, hareket ve sesler hazır; oyunda host ve misafirle deneme kaldı, sesler de dinlenmedi (oyun denemesini kullanıcı yapıyor).
 - [ ] **G-125** Koğuş kantini baştan: ayrıntılı kulübe, sabah açıp akşam kapatan görevli — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormCanteen.*`, `Content/Art/DormIsland/Canteen`, yeni kantinci karakteri, `Content/Data/DT_Canteen`, yeni G-125 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuş kantini çok kötü olmuş oraya bir tane personel koy sabahları dursun kantinde akşamları kapatsın kantini daha detaylı güzel yap." Şimdiki kantin (G-115) içi boş, tek parça bir kulübe; kimse yok, gece simsiyah.

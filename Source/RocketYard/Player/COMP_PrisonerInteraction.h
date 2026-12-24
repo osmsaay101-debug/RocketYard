@@ -8,6 +8,10 @@
 class ACH_Prisoner;
 class UAnimSequence;
 
+/** G-124: what the others see of it */
+UENUM()
+enum class ERYGymMove : uint8 { PunchRight, PunchLeft, Curl, Throw };
+
 /** F3-08, G-94: the prisoner's two use keys (Core/RYUseKeys.h says what each is for), the balls and the shove. */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerInteraction : public UActorComponent
@@ -144,6 +148,27 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayBallAnim(bool bKick);
 
+	/** G-124, the left mouse button at the gym of the dorm yard: a repetition on the bars and the bench, a punch at the bag; with a
+	 *  dumbbell in the hand a short click is a curl, a held one a throw. True = the button is used up */
+	bool HandleGymPress();
+	void HandleGymRelease();
+	/** How far the throw of a weight is charged, 0..1 (owning client) */
+	float GetGymCharge() const;
+	/** For a weight in the hands or the bag before him, empty when there is neither */
+	FText GetGymPrompt() const;
+
+	UFUNCTION(Server, Reliable)
+	void Server_GymPunch(bool bLeft);
+	UFUNCTION(Server, Reliable)
+	void Server_GymRep();
+	UFUNCTION(Server, Reliable)
+	void Server_CurlWeight();
+	UFUNCTION(Server, Reliable)
+	void Server_ThrowWeight(float Charge);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayGymAnim(ERYGymMove Move);
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Interaction")
 	float InteractRange = 250.f;
@@ -171,6 +196,20 @@ protected:
 	TObjectPtr<UAnimSequence> PullAnim;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> GiveAnim;
+
+	/** G-124; a missing one is replaced by the shove or by nothing */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> PunchRightAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> PunchLeftAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> CurlAnim;
+
+	/** G-124: a dumbbell's button held shorter than this is a curl, longer a throw; and from there to full power (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Gym")
+	float WeightTapTime = 0.22f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Gym")
+	float WeightChargeTime = 0.9f;
 
 	/** G-55: lower than this above the feet he bends down for it (cm) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
@@ -216,4 +255,8 @@ private:
 	double BallChargeStart = -1.0;
 	/** G-52 owning client: when the use key went down with the bowling ball in the hands, below 0 = not charging */
 	double OddityChargeStart = -1.0;
+	/** G-124 owning client: when the button went down with a weight in the hands, below 0 = it is not down */
+	double GymPressTime = -1.0;
+	/** G-124 server: the next punch and the next throw */
+	double NextPunchTime = 0.0;
 };
