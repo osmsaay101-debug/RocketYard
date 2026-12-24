@@ -80,7 +80,7 @@ protected:
 	UFUNCTION() void OnRep_Kind();
 
 	/** cm from the rack; a bit more than the use key reaches (UCOMP_PrisonerInteraction::InteractRange) */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|ToolStand") float Reach = 320.f;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|ToolStand") float Reach = 345.f;
 	/** Seconds between two uses of one prisoner */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|ToolStand") float UseEvery = 0.5f;
 	/** See IsNearStandOf, cm */
