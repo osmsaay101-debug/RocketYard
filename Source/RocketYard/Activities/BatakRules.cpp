@@ -10,7 +10,7 @@ bool FRYBatakGame::Start(int32 InPlayers, int32 First, bool bInTeams, TFunctionR
 	Cards.Reserve(RYPisti::NumCards);
 	for (uint8 c = 0; c < RYPisti::NumCards; ++c)
 	{
-		if (InPlayers != 3 || c != RYPisti::Make(3, 1)) // 52 cards do not go into three hands: the two of clubs stays out
+		if (InPlayers != 3 || InOptions.bBury || c != RYPisti::Make(3, 1)) // 52 cards do not go into three hands: the two of clubs stays out
 		{
 			Cards.Add(c);
 		}
@@ -24,8 +24,8 @@ bool FRYBatakGame::Start(int32 InPlayers, int32 First, bool bInTeams, TFunctionR
 
 bool FRYBatakGame::StartWith(int32 InPlayers, int32 First, bool bInTeams, const TArray<uint8>& Cards, const FRYBatakOptions& InOptions)
 {
-	const int32 Each = InPlayers == 3 ? 17 : 13;
-	if (InPlayers < 2 || InPlayers > 4 || First < 0 || First >= InPlayers || (bInTeams && InPlayers != 4) || Cards.Num() < Each * InPlayers)
+	const int32 Each = InOptions.bBury ? (RYPisti::NumCards - NumBuried) / FMath::Max(1, InPlayers) : InPlayers == 3 ? 17 : 13;
+	if (InPlayers < (InOptions.bBury ? 3 : 2) || InPlayers > 4 || First < 0 || First >= InPlayers || (bInTeams && InPlayers != 4) || Cards.Num() < Each * InPlayers + (InOptions.bBury ? NumBuried : 0))
 	{
 		return false;
 	}
@@ -40,6 +40,10 @@ bool FRYBatakGame::StartWith(int32 InPlayers, int32 First, bool bInTeams, const 
 	{
 		Hands[p].Append(&Cards[p * Each], Each);
 		SortHand(Hands[p]);
+	}
+	if (Options.bBury)
+	{
+		Middle.Append(&Cards[Players * Each], NumBuried);
 	}
 	return true;
 }
@@ -85,6 +89,39 @@ bool FRYBatakGame::NameTrump(int32 Player, int32 Suit)
 	}
 	Trump = Suit;
 	Stage = ERYBatakStage::Cards;
+	if (Middle.Num() > 0)
+	{
+		Hands[Player].Append(Middle);
+		SortHand(Hands[Player]);
+		Middle.Reset();
+		NumOut = 0;
+		Stage = ERYBatakStage::Bury;
+	}
+	return true;
+}
+
+bool FRYBatakGame::Bury(int32 Player, uint8 Card)
+{
+	if (!IsRunning() || Stage != ERYBatakStage::Bury || Player != Turn || Hands[Player].RemoveSingle(Card) == 0)
+	{
+		return false;
+	}
+	Buried.Add(Card);
+	if (Buried.Num() == NumBuried)
+	{
+		Stage = ERYBatakStage::Cards; // Turn and Lead are his already
+	}
+	return true;
+}
+
+bool FRYBatakGame::TakeBack(int32 Player)
+{
+	if (!IsRunning() || Stage != ERYBatakStage::Bury || Player != Turn || Buried.Num() == 0)
+	{
+		return false;
+	}
+	Hands[Player].Add(Buried.Pop());
+	SortHand(Hands[Player]);
 	return true;
 }
 
@@ -223,6 +260,29 @@ uint8 FRYBatakGame::PickCard(int32 Player) const
 	return Best;
 }
 
+uint8 FRYBatakGame::PickBury(int32 Player) const
+{
+	// The lowest one that is no trump, from the shortest suit among equals: without a suit he can play trump on it
+	int32 Num[4] = { 0, 0, 0, 0 };
+	for (const uint8 Card : Hands[Player])
+	{
+		++Num[RYPisti::SuitOf(Card)];
+	}
+	uint8 Best = RYPisti::Closed;
+	int32 BestWorth = MAX_int32;
+	for (const uint8 Card : Hands[Player])
+	{
+		const int32 Suit = RYPisti::SuitOf(Card);
+		const int32 Worth = Strength(Card) * 20 + Num[Suit] + (Suit == Trump ? 1000 : 0);
+		if (Worth < BestWorth)
+		{
+			BestWorth = Worth;
+			Best = Card;
+		}
+	}
+	return Best;
+}
+
 int32 FRYBatakGame::GetPartyTricks(int32 Party) const
 {
 	return bTeams ? Tricks[Party] + Tricks[Party + 2] : Tricks[Party];
@@ -236,5 +296,5 @@ int32 FRYBatakGame::GetPoints(int32 Party) const
 	}
 	const int32 Mine = GetPartyTricks(Party);
 	const bool bBid = PartyOf(Bidder) == Party;
-	return bBid ? (Mine >= HighBid ? Mine : -HighBid) : Mine > 0 ? Mine : -HighBid;
+	return bBid ? (Mine >= HighBid ? Mine : -HighBid) : Mine >= Options.LeastTricks ? Mine : -HighBid;
 }

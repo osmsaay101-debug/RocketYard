@@ -12,6 +12,8 @@ enum class ERYBatakStage : uint8
 	Bid,
 	/** the highest bidder names the trump suit */
 	Trump,
+	/** G-141: he has taken up the four closed cards and puts four of his away */
+	Bury,
 	Cards
 };
 
@@ -21,12 +23,18 @@ struct FRYBatakOptions
 	int32 MinBid[3] = { 7, 7, 5 };
 	/** Everybody passed: the dealer has to take this many less than the lowest bid */
 	int32 ForcedLess = 1;
+	/** G-141, "gömmeli": four cards stay closed in the middle, for whoever wins the bidding (three players get 16 each, four 12) */
+	bool bBury = false;
+	/** Who did not bid and takes fewer tricks than this loses the bid as well */
+	int32 LeastTricks = 1;
 };
 
 /**
  * One hand from the deal to the last trick. The deck and its cards are the ones of RYPisti; the ace is the highest card.
  * Players sit in order 0..N-1 and play in that order. Four players get 13 cards each, three 17 (the two of clubs stays out),
  * two 13 (the other half of the deck stays closed).
+ * With burying nobody ever sees the four cards but the highest bidder: he names the trump before he takes them up, may put away any four
+ * of his cards, and plays the first one. What is buried counts for nobody.
  *
  * The first card of a trick: no trump before one was played on another suit, unless he has nothing else. The others follow suit, with a
  * higher card if they can and the trick is not trumped yet; without that suit they play trump, a higher one than lies there if they can.
@@ -42,12 +50,17 @@ public:
 	/** Tricks 0: he passes. False (and nothing changes): not his turn, not more than the highest bid so far, below the lowest one. */
 	bool Bid(int32 Player, int32 Tricks);
 	bool NameTrump(int32 Player, int32 Suit);
+	static constexpr int32 NumBuried = 4;
+	/** One card at a time; with the fourth one the cards begin. Until then he may take the last one back. */
+	bool Bury(int32 Player, uint8 Card);
+	bool TakeBack(int32 Player);
 	/** OutWinner: who takes the trick if this was its last card, otherwise -1 */
 	bool Play(int32 Player, uint8 Card, int32& OutWinner);
 
 	// What the server does for somebody who does not
 	int32 PickTrump(int32 Player) const;
 	uint8 PickCard(int32 Player) const;
+	uint8 PickBury(int32 Player) const;
 
 	bool IsRunning() const { return Players > 0 && !bOver; }
 	bool IsOver() const { return bOver; }
@@ -57,7 +70,9 @@ public:
 	bool IsInTeams() const { return bTeams; }
 	/** Sorted by suit, the high cards first */
 	const TArray<uint8>& GetHand(int32 Player) const { return Hands[Player]; }
-	/** The cards nobody has */
+	/** How many he has put away (their faces are nobody's business) */
+	int32 GetBuried() const { return Buried.Num(); }
+	/** The cards nobody has: the closed ones in the middle until they are taken up */
 	int32 GetOut() const { return NumOut; }
 	/** The cards of the trick on the table in the order they were played; GetLead played the first one */
 	const TArray<uint8>& GetTrick() const { return Trick; }
@@ -78,7 +93,7 @@ public:
 	int32 GetPartyTricks(int32 Party) const;
 	int32 NumParties() const { return bTeams ? 2 : Players; }
 	int32 PartyOf(int32 Player) const { return bTeams ? Player % 2 : Player; }
-	/** When it is over: the bidder's side its tricks, or minus the bid if they are fewer; the others their tricks, or minus the bid without any */
+	/** When it is over: the bidder's side its tricks, or minus the bid if they are fewer; the others their tricks, or minus the bid with too few */
 	int32 GetPoints(int32 Party) const;
 
 	/** 1..13, the ace is the highest */
@@ -93,6 +108,9 @@ private:
 	FRYBatakOptions Options;
 	TArray<uint8> Hands[4];
 	TArray<uint8> Trick;
+	/** The four in the middle, until he takes them up; what he put away */
+	TArray<uint8> Middle;
+	TArray<uint8> Buried;
 	int32 Tricks[4] = { 0, 0, 0, 0 };
 	int32 Said[4] = { -1, -1, -1, -1 };
 	int32 Players = 0;

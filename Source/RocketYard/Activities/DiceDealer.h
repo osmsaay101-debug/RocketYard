@@ -75,6 +75,7 @@ public:
 	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual bool TactilePutsToolAway() const override { return true; }

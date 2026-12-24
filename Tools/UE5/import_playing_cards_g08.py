@@ -9,6 +9,7 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
   snd   SFX_Card_*         Tools/Audio/make_card_sounds_g08.py
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat ship mesh snd]"
+  ... import_playing_cards_g08.py SFX_Card_Pisti SFX_Card_Bury"     only the sounds whose names begin so, nothing else (G-140)
 
 A material that is there already only gets the new code, SPECULAR and BRIGHTNESS. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
@@ -177,13 +178,17 @@ def mesh():
 def sounds():
     for f in sorted(glob.glob(WAV + "SFX_Card_*.wav")):
         n = os.path.splitext(os.path.basename(f))[0]
+        if only and not n.startswith(only):
+            continue
         w = bring(f, SOUNDS, n)
         w.set_editor_property("looping", False)
         EAL.save_asset(SOUNDS + "/" + n, only_if_is_dirty=False)
-        log("%s %.2f s, channels %d" % (n, w.get_editor_property("duration"), w.get_editor_property("num_channels")))
+        c, a = w.get_editor_property("sound_class_object"), w.get_editor_property("attenuation_settings")
+        log("%s %.3f s, channels %d, class %s, attenuation %s" % (n, w.get_editor_property("duration"), w.get_editor_property("num_channels"), c.get_name() if c else None, a.get_name() if a else None))
 
 
-want = [a for a in sys.argv[1:] if a in ("tex", "mat", "ship", "mesh", "snd")] or ["tex", "mat", "ship", "mesh", "snd"]
+only = tuple(a for a in sys.argv[1:] if a.startswith("SFX_Card_"))
+want = ["snd"] if only else [a for a in sys.argv[1:] if a in ("tex", "mat", "ship", "mesh", "snd")] or ["tex", "mat", "ship", "mesh", "snd"]
 for k, f in (("tex", texture), ("mat", material), ("ship", ship), ("mesh", mesh), ("snd", sounds)):
     if k in want:
         f()
