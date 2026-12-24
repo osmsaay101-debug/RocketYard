@@ -2,7 +2,8 @@
 G-117: the casino ship with one dice table and a blackjack table for eight, and cards that do not glare.
 
   import            SM_Boat_Casino and SM_Boat_Casino_Games (build_ship_casino_g50.py), DT_CasinoGames, DT_ShipFits
-  look out=C:/..    pictures of the blackjack table at night with cards on it; nothing is saved. old=1: the table before G-117
+  look out=C:/..    pictures of the blackjack table at night with cards on it; nothing is saved
+                    old=1: the table before G-117; needs the old M_PlayingCard and SM_Boat_Casino_Games in Content/_old_g117
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/casino_tables_g117.py import"
 """
@@ -58,12 +59,11 @@ def look(out):
     c.set_editor_property("always_persist_rendering_state", True)
     rt = RL.create_render_target2d(world, 1600, 900, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     c.texture_target = rt
-    pp = c.post_process_settings                                                    # the eye is used to the hall at once
-    for k in ("auto_exposure_speed_up", "auto_exposure_speed_down"):
-        pp.set_editor_property("override_" + k, True)
-        pp.set_editor_property(k, 100.0)
-    c.post_process_settings = pp
     for a in A.get_all_level_actors():                                             # as IslandAtmosphereController has it at night
+        if isinstance(a, unreal.PostProcessVolume):
+            pp = a.get_editor_property("settings")
+            say("%s unbound %s: %s" % (a.get_actor_label(), a.get_editor_property("unbound"), ["%s %s=%s" % (pp.get_editor_property("override_auto_exposure_" + q), q, pp.get_editor_property("auto_exposure_" + q))
+                                                                                          for q in ("method", "bias", "min_brightness", "max_brightness", "low_percent", "high_percent")]))
         if isinstance(a, unreal.DirectionalLight):
             moon = a.actor_has_tag("MoonLight")
             a.light_component.set_intensity(1.55 if moon else 0.0)
@@ -71,6 +71,8 @@ def look(out):
         if isinstance(a, unreal.SkyLight):
             a.light_component.set_intensity(0.26)
     old.moor("Casino", 1, L)
+    if before:
+        L["Dorm_Boat_Casino_Games"].static_mesh_component.set_static_mesh(unreal.load_asset("/Game/_old_g117/SM_Boat_Casino_Games"))
     T = old.berth_pose("Casino", 1)
     deck = unreal.Transform(T.translation, T.rotation.rotator(), V(1, 1, 1))
     d = ship()
@@ -89,15 +91,16 @@ def look(out):
         return unreal.Transform(V(*at), R(0, 0, yaw), V(1, 1, 1)).multiply(deck)
 
     table = frame((-405, 262, 163) if before else [q for q in d["games"] if q["name"] == "blackjack"][0]["pos"], -90)
-    lamp(table.transform_location(V(60, 40, 200) if before else V(80, 0, 205)), (1.0, 0.78, 0.42), 300 if before else 420, 450, 1.0 if before else 0.15)
+    lamp(table.transform_location(V(60, 40, 200) if before else V(80, 0, 205)), (1.0, 0.78, 0.42), 300, 450, 1.0 if before else 0.15)
     dice = frame(d["dealer0"]["feet"], d["dealer0"]["yaw"])
     lamp(dice.transform_location(V(60, 40, 200)), (1.0, 0.78, 0.42), 300, 450, 1.0 if before else 0.15)
     for t in (table, dice):
         w = t.rotation.rotator().yaw
         a = A.spawn_actor_from_class(unreal.SkeletalMeshActor, t.translation, R(0, 0, w - 90))
         a.skeletal_mesh_component.set_skinned_asset_and_update(unreal.load_asset(ships.TRADERS + "/SK_Trader_Casino"))
-    paper, card = unreal.load_asset("/Game/Art/Props/Cards/M_PlayingCard"), unreal.load_asset("/Game/Art/Props/Cards/SM_PlayingCard")
+    paper, card = unreal.load_asset("/Game/_old_g117/M_PlayingCard" if before else "/Game/Art/Props/Cards/M_PlayingCard"), unreal.load_asset("/Game/Art/Props/Cards/SM_PlayingCard")
     size = 1.0 if before else 1.3
+    papers, made = [float(q) for q in opt.get("paper", "0").split(",")], []
 
     def put(place, spot, yaw, number, glow, turned=False):
         """A card in the frame `place`; number 0..51"""
@@ -110,17 +113,20 @@ def look(out):
         m = k.create_dynamic_material_instance(0, paper)
         m.set_scalar_parameter_value("CardId", 255.0 if turned else float(number))
         m.set_scalar_parameter_value("Highlight", glow)
+        if "paper" in opt:                                                         # paper=0.3,0.4..: another brightness at every place
+            m.set_scalar_parameter_value("Brightness", papers[len(made) % len(papers)])
     angles = (-54, -18, 18, 54) if before else (-79, -53, -31, -10, 10, 31, 53, 79)
     hands = ((0, 12), (16, 34, 41), (22, 48), (9, 30, 13), (27, 5), (36, 49), (44, 2, 20), (51, 7))
     turn = 1 if before else 4
     for i, a in enumerate(angles):
         s, k = math.sin(math.radians(a)), math.cos(math.radians(a))
         x, y, yaw = (27 + 38 * k, 52 * s, math.degrees(math.atan2(-80 * s, -62 * k))) if before else (32 + 57 * k, 130 * s, math.degrees(math.atan2(-s, -k)))
+        made = [0] * i
         mine = unreal.Transform(V(x, y, 95), R(0, 0, yaw), V(1, 1, 1)).multiply(table)
         step = 2.6 * size
         for j, n in enumerate(hands[i]):
             put(mine, (0, (j - (len(hands[i]) - 1) / 2) * step, 0.05 + 0.07 * j), 0, n, (0.34 if before else 1.0) if i == turn else 0.0)
-    house = unreal.Transform(V(45, 0, 95), R(0, 0, 180), V(1, 1, 1)).multiply(table)
+    house = unreal.Transform(V(45 if before else 49, 0, 95), R(0, 0, 180), V(1, 1, 1)).multiply(table)
     put(house, (0, -3.9 * size, 0.05), 0, 24, 0.0)
     put(house, (0, 3.9 * size, 0.2), 0, 0, 0.0, True)
 
@@ -130,7 +136,8 @@ def look(out):
         for _ in range(30):
             c.capture_scene()
         unreal.AutomationLibrary.finish_loading_before_screenshot()
-        for _ in range(10):
+        for _ in range(6):                                                         # no time passes here: only a cut lets the eye get used to the light, as it is in the game after a second
+            c.set_editor_property("camera_cut_this_frame", True)
             c.capture_scene()
         RL.export_render_target(world, rt, out, name + ".png")
         say("picture " + name)

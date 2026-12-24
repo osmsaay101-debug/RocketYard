@@ -22,12 +22,11 @@ import bmesh
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_ship_casino_g50 import *  # noqa: E402,F403
-from build_ship_casino_g50 import BOWL, REDS, ROULETTE_HUB, SIREN_DOME, SLOT_LEVER, SLOT_REELS, SLOT_SIREN, WHEEL_HINGE, WHEEL_HUB, flat_text, shade, tidy  # noqa: E402
+from build_ship_casino_g50 import BOWL, CHIPS, REDS, ROULETTE_HUB, SIREN_DOME, SLOT_LEVER, SLOT_REELS, SLOT_SIREN, WHEEL_HINGE, WHEEL_HUB, flat_text, shade, tidy  # noqa: E402
 
 SYMBOLS = ("SEVEN", "LEMON", "CHERRY", "BAR", "LEMON", "BELL", "CHERRY", "CLOVER")
 WHEEL = (10, 5, 50, 2, 20, 5, 100, 0) * 2
 ORDER = (0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26)
-CHIPS = {5: ("#C4242A", "#F0D9A8"), 10: ("#2159B4", "#F2E6C4"), 25: ("#1E8444", "#F2E6C4"), 50: ("#1B191F", "#F2D58A"), 100: ("#7E2C98", "#FFC63E")}
 CM = 0.01
 # rotor of the roulette, cm: floor of the pockets (inner and outer radius, height), ring with the numbers
 POCKET = dict(r0=17.0, r1=21.0, z=1.2)
