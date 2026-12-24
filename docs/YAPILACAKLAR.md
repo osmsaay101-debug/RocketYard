@@ -3139,6 +3139,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-104-menu-herkese
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/PC_PrisonerController_K2.*`, `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Tools/Tests/test_g13_admin_panel.py`, `test_g16_admin_rocket.py`, yeni `test_g104_menu_everyone.py`
+  - **Sorun (kullanıcı):** F10 menüsünü yalnız oyunu kuran açabiliyor. Misafire "sadece host açabilir" yazısı çıkıyor, sunucu da misafirin isteklerini geri çeviriyor.
+  - **Yapılacak:**
+    1. Oyundaki her oyuncu F10 ile menüyü açar; oyun modu, hileler ve işlemler onda da çalışır.
+    2. Sunucu kuralı: istek yalnız isteyenin kendi mahkûmuna uygulanır, art arda istekler süzülür, sonucu sunucu yazar.
+    3. "Zamanı durdur" tuşu misafirde de doğru hâli gösterir.
+    4. Konsoldaki `K2_*` deneme komutları host'ta kalır (F1-07).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
