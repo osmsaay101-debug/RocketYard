@@ -16,6 +16,7 @@ class UCOMP_Stamina;
 class UCOMP_Footsteps;
 class UCOMP_ChainSaw;
 class UCOMP_Sickle;
+class UCOMP_FishingNet;
 class UCOMP_PowerTool;
 class UCOMP_SoilVacuum;
 class URYTactileComponent;
@@ -111,6 +112,10 @@ public:
 
 	/** G-85 */
 	UCOMP_Sickle* GetSickle() const { return SickleComponent; }
+
+	/** G-87 */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_FishingNet* GetFishingNet() const { return NetComponent; }
 
 	/** The machine with a motor in this tool slot (G-83, G-84); null for every other slot */
 	UCOMP_PowerTool* GetPowerTool(int32 ToolSlot) const;
@@ -337,6 +342,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_Sickle> SickleComponent;
 
+	/** G-87 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_FishingNet> NetComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerCarry> CarryComponent;
 
@@ -355,6 +364,8 @@ protected:
 	friend class UCOMP_SoilVacuum;
 	friend class UCOMP_ChainSaw;
 	friend class UCOMP_Sickle;
+	friend class UCOMP_FishingNet;
+	friend class AFishingNet;
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;
 	friend class UCOMP_ProximityVoice;
@@ -369,6 +380,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	/** G-86: a better rod's further hooks, on the line along the rod */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<class UInstancedStaticMeshComponent> ToolHooksMesh;
 
 	/** G-55: the living hands of the own view; the static arm below is only the stand-in while their mesh is missing */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
@@ -474,6 +489,10 @@ protected:
 	/** G-85: the sickle */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot7Action;
+
+	/** G-87: the throw net */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot8Action;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolHolsterAction;

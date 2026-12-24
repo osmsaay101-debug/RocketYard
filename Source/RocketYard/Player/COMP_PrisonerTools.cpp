@@ -16,6 +16,7 @@
 #include "Cave/CaveCarvableWall.h"
 #include "Cave/CaveDiggableGrid.h"
 #include "Cave/CaveEmbeddedFindActor.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -45,6 +46,8 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_Sickle.h"
+#include "Player/COMP_FishingNet.h"
+#include "WorkStations/FishingNet.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Tactile/RYTactileFX.h"
 
@@ -60,7 +63,7 @@ namespace RYPrisonerTools
 		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
 	};
 
-	constexpr int32 NumHeldTools = 7;
+	constexpr int32 NumHeldTools = 8;
 	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Pick
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Axe (G-91)
@@ -70,6 +73,7 @@ namespace RYPrisonerTools
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Sickle (G-85): the same; one hand
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(30.f, 13.f, -10.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Throw net (G-87): the same; one hand, on the rope both
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -126,6 +130,7 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 			AddLevels(Name, ToolMeshes);
 		}
 		AddLevels(TEXT("Reel"), ReelMeshes);
+		HookMesh = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/Tools/Levels/SM_Rod_Dropper.SM_Rod_Dropper")).Object;
 		BasketMesh = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket")).Object;
 	}
 
@@ -259,7 +264,8 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			const bool bSlow = Speed < Bobber->GetBandLow();
 			const bool bFast = Speed > Bobber->GetBandHigh();
 			Out.Title = INVTEXT("OLTA - CEKISME");
-			Out.Subtitle = Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
+			Out.Subtitle = Bobber->GetCatchCount() > 1 ? FText::FromString(FString::Printf(TEXT("%d av oltada!"), Bobber->GetCatchCount()))
+				: Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
 				: (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace ? INVTEXT("Parlak bir sey takildi!") : INVTEXT("Balik oltada!"));
 			Out.Progress = FMath::Clamp(Bobber->ReelProgress, 0.f, 1.f);
 			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
@@ -317,6 +323,55 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			Out.Subtitle = INVTEXT("Mantar batti!");
 			SetStatus(INVTEXT("ISIRDI! Hemen tikla!"), ERYTactileHudTone::Good);
 			AddControl(INVTEXT("LMB"), INVTEXT("Tak ve sar"), true);
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	// ---- G-87: the throw net: the swing back, the wait, the pull
+	if (EquippedToolSlot == UCOMP_FishingNet::ToolSlot)
+	{
+		const UCOMP_FishingNet* Hand = Me->GetFishingNet();
+		const AFishingNet* Net = Hand->GetNet();
+		Out.Title = INVTEXT("BALIK AĞI");
+		if (!IsValid(Net))
+		{
+			const float Charge = Hand->GetCharge();
+			if (Charge > 0.f)
+			{
+				AddMeter(INVTEXT("ATIŞ GÜCÜ"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
+				SetStatus(Charge >= 0.95f ? INVTEXT("Tam güç! Bırak!") : INVTEXT("Güçleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+				AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
+				return true;
+			}
+			if (Hand->GetRestLeft() > 0.f)
+			{
+				SetStatus(INVTEXT("Ağı topluyorsun..."), ERYTactileHudTone::Neutral);
+				return true;
+			}
+			return false;
+		}
+		const int32 In = Net->GetNumCaught();
+		switch (Net->GetPhase())
+		{
+		case EFishingNetPhase::Flying:
+			SetStatus(INVTEXT("Ağ havada..."), ERYTactileHudTone::Neutral);
+			return true;
+		case EFishingNetPhase::Missed:
+			SetStatus(INVTEXT("Karaya düştü! Ağı denize at"), ERYTactileHudTone::Warn);
+			return true;
+		case EFishingNetPhase::Soaking:
+			Out.Subtitle = INVTEXT("Bekledikçe balık girer");
+			SetStatus(In > 0 ? FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In)) : INVTEXT("Ağ boş, bekle..."), In > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), In > 0);
+			return true;
+		case EFishingNetPhase::Hauled:
+			Out.Subtitle = FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In));
+			Out.Progress = FMath::Clamp(Net->GetProgress(), 0.f, 1.f);
+			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kıyıya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
+			SetStatus(Hand->IsOn() ? INVTEXT("Çekiyorsun!") : INVTEXT("Durma, çek!"), Hand->IsOn() ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), !Hand->IsOn());
 			return true;
 		default:
 			return false;
@@ -511,6 +566,42 @@ float UCOMP_PrisonerTools::GetReelPace(int32 Level)
 	return Row ? FMath::Clamp(Row->ReelPace, 1.f, 4.f) : 1.f;
 }
 
+int32 UCOMP_PrisonerTools::GetHooks(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->Hooks, 1, MostHooks) : 1;
+}
+
+UStaticMesh* UCOMP_PrisonerTools::GetHookMesh()
+{
+	return GetDefault<UCOMP_PrisonerTools>()->HookMesh;
+}
+
+void UCOMP_PrisonerTools::HangHooksOnRod(UInstancedStaticMeshComponent* On, int32 Level)
+{
+	if (!On)
+	{
+		return;
+	}
+	const int32 More = GetHooks(Level) - 1;
+	On->SetStaticMesh(GetHookMesh());
+	if (On->GetInstanceCount() == More)
+	{
+		return;
+	}
+	On->ClearInstances();
+	// The line comes down from the tip to the lure on this side of the rod (build_tool_rod_g91.py: SIDE, line, park)
+	const FVector Side(FMath::Cos(PI * 1.39), -FMath::Sin(PI * 1.39), 0.0);
+	constexpr double HookSize = 1.45; // seen from the hand, a metre away
+	for (int32 i = 0; i < More; ++i)
+	{
+		const double Z = 142.0 - i * 15.0;
+		const double Out = FMath::GetMappedRangeValueClamped(FVector2D(158.8, 76.0), FVector2D(1.55, 3.2), Z) + 0.7; // on the outside, or the rod hides them from its owner
+		// each turned a little further, so that they do not cover one another
+		On->AddInstance(FTransform(FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(Side.Y, Side.X)) + (i % 2 ? 38.0 : -38.0), 0.0), Side * Out + FVector(0.0, 0.0, Z), FVector(HookSize)));
+	}
+}
+
 void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
 {
 	if (Prisoner()->HasAuthority())
@@ -635,6 +726,8 @@ void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedTool
 void UCOMP_PrisonerTools::HandleEquipSlot6() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_ChainSaw::ToolSlot ? 0 : UCOMP_ChainSaw::ToolSlot); }
 
 void UCOMP_PrisonerTools::HandleEquipSlot7() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_Sickle::ToolSlot ? 0 : UCOMP_Sickle::ToolSlot); }
+
+void UCOMP_PrisonerTools::HandleEquipSlot8() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_FishingNet::ToolSlot ? 0 : UCOMP_FishingNet::ToolSlot); }
 
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
@@ -1100,7 +1193,7 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		if (!Power->IsOwned())
 		{
-			return; // G-83, G-84, G-85: not bought
+			return; // G-83, G-84, G-85, G-87: not bought
 		}
 		EquippedToolSlot = NewSlot;
 	}
@@ -1172,6 +1265,20 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	{
 		Hold.bOneHand = true;
 		Hold.FreeSway = Prisoner()->GetSickle()->GetLeftHandSway();
+	}
+	if (EquippedToolSlot == UCOMP_FishingNet::ToolSlot)
+	{
+		// G-87: the folded net hangs from the right hand; on the rope the left one holds on further out, towards the net
+		const AFishingNet* Out = Prisoner()->GetFishingNet()->GetNet();
+		Hold.bOneHand = !IsValid(Out);
+		if (IsValid(Out) && Prisoner()->FirstPersonCamera)
+		{
+			const FTransform Eyes = Prisoner()->FirstPersonCamera->GetComponentTransform();
+			const FVector From = ToolRel.TransformPosition(UCOMP_FishingNet::RopeEnd);
+			const FVector Way = (Eyes.InverseTransformPosition(Out->GetActorLocation()) - From).GetSafeNormal();
+			Hold.OtherGrip = From + (Way + FVector(0.0, -0.25, 0.0)).GetSafeNormal() * 9.0;
+			Hold.OtherAxis = Way;
+		}
 	}
 	Hands->UpdateHands(DeltaSeconds, true, &Hold);
 }
@@ -1251,6 +1358,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			{
 				Prisoner()->ToolReelMesh->SetVisibility(false);
 			}
+			Prisoner()->ToolHooksMesh->SetVisibility(false);
 		}
 		else if (Prisoner()->FirstPersonCamera)
 		{
@@ -1279,6 +1387,10 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = Prisoner()->GetSickle()->GetBodyMesh();
 				BaseToolRelRot = UCOMP_Sickle::RestingPose();
 				break;
+			case UCOMP_FishingNet::ToolSlot:
+				TargetMesh = Prisoner()->GetFishingNet()->GetBodyMesh();
+				BaseToolRelRot = UCOMP_FishingNet::RestingPose();
+				break;
 			default:
 				TargetMesh = nullptr;
 				break;
@@ -1288,6 +1400,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 			Prisoner()->GetChainSaw()->OnEquipChanged();
 			Prisoner()->GetSickle()->OnEquipChanged();
+			Prisoner()->GetFishingNet()->OnEquipChanged();
 
 			if (TargetMesh)
 			{
@@ -1316,6 +1429,11 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 					Prisoner()->ToolReelMesh->SetRelativeRotation(FRotator(0.f, 0.f, ReelSpinAngle));
 				}
 				Prisoner()->ToolReelMesh->SetVisibility(bShowReel);
+				if (bShowReel)
+				{
+					HangHooksOnRod(Prisoner()->ToolHooksMesh, GetToolLevel(Rod));
+				}
+				Prisoner()->ToolHooksMesh->SetVisibility(bShowReel && !ActiveFishingBobber);
 			}
 		}
 	}
@@ -1568,6 +1686,7 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	// 0) Spin the fishing rod reel & crank during cast charge, flight payout, and reeling
 	if (Prisoner()->ToolReelMesh && EquippedToolSlot == 3 && Prisoner()->ToolReelMesh->IsVisible())
 	{
+		Prisoner()->ToolHooksMesh->SetVisibility(!ActiveFishingBobber); // G-86: they are out with the line
 		float SpinRateDegPerSec = 0.f;
 		if (bChargingCast)
 		{

@@ -1,4 +1,5 @@
 #include "UI/ItemUpgradePreviewStage.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -44,6 +45,13 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	SecondaryReelMesh->SetCastShadow(false);
 	SecondaryReelMesh->SetBoundsScale(10.f);
 	SecondaryReelMesh->SetVisibility(false);
+
+	RodHooks = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("RodHooks"));
+	RodHooks->SetupAttachment(PreviewMesh);
+	RodHooks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RodHooks->SetCastShadow(false);
+	RodHooks->SetBoundsScale(10.f);
+	RodHooks->SetVisibility(false);
 
 	// The corn basket's pieces, at the basket's own origin
 	for (int32 i = 0; i < 4; ++i)
@@ -142,6 +150,10 @@ void AItemUpgradePreviewStage::RefreshShowOnlyList()
 	{
 		SceneCapture->ShowOnlyComponents.Add(SecondaryReelMesh);
 	}
+	if (RodHooks && RodHooks->IsVisible())
+	{
+		SceneCapture->ShowOnlyComponents.Add(RodHooks);
+	}
 	for (UStaticMeshComponent* Att : BasketPieces)
 	{
 		if (Att && Att->IsVisible())
@@ -198,6 +210,11 @@ void AItemUpgradePreviewStage::ShowLevel(int32 ToolLevel)
 	SecondaryReelMesh->SetStaticMesh(Reel);
 	SecondaryReelMesh->SetVisibility(Reel != nullptr);
 	SecondaryReelMesh->SetRelativeLocation(FTools::ReelPlace);
+	if (Reel)
+	{
+		FTools::HangHooksOnRod(RodHooks, ToolLevel);
+	}
+	RodHooks->SetVisibility(Reel != nullptr);
 
 	for (int32 i = 0; i < BasketPieces.Num(); ++i)
 	{

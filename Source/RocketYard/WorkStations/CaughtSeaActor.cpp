@@ -80,6 +80,44 @@ void ACaughtSeaActor::InitCatch(ESeaCatchType InType, const FVector& InLaunchSta
 	RefreshMeshAndCollision();
 }
 
+FVector ACaughtSeaActor::ShoreSpot(const ACH_Prisoner& Angler, int32 Index, const AActor* Ignore)
+{
+	const UWorld* World = Angler.GetWorld();
+	const FVector Feet = Angler.GetActorLocation();
+	const FVector Ahead = Angler.GetActorForwardVector().GetSafeNormal2D();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ShoreSpot), false, &Angler);
+	Params.AddIgnoredActor(Ignore);
+	FHitResult Hit;
+
+	FVector First = Feet + Ahead * 85.f - FVector(0.f, 0.f, 75.f);
+	const FVector Front = Feet + Ahead * 105.f;
+	if (World->LineTraceSingleByChannel(Hit, Front + FVector(0.f, 0.f, 120.f), Front - FVector(0.f, 0.f, 180.f), ECC_Visibility, Params)
+		&& !USeaWaterLibrary::IsPointInWater(&Angler, Hit.ImpactPoint - FVector(0.f, 0.f, 8.f)))
+	{
+		First = Hit.ImpactPoint + FVector(0.f, 0.f, 8.f);
+	}
+	else if (World->LineTraceSingleByChannel(Hit, Feet + FVector(0.f, 0.f, 80.f), Feet - FVector(0.f, 0.f, 160.f), ECC_Visibility, Params)
+		&& !USeaWaterLibrary::IsPointInWater(&Angler, Hit.ImpactPoint - FVector(0.f, 0.f, 4.f)))
+	{
+		First = Hit.ImpactPoint + Ahead * 28.f + FVector(0.f, 0.f, 8.f);
+	}
+	if (Index <= 0)
+	{
+		return First;
+	}
+	const float Turn = 30.f * ((Index + 1) / 2) * (Index % 2 ? 1.f : -1.f);
+	const FVector Spot = Feet + Ahead.RotateAngleAxis(Turn, FVector::UpVector) * (Index % 2 ? 112.f : 98.f);
+	return World->LineTraceSingleByChannel(Hit, Spot + FVector(0.f, 0.f, 120.f), Spot - FVector(0.f, 0.f, 180.f), ECC_Visibility, Params)
+			&& FMath::Abs(Hit.ImpactPoint.Z - (First.Z - 8.f)) < 70.f && !USeaWaterLibrary::IsPointInWater(&Angler, Hit.ImpactPoint - FVector(0.f, 0.f, 8.f))
+		? Hit.ImpactPoint + FVector(0.f, 0.f, 8.f) : First;
+}
+
+void ACaughtSeaActor::SetPlaceInCatch(int32 Index, int32 NumFish)
+{
+	StillFor = FMath::Max(0, Index) * StillSecondsEach;
+	FishToTell = Index == 0 ? NumFish : 0;
+}
+
 void ACaughtSeaActor::OnRep_CatchVisuals()
 {
 	RefreshMeshAndCollision();
@@ -205,11 +243,13 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			if (IsLivingFish())
 			{
 				CatchState = ECaughtSeaState::FloppingOnGround;
-				if (ACH_Prisoner* Caster = OriginalCaster.Get())
+				ACH_Prisoner* Caster = FishToTell > 0 ? OriginalCaster.Get() : nullptr;
+				if (Caster)
 				{
 					if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balik yere dustu! [E] ile eline al, kacmadan yakala!")));
+						PC->Client_ShowStatusMessage(FText::FromString(FishToTell > 1 ? FString::Printf(TEXT("%d balik yere dustu! [E] ile tek tek al, kacmadan yakala!"), FishToTell)
+							: FString(TEXT("Balik yere dustu! [E] ile eline al, kacmadan yakala!"))));
 					}
 				}
 			}
@@ -232,7 +272,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		ToSea.Z = 0.f;
 		const float DistToSea2D = ToSea.Size();
 
-		if (DistToSea2D <= 85.f || USeaWaterLibrary::IsPointInWater(this, CurLoc - FVector(0.f, 0.f, 8.f)) || FlopTotalTime >= 16.f)
+		if (DistToSea2D <= 85.f || USeaWaterLibrary::IsPointInWater(this, CurLoc - FVector(0.f, 0.f, 8.f)) || FlopTotalTime >= StillFor + 16.f)
 		{
 			Multicast_PlayCatchSFX(1, CurLoc);
 			if (ACH_Prisoner* Caster = OriginalCaster.Get())
@@ -248,7 +288,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 
 		const FVector MoveDir = ToSea / DistToSea2D;
 		const float HopCycle = FMath::Abs(FMath::Sin(FlopClock * 9.5f));
-		const float StepDist = (32.f + HopCycle * 46.f) * DeltaTime;
+		const float StepDist = FlopTotalTime < StillFor ? 0.f : (32.f + HopCycle * 46.f) * DeltaTime; // G-86
 		FVector NextXY = CurLoc + MoveDir * StepDist;
 
 		// Trace ground height so flopping fish hugs beach slopes & wooden piers cleanly
@@ -308,13 +348,14 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 	if (ACH_Prisoner* Catcher = OriginalCaster.Get())
 	{
 		const float Age = GetGameTimeSinceCreation();
-		if (Catcher != Prisoner && Age < CatcherOnlySeconds)
+		const float CatcherOnly = CatcherOnlySeconds + StillFor; // G-86: he cannot take them all at once
+		if (Catcher != Prisoner && Age < CatcherOnly)
 		{
 			if (PC)
 			{
 				const FString Who = Catcher->GetPlayerState() ? Catcher->GetPlayerState()->GetPlayerName() : FString(TEXT("baskasinin"));
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu av %s'in! %d sn sonra alabilirsin."), *Who,
-					FMath::CeilToInt(CatcherOnlySeconds - Age))), ENotifySeverity::Warning);
+					FMath::CeilToInt(CatcherOnly - Age))), ENotifySeverity::Warning);
 			}
 			return;
 		}
@@ -469,6 +510,7 @@ void ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder)
 	CatchState = ECaughtSeaState::FloppingOnGround;
 	HoldingPrisoner = nullptr;
 	FlopTotalTime = 0.f;
+	StillFor = 0.f;
 	SetLifeSpan(60.f);
 	RefreshMeshAndCollision();
 	Holder->ClearHeldFloppingFish(this);

@@ -31,7 +31,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UStaticMesh* GetBodyMesh() const { return BodyMesh; }
+	virtual UStaticMesh* GetBodyMesh() const { return BodyMesh; }
 
 	/** The slot of UCOMP_PrisonerTools it is taken out with */
 	virtual int32 GetSlot() const { return INDEX_NONE; }
@@ -76,6 +76,10 @@ protected:
 	bool Look(FHitResult& OutHit) const;
 	void Tell(const TCHAR* What, double Now);
 
+	/** Server: the owner's button went down or up (G-87: the net flies when it is let go) */
+	virtual void ServerSwitched(bool bRun, double Now) {}
+	/** Taken into the hand or put away */
+	virtual void OnTakenOut(bool bInHand) {}
 	/** Server, while it runs and its next step (NextStep) is due */
 	virtual void Work(double Now) {}
 	/** Its moving parts and sounds, made when somebody first sees or hears it */

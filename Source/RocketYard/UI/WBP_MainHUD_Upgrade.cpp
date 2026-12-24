@@ -13,6 +13,8 @@ namespace
 	using FTools = UCOMP_PrisonerTools;
 	/** The order on the screen, two in a row (G-82) */
 	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Rod, FTools::Lamp, FTools::Basket };
+	/** What a level changes, at most so many lines for one tool (the rod has four: G-86) */
+	constexpr int32 NumStatRows = 4;
 }
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
@@ -200,7 +202,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(Txt_UpgCurHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
 
 	Txt_UpgCurLabels.Empty(); Txt_UpgCurVals.Empty(); Bar_UpgCurStats.Empty();
-	for (int32 s = 0; s < 3; ++s)
+	for (int32 s = 0; s < NumStatRows; ++s)
 	{
 		UHorizontalBox* R = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgCurStatRow_%d"), s));
 		FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, R, 3.f);
@@ -256,7 +258,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(Txt_UpgNewHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
 
 	Txt_UpgNewLabels.Empty(); Txt_UpgNewVals.Empty(); Bar_UpgNewStats.Empty();
-	for (int32 s = 0; s < 3; ++s)
+	for (int32 s = 0; s < NumStatRows; ++s)
 	{
 		UHorizontalBox* R = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgNewStatRow_%d"), s));
 		FRocketYardUIBuilder::AddToVBox(UpgRightVBox, R, 3.f);
@@ -492,7 +494,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 			: FString::Printf(TEXT("YENI SEVIYE  •  LV. %d"), NextLv)));
 	}
 
-	// 2. Populate 3 Stat Comparison Rows per Tool
+	// 2. Populate the Stat Comparison Rows of this Tool
 	struct FStatRowData
 	{
 		FString Label;
@@ -501,7 +503,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		FString NewText;
 		float NewPct = 0.f;
 	};
-	FStatRowData Rows[3];
+	FStatRowData Rows[NumStatRows];
 
 	constexpr int32 MostLevel = ACH_Prisoner::MaxToolLevel;
 	auto Fill = [&](FStatRowData& Row, const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
@@ -552,6 +554,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		Fill(Rows[0], TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), Band);
 		Fill(Rows[1], TEXT("Nadir Sans"), TEXT("%"), TEXT(""), Rare);
 		Fill(Rows[2], TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), Pace);
+		Fill(Rows[3], TEXT("Kanca"), TEXT(""), TEXT(""), &UCOMP_PrisonerTools::GetHooks); // G-86
 	}
 	else // the headlamp: what its beam does with these levels
 	{
@@ -563,7 +566,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		Fill(Rows[2], TEXT("Koni Acisi"), TEXT(""), TEXT("°"), Cone);
 	}
 
-	for (int32 s = 0; s < 3; ++s)
+	for (int32 s = 0; s < NumStatRows; ++s)
 	{
 		// a row without a label is not used by this tool
 		const ESlateVisibility Shown = Rows[s].Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;

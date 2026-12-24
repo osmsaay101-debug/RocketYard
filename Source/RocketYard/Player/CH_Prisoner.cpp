@@ -15,6 +15,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_Sickle.h"
+#include "Player/COMP_FishingNet.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -50,6 +51,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Audio/COMP_Footsteps.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -131,6 +133,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	VacuumComponent = CreateDefaultSubobject<UCOMP_SoilVacuum>(TEXT("VacuumComponent"));
 	SawComponent = CreateDefaultSubobject<UCOMP_ChainSaw>(TEXT("SawComponent"));
 	SickleComponent = CreateDefaultSubobject<UCOMP_Sickle>(TEXT("SickleComponent"));
+	NetComponent = CreateDefaultSubobject<UCOMP_FishingNet>(TEXT("NetComponent"));
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
@@ -155,6 +158,12 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	ToolReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ToolReelMesh->SetCastShadow(false);
 	ToolReelMesh->SetVisibility(false);
+
+	ToolHooksMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("ToolHooksMesh"));
+	ToolHooksMesh->SetupAttachment(EquippedToolMesh);
+	ToolHooksMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ToolHooksMesh->SetCastShadow(false);
+	ToolHooksMesh->SetVisibility(false);
 
 	FirstPersonArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonArmMesh"));
 	FirstPersonArmMesh->SetupAttachment(FirstPersonCamera);
@@ -236,7 +245,8 @@ UCOMP_PowerTool* ACH_Prisoner::GetPowerTool(int32 ToolSlot) const
 {
 	return ToolSlot == UCOMP_SoilVacuum::ToolSlot ? static_cast<UCOMP_PowerTool*>(VacuumComponent)
 		: ToolSlot == UCOMP_ChainSaw::ToolSlot ? static_cast<UCOMP_PowerTool*>(SawComponent)
-		: ToolSlot == UCOMP_Sickle::ToolSlot ? static_cast<UCOMP_PowerTool*>(SickleComponent) : nullptr;
+		: ToolSlot == UCOMP_Sickle::ToolSlot ? static_cast<UCOMP_PowerTool*>(SickleComponent)
+		: ToolSlot == UCOMP_FishingNet::ToolSlot ? static_cast<UCOMP_PowerTool*>(NetComponent) : nullptr;
 }
 
 void ACH_Prisoner::BeginPlay()

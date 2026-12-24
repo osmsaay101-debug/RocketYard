@@ -88,6 +88,16 @@ def s_night():
     T.log("tonight: %s" % T.gs(0).get_editor_property("active_night_boat_id"))
 
 
+def keep_guards_away():
+    """One that passes the pier sees the diamonds, takes them and locks their owner up: right in the game, chance in this test."""
+    at = S["boat"].get_actor_location()
+    for g in T.actors(0, unreal.AI_GuardPatrol):
+        far = (g.get_actor_location() - at).length()
+        if far < 12000:
+            T.log("moved %s away, %.0f m from the boat" % (g.get_name(), far / 100))
+            g.set_actor_location(g.get_actor_location() + V(0, 40000, 0), False, True)
+
+
 def docked():
     on = [b for b in T.actors(0, unreal.PirateBoatBase) if b.voyage.is_docked() and b.get_editor_property("is_present")]
     if on:
@@ -97,6 +107,7 @@ def docked():
 
 def s_setup():
     b = boat(0)
+    keep_guards_away()
     S["copy"] = server_copy_of_client()
     T.check("tonight's boat and the server's copy of the client found", S["copy"] is not None)
     S["host_id"] = T.pawn(0).player_state.get_editor_property("player_id")

@@ -51,6 +51,16 @@ public:
 
 	void InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster);
 
+	/** G-86, server: the Index-th of NumFish fish of one cast. It flops where it fell until those before it had their time
+	 *  (StillSecondsEach), and only then makes for the sea; the first one tells the angler how many there are */
+	void SetPlaceInCatch(int32 Index, int32 NumFish);
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float StillSecondsEach = 4.f;
+
+	/** Dry ground before the angler for the Index-th thing he pulls out: the first straight ahead, the others to both sides.
+	 *  Where there is none (the edge of a pier) it is at his feet */
+	static FVector ShoreSpot(const ACH_Prisoner& Angler, int32 Index, const AActor* Ignore = nullptr);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
 
@@ -129,5 +139,9 @@ private:
 	float FlopClock = 0.f;
 	float FlopTotalTime = 0.f;
 	float SlapRecoilTimer = 0.f;
+	/** G-86: so long it stays where it fell */
+	float StillFor = 0.f;
+	/** G-86: fish that came with it, itself too; 0 = another one tells the angler */
+	int32 FishToTell = 1;
 	TWeakObjectPtr<ACH_Prisoner> OriginalCaster;
 };
