@@ -1,5 +1,6 @@
 // ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
 #include "Player/CH_Prisoner.h"
+#include "Activities/SeatedGameTable.h"
 #include "WorkStations/Tuktuk.h"
 
 #include "Core/RYUseKeys.h"
@@ -318,7 +319,10 @@ void ACH_Prisoner::SetInvertMouseY(bool bInvert)
 
 void ACH_Prisoner::HandleToggleCamera()
 {
-	ToggleCameraPerspective();
+	if (!ASeatedGameTable::SatOn(this)) // G-128: the view over a game table stands still
+	{
+		ToggleCameraPerspective();
+	}
 }
 
 void ACH_Prisoner::HandleSprintStart()

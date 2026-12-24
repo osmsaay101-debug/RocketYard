@@ -151,6 +151,8 @@ struct ROCKETYARD_API FRYTactileHudState
 	/** Draw the panel at the right edge of the screen instead of bottom centre: for stations whose action fills the
 	 *  lower middle of the first-person view (the hands on the arm wrestling table) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bPanelAside = false;
+	/** G-128: with bPanelAside, how far down the right edge its middle is (0 top, 1 bottom) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float AsideHeight = 0.6f;
 	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
 };
@@ -220,6 +222,9 @@ public:
 
 	/** Owning client: the mouse moved (X right, Y up, in the look's own units). True: the hand took it, the view stands still */
 	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) { return false; }
+
+	/** G-128, owning client: the view stands still and the mouse moves a pointer over the work: a point under it. False: the crosshair, as always */
+	virtual bool TactilePointer(FVector& OutAt) const { return false; }
 
 	/** Server: the numbers the rules start with (the order is the game's own); sent to the player too, so no secrets */
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const {}

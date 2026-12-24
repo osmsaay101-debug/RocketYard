@@ -277,6 +277,7 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 		}
 
 		// By day he is sent over the bridge: once out, once back
+		AddInfo(FString::Printf(TEXT("sent over the bridge from %s"), *Yard.Guard->GetActorLocation().ToCompactString()));
 		Yard.Guard->DirectToLocation(FVector(6000.0, -14400.0, 490.0), 3.f, FVector(5000.0, -14400.0, 490.0));
 		int32 Crossed = 0;
 		double West = TNumericLimits<double>::Max();

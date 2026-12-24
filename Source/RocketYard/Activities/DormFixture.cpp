@@ -1,6 +1,7 @@
 #include "Activities/DormFixture.h"
 #include "Activities/OkeyTable.h"
 #include "Activities/PistiTable.h"
+#include "Core/DormLayout.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormMirror.h"
 #include "AI_And_Events/DormEscapePoster.h"
@@ -178,12 +179,23 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	Put(EDormFixture::Decor, House);
 	// G-60: the front door that is locked at night, and the poster over the way out
 	World->SpawnActor<ADormMainDoor>(ADormMainDoor::StaticClass(), House);
-	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(ADormEscapePoster::HouseSpot)));
+	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(),
+		House.TransformPosition(ADormEscapePoster::HouseSpot + RYDormLayout::Place(TEXT("DormHole"), FTransform::Identity).GetLocation())));
 
-	// G-08: the card table in cell 3
-	World->SpawnActor<APistiTable>(APistiTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(APistiTable::HouseSpot)));
-	// G-109: the okey table in cell 4
-	World->SpawnActor<AOkeyTable>(AOkeyTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(AOkeyTable::HouseSpot)));
+	// G-08, G-109, G-128: the card table and the okey table in the yard, where the layout editor (G-129) has them, on the ground there and neither of them quite straight
+	const auto SetUp = [World](UClass* Table, FName Row, const FTransform& Default)
+	{
+		FTransform At = RYDormLayout::Place(Row, Default);
+		const FVector Spot = At.GetLocation();
+		FHitResult Ground;
+		if (World->LineTraceSingleByObjectType(Ground, Spot + FVector(0.0, 0.0, 100.0), Spot - FVector(0.0, 0.0, 100.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
+		{
+			At.SetLocation(FVector(Spot.X, Spot.Y, Ground.ImpactPoint.Z));
+		}
+		World->SpawnActor<ASeatedGameTable>(Table, At);
+	};
+	SetUp(APistiTable::StaticClass(), TEXT("PistiTable"), FTransform(FRotator(0.f, 97.f, 0.f), FVector(11620.f, -15600.f, 446.6f)));
+	SetUp(AOkeyTable::StaticClass(), TEXT("OkeyTable"), FTransform(FRotator(0.f, 81.f, 0.f), FVector(11990.f, -15600.f, 446.6f)));
 
 	// G-70: the sheets that hide the hole in the wall round the island
 	if (const FPiece* Gap = Pieces.FindByPredicate([](const FPiece& P) { return P.Mesh == FName(TEXT("SM_Dorm_Wall_Hole")); }))
