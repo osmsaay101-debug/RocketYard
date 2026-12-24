@@ -79,10 +79,6 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ToolSlot8Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot8);
 		}
-		if (ToolSlot4Action)
-		{
-			EnhancedInput->BindAction(ToolSlot4Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot4);
-		}
 		if (ToolHolsterAction)
 		{
 			EnhancedInput->BindAction(ToolHolsterAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleHolster);
@@ -178,7 +174,6 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolSlot1Action);
 	EnsureBoolAction(ToolSlot2Action);
 	EnsureBoolAction(ToolSlot3Action);
-	EnsureBoolAction(ToolSlot4Action);
 	EnsureBoolAction(ToolSlot5Action);
 	EnsureBoolAction(ToolSlot6Action);
 	EnsureBoolAction(ToolSlot7Action);
@@ -231,13 +226,12 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolSlot1Action, EKeys::One);
 		Context->MapKey(ToolSlot2Action, EKeys::Two);
 		Context->MapKey(ToolSlot3Action, EKeys::Three);
-		Context->MapKey(ToolSlot4Action, EKeys::Four);
 		Context->MapKey(ToolSlot5Action, EKeys::Five);
 		Context->MapKey(ToolSlot6Action, EKeys::Six);
 		Context->MapKey(ToolSlot7Action, EKeys::Seven);
 		Context->MapKey(ToolSlot8Action, EKeys::Eight);
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
-		Context->MapKey(FlashlightToggleAction, EKeys::T);
+		Context->MapKey(FlashlightToggleAction, EKeys::T); // G-111: the only key of the headlamp; 4 is free
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
 		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
 		Context->MapKey(SprintAction, EKeys::LeftShift);
