@@ -168,6 +168,8 @@ public:
 protected:
 	/** 101: a whole hand of tiles to think about; plain okey uses TurnSeconds */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "3.0")) float HundredTurnSeconds = 60.f;
+	/** A hand is over: so long nobody can deal or change the game (everybody still has his finger on the button) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "0.0")) float ResultSeconds = 4.f;
 	/** Plain okey: everybody starts with this many and loses some with every hand he does not win */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 StartPoints = 20;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 WinPoints = 2;
@@ -214,6 +216,8 @@ private:
 	void ClearTotals();
 	/** Copies what may be seen out of the rules and sends each hand to its owner alone */
 	void Publish(bool bNewTurn);
+	/** The clock of whoever's turn it is, from in so many seconds on */
+	void StartClock(float Busy);
 	int32 PlayerOfSeat(int32 Seat) const { return Order.IndexOfByKey(Seat); }
 
 	FRYOkeyGame Rules;

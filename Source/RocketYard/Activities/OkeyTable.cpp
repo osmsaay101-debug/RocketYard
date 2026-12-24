@@ -231,7 +231,13 @@ void AOkeyTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	}
 	else if (Choice == GiveBackChoice)
 	{
-		Moved(Seat, EOkeyMove::GiveBack, RYOkey::Closed, Rules.GiveBack(Player));
+		const ERYOkeyNo Result = Rules.GiveBack(Player);
+		if (Result == ERYOkeyNo::UseTaken)
+		{
+			Tell(Seat, TEXT("Taş indirdin, aldığın taşı artık geri bırakamazsın."));
+			return;
+		}
+		Moved(Seat, EOkeyMove::GiveBack, RYOkey::Closed, Result);
 	}
 	else if (Choice >= DiscardChoice && Choice < DiscardChoice + RYOkey::NumTiles)
 	{
@@ -341,6 +347,7 @@ void AOkeyTable::Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result,
 		}
 		return;
 	}
+	const bool bIsBack = bAway[Seat] && !bByServer;
 	bAway[Seat] = bByServer;
 	const uint8 Before = Shown.Turn;
 	const int32 Player = PlayerOfSeat(Seat);
@@ -361,7 +368,12 @@ void AOkeyTable::Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result,
 		}
 	}
 	const bool bOkey = Tile != RYOkey::Closed && RYOkey::IsOkey(Tile, Rules.GetIndicator());
-	Publish(Rules.IsOver() || Order[Rules.GetTurn()] != Before);
+	const bool bNewTurn = Rules.IsOver() || Order[Rules.GetTurn()] != Before;
+	if (bIsBack && !bNewTurn)
+	{
+		StartClock(0.f); // his turn began with the short time of somebody who is away
+	}
+	Publish(bNewTurn);
 	if (Shown.bHundred && Kind == EOkeyMove::Discard && Rules.GetPenalty(Player) > Penalty)
 	{
 		TellAll(FString::Printf(TEXT("%s %s attı: %d ceza."), *SitterName(Sitters[Seat]), bOkey ? TEXT("okey") : TEXT("işlek taş"), Rules.GetPenalty(Player) - Penalty));
@@ -466,18 +478,23 @@ void AOkeyTable::Publish(bool bNewTurn)
 	if (bNewTurn)
 	{
 		using namespace RYOkeyTable;
-		const float Busy = bDealt ? static_cast<float>(GatherTime + ShuffleTime + DealFly + DealGap * (Order.Num() * (Shown.bHundred ? 21 : 14) + 1)) : 0.f;
-		GetWorldTimerManager().ClearTimer(TurnTimer);
-		Shown.ReadyAt = ServerNow() + Busy;
-		Shown.TurnEnd = Shown.TurnWhole = 0.f;
-		if (Shown.Phase == EOkeyPhase::Play)
-		{
-			Shown.TurnWhole = bAway[Shown.Turn] ? AwayTurnSeconds : Shown.bHundred ? HundredTurnSeconds : TurnSeconds;
-			Shown.TurnEnd = Shown.ReadyAt + Shown.TurnWhole;
-			GetWorldTimerManager().SetTimer(TurnTimer, this, &AOkeyTable::OnTurnTimeout, Busy + Shown.TurnWhole + 0.4f, false);
-		}
+		StartClock(bDealt ? static_cast<float>(GatherTime + ShuffleTime + DealFly + DealGap * (Order.Num() * (Shown.bHundred ? 21 : 14) + 1))
+			: Shown.Phase == EOkeyPhase::Result ? ResultSeconds : 0.f);
 	}
 	ForceNetUpdate();
+}
+
+void AOkeyTable::StartClock(float Busy)
+{
+	GetWorldTimerManager().ClearTimer(TurnTimer);
+	Shown.ReadyAt = ServerNow() + Busy;
+	Shown.TurnEnd = Shown.TurnWhole = 0.f;
+	if (Shown.Phase == EOkeyPhase::Play)
+	{
+		Shown.TurnWhole = bAway[Shown.Turn] ? AwayTurnSeconds : Shown.bHundred ? HundredTurnSeconds : TurnSeconds;
+		Shown.TurnEnd = Shown.ReadyAt + Shown.TurnWhole;
+		GetWorldTimerManager().SetTimer(TurnTimer, this, &AOkeyTable::OnTurnTimeout, Busy + Shown.TurnWhole + 0.4f, false);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -498,6 +515,8 @@ void AOkeyTable::OnRep_Shown()
 		ShuffleStart = Now + GatherTime;
 		DealAt = ShuffleStart + ShuffleTime;
 		PlaySoundAt(ShuffleSound, FVector(0.f, 0.f, Top + 2.f), 0.9f);
+		SyncRack();
+		ReadRack(); // the hand may have come before the new okey
 		Settle(false, false);
 	}
 	else
@@ -601,6 +620,10 @@ void AOkeyTable::WantedTiles(TArray<FWant>& Out) const
 
 void AOkeyTable::Settle(bool bDealing, bool bAtOnce)
 {
+	if (Tiles.Num() != RYOkey::NumTiles)
+	{
+		return; // before BeginPlay
+	}
 	LayOutMelds();
 	TArray<FWant> Wants;
 	WantedTiles(Wants);
@@ -1001,9 +1024,10 @@ bool AOkeyTable::SyncRack()
 			bChanged = true;
 		}
 	}
-	if (New.Num() > 10)
+	if (New.Num() > 1)
 	{
-		// A new hand: by colour and number, from the left on the back row
+		// More than one tile at once is a new hand: by colour and number, from the left on the back row
+		New = Hand;
 		New.Sort([](const uint8 A, const uint8 B) { const uint8 FaceA = RYOkey::FaceOf(A), FaceB = RYOkey::FaceOf(B); return FaceA != FaceB ? FaceA < FaceB : A < B; });
 		for (uint8& Slot : Rack)
 		{
@@ -1371,6 +1395,10 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 	}
 	if (Shown.Phase != EOkeyPhase::Play)
 	{
+		if (ServerNow() < Shown.ReadyAt)
+		{
+			return; // that click was still meant for a tile
+		}
 		if (Action == ERYTactileAction::Press)
 		{
 			Tactile->LocalSendChoice(this, DealChoice);
@@ -1622,7 +1650,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		{
 			const bool bUse = bMine && Shown.Taken != RYOkey::Closed;
 			Out.Status = !bMine ? FText::FromString(FString::Printf(TEXT("Sıra: %s"), *SitterName(Sitters[Shown.Turn & 3])))
-				: Shown.bMustDraw ? INVTEXT("Sıra sende: taş çek") : bUse ? INVTEXT("Aldığın taşı kullan ya da yerine bırak") : INVTEXT("Sıra sende: taş at");
+				: Shown.bMustDraw ? INVTEXT("Sıra sende: taş çek") : bUse ? (Shown.MoveKind == EOkeyMove::Take ? INVTEXT("Aldığın taşı kullan ya da yerine bırak") : INVTEXT("Aldığın taşı da kullanmalısın")) : INVTEXT("Sıra sende: taş at");
 			Out.StatusTone = bUse ? ERYTactileHudTone::Warn : bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 			const float Left = FMath::Max(0.f, Shown.TurnEnd - Now);
 			if (Left < 10.f || bMine)
@@ -1649,7 +1677,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 
 	if (Shown.Phase != EOkeyPhase::Play)
 	{
-		Out.Controls.Add(FRYTactileHudControl(LMB, INVTEXT("Taşları Dağıt"), Seated >= 2));
+		Out.Controls.Add(FRYTactileHudControl(LMB, INVTEXT("Taşları Dağıt"), Seated >= 2 && Now >= Shown.ReadyAt));
 		Out.Controls.Add(FRYTactileHudControl(RMB, Shown.bHundred ? INVTEXT("Oyunu Değiştir: DÜZ OKEY") : INVTEXT("Oyunu Değiştir: 101 OKEY")));
 	}
 	else
@@ -1662,9 +1690,9 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		if (Held != RYOkey::Closed)
 		{
 			bLit = bTurn && !Shown.bMustDraw;
-			Does = AimAt == EAim::OwnThrown ? INVTEXT("Bırak: Taşı At") : AimAt == EAim::Middle && !Shown.bHundred ? INVTEXT("Bırak: Bitir")
+			Does = AimAt == EAim::Slot ? INVTEXT("Bırak: Buraya Diz") : !bLit ? INVTEXT("Bırak") : AimAt == EAim::OwnThrown ? INVTEXT("Bırak: Taşı At") : AimAt == EAim::Middle && !Shown.bHundred ? INVTEXT("Bırak: Bitir")
 				: AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: Taşı İşle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: Geri Ver")
-				: AimAt == EAim::Slot ? INVTEXT("Bırak: Buraya Diz") : INVTEXT("Bırak");
+				: INVTEXT("Bırak");
 		}
 		else if (AimAt == EAim::Stock && bDraw)
 		{
