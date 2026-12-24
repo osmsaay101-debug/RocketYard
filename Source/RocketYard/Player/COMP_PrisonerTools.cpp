@@ -2,6 +2,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 
@@ -775,6 +776,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	if (AClubStage::HandleClick(Prisoner()))
 	{
 		return; // G-100: a sip
+	}
+	if (ADormCanteen::HandleClick(Prisoner()))
+	{
+		return; // G-115: a sip or a puff
 	}
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{

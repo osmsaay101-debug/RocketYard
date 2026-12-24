@@ -105,6 +105,14 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_ClubSip(bool bPutDown);
 
+	/** G-115: buys the product with this number in DT_Canteen. The aim is the client's, everything else the server checks */
+	UFUNCTION(Server, Reliable)
+	void Server_CanteenBuy(uint8 Product);
+
+	/** G-115: a sip or a puff of what he holds from the canteen */
+	UFUNCTION(Server, Reliable)
+	void Server_CanteenUse();
+
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);

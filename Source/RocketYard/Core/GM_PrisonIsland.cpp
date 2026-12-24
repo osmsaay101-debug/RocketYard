@@ -12,7 +12,7 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Activities/ArmWrestleTable.h"
-#include "Activities/CookingSpot.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DiceDealer.h"
 #include "Activities/SolitaryCell.h"
 #include "Activities/WashedBarrel.h"
@@ -40,7 +40,7 @@
 
 namespace
 {
-	// Fish meat is still fish to the kitchen
+	// Fish meat is still fish to the quota
 	FName GetQuotaResource(FName ItemId)
 	{
 		return ItemId == FName(TEXT("FishMeat")) ? FName(TEXT("Fish")) : ItemId;
@@ -446,8 +446,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
-	SpawnAt<ACookingSpot>(World, FVector(10480.f, -16880.f, 445.f), 0.f);  // G-27: the barrel grill by the dorm kitchen
-	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
+	SpawnAt<ADormCanteen>(World, ADormCanteen::Spot, ADormCanteen::SpotYaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	for (int32 i = 0; i < ACasinoShipBase::NumDiceTables; ++i)

@@ -24,6 +24,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/PistiTable.h"
 #include "TimerManager.h"
@@ -102,6 +103,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	if (AClubStage::HandleUseKey(Prisoner()))
 	{
 		return; // G-100: money for the stage, a drink
+	}
+	if (ADormCanteen::HandleUseKey(Prisoner()))
+	{
+		return; // G-115: buys what he points at
 	}
 	ERYUse Use;
 	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
@@ -270,6 +275,23 @@ void UCOMP_PrisonerInteraction::Server_ClubSip_Implementation(bool bPutDown)
 	if (AClubStage* Club = AClubStage::Get(this))
 	{
 		bPutDown ? Club->ServerPutDown(Prisoner()) : Club->ServerSip(Prisoner());
+	}
+}
+
+// G-115. Who, how far and how often: ADormCanteen::ServerBuy and ServerUse
+void UCOMP_PrisonerInteraction::Server_CanteenBuy_Implementation(uint8 Product)
+{
+	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
+	{
+		Canteen->ServerBuy(Prisoner(), Product);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_CanteenUse_Implementation()
+{
+	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
+	{
+		Canteen->ServerUse(Prisoner());
 	}
 }
 

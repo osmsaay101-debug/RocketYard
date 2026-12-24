@@ -13,7 +13,6 @@ CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder.Cylinder")
 
 ART = [
     (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE}),
-    (unreal.CookingSpot, {"meat_mesh": SPHERE}),
     (unreal.DiceDealer, {"die_mesh": CUBE}),
     (unreal.ArmWrestleTable, {"stake_mesh": CYL}),
     (unreal.MineOreNode, {"vein_spot_mesh": SPHERE}),

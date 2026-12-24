@@ -1,5 +1,6 @@
 #include "Activities/ClubStage.h"
 #include "Activities/ClubGlass.h"
+#include "Activities/DormCanteen.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Animation/ABP_ClubPerformer.h"
@@ -655,7 +656,7 @@ void AClubStage::ServerBuy(ACH_Prisoner* Prisoner, int32 Kind)
 	{
 		return;
 	}
-	if (DrinkOf(Prisoner))
+	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner))
 	{
 		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return;
@@ -751,7 +752,7 @@ void AClubStage::ServerTake(ACH_Prisoner* Prisoner, AClubGlass* Glass)
 	{
 		return;
 	}
-	if (DrinkOf(Prisoner))
+	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner))
 	{
 		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return;
@@ -1368,6 +1369,47 @@ AClubStage::FGlass* AClubStage::GlassOf(const ACH_Prisoner* Who)
 	return Glasses.FindByPredicate([Who](const FGlass& G) { return G.Who.Get() == Who; });
 }
 
+void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool& bInView, float GripHeight, float T, bool bLit)
+{
+	const bool bOwnView = Who->IsLocallyControlled() && !Who->IsThirdPerson();
+	const FVector Fist(0.0, 0.0, GripHeight);
+	if (bInView != bOwnView)
+	{
+		bInView = bOwnView;
+		Thing->AttachToComponent(bOwnView ? static_cast<USceneComponent*>(Who->FirstPersonCamera) : Who->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, bOwnView ? NAME_None : ClubLocal::HandBone);
+	}
+	// 0: in front of him, 1: at the mouth
+	const float Up = FMath::SmoothStep(0.f, 0.28f, T) * (1.f - FMath::SmoothStep(0.68f, 1.f, T));
+	if (bOwnView)
+	{
+		const float Sway = FMath::Clamp(static_cast<float>(Who->GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(Who->GetWorld()->GetTimeSeconds() * 9.f) * 0.5f;
+		const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), bLit ? FVector(30.0, 3.0, -11.0) : FVector(34.0, 2.0, -7.0), static_cast<double>(Up));
+		const FTransform InView(FRotator(FMath::Lerp(bLit ? -20.f : 3.f, bLit ? -72.f : 112.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 15.f, Up)), At);
+		Thing->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
+		if (Who->FirstPersonHands)
+		{
+			Who->FirstPersonHands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(Fist)));
+		}
+		return;
+	}
+	FTransform Grip;
+	if (FRYHandRig::BodyGrip(Who->GetMesh()->GetSkeletalMeshAsset(), Grip))
+	{
+		// Upright in the fist, as far as the wrist can do that; at the mouth it tilts with the hand
+		const FTransform Hand = Grip * Who->GetMesh()->GetSocketTransform(ClubLocal::HandBone);
+		const FQuat Held = Hand.GetRotation().GetNormalized();
+		FVector Axis;
+		float Angle = 0.f;
+		FQuat::FindBetweenNormals(Held.GetUpVector(), FVector::UpVector).ToAxisAndAngle(Axis, Angle);
+		FQuat Turn = FQuat(Axis, FMath::Min(Angle, FMath::DegreesToRadians(50.f)) * (1.f - Up)) * Held;
+		if (bLit)
+		{
+			Turn = FQuat::Slerp(Turn, FRotationMatrix::MakeFromZ(Who->GetActorForwardVector()).ToQuat(), Up);
+		}
+		Thing->SetWorldLocationAndRotation(Hand.GetLocation() - Turn.RotateVector(Fist), Turn);
+	}
+}
+
 void AClubStage::UpdateDrinks(float DeltaSeconds)
 {
 	for (int32 i = Glasses.Num() - 1; i >= 0; --i)
@@ -1435,41 +1477,7 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 			G->Liquid->SetVisibility(G->Level > 0.03f);
 			G->Liquid->SetRelativeScale3D(FVector(1.0, 1.0, FMath::Max(0.03f, G->Level)));
 		}
-		const FVector Fist(0.0, 0.0, Drink->GripHeight);
-		if (G->bInView != bOwnView)
-		{
-			G->bInView = bOwnView;
-			G->Glass->AttachToComponent(bOwnView ? static_cast<USceneComponent*>(Who->FirstPersonCamera) : Who->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, bOwnView ? NAME_None : ClubLocal::HandBone);
-		}
-		// 0: in front of him, 1: at the mouth
-		const float T = G->SipAge / FMath::Max(0.1f, SipSeconds);
-		const float Up = FMath::SmoothStep(0.f, 0.28f, T) * (1.f - FMath::SmoothStep(0.68f, 1.f, T));
-		if (bOwnView)
-		{
-			const float Sway = FMath::Clamp(static_cast<float>(Who->GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f) * 0.5f;
-			const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(34.0, 2.0, -7.0), static_cast<double>(Up));
-			const FTransform InView(FRotator(FMath::Lerp(3.f, 112.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 15.f, Up)), At);
-			G->Glass->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
-			if (Who->FirstPersonHands)
-			{
-				Who->FirstPersonHands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(Fist)));
-			}
-		}
-		else
-		{
-			FTransform Grip;
-			if (FRYHandRig::BodyGrip(Who->GetMesh()->GetSkeletalMeshAsset(), Grip))
-			{
-				// Upright in the fist, as far as the wrist can do that; at the mouth it tilts with the hand
-				const FTransform Hand = Grip * Who->GetMesh()->GetSocketTransform(ClubLocal::HandBone);
-				const FQuat Held = Hand.GetRotation().GetNormalized();
-				FVector Axis;
-				float Angle = 0.f;
-				FQuat::FindBetweenNormals(Held.GetUpVector(), FVector::UpVector).ToAxisAndAngle(Axis, Angle);
-				const FQuat Turn = FQuat(Axis, FMath::Min(Angle, FMath::DegreesToRadians(50.f)) * (1.f - Up)) * Held;
-				G->Glass->SetWorldLocationAndRotation(Hand.GetLocation() - Turn.RotateVector(Fist), Turn);
-			}
-		}
+		HoldInHand(Who, G->Glass.Get(), G->bInView, Drink->GripHeight, G->SipAge / FMath::Max(0.1f, SipSeconds));
 	}
 
 	// The notes in the own fist until they fly

@@ -375,6 +375,7 @@ protected:
 	friend class UCOMP_ProximityVoice;
 	friend class APistiTable; // G-08: a seated player puts a card down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
+	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;

@@ -74,6 +74,7 @@ class ROCKETYARD_API ADormFixture : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 	friend class FRYDormPaperTest;
+	friend class FRYCanteenTest;
 
 public:
 	ADormFixture();
@@ -206,6 +207,9 @@ protected:
 	/** G-57, server: a new day brings a full roll */
 	UFUNCTION()
 	void HandlePhaseChanged(EDayPhase NewPhase);
+
+	/** G-57, server: a full roll in the holder */
+	void NewRoll();
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_Sound(EDormSound Sound, uint8 Variant);

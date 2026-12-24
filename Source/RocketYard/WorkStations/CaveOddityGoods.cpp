@@ -2,7 +2,6 @@
 // tuktuk's bed, given to the quota box. The carrying itself is that of every find (CaveOddity.cpp).
 #include "WorkStations/CaveOddity.h"
 
-#include "Activities/CookingSpot.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/ShapeComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -746,16 +745,8 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	{
 		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
 	}
-	static const FName Wood(TEXT("Wood")), Meat(TEXT("FishMeat")), Ore(TEXT("IronOre")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
-	bool bTakes = false;
-	if (At && Item.ItemId == Meat)
-	{
-		bTakes = At->IsA<ACookingSpot>();
-	}
-	else if (At && Item.ItemId == Ore)
-	{
-		bTakes = At->IsA<ASmeltingFurnace>();
-	}
+	static const FName Wood(TEXT("Wood")), Ore(TEXT("IronOre")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
+	bool bTakes = At && Item.ItemId == Ore && At->IsA<ASmeltingFurnace>();
 	if (const AVoxelMineGrid* Grid = Cast<AVoxelMineGrid>(At); Grid && (Item.ItemId == Wood || Item.ItemId == Fat || Item.ItemId == Metal))
 	{
 		bTakes = Grid->IsGhostSupportComponent(Hit.GetComponent());

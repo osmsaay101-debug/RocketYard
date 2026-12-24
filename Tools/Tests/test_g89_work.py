@@ -1,5 +1,5 @@
-# G-89 - the work places with goods as pieces: ore into the furnace out of the hands, the metal back into them, fish meat onto the
-# grill, the mole takes the corn that lies round its victim, the stone of the mine is not swallowed by the cart from the floor.
+# G-89 - the work places with goods as pieces: ore into the furnace out of the hands, the metal back into them, the mole
+# takes the corn that lies round its victim, the stone of the mine is not swallowed by the cart from the floor.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g89_work.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -55,36 +55,25 @@ def furnace(k=0):
     return T.actors(k, unreal.SmeltingFurnace)[0]
 
 
-def grill(k=0):
-    return T.actors(k, unreal.CookingSpot)[0]
-
-
 def s_free():
     for k in (0, 1):
         unreal.RYTestLibrary.call_later(T.pawn(k).get_component_by_class(unreal.COMP_PrisonerTools), "Server_EquipToolSlot 0", 0.0)
     put(1, front(furnace(), 170))
-    put(0, front(grill(), 110))
 
 
 def s_give():
     stash(1).add_legal_item(item("IronOre", 2))
-    stash(0).add_legal_item(item("FishMeat", 2))
     look(1, furnace().get_actor_location() + V(0, 0, 90))
-    look(0, grill().get_actor_location() + V(0, 0, 70))
 
 
 def c_give():
-    T.check("ore and meat are in the hands, one more of each at the feet", held(1) is not None and held(0) is not None and count(1, "IronOre") == 2 and count(0, "FishMeat") == 2,
-            "%s %s ore %d meat %d" % (held(1), held(0), count(1, "IronOre"), count(0, "FishMeat")))
-    T.shot(0, "meat_at_grill")
+    T.check("ore is in the hands, one more at the feet", held(1) is not None and count(1, "IronOre") == 2, "%s ore %d" % (held(1), count(1, "IronOre")))
     use(1)
-    use(0)
 
 
 def c_in():
     T.check("[E] puts the held ore into the furnace", furnace().get_editor_property("queued_iron_ore") == 1 and count(1, "IronOre") == 1 and held(1) is None,
             "in %d, ore %d, held %s" % (furnace().get_editor_property("queued_iron_ore"), count(1, "IronOre"), held(1)))
-    T.check("[E] puts the held meat onto the grill", count(0, "FishMeat") == 1 and held(0) is None, "meat %d, held %s" % (count(0, "FishMeat"), held(0)))
 
 
 def c_metal():
