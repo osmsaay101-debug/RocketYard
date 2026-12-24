@@ -1,0 +1,273 @@
+// G-128 without starting the game: the real okey table with two real players in a world of its own. What is thrown away lies in one pile, the view
+// stands still, and with the pointer alone a player draws, takes the neighbour's tile and throws one away.
+//   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Okey.Table; Quit" -unattended -nosplash -nullrhi
+#include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Activities/OkeyTable.h"
+#include "Activities/PistiTable.h"
+#include "Camera/CameraComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/PC_PrisonerController.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/WorldSettings.h"
+#include "Player/CH_Prisoner.h"
+#include "Tactile/RYTactileComponent.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYOkeyTableTest, "RocketYard.Okey.Table", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYOkeyTableTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RYOkeyTableTestWorld"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		World->EndPlay(EEndPlayReason::Quit); // this world has begun play: without it the water plugin falls over at the next garbage collection
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	World->GetWorldSettings()->NotifyBeginPlay(); // there is no game mode to do it
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto Wait = [World](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 1.f / 60.f)
+		{
+			++GFrameCounter; // an actor ticks once per frame number
+			World->Tick(LEVELTICK_All, 1.f / 60.f);
+		}
+	};
+	AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator, Always);
+	Ground->SetMobility(EComponentMobility::Movable);
+	Ground->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Ground->SetActorScale3D(FVector(22.0, 12.0, 1.0));
+	Ground->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+
+	AOkeyTable* Table = World->SpawnActor<AOkeyTable>(AOkeyTable::StaticClass(), FTransform(FRotator(0.f, 25.f, 0.f)), Always);
+	APistiTable* CardTable = World->SpawnActor<APistiTable>(APistiTable::StaticClass(), FTransform(FVector(700.0, 0.0, 0.0)), Always);
+	if (!TestTrue(TEXT("both tables"), Table && CardTable))
+	{
+		return false;
+	}
+
+	// ---- tea and ashtrays: on the cloth, clear of the racks, the thrown tiles, the groups and each other
+	for (ASeatedGameTable* Any : TArray<ASeatedGameTable*>{ Table, CardTable })
+	{
+		AOkeyTable* AsOkey = Cast<AOkeyTable>(Any);
+		const UInstancedStaticMeshComponent* Teas = AsOkey ? AsOkey->Teas : nullptr;
+		if (!Teas)
+		{
+			TInlineComponentArray<UInstancedStaticMeshComponent*> All(Any);
+			UInstancedStaticMeshComponent** Found = All.FindByPredicate([](const UInstancedStaticMeshComponent* C) { return C->GetFName() == TEXT("Teas"); });
+			Teas = Found ? *Found : nullptr;
+		}
+		TestTrue(TEXT("a glass of tea for every stool"), Teas && Teas->GetStaticMesh() && Teas->GetInstanceCount() == 4);
+	}
+	TestTrue(TEXT("two ashtrays, and something rises from every glass and ashtray"), Table->Ashtrays->GetStaticMesh() && Table->Ashtrays->GetInstanceCount() == 2
+		&& Table->Wisps->GetStaticMesh() && Table->Wisps->GetInstanceCount() == 6);
+	{
+		struct FThing { FVector2D At; float Radius; };
+		TArray<FThing> Things;
+		auto Add = [&Things](const UInstancedStaticMeshComponent* Mesh, float Radius)
+		{
+			for (int32 i = 0; i < Mesh->GetInstanceCount(); ++i)
+			{
+				FTransform At;
+				Mesh->GetInstanceTransform(i, At);
+				Things.Add({ FVector2D(At.GetLocation()), Radius });
+			}
+		};
+		Add(Table->Teas, 5.4f);
+		Add(Table->Ashtrays, 4.7f);
+		bool bFree = true, bOn = true;
+		for (int32 a = 0; a < Things.Num(); ++a)
+		{
+			bOn &= Things[a].At.GetAbsMax() + Things[a].Radius < 46.6;
+			for (int32 b = a + 1; b < Things.Num(); ++b)
+			{
+				bFree &= FVector2D::Distance(Things[a].At, Things[b].At) > Things[a].Radius + Things[b].Radius;
+			}
+			for (int32 s = 0; s < 4; ++s)
+			{
+				const FVector2D Mine(AOkeyTable::SeatFrame(s).InverseTransformPosition(FVector(Things[a].At, 0.0)));
+				const auto Clear = [&](const FBox2D& Box) { return FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Mine)) > Things[a].Radius; };
+				bFree &= Clear(FBox2D(FVector2D(-46.0, -23.0), FVector2D(-36.0, 23.0)))       // the rack
+					&& Clear(FBox2D(FVector2D(-43.7, 25.9), FVector2D(-39.3, 29.3)))          // the thrown tiles
+					&& Clear(FBox2D(FVector2D(-35.0, -34.5), FVector2D(-12.0, 11.5)));        // the groups
+			}
+		}
+		TestTrue(TEXT("they stand on the cloth"), bOn);
+		TestTrue(TEXT("nothing of the game lies where they stand"), bFree);
+	}
+
+	// ---- two players; the first one is the player of this machine
+	APC_PrisonerController* PC[2] = {};
+	ACH_Prisoner* P[2] = {};
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FTransform Frame = AOkeyTable::SeatFrame(i * 2) * Table->GetActorTransform();
+		PC[i] = World->SpawnActor<APC_PrisonerController>(APC_PrisonerController::StaticClass(), FTransform::Identity, Always);
+		P[i] = World->SpawnActor<ACH_Prisoner>(ACH_Prisoner::StaticClass(), FTransform(Frame.GetRotation(), Frame.TransformPosition(FVector(-150.0, 0.0, 100.0))), Always);
+		if (!TestTrue(TEXT("prisoner and controller"), PC[i] && P[i]))
+		{
+			return false;
+		}
+		if (i == 0) { PC[i]->SetAsLocalPlayerController(); }
+		PC[i]->Possess(P[i]);
+	}
+	Wait(0.4f);
+	P[0]->ToggleCameraPerspective(); // he came seeing himself from behind
+	const FOkeyShown& Shown = Table->Shown;
+	for (int32 i = 0; i < 2; ++i) { IInteractableInterface::Execute_Interact(Table, PC[i]); }
+	Wait(1.5f);
+	if (!TestTrue(TEXT("both sit opposite each other"), Table->SeatOf(P[0]) == 0 && Table->SeatOf(P[1]) == 2 && Table->LocalSeat == 0))
+	{
+		return false;
+	}
+	TestFalse(TEXT("at the table he sees with his own eyes"), P[0]->IsThirdPerson());
+	URYTactileComponent* Mouse = P[0]->GetTactileComponent();
+	const FRotator Look = PC[0]->GetControlRotation();
+	const FVector Eye = Table->PointerAim().ViewLoc;
+	bool bTook = true;
+	for (int32 i = 0; i < 20; ++i) { bTook &= Mouse->LocalTakeLook(FVector2D(i % 2 ? 9.0 : -7.0, 5.0)); }
+	Wait(0.2f);
+	TestTrue(TEXT("the view stands still when the mouse moves"), bTook && PC[0]->GetControlRotation().Equals(Look, 0.01f) && Table->PointerAim().ViewLoc.Equals(Eye, 0.01));
+	FVector Under;
+	TestTrue(TEXT("the screen gets the pointer"), Table->TactilePointer(Under) && !Under.Equals(Eye, 1.0));
+
+	/** The pointer over a point of the table, as the mouse would bring it there. False: the view does not reach it */
+	auto PointAt = [&](const FVector& Spot)
+	{
+		const FVector To = Look.UnrotateVector(Table->GetActorTransform().TransformPosition(Spot) - Table->PointerAim().ViewLoc);
+		const FVector2D Goal(To.Y / To.X, To.Z / To.X);
+		Mouse->LocalTakeLook(FVector2D(-1000.0, -1000.0)); // into the corner first: how far one unit goes
+		const FVector2D Corner = Table->Pointer;
+		Mouse->LocalTakeLook(FVector2D(1.0, 1.0));
+		const FVector2D Unit = Table->Pointer - Corner;
+		Mouse->LocalTakeLook((Goal - Table->Pointer) / Unit);
+		Wait(0.05f);
+		return Table->Pointer.Equals(Goal, 0.001);
+	};
+	auto Press = [&](bool bDown) { Mouse->Debug_LocalInput(bDown ? 0 : 1); Wait(0.1f); };
+	auto Ready = [&]() { Wait(FMath::Max(0.f, Shown.ReadyAt - Table->ServerNow()) + 0.1f); };
+	auto Other = [&](int32 Choice) { P[1]->GetTactileComponent()->Server_StationChoice_Implementation(Table, Choice); Ready(); };
+	auto SlotOf = [&](uint8 Tile) { for (int32 i = 0; i < AOkeyTable::NumSlots; ++i) { if (Table->Rack[i] == Tile) { return i; } } return static_cast<int32>(INDEX_NONE); };
+	auto OnSlot = [&](int32 Slot) { return AOkeyTable::SlotSpot(Slot).TransformPosition(FVector(0.0, 0.0, 1.1)); };
+	auto PileTop = [&](int32 Seat) { return Table->ThrownSpot(Seat, Table->NumThrown(Seat) - 1, Table->NumThrown(Seat)) + FVector(0.0, 0.0, 1.1); };
+
+	Ready();
+	Press(true); // deals
+	Press(false);
+	Ready();
+	Wait(1.f);
+	if (!TestTrue(TEXT("a hand is dealt"), Shown.Phase == EOkeyPhase::Play))
+	{
+		return false;
+	}
+	bool bReach = true;
+	for (const int32 Slot : { 0, 7, 14, 15, 22, 29 })
+	{
+		bReach &= PointAt(OnSlot(Slot)) && Table->AimAt == AOkeyTable::EAim::Slot && Table->AimIndex == Slot;
+	}
+	TestTrue(TEXT("the pointer reaches both ends of both rows of the rack"), bReach);
+
+	// ---- a few turns: he draws and throws with the pointer alone, the other one only plays along
+	int32 Turns = 0, Thrown = 0;
+	bool bDrew = true, bThrew = true, bTookLeft = false;
+	for (int32 Guard = 0; Guard < 40 && Turns < 16 && Shown.Phase == EOkeyPhase::Play; ++Guard)
+	{
+		Ready();
+		if (Shown.Turn != 0)
+		{
+			const int32 Player = Table->PlayerOfSeat(2);
+			if (Shown.bMustDraw) { Other(AOkeyTable::DrawChoice); }
+			Other(AOkeyTable::DiscardChoice + Table->Rules.PickDiscard(Player));
+			continue;
+		}
+		++Turns;
+		if (Shown.bMustDraw)
+		{
+			const int32 Left = Table->LeftOf(0);
+			const int32 There = Table->NumThrown(Left);
+			const bool bLeft = !bTookLeft && !Shown.bHundred && There >= 4;
+			bReach &= PointAt(bLeft ? PileTop(Left) : FVector(9.0, 0.0, 58.5));
+			TestTrue(TEXT("it aims at the stock, or at the top of the neighbour's pile"), Table->AimAt == (bLeft ? AOkeyTable::EAim::Left : AOkeyTable::EAim::Stock));
+			Press(true);
+			Press(false);
+			Ready();
+			bDrew &= !Shown.bMustDraw;
+			if (bLeft)
+			{
+				bTookLeft = Table->NumThrown(Left) == There - 1;
+			}
+			Wait(0.3f);
+		}
+		const TArray<uint8> Hand = Mouse->GetStationPrivate();
+		const uint8 Tile = Table->Rules.PickDiscard(Table->PlayerOfSeat(0));
+		const int32 Slot = SlotOf(Tile);
+		if (!TestTrue(TEXT("the tile stands on the rack"), Hand.Contains(Tile) && Slot != INDEX_NONE))
+		{
+			break;
+		}
+		bReach &= PointAt(OnSlot(Slot));
+		Press(true);
+		bThrew &= Table->Held == Tile;
+		const int32 Mine = Table->NumThrown(0);
+		bReach &= PointAt(Mine > 0 ? PileTop(0) : Table->ThrownSpot(0, 0, 1));
+		Wait(0.4f);
+		const int32 Index = Table->Tiles.IndexOfByPredicate([Tile](const AOkeyTable::FTile& T) { return T.Id == Tile; });
+		const FVector Over = Table->Tiles[Index].Now.GetLocation() - Table->ThrownSpot(0, Mine, Mine + 1);
+		bThrew &= Over.Size2D() < 0.6 && Over.Z > 1.0 && Over.Z < 4.0; // it hovers over the pile
+		Press(false);
+		Wait(0.2f);
+		bThrew &= Table->NumThrown(0) == Mine + 1 && Shown.Thrown[0].Tiles.Last() == Tile;
+		++Thrown;
+	}
+	TestTrue(TEXT("sixteen turns"), Turns == 16 && Thrown == 16);
+	TestTrue(TEXT("a click on the stock draws"), bDrew);
+	TestTrue(TEXT("a tile dragged over the own pile hovers there and is thrown away"), bThrew);
+	TestTrue(TEXT("the neighbour's last tile was taken from the top of his pile"), bTookLeft);
+	TestTrue(TEXT("the pointer reached everything without moving the view"), bReach && PC[0]->GetControlRotation().Equals(Look, 0.01f));
+
+	// ---- the piles
+	Wait(2.f);
+	for (const int32 Seat : { 0, 2 })
+	{
+		const int32 Count = Table->NumThrown(Seat);
+		TArray<const AOkeyTable::FTile*> Pile;
+		for (const AOkeyTable::FTile& Tile : Table->Tiles) { if (Tile.Zone == AOkeyTable::EZone::Thrown && Tile.Whose == Seat) { Pile.Add(&Tile); } }
+		Pile.Sort([](const AOkeyTable::FTile& A, const AOkeyTable::FTile& B) { return A.Place < B.Place; });
+		bool bOne = Pile.Num() == Count && Count > 12, bUp = true;
+		int32 Seen = 0;
+		for (int32 i = 0; i < Pile.Num(); ++i)
+		{
+			const FVector At = Pile[i]->Now.GetLocation();
+			bOne &= FVector::Dist2D(At, Pile.Last()->Now.GetLocation()) < 0.6;
+			bUp &= i == 0 || At.Z > Pile[i - 1]->Now.GetLocation().Z - 0.02;
+			Seen += Pile[i]->Now.GetScale3D().X > 0.9;
+		}
+		AddInfo(FString::Printf(TEXT("pile of stool %d: %d tiles, %d seen, top at %.1f"), Seat, Count, Seen, Pile.Num() > 0 ? Pile.Last()->Now.GetLocation().Z : 0.0));
+		TestTrue(TEXT("all the tiles somebody threw away lie at one place"), bOne);
+		TestTrue(TEXT("every one on top of the one before"), bUp);
+		TestTrue(TEXT("the pile stops growing"), Seen == 12 && Pile.Last()->Now.GetLocation().Z < 58.0 + 12 * 1.1 + 0.5);
+	}
+
+	// ---- up again
+	P[0]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);
+	Wait(1.f);
+	TestTrue(TEXT("he stands beside the table and has his old view back"), !P[0]->IsSeated() && P[0]->IsThirdPerson() && Table->LocalSeat == INDEX_NONE);
+	TestFalse(TEXT("the mouse turns the view again"), Mouse->LocalTakeLook(FVector2D(1.0, 0.0)));
+	return true;
+}
+
+#endif

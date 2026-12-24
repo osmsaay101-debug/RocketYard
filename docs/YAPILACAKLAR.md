@@ -3492,19 +3492,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi. Misafirin ekranında gardiyanın kilitli köprü kapısından geçişi yalnızca kodda; kullanıcı oyunda görecek.
 
 - [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
-  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
-  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün".
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `UI/WBP_TactileHud.*` (imleç), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
+  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün". Aynı gün ek: "okeyde yana atılan taşlar üst üste dursun yan yana değil" ve "okey oynarken ekran sabit kalsın böyle başımız dönüyor pişti ve batakta da sabit olsun".
   - **Yapılacak:**
     1. İki masa hücre 3 ve 4'ten çıkıp koğuş avlusunda yan yana dursun; yürüyüşü, sahaları ve gardiyan yolunu kapatmasın.
     2. Masalar ve tabureler daha ayrıntılı olsun; üstlerinde küllük ve ince belli bardakta çay dursun.
-    3. Oturunca kamera masaya eğilsin; kartlar, taşlar ve ortası oturduğun yerden büyük ve net görünsün.
-    4. Haritaya yeni ışık eklenmez.
+    3. Oturunca ekran sabit kalsın (okey, pişti, batak): kamera bütün masayı ve eli tek açıda göstersin, fare görüntüyü döndürmek yerine ekranda bir imleç gezdirsin; kart ve taş imleçle seçilsin.
+    4. Okeyde atılan taşlar yan yana dizilmesin: her oyuncunun attığı taşlar köşede tek yığında üst üste dursun, en üstte son atılan görünsün.
+    5. Haritaya yeni ışık eklenmez.
   - **Bitti sayılır:**
     - [ ] Derleme ve bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor.
-    - [ ] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor (`docs/img/g128/masalar.jpg`; sekiz taburenin de çevresi boş).
+    - [x] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net: ıstakadaki taş %17, eldeki kart %33, masadaki kart %56 daha büyük (eski değerler eski kameradan hesaplandı).
+    - [x] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma imleç yığının üstündeyken çalışıyor (`RocketYard.Okey.Table` ve motor resmi).
+    - [x] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (`RocketYard.Okey.Table`, `RocketYard.Pisti.Table`).
+    - [x] Kare süresi önce ve sonra ölçüldü: avludan 7,28 → 7,30 ms, koğuş kapısından 8,85 → 9,07 ms, tabureden 6,94 → 7,34 ms.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden `RocketYard.DormEvening` kalıyor (masalar kaldırılınca da aynı yerde; G-132), `RocketYard.Baskets` bazen kalıyor (G-133).
 
 - [ ] **G-129** Koğuş adası için etkileşimli yerleşim editörü — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-129-kogus-editoru
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Tools/DormEditor/`, yeni `Tools/UE5/dorm_layout_g129.py`, `Activities/DormFixture.cpp` ve `Activities/DormCanteen.*` (yerin tablodan okunması), `Content/Data/DT_DormLayout`.
@@ -3513,13 +3517,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Adanın üstten görünüşü üzerinde sürüklenen bir sayfa: koğuş, binadaki delik, bahçe duvarındaki delik, futbol sahası, basket sahası, kantin, pişti masası, okey masası, spor aletleri.
     2. Futbol ve basket sahasının boyutu da değişir; öbürleri yalnız taşınır.
     3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
-    4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir. (2026-12-24: kullanıcı yerleşimini hemen istediği için masalar avluya bu maddeyle çıktı; masaların kendisini G-128 geliştirir.)
+    4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
     5. (2026-12-24, kullanıcı: "döndürme de ekle") Koğuş, iki saha, kantin, iki masa ve spor aletleri döner de; delikler duvarın parçası olduğu için dönmez.
     6. (2026-12-24, kullanıcı: "ağaçlar bilek güreşi her şeyi oynatabilelim") Avludaki ağaçlar, banklar, ışık direkleri, çeşme, pano ve bilek güreşi masası da taşınır ve döner; duvarın dışındaki ağaç, kaya ve çalılar da. Yerinde kalanlar: bahçe duvarı ve köprü kapısı.
     7. (2026-12-24, kullanıcı: "menüden ağaç ve bank ekeleybilelim") Menüdeki "+ Ağaç" ve "+ Bank" yeni parça koyar; eklenen parça silinebilir. Betik eklenenleri haritadaki benzerinden çoğaltır, silineni kaldırır.
     8. (2026-12-24, kullanıcı: "ben bi tane şekil kaydettim onu oyuna geçir direk") Kullanıcının editörde kaydettiği yerleşim haritaya ve oyuna işlenir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [x] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
     - [x] Delikler dışındaki parçalar tutamaçtan, tuşla ve açı yazarak dönüyor; açı da kaydediliyor.
     - [x] Ağaç, bank, direk, çeşme, pano, kaya, çalı ve bilek güreşi masası da editörde taşınıp dönüyor; pano koğuşla birlikte gidiyor.
@@ -3553,6 +3557,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
+
+- [ ] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormEveningTest.cpp`
+  - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Main'de G-130 birleştikten sonra `RocketYard.DormEvening` "by day he goes where he is sent" satırında kalıyor. Gardiyan x 9862'den x 6000'e gönderiliyor, x 6904'te geri dönüyor (beklenen: 6300'ün altı). Her koşuda aynı değer; avludaki masalar kaldırılınca da aynı.
+  - **Yapılacak:**
+    1. Yolu neyin kestiğini bul (`DirectedTravelTimer` 20 sn'de bitiyor; G-130'un görme, duyma ve bekleme değişiklikleri).
+    2. Gardiyan gönderildiği yere varsın ya da süre yola göre hesaplansın.
+  - **Bitti sayılır:**
+    - [ ] `RocketYard.DormEvening` geçiyor.
+
+- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
+  - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Aynı DLL ile üst üste koşularda bir geçti, iki kaldı: "one press: six cobs are in the basket". G-124 main'e girmeden önceki iki koşuda geçmişti; nedeni henüz bilinmiyor.
+  - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
+  - **Bitti sayılır:**
+    - [ ] Test üst üste on kez geçiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

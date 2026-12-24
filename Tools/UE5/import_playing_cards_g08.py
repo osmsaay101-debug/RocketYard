@@ -65,10 +65,12 @@ float2 Cm = min(UV, 1 - UV) * float2(7.5, 10.7);                                
 float H = saturate(Highlight);
 float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.05, 0.24, min(Cm.x, Cm.y));
 Glow = H * Warm * Rim * min(RimGlow, 0.2);                                       // the card he points at: a thin warm edge, its face stays paper
+Glow += Pic * FaceGlow;                                                          // G-128: a hand held with its back to the yard's lamp is not black
 return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 """
 SPECULAR = 0.12
 BRIGHTNESS = 0.6                                                                # the dorm's table
+FACE_GLOW = 0.07                                                                # outside at night there is one lamp; the ship's tables have their own: none there
 SHIP_BRIGHTNESS = 0.18                                                          # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
 
 
@@ -82,8 +84,9 @@ def material():
         MEL.get_inputs_for_material_expression(m, pic)[0].set_editor_property("code", ATLAS_UV.strip())
         MEL.get_material_property_input_node(m, P.MP_SPECULAR).set_editor_property("default_value", SPECULAR)
         for n in MEL.get_inputs_for_material_expression(m, look):
-            if isinstance(n, unreal.MaterialExpressionScalarParameter) and str(n.get_editor_property("parameter_name")) == "Brightness":
-                n.set_editor_property("default_value", BRIGHTNESS)
+            new = {"Brightness": BRIGHTNESS, "FaceGlow": FACE_GLOW}.get(str(n.get_editor_property("parameter_name"))) if isinstance(n, unreal.MaterialExpressionScalarParameter) else None
+            if new is not None:
+                n.set_editor_property("default_value", new)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
         log("M_PlayingCard: new code")
@@ -124,7 +127,7 @@ def material():
     at = custom(ATLAS_UV, 2, (), ("UV", uv, ""), ("Vc", vc, ""), ("Id", data(0, "CardId", 52.0), ""))
     pic = node("TextureSample", ("UVs", at, ""), texture=unreal.load_asset(DEST + "/T_PlayingCards"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     look = custom(LOOK, 3, (("Rough", 1), ("Glow", 3)), ("Pic", pic, "RGB"), ("UV", uv, ""), ("Vc", vc, ""), ("Highlight", data(1, "Highlight", 0.0), ""),
-                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 0.2), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
+                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 0.2), ""), ("FaceGlow", par("FaceGlow", FACE_GLOW), ""),
                   ("Brightness", par("Brightness", BRIGHTNESS), ""))
     # the same on the screen by day and by night
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))
@@ -143,6 +146,7 @@ def ship():
     i = unreal.load_asset(path)
     MEL.set_material_instance_parent(i, unreal.load_asset(DEST + "/M_PlayingCard"))
     MEL.set_material_instance_scalar_parameter_value(i, "Brightness", SHIP_BRIGHTNESS)
+    MEL.set_material_instance_scalar_parameter_value(i, "FaceGlow", 0.0)
     MEL.update_material_instance(i)
     EAL.save_asset(path, only_if_is_dirty=False)
     log("MI_PlayingCard_Casino: Brightness %.2f, the dorm's %.2f" % (MEL.get_material_instance_scalar_parameter_value(i, "Brightness"), MEL.get_material_default_scalar_parameter_value(unreal.load_asset(DEST + "/M_PlayingCard"), "Brightness")))

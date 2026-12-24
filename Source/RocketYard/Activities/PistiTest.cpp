@@ -232,7 +232,8 @@ namespace RYPistiTestLocal
 			{
 				Eye->SetWorldLocationAndRotation(From, (To - From).Rotation());
 			}
-			Eye->FOVAngle = Me ? 90.f : Fov;
+			const ASeatedGameTable* At = ASeatedGameTable::SatOn(Me);
+			Eye->FOVAngle = At ? At->GetSeatFov() : Me ? 90.f : Fov;
 			for (int32 i = 0; i < 10; ++i)
 			{
 				Eye->CaptureScene();
@@ -387,30 +388,50 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 		bool bOthers = true;
 		for (const int32 i : Table->HandZone[2]) { bOthers &= Table->Cards[i].Id == RYPisti::Closed; }
 		TestTrue(TEXT("the other hand shows nothing"), bOthers);
-		const FRotator Seat = PC[0]->GetControlRotation();
-		AddInfo(FString::Printf(TEXT("view %s, pointed %d"), *Seat.ToCompactString(), Table->Pointed));
 		Camera.Shoot(World, TEXT("3_turn"), P[0]);
-		TSet<int32> Reached;
-		for (float Yaw = -24.f; Yaw <= 24.f; Yaw += 1.f)
+		// The mouse moves the pointer, never the view (G-128)
+		const FRotator Seat = PC[0]->GetControlRotation();
+		const FVector Eyes = RYPistiTestLocal::EyeOf(P[0])->GetComponentLocation();
+		URYTactileComponent* Mouse = P[0]->GetTactileComponent();
+		bool bTook = Mouse->LocalTakeLook(FVector2D(3.0, 2.0)) && Mouse->LocalTakeLook(FVector2D(-2.0, -5.0));
+		Wait(0.3f);
+		TestTrue(TEXT("the view stands still when the mouse moves"), bTook && PC[0]->GetControlRotation().Equals(Seat, 0.01f)
+			&& RYPistiTestLocal::EyeOf(P[0])->GetComponentLocation().Equals(Eyes, 0.05f) && FMath::IsNearlyEqual(FRotator::NormalizeAxis(Seat.Pitch), Table->GetSeatViewPitch(), 0.5f));
+		/** The pointer over a point of the world, as the mouse would bring it there */
+		auto PointAt = [&](const FVector& Spot)
 		{
-			PC[0]->SetControlRotation(FRotator(Seat.Pitch, Seat.Yaw + Yaw, 0.f));
-			Wait(0.04f);
-			if (Table->Pointed != INDEX_NONE) { Reached.Add(Table->Pointed); }
+			const FVector To = Seat.UnrotateVector(Spot - Table->PointerAim().ViewLoc);
+			const FVector2D Way = FVector2D(To.Y / To.X, To.Z / To.X) - Table->Pointer;
+			const FVector2D Old = Table->Pointer;
+			Mouse->LocalTakeLook(FVector2D(1.0, 0.0));
+			const double Unit = Table->Pointer.X - Old.X;
+			Mouse->LocalTakeLook(FVector2D(Way.X / Unit - 1.0, Way.Y / Unit));
+			Wait(0.1f);
+		};
+		TSet<int32> Reached;
+		bool bRight = true;
+		const FTransform Fan = Table->FanOf(0) * Table->GetActorTransform();
+		for (int32 i = 0; i < Hand.Num(); ++i)
+		{
+			PointAt(Table->FanCard(Fan, i, Hand.Num(), true, 0.f).TransformPosition(FVector(3.0, -2.0, 0.0)));
+			bRight &= Table->Pointed == Hand[i];
+			Reached.Add(Table->Pointed);
 		}
-		TestEqual(TEXT("turning the head a little reaches all four cards"), Reached.Num(), 4);
-		PC[0]->SetControlRotation(FRotator(Seat.Pitch, Seat.Yaw + 5.f, 0.f));
+		TestTrue(TEXT("the pointer reaches each of the four cards"), bRight && Reached.Num() == 4);
+		PointAt(Table->GetActorTransform().TransformPosition(FVector(0.0, 0.0, 58.0)));
+		TestEqual(TEXT("beside the cards it chooses none"), Table->Pointed, static_cast<int32>(INDEX_NONE));
+		PointAt(Table->FanCard(Fan, 2, Hand.Num(), true, 0.f).TransformPosition(FVector(3.0, -2.0, 0.0)));
 		Wait(0.5f);
 		Camera.Shoot(World, TEXT("4_look_at_card"), P[0]);
 		const int32 Looked = Table->Pointed;
-		if (TestTrue(TEXT("he looks at a card and it is his turn"), Looked != INDEX_NONE && Table->IsMyTurn()))
+		if (TestTrue(TEXT("he points at a card and it is his turn"), Looked != INDEX_NONE && Table->IsMyTurn()))
 		{
 			const uint8 Card = Table->Cards[Looked].Id;
 			P[0]->GetTactileComponent()->Debug_LocalInput(0);
-			TestTrue(TEXT("a click plays the card he looks at"), Shown.Move == 2 && Shown.MoveCard == Card);
+			TestTrue(TEXT("a click plays the card he points at"), Shown.Move == 2 && Shown.MoveCard == Card);
 		}
 		Wait(0.12f);
 		Camera.Shoot(World, TEXT("5_card_flies"), P[0]);
-		PC[0]->SetControlRotation(Seat);
 	}
 	Camera.Shoot(World, TEXT("6_two_players"), nullptr, FVector(-60.0, 210.0, 160.0), FVector(0.0, 0.0, 62.0), 55.f);
 

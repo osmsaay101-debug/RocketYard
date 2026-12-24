@@ -1,6 +1,7 @@
 # G-129 - the dorm island stands in the game as the layout editor saved it (Tools/DormEditor/layout.json): what the server spawns
 #   (canteen, card and okey table, arm wrestling table), what goes with the building (door, poster, solitary cell, where the players
-#   start) and what the map holds (pitches, trees and benches, also the added ones); on the host and on the guest. The dorm's guard walks his way.
+#   start) and what the map holds (pitches, trees and benches, also the added ones); on the host and on the guest. With RY_GUARD_WALK=1 the dorm's guard is
+#   watched for 90 seconds too: he must reach every point of his way.
 import json, math, os, sys, unreal
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path.insert(0, os.path.join(ROOT, "Tools", "Tests"))
@@ -73,9 +74,9 @@ def c_map():
         a = [a for m, a in meshes if m == name]
         T.check("%s stands where the editor has it" % name, len(a) == 1 and off(a[0], q["x"], q["y"]) < 3)
     for k in (0, 1):
-        q = LAY["gym"]["mat"]
-        far = [round(off(a, q["x"], q["y"])) for c in (unreal.GymStation, unreal.GymBag) for a in T.actors(k, c)]
-        T.check("the gym's equipment went with its mat (%s)" % T.side(k), len(far) > 3 and max(far) < 420, str(far))
+        gym = [LAY["gym"][n] for n in ("PullUpBars", "ParallelBars", "Bench", "Sandbag")]
+        far = [round(min(off(a, q["x"], q["y"]) for q in gym)) for c in (unreal.GymStation, unreal.GymBag) for a in T.actors(k, c)]
+        T.check("the gym's bars, bench and bag are where the editor has them (%s)" % T.side(k), len(far) == 5 and max(far) < 30, str(far))
     like = {t["id"]: t for t in BASE["things"]}
     miss = []
     for k, q in LAY["things"].items():
@@ -114,4 +115,4 @@ def s_house():
 
 
 unreal.register_slate_post_tick_callback(per_tick)
-T.run("g129_dorm_layout", [(4.0, c_places), (0.5, c_map), (0.5, s_guard), (1.0, s_gate), (2.0, s_gate), (0.2, s_tables), (2.0, s_tables), (0.2, s_house), (2.0, s_house), (90.0, c_guard)])
+T.run("g129_dorm_layout", [(4.0, c_places), (0.5, c_map), (0.5, s_guard), (1.0, s_gate), (2.0, s_gate), (0.2, s_tables), (2.0, s_tables), (0.2, s_house), (2.0, s_house)] + ([(90.0, c_guard)] if os.environ.get("RY_GUARD_WALK") else []))

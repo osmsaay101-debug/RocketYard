@@ -16,6 +16,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
+#include "Tactile/RYTactileStation.h"
 
 void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
@@ -133,6 +134,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const ACH_Prisoner* TactilePrisoner = Cast<ACH_Prisoner>(PC->GetPawn());
 			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
 			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
+			if (CrosshairDot)
+			{
+				// G-128: where the mouse moves a pointer over the work (UWBP_TactileHud) nothing is in the middle of the screen
+				const IRYTactileStation* Worked = bWorkingStation ? Cast<IRYTactileStation>(LocalTactile->GetActiveStation()) : nullptr;
+				FVector Under;
+				const float Seen = Worked && Worked->TactilePointer(Under) ? 0.f : 1.f;
+				if (CrosshairDot->GetRenderOpacity() != Seen)
+				{
+					CrosshairDot->SetRenderOpacity(Seen);
+					if (ToolDockRow)
+					{
+						ToolDockRow->SetRenderOpacity(Seen); // the tools are put away there, and what lies nearest to him is behind them
+					}
+				}
+			}
 
 			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{

@@ -182,7 +182,7 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(),
 		House.TransformPosition(ADormEscapePoster::HouseSpot + RYDormLayout::Place(TEXT("DormHole"), FTransform::Identity).GetLocation())));
 
-	// G-08, G-109: the card table and the okey table in the yard, where the layout editor (G-129) has them, on the ground there and neither of them quite straight
+	// G-08, G-109, G-128: the card table and the okey table in the yard, where the layout editor (G-129) has them, on the ground there and neither of them quite straight
 	const auto SetUp = [World](UClass* Table, FName Row, const FTransform& Default)
 	{
 		FTransform At = RYDormLayout::Place(Row, Default);
@@ -192,7 +192,7 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 		{
 			At.SetLocation(FVector(Spot.X, Spot.Y, Ground.ImpactPoint.Z));
 		}
-		World->SpawnActor<AActor>(Table, At);
+		World->SpawnActor<ASeatedGameTable>(Table, At);
 	};
 	SetUp(APistiTable::StaticClass(), TEXT("PistiTable"), FTransform(FRotator(0.f, 97.f, 0.f), FVector(11620.f, -15600.f, 446.6f)));
 	SetUp(AOkeyTable::StaticClass(), TEXT("OkeyTable"), FTransform(FRotator(0.f, 81.f, 0.f), FVector(11990.f, -15600.f, 446.6f)));

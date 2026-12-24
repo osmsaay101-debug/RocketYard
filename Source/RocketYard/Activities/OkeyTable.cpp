@@ -14,12 +14,12 @@
 #include "Tactile/RYTactileComponent.h"
 #include "TimerManager.h"
 
-// Cell 4, beside the card table's: in the middle of the free floor, like that one
-const FVector AOkeyTable::HouseSpot(548.f, -303.f, 1.6f);
+// Beside the card table, room for a walk between the two
+const FVector AOkeyTable::YardSpot(1900.f, 160.f, 1.6f);
 
 namespace RYOkeyTable
 {
-	constexpr float Top = 58.f;             // the cloth of SM_Okey_Table
+	constexpr float Top = 58.f;             // the cloth of SM_Yard_Table
 	constexpr float TileLong = 4.f;         // SM_OkeyTile, the foot of its picture is at -X
 	constexpr float TileWide = 2.95f;       // from one tile to the next
 	constexpr float TileThick = 1.1f;
@@ -40,8 +40,9 @@ namespace RYOkeyTable
 	constexpr float StockFar = 8.6f;        // the first row of stacks
 	const FVector2D IndicatorSpot(-6.6f, 0.f);
 	const FVector2D FinishSpot(-6.6f, 5.f);
-	// Thrown away: the last tile lies alone beside the rack, the older ones behind it
-	const FVector2D LastThrown(-41.5f, 27.6f);
+	// Thrown away: beside the rack, every tile on top of the one before. A pile grows this high; after that its oldest tiles sink into the lowest one.
+	const FVector2D ThrownPile(-41.5f, 27.6f);
+	constexpr int32 ThrownHigh = 12;
 
 	constexpr double GatherTime = 0.4;
 	constexpr double ShuffleTime = 1.7;
@@ -80,15 +81,14 @@ namespace RYOkeyTable
 
 AOkeyTable::AOkeyTable()
 {
-	StoolOut = 71.f;
-	StoolIn = 52.f;
-	SeatEye = FVector(4.f, 0.f, 117.f);
-	SeatViewPitch = -46.f; // his rack and the middle of the table at once
 	SeatPose = ERYSeatPose::Okey;
 	SitWords = TEXT("Okey Masasına Otur");
 	TurnSeconds = 40.f;
-	TableMesh->SetStaticMesh(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/Okey/SM_Okey_Table.SM_Okey_Table")));
-	CreateSeats(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardStool.SM_Dorm_CardStool")));
+	// From the foot of the own rack to the top of the pile across the table: with two players that is the one he takes from
+	SeatEye = FVector(2.f, 0.f, 126.f);
+	SeatViewPitch = -48.7f;
+	SeatFov = 76.f;
+	CreateTable(TEXT("/Game/Art/Props/YardTables/MI_Yard_Cloth_Red.MI_Yard_Cloth_Red"));
 
 	UStaticMesh* RackMesh = LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/Okey/SM_Okey_Rack.SM_Okey_Rack"));
 	for (int32 i = 0; i < NumSeats; ++i)
@@ -816,12 +816,18 @@ void AOkeyTable::LayOutMelds()
 FVector AOkeyTable::ThrownSpot(int32 Seat, int32 Place, int32 Count) const
 {
 	using namespace RYOkeyTable;
-	if (Place >= Count - 1)
-	{
-		return SeatFrame(Seat).TransformPosition(FVector(LastThrown, Top + 0.02f));
-	}
-	const int32 Cell = Place % 10;
-	return SeatFrame(Seat).TransformPosition(FVector(-39.3f - Cell % 2 * 4.25f, 32.2f + Cell / 2 * 3.05f, Top + 0.02f + Place / 10 * TileThick));
+	const int32 Below = FMath::Max(0, Place - FMath::Max(0, Count - ThrownHigh));
+	return SeatFrame(Seat).TransformPosition(FVector(ThrownPile, Top + 0.02f + Below * TileThick));
+}
+
+bool AOkeyTable::IsAtThrown(int32 Seat, const FVector& Eye, const FVector& Dir) const
+{
+	using namespace RYOkeyTable;
+	// A little more than the tiles themselves, from the cloth to the top of the pile
+	const FVector Foot = SeatFrame(LocalSeat).InverseTransformPosition(ThrownSpot(Seat, 0, 1));
+	const FVector Half(TileLong * 0.5f + 1.8f, TileWide * 0.5f + 1.8f, 0.f);
+	const FBox Pile(Foot - Half, Foot + Half + FVector(0.f, 0.f, FMath::Clamp(NumThrown(Seat), 1, ThrownHigh) * TileThick + 0.6f));
+	return FMath::LineBoxIntersection(Pile, Eye, Eye + Dir * 300.f, Dir * 300.f);
 }
 
 FTransform AOkeyTable::HomeOf(const FTile& Tile) const
@@ -841,10 +847,22 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 					const FTransform Slot = SlotSpot(AimIndex);
 					return FTransform(Slot.GetRotation(), Slot.GetLocation() + RackFace * 1.6f + RackUp * 0.8f) * SeatFrame(LocalSeat);
 				}
-				return Flat(FVector(AimSpot.X, AimSpot.Y, Top + 3.f));
+				// Over a pile of thrown tiles it hovers above the last one
+				if (AimAt == EAim::OwnThrown || (AimAt == EAim::Left && Tile.Id == Shown.Taken))
+				{
+					const int32 Whose = AimAt == EAim::OwnThrown ? LocalSeat : LeftOf(LocalSeat);
+					return Flat(ThrownSpot(Whose, NumThrown(Whose), NumThrown(Whose) + 1) + FVector(0.f, 0.f, 2.6f));
+				}
+				// Under the pointer, and a little nearer to him than the table
+				return Flat(FMath::Lerp(AimSpot, GetActorTransform().InverseTransformPosition(PointerAim().ViewLoc), 0.05f));
 			}
 			if (Tile.Id == SentTile)
 			{
+				if (AimAt == EAim::OwnThrown || AimAt == EAim::Left)
+				{
+					const int32 Whose = AimAt == EAim::OwnThrown ? LocalSeat : LeftOf(LocalSeat);
+					return Flat(ThrownSpot(Whose, NumThrown(Whose), NumThrown(Whose) + 1));
+				}
 				return Flat(FVector(AimSpot.X, AimSpot.Y, Top + 0.05f));
 			}
 			const bool bPointed = Held == RYOkey::Closed && AimAt == EAim::Slot && AimIndex == Tile.Place;
@@ -855,13 +873,15 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 	}
 	case EZone::Thrown:
 	{
-		const int32 Count = Shown.Thrown[Tile.Whose & 3].Tiles.Num();
-		const FVector At = ThrownSpot(Tile.Whose & 3, Tile.Place, Count);
-		if (Tile.Place >= Count - 1)
+		// One on top of the other, put down by hand: none quite straight
+		const int32 Count = NumThrown(Tile.Whose);
+		const int32 Seed = Shown.Game * 128 + Tile.Id;
+		FTransform At = Flat(ThrownSpot(Tile.Whose & 3, Tile.Place, Count) + FVector(Messy(Seed, 5) * 0.16f, Messy(Seed, 6) * 0.16f, 0.f), Messy(Seed, 1) * 5.f);
+		if (Tile.Place < Count - ThrownHigh)
 		{
-			return Flat(At, Messy(Shown.Game * 128 + Tile.Id, 1) * 5.f);
+			At.SetScale3D(FVector(0.6f)); // out of sight inside the lowest one
 		}
-		return FTransform(FRotator(0.f, SeatFrame(Tile.Whose).Rotator().Yaw + Messy(Tile.Id, 2) * 2.f, 0.f), At);
+		return At;
 	}
 	case EZone::Meld:
 		if (MeldSpots.IsValidIndex(Tile.Whose))
@@ -934,7 +954,7 @@ void AOkeyTable::UpdateTiles(float DeltaSeconds, bool bAtOnce)
 			}
 		}
 
-		// What can be done now shines: the stock and the neighbour's tile when he has to take one, the tile under the crosshair, his okeys
+		// What can be done now shines: the stock and the neighbour's tile when he has to take one, the tile under the pointer, his okeys
 		float Shine = 0.f;
 		if (Tile.Zone == EZone::Rack && Tile.Whose == LocalSeat && Tile.Id != RYOkey::Closed)
 		{
@@ -1306,7 +1326,7 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 	const FVector Dir = Seat.InverseTransformVectorNoScale(Aim.ViewDir);
 	if (Dir.Z > -0.05f)
 	{
-		return EAim::Nothing; // he looks at the others
+		return EAim::Nothing;
 	}
 	const FVector OnTable = Eye + Dir * ((Top + 0.8f - Eye.Z) / Dir.Z);
 	OutSpot = SeatFrame(LocalSeat).TransformPosition(FVector(FMath::Clamp(OnTable.X, -46.f, 46.f), FMath::Clamp(OnTable.Y, -46.f, 46.f), Top));
@@ -1325,13 +1345,12 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 		}
 	}
 	const FVector2D At(OnTable);
-	const auto InView = [this](const FVector& Spot) { return FVector2D(SeatFrame(LocalSeat).InverseTransformPosition(Spot)); };
 	const int32 Left = LeftOf(LocalSeat);
-	if (FVector2D::Distance(At, InView(ThrownSpot(Left, 0, 1))) < 4.2)
+	if (IsAtThrown(Left, Eye, Dir))
 	{
 		return EAim::Left;
 	}
-	if (At.X < -34.f && At.X > -49.f && At.Y > 24.f && At.Y < 49.f)
+	if ((At.X < -34.f && At.X > -49.f && At.Y > 24.f && At.Y < 49.f) || IsAtThrown(LocalSeat, Eye, Dir))
 	{
 		return EAim::OwnThrown;
 	}
@@ -1371,10 +1390,10 @@ void AOkeyTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 
 void AOkeyTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
 {
-	const int32 Seat = SeatOf(Prisoner); // the seat may arrive after the session
-	if (Seat != LocalSeat)
+	const int32 Seat = LocalSeat;
+	Super::TactileLocalTick(Prisoner, DeltaSeconds, Aim);
+	if (Seat != LocalSeat) // it arrived after the session
 	{
-		LocalSeat = Seat;
 		SyncRack();
 		Settle(false, true);
 	}
@@ -1385,7 +1404,7 @@ void AOkeyTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, co
 	}
 	if (SentTile == RYOkey::Closed)
 	{
-		AimAt = FindAim(Aim, AimIndex, AimSpot);
+		AimAt = FindAim(PointerAim(), AimIndex, AimSpot);
 	}
 }
 
@@ -1428,7 +1447,7 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 	}
 	else if (Action == ERYTactileAction::Press && SentTile == RYOkey::Closed)
 	{
-		AimAt = FindAim(Aim, AimIndex, AimSpot);
+		AimAt = FindAim(PointerAim(), AimIndex, AimSpot);
 		switch (AimAt)
 		{
 		case EAim::Slot:
@@ -1545,6 +1564,7 @@ void AOkeyTable::LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int
 	if (Tiles.Num() != RYOkey::NumTiles)
 	{
 		MakeTiles();
+		LayTheTable();
 	}
 	Publish(false);
 	DealAt = 0.0;
@@ -1572,6 +1592,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 	}
 	Out.Title = Shown.bHundred ? INVTEXT("101 OKEY") : INVTEXT("DÜZ OKEY");
 	Out.bPanelAside = true;
+	Out.AsideHeight = PanelHeight;
 	const int32 Seated = NumSeated();
 	const float Now = ServerNow();
 	const bool bMine = Shown.Turn == Me;
@@ -1670,7 +1691,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 	}
 	else
 	{
-		// What the left button does where he looks now
+		// What the left button does where he points now
 		const bool bTurn = IsMyTurn();
 		const bool bDraw = bTurn && Shown.bMustDraw;
 		FText Does = INVTEXT("Taşı Tut ve Sürükle");
@@ -1700,11 +1721,11 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		Out.Controls.Add(FRYTactileHudControl(LMB, Does, bLit));
 		if (bDraw && !bLit)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Ortadaki ya da Soldaki Taşa Bak"), true));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Ortadaki ya da Soldaki Taşı Seç"), true));
 		}
 		else if (bTurn && !Shown.bMustDraw && !bLit)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), CanOpen() ? INVTEXT("Istakanın Önüne Bak: Aç") : INVTEXT("Atmak İçin Sağ Köşeye Sürükle"), true));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), CanOpen() ? INVTEXT("Istakanın Önüne Tıkla: Aç") : INVTEXT("Atmak İçin Sağ Köşeye Sürükle"), true));
 		}
 		Out.Controls.Add(FRYTactileHudControl(RMB, bNextPairs ? INVTEXT("Çift Diz") : INVTEXT("Seri Diz")));
 	}
