@@ -3477,19 +3477,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
 
 - [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
-  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
-  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün". Aynı gün ek: "okeyde yana atılan taşlar üst üste dursun yan yana değil".
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `UI/WBP_TactileHud.*` (imleç), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
+  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün". Aynı gün ek: "okeyde yana atılan taşlar üst üste dursun yan yana değil" ve "okey oynarken ekran sabit kalsın böyle başımız dönüyor pişti ve batakta da sabit olsun".
   - **Yapılacak:**
     1. İki masa hücre 3 ve 4'ten çıkıp koğuş avlusunda yan yana dursun; yürüyüşü, sahaları ve gardiyan yolunu kapatmasın.
     2. Masalar ve tabureler daha ayrıntılı olsun; üstlerinde küllük ve ince belli bardakta çay dursun.
-    3. Oturunca kamera masaya eğilsin; kartlar, taşlar ve ortası oturduğun yerden büyük ve net görünsün.
+    3. Oturunca ekran sabit kalsın (okey, pişti, batak): kamera bütün masayı ve eli tek açıda göstersin, fare görüntüyü döndürmek yerine ekranda bir imleç gezdirsin; kart ve taş imleçle seçilsin.
     4. Okeyde atılan taşlar yan yana dizilmesin: her oyuncunun attığı taşlar köşede tek yığında üst üste dursun, en üstte son atılan görünsün.
     5. Haritaya yeni ışık eklenmez.
   - **Bitti sayılır:**
     - [ ] Derleme ve bütün `RocketYard.*` testleri geçiyor.
     - [ ] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor.
     - [ ] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net.
-    - [ ] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma yığının üstüne bakınca çalışıyor (ekransız test ve motor resmi).
+    - [ ] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma imleç yığının üstündeyken çalışıyor (ekransız test ve motor resmi).
+    - [ ] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (ekransız test).
     - [ ] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
 

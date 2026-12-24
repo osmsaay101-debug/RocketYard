@@ -1,7 +1,7 @@
 // Rocket Yard - G-109: the okey table of the dorm, just for fun: plain okey (Düz Okey) and 101, for two to four.
 //
 // Played at the table itself: [F] sits down, the right button changes the game before the deal, the left button deals. Then the own tiles stand
-// on the real rack: the left button takes the tile under the crosshair and lets it go somewhere else on the rack, on the own discard corner
+// on the real rack: the left button takes the tile under the pointer and lets it go somewhere else on the rack, on the own discard corner
 // (throws it away), in the middle (plain okey: finishes) or on a group on the table (101: lays it off). A click on the stock or on the
 // neighbour's last tile takes one, a click on the free place in front of the rack opens (101), the right button arranges the rack.
 //
@@ -118,6 +118,8 @@ class ROCKETYARD_API AOkeyTable : public ASeatedGameTable
 {
 	GENERATED_BODY()
 
+	friend class FRYOkeyTableTest;
+
 public:
 	AOkeyTable();
 
@@ -134,8 +136,8 @@ public:
 	static constexpr int32 KindChoice = 1010;
 	/** + group * 200 + tile: 101, lay a tile off */
 	static constexpr int32 AddChoice = 10000;
-	/** In the cellblock's own space: cell 4 */
-	static const FVector HouseSpot;
+	/** In the cellblock's own space: in the yard before it, beside the card table */
+	static const FVector YardSpot;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
@@ -154,7 +156,7 @@ public:
 	const FOkeyShown& GetShown() const { return Shown; }
 
 #if WITH_EDITOR
-	/** For pictures in the editor (Tools/UE5/picture_okey_g109.py), no game runs: a hand after so many turns, seen from a stool */
+	/** For pictures in the editor (Tools/UE5/picture_yard_tables_g128.py), no game runs: a hand after so many turns, seen from a stool */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	void LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int32 Seat, int32 Seed);
 #endif
@@ -275,7 +277,11 @@ private:
 	FBox2D MeldArea(int32 Seat) const;
 	/** Recomputes where the groups lie (the middle of each one's first tile, in the same space) */
 	void LayOutMelds();
+	/** Thrown away, one on top of the other: where the tile lies that so many lie under */
 	FVector ThrownSpot(int32 Seat, int32 Place, int32 Count) const;
+	int32 NumThrown(int32 Seat) const { return Shown.Thrown[Seat & 3].Tiles.Num(); }
+	/** He looks at the thrown tiles of a stool, however high they are */
+	bool IsAtThrown(int32 Seat, const FVector& Eye, const FVector& Dir) const;
 	int32 LeftOf(int32 Seat) const;
 
 	TArray<FTile> Tiles;

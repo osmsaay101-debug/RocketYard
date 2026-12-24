@@ -15,15 +15,16 @@
 #include "Tactile/RYTactileFX.h"
 #include "TimerManager.h"
 
-// The dorm's floor is 1.6 cm above the cellblock's origin; cell 3 begins 40 cm before the middle of the house
-const FVector APistiTable::HouseSpot(145.f, -305.f, 1.6f);
+// Before the front of the house, in the light of the mast: clear of the guard's round, the way to the bridge and the gym
+const FVector APistiTable::YardSpot(1900.f, 530.f, 1.6f);
 
 namespace RYCardTable
 {
-	constexpr float TableTop = 58.f;        // the felt of SM_Dorm_CardTable
+	constexpr float TableTop = 58.f;        // the cloth of SM_Yard_Table
+	const FVector OnTable(1.25f, 1.25f, 1.f); // the cards on the table are larger than the ones in the hands: they are read from further away
 	constexpr float CardStep = 0.055f;      // from one card of a pile to the next
 	constexpr float CardThick = 0.05f;
-	constexpr float TrickOut = 7.4f;        // Batak: from the middle to a card of the trick
+	constexpr float TrickOut = 9.4f;        // Batak: from the middle to a card of the trick
 
 	// The own hand, seen from the seated eye: the pile stays free above it
 	constexpr float OwnFanPitch = -59.f;
@@ -49,7 +50,8 @@ namespace RYCardTable
 	constexpr double TrickLookTime = 0.95;  // four cards to look at
 	constexpr double TakeTime = 0.36;
 
-	constexpr float BidTurn = 3.5f;         // turning the head by this much says one more
+	constexpr float BidStep = 0.055f;       // moving the pointer this much further to the right says one more
+	constexpr float BidWide = 0.6f;         // the highest number is never further away
 
 	const TCHAR* SuitName(int32 Suit)
 	{
@@ -62,8 +64,7 @@ using namespace RYCardTable;
 APistiTable::APistiTable()
 {
 	SitWords = TEXT("Kart Masasına Otur");
-	TableMesh->SetStaticMesh(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardTable.SM_Dorm_CardTable")));
-	CreateSeats(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardStool.SM_Dorm_CardStool")));
+	CreateTable();
 
 	CardMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cards"));
 	CardMesh->SetupAttachment(RootComponent);
@@ -94,14 +95,24 @@ void APistiTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 void APistiTable::BeginPlay()
 {
 	Super::BeginPlay();
+	MakeCards();
+	SnapCards();
+	Seen = Shown;
+	bSeenAny = true;
+}
+
+void APistiTable::MakeCards()
+{
 	Cards.SetNum(RYPisti::NumCards);
 	TArray<FTransform> Start;
 	Start.Init(FTransform::Identity, RYPisti::NumCards);
 	CardMesh->ClearInstances();
 	CardMesh->AddInstances(Start, false);
-	SnapCards();
-	Seen = Shown;
-	bSeenAny = true;
+}
+
+bool APistiTable::SeesOwnFan(int32 Seat) const
+{
+	return Seat == LocalSeat && (bForPicture || (LocalPlayer() && !LocalPlayer()->IsThirdPerson()));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -771,7 +782,7 @@ int32 APistiTable::StockCorner() const
 
 FTransform APistiTable::CornerSpot(int32 Corner) const
 {
-	return FTransform(FRotator::ZeroRotator, FVector(-20.5f, 20.5f, TableTop + 0.03f)) * SeatFrame(Corner);
+	return FTransform(FRotator::ZeroRotator, FVector(-26.5f, 26.5f, TableTop + 0.03f)) * SeatFrame(Corner);
 }
 
 float APistiTable::OwnFanRadius() const
@@ -781,7 +792,7 @@ float APistiTable::OwnFanRadius() const
 
 FTransform APistiTable::FanOf(int32 Seat) const
 {
-	const bool bOwn = Seat == LocalSeat && LocalPlayer() && !LocalPlayer()->IsThirdPerson();
+	const bool bOwn = SeesOwnFan(Seat);
 	const float Pitch = FMath::DegreesToRadians(bOwn ? OwnFanPitch : BodyFanPitch);
 	const FVector Dir(FMath::Cos(Pitch), 0.f, FMath::Sin(Pitch));
 	const FVector Up(-Dir.Z, 0.f, Dir.X);
@@ -805,12 +816,22 @@ FTransform APistiTable::FanCard(const FTransform& Fan, int32 Place, int32 Count,
 
 FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) const
 {
+	FTransform Home = PlaceOf(Card, Place, Count);
+	if (Card.Zone != EZone::Hand)
+	{
+		Home.SetScale3D(OnTable);
+	}
+	return Home;
+}
+
+FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) const
+{
 	const FQuat FaceDown(FVector::ForwardVector, UE_PI);
 	switch (Card.Zone)
 	{
 	case EZone::Hand:
 	{
-		const bool bOwn = Card.Whose == LocalSeat && LocalPlayer() && !LocalPlayer()->IsThirdPerson();
+		const bool bOwn = SeesOwnFan(Card.Whose);
 		const bool bPointed = bOwn && Pointed != INDEX_NONE && &Card == &Cards[Pointed];
 		// Batak, his turn: the cards he may not play go down a little
 		const bool bNot = bOwn && Playable.Num() > 0 && Card.Id != RYPisti::Closed && !Playable.Contains(Card.Id);
@@ -828,7 +849,7 @@ FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) cons
 		}
 		const bool bClosed = Card.Id == RYPisti::Closed;
 		const int32 Seed = Shown.Game * 64 + Place;
-		const FVector At(Messy(Seed, 1) * 0.9f, Messy(Seed, 2) * 0.9f + (bClosed ? (Place - 3) * 2.2f : 0.f), TableTop + 0.03f + Place * CardStep);
+		const FVector At(Messy(Seed, 1) * 0.9f, Messy(Seed, 2) * 0.9f + (bClosed ? (Place - 3) * 2.75f : 0.f), TableTop + 0.03f + Place * CardStep);
 		return FTransform(FRotator(0.f, Messy(Seed, 3) * (bClosed ? 6.f : 14.f), 0.f), At) * SeatFrame(View);
 	}
 	case EZone::Taken:
@@ -840,8 +861,8 @@ FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) cons
 		{
 			// One trick beside the other, so that they can be counted
 			const int32 Trick = Place / FMath::Max(1, static_cast<int32>(FMath::CountBits64(Shown.Seats)));
-			At.X += (Trick % 7 - 3) * 1.15f;
-			At.Y += Trick / 7 * 2.f;
+			At.X += (Trick % 7 - 3) * 1.4f;
+			At.Y += Trick / 7 * 2.4f;
 		}
 		return FTransform(Turn * FaceDown, At) * CornerSpot(TakenCorner(Card.Whose));
 	}
@@ -859,7 +880,7 @@ FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) cons
 	{
 		const float Apart = static_cast<float>(FMath::Abs(FMath::Sin(Shuffling * UE_TWO_PI)));
 		const bool bUpper = Place >= Count / 2;
-		At.Y += (bUpper ? 4.6f : -4.6f) * Apart;
+		At.Y += (bUpper ? 5.7f : -5.7f) * Apart;
 		At.Z -= bUpper ? Count / 2 * CardStep * Apart : 0.f;
 		At.Z += Apart * 1.2f * (static_cast<float>(Place % (Count / 2 + 1)) / FMath::Max(1, Count / 2));
 	}
@@ -889,6 +910,7 @@ void APistiTable::UpdateCards(float DeltaSeconds, bool bAtOnce)
 				const float Ease = 1.f - FMath::Square(1.f - FMath::Max(0.f, Way));
 				Next.SetLocation(FMath::Lerp(Card.From.GetLocation(), Home.GetLocation(), Ease) + FVector(0.f, 0.f, FMath::Sin(Ease * UE_PI) * Card.Arc));
 				Next.SetRotation(FQuat::Slerp(Card.From.GetRotation(), Home.GetRotation(), Ease));
+				Next.SetScale3D(FMath::Lerp(Card.From.GetScale3D(), Home.GetScale3D(), Ease));
 			}
 			else
 			{
@@ -980,7 +1002,8 @@ void APistiTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 
 void APistiTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
 {
-	LocalSeat = SeatOf(Prisoner); // the seat may arrive after the session
+	Super::TactileLocalTick(Prisoner, DeltaSeconds, Aim);
+	const int32 Before = Pointed;
 	Pointed = INDEX_NONE;
 	Playable.Reset();
 	if (LocalSeat == INDEX_NONE)
@@ -989,18 +1012,18 @@ void APistiTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, c
 	}
 	if (IsStage(ERYBatakStage::Bid))
 	{
-		// Straight ahead the lowest number, further to the right one more at a time
-		const float Right = FRotator::NormalizeAxis(Aim.ViewRot.Yaw - SeatPoints[LocalSeat]->GetComponentRotation().Yaw);
-		BidPick = FMath::Min<int32>(Shown.LowestBid + FMath::Max(0, FMath::RoundToInt(Right / BidTurn)), Shown.InHand[LocalSeat]);
+		// In the middle the lowest number, further to the right one more at a time
+		const int32 More = FMath::Max(0, Shown.InHand[LocalSeat] - Shown.LowestBid);
+		const float Step = FMath::Min(BidStep, BidWide / FMath::Max(1, More));
+		BidPick = FMath::Min<int32>(Shown.LowestBid + FMath::Clamp(FMath::RoundToInt(static_cast<float>(Pointer.X) / Step), 0, More), Shown.InHand[LocalSeat]);
 	}
-	if (Prisoner->IsThirdPerson() || HandZone[LocalSeat].Num() == 0)
+	if (HandZone[LocalSeat].Num() == 0)
 	{
 		return;
 	}
 	const FTransform Fan = FanOf(LocalSeat) * GetActorTransform();
 	if (URYFirstPersonHands* Hands = Prisoner->GetFirstPersonHands())
 	{
-		// The shoulder stays with the body while the head turns
 		const FTransform Eye(Aim.ViewRot, Aim.ViewLoc);
 		const FVector Shoulder = SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(SeatEye + FVector(-8.f, -20.f, -34.f));
 		Hands->HoldCards(Fan.GetRelativeTransform(Eye), OwnFanRadius() - 5.35f + 2.f, Eye.InverseTransformPosition(Shoulder));
@@ -1010,29 +1033,42 @@ void APistiTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, c
 		TArray<uint8> Hand = Prisoner->GetTactileComponent() ? Prisoner->GetTactileComponent()->GetStationPrivate() : TArray<uint8>();
 		FRYBatakGame::Legal(Hand, Shown.Pile, Shown.Trump, Shown.bBroken, Playable);
 	}
-	// The card he looks at, by the way he turns alone: he may keep his eyes on the pile. Looking up at the others he chooses nothing.
-	const float Down = FRotator::NormalizeAxis(Aim.ViewRot.Pitch);
-	if (Down > -18.f || IsStage(ERYBatakStage::Bid))
+	if (!IsStage(ERYBatakStage::Bid))
 	{
-		return;
+		Pointed = CardUnder(PointerAim(), Fan, Before);
 	}
+}
+
+int32 APistiTable::CardUnder(const FRYTactileAim& At, const FTransform& Fan, int32 Before) const
+{
+	const UStaticMesh* Mesh = CardMesh->GetStaticMesh();
+	const FVector Half = Mesh ? Mesh->GetBounds().BoxExtent : FVector(5.35, 3.75, 0.0);
 	const TArray<int32>& Hand = HandZone[LocalSeat];
-	float Best = 17.f;
-	for (int32 i = 0; i < Hand.Num(); ++i)
+	// The cards further to the right lie in front. The one that came up for him is his as well where it stood before, or it would not hold still.
+	for (int32 i = Hand.Num() - 1; i >= 0; --i)
 	{
 		const FCard& Card = Cards[Hand[i]];
-		if (Card.Id == RYPisti::Closed || Card.Seconds > 0.f || (Playable.Num() > 0 && !Playable.Contains(Card.Id)))
+		if (Card.Id == RYPisti::Closed || Card.Seconds > 0.f)
 		{
 			continue;
 		}
-		const FRotator To = (FanCard(Fan, i, Hand.Num(), true, 0.f).GetLocation() - Aim.ViewLoc).Rotation();
-		const float Away = FMath::Abs(FRotator::NormalizeAxis(Aim.ViewRot.Yaw - To.Yaw));
-		if (Away < Best)
+		for (int32 Up = 0; Up <= (Hand[i] == Before ? 1 : 0); ++Up)
 		{
-			Best = Away;
-			Pointed = Hand[i];
+			const FTransform Place = FanCard(Fan, i, Hand.Num(), true, static_cast<float>(Up));
+			const FVector Eye = Place.InverseTransformPosition(At.ViewLoc);
+			const FVector Dir = Place.InverseTransformVectorNoScale(At.ViewDir);
+			if (FMath::Abs(Dir.Z) < 0.01)
+			{
+				continue;
+			}
+			const FVector On = Eye - Dir * (Eye.Z / Dir.Z);
+			if (FMath::Abs(On.X) < Half.X + 0.25 && FMath::Abs(On.Y) < Half.Y + 0.25)
+			{
+				return Playable.Num() == 0 || Playable.Contains(Card.Id) ? Hand[i] : INDEX_NONE;
+			}
 		}
 	}
+	return INDEX_NONE;
 }
 
 void APistiTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
@@ -1066,6 +1102,64 @@ void APistiTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Act
 		Tactile->LocalSendChoice(this, SentCard);
 	}
 }
+
+#if WITH_EDITOR
+void APistiTable::LayOutForPicture(bool bBatak, int32 Players, int32 Moves, int32 Seat, int32 Seed)
+{
+	FRandomStream Stream(Seed);
+	const auto Random = [&Stream]() { return Stream.GetUnsignedInt(); };
+	Shown = FPistiShown();
+	Shown.Kind = bBatak ? ERYCardGame::Batak : ERYCardGame::Pisti;
+	Shown.Phase = EPistiPhase::Play;
+	Shown.Dealer = 3;
+	Order.Reset();
+	for (int32 i = 0; i < Players; ++i)
+	{
+		Order.Add(Players == 2 ? i * 2 : i);
+		Shown.Seats |= 1 << Order[i];
+	}
+	Rules = FRYPistiGame();
+	Batak = FRYBatakGame();
+	if (bBatak)
+	{
+		Batak.Start(Players, 0, false, Random, FRYBatakOptions());
+		while (Batak.GetStage() == ERYBatakStage::Bid && Batak.Bid(Batak.GetTurn(), 0)) {}
+		Batak.NameTrump(Batak.GetTurn(), Batak.PickTrump(Batak.GetTurn()));
+	}
+	else
+	{
+		Rules.Start(Players, 0, Random);
+	}
+	for (int32 n = 0; n < Moves; ++n)
+	{
+		int32 Winner = -1;
+		ERYPistiTake Take = ERYPistiTake::None;
+		if (!(bBatak ? Batak.Play(Batak.GetTurn(), Batak.PickCard(Batak.GetTurn()), Winner) : Rules.Play(Rules.GetTurn(), Rules.PickFor(Rules.GetTurn()), Take)))
+		{
+			break;
+		}
+		if (!bBatak)
+		{
+			Rules.DealIfNeeded();
+		}
+	}
+	bForPicture = true;
+	LocalSeat = Seat;
+	Cards.Reset(); // nothing moves
+	Publish();
+	GetWorldTimerManager().ClearTimer(TurnTimer);
+	MakeCards();
+	LayTheTable();
+	SnapCards();
+	const int32 Player = PlayerOfSeat(Seat);
+	const TArray<uint8> Hand = Player == INDEX_NONE ? TArray<uint8>() : bBatak ? Batak.GetHand(Player) : Rules.GetHand(Player);
+	for (int32 i = 0; i < HandZone[Seat & 3].Num() && i < Hand.Num(); ++i)
+	{
+		Cards[HandZone[Seat & 3][i]].Id = Hand[i];
+	}
+	UpdateCards(0.f, true);
+}
+#endif
 
 FString APistiTable::GetTestState() const
 {
@@ -1156,7 +1250,7 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 		{
 			const bool bCard = Cards.IsValidIndex(Pointed) && Cards[Pointed].Id < RYPisti::NumCards;
 			Out.Status = FText::FromString(!bMine ? FString::Printf(TEXT("%s koz seçiyor"), *Name)
-				: FString::Printf(TEXT("Koz seç: %s"), bCard ? SuitName(RYPisti::SuitOf(Cards[Pointed].Id)) : TEXT("bir karta bak")));
+				: FString::Printf(TEXT("Koz seç: %s"), bCard ? SuitName(RYPisti::SuitOf(Cards[Pointed].Id)) : TEXT("bir kart göster")));
 		}
 		else
 		{
@@ -1240,14 +1334,14 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		const bool bCan = BidPick >= Shown.LowestBid;
 		if (Shown.Turn == Me)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Sağa Bak: Artır")));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Sağa Götür: Artır")));
 		}
 		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), Shown.Turn == Me && bCan ? FText::FromString(FString::Printf(TEXT("%d De"), BidPick)) : INVTEXT("İhaleye Gir"), IsMyTurn() && bCan));
 		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Pas"), IsMyTurn()));
 	}
 	else
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), IsStage(ERYBatakStage::Trump) ? INVTEXT("Baktığın Kartın Rengi Koz Olsun") : INVTEXT("Baktığın Kartı Oyna"), IsMyTurn()));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), IsStage(ERYBatakStage::Trump) ? INVTEXT("Seçtiğin Kartın Rengi Koz Olsun") : INVTEXT("Seçtiğin Kartı Oyna"), IsMyTurn()));
 	}
 	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(ERYUse::Ride).GetFName().ToString()), INVTEXT("Kalk")));
 	return true;

@@ -9,7 +9,7 @@ G-128: the game table of the dorm yard (cards and okey, the same carpentry with 
     SM_Yard_Tea.fbx       tulip glass on its saucer, 10.8 cm wide, 10.4 cm high. Slots M_Yard_Set, ClubGlass (translucent, /Game/Art/Ships/Club/M_Club_Glass)
     SM_Yard_Ashtray.fbx   9.4 cm wide; the lit cigarette's tip is at EMBER. Slot M_Yard_Set
     SM_Yard_Wisp.fbx      two crossed strips, 3 x 16 cm, from the origin up: steam and smoke. UV 0..1
-    T_Yard_Table_*, T_Yard_Cloth_Green_*, T_Yard_Cloth_Red_* (2048), T_Yard_Set_* (1024), T_Yard_Wisp (256, tiles)
+    T_Yard_Table_*, T_Yard_Cloth_Green_*, T_Yard_Cloth_Red_* (2048), T_Yard_Set_* (1024), T_Yard_Wisp (256, tiles), T_Yard_Cloth_ORM (one colour)
 
 Import: Tools/UE5/import_yard_tables_g128.py. Parts and bake: dorm_detail_kit.py, build_card_table_g08.py, build_okey_table_g109.py.
 """
@@ -616,6 +616,12 @@ def build_wisp():
     im.colorspace_settings.name = "Non-Color"
     im.pixels.foreach_set(np.stack([out[0], out[1], np.zeros((n, n)), np.ones((n, n))], -1).astype(np.float32).ravel())
     im.filepath_raw, im.file_format = os.path.join(OUT, "T_Yard_Wisp.png"), "PNG"
+    im.save()
+    # and what the cloth has instead of an ORM map: no hollows, dull, no metal
+    im = bpy.data.images.new("T_Yard_Cloth_ORM", 32, 32)
+    im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(np.tile(np.array([1.0, 0.94, 0.0, 1.0], np.float32), 32 * 32))
+    im.filepath_raw, im.file_format = os.path.join(OUT, "T_Yard_Cloth_ORM.png"), "PNG"
     im.save()
 
 
