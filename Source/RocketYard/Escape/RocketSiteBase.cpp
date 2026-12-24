@@ -380,7 +380,7 @@ void ARocketSiteBase::BeginPlay()
 	ShowParts();
 	UpdateCrates();
 	PlaceRig();
-	for (UStaticMeshComponent* Mark : GaugeMarks)
+	for (UStaticMeshComponent* Mark : BandMarks)
 	{
 		if (URYTactileFX::ShowsCosmetics(this))
 		{
