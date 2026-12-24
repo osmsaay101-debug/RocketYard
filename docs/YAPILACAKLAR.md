@@ -3532,6 +3532,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor.
     - [ ] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor.
 
+- [ ] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-131-kota-tusu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_AdminPanel.*`, `UI/PC_PrisonerController_K2.cpp`, `Core/AdminTypes.h`, `Core/GM_PrisonIsland.*`.
+  - **Sorun:** (2026-12-24, kullanıcı onayladı) G-127'nin iki akşamını denemek için kotayı elle taşımak gerekiyor.
+  - **Yapılacak:** Tuş, günün bütün kota kalemlerini sunucuda tamamlar. Gece sayım yapılmış olduğundan tuş o zaman bir şey değiştirmez, basana söyler.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor.
+    - [ ] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest.
+    - [ ] Oyunda denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
