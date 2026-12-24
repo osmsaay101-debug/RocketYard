@@ -37,6 +37,7 @@
 #include "TimerManager.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymStation.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -477,6 +478,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
+	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
 	SpawnAt<ADormCanteen>(World, ADormCanteen::Spot, ADormCanteen::SpotYaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);

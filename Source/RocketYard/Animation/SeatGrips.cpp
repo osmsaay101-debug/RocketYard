@@ -1,5 +1,6 @@
 #include "Animation/SeatGrips.h"
 
+#include "Activities/GymStation.h"
 #include "Components/SceneComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/Tuktuk.h"
@@ -17,6 +18,10 @@ namespace RYSeatGrips
 
 bool FRYSeatGrips::Find(const ACH_Prisoner* Who, FRYSeatGrips& Out)
 {
+	if (const AGymStation* Gym = AGymStation::SatOn(Who))
+	{
+		return Gym->FillGrips(Who, Out); // G-124
+	}
 	const ATuktuk* Tuktuk = ATuktuk::RiddenBy(Who);
 	const int32 Seat = Tuktuk ? Tuktuk->SeatOf(Who) : INDEX_NONE;
 	if (Seat < 0 || Seat >= ATuktuk::NumSeats)

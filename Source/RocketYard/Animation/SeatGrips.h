@@ -22,6 +22,10 @@ struct FRYSeatGrips
 	/** Own view: a hand without a grip rests here, beside the hip. The others see it on his knee, but he does not see his own legs:
 	 *  over them it would hang in the air */
 	FVector Free = FVector::ZeroVector;
+	/** G-124: he hangs, leans or lies instead of sitting: where his shoulder joints are and which way his elbows bend, left and right, in the seat's space */
+	bool bBody = false;
+	FVector Shoulder[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector Pole[2] = { FVector::RightVector, FVector::RightVector };
 
 	static bool Find(const ACH_Prisoner* Who, FRYSeatGrips& Out);
 };
