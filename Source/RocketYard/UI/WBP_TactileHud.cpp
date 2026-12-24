@@ -23,6 +23,7 @@
 namespace
 {
 	constexpr float PanelWidth = 480.f;
+	constexpr float ThinWidth = 640.f; // G-120: one line of controls
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
@@ -111,6 +112,7 @@ namespace
 		S.Meters.Reset();
 		S.Controls.Reset();
 		S.bPanelAside = false;
+		S.bThin = false;
 	}
 }
 
@@ -498,11 +500,6 @@ bool UWBP_TactileHud::PollState()
 	URYTactileComponent* Tactile = P->GetTactileComponent();
 	AActor* Station = Tactile ? Tactile->GetActiveStation() : nullptr;
 	IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
-	if (TS && TS->TaskGame() != ERYTask::None)
-	{
-		LastStation = Station; // G-22: the 2D screen shows it all
-		return false;
-	}
 	if (TS)
 	{
 		if (LastStation.Get() != Station)
@@ -573,6 +570,18 @@ void UWBP_TactileHud::ApplyState()
 		}
 	}
 
+	// G-120: a thin line has no title, only the status and the controls
+	if (S.bThin != bThinApplied)
+	{
+		bThinApplied = S.bThin;
+		if (USizeBox* Size = Cast<USizeBox>(PanelRoot))
+		{
+			Size->SetWidthOverride(bThinApplied ? ThinWidth : PanelWidth);
+		}
+		SetShown(Strip, !bThinApplied);
+		SetShown(TitleText, !bThinApplied);
+	}
+
 	// title in caps (only re-cased when it changes)
 	const FString& RawTitle = S.Title.ToString();
 	if (!RawTitle.Equals(LastTitleRaw, ESearchCase::CaseSensitive))
@@ -630,7 +639,7 @@ void UWBP_TactileHud::ApplyState()
 			ApplyControl(Row, S.Controls[i]);
 		}
 	}
-	SetShown(Divider, ShownControls > 0);
+	SetShown(Divider, ShownControls > 0 && !S.bThin);
 	SetShown(ControlBox, ShownControls > 0);
 }
 

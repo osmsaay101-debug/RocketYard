@@ -24,8 +24,6 @@
 #include "UI/ItemUpgradePreviewStage.h"
 #include "UI/TradeGoodsStage.h"
 #include "UI/WBP_AdminPanel.h"
-#include "UI/WBP_CaveDiamondExtractMiniGame.h"
-#include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_MainHUDBase.h"
@@ -170,7 +168,7 @@ bool URocketYardUIShot::CaptureQuotas(UObject* WorldContextObject, TArray<FResou
 }
 
 bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FString& ClassPath, const TArray<FName>& Show, const TArray<FName>& Hide,
-	const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName)
+	const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName, int32 Width)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	UClass* Class = LoadClass<UUserWidget>(nullptr, *ClassPath);
@@ -218,7 +216,7 @@ bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FS
 			T->SetText(FText::FromString(Text.Value));
 		}
 	}
-	return CaptureWidget(World, Widget, OutDir, FileName, 1920, 1080);
+	return CaptureWidget(World, Widget, OutDir, FileName, Width, 1080);
 }
 
 void URocketYardUIShot::SampleSaves(bool bWrite)
@@ -283,8 +281,6 @@ int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FS
 		{ TEXT("WBP_ChoicePrompt.png"),               TEXT("/Game/UI/WBP_ChoicePrompt.WBP_ChoicePrompt_C"),                     UWBP_ChoicePromptBase::StaticClass() },
 		{ TEXT("WBP_WorkMiniGame.png"),               TEXT("/Game/UI/WBP_WorkMiniGame.WBP_WorkMiniGame_C"),                     UWBP_WorkMiniGameBase::StaticClass() },
 		{ TEXT("WBP_PrisonMiniGame.png"),             nullptr,                                                                  UWBP_PrisonMiniGame::StaticClass() },
-		{ TEXT("WBP_CaveDiamondExtractMiniGame.png"), TEXT("/Game/UI/WBP_CaveDiamondExtract.WBP_CaveDiamondExtract_C"),         UWBP_CaveDiamondExtractMiniGame::StaticClass() },
-		{ TEXT("WBP_CaveWeakSpotMiniGame.png"),       TEXT("/Game/UI/WBP_CaveWeakSpot.WBP_CaveWeakSpot_C"),                     UWBP_CaveWeakSpotMiniGame::StaticClass() },
 		{ TEXT("WBP_ConnectionError.png"),            nullptr,                                                                  UWBP_ConnectionError::StaticClass() },
 		{ TEXT("WBP_SettingsPanel.png"),              nullptr,                                                                  UWBP_SettingsPanel::StaticClass() },
 	};

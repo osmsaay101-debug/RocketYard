@@ -59,7 +59,7 @@ bool UCOMP_PowerTool::MayRun() const
 	const URYTactileComponent* Tactile = Me->GetTactileComponent();
 	return Me->GetEquippedToolSlot() == GetSlot() && IsOwned()
 		&& !Me->IsTased() && !Me->IsGettingUp() && !Me->IsHandsUp() && Me->GetSeatPose() == ERYSeatPose::None
-		&& !Me->GetHeldFloppingFish() && (!Me->GetCarriedActor() || MayCarry(*Me->GetCarriedActor())) && !(Tactile && Tactile->GetActiveStation());
+		&& !Me->GetHeldFloppingFish() && !Me->GetCarriedActor() && !(Tactile && Tactile->GetActiveStation());
 }
 
 void UCOMP_PowerTool::SetHeld(bool bHeld)

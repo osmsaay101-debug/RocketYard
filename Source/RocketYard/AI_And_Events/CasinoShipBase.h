@@ -9,7 +9,7 @@ class UCOMP_BoatVoyage;
 
 /**
  * The map's casino ship (SM_Boat_Casino with its games and gangplank). G-09: it is one of the night's boats; its dice
- * tables (ADiceDealer) and its other games (ACasinoGame: slot machines, wheel, blackjack, roulette) stand on board, sail with
+ * table (ADiceDealer) and its other games (ACasinoGame: slot machines, wheel, blackjack, roulette) stand on board, sail with
  * it and are open while it is moored.
  */
 UCLASS(Blueprintable)
@@ -26,7 +26,7 @@ public:
 	/** Server: the casino is one of tonight's boats (or not any more) */
 	void SetTonight(bool bTonight);
 
-	/** Every machine: takes the dice tables aboard, each on its own place (ADiceDealer::TableIndex) */
+	/** Every machine: takes the dice table aboard, on its own place (ADiceDealer::TableIndex) */
 	void TakeTablesAboard();
 	/** Every machine: one of the other games, on its place in DT_CasinoGames */
 	void TakeAboard(ACasinoGame* Game);
@@ -34,7 +34,7 @@ public:
 	/** The map has the ship model */
 	bool HasShip() const;
 
-	static constexpr int32 NumDiceTables = 2;
+	static constexpr int32 NumDiceTables = 1;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UCOMP_BoatVoyage> Voyage;

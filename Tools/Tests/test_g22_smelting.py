@@ -65,10 +65,6 @@ def interact(k, target=None):
     later(target or furnace(0), "Interact %s" % spc(k).get_path_name())
 
 
-def no_screen():
-    return all(T.pawn(k).get_tactile_component().get_task_screen() is None for k in (0, 1))
-
-
 def idle():
     return fp(0, "queued_iron_ore") == 0
 
@@ -110,7 +106,7 @@ def s_start():
 
 
 def c_loaded():
-    T.check("[E] at the bellows: no screen, one ore in", no_screen() and fp(0, "queued_iron_ore") == 1 and count(1, "IronOre") == S["ore"][1] - 1,
+    T.check("[E] at the bellows: one ore in", fp(0, "queued_iron_ore") == 1 and count(1, "IronOre") == S["ore"][1] - 1,
             "in %d, ore %d -> %d" % (fp(0, "queued_iron_ore"), S["ore"][1], count(1, "IronOre")))
     interact(0)
 

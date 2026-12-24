@@ -461,7 +461,7 @@ AActor* URYTestLibrary::PopBasketForTest(UObject* WorldContext, int32 Corn, FVec
 	{
 		Basket->DispatchBeginPlay();
 		Basket->SetActorLocationAndRotation(Where, FRotator::ZeroRotator);
-		UE_LOG(LogTemp, Warning, TEXT("VV basket of level %d: %d corn in it, room for %d more"), Level, Basket->GetCorn(), Basket->GetBasketRoom());
+		UE_LOG(LogTemp, Warning, TEXT("VV basket of level %d: %d corn in it, room for %d more"), Level, Basket->GetInside(), Basket->GetBasketRoom());
 		return Basket;
 	}
 #endif

@@ -22,6 +22,20 @@ float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
 	return 0.35f + 0.15f * static_cast<float>(FMath::Clamp(PlayerCount, 2, MaxPlayers));
 }
 
+float URocketYardScalingLibrary::GetDayQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Day)
+{
+	const int32 Known = Scaling.FirstDays.Num();
+	const int32 Index = FMath::Max(Day, 1) - 1;
+	const float Multiplier = Known == 0 ? 1.f + Index * Scaling.LaterDayStep
+		: Scaling.FirstDays[FMath::Min(Index, Known - 1)] + FMath::Max(0, Index - Known + 1) * Scaling.LaterDayStep;
+	return FMath::Min(Multiplier, Scaling.MaxMultiplier);
+}
+
+float URocketYardScalingLibrary::GetToolQuotaMultiplier(const FQuotaDayScalingRow& Scaling, float AverageToolLevel)
+{
+	return AverageToolLevel < Scaling.ToolsFromLevel ? 1.f : 1.f + (AverageToolLevel - Scaling.ToolsFromLevel + 1.f) * Scaling.ToolLevelStep;
+}
+
 float URocketYardScalingLibrary::GetCaveNoiseScale(int32 PlayerCount)
 {
 	const float Clamped = static_cast<float>(FMath::Clamp(PlayerCount, 1, MaxPlayers));

@@ -3,6 +3,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/StaticMeshComponent.h"
@@ -371,6 +372,14 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 		}
 		if (CatchState == ECaughtSeaState::FloppingOnGround)
 		{
+			if (const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner))
+			{
+				if (Held->TakesIn(FishItem(CatchType)) && Held->GetBasketRoom() > 0)
+				{
+					GiveFishTo(Prisoner); // G-118: straight into the basket in his hands, nobody has to slap it
+				}
+				return;
+			}
 			if (Prisoner->GetHeldFloppingFish() != nullptr)
 			{
 				if (PC)
@@ -453,37 +462,48 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 		return;
 	}
 
-	// Second slap knocked the fish out -> turn into clean Fish inventory item!
-	if (UCOMP_PrisonerStash* Stash = Holder->GetStashComponent())
+	GiveFishTo(Holder); // the second slap knocked it out
+}
+
+FInventoryItemData ACaughtSeaActor::FishItem(ESeaCatchType Type, int32 Quantity)
+{
+	const bool bSnapper = Type == ESeaCatchType::Snapper;
+	FInventoryItemData Item;
+	Item.ItemId = FName(TEXT("Fish"));
+	Item.DisplayName = FText::FromString(bSnapper ? TEXT("Mercan Baligi") : TEXT("Uskumru Baligi"));
+	Item.Category = EItemCategory::LegalQuota;
+	Item.BaseValue = bSnapper ? 45 : 28;
+	Item.QuotaValue = 1;
+	Item.Quantity = Quantity;
+	return Item;
+}
+
+void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
+{
+	if (UCOMP_PrisonerStash* Stash = To->GetStashComponent())
 	{
-		FInventoryItemData FishItem;
-		FishItem.ItemId = FName(TEXT("Fish"));
-		FishItem.DisplayName = FText::FromString(CatchType == ESeaCatchType::Snapper ? TEXT("Mercan Baligi") : TEXT("Uskumru Baligi"));
-		FishItem.Category = EItemCategory::LegalQuota;
-		FishItem.BaseValue = (CatchType == ESeaCatchType::Snapper) ? 45 : 28;
-		FishItem.QuotaValue = 1;
-		FishItem.Quantity = 1;
+		FInventoryItemData Fish = FishItem(CatchType);
 
 		// F5-06 co-op (server): another prisoner fishing this shore with you -> one more fish, shown on screen
 		AController* Partner = nullptr;
-		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Holder->GetController(), EWorkJobType::Fishing, Holder->GetActorLocation(),
+		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, To->GetController(), EWorkJobType::Fishing, To->GetActorLocation(),
 			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
 		if (bCoop)
 		{
-			FishItem.Quantity += 1;
+			Fish.Quantity += 1;
 		}
-		LastFishGiven = FishItem.Quantity;
-		Holder->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
-		Stash->AddLegalItem(FishItem);
-		if (PC)
+		LastFishGiven = Fish.Quantity;
+		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
+		Stash->AddLegalItem(Fish);
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(To->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), FishItem.Quantity, *FishItem.DisplayName.ToString())
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), Fish.Quantity, *Fish.DisplayName.ToString())
 				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString())), ENotifySeverity::Success);
 		}
 	}
 
-	Multicast_PlayCatchSFX(0, Holder->GetActorLocation());
-	Holder->ClearHeldFloppingFish(this);
+	Multicast_PlayCatchSFX(0, To->GetActorLocation());
+	To->ClearHeldFloppingFish(this);
 	Destroy();
 }
 

@@ -24,6 +24,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/SeatedGameTable.h"
 #include "TimerManager.h"
@@ -102,6 +103,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	if (AClubStage::HandleUseKey(Prisoner()))
 	{
 		return; // G-100: money for the stage, a drink
+	}
+	if (ADormCanteen::HandleUseKey(Prisoner()))
+	{
+		return; // G-115: buys what he points at
 	}
 	ERYUse Use;
 	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
@@ -230,10 +235,10 @@ void UCOMP_PrisonerInteraction::Server_TuktukGate_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_LeaveTuktuk_Implementation()
 {
-	// Who and where: only his own seat. How often: getting off ends the seat, a second call finds none
+	// Who, where and how often: LeaveKey
 	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(Prisoner()))
 	{
-		Tuktuk->GetOff(Prisoner());
+		Tuktuk->LeaveKey(Prisoner());
 	}
 }
 
@@ -277,6 +282,23 @@ void UCOMP_PrisonerInteraction::Server_ClubSip_Implementation(bool bPutDown)
 	if (AClubStage* Club = AClubStage::Get(this))
 	{
 		bPutDown ? Club->ServerPutDown(Prisoner()) : Club->ServerSip(Prisoner());
+	}
+}
+
+// G-115. Who, how far and how often: ADormCanteen::ServerBuy and ServerUse
+void UCOMP_PrisonerInteraction::Server_CanteenBuy_Implementation(uint8 Product)
+{
+	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
+	{
+		Canteen->ServerBuy(Prisoner(), Product);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_CanteenUse_Implementation()
+{
+	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
+	{
+		Canteen->ServerUse(Prisoner());
 	}
 }
 
@@ -368,6 +390,25 @@ ASportsBall* UCOMP_PrisonerInteraction::FindBallForKey() const
 	return ASportsBall::FindInReach(Prisoner(), GetOwner()->HasAuthority() ? 0.f : 35.f);
 }
 
+bool UCOMP_PrisonerInteraction::MayKick(const ASportsBall* Ball) const
+{
+	const ACH_Prisoner* P = Prisoner();
+	if (!Ball || Ball->BallType != ESportsBallType::Football || P->GetEquippedToolSlot() != 0 || P->GetCarriedActor())
+	{
+		return false;
+	}
+	const FVector To = (Ball->GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D();
+	return (FRotator(0.f, P->GetControlRotation().Yaw, 0.f).Vector() | To) > 0.5; // before him, not at his heels
+}
+
+void UCOMP_PrisonerInteraction::HandleUntieKey()
+{
+	if (CanPlayBall() && !IsWindowOpen() && ARocketChair::UntiableBy(Prisoner()))
+	{
+		Server_UntieChair();
+	}
+}
+
 void UCOMP_PrisonerInteraction::HandleBallPress()
 {
 	BallChargeStart = -1.0;
@@ -375,16 +416,11 @@ void UCOMP_PrisonerInteraction::HandleBallPress()
 	{
 		return;
 	}
-	if (ARocketChair::UntiableBy(Prisoner()))
-	{
-		Server_UntieChair(); // G-53
-		return;
-	}
 	if (GetHeldBall())
 	{
 		BallChargeStart = GetWorld()->GetTimeSeconds();
 	}
-	else if (const ASportsBall* Ball = FindBallForKey(); Ball && Ball->BallType == ESportsBallType::Football)
+	else if (MayKick(FindBallForKey()))
 	{
 		UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
 		if (Energy && !Energy->CanKick())
@@ -428,15 +464,14 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		return FText::GetEmpty();
 	}
-	const FString Key = RYUseKeys::Tag(RYUseKeys::BallKey());
 	if (GetHeldBall())
 	{
-		return FText::FromString(BallChargeStart >= 0.0 ? Key + TEXT(" Birak ve At")
-			: FString::Printf(TEXT("%s Basili Tut: At   -   %s Birak"), *Key, *RYUseKeys::Tag(ERYUse::Take)));
+		return FText::FromString(BallChargeStart >= 0.0 ? FString(TEXT("[Sol Tik] Birak ve At"))
+			: TEXT("[Sol Tik] Basili Tut: At   -   ") + RYUseKeys::Tag(ERYUse::Take) + TEXT(" Birak"));
 	}
 	if (const ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : FindBallForKey())
 	{
-		return RYUseKeys::Line(ERYUse::Take, Ball->BallType == ESportsBallType::Football ? FString::Printf(TEXT("Topu Al   -   %s Guclu Vur"), *Key) : FString(TEXT("Topu Al")));
+		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tik] Guclu Vur") : TEXT("Topu Al"));
 	}
 	return FText::GetEmpty();
 }
@@ -448,10 +483,6 @@ bool UCOMP_PrisonerInteraction::HandleOddityPress()
 {
 	OddityChargeStart = -1.0;
 	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
-	if (Held && ACaveOddity::OnBackOf(Prisoner()) == Held)
-	{
-		return false; // G-85: his hands have the sickle
-	}
 	const bool bSeat = !Held && (ACaveOddity::SatOn(Prisoner()) || ACaveOddity::SeatInReach(Prisoner()));
 	if (!Held && !bSeat)
 	{
@@ -474,7 +505,7 @@ bool UCOMP_PrisonerInteraction::HandleOddityPress()
 
 void UCOMP_PrisonerInteraction::HandleOddityRelease()
 {
-	if (OddityChargeStart >= 0.0 && ACaveOddity::CarriedBy(Prisoner()) && !ACaveOddity::OnBackOf(Prisoner()) && !Prisoner()->bIsTased && !IsWindowOpen())
+	if (OddityChargeStart >= 0.0 && ACaveOddity::CarriedBy(Prisoner()) && !Prisoner()->bIsTased && !IsWindowOpen())
 	{
 		Server_UseOddity(GetOddityCharge());
 	}
@@ -533,10 +564,10 @@ void UCOMP_PrisonerInteraction::Server_TakeBall_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
 {
-	// Who: the owner, on his feet with free hands and energy left. How far: the server looks for the ball itself. How often: every 0.4 s.
+	// Who: the owner, on his feet with empty hands (no tool either, G-113) and energy left. How far: the server looks for the ball itself. How often: every 0.4 s.
 	const double Now = GetWorld()->GetTimeSeconds();
 	const UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
-	if (Now < NextBallTime || !CanPlayBall() || Prisoner()->GetCarriedActor() || (Energy && !Energy->CanKick()))
+	if (Now < NextBallTime || !CanPlayBall() || Prisoner()->GetEquippedToolSlot() != 0 || Prisoner()->GetCarriedActor() || (Energy && !Energy->CanKick()))
 	{
 		return;
 	}

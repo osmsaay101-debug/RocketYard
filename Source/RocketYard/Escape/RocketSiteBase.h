@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "Tactile/RYTactileFX.h"
 #include "Tactile/RYTactileStation.h"
 #include "RocketSiteBase.generated.h"
 
@@ -20,10 +21,11 @@ class USoundBase;
 class USpotLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+namespace RYRocket { class FLogic; }
 struct FRocketPartRow;
 struct FRYSavedChair;
 
-/** G-24: the latest bit of work on the 2D screen, for the others near the rig: what it was (RYRocket::EWork) and a count
+/** G-24: the latest bit of work at the rig, for the others near it: what it was (RYRocket::EWork) and a count
  *  that goes up with each one */
 USTRUCT()
 struct FRocketWorkPulse
@@ -37,12 +39,30 @@ struct FRocketWorkPulse
 	uint8 Count = 0;
 };
 
+/** G-120: the worker's hand at the rig and what the picture adds to the rules. Only on his own machine, never replicated */
+struct FRocketRigHand
+{
+	FVector2D At = FVector2D::ZeroVector; // on the board: cm to the right and up from its middle
+	FRYSpring Needle;
+	static constexpr int32 NumBeads = 26; // on the seam
+	float Heat[NumBeads] = {};            // their glow
+	float Pump = 0.f;                     // 0 up .. 1 down
+	float Spanner = -130.f;
+	FVector ToolAt = FVector::ZeroVector;
+	bool bToolOut = false;
+	float SparkTimer = 0.f;
+	float ArcTimer = 0.f;
+	FString Note;
+	ERYTactileHudTone NoteTone = ERYTactileHudTone::Neutral;
+	float NoteSeconds = 0.f;
+};
+
 /**
  * G-53: the scrap rocket on its pad, the console with the assembly rig in front of it, the chairs and the launch.
  * - From the first day a skeleton stands here: frame, floor, ladder. Twelve parts of DT_RocketParts go on in a fixed order;
- *   each is bought from the smuggler (the team's RocketPartsOwned) and fitted by one task of the 2D assembly screen (G-24:
+ *   each is bought from the smuggler (the team's RocketPartsOwned) and fitted by one task by hand at the rig (G-120:
  *   4 stages x 3 tasks, one player at a time). A task that is done puts its part on the rocket at once.
- * - [E] at the console or the rig with the next part at hand opens that screen, without it the rocket panel.
+ * - [E] at the console or the rig with the next part at hand begins that work, without it the rocket panel.
  * - The room in the rocket is real: up the ladder, through the door. Up to eight chairs (ARocketChair) are carried in and tied
  *   down there; nothing is teleported.
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
@@ -93,11 +113,20 @@ public:
 	/** Server: fits the next part and takes it from the team's parts. False if the team does not have it */
 	bool BuildNextPart(APC_PrisonerController* Player);
 
-	// ---- G-24: the assembly on the 2D task screen ----
-	// The server runs the same rules as the player's screen and only believes its own copy. A task done is a part fitted:
+	// ---- G-24 / G-120: the assembly by hand at the rig (RocketAssemblyRules) ----
+	// The server runs the same rules as the player's machine and only believes its own copy. A task done is a part fitted:
 	// whoever comes next goes on after it. Mistakes only cost time, this game cannot be lost.
 
-	virtual ERYTask TaskGame() const override { return ERYTask::Rocket; }
+	virtual TSharedPtr<FRYTaskLogic> MakeHandGame() const override;
+	virtual void HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual float HandGameEnding(int32 Outcome) const override { return 0.7f; }
+	virtual bool TactilePutsToolAway() const override { return true; }
+	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
+	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
 	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
@@ -106,9 +135,9 @@ public:
 	virtual float TactileRange() const override { return 480.f; }
 	virtual FVector TactileAnchor() const override;
 
-	/** The stage the screen plays now, 0..3 */
+	/** The stage worked at now, 0..3 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetScreenStage() const { return FMath::Min(PartsBuilt / TasksPerStage, PartCount / TasksPerStage - 1); }
+	int32 GetWorkStage() const { return FMath::Min(PartsBuilt / TasksPerStage, PartCount / TasksPerStage - 1); }
 
 	/** Tasks done in that stage; all of them once the rocket is finished */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -124,16 +153,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
 	float RigYaw = 25.f;
 
-	// ---- art slots of the rig: all optional; engine shapes and code FX when they are empty ----
+	// ---- effects of the rig: all optional, code FX when they are empty ----
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> RigFrameMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> BoltPanelMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> BoltHeadMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> WeldPlateMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> WeldBeadMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> FuelTankMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> GaugeDialMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> GaugeNeedleMesh;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> BoltStripFX;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSparksFX;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSmokeFX;
@@ -315,44 +336,47 @@ protected:
 	FTimerHandle ResultTimerHandle;
 
 	// ---- the rig next to the console: a prop that shows the team's tasks done
+	// The map keeps the parts of the rig of before under their names (RigFrame, WeldPlates, GaugeMarks, GaugeNeedle, BoltHeads ..):
+	// a property with one of those names is loaded as null
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<USceneComponent> RigRoot;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> RigFrame;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> RigLegs;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> RigBench;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UBoxComponent> RigInteractBox;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> BoltPanel;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltHeads;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltShafts;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldPlates;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WeldSeam;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldBeadMeshes;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelTank;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelNozzle;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelHose;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> GaugeDial;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> GaugeMarks;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<USceneComponent> GaugeNeedlePivot;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> GaugeNeedle;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltSeats;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> RigBolts;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> SeamPlates;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldBeads;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BandMarks;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> DialNeedle;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> PumpHandle;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WorkSpanner;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WorkTorch;
+
+	/** Only while this machine's player works here */
+	FRocketRigHand RigHand;
+	bool bWorksHere = false;
 
 	void BuildRig();
-	void ApplyRigArt();
-	void PaintRig();
-	/** Every machine: bolts in after the first task, the seam welded after the second, the gauge counts all three */
+	void PlaceRig();
+	/** Every machine: the boards as the tasks done leave them (the worker sees his own copy of the work instead) */
 	void UpdateRig();
+	/** The bolts, the seam and the gauge as these rules have them */
+	void DrawRig(const RYRocket::FLogic& Work);
+	void ShowBeadHeat(int32 Index, float Heat);
 
 	/** The worker's clanks, sparks and hisses for the others; the server sends at most about 4 a second */
 	UPROPERTY(ReplicatedUsing = OnRep_WorkPulse)
 	FRocketWorkPulse WorkPulse;
 	UFUNCTION()
 	void OnRep_WorkPulse();
-	/** This machine's player is near the rig and not the one at its screen */
+	/** This machine's player is near the rig and not the one who works at it */
 	bool ShowsWorkHere() const;
 
-	// ---- server: the player at the screen
+	// ---- server: the player at the rig
 
 	bool PlayerHasPart(const APC_PrisonerController* Player, FName PartId) const;
 	bool CanUseRig(const APC_PrisonerController* Player) const;
-	/** Opens the screen for Player */
+	/** Player begins to work */
 	void ServerBeginWork(APC_PrisonerController* Player);
 	/** Frees the rig if the worker is gone, ends his session if the rocket went on without him */
 	void ServerCheckWorker();
@@ -360,8 +384,7 @@ protected:
 	void ServerEndRigSession(ERYTactileEndReason Reason);
 
 	TWeakObjectPtr<APC_PrisonerController> RigWorker;
-	/** PartsBuilt when the worker began, and as he brings it up */
-	int32 WorkBuiltFrom = 0;
+	/** PartsBuilt as the worker brings it up */
 	int32 WorkBuilt = 0;
 	double LastPulseTime = -100.0;
 };

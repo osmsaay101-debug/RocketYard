@@ -11,8 +11,6 @@ class ACaveWorkNode;
 class ARocketSiteBase;
 class AWorkNodeBase;
 class UWBP_AdminPanel;
-class UWBP_CaveDiamondExtractMiniGame;
-class UWBP_CaveWeakSpotMiniGame;
 class UWBP_ChoicePromptBase;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
@@ -49,28 +47,6 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MatchEndBase> MatchEndClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
-	TSubclassOf<UWBP_CaveWeakSpotMiniGame> CaveWeakSpotClass;
-
-	/** G-25: never opened any more (a diamond takes plain pickaxe blows); kept because BP_PrisonerController_K2 names it */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
-	TSubclassOf<UWBP_CaveDiamondExtractMiniGame> CaveDiamondExtractClass;
-
-	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Client_OpenCaveMiniGame(ACaveWorkNode* CaveNode, int32 SessionId);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Server_CancelCaveMiniGame(ACaveWorkNode* CaveNode);
-
-	/** F5-07: one click in the weak-spot dig (where, in the rock area), or ACaveWorkNode::ClickReady / ClickTimedOut.
-	 *  The server judges it and pays out when the dig ends. */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Server_CaveWeakSpotClick(ACaveWorkNode* CaveNode, int32 SessionId, FVector2D ClickPos);
-
-	/** F5-07: the server ended the dig (closes the screen if it is still up) */
-	UFUNCTION(Client, Reliable, Category = "RocketYard|Cave")
-	void Client_CaveMiniGameEnded(ACaveWorkNode* CaveNode);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
@@ -217,9 +193,6 @@ public:
 	UFUNCTION(Exec)
 	void K2_TestMatchEnd();
 
-	UFUNCTION(Exec)
-	void K2_TestWeakSpot();
-
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -267,8 +240,5 @@ private:
 	void OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt);
 
 private:
-	/** F5-07: the weak-spot screen that is up, if any */
-	TWeakObjectPtr<UWBP_CaveWeakSpotMiniGame> ActiveCaveWeakUI;
-
 	/** Server: pays out (or punishes) a finished cave dig */
 };

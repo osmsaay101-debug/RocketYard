@@ -207,10 +207,8 @@ int32 ADailyLabyrinthMine::ComputeTodayStoneQuota() const
 				return Entry.TargetAmount;
 			}
 		}
-		// Fallback if DailyQuotas hasn't been populated yet: DT_DailyQuotas Stone formula (20 + (Day - 1) * 5)
-		return 20 + FMath::Max(0, GS->CurrentDay - 1) * 5;
 	}
-	return 20;
+	return 25; // no quota yet: the stone of DT_DailyQuotas
 }
 
 void ADailyLabyrinthMine::BeginPlay()

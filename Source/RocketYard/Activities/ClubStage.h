@@ -205,6 +205,12 @@ public:
 	/** Up and onto a free spot beside the seat */
 	void StandUp(ACH_Prisoner* Prisoner);
 
+	/**
+	 * Every frame, looks only: something small of real size in his right fist, in his own view or on his body. bInView: where it hangs
+	 * now. T: how far the sip or puff is (0..1, more = over). bLit: at the mouth its top points away from the face (a cigarette)
+	 */
+	static void HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool& bInView, float GripHeight, float T, bool bLit = false);
+
 	/** Where the eyes of who sits there are, from the seat point (X the way he faces, Z up from the floor) */
 	static FVector GetSeatEye(const ACH_Prisoner* Prisoner);
 

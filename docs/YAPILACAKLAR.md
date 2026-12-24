@@ -3280,9 +3280,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun (kullanıcının planı, orada G-107):** `T` ve `4` aynı işi yapıyor.
   - **Yapılacak:** `4` tuşunun ve 4. yuvanın lambayı yakması kalkar; ipucu yalnız `[T]` gösterir; test `T`'ye çevrilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] `4` lambaya dokunmuyor, `T` her alet eldeyken açıp kapatıyor (kodda tek yol).
+    - [x] Derleme geçiyor.
+    - [x] `4` lambaya dokunmuyor, `T` her alet eldeyken açıp kapatıyor (kodda tek yol).
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** `T` tek yol. Ekransız `RocketYard.UseKeys` `T`'yi alet eldeyken de dener.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-112** Tuktuk'tan her durumda inilebilsin, kimse içeride sıkışmasın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-112-tuktuk-inme
   - **Sahip rolü:** Kişi 3 · **Boyut:** S–M · **Dosyalar:** `WorkStations/Tuktuk.*`, `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerInteraction.cpp`.
   - **Sorun (kullanıcının planı, orada G-108):** Otururken `[F]` başka etkileşime gidebiliyor; kapı yanı doluyken inme reddedilebiliyor.
@@ -3293,25 +3295,32 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Çift basmada ve iki kişinin aynı koltuğa basmasında yalnız ilki oturur.
   - **Not:** Aynı dosyalarda çalışan G-110 bitmeden başlanmaz.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız deneme: duvara dayalı, devrik ve art arda bin-in durumlarında sıkışma yok.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: duvara dayalı, devrik ve art arda bin-in durumlarında sıkışma yok.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Otururken `[F]` hep indirir. İniş yeri sırayla aranır, hiçbiri boş değilse en yakın boş yer bulunur; inme reddedilmez. Ekransız `RocketYard.TuktukSeat`: duvara dayalı, devrik, art arda bin-in.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-113** Futbol topu büyüsün, topa sol tıkla vurulsun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-111-lamba-top-kart
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Props/SportsBall.*`, `Player/CH_Prisoner_Input.cpp`, `Player/COMP_PrisonerTools.cpp`, `Tools/UE5/place_dorm_balls_g31.py`.
   - **Sorun (kullanıcının planı, orada G-109):** Futbol topu karaktere göre küçük; vurma `G` tuşunda.
   - **Yapılacak:** Futbol topunun yarıçapı 18–20 cm (basketbol topu aynı kalır). El boşken yerdeki topa sol tık vurur; top eldeyken şut, alet eldeyken alet kullanımı değişmez. `G` bağı ve ipucu kalkar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Sol tıkla vurma sunucuda mesafe ve sıklıkla denetleniyor; alet eldeyken top vurulmuyor.
+    - [x] Derleme geçiyor.
+    - [x] Sol tıkla vurma sunucuda mesafe ve sıklıkla denetleniyor; alet eldeyken top vurulmuyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Top yarıçapı 19 cm. Boş elle sol tık vurur, eldeki topu atar. `G` artık yalnız roket koltuğunun ipini çözer (G-53, tek yolu o). Topa vurmak için eldeki alet bırakılmalı.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-114** Etkileşim kartı ekranın ortasını kapatmasın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-111-lamba-top-kart
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_MainHUD_Status.cpp`.
   - **Sorun (kullanıcının planı, orada G-110):** "Şu tuşa bas" kartı görüşün ortasında duruyor.
   - **Yapılacak:** Kart alt ortaya, alet çubuğunun üstüne iner; tek satırlı, yarı saydam şerit olur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekran görüntüsünde orta alan açık; kart başka göstergeyle çakışmıyor (16:9 ve 16:10).
+    - [x] Derleme geçiyor.
+    - [x] Ekran görüntüsünde orta alan açık; kart başka göstergeyle çakışmıyor (16:9 ve 16:10).
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Kart alet çubuğunun üstünde tek satırlı, yarı saydam şerit.
+  - Resim: `docs/img/g114/kart.jpg`
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-115** Koğuş mutfağı kalksın, yerine ürünü göstererek alınan kantin gelsin — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-115-kantin
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.cpp`, yeni `Activities/DormCanteen.*`, yeni `Tools/Blender/build_dorm_canteen_g115.py`, yeni `Tools/UE5/place_dorm_canteen_g115.py`, `Map_Island_Main.umap`.
   - **Sorun (kullanıcının planı, orada G-111):** Mutfak yerine para harcanacak bir kantin isteniyor.
@@ -3320,44 +3329,57 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Tezgâhlı, ızgaralı, "KANTİN" tabelalı kantin; raflarda 4 sigara, 3 içecek ve tuvalet kâğıdı. Haritaya yeni ışık eklenmez.
     3. Bakılan ürün vurgulanır, `[E]` ile alınır. Mesafe, sıklık ve para sunucuda denetlenir; fiyatlar tablodan okunur. Pencere açılmaz.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde mutfak gitmiş, kantin gündüz ve gece düzgün; havada ya da gömülü parça yok.
-    - [ ] Ekransız deneme: her türden ürün alınıyor; uzaktan ve parasız alınmıyor.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde mutfak gitmiş, kantin gündüz ve gece düzgün; havada ya da gömülü parça yok.
+    - [x] Ekransız deneme: her türden ürün alınıyor; uzaktan ve parasız alınmıyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Haritadan 14 mutfak parçası ve iki ışığı kalktı; kantini oyun modu kuruyor, haritaya ışık eklenmedi (raflar kendi ışığını veriyor). Fiyatlar `DT_Canteen`. Ekransız `RocketYard.Canteen`: 4 sigara, 3 içecek, kâğıt; uzaktan, parasız ve art arda alınmıyor.
+  - Resim: `docs/img/g115/kantin.jpg`, `docs/img/g115/kantin_gece.jpg`, `docs/img/g115/raflar.jpg`
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-116** Orak kalksın, mısır sepetle toplansın; sepet geliştikçe daha çok alsın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-116-sepetler
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CornfieldMowing.cpp`, `WorkStations/FarmCropPlot.*`, `WorkStations/FarmBasketRack.*`, `Player/COMP_PrisonerTools.*`, `Player/COMP_Sickle.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_ToolUpgrades`.
   - **Sorun (kullanıcının planı, orada G-112):** Orak istenmiyor (G-85'in yerine geçer).
   - **Yapılacak:** Orak alet yuvasından ve geliştirmeden kalkar. Mısır sepetle toplanır, sepet dolar. Sepetin aldığı mısır seviyeye göre 6 / 10 / 15 / 22 / 30 (tablodan). Kota yerine ve tuktuk'a boşaltma eskisi gibi.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız deneme: sepet seviyesine göre doluyor, dolunca almıyor, kotaya boşalıyor.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: sepet seviyesine göre doluyor, dolunca almıyor, kotaya boşalıyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Orak kodu, modeli, sesi ve betikleriyle gitti (ağın kullandığı iki savurma sesi kaldı). Elde sepet varken tek basış yakındaki olgun mısırları sepet dolana kadar alır. Seviyeler `DT_ToolUpgrades` içinde. Sepeti sırtta taşıma da kalktı; yalnız orak eldeyken çalışıyordu.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-117** Kumar gemisi: kartlar parlamasın, tek zar masası, 8 kişilik blackjack — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-117-kumar-masalari
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/BlackjackTable.*`, `Activities/CasinoRules.*`, `Activities/DiceDealer.*`, `AI_And_Events/CasinoShipBase.*`, `Core/GM_PrisonIsland.cpp`, kart malzemeleri.
   - **Sorun (kullanıcının planı, orada G-113):** Kartlar parlayıp okunmuyor; iki zar masası fazla; blackjack 4 kişilik.
   - **Yapılacak:** Kart malzemesi mat olur. Gemide tek zar masası kalır. Blackjack masası büyür, 8 kişi yan yana oynar; ayakkabı 4 deste, masadaki kart sınırı buna göre artar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde kartlar okunuyor; bir zar masası ve 8 yerli blackjack masası var.
-    - [ ] Otomatik deneme (`CasinoTest`) 8 elle geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde kartlar okunuyor; bir zar masası ve 8 yerli blackjack masası var.
+    - [x] Otomatik deneme (`CasinoTest`) 8 elle geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Gemideki kartların kendi mat malzemesi var (`MI_PlayingCard_Casino`). Bir zar masası, 8 yerli yay masa, 4 desteli ayakkabı. Geminin çizim maliyeti: malzeme yuvası aynı (9 + 7), üçgen 133.547'den 144.061'e çıktı (yuvarlak fişler).
+  - Resim: `docs/img/g117/masa.jpg`, `docs/img/g117/kartlar.jpg`
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-118** Balık sepeti; balık, mısır ve taş kotası biraz artsın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-116-sepetler
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_DailyQuotas`, `Content/Data/DT_ToolUpgrades`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FarmBasketRack.*`, `WorkStations/CaveOddityGoods.cpp`, `Tools/Blender`.
   - **Sorun (kullanıcının planı, orada G-114):** Balık tek tek taşınıyor; kolay ürünlerin kotası düşük.
   - **Yapılacak:** Taban kota: balık +%35, mısır +%30, taş +%25; odun aynı. Balıkçı iskelesinde balık sepeti standı (`[F]` al/bırak). Balıklar sepette görünür. Sepet seviyeye göre 5 / 8 / 12 / 18 / 24 balık alır; kota yerine ve tuktuk'a boşalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız deneme: balık sepete giriyor, seviyesi kadar alıyor, kotaya sayılıyor (`RocketYard.QuotaSurplus` da geçiyor).
-    - [ ] Motor resminde stand iskelede düzgün duruyor.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: balık sepete giriyor, seviyesi kadar alıyor, kotaya sayılıyor (`RocketYard.QuotaSurplus` da geçiyor).
+    - [x] Motor resminde stand iskelede düzgün duruyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Taban kota: balık 20, mısır 39, taş 25, odun 50. Balık sepeti mısır sepetiyle aynı kodu kullanır; her balık türünü ve kota değerini korur. Çırpınan balık `[E]` ile, olta ve ağın tuttuğu kendiliğinden sepete girer.
+  - Resim: `docs/img/g118/stant.jpg`, `docs/img/g118/dolu_sepet.jpg`
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-119** Kota gün geçtikçe artsın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-119-artan-kota
   - **Sahip rolü:** Kişi 3 · **Boyut:** S–M · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/GM_PrisonIsland.cpp`, `Content/Data/DT_DailyQuotas`, yeni `Content/Data/DT_QuotaDayScaling`.
   - **Sorun (kullanıcının planı, orada G-115):** Artış yalnız ürün başına sabit bir sayı (`PerDayIncrease`).
   - **Yapılacak:** Gün çarpanı tablodan: 1,00 / 1,20 / 1,45 / 1,75 / 2,05, sonra günde +0,25, en çok 3,50. Sabit günlük artış bunun yerine kalkar, iki artış üst üste binmez. Ekibin ortalama alet seviyesi 3 ve üstüyse seviye başına +%5. Kayıt ve eksik kota cezası aynı çalışır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız deneme: 1, 2, 3, 5 ve 20. günün kotası tabloya uyuyor; ceza ve kayıtla çakışmıyor.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: 1, 2, 3, 5 ve 20. günün kotası tabloya uyuyor; ceza ve kayıtla çakışmıyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Çarpan `DT_QuotaDayScaling` tablosundan. Ekransız `RocketYard.QuotaDays`: beş gün, eksik kotanın ertesi güne eklenmesi, kayıt ve yükleme.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir).
 - [ ] **G-120** 2D mini oyun ekranları yerine 3D: kilit, roket montajı, maden, pişti ve zar — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-120-3d-oyunlar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Activities/SolitaryCell.*`, `Escape/RocketAssemblyRig.cpp`, `Activities/DiceDealer.*`, `Activities/PistiTable.*`, `Tactile/*`, `UI/WBP_TaskScreen.*`, `UI/WBP_Cave*MiniGame.*`.
   - **Sorun (kullanıcının planı, orada G-116):** Ekranı kaplayan düz 2D kutular istenmiyor; nesneyle doğrudan oynansın.
@@ -3366,10 +3388,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. B: madende kalan 2D pencereler yerine kayadaki parlayan nokta ve kırılan kabuk.
     3. C: pişti ve zar masasında kamera masaya eğilir, kartlar elde 3D yelpaze olur, ekran açılmaz. Pişti, G-109 bittikten sonra.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] A, B ve C aşamalarında 2D ekran açılmıyor; `[Esc]` ve şok temiz çıkarıyor.
     - [ ] Her aşamanın motor resmi var.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** A: hücre kilidi kesilmiş gerçek kilitte, roket montajı tezgâhtaki cıvata, dikiş ve göstergede oynanıyor. B: maden zaten kayada oynanıyordu; açılmayan iki eski 2D pencere silindi. C: zar masada sallanıp atılıyor; pişti elde yelpazeyle, masanın üstünde. `UWBP_TaskScreen` tamamen silindi, yani 2D ekran açılamaz. Ekransız `RocketYard.HandGames`: kilit ve montaj iki tarafta da bitiyor.
+  - Resim: `docs/img/g120/kilit.jpg`, `docs/img/g120/montaj.jpg`, `docs/img/g120/zar.jpg`
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). `[Esc]` ve şokla çıkış yalnız kodda duruyor, denenmedi. Madendeki parlayan çatlağın yeni resmi yok; yalnız oyun içinde çiziliyor.
+- [ ] **G-121** 16:10 ekranda kota paneli alet çubuğunun TAB yuvasıyla çakışıyor
+  - **Sahip rolü:** Kişi 2 · **Boyut:** XS · **Dosyalar:** `UI/WBP_MainHUD_Hotbar.cpp`, `UI/WBP_MainHUD_Status.cpp`.
+  - **Sorun:** G-114'ün ekran resimlerine bakarken görüldü: bütün ek alet yuvaları açıkken 16:10 oranında çubuğun ucu kota panelinin altına giriyor. G-114'ten önce de vardı.
+  - **Yapılacak:** Dar ekranda çubuk ya da panel biraz küçülsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 16:9 ve 16:10 ekran resminde çubuk ile panel çakışmıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

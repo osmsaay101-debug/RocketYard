@@ -4,12 +4,13 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
   tex   T_PlayingCards     the sheet of Tools/Blender/build_playing_cards_g08.py, BC7, 4096 x 2048
   mat   M_PlayingCard      instance data 0 = card (suit * 13 + rank, 0..51; anything else shows the back on both sides), 1 = highlight 0..1
                            without instances the parameters CardId and Highlight do the same
+  ship  MI_PlayingCard_Casino   the same card for the casino ship's strong lamps (G-117)
   mesh  SM_PlayingCard
   snd   SFX_Card_*         Tools/Audio/make_card_sounds_g08.py
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat mesh snd]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat ship mesh snd]"
 
-A material that is there already only gets the new code. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
+A material that is there already only gets the new code, SPECULAR and BRIGHTNESS. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
 import glob
 import os
@@ -59,13 +60,16 @@ return (Cell + clamp(UV, 0.003, 0.997)) / float2(14, 4);
 """
 LOOK = """
 float Lum = dot(Pic, float3(0.3, 0.59, 0.11));
-Rough = lerp(0.50, 0.61, saturate(Lum * 1.25));                                  // the print shines a little more than the worn paper
+Rough = lerp(0.82, 0.87, saturate(Lum * 1.25));                                  // G-117: matt, a lamp close above leaves no white spot on a rank
 float2 Cm = min(UV, 1 - UV) * float2(7.5, 10.7);                                 // from the edge of the card
 float H = saturate(Highlight);
-float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.06, 0.46, min(Cm.x, Cm.y));
-Glow = H * (Warm * Rim * RimGlow + Pic * float3(1.0, 0.80, 0.55) * FaceGlow);
-return lerp(Pic * Brightness, Pic * lerp(1, Warm, Rim * 0.9), H);               // the card he points at: full light and a warm golden rim
+float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.05, 0.24, min(Cm.x, Cm.y));
+Glow = H * Warm * Rim * min(RimGlow, 0.2);                                       // the card he points at: a thin warm edge, its face stays paper
+return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 """
+SPECULAR = 0.12
+BRIGHTNESS = 0.6                                                                # the dorm's table
+SHIP_BRIGHTNESS = 0.18                                                          # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
 
 
 def material():
@@ -76,6 +80,10 @@ def material():
         pic = [n for n in MEL.get_inputs_for_material_expression(m, look) if isinstance(n, unreal.MaterialExpressionTextureSample)][0]
         look.set_editor_property("code", LOOK.strip())
         MEL.get_inputs_for_material_expression(m, pic)[0].set_editor_property("code", ATLAS_UV.strip())
+        MEL.get_material_property_input_node(m, P.MP_SPECULAR).set_editor_property("default_value", SPECULAR)
+        for n in MEL.get_inputs_for_material_expression(m, look):
+            if isinstance(n, unreal.MaterialExpressionScalarParameter) and str(n.get_editor_property("parameter_name")) == "Brightness":
+                n.set_editor_property("default_value", BRIGHTNESS)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
         log("M_PlayingCard: new code")
@@ -116,16 +124,28 @@ def material():
     at = custom(ATLAS_UV, 2, (), ("UV", uv, ""), ("Vc", vc, ""), ("Id", data(0, "CardId", 52.0), ""))
     pic = node("TextureSample", ("UVs", at, ""), texture=unreal.load_asset(DEST + "/T_PlayingCards"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     look = custom(LOOK, 3, (("Rough", 1), ("Glow", 3)), ("Pic", pic, "RGB"), ("UV", uv, ""), ("Vc", vc, ""), ("Highlight", data(1, "Highlight", 0.0), ""),
-                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 1.0), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
-                  ("Brightness", par("Brightness", 0.6), ""))
+                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 0.2), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
+                  ("Brightness", par("Brightness", BRIGHTNESS), ""))
     # the same on the screen by day and by night
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))
-    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", 0.2), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
+    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", SPECULAR), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
         assert MEL.connect_material_property(n, out, getattr(P, "MP_" + prop)), prop
     MEL.layout_material_expressions(m)
     MEL.recompile_material(m)
     EAL.save_asset(path, only_if_is_dirty=False)
     log("M_PlayingCard, instanced %s" % m.get_editor_property("used_with_instanced_static_meshes"))
+
+
+def ship():
+    path = DEST + "/MI_PlayingCard_Casino"
+    if not EAL.does_asset_exist(path):
+        TOOLS.create_asset("MI_PlayingCard_Casino", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    i = unreal.load_asset(path)
+    MEL.set_material_instance_parent(i, unreal.load_asset(DEST + "/M_PlayingCard"))
+    MEL.set_material_instance_scalar_parameter_value(i, "Brightness", SHIP_BRIGHTNESS)
+    MEL.update_material_instance(i)
+    EAL.save_asset(path, only_if_is_dirty=False)
+    log("MI_PlayingCard_Casino: Brightness %.2f, the dorm's %.2f" % (MEL.get_material_instance_scalar_parameter_value(i, "Brightness"), MEL.get_material_default_scalar_parameter_value(unreal.load_asset(DEST + "/M_PlayingCard"), "Brightness")))
 
 
 def mesh():
@@ -159,8 +179,8 @@ def sounds():
         log("%s %.2f s, channels %d" % (n, w.get_editor_property("duration"), w.get_editor_property("num_channels")))
 
 
-want = [a for a in sys.argv[1:] if a in ("tex", "mat", "mesh", "snd")] or ["tex", "mat", "mesh", "snd"]
-for k, f in (("tex", texture), ("mat", material), ("mesh", mesh), ("snd", sounds)):
+want = [a for a in sys.argv[1:] if a in ("tex", "mat", "ship", "mesh", "snd")] or ["tex", "mat", "ship", "mesh", "snd"]
+for k, f in (("tex", texture), ("mat", material), ("ship", ship), ("mesh", mesh), ("snd", sounds)):
     if k in want:
         f()
 log("done")

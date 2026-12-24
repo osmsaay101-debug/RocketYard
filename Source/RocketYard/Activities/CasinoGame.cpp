@@ -249,6 +249,7 @@ ACasinoTable::ACasinoTable()
 	TableLight->SetIntensity(300.f); // it hangs close over cards and faces
 	TableLight->SetAttenuationRadius(450.f);
 	TableLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.42f));
+	TableLight->SetSpecularScale(0.15f); // G-117: its mirror image lay as a white spot on the cards and the cloth
 	TableLight->SetCastShadows(false);
 	TableLight->MaxDrawDistance = 5000.f;
 	TableLight->MaxDistanceFadeRange = 1000.f;

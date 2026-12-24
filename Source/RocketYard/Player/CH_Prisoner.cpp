@@ -14,7 +14,6 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ChainSaw.h"
-#include "Player/COMP_Sickle.h"
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
@@ -132,7 +131,6 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	ToolsComponent = CreateDefaultSubobject<UCOMP_PrisonerTools>(TEXT("ToolsComponent"));
 	VacuumComponent = CreateDefaultSubobject<UCOMP_SoilVacuum>(TEXT("VacuumComponent"));
 	SawComponent = CreateDefaultSubobject<UCOMP_ChainSaw>(TEXT("SawComponent"));
-	SickleComponent = CreateDefaultSubobject<UCOMP_Sickle>(TEXT("SickleComponent"));
 	NetComponent = CreateDefaultSubobject<UCOMP_FishingNet>(TEXT("NetComponent"));
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
@@ -245,7 +243,6 @@ UCOMP_PowerTool* ACH_Prisoner::GetPowerTool(int32 ToolSlot) const
 {
 	return ToolSlot == UCOMP_SoilVacuum::ToolSlot ? static_cast<UCOMP_PowerTool*>(VacuumComponent)
 		: ToolSlot == UCOMP_ChainSaw::ToolSlot ? static_cast<UCOMP_PowerTool*>(SawComponent)
-		: ToolSlot == UCOMP_Sickle::ToolSlot ? static_cast<UCOMP_PowerTool*>(SickleComponent)
 		: ToolSlot == UCOMP_FishingNet::ToolSlot ? static_cast<UCOMP_PowerTool*>(NetComponent) : nullptr;
 }
 
@@ -813,7 +810,7 @@ void ACH_Prisoner::SetMoveSpeed(bool bSprinting)
 {
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
-		const float Multiplier = HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f;
+		const float Multiplier = (HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f) * (StaminaComponent && StaminaComponent->IsBoosted() ? StaminaComponent->BoostSpeedScale : 1.f);
 		MoveComp->MaxWalkSpeed = (bSprinting ? SprintSpeed : WalkSpeed) * Multiplier;
 		MoveComp->MaxFlySpeed = (bSprinting ? 2400.f : 1000.f) * Multiplier;
 	}

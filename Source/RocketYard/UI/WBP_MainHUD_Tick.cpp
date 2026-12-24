@@ -7,6 +7,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -214,6 +215,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
+			// G-115: something from the canteen in his hand
+			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
+			{
+				RawPrompt = ADormCanteen::HandsPrompt(TactilePrisoner);
+				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
 			// G-31: a ball in the hands or at the feet
 			const UCOMP_PrisonerInteraction* Hands = TactilePrisoner ? TactilePrisoner->GetInteractionComponent() : nullptr;
 			if (Hands && !bIsInventoryOpen && !bWorkingStation && (!bShowPrompt || Hands->GetBallCharge() > 0.f))
@@ -259,7 +267,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Bar_InteractProgress->SetPercent(MatProgress);
 				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			}
-			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			// G-114: at a station and with the bag open its place belongs to their panel
+			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		// Fishing Tension Dial while pulling a catch
@@ -406,20 +415,18 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th to 8th = soil vacuum, chainsaw, sickle and throw net once owned)
+			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th, 6th and 8th = soil vacuum, chainsaw and throw net once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
 			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
-			const bool bSickle = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSickle();
 			const bool bFishingNet = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasFishingNet();
-			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bSickle != CachedSickle || bFishingNet != CachedFishingNet)
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bFishingNet != CachedFishingNet)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
 				CachedChainSaw = bChainSaw;
-				CachedSickle = bSickle;
 				CachedFishingNet = bFishingNet;
 				if (UWidget* NetCol = WidgetTree->FindWidget(TEXT("HotbarCol_8")))
 				{
@@ -432,10 +439,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (UWidget* SawCol = WidgetTree->FindWidget(TEXT("HotbarCol_6")))
 				{
 					SawCol->SetVisibility(bChainSaw ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-				}
-				if (UWidget* SickleCol = WidgetTree->FindWidget(TEXT("HotbarCol_7")))
-				{
-					SickleCol->SetVisibility(bSickle ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 				}
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)

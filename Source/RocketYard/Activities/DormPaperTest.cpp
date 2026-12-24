@@ -196,6 +196,7 @@ bool FRYDormPaperTest::RunTest(const FString& Parameters)
 		Wait(1.f);
 		TestTrue(TEXT("a new day: full again, nothing torn"), Roll->Paper.TearsLeft == Roll->TearsPerRoll && !Roll->TornMesh->IsVisible() && Radius() > 5.1f);
 	}
+	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought a later test down
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

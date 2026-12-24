@@ -71,17 +71,9 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ToolSlot6Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot6);
 		}
-		if (ToolSlot7Action)
-		{
-			EnhancedInput->BindAction(ToolSlot7Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot7);
-		}
 		if (ToolSlot8Action)
 		{
 			EnhancedInput->BindAction(ToolSlot8Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot8);
-		}
-		if (ToolSlot4Action)
-		{
-			EnhancedInput->BindAction(ToolSlot4Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot4);
 		}
 		if (ToolHolsterAction)
 		{
@@ -123,9 +115,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
-		// G-31: balls
-		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallPress);
-		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Released, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallRelease);
+		// G-53: a tied rocket chair
+		PlayerInputComponent->BindKey(RYUseKeys::UntieKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleUntieKey);
 		// G-103: lets go of what is in the hands
 		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Pressed, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKey);
 		// right mouse button (the second hand at a tactile station)
@@ -178,10 +169,8 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolSlot1Action);
 	EnsureBoolAction(ToolSlot2Action);
 	EnsureBoolAction(ToolSlot3Action);
-	EnsureBoolAction(ToolSlot4Action);
 	EnsureBoolAction(ToolSlot5Action);
 	EnsureBoolAction(ToolSlot6Action);
-	EnsureBoolAction(ToolSlot7Action);
 	EnsureBoolAction(ToolSlot8Action);
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
@@ -231,13 +220,11 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolSlot1Action, EKeys::One);
 		Context->MapKey(ToolSlot2Action, EKeys::Two);
 		Context->MapKey(ToolSlot3Action, EKeys::Three);
-		Context->MapKey(ToolSlot4Action, EKeys::Four);
 		Context->MapKey(ToolSlot5Action, EKeys::Five);
 		Context->MapKey(ToolSlot6Action, EKeys::Six);
-		Context->MapKey(ToolSlot7Action, EKeys::Seven);
 		Context->MapKey(ToolSlot8Action, EKeys::Eight);
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
-		Context->MapKey(FlashlightToggleAction, EKeys::T);
+		Context->MapKey(FlashlightToggleAction, EKeys::T); // G-111: the only key of the headlamp; 4 is free
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
 		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
 		Context->MapKey(SprintAction, EKeys::LeftShift);
@@ -297,8 +284,13 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
-		AddControllerYawInput(LookAxisVector.X * MouseSensitivity);
-		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
+		const FVector2D Look(LookAxisVector.X * MouseSensitivity, LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
+		if (TactileComponent && TactileComponent->LocalTakeLook(FVector2D(Look.X, -Look.Y)))
+		{
+			return; // G-120: the mouse moves the hand at the work, not the view (the mapping's Y points down)
+		}
+		AddControllerYawInput(Look.X);
+		AddControllerPitchInput(Look.Y);
 	}
 }
 

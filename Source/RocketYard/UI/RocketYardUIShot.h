@@ -30,10 +30,10 @@ public:
 		const FString& OutDir, const FString& FileName);
 
 	/** G-93: a screen in a chosen state: widgets shown or hidden and texts written by their names, notices up
-	 *  ("2|text": severity and text; HUD only). ClassPath: a widget class, native or blueprint */
+	 *  ("2|text": severity and text; HUD only). ClassPath: a widget class, native or blueprint. Width 1728 = the canvas of a 16:10 screen */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureWidgetState(UObject* WorldContextObject, const FString& ClassPath, const TArray<FName>& Show, const TArray<FName>& Hide,
-		const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName);
+		const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName, int32 Width = 1920);
 
 	/** G-93: the hint panel of the tool jobs and stations with a made-up state */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))

@@ -136,7 +136,7 @@ def s_stone():
         S["carves"], S["cells_broken"], S["stone"], ore))
     T.log("stone: the next cells need a shoring frame next to them first (DT_MineCosts layer 1: 4 wood + 1 metal + 1 tallow)")
     per_cell = S["stone"] / max(1, S["cells_broken"])
-    solo = max(1, int(round(20 * 0.5)))           # DT_DailyQuotas Stone 20, one player x0.50
+    solo = max(1, int(round(25 * 0.5)))           # DT_DailyQuotas Stone 25, one player x0.50
     T.check("stone reachable without shoring covers the solo day-1 quota too", S["stone"] >= solo, "%d >= %d" % (S["stone"], solo))
     T.log("stone per broken cell: %.1f" % per_cell)
 

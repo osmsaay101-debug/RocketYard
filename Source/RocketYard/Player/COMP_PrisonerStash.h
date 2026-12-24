@@ -44,10 +44,6 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasChainSaw = false;
 
-	/** G-85: the sickle from the black market: tool slot 7 */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
-	bool bHasSickle = false;
-
 	/** G-87: the throw net from the black market: tool slot 8 */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasFishingNet = false;
@@ -143,10 +139,6 @@ public:
 	/** G-84: the same for the chainsaw */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasChainSaw() const { return bHasChainSaw || HasInfiniteItems(); }
-
-	/** G-85: and for the sickle */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
-	bool HasSickle() const { return bHasSickle || HasInfiniteItems(); }
 
 	/** G-87: and for the throw net */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")

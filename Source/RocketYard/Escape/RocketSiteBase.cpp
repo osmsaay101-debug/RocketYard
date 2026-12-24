@@ -166,7 +166,7 @@ bool ARocketSiteBase::IsPartOwnedOrInstalled(FName PartId) const
 
 int32 ARocketSiteBase::CountPartsAtHand(const APC_PrisonerController* Player) const
 {
-	const int32 StageEnd = FMath::Min((GetScreenStage() + 1) * TasksPerStage, PartCount);
+	const int32 StageEnd = FMath::Min((GetWorkStage() + 1) * TasksPerStage, PartCount);
 	int32 Count = 0;
 	while (PartsBuilt + Count < StageEnd && PlayerHasPart(Player, GetPartAt(PartsBuilt + Count + 1)))
 	{
@@ -349,8 +349,9 @@ void ARocketSiteBase::BuildRocket()
 void ARocketSiteBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	// The editor shows the rig where RigOffset / RigYaw put it, with the art meshes, and the rocket of the first day
-	ApplyRigArt();
+	// The editor shows the rig where RigOffset / RigYaw put it, and the rocket of the first day
+	PlaceRig();
+	UpdateRig();
 	ShowParts();
 	UpdateCrates();
 }
@@ -378,8 +379,14 @@ void ARocketSiteBase::BeginPlay()
 
 	ShowParts();
 	UpdateCrates();
-	ApplyRigArt();
-	PaintRig();
+	PlaceRig();
+	for (UStaticMeshComponent* Mark : BandMarks)
+	{
+		if (URYTactileFX::ShowsCosmetics(this))
+		{
+			URYTactileFX::Paint(Mark, FLinearColor(0.08f, 0.8f, 0.16f), 1.6f); // the green band is easy to find
+		}
+	}
 	UpdateRig();
 }
 
@@ -389,7 +396,7 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(ResultTimerHandle);
 	}
-	// The worker is not left at a screen whose site is gone
+	// The worker is not left at a site that is gone
 	if (HasAuthority())
 	{
 		ServerEndRigSession(ERYTactileEndReason::Interrupted);
@@ -560,7 +567,7 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	const URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
 	if (HasAuthority() && Tactile && CountPartsAtHand(PC) > 0)
 	{
-		// G-24: the next part is ready, so this is the assembly. How often: not while he is at its screen already
+		// G-24: the next part is ready, so this is the assembly. How often: not while he is at it already
 		if (Tactile->IsWorkingAt(this))
 		{
 			return;
@@ -666,7 +673,7 @@ bool ARocketSiteBase::AdminCompleteRocket()
 	{
 		return false;
 	}
-	ServerEndRigSession(ERYTactileEndReason::Finished);	// whoever is at the assembly screen lets go now, as after the last task
+	ServerEndRigSession(ERYTactileEndReason::Finished);	// whoever works at the rig lets go now, as after the last task
 	SetPartsBuilt(PartCount);
 	// A tied chair for everyone who plays; the loose ones stay where they are
 	const int32 Wanted = URocketYardScalingLibrary::GetActivePlayerCount(this);

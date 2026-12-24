@@ -8,7 +8,7 @@
 class ACH_Prisoner;
 class UAnimSequence;
 
-/** F3-08, G-94: the prisoner's two use keys (Core/RYUseKeys.h says what each is for), the ball key and the shove. */
+/** F3-08, G-94: the prisoner's two use keys (Core/RYUseKeys.h says what each is for), the balls and the shove. */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerInteraction : public UActorComponent
 {
@@ -41,9 +41,11 @@ public:
 	void HandleInteractRelease();
 	/** G-94: gets on, off, holds, lets go; with nothing like that in front of him it is the shove */
 	void HandleHoldKey();
-	/** G-31 [G]: kicks a football; with a ball in the hands, hold to charge and let go to throw */
+	/** G-113, the left mouse button of a prisoner without a tool: kicks the football before him; with a ball in the hands, hold to charge and let go to throw */
 	void HandleBallPress();
 	void HandleBallRelease();
+	/** G-53: the key that unties the rocket chair he looks at */
+	void HandleUntieKey();
 
 	/** G-31: how far the throw is charged, 0..1 (owning client) */
 	float GetBallCharge() const;
@@ -109,6 +111,14 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_ClubSip(bool bPutDown);
 
+	/** G-115: buys the product with this number in DT_Canteen. The aim is the client's, everything else the server checks */
+	UFUNCTION(Server, Reliable)
+	void Server_CanteenBuy(uint8 Product);
+
+	/** G-115: a sip or a puff of what he holds from the canteen */
+	UFUNCTION(Server, Reliable)
+	void Server_CanteenUse();
+
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
@@ -170,7 +180,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float ReachAnimInterval = 0.4f;
 
-	/** G-31: holding [G] this long is full power (s) */
+	/** G-31: holding the button this long is full power (s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
 	float BallChargeTime = 1.2f;
 
@@ -196,11 +206,13 @@ private:
 	bool IsWindowOpen() const;
 	/** G-31: a guest sees the ball a little off its true place; the server checks again */
 	class ASportsBall* FindBallForKey() const;
+	/** G-113: this ball lies before him to be kicked, and his hands are empty: a tool in them keeps the left mouse button */
+	bool MayKick(const class ASportsBall* Ball) const;
 	/** G-31 server: the throw cannot be charged longer than the ball has been in the hands */
 	double BallHeldSince = 0.0;
 	double NextBallTime = 0.0;
 	FTimerHandle KickTimer;
-	/** G-31 owning client: when [G] went down with the ball in the hands, below 0 = not charging */
+	/** G-31 owning client: when the button went down with the ball in the hands, below 0 = not charging */
 	double BallChargeStart = -1.0;
 	/** G-52 owning client: when the use key went down with the bowling ball in the hands, below 0 = not charging */
 	double OddityChargeStart = -1.0;

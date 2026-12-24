@@ -1,14 +1,13 @@
 #include "Animation/ABP_Prisoner.h"
 
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_ChainSaw.h"
-#include "Player/COMP_Sickle.h"
-#include "WorkStations/CaveOddity.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "UObject/ConstructorHelpers.h"
@@ -89,7 +88,6 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Vacuum_Suck");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawCut)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Cut");
-	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SickleHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Sickle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
 }
 
@@ -140,11 +138,11 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
-	if (bHold || (Prisoner->GetCarriedActor() && !ACaveOddity::OnBackOf(Prisoner)))
+	if (bHold || Prisoner->GetCarriedActor())
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
 	}
-	else if (AClubStage::DrinkOf(Prisoner)) // G-100
+	else if (AClubStage::DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner)) // G-100, G-115
 	{
 		Out.Overlay = ERYAnimOverlay::DrinkHold;
 	}
@@ -167,10 +165,6 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 			Out.ToolPlace = Place.GetRelativeTransform(GetSkelMeshComponent()->GetComponentTransform());
 			Out.ToolInHand = Prisoner->GetToolsComponent()->GetToolInBodyHand();
 		}
-	}
-	else if (Slot == UCOMP_Sickle::ToolSlot && !Prisoner->GetHeldFloppingFish())
-	{
-		Out.Overlay = ERYAnimOverlay::SickleHold;
 	}
 	else if (Slot > 0 && !Prisoner->GetHeldFloppingFish())
 	{

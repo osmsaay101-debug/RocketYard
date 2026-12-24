@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "Core/RocketYardTypes.h"
 #include "RocketYardScaling.generated.h"
 
 UCLASS()
@@ -21,6 +22,14 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
 	static float GetQuotaMultiplier(int32 PlayerCount);
+
+	/** G-119: how much more the quota asks for on this day (1 = day 1) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
+	static float GetDayQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Day);
+
+	/** G-119: how much more it asks of a team whose tools are at this level on average */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
+	static float GetToolQuotaMultiplier(const FQuotaDayScalingRow& Scaling, float AverageToolLevel);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
 	static float GetCaveNoiseScale(int32 PlayerCount);

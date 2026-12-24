@@ -1,5 +1,5 @@
-// Rocket Yard - G-09: the blackjack table on the casino ship: up to four players stand at their places and play against the croupier.
-// The rules and the deck (FRYBlackjack) are the server's alone; what lies open on the table is replicated, the croupier's closed
+// Rocket Yard - G-09: the blackjack table on the casino ship: up to eight players stand at their places and play against the croupier.
+// The rules and the shoe (FRYBlackjack) are the server's alone; what lies open on the table is replicated, the croupier's closed
 // card only as "closed".
 #pragma once
 
@@ -40,6 +40,8 @@ struct FBlackjackShown
 
 	UPROPERTY() EBlackjackPhase Phase = EBlackjackPhase::Open;
 	UPROPERTY() uint8 Round = 0;
+	/** The shoe was shuffled before this round */
+	UPROPERTY() bool bShuffled = false;
 	/** The place whose turn it is, or -1 */
 	UPROPERTY() int8 Turn = -1;
 	/** Server time: the stakes close / the turn ends / the table is free again */
@@ -106,6 +108,8 @@ private:
 	void ServerFreePlaces(bool bAll);
 	/** After a stake: when to deal */
 	void ServerStakesChanged(bool bFirst);
+	/** After a move or a card at NextStep: until when the turn runs. TurnBefore: whose it was. */
+	void ServerSetClock(int32 TurnBefore);
 	void Publish();
 	FRYBlackjack Game;
 	/** The last card has landed: from here on the next move counts */
@@ -113,11 +117,16 @@ private:
 
 	// ---- every machine
 	int32 PlaceOf(const ACH_Prisoner* Prisoner) const;
+	/** How many have a stake on the table */
+	int32 NumStakes() const;
+	/** The time for one turn: shorter the more hands are played */
+	float TurnSeconds() const;
 	static FTransform PlaceFrame(int32 Place);
 	static FVector StakePlace(int32 Place);
 
 	static constexpr int32 HousePlace = NumPlaces;
-	static constexpr int32 MaxCards = 48;
+	/** Lying and leaving ones together; nine hands lie with 30 to 50 cards */
+	static constexpr int32 MaxCards = 96;
 	struct FLyingCard
 	{
 		uint8 Id = 255;

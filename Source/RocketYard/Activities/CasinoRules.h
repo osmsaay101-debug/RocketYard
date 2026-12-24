@@ -77,18 +77,26 @@ enum class ERYBlackjackHand : uint8
 	Blackjack
 };
 
-/** One round against the house. A full deck, freshly shuffled every round; the house draws to 16 and stands on every 17. */
+/** One round against the house, dealt from a shoe of four decks that lasts for several rounds; the house draws to 16 and stands on
+ *  every 17. */
 class ROCKETYARD_API FRYBlackjack
 {
 public:
-	static constexpr int32 NumHands = 4;
+	static constexpr int32 NumHands = 8;
+	static constexpr int32 NumDecks = 4;
+	/** With fewer cards than this the shoe is shuffled before the round. Nine hands cannot use more than 76 cards: all but the last
+	 *  card of a hand add up to 20 at most (16 for the house), an ace counted as 1. */
+	static constexpr int32 MinShoe = 104;
 
 	enum class EStage : uint8 { Idle, Dealing, Players, House, Done };
 
-	/** Bets: 0 = this place does not play. Random returns any 32 random bits. */
+	/** Bets: 0 = this place does not play. Random returns any 32 random bits; it is only asked when the shoe is shuffled. */
 	bool Start(const int32 (&InBets)[NumHands], TFunctionRef<uint32()> Random);
-	/** The same with a deck in a known order, the next card last (tests) */
-	bool StartWith(const int32 (&InBets)[NumHands], const TArray<uint8>& InDeck);
+	/** The same with a shoe in a known order, the next card last (tests) */
+	bool StartWith(const int32 (&InBets)[NumHands], const TArray<uint8>& InShoe);
+	/** This round began with a fresh shoe */
+	bool WasShuffled() const { return bShuffled; }
+	int32 GetLeftInShoe() const { return Shoe.Num(); }
 
 	/** The croupier's next move (a card dealt, his closed card turned, a card drawn). False: a player's turn, or nothing left to do. */
 	bool Step();
@@ -112,11 +120,12 @@ public:
 	int32 GetReturn(int32 Hand) const;
 
 private:
-	uint8 Draw() { return Deck.Pop(EAllowShrinking::No); }
+	uint8 Draw() { return Shoe.Pop(EAllowShrinking::No); }
 	void NextTurn(int32 From);
 	void Settle(int32 Hand);
 
-	TArray<uint8> Deck;
+	TArray<uint8> Shoe;
+	bool bShuffled = false;
 	TArray<uint8> Hands[NumHands];
 	TArray<uint8> House;
 	ERYBlackjackHand States[NumHands] = {};

@@ -141,7 +141,7 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("no other use has it"), RYUseKeys::KeyOf(Use) != RYUseKeys::DropKey());
 	}
-	TestTrue(TEXT("nor the ball"), RYUseKeys::BallKey() != RYUseKeys::DropKey());
+	TestTrue(TEXT("nor a tied rocket chair"), RYUseKeys::UntieKey() != RYUseKeys::DropKey());
 
 	FYard Yard;
 	UWorld* World = Yard.World;
@@ -212,7 +212,6 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 			} },
 		{ TEXT("the soil vacuum"), Find(TEXT("Tool_SoilVacuum")), 5 },
 		{ TEXT("the chainsaw"), Find(TEXT("Tool_ChainSaw")), 6 },
-		{ TEXT("the sickle"), Find(TEXT("Tool_Sickle")), 7 },
 		{ TEXT("the net"), Find(TEXT("Tool_FishingNet")), 8 },
 	};
 	double X = -5000.0;
@@ -303,7 +302,7 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 		}
 		if (const ACaveOddity* Piece = Kind.ToolSlot ? nullptr : Cast<ACaveOddity>(Thing); Piece && Piece->IsBasket())
 		{
-			TestEqual(Name + TEXT(": the corn is still in it"), Piece->GetCorn(), 4);
+			TestEqual(Name + TEXT(": the corn is still in it"), Piece->GetInside(), 4);
 		}
 		else if (FInventoryItemData Item; Piece && Piece->IsGoodsPiece() && Piece->AsGoods(Item))
 		{
@@ -409,27 +408,7 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// ---- 5. The sickle in the hand, the basket on the back: one press each, and not two at once
-	Tools->Server_EquipToolSlot(0);
-	Yard.Stand(0, FVector(7300.0, 0.0, 0.0));
-	Yard.P[0]->GetStashComponent()->bHasSickle = true;
-	ACaveOddity* Basket = ACaveOddity::PopBasket(World, 2, FVector(7400.0, 0.0, 30.0));
-	Yard.Wait(1.f);
-	IInteractableInterface::Execute_Interact(Basket, Yard.PC[0]);
-	Yard.Wait(0.5f);
-	Tools->Server_EquipToolSlot(7);
-	if (TestTrue(TEXT("sickle and basket"), ACaveOddity::OnBackOf(Yard.P[0]) == Basket))
-	{
-		Yard.Press(0);
-		Yard.Press(0);
-		ToolOnGround(7, Num);
-		TestTrue(TEXT("first the sickle"), Num == 1 && Yard.P[0]->GetCarriedActor() == Basket);
-		Yard.Wait(0.5f);
-		Yard.Press(0);
-		TestTrue(TEXT("then the basket"), !Yard.P[0]->GetCarriedActor() && IsValid(Basket) && Basket->GetCorn() == 2);
-	}
-
-	// ---- 6. When the key does nothing
+	// ---- 5. When the key does nothing
 	Yard.Stand(0, FVector(8200.0, 0.0, 0.0));
 	ACaveOddity* Log = ACaveOddity::PopGoods(World, Wood, FVector(8300.0, 0.0, 30.0), FVector::ZeroVector);
 	Yard.Wait(1.f);

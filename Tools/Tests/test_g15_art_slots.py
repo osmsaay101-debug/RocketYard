@@ -13,15 +13,12 @@ CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder.Cylinder")
 
 ART = [
     (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE}),
-    (unreal.CookingSpot, {"meat_mesh": SPHERE}),
     (unreal.DiceDealer, {"die_mesh": CUBE}),
     (unreal.ArmWrestleTable, {"stake_mesh": CYL}),
     (unreal.MineOreNode, {"vein_spot_mesh": SPHERE}),
     (unreal.ChoppableTree, {"notch_mesh": CUBE}),
     (unreal.SmeltingBellows, {"bellows_body_mesh": CUBE}),
     (unreal.SmeltingFurnace, {"molten_ingot_mesh": CUBE, "ember_glow_mesh": SPHERE}),
-    (unreal.RocketSiteBase, {"rig_frame_mesh": CUBE, "bolt_panel_mesh": CUBE, "bolt_head_mesh": CYL, "weld_plate_mesh": CUBE,
-                             "weld_bead_mesh": SPHERE, "fuel_tank_mesh": CYL, "gauge_dial_mesh": CYL, "gauge_needle_mesh": CUBE}),
 ]
 S = {"saved": [], "spawned": []}
 

@@ -191,7 +191,7 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 {
 	// =========================================================================
 	// 3. CENTER: CROSSHAIR DOT + CONCEPT C RADIAL PROGRESS + CONCEPT C HAZARD STAMP
-	//    + CONCEPT A RIVETED [E] INTERACTION CARD
+	//    + THE STRIP WITH THE KEY TO PRESS, BELOW THEM OVER THE HOTBAR
 	// =========================================================================
 	CrosshairDot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CrosshairDot"));
 	CrosshairDot->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.90f));
@@ -264,28 +264,29 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 		HazSlot->SetZOrder(25);
 	}
 
-	// 3C. Prompt card beside the crosshair
+	// 3C. Prompt strip over the hotbar: one line, see-through, the middle of the view stays free (G-114)
 	UVerticalBox* InteractCardVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InteractCardVBox"));
 
 	UHorizontalBox* InteractTitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractTitleRow"));
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, InteractTitleRow, 2.f);
+	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, InteractTitleRow, 0.f, HAlign_Center);
 
 	// The key to press (its letter comes with the prompt)
 	USizeBox* KeyEBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("KeyEBox"));
-	KeyEBox->SetMinDesiredWidth(34.f);
-	KeyEBox->SetHeightOverride(34.f);
+	KeyEBox->SetMinDesiredWidth(28.f);
+	KeyEBox->SetHeightOverride(28.f);
 	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(KeyEBox))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(0.f, 0.f, 11.f, 0.f));
+		S->SetPadding(FMargin(0.f, 0.f, 9.f, 0.f));
 	}
 	UBorder* KeyCap = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, TEXT("KeycapE"), TEXT("E"));
 	KeyEBox->AddChild(KeyCap);
 	InteractKeyBox = KeyEBox;
 	Txt_InteractKeyLabel = Cast<UTextBlock>(KeyCap->GetContent());
-	Txt_InteractKeyLabel->SetFont(FRocketYardUIBuilder::GameFont(17));
+	Txt_InteractKeyLabel->SetFont(FRocketYardUIBuilder::GameFont(14));
 
-	Txt_InteractPrompt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_InteractPrompt"), TEXT(""), 18, Col_WarmCream);
+	Txt_InteractPrompt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_InteractPrompt"), TEXT(""), 15, Col_WarmCream);
+	Txt_InteractPrompt->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(Txt_InteractPrompt))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -295,38 +296,49 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	UHorizontalBox* MatRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractMatRow"));
 	MatRow->SetVisibility(ESlateVisibility::Collapsed);
 	InteractMatRow = MatRow;
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, MatRow, 6.f, HAlign_Center);
+	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(MatRow))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
+	}
 
 	auto AddMatCostBadge = [&](const FString& Tag, UTexture2D* IconTex, TObjectPtr<UTextBlock>& OutTxt, float RightPad)
 	{
-		UVerticalBox* CellV = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("CardMatV_%s"), *Tag));
-		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(CellV))
+		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("CardMatIc_%s"), *Tag), IconTex, FVector2D(26.f, 26.f));
+		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(Ic))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+			S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
+		}
+		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 14, Col_WarmCream);
+		OutTxt->SetAutoWrapText(false);
+		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(OutTxt))
 		{
 			S->SetVerticalAlignment(VAlign_Center);
 			S->SetPadding(FMargin(0.f, 0.f, RightPad, 0.f));
 		}
-		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("CardMatIc_%s"), *Tag), IconTex, FVector2D(34.f, 34.f));
-		FRocketYardUIBuilder::AddToVBox(CellV, Ic, 2.f, HAlign_Center);
-		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 14, Col_WarmCream);
-		OutTxt->SetJustification(ETextJustify::Center);
-		FRocketYardUIBuilder::AddToVBox(CellV, OutTxt, 0.f, HAlign_Center);
 	};
-	AddMatCostBadge(TEXT("Wood"),   Tex_IconWood,         Txt_InteractWood,   18.f);
-	AddMatCostBadge(TEXT("Metal"),  Tex_IconMetalSupport, Txt_InteractMetal,  18.f);
+	AddMatCostBadge(TEXT("Wood"),   Tex_IconWood,         Txt_InteractWood,   12.f);
+	AddMatCostBadge(TEXT("Metal"),  Tex_IconMetalSupport, Txt_InteractMetal,  12.f);
 	AddMatCostBadge(TEXT("Tallow"), Tex_IconTallow,       Txt_InteractTallow,  0.f);
 
 	Bar_InteractProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_InteractProgress"), Col_CashGreen, 0.f);
 	Bar_InteractProgress->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 4.f);
+	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 3.f);
 
-	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(14.f, 10.f, 20.f, 10.f));
+	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(10.f, 5.f, 14.f, 5.f));
+	if (UImage* Glass = Cast<UImage>(InteractCard->GetChildAt(0)))
+	{
+		Glass->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::GlassFill, 0.55f), RYStyle::WithAlpha(RYStyle::GlassRim, 0.6f), 10.f, 1.f));
+	}
 	InteractCard->SetVisibility(ESlateVisibility::Collapsed);
 	InteractCardRoot = InteractCard;
 	if (UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(InteractCard))
 	{
-		CardSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		CardSlot->SetAlignment(FVector2D(0.f, 0.5f));
-		CardSlot->SetPosition(FVector2D(28.f, 0.f));
+		CardSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+		CardSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		// The hotbar reaches up to 131, the loot pop-up beside it to 164 at its highest; the fishing dial ends at about 230
+		CardSlot->SetPosition(FVector2D(0.f, -170.f));
 		CardSlot->SetAutoSize(true);
 		CardSlot->SetZOrder(20);
 	}

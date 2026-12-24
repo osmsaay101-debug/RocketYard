@@ -27,7 +27,6 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
-#include "Player/COMP_Sickle.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -218,8 +217,6 @@ ACaveOddity::ACaveOddity(const FObjectInitializer& ObjectInitializer)
 	Arms->SetStaticMesh(ArmsFinder.Object);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_Corn.SM_Goods_Corn"));
 	CobMesh = CobFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> StrapFinder(TEXT("/Game/Art/Props/Goods/SM_CornBasket_Straps.SM_CornBasket_Straps"));
-	StrapMesh = StrapFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> HornFinder(TEXT("/Game/Audio/Radio/SFX_Prop_RustyAirhorn.SFX_Prop_RustyAirhorn"));
 	HornSound = HornFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> DrumFinder(TEXT("/Game/Audio/Radio/SFX_Prop_SnareDrum.SFX_Prop_SnareDrum"));
@@ -237,6 +234,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, LootStone);
 	DOREPLIFETIME(ACaveOddity, LootLuck);
 	DOREPLIFETIME(ACaveOddity, Goods);
+	DOREPLIFETIME(ACaveOddity, Inside);
 	DOREPLIFETIME(ACaveOddity, BasketLevel);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
@@ -313,7 +311,7 @@ FString ACaveOddity::GetFindName() const
 	}
 	if (IsBasket())
 	{
-		return FString::Printf(TEXT("%s (%d/%d)"), *Info.DisplayName, GetCorn(), GetBasketMost());
+		return FString::Printf(TEXT("%s (%d/%d)"), *Info.DisplayName, GetInside(), GetBasketMost());
 	}
 	if (IsGoodsPiece())
 	{
@@ -385,7 +383,7 @@ void ACaveOddity::OnRep_Row()
 {
 	ApplyRow();
 	ShowBasketLevel();
-	ShowCorn();
+	ShowInside();
 }
 
 void ACaveOddity::OnRep_Wake() { Wake(); }
@@ -512,11 +510,6 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 ACH_Prisoner* ACaveOddity::GetHolder() const { return Cast<ACH_Prisoner>(GetAttachParentActor()); }
 
 ACaveOddity* ACaveOddity::CarriedBy(const ACH_Prisoner* Prisoner) { return Prisoner ? Cast<ACaveOddity>(Prisoner->GetCarriedActor()) : nullptr; }
-ACaveOddity* ACaveOddity::OnBackOf(const ACH_Prisoner* Prisoner)
-{
-	ACaveOddity* Held = Prisoner && Prisoner->GetEquippedToolSlot() == UCOMP_Sickle::ToolSlot ? CarriedBy(Prisoner) : nullptr;
-	return Held && Held->IsBasket() ? Held : nullptr;
-}
 
 ACaveOddity* ACaveOddity::HelpedBy(const ACH_Prisoner* Prisoner)
 {
@@ -792,10 +785,6 @@ void ACaveOddity::FollowServer(float DeltaSeconds)
 
 FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 {
-	if (OnBack >= 1.f)
-	{
-		return BackAt(Holder, bOwnView);
-	}
 	const float Yaw = static_cast<float>(Holder->GetActorRotation().Yaw);
 	if (Info.bAtBelly)
 	{
@@ -849,10 +838,9 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 		AwakeUntil = FMath::Max(AwakeUntil, GetWorld()->GetTimeSeconds() + 0.1);
 	}
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
-	UpdateOnBack(DeltaSeconds, Holder);
 	// G-55: the living hands hold every find; the static pair is only the stand-in while their mesh is missing
-	URYFirstPersonHands* LivingHands = bOwnView && OnBack <= 0.f && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
-	const bool bArms = bOwnView && !LivingHands && OnBack <= 0.f && Info.ArmsScale > 0.f && !Info.bAtBelly;
+	URYFirstPersonHands* LivingHands = bOwnView && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
+	const bool bArms = bOwnView && !LivingHands && Info.ArmsScale > 0.f && !Info.bAtBelly;
 	if (Arms->IsVisible() != bArms)
 	{
 		Arms->SetVisibility(bArms);
@@ -893,14 +881,6 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 		const float Way = bGlideDown ? FMath::Lerp(Slid * Slid, FMath::SmoothStep(0.f, 1.f, Slid), Slid) : FMath::SmoothStep(0.f, 1.f, Slid);
 		const double Arc = bGlideDown ? 0.0 : FMath::Min(24.0, FVector::Dist(From.GetLocation(), At.GetLocation()) * 0.2) * FMath::Sin(UE_PI * Way);
 		At = FTransform(FQuat::Slerp(From.GetRotation(), At.GetRotation(), Way), FMath::Lerp(From.GetLocation(), At.GetLocation(), static_cast<double>(Way)) + On->GetUpVector() * Arc);
-	}
-	if (Holder && OnBack > 0.f && OnBack < 1.f)
-	{
-		// Over the left shoulder: the right hand has the sickle
-		const FTransform Back = BackAt(Holder, bOwnView);
-		const float Way = FMath::SmoothStep(0.f, 1.f, OnBack);
-		const FVector Round = (Holder->GetActorRightVector() * -46.0 + FVector(0.0, 0.0, 34.0)) * FMath::Sin(UE_PI * Way);
-		At = FTransform(FQuat::Slerp(At.GetRotation(), Back.GetRotation(), Way), FMath::Lerp(At.GetLocation(), Back.GetLocation(), static_cast<double>(Way)) + Round);
 	}
 	if (Holder && Info.bAtBelly)
 	{
@@ -1360,7 +1340,7 @@ ACaveHopper* ACaveOddity::HopperInReach(const ACH_Prisoner* Prisoner)
 
 void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 {
-	if (Prisoner->GetEquippedToolSlot() != 0 && !(IsBasket() && Prisoner->GetEquippedToolSlot() == UCOMP_Sickle::ToolSlot)) // G-85: with the sickle out it goes onto his back
+	if (Prisoner->GetEquippedToolSlot() != 0)
 	{
 		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
 	}
@@ -1915,7 +1895,7 @@ bool ACaveOddity::HandleUse(ACH_Prisoner* Prisoner, float Charge)
 	ACaveOddity* Seat = Carried ? nullptr : SatOn(Prisoner);
 	ACaveOddity* O = Carried ? Carried : (Seat ? Seat : SeatInReach(Prisoner));
 	const double Now = Prisoner->GetWorld()->GetTimeSeconds();
-	if (!O || Now < O->NextUse || O == OnBackOf(Prisoner) || (Carried && !OddLocal::CanHold(Prisoner)))
+	if (!O || Now < O->NextUse || (Carried && !OddLocal::CanHold(Prisoner)))
 	{
 		return false;
 	}

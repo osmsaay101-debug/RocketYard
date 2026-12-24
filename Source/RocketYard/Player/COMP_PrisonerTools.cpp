@@ -2,6 +2,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 
@@ -49,7 +50,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
 #include "Player/COMP_ChainSaw.h"
-#include "Player/COMP_Sickle.h"
 #include "Player/COMP_FishingNet.h"
 #include "WorkStations/FishingNet.h"
 #include "Player/COMP_SoilVacuum.h"
@@ -76,7 +76,7 @@ namespace RYPrisonerTools
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Sickle (G-85): the same; one hand
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // slot 7: nothing (G-116 took the sickle)
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(30.f, 13.f, -10.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Throw net (G-87): the same; one hand, on the rope both
 	};
 
@@ -531,7 +531,7 @@ int32 UCOMP_PrisonerTools::GetUpgradePrice(int32 CurrentLevel)
 const FToolUpgradeRow* UCOMP_PrisonerTools::LevelRow(int32 Level)
 {
 	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
-	return Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("ToolUpgrade"), false) : nullptr;
+	return Table && Level > 0 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("ToolUpgrade"), false) : nullptr;
 }
 
 float UCOMP_PrisonerTools::GetDigWider(int32 Level)
@@ -546,10 +546,10 @@ float UCOMP_PrisonerTools::GetChopPower(int32 Level)
 	return Row ? FMath::Clamp(Row->ChopPower, 1.f, 8.f) : 1.f;
 }
 
-int32 UCOMP_PrisonerTools::GetBasketMore(int32 Level)
+int32 UCOMP_PrisonerTools::GetBasketHolds(FName ItemId, int32 Level)
 {
 	const FToolUpgradeRow* Row = LevelRow(Level);
-	return Row ? FMath::Clamp(Row->BasketMore, 0, 180) : 0;
+	return Row ? FMath::Clamp(ItemId == FName(TEXT("Fish")) ? Row->BasketFish : Row->BasketCorn, 0, 200) : 0;
 }
 
 float UCOMP_PrisonerTools::GetReelBandMore(int32 Level)
@@ -723,13 +723,10 @@ void UCOMP_PrisonerTools::HandleEquipSlot2() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
 
-void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_ToggleFlashlight(); }
-
 void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? 0 : UCOMP_SoilVacuum::ToolSlot); }
 
 void UCOMP_PrisonerTools::HandleEquipSlot6() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_ChainSaw::ToolSlot ? 0 : UCOMP_ChainSaw::ToolSlot); }
 
-void UCOMP_PrisonerTools::HandleEquipSlot7() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_Sickle::ToolSlot ? 0 : UCOMP_Sickle::ToolSlot); }
 
 void UCOMP_PrisonerTools::HandleEquipSlot8() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_FishingNet::ToolSlot ? 0 : UCOMP_FishingNet::ToolSlot); }
 
@@ -776,16 +773,21 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		return; // G-100: a sip
 	}
+	if (ADormCanteen::HandleClick(Prisoner()))
+	{
+		return; // G-115: a sip or a puff
+	}
+	if (EquippedToolSlot == 0)
+	{
+		Prisoner()->GetInteractionComponent()->HandleBallPress(); // G-113
+		return;
+	}
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(true); // G-83, G-84
 		return;
 	}
-	if (EquippedToolSlot == 4)
-	{
-		return; // G-01: left click does not touch the flashlight; T switches it (clicks to work kept switching it)
-	}
-	else if (EquippedToolSlot == 3)
+	if (EquippedToolSlot == 3)
 	{
 		if (ActiveFishingBobber != nullptr)
 		{
@@ -806,7 +808,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 			CastChargeAlpha = 0.25f;
 		}
 	}
-	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f)
+	else if (ToolSwingTimer <= 0.04f)
 	{
 		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
 		{
@@ -828,6 +830,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
+	Prisoner()->GetInteractionComponent()->HandleBallRelease(); // G-113
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(false);
@@ -1169,19 +1172,15 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return;
 	}
-	// Hands-free headlamp: slot 4 toggles the headlamp without putting away the held tool
-	if (NewSlot == 4)
+	if (NewSlot == Lamp + 1)
 	{
-		Server_ToggleFlashlight_Implementation();
-		return;
+		return; // G-111: the headlamp is worn, not held; only Server_ToggleFlashlight switches it
 	}
 	if (NewSlot != 0 && Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
 	{
 		return; // G-45: both hands hold the hopper
 	}
-	const ACaveOddity* Carried = ACaveOddity::CarriedBy(Prisoner());
-	const bool bOntoBack = Carried && Carried->IsBasket() && NewSlot == UCOMP_Sickle::ToolSlot; // G-85: the corn basket goes onto his back
-	if (NewSlot != 0 && ((Carried && !bOntoBack) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
+	if (NewSlot != 0 && (ACaveOddity::CarriedBy(Prisoner()) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
 	{
 		return; // G-52: so does a find; and nobody chops wood on the toilet
 	}
@@ -1205,9 +1204,13 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		if (!Power->IsOwned())
 		{
-			return; // G-83, G-84, G-85, G-87: not bought
+			return; // G-83, G-84, G-87: not bought
 		}
 		EquippedToolSlot = NewSlot;
+	}
+	else if (NewSlot > 3)
+	{
+		return; // no such tool
 	}
 	else
 	{
@@ -1274,11 +1277,6 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 		Hold.bOtherOnCrank = true;
 		Hold.OtherGrip = (Prisoner()->ToolReelMesh->GetRelativeTransform() * ToolRel).TransformPosition(ReelKnob);
 		Hold.OtherAxis = -ToolRel.GetUnitAxis(EAxis::X); // the knob sticks out towards the player
-	}
-	if (EquippedToolSlot == UCOMP_Sickle::ToolSlot)
-	{
-		Hold.bOneHand = true;
-		Hold.FreeSway = Prisoner()->GetSickle()->GetLeftHandSway();
 	}
 	if (EquippedToolSlot == UCOMP_FishingNet::ToolSlot)
 	{
@@ -1397,10 +1395,6 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = Prisoner()->GetChainSaw()->GetBodyMesh();
 				BaseToolRelRot = FRotator(28.f, -20.f, -12.f); // the bar up, where he sees it
 				break;
-			case UCOMP_Sickle::ToolSlot:
-				TargetMesh = Prisoner()->GetSickle()->GetBodyMesh();
-				BaseToolRelRot = UCOMP_Sickle::RestingPose();
-				break;
 			case UCOMP_FishingNet::ToolSlot:
 				TargetMesh = Prisoner()->GetFishingNet()->GetBodyMesh();
 				BaseToolRelRot = UCOMP_FishingNet::RestingPose();
@@ -1413,7 +1407,6 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 			Prisoner()->GetChainSaw()->OnEquipChanged();
-			Prisoner()->GetSickle()->OnEquipChanged();
 			Prisoner()->GetFishingNet()->OnEquipChanged();
 
 			if (TargetMesh)

@@ -12,7 +12,7 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Activities/ArmWrestleTable.h"
-#include "Activities/CookingSpot.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DiceDealer.h"
 #include "Activities/SolitaryCell.h"
 #include "Activities/WashedBarrel.h"
@@ -25,6 +25,7 @@
 #include "AI_And_Events/BoatRouteActor.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_Stamina.h"
 #include "Core/PS_Prisoner.h"
 #include "Core/RY_SaveGame.h"
@@ -40,7 +41,7 @@
 
 namespace
 {
-	// Fish meat is still fish to the kitchen
+	// Fish meat is still fish to the quota
 	FName GetQuotaResource(FName ItemId)
 	{
 		return ItemId == FName(TEXT("FishMeat")) ? FName(TEXT("Fish")) : ItemId;
@@ -87,6 +88,12 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 	{
 		QuotaPenaltyTable = PenaltyFinder.Object;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> DayScalingFinder(TEXT("/Game/Data/DT_QuotaDayScaling.DT_QuotaDayScaling"));
+	if (DayScalingFinder.Succeeded())
+	{
+		QuotaDayScalingTable = DayScalingFinder.Object;
+	}
 }
 
 void AGM_PrisonIsland::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -128,6 +135,28 @@ FQuotaPenaltyRow AGM_PrisonIsland::GetQuotaPenalty() const
 		}
 	}
 	return FQuotaPenaltyRow();
+}
+
+FQuotaDayScalingRow AGM_PrisonIsland::GetQuotaDayScaling() const
+{
+	const FQuotaDayScalingRow* Row = QuotaDayScalingTable ? QuotaDayScalingTable->FindRow<FQuotaDayScalingRow>(FName(TEXT("Default")), TEXT("GetQuotaDayScaling"), false) : nullptr;
+	return Row ? *Row : FQuotaDayScalingRow();
+}
+
+float AGM_PrisonIsland::MeasureToolQuota() const
+{
+	float Sum = 0.f;
+	int32 Count = 0;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const UCOMP_PrisonerTools* Tools = It->IsPlayerControlled() ? It->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr;
+		for (const int32 Level : Tools ? Tools->GetToolLevels() : TArray<int32>())
+		{
+			Sum += Level;
+			++Count;
+		}
+	}
+	return URocketYardScalingLibrary::GetToolQuotaMultiplier(GetQuotaDayScaling(), Count > 0 ? Sum / Count : 1.f);
 }
 
 TArray<FRYPrisonerRecord> AGM_PrisonIsland::GetOfflineRecords() const
@@ -277,6 +306,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->NightsSinceCasino = GS->NightsSinceCasino;
+	Save->QuotaToolMultiplier = QuotaToolMultiplier;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
@@ -327,6 +357,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
 	GS->NightsSinceCasino = FMath::Max(0, PendingLoad->NightsSinceCasino);
 	CarriedDeficit = PendingLoad->CarriedDeficit;
+	QuotaToolMultiplier = FMath::Max(1.f, PendingLoad->QuotaToolMultiplier);
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
@@ -446,13 +477,12 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
-	SpawnAt<ACookingSpot>(World, FVector(10480.f, -16880.f, 445.f), 0.f);  // G-27: the barrel grill by the dorm kitchen
-	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
+	SpawnAt<ADormCanteen>(World, ADormCanteen::Spot, ADormCanteen::SpotYaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	for (int32 i = 0; i < ACasinoShipBase::NumDiceTables; ++i)
 	{
-		// G-09: they go aboard the casino ship, which puts them in their places
+		// G-09: it goes aboard the casino ship, which puts it in its place
 		if (ADiceDealer* Table = World->SpawnActorDeferred<ADiceDealer>(ADiceDealer::StaticClass(), FTransform(ACasinoShipBase::PierSpot + FVector(i * 400.f, 0.f, 0.f)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Table->TableIndex = i;
@@ -906,6 +936,7 @@ void AGM_PrisonIsland::StartNewDay()
 	IslandState->ActiveNightBoatName = FText::GetEmpty();
 	IslandState->ActiveNightBoatIds.Reset();
 	IslandState->NightBoatPayMultiplier = 1.f;
+	QuotaToolMultiplier = MeasureToolQuota();
 	InitializeDailyQuotas();
 	ApplyPhaseState(EDayPhase::Day);
 	ApplyEnergyCut(); // F6-02: three missed days in a row lower everyone's energy today
@@ -943,7 +974,8 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	IslandState->DailyQuotas.Empty();
 	IslandState->DailyQuotaCurrent = 0;
 	int32 TotalTarget = 0;
-	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetActivePlayerCount(this));
+	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetActivePlayerCount(this))
+		* URocketYardScalingLibrary::GetDayQuotaMultiplier(GetQuotaDayScaling(), IslandState->CurrentDay) * QuotaToolMultiplier;
 
 	if (DailyQuotasTable)
 	{
@@ -955,12 +987,11 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 			{
 				continue;
 			}
-			const int32 RawTarget = Row->BaseTargetAmount + (IslandState->CurrentDay - 1) * Row->PerDayIncrease;
 			FResourceQuotaEntry Entry;
 			Entry.ResourceId = Row->ResourceId;
 			Entry.DisplayName = Row->DisplayName;
 			Entry.CurrentAmount = 0;
-			Entry.TargetAmount = FMath::Max(1, FMath::RoundToInt(static_cast<float>(RawTarget) * QuotaScale));
+			Entry.TargetAmount = FMath::Max(1, FMath::RoundToInt(static_cast<float>(Row->BaseTargetAmount) * QuotaScale));
 			if (const int32* Carried = CarriedDeficit.Find(Entry.ResourceId))
 			{
 				// F6-02: yesterday's missing amount, at most CarryOverCapFraction of today's own target
@@ -972,12 +1003,11 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	}
 	else
 	{
-		const int32 DayOffset = IslandState->CurrentDay - 1;
 		auto Scaled = [QuotaScale](int32 Val) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Val) * QuotaScale)); };
-		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(50 + DayOffset * 10) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(20 + DayOffset * 5) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(30 + DayOffset * 5) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(15 + DayOffset * 5) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(50) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(25) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(39) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(20) });
 
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
 		{

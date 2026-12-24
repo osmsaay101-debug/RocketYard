@@ -15,7 +15,6 @@ class UCOMP_PrisonerStash;
 class UCOMP_Stamina;
 class UCOMP_Footsteps;
 class UCOMP_ChainSaw;
-class UCOMP_Sickle;
 class UCOMP_FishingNet;
 class UCOMP_PowerTool;
 class UCOMP_SoilVacuum;
@@ -126,9 +125,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_ChainSaw* GetChainSaw() const { return SawComponent; }
-
-	/** G-85 */
-	UCOMP_Sickle* GetSickle() const { return SickleComponent; }
 
 	/** G-87 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
@@ -358,10 +354,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_ChainSaw> SawComponent;
 
-	/** G-85 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
-	TObjectPtr<UCOMP_Sickle> SickleComponent;
-
 	/** G-87 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_FishingNet> NetComponent;
@@ -383,7 +375,6 @@ protected:
 	friend class UCOMP_PowerTool;
 	friend class UCOMP_SoilVacuum;
 	friend class UCOMP_ChainSaw;
-	friend class UCOMP_Sickle;
 	friend class UCOMP_FishingNet;
 	friend class AFishingNet;
 	friend class UCOMP_PrisonerCarry;
@@ -391,6 +382,7 @@ protected:
 	friend class UCOMP_ProximityVoice;
 	friend class ASeatedGameTable; // G-08, G-109: a seated player puts a card or a tile down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
+	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
@@ -507,9 +499,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot3Action;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
-	TObjectPtr<UInputAction> ToolSlot4Action;
-
 	/** G-83: the soil vacuum */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot5Action;
@@ -517,10 +506,6 @@ protected:
 	/** G-84: the chainsaw */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot6Action;
-
-	/** G-85: the sickle */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
-	TObjectPtr<UInputAction> ToolSlot7Action;
 
 	/** G-87: the throw net */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")

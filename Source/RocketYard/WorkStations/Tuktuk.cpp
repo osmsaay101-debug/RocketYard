@@ -424,6 +424,7 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 		Tell(Who, TEXT("Dört koltuk da dolu. Kasaya atlayabilirsin."), ENotifySeverity::Info);
 		return;
 	}
+	TakenAt[Seat] = GetWorld()->GetTimeSeconds();
 	Who->SitInSeat(Seats[Seat], Seat == 0 ? ERYSeatPose::Drive : Seat == 1 ? ERYSeatPose::RideFront : ERYSeatPose::RideBack);
 	Who->GetToolsComponent()->Server_EquipToolSlot(0); // the hands are on the wheel, or hold on
 	if (Seat == 0)
@@ -447,6 +448,18 @@ void ATuktuk::SeatKey(ACH_Prisoner* Rider)
 	}
 }
 
+void ATuktuk::LeaveKey(ACH_Prisoner* Rider)
+{
+	// Who and where: only somebody who sits in it. How often: a key pressed twice gets him in, not in and out again, and the other way round
+	const int32 Seat = SeatOf(Rider);
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (HasAuthority() && Seat != INDEX_NONE && Time - TakenAt[Seat] >= 0.35)
+	{
+		LastUse.Add(Rider->GetController(), Time);
+		GetOff(Rider);
+	}
+}
+
 void ATuktuk::GetOff(ACH_Prisoner* Rider)
 {
 	if (!HasAuthority() || RiddenBy(Rider) != this)
@@ -458,7 +471,13 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukOff), false, Rider);
 	const FCollisionQueryParams Way = QueryParams();
 	const FTransform Level(Now_.Rot, Now_.At); // without the lean of G-90
-	FVector Best = Level.TransformPosition(FVector(20.0, 0.0, RoofTop + 98.0)); // on the roof if it is walled in
+	const FVector Roof = Level.TransformPosition(FVector(20.0, 0.0, RoofTop + 98.0));
+	FVector Best = Roof; // if it is walled in
+	bool bFound = false;
+	const auto HasRoomAt = [this, &Params](const FVector& Stand)
+	{
+		return !GetWorld()->OverlapBlockingTestByChannel(Stand, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 86.f), Params);
+	};
 	const bool bFalling = Now_.Stand == ETuktukStand::Down;
 	const double First = bFalling ? (Now_.Tip > 0.f ? 1.0 : -1.0) : FMath::Sign(SeatAt[Seat].Y); // never where it comes down
 	// Beside his own seat, else beside the other row; four who fall out at once find four places
@@ -483,10 +502,27 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 		{
 			continue; // never to the other side of a wall
 		}
-		if (!GetWorld()->OverlapBlockingTestByChannel(Stand, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 86.f), Params))
+		if (HasRoomAt(Stand))
 		{
 			Best = Stand;
+			bFound = true;
 			break;
+		}
+	}
+	// G-112: something above the roof too: the nearest free ground around, behind a wall if it must be
+	for (double Far = 200.0; !bFound && Far <= 900.0 && !HasRoomAt(Best); Far += 100.0)
+	{
+		for (int32 i = 0; i < 12; ++i)
+		{
+			const FVector Around = Level.TransformPosition(FRotator(0.0, i * 30.0, 0.0).RotateVector(FVector(Far, 0.0, 0.0)));
+			FHitResult Ground;
+			if (GetWorld()->LineTraceSingleByChannel(Ground, Around + FVector(0.0, 0.0, 250.0), Around - FVector(0.0, 0.0, 250.0), ECC_Pawn, Params)
+				&& !Ground.bStartPenetrating && Ground.ImpactNormal.Z > 0.7 && HasRoomAt(Ground.ImpactPoint + FVector(0.0, 0.0, 96.0)))
+			{
+				Best = Ground.ImpactPoint + FVector(0.0, 0.0, 96.0);
+				bFound = true;
+				break;
+			}
 		}
 	}
 	const FVector Going = Now_.Rot.GetForwardVector() * Now_.Speed * 0.6 + (bFalling ? Now_.Rot.GetRightVector() * First * 180.0 + FVector(0.0, 0.0, 240.0) : FVector::ZeroVector);
@@ -1073,9 +1109,18 @@ void ATuktuk::Tick(float DeltaSeconds)
 	}
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
-		if (ACH_Prisoner* Rider = InSeat(i))
+		ACH_Prisoner* Rider = InSeat(i);
+		if (Follows[i] != Rider)
 		{
-			Rider->AddTickPrerequisiteActor(this); // he follows his seat after it has moved, not a frame later
+			if (ACH_Prisoner* Left = Follows[i].Get(); Left && RiddenBy(Left) != this)
+			{
+				Left->RemoveTickPrerequisiteActor(this);
+			}
+			Follows[i] = Rider;
+			if (Rider)
+			{
+				Rider->AddTickPrerequisiteActor(this); // he follows his seat after it has moved, not a frame later
+			}
 		}
 	}
 	if (HasAuthority())
