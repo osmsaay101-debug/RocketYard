@@ -7,22 +7,22 @@
 namespace FishBasket
 {
 	/** So long is a fish in there (cm), whatever the size of its model */
-	constexpr float FishLong = 44.0f;
+	constexpr float FishLong = 42.0f;
 	struct FFish { FVector3f At; FQuat4f Rot; };
 	inline const FFish Fish[] = {
-		{ FVector3f(-7.18f, 1.86f, 5.47f), FQuat4f(0.53174f, 0.35741f, 0.47067f, 0.60661f) },
-		{ FVector3f(-13.14f, -2.44f, 9.32f), FQuat4f(0.66831f, -0.65333f, -0.17778f, 0.30808f) },
-		{ FVector3f(6.61f, -0.92f, 5.47f), FQuat4f(-0.62070f, -0.45192f, 0.34100f, 0.54241f) },
-		{ FVector3f(0.31f, -5.79f, 8.93f), FQuat4f(0.45239f, -0.62047f, -0.54189f, 0.34165f) },
-		{ FVector3f(-3.83f, 5.17f, 12.24f), FQuat4f(0.44403f, 0.45857f, 0.54264f, 0.54598f) },
-		{ FVector3f(-13.80f, 5.57f, 14.49f), FQuat4f(-0.36553f, 0.10860f, -0.67708f, 0.62942f) },
-		{ FVector3f(11.20f, -5.09f, 10.35f), FQuat4f(-0.28725f, -0.45295f, 0.52209f, 0.66313f) },
-		{ FVector3f(4.46f, -8.95f, 15.45f), FQuat4f(0.68815f, -0.27418f, -0.37704f, 0.55599f) },
-		{ FVector3f(-3.48f, -7.06f, 20.36f), FQuat4f(-0.54325f, -0.65796f, 0.16994f, 0.49305f) },
-		{ FVector3f(14.22f, -1.40f, 18.61f), FQuat4f(-0.64045f, 0.68182f, -0.28455f, 0.20972f) },
-		{ FVector3f(5.51f, 6.35f, 20.24f), FQuat4f(-0.62275f, -0.52048f, 0.49473f, 0.31069f) },
-		{ FVector3f(14.96f, 6.69f, 24.29f), FQuat4f(-0.66704f, 0.64591f, -0.34330f, 0.14142f) },
-		{ FVector3f(-10.74f, -7.48f, 26.06f), FQuat4f(0.46606f, 0.60489f, 0.53915f, 0.35527f) },
-		{ FVector3f(-3.35f, -8.39f, 29.08f), FQuat4f(-0.60999f, 0.45978f, -0.34483f, 0.54554f) },
+		{ FVector3f(-7.02f, 1.49f, 5.35f), FQuat4f(0.51719f, 0.37816f, 0.49429f, 0.58752f) },
+		{ FVector3f(-9.25f, -4.75f, 9.72f), FQuat4f(0.64585f, -0.56668f, -0.33932f, 0.38291f) },
+		{ FVector3f(6.31f, -2.13f, 5.35f), FQuat4f(-0.49401f, -0.58776f, 0.46128f, 0.44465f) },
+		{ FVector3f(2.29f, -6.36f, 8.88f), FQuat4f(0.46284f, -0.60526f, -0.59600f, 0.25344f) },
+		{ FVector3f(-9.93f, -3.21f, 15.04f), FQuat4f(0.40427f, 0.31052f, 0.58797f, 0.62804f) },
+		{ FVector3f(-11.72f, 4.45f, 20.62f), FQuat4f(-0.32530f, 0.15896f, -0.66059f, 0.65767f) },
+		{ FVector3f(-0.99f, 5.12f, 12.61f), FQuat4f(0.35737f, 0.47328f, 0.59767f, 0.53953f) },
+		{ FVector3f(10.92f, -5.21f, 12.83f), FQuat4f(-0.60179f, 0.75142f, -0.12196f, 0.24155f) },
+		{ FVector3f(-0.24f, -6.53f, 17.64f), FQuat4f(0.52651f, 0.24174f, 0.50146f, 0.64257f) },
+		{ FVector3f(6.41f, -8.96f, 22.23f), FQuat4f(-0.56701f, 0.54604f, -0.14229f, 0.60008f) },
+		{ FVector3f(-9.30f, 7.04f, 27.31f), FQuat4f(0.47018f, 0.57370f, 0.39541f, 0.54172f) },
+		{ FVector3f(13.24f, 6.39f, 23.71f), FQuat4f(-0.71256f, 0.70000f, -0.03704f, 0.02958f) },
+		{ FVector3f(3.24f, -20.27f, 23.74f), FQuat4f(-0.66259f, -0.25078f, -0.10263f, 0.69825f) },
+		{ FVector3f(0.32f, -11.99f, 28.59f), FQuat4f(0.31592f, -0.59342f, -0.69616f, 0.25181f) },
 	};
 }
