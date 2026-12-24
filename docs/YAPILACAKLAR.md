@@ -3434,6 +3434,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan (2026-12-24, PR #173):** Megafon y -16620'ye, duvara alındı. Eski pano ve dosyaları silindi; yerine çelik direkli, mantarlı, saç çatılı yeni pano geldi (`SM_Dorm_NoticeBoard`, `SM_Dorm_NoticeBoard_Sheets`), duvara 75 cm yaklaştı. Üstünde: adanın gerçek planı ve dört işin yeri (oyunun kendi arazisinden çizildi, gizli roket gösterilmedi), 1-8 numaralı iş çizelgesi, iki mahkûmun önden ve yandan fotoğrafı, 12 gündüz ve 8 gece çizgisi. Yazı yok, yalnız rakam var. Haritada 19 ışık (değişmedi); pano gece ön cepheye bakarken 0,04 ms. Resimler: `docs/img/g123`.
   - **Onay (2026-12-24):** Kullanıcı megafonun ve panonun oyunda iyi göründüğünü söyledi.
 
+- [ ] **G-124** Koğuş avlusundaki spor aletleri: kullanılsın ve fiziği olsun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-124-spor-aletleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Source/RocketYard/Activities/Gym*`, `Animation/*`, `Player/*` (tuşlar, eller, enerji), `Map_Island_Main`, `Content/Art/DormIsland`, yeni G-124 betikleri.
+  - **Sorun:** (2026-12-24, kullanıcı) "koğuştaki spor aletlerine etkileşim ve fizik ekle." Barfiks, paralel bar, kum torbası, halter sehpası, dambıllar ve ağırlık plakaları (G-27) yalnızca duran modeller; hiçbiri kullanılamıyor.
+  - **Yapılacak:**
+    1. **Kum torbası:** zincirinden sallansın. Boş elle sol tık yumruk atar; içinden yürüyen ve atılan top da iter; geri gelen torba önündekini hafifçe iter.
+    2. **Barfiks ve paralel bar:** [F] ile çıkılır ve inilir, sol tık bir tekrar yapar.
+    3. **Halter:** [F] ile sehpaya yatılır, halter ele gelir, sol tık bir tekrar yapar; kalkınca halter yerine döner.
+    4. **Dambıllar ve plakalar:** [E] ile alınır, [Q] ile bırakılır, basılı tutulan sol tık atar; yere düşer, yuvarlanır, ses çıkarır. Dambılda kısa sol tık bir tekrar yapar.
+    5. Her tekrar ve yumruk enerji harcar. Can ya da hasar yok, ödül yok.
+    6. Her şeye sunucu karar verir; sonradan giren de doğru hâli görür. Yeni ışık yok.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
+    - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
