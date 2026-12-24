@@ -4,10 +4,11 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
   tex   T_PlayingCards     the sheet of Tools/Blender/build_playing_cards_g08.py, BC7, 4096 x 2048
   mat   M_PlayingCard      instance data 0 = card (suit * 13 + rank, 0..51; anything else shows the back on both sides), 1 = highlight 0..1
                            without instances the parameters CardId and Highlight do the same
+  ship  MI_PlayingCard_Casino   the same card for the casino ship's strong lamps (G-117)
   mesh  SM_PlayingCard
   snd   SFX_Card_*         Tools/Audio/make_card_sounds_g08.py
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat mesh snd]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat ship mesh snd]"
 
 A material that is there already only gets the new code, SPECULAR and BRIGHTNESS. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
@@ -67,7 +68,8 @@ Glow = H * Warm * Rim * min(RimGlow, 0.2);                                      
 return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 """
 SPECULAR = 0.12
-BRIGHTNESS = 0.18                                                               # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
+BRIGHTNESS = 0.6                                                                # the dorm's table
+SHIP_BRIGHTNESS = 0.18                                                          # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
 
 
 def material():
@@ -134,6 +136,18 @@ def material():
     log("M_PlayingCard, instanced %s" % m.get_editor_property("used_with_instanced_static_meshes"))
 
 
+def ship():
+    path = DEST + "/MI_PlayingCard_Casino"
+    if not EAL.does_asset_exist(path):
+        TOOLS.create_asset("MI_PlayingCard_Casino", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    i = unreal.load_asset(path)
+    MEL.set_material_instance_parent(i, unreal.load_asset(DEST + "/M_PlayingCard"))
+    MEL.set_material_instance_scalar_parameter_value(i, "Brightness", SHIP_BRIGHTNESS)
+    MEL.update_material_instance(i)
+    EAL.save_asset(path, only_if_is_dirty=False)
+    log("MI_PlayingCard_Casino: Brightness %.2f, the dorm's %.2f" % (MEL.get_material_instance_scalar_parameter_value(i, "Brightness"), MEL.get_material_default_scalar_parameter_value(unreal.load_asset(DEST + "/M_PlayingCard"), "Brightness")))
+
+
 def mesh():
     unreal.load_module("StaticMeshEditor")
     sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
@@ -165,8 +179,8 @@ def sounds():
         log("%s %.2f s, channels %d" % (n, w.get_editor_property("duration"), w.get_editor_property("num_channels")))
 
 
-want = [a for a in sys.argv[1:] if a in ("tex", "mat", "mesh", "snd")] or ["tex", "mat", "mesh", "snd"]
-for k, f in (("tex", texture), ("mat", material), ("mesh", mesh), ("snd", sounds)):
+want = [a for a in sys.argv[1:] if a in ("tex", "mat", "ship", "mesh", "snd")] or ["tex", "mat", "ship", "mesh", "snd"]
+for k, f in (("tex", texture), ("mat", material), ("ship", ship), ("mesh", mesh), ("snd", sounds)):
     if k in want:
         f()
 log("done")

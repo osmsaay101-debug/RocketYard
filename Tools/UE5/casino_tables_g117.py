@@ -99,7 +99,7 @@ def look(out):
         w = t.rotation.rotator().yaw
         a = A.spawn_actor_from_class(unreal.SkeletalMeshActor, t.translation, R(0, 0, w - 90))
         a.skeletal_mesh_component.set_skinned_asset_and_update(unreal.load_asset(ships.TRADERS + "/SK_Trader_Casino"))
-    paper, card = unreal.load_asset("/Game/_old_g117/M_PlayingCard" if before else "/Game/Art/Props/Cards/M_PlayingCard"), unreal.load_asset("/Game/Art/Props/Cards/SM_PlayingCard")
+    paper, card = unreal.load_asset("/Game/_old_g117/M_PlayingCard" if before else "/Game/Art/Props/Cards/MI_PlayingCard_Casino"), unreal.load_asset("/Game/Art/Props/Cards/SM_PlayingCard")
     size = 1.0 if before else 1.3
     papers, made = [float(q) for q in opt.get("paper", "0").split(",")], []
 

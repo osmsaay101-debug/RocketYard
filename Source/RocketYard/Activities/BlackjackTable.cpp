@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/Guid.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
@@ -63,6 +64,7 @@ ABlackjackTable::ABlackjackTable()
 	CardMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cards"));
 	CardMesh->SetupAttachment(RootComponent);
 	CardMesh->SetStaticMesh(LoadCasinoAsset<UStaticMesh>(TEXT("/Game/Art/Props/Cards/SM_PlayingCard.SM_PlayingCard")));
+	CardMesh->SetMaterial(0, LoadCasinoAsset<UMaterialInterface>(TEXT("/Game/Art/Props/Cards/MI_PlayingCard_Casino.MI_PlayingCard_Casino"))); // for the ship's strong lamps
 	CardMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CardMesh->SetCanEverAffectNavigation(false);
 	CardMesh->SetNumCustomDataFloats(2);
