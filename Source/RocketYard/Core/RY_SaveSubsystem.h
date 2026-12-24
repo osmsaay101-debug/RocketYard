@@ -17,7 +17,7 @@ class ROCKETYARD_API URY_SaveSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 	friend class FRYSavesTest;
-	friend class FRYNightBoatsTest;
+	friend struct FRYTestIsland;
 
 public:
 	URY_SaveSubsystem() { SetPrefix(SlotName); }

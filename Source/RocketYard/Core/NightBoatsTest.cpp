@@ -11,13 +11,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYNightBoatsTest, "RocketYard.NightBoats", EAu
 
 bool FRYNightBoatsTest::RunTest(const FString& Parameters)
 {
-	using namespace RYTestIsland;
 	const TCHAR* const Prefix = TEXT("RYNightBoatsTest");
 	const FName Casino = AGS_IslandState::CasinoBoatId(), Market = AGS_IslandState::BlackMarketBoatId(), Club(TEXT("Dancer")), Hippie(TEXT("Stoner"));
-	Clean(Prefix);
+	FRYTestIsland::Clean(Prefix);
 	int32 SavedSince = INDEX_NONE;
 	{
-		FIsland Island(Prefix, false);
+		FRYTestIsland Island(Prefix, false);
 		if (!TestNotNull(TEXT("the game mode"), Island.GM) || !TestNotNull(TEXT("the island state"), Island.State))
 		{
 			return false;
@@ -74,11 +73,11 @@ bool FRYNightBoatsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the island is saved"), Island.GM->SaveIslandNow());
 	}
 	{
-		FIsland Again(Prefix, true);
+		FRYTestIsland Again(Prefix, true);
 		TestEqual(TEXT("the count goes on after loading"), Again.State ? Again.State->NightsSinceCasino : INDEX_NONE, SavedSince);
 	}
 	TestTrue(TEXT("a save from before this comes back with the casino's turn"), GetDefault<URY_SaveGame>()->NightsSinceCasino >= GetDefault<AGM_PrisonIsland>()->MaxNightsWithoutCasino);
-	Clean(Prefix);
+	FRYTestIsland::Clean(Prefix);
 	return true;
 }
 

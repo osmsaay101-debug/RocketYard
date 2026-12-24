@@ -11,13 +11,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYQuotaDaysTest, "RocketYard.QuotaDays", EAuto
 
 bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 {
-	using namespace RYTestIsland;
 	const TCHAR* const Prefix = TEXT("RYQuotaDaysTest");
 	const TMap<FName, int32> Base = { { TEXT("Wood"), 50 }, { TEXT("Stone"), 25 }, { TEXT("Hay"), 39 }, { TEXT("Fish"), 20 } };
-	Clean(Prefix);
+	FRYTestIsland::Clean(Prefix);
 	TArray<FResourceQuotaEntry> Saved;
 	{
-		FIsland Island(Prefix, false);
+		FRYTestIsland Island(Prefix, false);
 		if (!TestNotNull(TEXT("the game mode"), Island.GM) || !TestNotNull(TEXT("the island state"), Island.State))
 		{
 			return false;
@@ -58,14 +57,14 @@ bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the island is saved"), Island.GM->SaveIslandNow());
 	}
 	{
-		FIsland Again(Prefix, true);
+		FRYTestIsland Again(Prefix, true);
 		for (const FResourceQuotaEntry& Entry : Saved)
 		{
 			const FResourceQuotaEntry* Loaded = Again.State ? Again.State->DailyQuotas.FindByPredicate([&Entry](const FResourceQuotaEntry& E) { return E.ResourceId == Entry.ResourceId; }) : nullptr;
 			TestEqual(FString::Printf(TEXT("%s after loading"), *Entry.ResourceId.ToString()), Loaded ? Loaded->TargetAmount : 0, Entry.TargetAmount);
 		}
 	}
-	Clean(Prefix);
+	FRYTestIsland::Clean(Prefix);
 	return true;
 }
 
