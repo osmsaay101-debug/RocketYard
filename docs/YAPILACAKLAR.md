@@ -3405,7 +3405,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] 16:9 ve 16:10 ekran resminde çubuk ile panel çakışmıyor.
   - **Yapılan:** Panelin genişliği çubuğun sağında kalan yere göre 400 ile 528 arasında değişiyor. Resim: `docs/img/g121` (üstte önce, altta sonra).
-- [ ] **G-122** Koğuş avlusu: yüksekten aydınlatan, ışığı lambanın içinden çıkan ayrıntılı lambalar — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
+- [x] **G-122** Koğuş avlusu: yüksekten aydınlatan, ışığı lambanın içinden çıkan ayrıntılı lambalar — ✅ 2026-12-24 · Kişi 3 · b736c458 · PR #169
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_gym_g27.py` (eski direk) ve yeni G-122 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "ışıkları düzeltirken koğuşun ışıkları da düzelt, yüksekten avluyu aydınlatsın, detaylı olsun ve ışıklar lambanın içinden çıkıyormuş gibi görünsün."
   - **Yapılacak:**
@@ -3416,9 +3416,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Gece resimlerinde avlu yukarıdan aydınlık, ışık lambanın camından çıkıyor.
     - [x] Direkler yere oturuyor, yürüyüş ve gardiyan yolunu kapatmıyor.
     - [x] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı).
   - **Yapılan (2026-12-24, PR #169):** 10,5 metrelik üç direk: avlunun kuzeydoğu ve güneybatı köşesi, sahaların batı duvarı. Model `Tools/Blender/build_dorm_yardmast_g122.py`, haritaya koyan `Tools/UE5/place_dorm_yardmast_g122.py`. Lambalar gündüz sönük, akşam yavaşça yanıyor (`IslandAtmosphereController`, etiket `NightLamp`). Gece avluda 7 bakışın ortalaması 5,10 ms'den yaklaşık 6,0 ms'ye çıktı; farkın çoğu üç lambanın gölgesi, gölge olmazsa ışık duvardan koğuşun içine giriyor. Resimler: `docs/img/g122`.
-  - ⚠️ Kısmen: Oyunda deneme kullanıcıda. Akşamdan geceye yanış oyunda izlenmedi.
+  - **Onay (2026-12-24):** Kullanıcı yeni lambaların oyunda iyi göründüğünü söyledi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
