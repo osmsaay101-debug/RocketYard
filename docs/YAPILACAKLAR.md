@@ -3177,7 +3177,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan:**
     - Kota yeri girişin güneyinde (`K1_QuotaDropoff_Main`, haritada taşındı), tezgâh girişin kuzeyinde (`AToolBench`, oyun modu koyar). Aradaki yol ve giriş boş.
     - Odun rafı, taş kasası, mısır kasası, buzlu balık leğeni ve kantar. Her ürünün yığını, o günkü kotaya göre üç adımda dolar; bütün oyuncular aynısını görür.
-    - Tuktuk'tan boşaltma mesafesi ve teslim kuralları değişmedi.
+    - Teslim kuralları değişmedi. Tuktuk kendi park yerinden de boşaltılır (`TuktukReach` 13 m; park yeri teslim yerine 12 m, otomatik deneme bu uzaklıkla geçiyor).
   - ⚠️ Kısmen: oyunda (host ve misafir) denenmedi, o kutu kullanıcının onayını bekliyor.
 
 - [x] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
