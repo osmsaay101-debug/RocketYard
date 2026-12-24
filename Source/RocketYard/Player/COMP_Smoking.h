@@ -189,6 +189,37 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	TObjectPtr<UStaticMesh> FlameMesh;
 
+	// ---- the own view (cm; x forward, y right, z up): the end of the filter, where the tip points, where the fingers point across it
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector RestAt = FVector(38.0, 11.0, -15.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector RestAxis = FVector(0.80, 0.10, 0.45);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector RestFront = FVector(-0.1, -0.63, 0.76);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector MouthAt = FVector(18.0, 1.0, -12.5);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector MouthAxis = FVector(0.88, -0.22, 0.42);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector MouthFront = FVector(0.1, -0.5, 0.85);
+	/** The pack, its axis and its front, and the filter when the fingers have it */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PackAt = FVector(33.0, -7.0, -22.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PackAxis = FVector(-0.2, 0.22, 0.95);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PackFront = FVector(-0.95, 0.3, -0.2);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PullAt = FVector(30.0, -2.0, -14.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PullAxis = FVector(0.5, -0.6, -0.55);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector PullFront = FVector(0.25, -0.5, 0.8);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector LighterAxis = FVector(-0.05, 0.1, 1.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector LighterFront = FVector(-0.6, 0.8, 0.0);
+
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	FRYSmokeClips Clips;
 

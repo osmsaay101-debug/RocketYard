@@ -1,7 +1,7 @@
 """
 G-126: smoking (UCOMP_Smoking) as the others see it and from the own eyes, at every moment that matters. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_smoking_g126.py out=C:/... [only=koca,zargana,own] [shots=draw,blow,..]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_smoking_g126.py out=C:/... [only=koca,zargana,own] [shots=draw,blow,..] [RestAt=x,y,z ..]"
 """
 import sys
 
@@ -66,6 +66,9 @@ for who in ONLY:
         if who == "own":
             p.mesh.set_visibility(False)
             p.headlamp_mesh.set_visibility(False)
+            for k, v in opt.items():                                                   # RestAt=38,11,-15 ..: tries other places of the hands
+                if k[0].isupper():
+                    s.set_editor_property(k, V(*[float(x) for x in v.split(",")]))
             said = s.debug_picture(look, brand, fx, drawn, secs, left, lit, True, -4, V())
             cam = p.first_person_camera
             shot("own_" + name, cam.get_world_location(), None, 90, cam.get_world_rotation())

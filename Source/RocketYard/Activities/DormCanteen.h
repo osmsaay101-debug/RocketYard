@@ -213,7 +213,7 @@ public:
 
 	/** What he hands over is in the customer's hand so long after the money (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "0"))
-	float ServeSeconds = 0.65f;
+	float ServeSeconds = 0.9f;
 
 	static constexpr int32 MaxProducts = 12;
 
@@ -249,6 +249,10 @@ protected:
 	/** In his hand while he hands it over */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> Served;
+
+	/** The cloth he wipes the counter with */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Canteen")
+	TObjectPtr<UStaticMeshComponent> KeeperRag;
 
 	/** Fills the window: what is pointed at through it, and nobody climbs in */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")

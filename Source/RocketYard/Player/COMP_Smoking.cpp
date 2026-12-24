@@ -695,6 +695,7 @@ FString UCOMP_Smoking::Debug_Picture(USkeletalMesh* Look, int32 Product, ERYSmok
 	}
 	USkeletalMeshComponent* Body = P->GetMesh();
 	const FRotator Aim(Pitch, P->GetActorRotation().Yaw, 0.f);
+	P->GetToolsComponent()->Debug_Equip(0); // he smokes with empty hands
 	if (bOwnView)
 	{
 		if (!P->Controller)
@@ -906,18 +907,17 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	{
 		const float Walks = FMath::Clamp(static_cast<float>(P->GetVelocity().Size2D()) / 300.f, 0.f, 1.f);
 		const FVector Sway(0.0, 0.35 * Walks * FMath::Sin(Time * 4.5f), 0.55 * Walks * FMath::Sin(Time * 9.f) + 0.18 * FMath::Sin(Time * 1.5f));
-		FVector At = FMath::Lerp(FVector(38.0, 11.0, -15.0) + Sway, FVector(13.5, 0.8, -8.4) + Sway * 0.25, static_cast<double>(Up));
+		FVector At = FMath::Lerp(RestAt + Sway, MouthAt + Sway * 0.25, static_cast<double>(Up));
 		At += FVector(0.0, 3.0, -2.5) * FMath::Sin(Up * UE_PI); // round the own chin, not through it
 		// The palm towards him, the fingers up to the left
-		FVector Axis = FMath::Lerp(FVector(0.80, 0.10, 0.45), FVector(0.985, -0.03, 0.10), static_cast<double>(Up));
-		FVector Front = FMath::Lerp(FVector(-0.1, -0.63, 0.76), FVector(0.0, -0.8, 0.6), static_cast<double>(Up));
+		FVector Axis = FMath::Lerp(RestAxis, MouthAxis, static_cast<double>(Up));
+		FVector Front = FMath::Lerp(RestFront, MouthFront, static_cast<double>(Up));
 		if (Act == ERYSmokeFx::TakeOut)
 		{
 			const float Out = Ramp(ActAge, OutOfPack - 0.12f, OutOfPack + 0.2f), Home = Ramp(ActAge, OutOfPack + 0.15f, TakeOutSeconds);
-			const FVector AtPack(30.0, -2.0, -14.0);
-			At = FMath::Lerp(FMath::Lerp(AtPack, AtPack + FVector(0.0, 3.5, 6.0), static_cast<double>(Out)), At, static_cast<double>(Home));
-			Axis = FMath::Lerp(FVector(0.5, -0.6, -0.55), Axis, static_cast<double>(Home)); // pulled out by the filter
-			Front = FMath::Lerp(FVector(0.25, -0.5, 0.8), Front, static_cast<double>(Home));
+			At = FMath::Lerp(FMath::Lerp(PullAt, PullAt + FVector(0.0, 3.5, 6.0), static_cast<double>(Out)), At, static_cast<double>(Home));
+			Axis = FMath::Lerp(PullAxis, Axis, static_cast<double>(Home)); // pulled out by the filter
+			Front = FMath::Lerp(PullFront, Front, static_cast<double>(Home));
 		}
 		else if (bFlicks)
 		{
@@ -935,9 +935,9 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		// The lighter comes up from the left to the tip, the pack the same way
 		const float LighterUp = bLighting ? Ramp(ActAge, 0.f, 0.35f) * (1.f - Ramp(ActAge, FlameTo, LightSeconds)) : 0.f;
 		const FVector Tip = CigaretteInView.TransformPosition(FVector(0.0, 0.0, FilterLength + PaperLength * ShownLeft));
-		LighterInView = InView(FMath::Lerp(FVector(27.0, -15.0, -30.0), Tip + FVector(1.2, -0.6, -LighterFlameAt.Z - 1.6), static_cast<double>(LighterUp)), FVector(-0.05, 0.1, 1.0).GetSafeNormal(), FVector(-0.9, -0.4, 0.0));
+		LighterInView = InView(FMath::Lerp(FVector(27.0, -15.0, -30.0), Tip + FVector(1.2, -0.6, -LighterFlameAt.Z - 1.6), static_cast<double>(LighterUp)), LighterAxis.GetSafeNormal(), LighterFront);
 		const float PackUp = Act == ERYSmokeFx::TakeOut ? Ramp(ActAge, 0.f, 0.25f) * (1.f - Ramp(ActAge, OutOfPack + 0.2f, TakeOutSeconds)) : 0.f;
-		PackInView = InView(FMath::Lerp(FVector(30.0, -16.0, -38.0), FVector(33.0, -7.0, -22.0), static_cast<double>(PackUp)), FVector(-0.2, 0.22, 0.95).GetSafeNormal(), FVector(-0.95, 0.3, -0.2));
+		PackInView = InView(FMath::Lerp(PackAt + FVector(-3.0, -9.0, -16.0), PackAt, static_cast<double>(PackUp)), PackAxis.GetSafeNormal(), PackFront);
 	}
 
 	// ---- the things themselves

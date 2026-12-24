@@ -25,7 +25,6 @@
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
 #include "Player/RYFirstPersonHands.h"
-#include "Player/RYHandRig.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -45,8 +44,8 @@ namespace CanteenLocal
 	constexpr float ShutterWay = 96.f;
 	const FVector ChainPlace(42.0, 104.0, 206.0);
 	/** Where the keeper stands: at the counter, at the chain */
-	const FVector AtCounter(4.0, 0.0, 12.0);
-	const FVector AtChainSpot(8.0, 88.0, 12.0);
+	const FVector AtCounter(4.0, 3.25, 12.0); // his middle is that far beside the origin of the mesh
+	const FVector AtChainSpot(8.0, 91.25, 12.0);
 	const FName HandBone(TEXT("RightHand"));
 	/** Half as high as the products are */
 	constexpr double HalfProduct = 6.5;
@@ -114,13 +113,19 @@ ADormCanteen::ADormCanteen()
 	Keeper->bEnableUpdateRateOptimizations = true;
 	Keeper->SetCullDistance(6000.f);
 	Served = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Served"));
-	Served->SetupAttachment(Keeper, CanteenLocal::HandBone);
-	Served->SetUsingAbsoluteScale(true); // the bones have a scale of 100
-	Served->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Served->SetCanEverAffectNavigation(false);
-	Served->SetCastShadow(false);
-	Served->SetVisibility(false);
-	Served->SetCullDistance(2500.f);
+	Served->SetupAttachment(Keeper, TEXT("Serve")); // sockets of SK_Trader_Canteen
+	KeeperRag = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KeeperRag"));
+	KeeperRag->SetupAttachment(Keeper, TEXT("Rag"));
+	KeeperRag->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/Characters/G50/SM_Trader_Canteen_Rag.SM_Trader_Canteen_Rag")));
+	for (UStaticMeshComponent* C : { Served.Get(), KeeperRag.Get() })
+	{
+		C->SetUsingAbsoluteScale(true); // the bones have a scale of 100
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(false);
+		C->SetVisibility(false);
+		C->SetCullDistance(2500.f);
+	}
 	for (int32 i = 0; i < MaxProducts; ++i)
 	{
 		Products.Add(Part(*FString::Printf(TEXT("Product_%d"), i)));
@@ -808,13 +813,14 @@ void ADormCanteen::PutShutter()
 	const float Raised = ShutterUp * CanteenLocal::ShutterWay;
 	Shutter->SetRelativeLocation(CanteenLocal::ShutterPlace + FVector(0.0, 0.0, Raised));
 	Shutter->SetCustomPrimitiveDataFloat(0, Raised); // what is above its box is not drawn
-	Chain->SetCustomPrimitiveDataFloat(0, Raised * 3.f); // three hands' lengths of chain for one of the shutter
+	Chain->SetCustomPrimitiveDataFloat(0, Raised); // runs as fast as his hands pull
 	// The sign, the lamps and everything behind the counter go out when it is down
 	const float Lit = ShutterUp > 0.02f ? 1.f : 0.f;
 	Hut->SetCustomPrimitiveDataFloat(1, Lit);
 	Stock->SetCustomPrimitiveDataFloat(1, Lit);
 	Keeper->SetCustomPrimitiveDataFloat(1, Lit);
 	Served->SetCustomPrimitiveDataFloat(1, Lit);
+	KeeperRag->SetCustomPrimitiveDataFloat(1, Lit);
 	const bool bSeen = ShutterUp > 0.f;
 	Stock->SetVisibility(bSeen);
 	Chain->SetVisibility(bSeen);
@@ -923,12 +929,15 @@ void ADormCanteen::UpdateKeeper(float DeltaSeconds, bool bPulls, bool bWalks, fl
 	if (!bSeen || !Anim)
 	{
 		Served->SetVisibility(false);
+		KeeperRag->SetVisibility(false);
 		Doing = nullptr;
 		return;
 	}
 	if (!Keeper->WasRecentlyRendered(0.5f) && !bWalks && !bPulls && GetWorld()->IsGameWorld())
 	{
 		Doing = nullptr; // nobody looks
+		Served->SetVisibility(false);
+		KeeperRag->SetVisibility(false);
 		if (KeeperYaw != 0.f)
 		{
 			KeeperYaw = 0.f;
@@ -966,9 +975,9 @@ void ADormCanteen::UpdateKeeper(float DeltaSeconds, bool bPulls, bool bWalks, fl
 		}
 		if (const ACH_Prisoner* Who = Customer.Get())
 		{
-			// He turns a little to him; his hands stay on the counter
+			// He turns a little to him; his hands stay clear of the stands on the counter
 			const FVector At = GetActorTransform().InverseTransformPosition(Who->GetActorLocation()) - CanteenLocal::AtCounter;
-			WantedYaw = FMath::Clamp(static_cast<float>(At.Rotation().Yaw), -12.f, 12.f);
+			WantedYaw = FMath::Clamp(static_cast<float>(At.Rotation().Yaw), -5.f, 5.f);
 		}
 		else if (!Doing.IsValid())
 		{
@@ -992,16 +1001,9 @@ void ADormCanteen::UpdateKeeper(float DeltaSeconds, bool bPulls, bool bWalks, fl
 	KeeperYaw = FMath::FixedTurn(KeeperYaw, WantedYaw, (FMath::Abs(FRotator::NormalizeAxis(KeeperYaw - WantedYaw)) > 25.f ? 300.f : 45.f) * DeltaSeconds);
 	Keeper->SetRelativeLocationAndRotation(FMath::Lerp(CanteenLocal::AtCounter, CanteenLocal::AtChainSpot, static_cast<double>(AtChain)), FRotator(0.f, KeeperYaw - 90.f, 0.f));
 
-	const bool bServes = Doing.Get() == KeeperServe && Doing.IsValid() && DoingAge > 0.12f && ServeAge < ServeSeconds;
-	if (bServes && !Served->IsVisible())
-	{
-		FTransform Grip;
-		if (FRYHandRig::BodyGrip(Keeper->GetSkeletalMeshAsset(), Grip))
-		{
-			Served->SetRelativeLocationAndRotation(Grip.TransformPosition(FVector(0.0, 0.0, -6.0)), Grip.GetRotation());
-		}
-	}
-	Served->SetVisibility(bServes);
+	// In the clip his hand comes up from under the counter with it, and wipes nearly to the end
+	Served->SetVisibility(Doing.IsValid() && Doing.Get() == KeeperServe && DoingAge > 0.4f && ServeAge < ServeSeconds);
+	KeeperRag->SetVisibility(Doing.IsValid() && Doing.Get() == KeeperWipe && DoingAge > 0.2f && DoingAge < Doing->GetPlayLength() - 0.2f);
 }
 
 // =====================================================================================================================

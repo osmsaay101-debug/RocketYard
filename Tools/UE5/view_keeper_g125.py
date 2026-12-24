@@ -169,6 +169,7 @@ def hut_pictures():
     hut = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormCanteen"), spot)
     parts = {c.get_name(): c for c in hut.get_components_by_class(unreal.PrimitiveComponent)}
     he = parts["Keeper"]
+    fill.set_actor_rotation(R(pitch=-25, yaw=165), False)     # into the hut, as in view_canteen_g125.py
     for c in parts.values():
         c.set_custom_primitive_data_float(1, 1.0)
     cust, front, near_ = ((190, 6, 172), (50, 0, 140), 90), ((330, -30, 172), (40, 0, 160), 60), ((130, -4, 170), (10, 0, 150), 60)
@@ -207,7 +208,7 @@ def hut_pictures():
                 b.set_custom_primitive_data_float(1, 1.0)
                 if sock:
                     a.root_component.set_absolute(False, False, True)
-                    a.root_component.k2_attach_to_component(he, sock, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
+                    a.attach_to_component(he, sock, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
                     a.set_actor_scale3d(V(1, 1, 1))
                 held.append(a)
         shoot(name, at_(eye_), at_(to), fov)

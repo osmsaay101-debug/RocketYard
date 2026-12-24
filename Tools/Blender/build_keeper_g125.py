@@ -749,6 +749,12 @@ def keeper():
         return r
     hands(ch, SK, extra=hand_more, puff=.0032, tris=3000, root=.465, red=.36)
     ch.arms["sdf"] = lambda P: b.arms(P, BARE)
+    # the ends of V3's right middle and ring finger hang on no finger bone, so hands() finds their tips too far back and paints the nails on the
+    # second joint. The right hand is the left one mirrored, 65 mm further out
+    cell = lambda fn, k: dict(zip(fn.__code__.co_freevars, fn.__closure__))[k].cell_contents
+    tip = cell(ch.arms["paint"], "tip")
+    for n in ("Middle", "Ring"):
+        cell(tip, "tips")["Right", n] = tip("Left", n) * A(-1, 1, 1) - A(.065, 0, 0)
     ch.add(Part("rag", rag, (RC - A(.190, .200, .025), RC + A(.190, .200, .045)), rag_paint, 520, lambda P: .0008 * np.sin(P[:, 0] * F(TAU / .0044)) * np.sin(P[:, 1] * F(TAU / .0044)) + .0014 * rumple(P, (16, 16, 16), 4, 3), "RightHand", .0034, uv=.80, cast=False, hide=False))
     even(ch)
     return ch
@@ -1041,7 +1047,7 @@ def shrug(t):
 
 # ---- the chain: every hand holds it for PULL of the loop and runs down with it at an even speed, then lets go, goes up beside it and takes it again
 PULL, CZ0 = .52, 1.322
-CHAIN_E, CHAIN_Y = dict(Left=(.50, .70, -.80), Right=(-.85, .35, -.65)), .018        # where the elbows go (the left one behind the stand with the drinks), how far he keeps from the counter
+CHAIN_E, CHAIN_Y = ((.80, .41, -.67), (.85, .35, -.65)), .018              # where the left elbow goes: hand low (behind the stand with the drinks), hand high; how far he keeps from the counter
 GRIP_AT = dict(Left=(.752, .072, 1.003), Right=(-.752, .072, 1.003))        # what the closed hand holds, hand at rest
 
 
@@ -1064,7 +1070,10 @@ def chain_(t):
         z, off, cl = hand_on_chain(t + ph)
         k = (z - (CZ0 - V_CHAIN * 1.2 * PULL)) / (V_CHAIN * 1.2 * PULL)      # 1 top, 0 bottom
         a = (Vector((CHAIN[0], CHAIN[1], z)) + Vector((sg * .062, .052, 0)) * off)
-        A_[side] = dict(at_=tuple(a), top=(0, -.25 * (1 - k), 1), pt=(-sg * .34, -.90, .18 * k), e=CHAIN_E[side], g=blend([(cl, FIST), (1 - cl, SOFT)]))
+        h = max(0., min(1., k)) if sg > 0 else 1.
+        e = tuple(q * (1 - h) + w_ * h for q, w_ in zip(*CHAIN_E))
+        e = (sg * e[0],) + e[1:]
+        A_[side] = dict(at_=tuple(a), top=(0, -.25 * (1 - k), 1), pt=(-sg * .34, -.90, .18 * k), e=e, g=blend([(cl, FIST), (1 - cl, SOFT)]))
         i = 0 if sg > 0 else 1
         c = list(p["clav"])
         c[i], c[2 + i] = 8 + 15 * k, 24
