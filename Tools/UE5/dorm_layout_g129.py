@@ -123,12 +123,33 @@ class Yard:
         parts["dorm"] = [a for a in self.all if a not in taken and self.is_house(a)]
         return parts
 
+    def ground(self, x, y):
+        """The height of the slab or the grass there, None beside the island"""
+        if not hasattr(self, "above"):
+            self.above = [a for a in self.sub.get_all_level_actors() if self.mesh.get(a) not in ("SM_ConcreteYardPad", "SM_DormIsland_Grass", "SM_DormIsland_Beach")]
+        hit = unreal.SystemLibrary.line_trace_single_by_profile(self.world, V(x, y, 700), V(x, y, 0), "Pawn", False, self.above, unreal.DrawDebugTrace.NONE, True)
+        return hit.to_tuple()[4].z if hit else None
+
+    def floor(self, q, s):
+        """The highest ground under the box s of the entry q: what stands half on the slab stands on the slab"""
+        z = []
+        for i in range(5):
+            for j in range(5):
+                ox, oy = spin(s[0] + (s[2] - s[0]) * i / 4.0, s[1] + (s[3] - s[1]) * j / 4.0, q["turn"])
+                z.append(self.ground(q["x"] + ox, q["y"] + oy))
+        z = [v for v in z if v is not None]
+        if not z:
+            raise RuntimeError("no ground at %.0f %.0f" % (q["x"], q["y"]))
+        return max(z)
+
     def is_house(self, a):
         """In or on the building: tagged before, or inside its walls, or fixed to its outside. The ground, the plants and the wall stay."""
         if TAG in [str(t) for t in a.get_editor_property("tags")] or a == self.house:
             return True
+        if isinstance(a, unreal.PlayerStart):
+            return True                                                     # they stand in the corridor and before the door
         folder, label = str(a.get_folder_path()), a.get_actor_label()
-        if any(w in folder for w in ("Terrain", "Nature", "/Wall")) or label.startswith(("G122_", "Dorm_Wall_")) or self.mesh[a] in ("SM_ConcreteYardPad",):
+        if any(w in folder for w in ("Terrain", "Nature", "/Wall")) or label.startswith(("G122_", "Dorm_Wall_")) or self.mesh[a] in ("SM_ConcreteYardPad", "SM_Dorm_YardMarkings"):
             return False
         o, e = a.get_actor_bounds(False)
         if e.x > 1000 or e.y > 1200:
@@ -167,11 +188,11 @@ def slots():
 
 
 # -- the layout into the map ------------------------------------------------------------------------------------------
-def move(a, x, y, by, moved):
-    """by: how much it is turned on"""
+def move(a, x, y, by, up, moved):
+    """by: how much it is turned on, up: how much higher the ground is there"""
     p, r = a.get_actor_location(), a.get_actor_rotation()
     if abs(p.x - x) > 0.5 or abs(p.y - y) > 0.5 or abs(way(by)) > 0.05:
-        a.set_actor_location_and_rotation(V(x, y, p.z), unreal.MathLibrary.compose_rotators(r, R(0, 0, by)), False, False)
+        a.set_actor_location_and_rotation(V(x, y, p.z + up), unreal.MathLibrary.compose_rotators(r, R(0, 0, by)), False, False)
         moved.append(a)
 
 
@@ -205,10 +226,16 @@ def move_hole(yard, want, moved):
     say("hole in the wall: %s and %s changed places" % (a, b))
 
 
+def footprint(lay, base, k):
+    """The entry of a part and its box in its own axes"""
+    if k in ("football", "basketball"):
+        q = lay[k]
+        return q, [-q["w"] / 2, -q["l"] / 2, q["w"] / 2, q["l"] / 2]
+    return lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]
+
+
 def footprints(lay, base):
-    """[(entry of the layout, its box in its own axes)]"""
-    out = [(lay[k], [-lay[k]["w"] / 2, -lay[k]["l"] / 2, lay[k]["w"] / 2, lay[k]["l"] / 2]) for k in ("football", "basketball")]
-    return out + [(lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]) for k in ("dorm", "canteen", "pisti", "okey", "gym")]
+    return [footprint(lay, base, k) for k in ("football", "basketball", "dorm", "canteen", "pisti", "okey", "gym")]
 
 
 def lies_under(prints, x, y):
@@ -237,9 +264,11 @@ def plants(yard, lay, base):
     return off, on
 
 
-def table(lay):
+def table(yard, lay, base):
+    height = {k: z + yard.floor(*footprint(lay, base, k)) - yard.floor(*footprint(base["home"], base, k)) for _, k, z in ROWS}
+    height["dorm"] = yard.house.get_actor_location().z
     name = unreal.SystemLibrary.get_project_directory() + "Content/Data/DT_DormLayout.csv"
-    lines = ["---,Location,Turn"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)",%.1f' % (row, lay[k]["x"], lay[k]["y"], z, lay[k]["turn"]) for row, k, z in ROWS]
+    lines = ["---,Location,Turn"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)",%.1f' % (row, lay[k]["x"], lay[k]["y"], height[k], lay[k]["turn"]) for row, k, z in ROWS]
     lines.append('DormHole,"(X=0.0,Y=%.1f,Z=0.0)",0.0' % (-lay["dormHole"]["bricks"] * BRICK))       # along the building's back wall, in its own axes
     text = "\r\n".join(lines) + "\r\n"
     path = "/Game/Data/DT_DormLayout"
@@ -277,6 +306,11 @@ def do_apply():
     h = yard.house.get_actor_location()
     by = way(lay["dorm"]["turn"] - turned(yard.house, "dorm"))
     away = abs(lay["dorm"]["x"] - h.x) > 0.5 or abs(lay["dorm"]["y"] - h.y) > 0.5 or abs(by) > 0.05
+    def now(a, name, box):
+        p = a.get_actor_location()
+        return {"x": p.x, "y": p.y, "turn": turned(a, name)}, box
+
+    up = yard.floor(*footprint(lay, base, "dorm")) - yard.floor(*now(yard.house, "dorm", base["size"]["dorm"])) if away else 0.0
     fresh = 0
     for a in yard.parts["dorm"]:
         tags = [str(t) for t in a.get_editor_property("tags")]
@@ -286,18 +320,26 @@ def do_apply():
         p = a.get_actor_location()
         if away and a.get_attach_parent_actor() not in yard.parts["dorm"]: # what hangs on another one goes with it
             ox, oy = spin(p.x - h.x, p.y - h.y, by)
-            move(a, lay["dorm"]["x"] + ox, lay["dorm"]["y"] + oy, by, moved)
+            move(a, lay["dorm"]["x"] + ox, lay["dorm"]["y"] + oy, by, up, moved)
     for k in ("football", "basketball"):
         by = lay[k]["turn"] - turned(yard.parts[k][0][0], k)                # the ground tells how the pitch stands
+        up = yard.floor(*footprint(lay, base, k)) - yard.floor(*now(yard.parts[k][0][0], k, own_box(yard.parts[k][0][0], 0)))
         for a, at in yard.parts[k]:
             ox, oy = spin(*at(lay[k]), lay[k]["turn"])
-            move(a, lay[k]["x"] + ox, lay[k]["y"] + oy, by, moved)
+            move(a, lay[k]["x"] + ox, lay[k]["y"] + oy, by, up, moved)
+    mat = yard.parts["gym"]["mat"]
+    bar = yard.named("SM_Dorm_Gym_Barbell")                                # until G-124 the bar over the bench is an actor of its own
+    up = yard.floor(*footprint(lay, base, "gym")) - yard.floor(*now(mat, "mat", base["size"]["gym"]))
     for n, a in yard.parts["gym"].items():
-        q = lay["gym"][n]
-        move(a, q["x"], q["y"], q["turn"] - turned(a, n), moved)
+        q, by = lay["gym"][n], lay["gym"][n]["turn"] - turned(a, n)
+        hang = [(b, a.get_actor_transform().inverse_transform_location(b.get_actor_location())) for b in bar] if n == "Bench" else []
+        move(a, q["x"], q["y"], by, up, moved)
+        for b, o in hang:
+            t = a.get_actor_transform().transform_location(o)
+            move(b, t.x, t.y, by, up, moved)
     move_hole(yard, lay["wallHole"], moved)
     off, on = plants(yard, lay, base)
-    new = table(lay)
+    new = table(yard, lay, base)
     say("moved %d (building %d parts), plants off %d on %d, table %s" % (len(moved), len(yard.parts["dorm"]), off, on, "written" if new else "same"))
     for a in moved[:40]:
         p = a.get_actor_location()
@@ -321,7 +363,7 @@ def things(yard):
     out = []
     for a in yard.all:
         m, c = yard.mesh[a], a.get_component_by_class(unreal.StaticMeshComponent)
-        if a in part or not m or m.startswith("SM_Dorm_Wall") or "Terrain" in str(a.get_folder_path()):
+        if a in part or not m or m == "SM_Dorm_Gym_Barbell" or m.startswith("SM_Dorm_Wall") or "Terrain" in str(a.get_folder_path()):
             continue
         o, e = a.get_actor_bounds(False)
         if not (YARD[0] + 40 < o.x < YARD[2] - 40 and YARD[1] + 40 < o.y < YARD[3] - 40) or o.z + e.z < 470 or e.x > 700 or e.y > 700 or o.z - e.z > 700:
@@ -330,7 +372,7 @@ def things(yard):
         if name is None and ("Nature" in str(a.get_folder_path()) or c.get_collision_enabled() == unreal.CollisionEnabled.NO_COLLISION):
             continue
         box = bounds(a)
-        if name == "ağaç":                                                  # the trunk, not the crown
+        if name in ("ağaç", "direk"):                                       # the trunk, not the crown; the pole, not the lamps
             p = a.get_actor_location()
             box = [round(p.x - 45), round(p.y - 45), round(p.x + 45), round(p.y + 45)]
         out.append({"name": name or "eşya", "box": box, "id": a.get_actor_label()})
@@ -340,15 +382,12 @@ def things(yard):
 
 def wall_slots(yard):
     """The hole can go where there is ground on both sides of the wall: a crouched prisoner has to come out somewhere"""
-    lib, out = unreal.SystemLibrary, []
-    skip = [a for a in yard.all if yard.mesh[a].startswith("SM_Dorm_Wall")]
+    out = []
     for side, i, x, y, yaw in slots():
         n = {"S": (0, -1), "N": (0, 1), "E": (1, 0), "W": (-1, 0)}[side]
         low = []
         for d in (-150, 130, 230):
-            q = V(x + n[0] * d, y + n[1] * d, 0)
-            hit = lib.line_trace_single(yard.world, V(q.x, q.y, 640), V(q.x, q.y, 100), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, skip, unreal.DrawDebugTrace.NONE, True)
-            low.append(hit.to_tuple()[4].z if hit else None)                # impact point
+            low.append(yard.ground(x + n[0] * d, y + n[1] * d))
         ok = all(z is not None and z > 300 for z in low) and max(low) < 500
         out.append({"side": side, "slot": i, "x": round(x, 1), "y": round(y, 1), "ok": bool(ok), "z": [z and round(z) for z in low]})
     return out
@@ -367,6 +406,8 @@ def do_look(yard=None):
     base["size"] = size
     base["things"], base["wallSlots"] = things(yard), wall_slots(yard)
     base["route"] = keep["route"]
+    back = yard.house.get_actor_transform()
+    base["starts"] = [[round(v) for v in spin(q.x, q.y, HOME_YAW["dorm"])] for q in (back.inverse_transform_location(a.get_actor_location()) for a in yard.parts["dorm"] if isinstance(a, unreal.PlayerStart))]
     for k in ("picture", "sprites"):
         if keep and k in keep:
             base[k] = keep[k]

@@ -150,6 +150,9 @@ function findProblems() {
   const door = corners(at.dorm, [-130, base.dormFront, 130, base.dormFront + 250]);
   for (const k of SOLID) if (k !== "dorm" && cross(door, S[k])) say([k], `${NAMES[k]} koğuş kapısının önünü kapatıyor.`);
   if (!inYard(door)) say(["dorm"], "Koğuş kapısının önünde yer kalmıyor.");
+  const starts = (base.starts || []).map(p => corners(at.dorm, [p[0] - 40, p[1] - 40, p[0] + 40, p[1] + 40]));   // they go with the building
+  for (const k of SOLID) if (k !== "dorm" && starts.some(s => cross(s, S[k]))) say([k], `${NAMES[k]} oyuncuların doğduğu yerin üstünde.`);
+  if (!starts.every(inYard)) say(["dorm"], "Oyuncuların doğduğu yer bahçe duvarının dışında kalıyor.");
   for (const k of SOLID) if (cross(flat(base.gate), S[k])) say([k], `${NAMES[k]} köprü kapısının önünü kapatıyor.`);
   return out;
 }
