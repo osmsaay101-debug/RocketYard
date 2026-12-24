@@ -1,0 +1,487 @@
+#include "Activities/SeatedGameTable.h"
+
+#include "Animation/RYRagdoll.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "Misc/Guid.h"
+#include "Net/UnrealNetwork.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Sound/SoundBase.h"
+#include "Tactile/RYTactileComponent.h"
+#include "Tactile/RYTactileFX.h"
+#include "TimerManager.h"
+
+ASeatedGameTable::ASeatedGameTable()
+	: SeatPose(ERYSeatPose::Cards)
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	bReplicates = true;
+	SetNetUpdateFrequency(10.f);
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+	Root->SetMobility(EComponentMobility::Movable);
+
+	TableMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableMesh"));
+	TableMesh->SetupAttachment(Root);
+	TableMesh->SetCollisionProfileName(TEXT("BlockAll"));
+}
+
+void ASeatedGameTable::CreateSeats(UStaticMesh* Stool)
+{
+	const FVector BoxHalf(18.f, 18.f, 16.f);
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		const FTransform Frame = SeatFrame(i);
+		USceneComponent* Seat = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Seat%d"), i));
+		Seat->SetupAttachment(RootComponent);
+		Seat->SetRelativeLocationAndRotation(Frame.TransformPosition(FVector(-StoolOut, 0.f, 0.f)), Frame.GetRotation());
+		SeatPoints.Add(Seat);
+
+		UStaticMeshComponent* Mesh = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Stool%d"), i));
+		Mesh->SetupAttachment(RootComponent);
+		Mesh->SetStaticMesh(Stool);
+		Mesh->SetRelativeLocationAndRotation(Frame.TransformPosition(FVector(-StoolIn, 0.f, 0.f)), Frame.GetRotation());
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->SetCullDistance(4000.f);
+		Stools.Add(Mesh);
+
+		UBoxComponent* Box = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("StoolBox%d"), i));
+		Box->SetupAttachment(Mesh);
+		Box->SetRelativeLocation(FVector(0.f, 0.f, BoxHalf.Z));
+		Box->SetBoxExtent(BoxHalf);
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		Box->SetCanEverAffectNavigation(false);
+		StoolBoxes.Add(Box);
+	}
+}
+
+void ASeatedGameTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ASeatedGameTable, Sitters);
+}
+
+void ASeatedGameTable::BeginPlay()
+{
+	Super::BeginPlay();
+	UpdateStools(0.f, true);
+}
+
+void ASeatedGameTable::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// The table alone goes away: nobody stays sitting in the air. A level that closes tears everything down itself.
+	if (HasAuthority() && (EndPlayReason == EEndPlayReason::Destroyed || EndPlayReason == EEndPlayReason::RemovedFromWorld))
+	{
+		for (int32 i = 0; i < NumSeats; ++i)
+		{
+			Leave(i);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+FTransform ASeatedGameTable::SeatFrame(int32 Seat)
+{
+	// Stool 1 stands to the right of stool 0: the turn goes round to the right, as it is played
+	return FTransform(FRotator(0.f, -90.f * Seat, 0.f));
+}
+
+ASeatedGameTable* ASeatedGameTable::SatOn(const ACH_Prisoner* Prisoner)
+{
+	const USceneComponent* Seat = Prisoner ? Prisoner->GetSeat() : nullptr;
+	return Seat ? Cast<ASeatedGameTable>(Seat->GetOwner()) : nullptr;
+}
+
+int32 ASeatedGameTable::SeatOf(const ACH_Prisoner* Prisoner) const
+{
+	USceneComponent* Seat = Prisoner ? Prisoner->GetSeat() : nullptr;
+	return Seat ? SeatPoints.IndexOfByKey(Seat) : INDEX_NONE;
+}
+
+float ASeatedGameTable::ServerNow() const
+{
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	return GS ? static_cast<float>(GS->GetServerWorldTimeSeconds()) : World ? static_cast<float>(World->GetTimeSeconds()) : 0.f;
+}
+
+uint32 ASeatedGameTable::RandomBits()
+{
+	const FGuid Bits = FGuid::NewGuid();
+	return Bits.A ^ Bits.D; // the parts of a GUID without fixed bits
+}
+
+float ASeatedGameTable::Messy(int32 Seed, int32 Salt)
+{
+	return FRandomStream(Seed * 7919 + Salt * 104729 + 17).FRandRange(-1.f, 1.f);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Server: sitting down and getting up
+
+FText ASeatedGameTable::GetInteractPrompt_Implementation() const
+{
+	if (IsGameOn())
+	{
+		return FText::FromString(TEXT("Oyun Sürüyor"));
+	}
+	return NumSeated() >= NumSeats ? FText::FromString(TEXT("Masa Dolu")) : RYUseKeys::Line(ERYUse::Ride, SitWords);
+}
+
+int32 ASeatedGameTable::NumSeated() const
+{
+	int32 Num = 0;
+	for (const TObjectPtr<ACH_Prisoner>& Sitter : Sitters)
+	{
+		Num += Sitter != nullptr;
+	}
+	return Num;
+}
+
+void ASeatedGameTable::Tell(int32 Seat, const FString& Message) const
+{
+	if (APC_PrisonerController* Player = SeatPlayer[Seat].Get())
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(Message), ENotifySeverity::Info);
+	}
+}
+
+void ASeatedGameTable::TellAll(const FString& Message) const
+{
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		Tell(i, Message);
+	}
+}
+
+int32 ASeatedGameTable::SeatOfPlayer(const APC_PrisonerController* PC) const
+{
+	const int32 Seat = SeatOf(PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr);
+	return Seat != INDEX_NONE && SeatPlayer[Seat].Get() == PC ? Seat : INDEX_NONE;
+}
+
+void ASeatedGameTable::SendPrivate(int32 Seat, const TArray<uint8>& Private) const
+{
+	URYTactileComponent* Tactile = IsValid(Sitters[Seat]) ? Sitters[Seat]->GetTactileComponent() : nullptr;
+	if (Tactile && Tactile->GetActiveStation() == this)
+	{
+		Tactile->ServerSetPrivate(Private);
+	}
+}
+
+void ASeatedGameTable::Interact_Implementation(AController* Interactor)
+{
+	// Who: the server, for the pawn of the controller that pressed the key. How far: the server's own trace found the table,
+	// and the distance again below. How often: a seated or busy prisoner gets no further than the checks.
+	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
+	ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	if (!HasAuthority() || !Prisoner || Prisoner->IsTased() || Prisoner->IsSeated()
+		|| FVector::Dist2D(Prisoner->GetActorLocation(), GetActorLocation()) > TactileRange())
+	{
+		return;
+	}
+	auto Say = [Player](const TCHAR* Words) { Player->Client_ShowStatusMessage(FText::FromString(Words), ENotifySeverity::Info); };
+	if (Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish())
+	{
+		Say(TEXT("Önce elindekini bırak."));
+		return;
+	}
+	const URYTactileComponent* Tactile = Prisoner->GetTactileComponent();
+	if (!Tactile || Tactile->GetActiveStation())
+	{
+		return;
+	}
+	VacateLost();
+	if (IsGameOn())
+	{
+		Say(TEXT("Oyun sürüyor. El bitince oturabilirsin."));
+		return;
+	}
+	if (!SitDown(Prisoner, Player))
+	{
+		Say(NumSeated() >= NumSeats ? TEXT("Masa dolu.") : TEXT("Taburenin yerinde biri duruyor."));
+	}
+}
+
+bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player)
+{
+	// The free stool nearest to him, unless another body stands there
+	const FVector At = Prisoner->GetActorLocation();
+	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	const float Radius = Prisoner->GetCapsuleComponent() ? Prisoner->GetCapsuleComponent()->GetScaledCapsuleRadius() : 34.f;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GameTableSeat), false, Prisoner);
+	Params.AddIgnoredActor(this);
+	auto IsTaken = [&](const FVector& Place)
+	{
+		// Bodies standing there; the arms and legs of the neighbours on their stools do not count
+		TArray<FOverlapResult> Found;
+		GetWorld()->OverlapMultiByObjectType(Found, Place + FVector(0.f, 0.f, HalfHeight), FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+			FCollisionShape::MakeCapsule(Radius * 0.8f, HalfHeight * 0.8f), Params);
+		return Found.ContainsByPredicate([](const FOverlapResult& Hit) { return Cast<UCapsuleComponent>(Hit.GetComponent()) != nullptr; });
+	};
+	int32 Seat = INDEX_NONE;
+	double Nearest = TNumericLimits<double>::Max();
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		const FVector Place = SeatPoints[i]->GetComponentLocation();
+		const double Away = FVector::DistSquared2D(At, Place);
+		if (!Sitters[i] && Away < Nearest && !IsTaken(Place))
+		{
+			Seat = i;
+			Nearest = Away;
+		}
+	}
+	if (Seat == INDEX_NONE)
+	{
+		return false;
+	}
+	if (Prisoner->GetToolsComponent() && Prisoner->GetEquippedToolSlot() != 0)
+	{
+		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0);
+	}
+	Prisoner->SitInSeat(SeatPoints[Seat], SeatPose);
+	if (SeatOf(Prisoner) != Seat)
+	{
+		return false;
+	}
+	Sitters[Seat] = Prisoner;
+	SeatPlayer[Seat] = Player;
+	bAway[Seat] = false;
+	SeatTaken(Seat);
+	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
+	{
+		Leave(Seat);
+		return false;
+	}
+	if (!GetWorldTimerManager().IsTimerActive(WatchTimer))
+	{
+		GetWorldTimerManager().SetTimer(WatchTimer, this, &ASeatedGameTable::VacateLost, 0.5f, true);
+	}
+	OnRep_Sitters();
+	ForceNetUpdate();
+	return true;
+}
+
+void ASeatedGameTable::Leave(int32 Seat)
+{
+	if (!HasAuthority() || Seat < 0 || Seat >= NumSeats || (!Sitters[Seat] && SeatPlayer[Seat].IsExplicitlyNull()))
+	{
+		return;
+	}
+	ACH_Prisoner* Prisoner = Sitters[Seat];
+	const FString Name = SitterName(Prisoner);
+	// Out of the books first: ending the session below comes back here
+	Sitters[Seat] = nullptr;
+	SeatPlayer[Seat].Reset();
+	bAway[Seat] = false;
+	SeatLeft(Seat, Name);
+	if (IsValid(Prisoner))
+	{
+		if (URYTactileComponent* Tactile = Prisoner->GetTactileComponent(); Tactile && Tactile->GetActiveStation() == this)
+		{
+			Tactile->ServerEndSession(ERYTactileEndReason::Finished);
+		}
+		StandUp(Prisoner, Seat);
+	}
+	if (NumSeated() == 0)
+	{
+		GetWorldTimerManager().ClearTimer(WatchTimer);
+	}
+	OnRep_Sitters();
+	ForceNetUpdate();
+}
+
+void ASeatedGameTable::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
+{
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		if (PC && SeatPlayer[i].Get(true) == PC)
+		{
+			Leave(i);
+		}
+	}
+	VacateLost(); // the controller may be gone before the session ends
+}
+
+void ASeatedGameTable::VacateLost()
+{
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		const ACH_Prisoner* Prisoner = Sitters[i];
+		if (!Prisoner && SeatPlayer[i].IsExplicitlyNull())
+		{
+			continue;
+		}
+		const URYTactileComponent* Tactile = IsValid(Prisoner) ? Prisoner->GetTactileComponent() : nullptr;
+		if (!Tactile || Tactile->GetActiveStation() != this || SeatOf(Prisoner) != i || !Prisoner->GetController() || Prisoner->IsTased())
+		{
+			Leave(i);
+		}
+	}
+}
+
+void ASeatedGameTable::StandUp(ACH_Prisoner* Prisoner, int32 Seat) const
+{
+	UWorld* World = GetWorld();
+	if (!World || SeatOf(Prisoner) != Seat)
+	{
+		return;
+	}
+	Prisoner->LeaveSeat();
+	if (Prisoner->IsTased() || RYRagdoll::IsActive(Prisoner))
+	{
+		return; // his own recovery puts him back on his feet
+	}
+	// Behind the stool, beside it, further round: where a standing body fits and no wall is in between
+	static const FVector2D Spots[] = { { -52.f, 0.f }, { 0.f, 72.f }, { 0.f, -72.f }, { -45.f, 60.f }, { -45.f, -60.f }, { -80.f, 0.f }, { -20.f, 105.f }, { -20.f, -105.f } };
+	const FTransform At = SeatPoints[Seat]->GetComponentTransform();
+	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	const UCapsuleComponent* Capsule = Prisoner->GetCapsuleComponent();
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Capsule ? Capsule->GetScaledCapsuleRadius() : 34.f, HalfHeight);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GameTableStandUp), false, Prisoner);
+	const FRotator Face(0.f, At.Rotator().Yaw, 0.f);
+	FVector Best = At.TransformPosition(FVector(0.f, 0.f, HalfHeight + 40.f)); // everything is full: on the stool
+	for (const FVector2D& Spot : Spots)
+	{
+		const FVector Over = At.TransformPosition(FVector(Spot.X, Spot.Y, HalfHeight));
+		FHitResult Ground, Wall;
+		if (!World->LineTraceSingleByChannel(Ground, Over, Over - FVector(0.f, 0.f, HalfHeight + 40.f), ECC_Pawn, Params) || Ground.bStartPenetrating
+			|| Ground.ImpactNormal.Z < 0.7f)
+		{
+			continue;
+		}
+		const FVector Loc = Ground.ImpactPoint + FVector(0.f, 0.f, HalfHeight + 3.f);
+		if (World->OverlapBlockingTestByChannel(Loc, FQuat::Identity, ECC_Pawn, Shape, Params)
+			|| World->LineTraceSingleByObjectType(Wall, At.TransformPosition(FVector(0.f, 0.f, 112.f)), FVector(Loc.X, Loc.Y, At.GetLocation().Z + 112.f),
+				FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+		{
+			continue;
+		}
+		Best = Loc;
+		break;
+	}
+	Prisoner->TeleportTo(Best, Face, false, true);
+	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+	}
+	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
+	{
+		PC->SetControlRotation(Face);
+		PC->ClientSetRotation(Face, true);
+	}
+	Prisoner->ForceNetUpdate();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Every machine
+
+void ASeatedGameTable::OnRep_Sitters()
+{
+	WakeUp(); // the stools move
+}
+
+void ASeatedGameTable::WakeUp()
+{
+	if (HasActorBegunPlay() || IsActorBeginningPlay())
+	{
+		SetActorTickEnabled(true);
+	}
+}
+
+void ASeatedGameTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
+{
+	LocalSitter = Prisoner;
+	LocalSeat = SeatOf(Prisoner);
+	WakeUp();
+}
+
+void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
+{
+	LocalSitter.Reset();
+	LocalSeat = INDEX_NONE;
+	WakeUp();
+}
+
+FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)
+{
+	const APlayerState* PS = Prisoner ? Prisoner->GetPlayerState() : nullptr;
+	const FString Name = PS ? PS->GetPlayerName() : FString();
+	return Name.IsEmpty() ? FString(TEXT("Rakip")) : Name;
+}
+
+FString ASeatedGameTable::NameFor(int32 Seat, int32 Me) const
+{
+	return Seat == Me ? FString(TEXT("Sen")) : SitterName(Seat >= 0 && Seat < NumSeats ? Sitters[Seat].Get() : nullptr);
+}
+
+bool ASeatedGameTable::UpdateStools(float DeltaSeconds, bool bAtOnce)
+{
+	bool bMoving = false;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		const FVector Goal = SeatFrame(i).TransformPosition(FVector(Sitters[i] ? -StoolOut : -StoolIn, 0.f, 0.f));
+		const FVector At = Stools[i]->GetRelativeLocation();
+		if (!At.Equals(Goal, 0.01f))
+		{
+			const FVector Next = bAtOnce ? Goal : FMath::VInterpConstantTo(At, Goal, DeltaSeconds, 130.f);
+			Stools[i]->SetRelativeLocation(Next);
+			bMoving |= !Next.Equals(Goal, 0.01f);
+		}
+	}
+	return bMoving;
+}
+
+void ASeatedGameTable::PlaySoundAt(USoundBase* Sound, const FVector& Local, float Volume) const
+{
+	if (Sound)
+	{
+		URYTactileFX::Sound(this, Sound, ERYProcSfx::None, GetActorTransform().TransformPosition(Local), Volume, FMath::FRandRange(0.95f, 1.05f));
+	}
+}
+
+void ASeatedGameTable::PlayClip(ACH_Prisoner* Prisoner, UAnimSequence* Clip)
+{
+	if (Prisoner)
+	{
+		Prisoner->PlayOneShot(Clip);
+	}
+}
+
+USoundBase* ASeatedGameTable::OneOf(const TArray<TObjectPtr<USoundBase>>& From)
+{
+	return From.Num() > 0 ? From[FMath::RandRange(0, From.Num() - 1)].Get() : nullptr;
+}
+
+void ASeatedGameTable::AddSound(TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
+{
+	if (USoundBase* Sound = LoadQuiet<USoundBase>(Path))
+	{
+		To.Add(Sound);
+	}
+}
+
+FRYTactileHudMeter ASeatedGameTable::ClockMeter(float Left, float Whole)
+{
+	FRYTactileHudMeter Clock;
+	Clock.Label = INVTEXT("Süre");
+	Clock.Value = FMath::Clamp(Left / FMath::Max(1.f, Whole), 0.f, 1.f);
+	Clock.ValueText = FText::FromString(FString::Printf(TEXT("%d sn"), FMath::CeilToInt(Left)));
+	Clock.Tone = Left < 6.f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral;
+	return Clock;
+}

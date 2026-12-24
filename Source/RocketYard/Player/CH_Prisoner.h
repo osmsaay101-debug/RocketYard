@@ -373,7 +373,7 @@ protected:
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;
 	friend class UCOMP_ProximityVoice;
-	friend class APistiTable; // G-08: a seated player puts a card down (PlayOneShot)
+	friend class ASeatedGameTable; // G-08, G-109: a seated player puts a card or a tile down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
