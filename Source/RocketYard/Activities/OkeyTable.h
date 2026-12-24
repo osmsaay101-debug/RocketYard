@@ -118,8 +118,6 @@ class ROCKETYARD_API AOkeyTable : public ASeatedGameTable
 {
 	GENERATED_BODY()
 
-	friend class FRYOkeyTableTest;
-
 public:
 	AOkeyTable();
 
@@ -154,10 +152,6 @@ public:
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	const FOkeyShown& GetShown() const { return Shown; }
-
-	/** Tests: "phase seat turn move ready own strange", as APistiTable::GetTestState */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
-	FString GetTestState() const;
 
 #if WITH_EDITOR
 	/** For pictures in the editor (Tools/UE5/picture_okey_g109.py), no game runs: a hand after so many turns, seen from a stool */
@@ -296,7 +290,6 @@ private:
 	double DealAt = 0.0;
 	double ShuffleStart = -10.0;
 	double SettledAt = 0.0;
-	double SoundAt = -10.0;
 	FOkeyShown Seen;
 	bool bSeenAny = false;
 

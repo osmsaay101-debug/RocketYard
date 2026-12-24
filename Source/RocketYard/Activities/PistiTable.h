@@ -99,7 +99,6 @@ class ROCKETYARD_API APistiTable : public ASeatedGameTable
 	GENERATED_BODY()
 
 	friend class FRYPistiTableTest;
-	friend class FRYBatakTableTest;
 
 public:
 	APistiTable();

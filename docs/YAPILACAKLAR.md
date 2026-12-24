@@ -3238,13 +3238,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Taşlar kendi ıstakasında elle dizilsin; tek tuşla otomatik dizme de olsun. 101'de el açma, taş işleme ve çift açma çalışsın.
     4. Kimsenin eli ve kapalı taşlar başka oyuncunun makinesine gitmesin; süresi biten oyuncunun yerine sunucu oynasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Batak baştan sona oynanıyor: ihale, koz, 13 el ve puan (tek ve eşli).
     - [ ] Düz okey ve 101 baştan sona oynanıyor: dağıtma, çekme, atma, bitirme ve puan.
     - [ ] Başka oyuncunun eli hiçbir istemciye gitmiyor.
-    - [ ] Motor resminde okey masası, ıstakalar ve taşlar düzgün; rakamlar oturduğun yerden okunuyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Motor resminde okey masası, ıstakalar ve taşlar düzgün; rakamlar oturduğun yerden okunuyor.
+    - [x] Kare süresi önce ve sonra ölçüldü: hücrenin görünümü masasız 3,76 ve 3,80 ms, masayla 3,81 ve 3,86 ms.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Nasıl oynanıyor:**
+    - **Kart masası (hücre 3):** Dağıtmadan önce sağ tık oyunu değiştirir (Pişti, Batak, Eşli Batak), sol tık dağıtır. İhalede sağa bakmak sayıyı artırır, sol tık söyler, sağ tık pas geçer. İhaleyi alan, istediği renkten bir karta bakıp sol tıkla kozu seçer.
+    - **Okey masası (hücre 4):** Sağ tık düz okey ile 101 arasında değiştirir, sol tık dağıtır. Ortadaki yığına ya da soldaki son taşa sol tık taş alır. Taş sol tıkla tutulup sürüklenir: ıstakada başka yere, sağ köşeye (atma), ortaya (düz okeyde bitirme) ya da masadaki perin üstüne (101'de işleme). 101'de ıstakanın önüne sol tık el açar. Sağ tık sırayla seri ve çift dizer.
+  - **Kurallar:**
+    - **Batak:** Tek tur ihale. En az söz 4 kişide 5, 2 ve 3 kişide 7. Herkes pas geçerse dağıtan bir eksiğiyle alır. Sözünü tutamayan ve hiç el alamayan, söz kadar eksi yazar.
+    - **Düz okey:** Herkes 20 puanla başlar. Normal bitiş 2, okeyle ya da yedi çiftle bitiş 4 puan düşürür.
+    - **101:** 101 sayı ya da 5 çiftle açılır, katlamalı değildir. Okey ya da işlek taş atmak 101 ceza yazar.
+  - **Ayarlar:** Süreler ve puanlar `APistiTable` ve `AOkeyTable` içinde `EditDefaultsOnly`.
+  - **Resim:** `docs/img/g109/okey.jpg` (`Tools/UE5/picture_okey_g109.py`).
+  - ⚠️ Kısmen: Oyunda ve iki bilgisayarla denenmedi. Okey kuralları oyun dışında küçük bir programla 360 elde denendi; sonrasındaki düzeltmeler ve Batak kuralları yalnızca okunarak kontrol edildi. `RocketYard.Okey` testi yazıldı, çalıştırılmadı. Ellerin yalnız sahibine gittiği kodda kontrol edildi, iki makinede bakılmadı.
 
 - [ ] **G-110** Misafir oyuncu oturup kalkınca donuyor, tuktuk sürerken ekranı titriyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-110-misafir-oturma
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/RYPrisonerMovementComponent.*`, `Player/COMP_PrisonerInteraction.*`, `WorkStations/Tuktuk.*`.

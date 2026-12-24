@@ -15,7 +15,7 @@ import unreal
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 OUT = opt.get("out", unreal.SystemLibrary.get_project_directory() + "Saved/G109")
 SPOT = unreal.Vector(548.0, -303.0, 1.6)                                    # AOkeyTable::HouseSpot
-STOOL, EYE, PITCH = 71.0, unreal.Vector(4, 0, 117), -44.0                  # AOkeyTable::AOkeyTable
+STOOL, EYE, PITCH = 71.0, unreal.Vector(4, 0, 117), -46.0                  # AOkeyTable::AOkeyTable
 SPOTS = ((-52, 0), (0, 72), (0, -72), (-45, 60), (-45, -60), (-80, 0), (-20, 105), (-20, -105))   # StandUp
 HALF, RADIUS = 88.0, 34.0
 V, R, ML, RL = unreal.Vector, unreal.Rotator, unreal.MathLibrary, unreal.RenderingLibrary

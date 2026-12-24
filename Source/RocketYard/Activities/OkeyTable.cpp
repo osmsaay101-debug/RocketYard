@@ -83,7 +83,7 @@ AOkeyTable::AOkeyTable()
 	StoolOut = 71.f;
 	StoolIn = 52.f;
 	SeatEye = FVector(4.f, 0.f, 117.f);
-	SeatViewPitch = -44.f; // his rack and the middle of the table at once
+	SeatViewPitch = -46.f; // his rack and the middle of the table at once
 	SeatPose = ERYSeatPose::Okey;
 	SitWords = TEXT("Okey Masasına Otur");
 	TurnSeconds = 40.f;
@@ -1500,26 +1500,6 @@ void AOkeyTable::DropHeld()
 		SentTime = GetWorld()->GetTimeSeconds();
 		Tactile->LocalSendChoice(this, Choice);
 	}
-}
-
-FString AOkeyTable::GetTestState() const
-{
-	int32 Own = 0, Strange = 0;
-	for (const FTile& Tile : Tiles)
-	{
-		if (Tile.Zone == EZone::Rack && Tile.Id != RYOkey::Closed)
-		{
-			++(Tile.Whose == LocalSeat ? Own : Strange);
-		}
-	}
-	for (int32 i = 0; i < NumSeats; ++i)
-	{
-		if (i != LocalSeat && IsValid(Sitters[i]) && Sitters[i]->GetTactileComponent())
-		{
-			Strange += Sitters[i]->GetTactileComponent()->GetStationPrivate().Num();
-		}
-	}
-	return FString::Printf(TEXT("%d %d %d %d %d %d %d"), static_cast<int32>(Shown.Phase), LocalSeat, Shown.Turn, Shown.Move, IsMyTurn() ? 1 : 0, Own, Strange);
 }
 
 #if WITH_EDITOR
