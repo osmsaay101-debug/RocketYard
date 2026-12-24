@@ -50,9 +50,22 @@ public:
 	/** G-99: ends a glide at once: the drawn body stands exactly in its capsule again */
 	void EndGlide();
 
+	/** G-110: a guest sends no moves from a seat. The engine takes such a silence for lost time: it steps his body on by the whole of
+	 *  it at once, and then refuses every move he sends until as much time has gone by again. */
+	virtual bool ForcePositionUpdate(float DeltaTime) override;
+	/** G-110: a move that a guest sent before he knew that he sits: only its time counts, the seat holds the body */
+	virtual void ServerMove_PerformMovement(const FCharacterNetworkMoveData& MoveData) override;
+	/** G-110: he sits down: the moves that wait for an answer, and an answer that waits to be sent, are history */
+	void ForgetMoves();
+	/** G-110, server: a guest got up: his time runs on from here, and his body waits for his first move */
+	void ResumeMoves();
+
 protected:
 	virtual void OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity) override;
 
 private:
 	float TimeSinceWaterJump = 10.f;
+	/** Server: he got up then and has not sent a move since */
+	double GotUpAt = 0.0;
+	bool bAwaitsMove = false;
 };

@@ -70,6 +70,16 @@ struct FRYSeatState
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Seat")
 	ERYSeatPose Pose = ERYSeatPose::None;
+
+	/** G-110: where the body was at the end of the frame in which it got up, and what pushes it on from there. The machine of a guest
+	 *  puts him there at once: he would get up inside the seat otherwise, and wait there for a correction */
+	UPROPERTY()
+	FVector_NetQuantize10 StoodAt = FVector::ZeroVector;
+	UPROPERTY()
+	FVector_NetQuantize10 StoodPush = FVector::ZeroVector;
+	/** How often this body got up */
+	UPROPERTY()
+	uint8 Stood = 0;
 };
 
 UCLASS()
@@ -97,6 +107,7 @@ public:
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker) override;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerStash* GetStashComponent() const { return StashComponent; }
@@ -191,6 +202,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
 	bool IsSeated() const { return IsValid(SeatState.Seat); }
+
+	/** G-110, server: where a sitting guest looks, turned from his seat (he sends no moves from there that would say it) */
+	void SetSeatLook(const FRotator& FromSeat);
 	USceneComponent* GetSeat() const { return IsValid(SeatState.Seat) ? SeatState.Seat.Get() : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
@@ -433,6 +447,18 @@ protected:
 	/** G-21: this machine has set the body up for a seat (no collision, no movement tick) and owes the teardown; decided
 	 *  from SeatState alone, so a replicated attachment arriving first or a seat that is destroyed first never skips it */
 	bool bSeatApplied = false;
+
+	/** G-110, server: he got up in this frame; where that put him is read when the frame is sent */
+	bool bStoodNow = false;
+	/** G-110, guest: he sat on this machine, and the count of the last time he got up here */
+	bool bSatHere = false;
+	uint8 SeenStood = 0;
+	/** G-110: the view from the seat: on the server as the guest told it, on his machine as he told it last */
+	void TickSeatLook();
+	FRotator SeatLook = FRotator::ZeroRotator;
+	bool bSeatLook = false;
+	double NextSeatLook = 0.0;
+	double SeatLookAgain = 0.0;
 
 	/** G-47: the first-person camera sits at the eye of a dorm bed / toilet now */
 	bool bDormEye = false;

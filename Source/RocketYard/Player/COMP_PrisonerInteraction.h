@@ -73,6 +73,10 @@ public:
 	UFUNCTION(Server, Unreliable)
 	void Server_TuktukWish(uint8 Id, float Gas, float Turn);
 
+	/** G-110: where a sitting guest looks, turned from his seat; at most ten times a second and only when it changes */
+	UFUNCTION(Server, Unreliable)
+	void Server_SeatLook(uint16 Pitch, uint16 Yaw);
+
 	/** G-79: [E] in the tuktuk: the driver honks */
 	UFUNCTION(Server, Reliable)
 	void Server_TuktukKey();
