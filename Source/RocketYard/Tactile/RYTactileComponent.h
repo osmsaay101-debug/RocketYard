@@ -95,6 +95,12 @@ public:
 	/** G-08, owning client: chooses one of the things only he sees; the station's TactileServerChoice judges it */
 	void LocalSendChoice(AActor* InStation, int32 Choice);
 
+	/** G-109, owning client: several things only he sees, in an order of his; the station's TactileServerLayout judges them */
+	void LocalSendLayout(AActor* InStation, const TArray<uint8>& Layout);
+
+	/** More numbers than this in one layout are no layout */
+	static constexpr int32 LayoutMax = 48;
+
 	/** Owning client: the tools' buttons ask this first; true = the station took the input */
 	bool LocalHandleInput(ERYTactileAction Action);
 
@@ -189,6 +195,10 @@ public:
 	 *  How often: the budget of the 2D screens' inputs (40 a second). */
 	UFUNCTION(Server, Reliable)
 	void Server_StationChoice(AActor* InStation, int32 Choice);
+
+	/** G-109. Who and how far: as Server_StationChoice. How often: it takes five times as much of the same budget. */
+	UFUNCTION(Server, Reliable)
+	void Server_StationLayout(AActor* InStation, const TArray<uint8>& Layout);
 
 	/** Test hook: an input as if the owning player pressed it (runs the client path). 0 Press, 1 Release,
 	 *  2 AltPress, 3 AltRelease, 4 Cancel */

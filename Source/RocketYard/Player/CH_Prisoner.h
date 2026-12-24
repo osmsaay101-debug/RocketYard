@@ -56,7 +56,9 @@ enum class ERYSeatPose : uint8
 	/** G-102: at the tuktuk's steering wheel / beside the driver, a hand on the front post / behind, both hands on the bar in front */
 	Drive,
 	RideFront,
-	RideBack
+	RideBack,
+	/** G-109: on a stool of the okey table, both hands at his rack */
+	Okey
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */

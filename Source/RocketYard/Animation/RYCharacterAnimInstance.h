@@ -152,6 +152,8 @@ enum class ERYAnimState : uint8
 	SitDrive,
 	SitRideFront,
 	SitRideBack,
+	/** G-109: at the okey table */
+	SitOkey,
 	/** G-73: leaning on the mine cart, both hands on its edge */
 	Push,
 	Count UMETA(Hidden)
@@ -322,6 +324,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip SitRideBack;
+
+	/** G-109 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitOkey;
 
 	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")

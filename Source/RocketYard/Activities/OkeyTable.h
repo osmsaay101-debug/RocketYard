@@ -1,0 +1,324 @@
+// Rocket Yard - G-109: the okey table of the dorm, just for fun: plain okey (Düz Okey) and 101, for two to four.
+//
+// Played at the table itself: [F] sits down, the right button changes the game before the deal, the left button deals. Then the own tiles stand
+// on the real rack: the left button takes the tile under the crosshair and lets it go somewhere else on the rack, on the own discard corner
+// (throws it away), in the middle (plain okey: finishes) or on a group on the table (101: lays it off). A click on the stock or on the
+// neighbour's last tile takes one, a click on the free place in front of the rack opens (101), the right button arranges the rack.
+//
+// The rules (FRYOkeyGame) run on the server only. What everybody may see is replicated here (FOkeyShown); a hand goes to its owner alone, through
+// his URYTactileComponent (COND_OwnerOnly). How he arranges his rack stays on his machine: the others see only how many tiles stand there.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Activities/OkeyRules.h"
+#include "Activities/SeatedGameTable.h"
+#include "OkeyTable.generated.h"
+
+class UInstancedStaticMeshComponent;
+
+UENUM()
+enum class EOkeyPhase : uint8
+{
+	/** nobody has dealt: the tiles lie in the middle */
+	Open,
+	Play,
+	/** a hand is over; its points stand until somebody deals again */
+	Result
+};
+
+/** What somebody did last */
+UENUM()
+enum class EOkeyMove : uint8
+{
+	None,
+	Draw,
+	Take,
+	GiveBack,
+	Open,
+	Add,
+	Discard,
+	Finish
+};
+
+USTRUCT()
+struct FOkeyTiles
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TArray<uint8> Tiles;
+};
+
+/** A run, a set or a pair on the table */
+USTRUCT()
+struct FOkeyMeldShown
+{
+	GENERATED_BODY()
+
+	/** The stool */
+	UPROPERTY() uint8 Owner = 0;
+	UPROPERTY() bool bPair = false;
+	UPROPERTY() TArray<uint8> Tiles;
+};
+
+/** What everybody round the table may see. No hand and nothing of the stock's order is in here. */
+USTRUCT()
+struct FOkeyShown
+{
+	GENERATED_BODY()
+
+	/** 101 instead of plain okey */
+	UPROPERTY() bool bHundred = false;
+	UPROPERTY() EOkeyPhase Phase = EOkeyPhase::Open;
+	/** Bit per stool: who plays this hand */
+	UPROPERTY() uint8 Seats = 0;
+	UPROPERTY() uint8 Dealer = 0;
+	/** The stool whose turn it is, and whether he still has to take a tile */
+	UPROPERTY() uint8 Turn = 0;
+	UPROPERTY() bool bMustDraw = false;
+
+	/** Counters: another hand, another move */
+	UPROPERTY() uint8 Game = 0;
+	UPROPERTY() uint8 Move = 0;
+	UPROPERTY() EOkeyMove MoveKind = EOkeyMove::None;
+	UPROPERTY() uint8 MoveSeat = 0;
+	/** The tile of the last move, if everybody saw it */
+	UPROPERTY() uint8 MoveTile = RYOkey::Closed;
+
+	UPROPERTY() uint8 Stock = 0;
+	UPROPERTY() uint8 Indicator = RYOkey::Closed;
+	UPROPERTY() uint8 InHand[4] = { 0, 0, 0, 0 };
+	/** Per stool: what he threw away and nobody took, bottom to top */
+	UPROPERTY() FOkeyTiles Thrown[4];
+	/** 101: what lies on the table. Plain okey: the winner's hand */
+	UPROPERTY() TArray<FOkeyMeldShown> Melds;
+	/** 101, bit per stool: has opened, and with pairs */
+	UPROPERTY() uint8 Opened = 0;
+	UPROPERTY() uint8 Pairs = 0;
+	/** 101: the tile from the left that has to be used in this turn */
+	UPROPERTY() uint8 Taken = RYOkey::Closed;
+
+	/** The stool that finished (255: nobody, the stock ran out) */
+	UPROPERTY() uint8 Winner = 255;
+	UPROPERTY() bool bDouble = false;
+	/** Per stool: 101's penalties of this hand, the points of a finished hand, and what stands so far (plain okey counts down) */
+	UPROPERTY() int16 Penalty[4] = { 0, 0, 0, 0 };
+	UPROPERTY() int16 Points[4] = { 0, 0, 0, 0 };
+	UPROPERTY() int16 Total[4] = { 0, 0, 0, 0 };
+	/** Plain okey: somebody has no points left. The next hand starts a new count */
+	UPROPERTY() bool bCountOver = false;
+
+	/** Server time: from when the next move counts (the tiles have landed), and when the server plays itself */
+	UPROPERTY() float ReadyAt = 0.f;
+	UPROPERTY() float TurnEnd = 0.f;
+	UPROPERTY() float TurnWhole = 0.f;
+};
+
+UCLASS()
+class ROCKETYARD_API AOkeyTable : public ASeatedGameTable
+{
+	GENERATED_BODY()
+
+	friend class FRYOkeyTableTest;
+
+public:
+	AOkeyTable();
+
+	// TactileServerChoice
+	/** + tile: throw it away */
+	static constexpr int32 DiscardChoice = 0;
+	/** + tile: plain okey, finish with it */
+	static constexpr int32 FinishChoice = 200;
+	static constexpr int32 DealChoice = 1000;
+	static constexpr int32 DrawChoice = 1001;
+	static constexpr int32 TakeChoice = 1002;
+	static constexpr int32 GiveBackChoice = 1003;
+	/** + 0 plain okey, 1 101 */
+	static constexpr int32 KindChoice = 1010;
+	/** + group * 200 + tile: 101, lay a tile off */
+	static constexpr int32 AddChoice = 10000;
+	/** In the cellblock's own space: cell 4 */
+	static const FVector HouseSpot;
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// IRYTactileStation
+	virtual void TactileServerChoice(APC_PrisonerController* PC, int32 Choice) override;
+	/** 101: the groups he lays down: how many tiles, the tiles, how many tiles ... */
+	virtual void TactileServerLayout(APC_PrisonerController* PC, const TArray<uint8>& Layout) override;
+	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
+	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
+
+	const FOkeyShown& GetShown() const { return Shown; }
+
+	/** Tests: "phase seat turn move ready own strange", as APistiTable::GetTestState */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString GetTestState() const;
+
+protected:
+	/** 101: a whole hand of tiles to think about; plain okey uses TurnSeconds */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "3.0")) float HundredTurnSeconds = 60.f;
+	/** Plain okey: everybody starts with this many and loses some with every hand he does not win */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 StartPoints = 20;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 WinPoints = 2;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 DoubleWinPoints = 4;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 IndicatorPoints = 1;
+	/** 101: to open, runs and sets of this sum or this many pairs */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 OpenSum = 101;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 OpenPairs = 5;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 PenaltyPoints = 101;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
+	TArray<TObjectPtr<UStaticMeshComponent>> Racks;
+
+	/** All 106 tiles, one draw call */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
+	TObjectPtr<UInstancedStaticMeshComponent> TileMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> TileSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> DrawSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> ShuffleSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> OpenSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> WinSound;
+
+	/** What the others see of a player who puts a tile down */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<UAnimSequence> PlayAnim;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Shown)
+	FOkeyShown Shown;
+
+	UFUNCTION() void OnRep_Shown();
+
+	// ASeatedGameTable
+	virtual bool IsGameOn() const override { return Shown.Phase == EOkeyPhase::Play; }
+	virtual void SeatTaken(int32 Seat) override;
+	virtual void SeatLeft(int32 Seat, const FString& Name) override;
+
+private:
+	// ---- server
+	bool Deal(int32 Seat);
+	/** After a move of the rules: tells him why not, or everybody what happened */
+	void Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result, bool bByServer = false);
+	void OnTurnTimeout();
+	void EndHand();
+	void ClearTotals();
+	/** Copies what may be seen out of the rules and sends each hand to its owner alone */
+	void Publish(bool bNewTurn);
+	int32 PlayerOfSeat(int32 Seat) const { return Order.IndexOfByKey(Seat); }
+
+	FRYOkeyGame Rules;
+	/** The stools that play, in the order they play */
+	TArray<int32> Order;
+
+	// ---- every machine: the tiles as they lie
+	enum class EZone : uint8
+	{
+		/** face down in the middle */
+		Stock,
+		/** on a rack: the place is the slot */
+		Rack,
+		/** thrown away by a stool */
+		Thrown,
+		/** Whose: the group */
+		Meld,
+		/** 0 the indicator, 1 the tile somebody finished with */
+		Middle
+	};
+	struct FTile
+	{
+		uint8 Id = RYOkey::Closed;
+		EZone Zone = EZone::Stock;
+		uint8 Whose = 0;
+		uint8 Place = 0;
+		FTransform Now;
+		FTransform From;
+		double Start = 0.0;
+		float Seconds = 0.f;
+		float Arc = 0.f;
+		float Glow = 0.f;
+		// what the instance has
+		uint8 DrawnFace = 254;
+		float DrawnGlow = -1.f;
+	};
+	struct FWant
+	{
+		EZone Zone = EZone::Stock;
+		uint8 Whose = 0;
+		uint8 Place = 0;
+		uint8 Id = RYOkey::Closed;
+	};
+
+	/** Where every tile belongs by the replicated state and the own rack */
+	void WantedTiles(TArray<FWant>& Out) const;
+	/** Sends every tile that is not where it belongs on its way. bDealing: one after the other */
+	void Settle(bool bDealing, bool bAtOnce);
+	void UpdateTiles(float DeltaSeconds, bool bAtOnce);
+	FTransform HomeOf(const FTile& Tile) const;
+	/** Flat on the table, upright for whoever sits at this machine */
+	FTransform Flat(const FVector& At, float ExtraYaw = 0.f, bool bFaceDown = false) const;
+	int32 ViewSeat() const { return LocalSeat != INDEX_NONE ? LocalSeat : 0; }
+	/** Both in the table's space: the lower edge of a tile's back on a rack, and how a tile stands there */
+	static FVector SlotEdge(int32 Row, int32 Column);
+	static FTransform SlotSpot(int32 Slot);
+	/** The place in front of a stool where his groups lie, in the space of the local player's stool: x away from him, y to his right */
+	FBox2D MeldArea(int32 Seat) const;
+	/** Recomputes where the groups lie (the middle of each one's first tile, in the same space) */
+	void LayOutMelds();
+	FVector ThrownSpot(int32 Seat, int32 Place, int32 Count) const;
+	int32 LeftOf(int32 Seat) const;
+
+	TArray<FTile> Tiles;
+	struct FMeldSpot
+	{
+		FVector2D First = FVector2D::ZeroVector;
+		float Step = 0.f;
+		int32 Num = 0;
+	};
+	TArray<FMeldSpot> MeldSpots;
+	/** When the dealt tiles leave the stock (0: nothing waits) */
+	double DealAt = 0.0;
+	double ShuffleStart = -10.0;
+	double SettledAt = 0.0;
+	double SoundAt = -10.0;
+	FOkeyShown Seen;
+	bool bSeenAny = false;
+
+	// ---- the local player's own view
+	static constexpr int32 RowSlots = 15;
+	static constexpr int32 NumSlots = RowSlots * 2;
+	enum class EAim : uint8 { Nothing, Slot, Stock, Left, OwnThrown, Meld, OwnArea, Middle };
+
+	/** Brings the rack in line with the hand the server sent. True: something changed */
+	bool SyncRack();
+	void ArrangeRack(bool bPairs);
+	/** Puts a tile that is on the rack to another slot; the ones there move over */
+	void MoveOnRack(uint8 Tile, int32 Slot);
+	/** The groups that stand together on the rack (neighbours without a hole), and what they are worth */
+	void ReadRack();
+	EAim FindAim(const FRYTactileAim& Aim, int32& OutIndex, FVector& OutSpot) const;
+	bool IsMyTurn() const;
+	bool CanOpen() const;
+	void SendOpen();
+	void DropHeld();
+	static FString TileName(uint8 Face);
+
+	/** Slot 0..14 the front row from the left, 15..29 the back row */
+	uint8 Rack[NumSlots];
+	bool bNextPairs = false;
+	TArray<FRYOkeyGame::FGroup> RackRuns;
+	TArray<FRYOkeyGame::FGroup> RackPairs;
+	int32 RackSum = 0;
+	/** The tile in the hand, and where it would go */
+	uint8 Held = RYOkey::Closed;
+	EAim AimAt = EAim::Nothing;
+	int32 AimIndex = INDEX_NONE;
+	/** Table space */
+	FVector AimSpot = FVector::ZeroVector;
+	/** Sent, the server has not answered yet */
+	uint8 SentTile = RYOkey::Closed;
+	double SentTime = -10.0;
+};
