@@ -16,7 +16,8 @@
 #include <string>
 #include <vector>
 
-/** The games, in the order of the concept list (the number goes over the network) */
+/** The games, in the order of the concept list (the number goes over the network). Dice has no screen any more (G-120: ADiceDealer);
+ *  its name only keeps the number of the next one. */
 enum class ERYTask : uint8_t { None, LockPick, Dice, Rocket, Count };
 
 /** One thing the player's hand did. Id and the meaning of A, B are the game's own; A, B are whole numbers (canvas units or x100) */
@@ -236,7 +237,6 @@ private:
 	std::unique_ptr<FRYTaskLogic> RYMake##Name##Logic(); \
 	std::unique_ptr<FRYTaskView> RYMake##Name##View(FRYTaskLogic& InLogic);
 RY_TASK_GAME(LockPick)
-RY_TASK_GAME(Dice)
 RY_TASK_GAME(Rocket)
 
 /** By number (RYTaskGames.cpp); null for None */
