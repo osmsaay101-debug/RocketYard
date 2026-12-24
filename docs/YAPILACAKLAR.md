@@ -3537,10 +3537,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-24, kullanıcı onayladı) G-127'nin iki akşamını denemek için kotayı elle taşımak gerekiyor.
   - **Yapılacak:** Tuş, günün bütün kota kalemlerini sunucuda tamamlar. Gece sayım yapılmış olduğundan tuş o zaman bir şey değiştirmez, basana söyler.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor.
-    - [ ] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest.
+    - [x] Derleme geçiyor.
+    - [x] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor (16:9 ve 16:10).
+    - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
