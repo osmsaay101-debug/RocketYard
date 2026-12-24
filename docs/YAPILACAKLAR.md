@@ -3684,10 +3684,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Gündüz ve akşam gardiyan, şüphesi yüksek oyuncuya dönüp baksın; şüphe arttıkça daha uzaktan, daha sık ve daha uzun. %100'de yanına gelip şüphe düşene kadar peşinden ayrılmasın.
     4. Teslim kutusunun kapağı açılıp kapansın, herkes görsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, ada açılıyor.
-    - [ ] Kutuya teslim, rüşvetten fazla şüphe düşürüyor (tabloda ve kodda).
-    - [ ] Motor resminde kutunun kapağı kapalı ve açık hâliyle doğru duruyor.
+    - [x] Derleme geçiyor, ada açılıyor.
+    - [x] Kutuya teslim, rüşvetten fazla şüphe düşürüyor (tabloda ve kodda).
+    - [x] Motor resminde kutunun kapağı kapalı ve açık hâliyle doğru duruyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi (host ve misafir), kullanıcı deneyecek. Kutu %30, buluntuyu hemen verme %20, rüşvet %15 ($75, arama sırasında kaçak parça başına +$60), temiz çıkılan arama %10 düşürüyor. Sigorta 90 sn'de bir, günde 2 kez iner. Bütün sayılar `Content/Data/DT_GuardRules.csv` ve `XRayFuseBox` üstünde. Resimler: `docs/test/g143`.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

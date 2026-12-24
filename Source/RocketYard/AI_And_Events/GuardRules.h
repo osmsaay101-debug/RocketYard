@@ -23,6 +23,10 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
 	float BribeRelief = 15.f;
 
+	/** ... and when a pat-down finds nothing: it comes for free, so it is worth the least */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
+	float CleanRelief = 10.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
 	int32 BribePrice = 75;
 
@@ -78,6 +82,10 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Watch")
 	float FollowDistance = 230.f;
+
+	/** This long at his side he does not search him: time to hand the goods in or to pay (seconds) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Watch")
+	float FollowGrace = 45.f;
 
 	static const FGuardRulesRow& Get();
 

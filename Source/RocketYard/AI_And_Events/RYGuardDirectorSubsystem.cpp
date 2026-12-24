@@ -200,13 +200,31 @@ void URYGuardDirectorSubsystem::TickDirector()
 
 void URYGuardDirectorSubsystem::TickFollowers()
 {
-	const float From = FGuardRulesRow::Get().FollowFrom;
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
-		if (Stash && Stash->SuspicionLevel >= From - 0.5f)
+		if (Stash && !Stash->bIsInSolitaryCell && Stash->SuspicionLevel >= Rules.FollowFrom - 0.5f)
 		{
-			AAI_GuardPatrol::CallToFollow(GetWorld(), *It);
+			Followed.FindOrAdd(*It);
+		}
+	}
+	for (auto It = Followed.CreateIterator(); It; ++It)
+	{
+		ACH_Prisoner* Prisoner = It.Key().Get();
+		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+		if (!Stash || Stash->bIsInSolitaryCell || Stash->SuspicionLevel <= Rules.FollowUntil)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		if (AAI_GuardPatrol::CallToFollow(GetWorld(), Prisoner) && !It.Value())
+		{
+			It.Value() = true;
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Suphen tavan yapti, gardiyan pesine takildi! Ustunu aramadan kacagi teslim et ya da rusvet ver.")), ENotifySeverity::Danger);
+			}
 		}
 	}
 }

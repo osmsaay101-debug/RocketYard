@@ -1063,8 +1063,9 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 			}
 			else
 			{
-				Target->GetStashComponent()->ReduceSuspicion(25.f);
-				Tell(Target, TEXT("Temiz ciktin. (-%25 suphe) Yoluna devam et."), ENotifySeverity::Success);
+				const float Relief = FGuardRulesRow::Get().CleanRelief;
+				Target->GetStashComponent()->ReduceSuspicion(Relief);
+				Tell(Target, *FString::Printf(TEXT("Temiz ciktin. (-%%%.0f suphe) Yoluna devam et."), Relief), ENotifySeverity::Success);
 			}
 		}
 		return;
@@ -1248,7 +1249,7 @@ bool AAI_GuardPatrol::CanFollow(const ACH_Prisoner* Prisoner) const
 	const double Height = FMath::Abs(Where.Z - GetActorLocation().Z);
 	if (Post == EGuardPost::Mine)
 	{
-		return Height < 600.0 && FVector::Dist2D(Where, GetActorLocation()) < 4000.0; // he has no way out of the mine
+		return Height < 600.0 && FVector::Dist2D(Where, GetActorLocation()) < 2000.0 && HasLineTo(Prisoner); // not into the side tunnels, he would not find back
 	}
 	// The dorm's guard and the others hand him over to each other at the bridge gate. Nobody climbs down the shaft or dives
 	const ADormBridgeGate* Gate = ADormBridgeGate::Find(GetWorld());
@@ -1256,11 +1257,11 @@ bool AAI_GuardPatrol::CanFollow(const ACH_Prisoner* Prisoner) const
 		&& FVector::Dist2D(Where, GetActorLocation()) < FGuardRulesRow::Get().FollowRange;
 }
 
-void AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
+bool AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
 {
 	if (!World || World->GetNetMode() == NM_Client || !Prisoner)
 	{
-		return;
+		return false;
 	}
 	AAI_GuardPatrol* Nearest = nullptr;
 	double Best = TNumericLimits<double>::Max();
@@ -1268,7 +1269,7 @@ void AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
 	{
 		if (It->FollowTarget == Prisoner || (It->bIsAlerted && It->ChaseTarget == Prisoner))
 		{
-			return;
+			return false;
 		}
 		const double Away = FVector::DistSquared(It->GetActorLocation(), Prisoner->GetActorLocation());
 		if (Away < Best && !It->bIsAlerted && !It->FollowTarget.IsValid() && It->FollowRestTimer <= 0.f && It->GetDownPhase() == 0 && It->CanFollow(Prisoner))
@@ -1280,15 +1281,33 @@ void AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
 	if (Nearest)
 	{
 		Nearest->FollowTarget = Prisoner;
+		Nearest->FollowTimer = 0.f;
 		Nearest->FollowStuckTimer = 0.f;
 		Nearest->NoProgressTimer = 0.f;
 		Nearest->WatchTarget.Reset();
-		Tell(Prisoner, TEXT("Suphen tavan yapti, gardiyan pesine takildi! Kacak teslim et ya da rusvet ver."), ENotifySeverity::Danger);
 	}
+	return Nearest != nullptr;
+}
+
+bool AAI_GuardPatrol::IsGivenTime(const ACH_Prisoner* Prisoner) const
+{
+	const float Grace = FGuardRulesRow::Get().FollowGrace;
+	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+	{
+		if (It->FollowTarget == Prisoner && It->FollowTimer < Grace)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void AAI_GuardPatrol::StopFollowing(float Rest)
 {
+	if (FollowTarget.IsValid())
+	{
+		NoProgressTimer = 0.f; // or he would take himself for lost on the way back
+	}
 	FollowTarget.Reset();
 	FollowStuckTimer = 0.f;
 	FollowRestTimer = FMath::Max(FollowRestTimer, Rest);
@@ -1316,6 +1335,7 @@ bool AAI_GuardPatrol::TickFollow(float DeltaSeconds)
 
 	const FVector Where = Target->GetActorLocation();
 	const double Away = FVector::Dist2D(Where, GetActorLocation());
+	FollowTimer += Away < 1000.0 ? DeltaSeconds : 0.f;
 	// A step to the side does not make him move: he starts again when the prisoner is really leaving
 	const bool bStanding = GetVelocity().SizeSquared2D() < 100.0;
 	if (Away <= Rules.FollowDistance * (bStanding ? 1.6 : 1.0))
@@ -1345,7 +1365,13 @@ bool AAI_GuardPatrol::TickFollow(float DeltaSeconds)
 			return true;
 		}
 	}
-	const float Speed = Away > 700.0 ? ChaseMoveSpeed : FMath::Clamp(static_cast<float>(Target->GetVelocity().Size2D()) * 1.05f, PatrolMoveSpeed, ChaseMoveSpeed);
+	const float Speed = Away > 700.0 ? ChaseMoveSpeed : FMath::Clamp(static_cast<float>(Target->GetVelocity().Size2D()) + 80.f, PatrolMoveSpeed, ChaseMoveSpeed);
+	if (FVector::DotProduct(GetVelocity(), (Where - GetActorLocation()).GetSafeNormal2D()) > Speed * 0.5)
+	{
+		// On somebody who walks away he hardly gains, on a runner he loses: as long as he gets on that way nothing is blocking him
+		NoProgressTimer = 0.f;
+		BestGoalDistance = TNumericLimits<float>::Max();
+	}
 	if (Post == EGuardPost::Dorm)
 	{
 		WalkAround(Where, Speed, Rules.FollowDistance, DeltaSeconds);
@@ -1469,7 +1495,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 						return;
 					}
 				}
-				else if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !Prisoner->IsHandsUp())
+				else if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !Prisoner->IsHandsUp() && !IsGivenTime(Prisoner))
 				{
 					BeginFrisk(Prisoner);
 					return;
@@ -1511,7 +1537,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 
 		const bool bAlreadyFrisked = Prisoner->IsHandsUp();
 		if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !bAlreadyFrisked
-			&& Dist < FriskNoticeDistance)
+			&& Dist < FriskNoticeDistance && !IsGivenTime(Prisoner))
 		{
 			BeginFrisk(Prisoner);
 			return;

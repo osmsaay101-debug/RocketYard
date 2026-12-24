@@ -75,6 +75,9 @@ private:
 
 	FTimerHandle DirectorTimerHandle;
 
+	/** G-143: once at 100, until it is down to FollowUntil (or the cell); one guard may hand him over to the next meanwhile. True: he was told */
+	TMap<TWeakObjectPtr<ACH_Prisoner>, bool> Followed;
+
 	UPROPERTY(Transient)
 	float MenaceGauge = 0.f;
 

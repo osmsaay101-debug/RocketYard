@@ -135,8 +135,8 @@ public:
 	/** G-143, server: this prisoner walks through the dead X-ray. True when a guard at the gate has his hands free and stops him */
 	static bool SearchAtGate(UWorld* World, const FVector& Gate, ACH_Prisoner* Prisoner);
 
-	/** G-143, server: a prisoner at 100 gets a guard at his side; asked every few seconds */
-	static void CallToFollow(UWorld* World, ACH_Prisoner* Prisoner);
+	/** G-143, server: a prisoner who was at 100 gets a guard at his side; asked every few seconds. True when one sets out just now */
+	static bool CallToFollow(UWorld* World, ACH_Prisoner* Prisoner);
 
 	/** G-143: what this prisoner would have to pay him now */
 	int32 GetBribePrice(const ACH_Prisoner* Prisoner) const;
@@ -243,6 +243,7 @@ private:
 	// G-143: the prisoner whose side he does not leave
 	UPROPERTY(Transient)
 	TWeakObjectPtr<ACH_Prisoner> FollowTarget;
+	float FollowTimer = 0.f; // time spent near him
 	float FollowStuckTimer = 0.f;
 	float FollowRestTimer = 0.f;
 
@@ -271,6 +272,8 @@ private:
 	bool TickFollow(float DeltaSeconds);
 	bool CanFollow(const ACH_Prisoner* Prisoner) const;
 	void StopFollowing(float Rest);
+	/** G-143: somebody walks at his side and still gives him time: no pat-down */
+	bool IsGivenTime(const ACH_Prisoner* Prisoner) const;
 	/** Neither in the cell, nor tased, nor an invisible admin, nor in a place where he is left alone */
 	bool IsFairGame(const ACH_Prisoner* Prisoner) const;
 	bool HasLineTo(const ACH_Prisoner* Prisoner) const;
