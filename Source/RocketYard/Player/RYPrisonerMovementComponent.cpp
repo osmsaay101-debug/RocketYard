@@ -130,6 +130,79 @@ void URYPrisonerMovementComponent::EndGlide()
 	Body->SetRelativeLocationAndRotation(CharacterOwner->GetBaseTranslationOffset(), CharacterOwner->GetBaseRotationOffset());
 }
 
+bool URYPrisonerMovementComponent::ForcePositionUpdate(float DeltaTime)
+{
+	constexpr double Patience = 1.5;  // for the way of "you stand" to him and of his first step back
+	constexpr float LongestGap = 0.3f; // the engine asks after a quarter of a second without a move
+	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner); Prisoner && Prisoner->IsSeated())
+	{
+		return false;
+	}
+	if (bAwaitsMove && GetWorld()->GetTimeSeconds() - GotUpAt < Patience)
+	{
+		return false;
+	}
+	return Super::ForcePositionUpdate(FMath::Min(DeltaTime, LongestGap));
+}
+
+void URYPrisonerMovementComponent::ServerMove_PerformMovement(const FCharacterNetworkMoveData& MoveData)
+{
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner);
+	if (Prisoner && Prisoner->IsSeated())
+	{
+		FNetworkPredictionData_Server_Character* Data = GetPredictionData_Server_Character();
+		if (Data && VerifyClientTimeStamp(MoveData.TimeStamp, *Data))
+		{
+			Data->CurrentClientTimeStamp = MoveData.TimeStamp;
+			Data->ServerTimeStamp = GetWorld()->GetTimeSeconds();
+		}
+		return;
+	}
+	const FNetworkPredictionData_Server_Character* Data = GetPredictionData_Server_Character();
+	const float Before = Data ? Data->CurrentClientTimeStamp : 0.f;
+	Super::ServerMove_PerformMovement(MoveData);
+	if (Data && Data->CurrentClientTimeStamp != Before)
+	{
+		bAwaitsMove = false; // this one counted
+	}
+}
+
+void URYPrisonerMovementComponent::ForgetMoves()
+{
+	if (!CharacterOwner)
+	{
+		return;
+	}
+	if (CharacterOwner->GetLocalRole() == ROLE_AutonomousProxy && HasPredictionData_Client())
+	{
+		FNetworkPredictionData_Client_Character* Data = GetPredictionData_Client_Character();
+		Data->SavedMoves.Reset();
+		Data->PendingMove.Reset();
+		Data->LastAckedMove.Reset();
+		Data->bUpdatePosition = false;
+	}
+	else if (CharacterOwner->HasAuthority() && HasPredictionData_Server())
+	{
+		FNetworkPredictionData_Server_Character* Data = GetPredictionData_Server_Character();
+		Data->PendingAdjustment.TimeStamp = 0.f;
+		Data->PendingAdjustment.bAckGoodMove = false;
+		Data->bForceClientUpdate = false;
+	}
+}
+
+void URYPrisonerMovementComponent::ResumeMoves()
+{
+	if (!CharacterOwner || !CharacterOwner->HasAuthority() || CharacterOwner->GetRemoteRole() != ROLE_AutonomousProxy || !HasPredictionData_Server())
+	{
+		return; // the host walks by himself, and guards never sit
+	}
+	FNetworkPredictionData_Server_Character* Data = GetPredictionData_Server_Character();
+	GotUpAt = GetWorld()->GetTimeSeconds();
+	bAwaitsMove = true;
+	Data->ServerTimeStamp = static_cast<float>(GotUpAt);
+	Data->ResetForcedUpdateState();
+}
+
 void URYPrisonerMovementComponent::OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity)
 {
 	Super::OnMovementUpdated(DeltaSeconds, OldLocation, OldVelocity);

@@ -234,6 +234,9 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Bump(FVector_NetQuantize Loc, float Strength);
 
 private:
+	/** RocketYard.TuktukGuest: measures a guest at the wheel */
+	friend struct FRYTuktukGuestProbe;
+
 	/** One step; the same on the server and on the driver's machine. Returns how hard it ran into something (cm/s) */
 	float Step(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, float Dt) const;
 	float SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, float Dt) const;
@@ -288,6 +291,14 @@ private:
 	struct FPast { double Time; FVector At; float Yaw; float Speed; };
 	TArray<FPast> Past;
 	double SentAt[256] = {};
+	/** G-110: the time he has driven here, in the steps of the simulation: the server counts a wish in the same way */
+	double Clock = 0.0;
+	/** G-110: what is still missing to the server's place. It is made good a little in every frame: in jumps, thirty times a second, the
+	 *  whole view would shake */
+	FVector OwedAt = FVector::ZeroVector;
+	float OwedYaw = 0.f;
+	float OwedSpeed = 0.f;
+	void ShiftBy(const FVector& Off, float YawOff, float SpeedOff);
 	uint8 WishId = 0;
 	double NextWish = 0.0;
 	bool bWasDriving = false;
@@ -296,6 +307,9 @@ private:
 	FVector2D Wish = FVector2D::ZeroVector;
 	uint8 LastWishId = 0;
 	double WishAt = -100.0;
+	/** G-110: for how long it has driven with this wish */
+	float WishHeld = 0.f;
+	bool bNewWish = false;
 	double WishBudgetAt = 0.0;
 	float WishBudget = 0.f;
 	float StillFor = 0.f;

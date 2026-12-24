@@ -35,6 +35,8 @@ namespace
 	/** From here on the load slides off, and nobody holds on any more */
 	constexpr float LoadGoes = 38.f, RidersGo = 48.f;
 	constexpr float Gravity = 980.f;
+	/** A frame that takes longer than this (seconds) moves it on by no more than this */
+	constexpr float LongestStep = 0.16f;
 	/** The box that must not run into anything: above kerbs and roots, below the roof. The open tailgate makes it longer */
 	constexpr double HullNose = Nose - 4.0, HullTail = Tail + 2.0, HullSide = HalfWide - 2.0, HullLow = 54.0, HullHigh = 142.0;
 	constexpr double GateLong = BoardTop - BedFloor;
@@ -224,7 +226,7 @@ void ATuktuk::Send(bool bNow)
 	Motion.Stand = Now_.Stand;
 	Motion.Time = ServerTime();
 	Motion.WishId = LastWishId;
-	Motion.SinceWish = static_cast<float>(FMath::Clamp(GetWorld()->GetTimeSeconds() - WishAt, 0.0, 1.0));
+	Motion.SinceWish = FMath::Min(WishHeld, 1.f);
 	if (bNow)
 	{
 		ForceNetUpdate();
@@ -568,6 +570,7 @@ void ATuktuk::ServerWish(ACH_Prisoner* From, uint8 Id, float Gas, float Turn)
 	Wish = FVector2D(FMath::IsFinite(Turn) ? FMath::Clamp(Turn, -1.f, 1.f) : 0.f, FMath::IsFinite(Gas) ? FMath::Clamp(Gas, -1.f, 1.f) : 0.f);
 	LastWishId = Id;
 	WishAt = Time;
+	bNewWish = true;
 }
 
 FCollisionQueryParams ATuktuk::QueryParams() const
@@ -654,7 +657,7 @@ float ATuktuk::Step(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, float
 	float Hit = 0.f;
 	for (int32 i = 0; i < Parts; ++i)
 	{
-		Hit = FMath::Max(Hit, SubStep(S, Gas, Turn, bHandBrake, FMath::Min(Dt, 0.16f) / Parts));
+		Hit = FMath::Max(Hit, SubStep(S, Gas, Turn, bHandBrake, FMath::Min(Dt, LongestStep) / Parts));
 	}
 	return Hit;
 }
@@ -872,6 +875,8 @@ void ATuktuk::ServerTick(float Dt)
 		WishAt = Time;
 	}
 	LocalWish = FVector2D::ZeroVector;
+	WishHeld = (bNewWish ? 0.f : WishHeld) + FMath::Min(Dt, LongestStep);
+	bNewWish = false;
 	if (Time - WishAt > 0.5)
 	{
 		Wish = FVector2D::ZeroVector; // the line is dead: let it roll out
@@ -1012,13 +1017,21 @@ void ATuktuk::OnRep_Motion()
 	const FPast& B = Past[i];
 	const FPast& A = Past[FMath::Max(0, i - 1)];
 	const float T = B.Time > A.Time ? static_cast<float>(FMath::Clamp((When - A.Time) / (B.Time - A.Time), 0.0, 1.0)) : 1.f;
-	FVector Off = Motion.At - FMath::Lerp(A.At, B.At, T);
-	float YawOff = FRotator::NormalizeAxis(Motion.Rot.Yaw - (A.Yaw + FRotator::NormalizeAxis(B.Yaw - A.Yaw) * T));
-	float SpeedOff = Motion.Speed - FMath::Lerp(A.Speed, B.Speed, T);
-	const float Pull = Off.Size() > 250.0 ? 1.f : 0.15f;
-	Off *= Pull;
-	YawOff *= Pull;
-	SpeedOff *= Pull;
+	const FVector Off = Motion.At - FMath::Lerp(A.At, B.At, T);
+	const float YawOff = FRotator::NormalizeAxis(Motion.Rot.Yaw - (A.Yaw + FRotator::NormalizeAxis(B.Yaw - A.Yaw) * T));
+	const float SpeedOff = Motion.Speed - FMath::Lerp(A.Speed, B.Speed, T);
+	const bool bFar = Off.Size() > 250.0;
+	OwedAt = bFar ? FVector::ZeroVector : Off;
+	OwedYaw = bFar ? 0.f : YawOff;
+	OwedSpeed = bFar ? 0.f : SpeedOff;
+	if (bFar)
+	{
+		ShiftBy(Off, YawOff, SpeedOff);
+	}
+}
+
+void ATuktuk::ShiftBy(const FVector& Off, float YawOff, float SpeedOff)
+{
 	Now_.At += Off;
 	Now_.Rot = (FQuat(FVector::UpVector, FMath::DegreesToRadians(YawOff)) * Now_.Rot).GetNormalized();
 	Now_.Speed += SpeedOff;
@@ -1032,7 +1045,6 @@ void ATuktuk::OnRep_Motion()
 
 void ATuktuk::GuestDrive(float Dt)
 {
-	const double Time = FPlatformTime::Seconds();
 	const FVector2D Mine(FMath::Clamp(LocalWish.X, -1.0, 1.0), FMath::Clamp(LocalWish.Y, -1.0, 1.0));
 	LocalWish = FVector2D::ZeroVector;
 	if (!bWasDriving)
@@ -1041,21 +1053,30 @@ void ATuktuk::GuestDrive(float Dt)
 		Past.Reset();
 		FMemory::Memzero(SentAt, sizeof(SentAt));
 		WishId = Motion.WishId;
+		Clock = 1.0; // 0 = never sent
 		NextWish = 0.0;
+		OwedAt = FVector::ZeroVector;
+		OwedYaw = OwedSpeed = 0.f;
 	}
-	if (Time >= NextWish)
+	if (Clock >= NextWish)
 	{
-		NextWish = Time + 1.0 / 30.0;
-		SentAt[++WishId] = Time;
+		NextWish = Clock + 1.0 / 30.0;
+		SentAt[++WishId] = Clock;
 		if (const ACH_Prisoner* Me = LocalPrisoner(this))
 		{
 			Me->GetInteractionComponent()->Server_TuktukWish(WishId, static_cast<float>(Mine.Y), static_cast<float>(Mine.X));
 		}
 	}
 	Full = LoadShare();
+	const float Part = 1.f - FMath::Exp(-3.f * Dt);
+	ShiftBy(OwedAt * Part, OwedYaw * Part, OwedSpeed * Part);
+	OwedAt *= 1.f - Part;
+	OwedYaw *= 1.f - Part;
+	OwedSpeed *= 1.f - Part;
 	Step(Now_, static_cast<float>(Mine.Y), static_cast<float>(Mine.X), false, Dt);
-	Past.Add({ Time, Now_.At, static_cast<float>(Now_.Rot.Rotator().Yaw), Now_.Speed });
-	while (Past.Num() > 2 && Time - Past[0].Time > 1.5)
+	Clock += FMath::Min(Dt, LongestStep);
+	Past.Add({ Clock, Now_.At, static_cast<float>(Now_.Rot.Rotator().Yaw), Now_.Speed });
+	while (Past.Num() > 2 && Clock - Past[0].Time > 1.5)
 	{
 		Past.RemoveAt(0, EAllowShrinking::No);
 	}
