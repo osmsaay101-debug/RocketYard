@@ -122,6 +122,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		// G-103: lets go of what is in the hands
 		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Pressed, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKey);
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleKey); // G-126
+		PlayerInputComponent->BindKey(EKeys::Seven, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleKeyRelease); // G-142
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);

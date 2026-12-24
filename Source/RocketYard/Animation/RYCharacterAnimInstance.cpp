@@ -1008,7 +1008,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
 	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
 		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land
-		|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar; // G-100: his glass stays in the hand
+		|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar // G-100: his glass stays in the hand
+		|| Current == ERYAnimState::SitCards || Current == ERYAnimState::SitOkey; // G-142: his cigarette too
 	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
 	{
 		// stays under it, so the arms never dip on the way

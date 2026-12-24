@@ -87,6 +87,9 @@ struct FRYSmokeState
  * it, and holding the button draws on it: the longer, the bigger the cloud when he lets go, but too long and he coughs. The right
  * button lets the smoke out as a ring. It burns away by itself, faster while he draws; then the butt flies off.
  *
+ * G-142: at a card or okey table the mouse belongs to the game. There [7] takes one out and lights it, and holding it draws. On his own
+ * screen it hangs between his lips at the lower edge, without hands; the others see it in his hand as always.
+ *
  * The client only says what he wants (Server_Wish). How long he drew, how much is left and whether he coughs the server works out from
  * its own clock. The hand on the own screen does not wait for it.
  */
@@ -115,6 +118,7 @@ public:
 
 	// ---- owning client
 	void HandleKey();
+	void HandleKeyRelease();
 	/** Left and right button; true = it was for the cigarette */
 	bool HandlePress();
 	void HandleRelease();
@@ -220,6 +224,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
 	FVector LighterFront = FVector(-0.6, 0.8, 0.0);
 
+	/** G-142, in the still view from the stool of a game table: the filter between the lips, the same while he draws, and where the tip points */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector TableAt = FVector(17.0, 3.0, -9.5);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector TableDrawAt = FVector(17.0, 2.6, -9.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector TableAxis = FVector(0.97, 0.22, 0.0);
+
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	FRYSmokeClips Clips;
 
@@ -254,6 +266,10 @@ private:
 	const FRYCanteenRow* Row() const;
 	/** His hands are free for it: as for a drink, no tool, nothing else from a counter, not in the water */
 	bool CanSmoke() const;
+	/** G-142: he sits at a card or okey table */
+	bool AtTable() const;
+	/** Lets go of the button that draws */
+	void Release();
 	void Changed();
 	void Wake() { SetComponentTickEnabled(true); }
 
@@ -261,6 +277,7 @@ private:
 	double Now() const;
 	void TakeOut();
 	void PutBack();
+	void Light();
 	void EndDraw(bool bRing);
 	void Cough();
 	void Flick();
@@ -275,6 +292,9 @@ private:
 	double DrawnSince = 0.0;
 	/** Burnt down: it flies off then; 0 = not yet */
 	double FlickAt = 0.0;
+	/** At a table: it is lit as soon as it is out of the pack */
+	bool bLightNext = false;
+	bool bToldAtTable = false;
 	/** Share of the paper that is left, finer than what is replicated */
 	float PaperLeft = 1.f;
 	/** The brand he takes next */
@@ -292,6 +312,8 @@ private:
 	void MouthNow(bool bOwnView, FVector& OutAt, FVector& OutWay) const;
 	void SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor& Tint);
 	bool WasOnScreen() const;
+	/** Where his own view hangs on: his eyes, or the stool of a game table and the still view from there */
+	USceneComponent* EyeParent(FTransform& OutEye) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Cigarette;
@@ -306,6 +328,8 @@ private:
 
 	/** Owner: the button is down */
 	bool bHeld = false;
+	/** It is [7], at a table: the mouse plays on meanwhile */
+	bool bKeyHeld = false;
 	double HeldSince = 0.0;
 	bool bWasDrawing = false;
 	/** What he sees of himself keeps his hands busy until then */
