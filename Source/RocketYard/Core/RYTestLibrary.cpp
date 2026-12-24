@@ -482,6 +482,16 @@ void URYTestLibrary::SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<i
 #endif
 }
 
+void URYTestLibrary::GiveToolsForTest(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	if (Prisoner)
+	{
+		Prisoner->GetToolsComponent()->GiveTools(UCOMP_PrisonerTools::AllTools);
+	}
+#endif
+}
+
 FTransform URYTestLibrary::GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist, FVector PunchAt, float PunchSeconds)
 {
 #if WITH_EDITOR

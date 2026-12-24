@@ -9,6 +9,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "ProceduralMeshComponent.h"
 
 ACaveCarvableWall::ACaveCarvableWall()
@@ -476,6 +477,11 @@ void ACaveCarvableWall::Interact_Implementation(AController* Interactor)
 {
 	if (HasAuthority() && Interactor)
 	{
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+		if (Prisoner && !Prisoner->GetToolsComponent()->RequireTool(UCOMP_PrisonerTools::Pick))
+		{
+			return; // G-150
+		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(TEXT("SOL TIK ile elindeki kazmayla bu topragi oy! Icinden gomulu esyalar cikacak.")));

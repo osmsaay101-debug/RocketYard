@@ -33,5 +33,6 @@ enum class EAdminAction : uint8
 	NextPhase,
 	ToggleTimeFreeze,
 	CompleteRocket,	// G-16: the rocket jumps to its finished state (ready to board and launch)
-	CompleteQuota	// G-131: everything that is asked for today counts as delivered
+	CompleteQuota,	// G-131: everything that is asked for today counts as delivered
+	GiveTools		// G-150: pick, axe, rod and headlamp without the way to their stands
 };

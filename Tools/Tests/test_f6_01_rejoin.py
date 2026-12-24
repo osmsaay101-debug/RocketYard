@@ -39,6 +39,7 @@ def snap(p):
     s = p.get_stash_component()
     return {"coins": s.get_editor_property("personal_black_market_coins"), "susp": round(s.get_editor_property("suspicion_level"), 1),
             "diamond": count(s, "Diamond"), "bag": s.get_editor_property("has_x_ray_proof_bag"),
+            "tools": [p.get_component_by_class(unreal.COMP_PrisonerTools).has_tool(i) for i in range(4)],  # G-150
             "number": p.get_prisoner_number(), "ps_number": p.player_state.get_editor_property("prisoner_number")}
 
 
@@ -99,9 +100,9 @@ def c_back():
     srv, cli = snap(p), snap(T.pawn(1))
     T.log("after joining again: server %s | client %s" % (srv, cli))
     T.check("same player name after the rejoin (%s)" % p.player_state.get_player_name(), p.player_state.get_player_name() == S["name"])
-    for k in ("coins", "susp", "diamond", "bag", "number"):
+    for k in ("coins", "susp", "diamond", "bag", "tools", "number"):
         T.check("server: %s is the same after the rejoin (%s -> %s)" % (k, S["before"][k], srv[k]), srv[k] == S["before"][k])
-    for k in ("coins", "susp", "diamond", "bag", "number"):
+    for k in ("coins", "susp", "diamond", "bag", "tools", "number"):
         T.check("client sees %s the same on its machine (%s)" % (k, cli[k]), cli[k] == S["before"][k])
     card = [c for c in T.pawn(1).get_components_by_class(unreal.TextRenderComponent)]
     T.log("client chest card texts: %s" % [str(c.get_editor_property("text")) for c in card])
