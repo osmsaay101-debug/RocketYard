@@ -32,7 +32,9 @@ def s_day():
     c = T.actors(0, unreal.CasinoShipBase)[0].voyage
     labels = [a.get_actor_label() if hasattr(a, "get_actor_label") else a.get_name() for a in c.get_boat_actors()]
     T.log("casino ship parts: %s" % labels)
-    T.check("the casino ship's lamp sails with it %s" % labels, any("Casino_Lamp" in x for x in labels))
+    # G-101: the lamps are the hull's own (G-50), the old deck's lamp is no longer in the map
+    lamps = [x.get_name() for x in c.get_lead_boat_actor().get_components_by_class(unreal.PointLightComponent) if x.get_name().startswith("G50_Lamp")]
+    T.check("the casino ship's lamps sail with it %s" % lamps, len(lamps) >= 2)
     hidden = all(a.get_editor_property("hidden") for a in c.get_boat_actors()) and not c.is_boat_shown()
     T.check("the casino ship and its lamp are hidden (until G-09)", hidden)
     for k in (0, 1):
