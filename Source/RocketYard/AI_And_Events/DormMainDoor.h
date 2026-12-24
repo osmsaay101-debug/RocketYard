@@ -14,7 +14,7 @@ class UStaticMeshComponent;
 
 /**
  * G-60: the two iron leaves in the front doorway of the dorm. When night falls a guard walks up, shuts and locks them and
- * goes back to the patrol; in the morning they open. The cells inside have nothing to do with it. Whoever wants out at night
+ * goes back to the patrol; in the morning they open. G-127: only after a missed quota, else they stay open all night. The cells inside have nothing to do with it. Whoever wants out at night
  * takes the hole behind the big poster (ADormEscapePoster).
  * Stands at the house's own transform, so all places below are in the building's coordinates (cm, +X = the front).
  */
@@ -40,7 +40,7 @@ public:
 	/** Server: shuts and locks, or opens. */
 	void SetLocked(bool bNewLocked);
 
-	/** Server: night falls. Sends the nearest free guard; the door shuts once they stand in front of it. */
+	/** Server: night falls. Sends the dorm's guard; the door shuts once they stand in front of it. */
 	void SendGuard();
 
 private:
@@ -107,6 +107,8 @@ private:
 	/** Seconds the doorway may stay occupied once the guard is there. */
 	float ClearTimeLeft = 4.f;
 	float NextPushIn = 0.f;
+	/** G-127: until the guard is told again (he may still be on the bridge, or was held up) */
+	float NextCallIn = 0.f;
 	/** 0 = shut, 1 = open. */
 	float Open = 1.f;
 };

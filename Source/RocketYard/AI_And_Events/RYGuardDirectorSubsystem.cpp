@@ -29,7 +29,6 @@ namespace
 
 	const FVector NightRetreatSpots[] = {
 		FVector(3730.f, -14345.f, 490.f),   // Bridge checkpoint
-		FVector(11300.f, -14700.f, 540.f),  // Dorm yard west
 		FVector(-2600.f, -5200.f, 450.f),   // Main road crossroads
 	};
 }
@@ -240,6 +239,7 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 	}
 
 	AAI_GuardPatrol* ClosestGuard = nullptr;
+	FVector Harried = FVector::ZeroVector;
 	float BestDistSq = FMath::Square(MenaceRadius);
 
 	for (TActorIterator<ACH_Prisoner> PIt(World); PIt; ++PIt)
@@ -255,7 +255,7 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 			continue;
 		}
 		const FVector Loc = Prisoner->GetActorLocation();
-		if (AGM_PrisonIsland::IsInsideCellblock(Loc) || AGM_PrisonIsland::IsOnDormPier(Loc))
+		if (AGM_PrisonIsland::IsInsideCellblock(Loc) || AGM_PrisonIsland::IsOnDormPier(Loc) || AGM_PrisonIsland::IsInFreeYard(World, Loc))
 		{
 			continue;
 		}
@@ -272,6 +272,7 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 			{
 				BestDistSq = DSq;
 				ClosestGuard = Guard;
+				Harried = Loc;
 			}
 		}
 	}
@@ -292,7 +293,15 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 		MenaceHighDuration += DeltaSeconds;
 		if (MenaceHighDuration >= MenaceHighHoldSeconds && !ClosestGuard->bIsAlerted)
 		{
-			const FVector& Retreat = NightRetreatSpots[MenaceRetreatCount % UE_ARRAY_COUNT(NightRetreatSpots)];
+			FVector Retreat = NightRetreatSpots[MenaceRetreatCount % UE_ARRAY_COUNT(NightRetreatSpots)];
+			if (ClosestGuard->GetPost() == EGuardPost::Dorm)
+			{
+				// G-127: he keeps the watch in the yard and only goes to its other end
+				for (const FVector& P : ClosestGuard->PatrolWaypoints)
+				{
+					Retreat = !AGM_PrisonIsland::IsOnDormIsland(Retreat) || FVector::DistSquared2D(P, Harried) > FVector::DistSquared2D(Retreat, Harried) ? P : Retreat;
+				}
+			}
 			ClosestGuard->DirectToLocation(Retreat, 25.f, Retreat + FVector(500.f, 0.f, 0.f), EGuardAct::Watch);
 			MenaceGauge = 20.f;
 			MenaceHighDuration = 0.f;

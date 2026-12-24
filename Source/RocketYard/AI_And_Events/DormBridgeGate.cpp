@@ -63,6 +63,74 @@ void ADormBridgeGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADormBridgeGate, bIsLocked);
+	DOREPLIFETIME(ADormBridgeGate, Passing);
+}
+
+ADormBridgeGate* ADormBridgeGate::Find(const UWorld* World)
+{
+	TActorIterator<ADormBridgeGate> It(World);
+	return It ? *It : nullptr;
+}
+
+FVector ADormBridgeGate::GetInward() const
+{
+	const FVector Forward = GetActorForwardVector();
+	return Forward.X < 0.0 ? -Forward : Forward; // the dorm island is the eastern one, +X
+}
+
+bool ADormBridgeGate::IsInside(const FVector& Location) const
+{
+	return FVector::DotProduct(Location - GetActorLocation(), GetInward()) > 0.0;
+}
+
+FVector ADormBridgeGate::GetSpot(bool bInside) const
+{
+	return GetActorLocation() + GetInward() * (bInside ? 190.0 : -190.0) + FVector(0.0, 0.0, 94.0);
+}
+
+bool ADormBridgeGate::LetThrough(AAI_GuardPatrol* Who)
+{
+	if (!HasAuthority() || !Who || !bIsLocked)
+	{
+		return Who != nullptr;
+	}
+	if (Passing != Who)
+	{
+		SetPassing(Who);
+		Multicast_PlayGateSound(false);
+	}
+	return DoorOpenAlpha > 0.8f;
+}
+
+void ADormBridgeGate::ShutBehind(const AAI_GuardPatrol* Who)
+{
+	if (HasAuthority() && Passing && Passing == Who)
+	{
+		SetPassing(nullptr);
+		Multicast_PlayGateSound(bIsLocked);
+	}
+}
+
+void ADormBridgeGate::SetPassing(AAI_GuardPatrol* Who)
+{
+	AAI_GuardPatrol* Before = Passing;
+	Passing = Who;
+	ForceNetUpdate();
+	OnRep_Passing(Before);
+}
+
+void ADormBridgeGate::OnRep_Passing(AAI_GuardPatrol* Before)
+{
+	// His capsule does not feel the gate meanwhile, on every machine: it walks there too
+	if (Before && Before != Passing)
+	{
+		Before->MoveIgnoreActorRemove(this);
+	}
+	if (Passing)
+	{
+		Passing->MoveIgnoreActorAdd(this);
+	}
+	ApplyLockCollisionAndChains();
 }
 
 void ADormBridgeGate::BeginPlay()
@@ -138,8 +206,8 @@ void ADormBridgeGate::SetGateLocked(bool bNewLocked)
 	if (UWorld* World = GetWorld())
 	{
 		const FText Msg = bIsLocked
-			? FText::FromString(TEXT("Gardiyanlar kogus demir kapisini kilitleyip zincirledi!"))
-			: FText::FromString(TEXT("Sabah oldu! Kogus demir kapisinin zincirleri acildi."));
+			? FText::FromString(TEXT("Gardiyanlar kopru kapisini kilitleyip zincirledi!"))
+			: FText::FromString(TEXT("Sabah oldu! Kopru kapisinin zincirleri acildi."));
 		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
 		{
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
@@ -157,11 +225,12 @@ void ADormBridgeGate::OnRep_LockState()
 
 void ADormBridgeGate::ApplyLockCollisionAndChains()
 {
-	const ECollisionEnabled::Type DoorCol = bIsLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
 	if (GateBlocker)
 	{
-		GateBlocker->SetCollisionEnabled(DoorCol);
+		GateBlocker->SetCollisionEnabled(bIsLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	}
+	// The way is shut at once; the leaves themselves only stop people once they hang still (G-127)
+	const ECollisionEnabled::Type DoorCol = bIsLocked && !Passing && DoorOpenAlpha < 0.02f ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
 	if (DoorLeftMesh)
 	{
 		DoorLeftMesh->SetCollisionEnabled(DoorCol);
@@ -198,21 +267,10 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 				if (!bDispatchedEveningGuard && GS->GetPhaseTimeRemaining() <= 16.f)
 				{
 					bDispatchedEveningGuard = true;
-					AAI_GuardPatrol* NearestGuard = nullptr;
-					float BestDistSq = TNumericLimits<float>::Max();
-					const FVector GateApproach = GetActorLocation() - GetActorForwardVector() * 140.f;
-					for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+					// G-127: from the side where he spends the night: out on the bridge when the quota is complete, else in the yard
+					if (AAI_GuardPatrol* YardGuard = AAI_GuardPatrol::FindDormGuard(GetWorld()))
 					{
-						const float DSq = FVector::DistSquared(It->GetActorLocation(), GateApproach);
-						if (DSq < BestDistSq)
-						{
-							BestDistSq = DSq;
-							NearestGuard = *It;
-						}
-					}
-					if (NearestGuard)
-					{
-						NearestGuard->DirectToLocation(GateApproach, 10.f, GetActorLocation());
+						YardGuard->DirectToLocation(GetSpot(!GS->IsQuotaComplete()), 14.f, GetActorLocation());
 					}
 				}
 				if (GS->GetPhaseTimeRemaining() <= 2.5f)
@@ -223,7 +281,13 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 		}
 	}
 
-	const float TargetAlpha = bIsLocked ? 0.f : 1.f;
+	// He was called away or fell down on the way through
+	if (HasAuthority() && Passing && FVector::Dist2D(Passing->GetActorLocation(), GetActorLocation()) > 450.0)
+	{
+		ShutBehind(Passing);
+	}
+
+	const float TargetAlpha = bIsLocked && !Passing ? 0.f : 1.f;
 	if (!FMath::IsNearlyEqual(DoorOpenAlpha, TargetAlpha, 0.002f))
 	{
 		DoorOpenAlpha = FMath::FInterpTo(DoorOpenAlpha, TargetAlpha, DeltaSeconds, 3.2f);
@@ -236,10 +300,7 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 		{
 			DoorRightMesh->SetRelativeRotation(FRotator(0.f, SwingAngle, 0.f));
 		}
-		if (ChainsMesh)
-		{
-			ChainsMesh->SetVisibility(bIsLocked && DoorOpenAlpha < 0.12f);
-		}
+		ApplyLockCollisionAndChains();
 	}
 }
 
@@ -250,13 +311,13 @@ void ADormBridgeGate::Interact_Implementation(AController* Interactor)
 		PC->Client_ShowStatusMessage(FText::FromString(
 			bIsLocked
 				? TEXT("Demir kapi gardiyanlar tarafindan zincirlenmis! Sabah acilacak.")
-				: TEXT("Kogus demir kapisi acik — gece olmadan iceri gec!")));
+				: TEXT("Kopru kapisi acik, gece olmadan iceri gec!")));
 	}
 }
 
 FText ADormBridgeGate::GetInteractPrompt_Implementation() const
 {
 	return bIsLocked
-		? FText::FromString(TEXT("Zincirli Demir Kapi (Kilitli)"))
-		: FText::FromString(TEXT("Kogus Demir Kapisi (Acik)"));
+		? FText::FromString(TEXT("Kopru Kapisi (Kilitli)"))
+		: FText::FromString(TEXT("Kopru Kapisi (Acik)"));
 }
