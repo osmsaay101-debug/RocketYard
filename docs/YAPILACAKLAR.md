@@ -3449,6 +3449,32 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
     - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı.
     - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-125** Koğuş kantini baştan: ayrıntılı kulübe, sabah açıp akşam kapatan görevli — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormCanteen.*`, `Content/Art/DormIsland/Canteen`, yeni kantinci karakteri, `Content/Data/DT_Canteen`, yeni G-125 betikleri.
+  - **Sorun:** (2026-12-24, kullanıcı) "koğuş kantini çok kötü olmuş oraya bir tane personel koy sabahları dursun kantinde akşamları kapatsın kantini daha detaylı güzel yap." Şimdiki kantin (G-115) içi boş, tek parça bir kulübe; kimse yok, gece simsiyah.
+  - **Yapılacak:**
+    1. Kulübe baştan modellensin: içi görünen, dolu, ayrıntılı. Ürünler hâlâ bakılıp `[E]` ile alınır. Tabelada yalnız "KANTİN" yazar.
+    2. Tezgâhın arkasında bir görevli dursun: müşteriye bakar, ürünü uzatır.
+    3. Sabah kepengi açar, akşam indirir. Kapalıyken satış yok; sunucu da satmaz. Sonradan giren de doğru hâli görür.
+    4. Haritaya yeni ışık eklenmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde kantin gündüz açık, gece kapalı hâliyle düzgün; havada ya da gömülü parça yok.
+    - [ ] Motor resminde görevli tezgâhın arkasında, hiçbir ürünü kapatmıyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-126** Sigara içme: paketten çıkar, yak, çek, üfle — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Player/COMP_Smoking.*`, `Activities/DormCanteen.*`, `Player/COMP_PrisonerTools.*`, `Animation/ABP_Prisoner.cpp`, `Content/Data/DT_Canteen`, yeni G-126 betikleri.
+  - **Sorun:** (2026-12-24, kullanıcı) "sigara içme mekaniği ekle oyuna." Şimdi kantinden tek sigara alınıyor, üç tıkla bitiyor; yakma, çekme ve üfleme yok.
+  - **Yapılacak:**
+    1. Kantin paket satar; paket cepte durur, sigara içinden tek tek çıkar.
+    2. Çakmakla yakılır. Sol tık basılı tutulunca duman çekilir, ucu parlar; bırakınca üflenir. Uzun çekilen duman çok olur, fazla uzun çekilirse öksürtür. Can ya da hasar yok.
+    3. Sigara yandıkça kısalır, izmariti yere atılır. Paket ve sigara yere bırakılabilir, başkası alabilir.
+    4. Diğer oyuncular eli, ucun parlamasını ve dumanı görür. Süreyi, sayıyı ve etkiyi sunucu tutar. Yeni ışık yok.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
