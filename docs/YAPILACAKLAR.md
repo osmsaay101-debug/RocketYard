@@ -3108,6 +3108,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] `test_f7_07_lights` 4/4, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` geçiyor.
     - [ ] Işığı değişen yerlerin önce ve sonra resimlerine bakıldı.
 
+- [ ] **G-102** Tuktuk baştan: 4 kişilik, daha büyük ve ayrıntılı; direksiyonu tutan sürücü, açılan arka kapak, düzgün istiflenen kasa — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-102-tuktuk
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/Tuktuk*`, `WorkStations/CaveOddity*`, `Animation/RYCharacterAnimInstance.*`, `Player/CH_Prisoner.*`, `Content/Art/Props/Tuktuk`, `Content/Data/DT_Tuktuk`.
+  - **Sorun:** Tuktuk iki kişilik ama gidonu ortada, sürücünün elleri onu tutmuyor. Kasaya konan eşyalar havada kalabiliyor, düzgün istiflenmiyor. Arka kapak kendi kendine açılıyor.
+  - **Yapılacak:**
+    1. Bir tık daha büyük, dört kişilik ve daha ayrıntılı yeni model. Direksiyon sürücünün önünde olsun.
+    2. Sürücü direksiyonu iki eliyle tutsun, eller direksiyonla birlikte dönsün. Yolcular da düzgün otursun.
+    3. Arka kapak oyuncunun tuşuyla açılıp kapansın.
+    4. Kasadaki eşyalar kasaya ya da birbirinin üstüne otursun, havada kalmasın; kasa düzgün istiflenecek ölçüde olsun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Dört oyuncu oturabiliyor; direksiyon sürücünün önünde ve elleri direksiyonda.
+    - [ ] Arka kapak açılıp kapanıyor, herkes aynı hâlini görüyor.
+    - [ ] Kasadaki hiçbir eşya havada durmuyor; alttaki alınınca üstteki iniyor.
+    - [ ] Tuktuk adadaki yollardan ve köprüden geçebiliyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
