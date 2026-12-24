@@ -1,6 +1,7 @@
 // Rocket Yard - G-22 / G-120: picking the cell lock. The rules; the lock itself is drawn by ASolitaryLockView.
 // Five pins. Hold the tension (right button), push a pin up (left button) and let go while it trembles at the shear line.
 // Pushing without tension, or past the line, is a force; the third force breaks the pick.
+// G-144: every pin has its own pace, the trembling is short, and a force shakes the pin that was set last loose again.
 #pragma once
 
 #include "Tactile/RYTaskRules.h"
@@ -12,7 +13,10 @@ namespace RYLockPick
 	// The rules measure in steps of the first drawing, downwards; ASolitaryLockView::UnitCm turns them into cm
 	constexpr double Shear = 318;   // the shear line
 	constexpr double Rest = 406;    // the bottom of a key pin at rest
-	constexpr double Near = 4.5;    // this close to the line the pin trembles (and sets when let go)
+	constexpr double Near = 3.4;    // this close to the line the pin trembles (and sets when let go)
+	constexpr double Past = 1.4;    // so far beyond the trembling it is a force
+	constexpr double NearPace = 15; // how quickly it goes through the trembling (steps/s)
+	constexpr double SlowPin = 54, FastPin = 84; // how quickly the pins go up to there (steps/s)
 	constexpr double PickReach = 24; // the pick works the pin whose middle is this close
 	inline double PinX(int I) { return 240 + I * 78; }
 	/** How far the resting pick's tip lifts a pin it passes under (D = pick x - pin x) */
@@ -37,8 +41,10 @@ namespace RYLockPick
 	{
 		int Len = 50;        // of the key pin
 		double Ok = 0;       // the lift that brings its top to the shear line
+		double Pace = 62;    // how quickly it goes up
 		double L = 0, V = 0; // lift now and its speed
 		bool bSet = false;
+		int SetAt = 0;       // the step in which it was set
 	};
 
 	/** Outcome 1 opened, 2 the pick broke; Grade = pins set */
