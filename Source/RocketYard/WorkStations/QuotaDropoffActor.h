@@ -39,6 +39,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> LampLight;
 
+	/** G-105: a standing tuktuk this near is unloaded as well, cm. Its parking place (DT_Tuktuk: Park) is 12 m from the stand */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Quota")
+	float TuktukReach = 1300.f;
+
 	/** The three sizes of each heap, one after the other */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> HeapSteps;

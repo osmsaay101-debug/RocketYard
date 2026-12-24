@@ -1,4 +1,5 @@
 #include "WorkStations/QuotaDropoffActor.h"
+#include "Algo/Reverse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
@@ -123,10 +124,18 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	{
 		Brought.Insert(Held, 0);
 	}
-	// G-79: a tuktuk that is parked beside the box is unloaded along with it
+	// G-79: a tuktuk that is parked beside the box is unloaded along with it; G-105: from its own place before the building too
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{
+		const int32 Before = Brought.Num();
 		It->BringTo(this, Brought);
+		if (Brought.Num() == Before && FMath::Abs(It->GetSpeed()) <= 60.f && FVector::Dist2D(GetActorLocation(), It->GetActorLocation()) <= TuktukReach)
+		{
+			TArray<ACaveOddity*> On;
+			ACaveOddity::GoodsOn(*It, On);
+			Algo::Reverse(On); // the last one put on lies on top
+			Brought.Append(On);
+		}
 	}
 
 	// G-80: only what the quota still asks for is taken; the rest stays where it is and counts tomorrow

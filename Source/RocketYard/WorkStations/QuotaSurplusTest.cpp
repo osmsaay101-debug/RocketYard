@@ -68,7 +68,7 @@ namespace QuotaSurplus
 			Ground->SetActorScale3D(FVector(60.f, 60.f, 1.f));
 			Ground->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 			Box = Spawn<AQuotaDropoffActor>(FVector::ZeroVector);
-			Tuktuk = Spawn<ATuktuk>(FVector(650.f, 0.f, 60.f));
+			Tuktuk = Spawn<ATuktuk>(FVector(665.f, 990.f, 60.f)); // as far from the box as its parking place is on the island
 			if (!bCaveFirst)
 			{
 				Cave = Spawn<ADailyCave>(FVector(60000.f, 0.f, 0.f));
