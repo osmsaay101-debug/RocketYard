@@ -3197,10 +3197,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Sayaç sunucuda dursun ve kayda yazılsın; eski kayıtlarda gemi uygun olan ilk gecede gelsin.
     3. Kara Borsa kuralı ve "her gece iki farklı gemi" değişmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] `RocketYard.NightBoats`: ikinci gece kesin, en çok 3 gece ara, Kara Borsa ve Dansöz'le çakışma yok, sayaç kayıttan geri geliyor.
-    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] `RocketYard.NightBoats`: ikinci gece kesin, en çok 3 gece ara, Kara Borsa ve Dansöz'le çakışma yok, sayaç kayıttan geri geliyor.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor.
+  - ⚠️ Kısmen: Oyunda denenmedi; güncellenen iki PIE testi (`test_f5_02_night_boats`, `test_g02_night_boats`) çalıştırılmadı.
+  - **Sonuç:** 6000 gecelik testte kumar gemisi gecelerin %33,5'inde geliyor (önce %21), en çok 3 gece ara veriyor (önce sınır yoktu). Dansöz, aynı gece gelemedikleri için %26'dan %21'e indi. Ayar: `MaxNightsWithoutCasino`, `CasinoSpawnWeight`.
+
+- [x] **G-108** Esrarkeş'in adı Hippi oldu — ✅ 2026-12-24 · Kişi 3 · a8435c93 · PR #160
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_NightBoats.*`, `AI_And_Events/PirateBoatBase.cpp`, `Core/GM_PrisonIsland.cpp`, `docs/GDD.md`, `docs/DIKEY_DILIM.md`.
+  - **Sorun:** (2026-12-24, kullanıcı) "esrarkeşin adını hippi yap".
+  - **Yapılacak:** Ekranda görünen ad "Hippi Teknesi" olsun. Koddaki kimlik (`Stoner`) ve dosya adları aynı kalır; kayıtlar bozulmaz. Eski test raporları ve bitmiş maddeler değişmez.
+  - **Bitti sayılır:**
+    - [x] Oyunun yazılarında "Esrarkeş" kalmadı; gecenin teknesi "Hippi Teknesi" diye yazılıyor (`RocketYard.NightBoats`).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
