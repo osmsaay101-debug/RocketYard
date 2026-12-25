@@ -113,11 +113,11 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 		{
 			if (Delivered > 0)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Maden arabasi teslim edildi! (+%d Tas Kota)"), Delivered)), ENotifySeverity::Success);
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Maden arabası teslim edildi! (+%d Taş Kota)"), Delivered)), ENotifySeverity::Success);
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Araba bos geldi; once icine cevher koy.")), ENotifySeverity::Warning);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Araba boş geldi; önce içine cevher koy.")), ENotifySeverity::Warning);
 			}
 		}
 	}
@@ -125,7 +125,7 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("2x Co-op itis hizi!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("2x Co-op itiş hızı!")));
 		}
 	}
 }

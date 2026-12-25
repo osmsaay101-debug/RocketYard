@@ -33,6 +33,7 @@
 #include "Player/CH_Prisoner.h"
 #include "ShaderCompiler.h"
 #include "Tactile/RYTactileComponent.h"
+#include "TimerManager.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYPistiRulesTest, "RocketYard.Pisti.Rules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYPistiTableTest, "RocketYard.Pisti.Table", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -453,7 +454,8 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("points"), Shown.Points[0] == Table->Rules.GetPoints(0) && Shown.Points[1] == Table->Rules.GetPoints(1) && Shown.Total[0] == Shown.Points[0]);
 	AddInfo(FString::Printf(TEXT("result %d : %d, cards %d : %d, pistis %d : %d"), Shown.Points[0], Shown.Points[1], Shown.Taken[0], Shown.Taken[1], Shown.Pistis[0], Shown.Pistis[1]));
 	FRYTactileHudState Hud;
-	TestTrue(TEXT("the panel tells the result"), Table->TactileHudState(P[0], Hud));
+	TestTrue(TEXT("the panel tells the result"), Table->TactileHudState(P[0], Hud) && Hud.Controls.Num() <= 3);
+	const int32 FirstDeck = Shown.Total[0];
 	AddInfo(FString::Printf(TEXT("panel: %s | %s | %s"), *Hud.Title.ToString(), *Hud.Subtitle.ToString(), *Hud.Status.ToString()));
 	Camera.Shoot(World, TEXT("9_result"), P[0]);
 
@@ -471,8 +473,8 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	// ---- getting up in the middle of a deck
 	P[2]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);
 	Wait(0.7f);
-	TestTrue(TEXT("one gets up: the deck is over, the other one stays"), Shown.Phase == EPistiPhase::Open && !P[2]->IsSeated() && Table->SeatOf(P[0]) == 0 && !Table->Sitters[2]
-		&& Shown.Stock == 52 && Private(0).Num() == 0 && Private(2).Num() == 0 && Shown.Total[0] == 0 && Table->CardsMatch());
+	TestTrue(TEXT("one of two gets up: the deck is over without points, the other one stays and keeps what he had (G-153)"), Shown.Phase == EPistiPhase::Open && !P[2]->IsSeated()
+		&& Table->SeatOf(P[0]) == 0 && !Table->Sitters[2] && Shown.Stock == 52 && Private(0).Num() == 0 && Private(2).Num() == 0 && Shown.Total[0] == FirstDeck && Table->CardsMatch());
 	TestTrue(TEXT("he stands on the floor beside the table"), FVector::Dist2D(P[2]->GetActorLocation(), Table->GetActorLocation()) > 60.0 && P[2]->GetActorLocation().Z > 60.0);
 
 	// ---- four players, two against two
@@ -480,6 +482,30 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	for (int32 i = 1; i < 4; ++i) { bSeated &= Sit(i) != INDEX_NONE; }
 	TestTrue(TEXT("four seats"), bSeated && Table->NumSeated() == 4);
 	Wait(1.f);
+	TestTrue(TEXT("others who sit down take nobody's points away"), Shown.Total[0] == FirstDeck && Shown.Total[1] == 0);
+
+	// ---- another game: never by one alone (G-153)
+	const int32 ToBatak = APistiTable::KindChoice + static_cast<int32>(ERYCardGame::Batak), ToPisti = APistiTable::KindChoice + static_cast<int32>(ERYCardGame::Pisti);
+	Choose(1, ToBatak);
+	Choose(2, ToBatak);
+	TestTrue(TEXT("he asks, one says yes: the others are still to answer"), Table->Ask.IsOpen() && !Table->Ask.bFirst && Shown.Kind == ERYCardGame::Pisti);
+	TestTrue(TEXT("the panel asks him"), Table->TactileHudState(P[0], Hud) && Hud.Controls.Num() == 3 && Hud.Status.ToString().Contains(TEXT("Batak")));
+	AddInfo(FString::Printf(TEXT("panel: %s"), *Hud.Status.ToString()));
+	Choose(0, APistiTable::DealChoice);
+	TestTrue(TEXT("nobody deals over a question"), Shown.Phase == EPistiPhase::Open);
+	Choose(3, APistiTable::NoChoice);
+	Choose(1, ToBatak);
+	TestTrue(TEXT("one no is enough, and he does not ask again at once"), !Table->Ask.IsOpen() && Shown.Kind == ERYCardGame::Pisti && Shown.Total[0] == FirstDeck);
+	Choose(0, ToBatak);
+	TestTrue(TEXT("the first one at the table asks"), Table->Ask.IsOpen() && Table->Ask.bFirst && Shown.Kind == ERYCardGame::Pisti);
+	Wait(Table->AskSeconds + 0.2f);
+	TestTrue(TEXT("nobody minds: another game, everybody starts again"), !Table->Ask.IsOpen() && Shown.Kind == ERYCardGame::Batak && Shown.Total[0] == 0);
+	Ready();
+	Choose(0, ToPisti);
+	for (int32 i = 1; i < 4; ++i) { Choose(i, ToPisti); }
+	TestTrue(TEXT("everybody wants it: at once"), !Table->Ask.IsOpen() && Shown.Kind == ERYCardGame::Pisti);
+	Ready();
+
 	Choose(1, APistiTable::DealChoice);
 	TestTrue(TEXT("four hands"), Shown.Phase == EPistiPhase::Play && Shown.Seats == 15 && Shown.Stock == 32 && Table->SideOf(0) == Table->SideOf(2) && Table->SideOf(1) == Table->SideOf(3)
 		&& Table->SideOf(0) != Table->SideOf(1));
@@ -500,11 +526,42 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	// ---- knocked out, and gone altogether
 	P[1]->ApplyTaserStun(1.f);
 	Wait(0.8f);
-	TestTrue(TEXT("knocked out: off the stool, the deck is over"), Table->SeatOf(P[1]) == INDEX_NONE && !Table->Sitters[1] && Shown.Phase == EPistiPhase::Open);
+	TestTrue(TEXT("knocked out: off the stool, the others play on (G-153)"), Table->SeatOf(P[1]) == INDEX_NONE && !Table->Sitters[1] && Shown.Phase == EPistiPhase::Play);
 	P[3]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);
 	Wait(0.2f);
+	TestTrue(TEXT("another one gets up: his cards stay in the game, nobody else gets them"), Shown.Phase == EPistiPhase::Play && !Table->Sitters[3] && Private(3).Num() == 0);
+	Wait(1.f);
+	TestEqual(TEXT("he may have his place back until the deck ends"), Sit(3), 3);
+	Wait(0.3f);
+	TestTrue(TEXT("with his own cards"), Private(3).Num() == Shown.InHand[3] && Secret());
+	P[3]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);
+	Table->PistiTarget = 1;
+	for (Guard = 0; Shown.Phase == EPistiPhase::Play && Guard < 90; ++Guard)
+	{
+		Ready();
+		if (Shown.Phase != EPistiPhase::Play) { break; }
+		if (Table->Sitters[Shown.Turn]) { PlayOne(); }
+		else { Wait(Table->GoneTurnSeconds + 0.6f); }
+	}
+	TestTrue(TEXT("the server plays the empty places to the end"), Shown.Phase == EPistiPhase::Result && Shown.Taken[0] + Shown.Taken[1] == 52);
+	TestTrue(TEXT("points for whoever still sits there, both partners the same"), Shown.Total[0] == Shown.Points[0] && Shown.Total[2] == Shown.Points[0] && Shown.Total[1] == 0 && Shown.Total[3] == 0);
+	TestTrue(TEXT("the first ones at the target win the match"), Shown.Champion == (Shown.Total[0] >= 1 ? 5 : 0));
 	Choose(0, APistiTable::DealChoice);
-	TestTrue(TEXT("the two that are left play on"), Shown.Phase == EPistiPhase::Play && Shown.Seats == 5);
+	TestTrue(TEXT("the result stands for a moment"), Shown.Phase == EPistiPhase::Result && Shown.ReadyAt - Shown.LandedAt >= Table->ResultSeconds - 0.01f);
+	Ready();
+	TestTrue(TEXT("the cards lie with whoever took them"), Table->CardsMatch());
+	Choose(0, APistiTable::DealChoice);
+	TestTrue(TEXT("the two that are left play on, in a new match"), Shown.Phase == EPistiPhase::Play && Shown.Seats == 5 && Shown.Champion == 0 && Shown.Total[0] == 0);
+	Table->PistiTarget = 51;
+
+	// ---- whoever is away for good does not keep the table busy
+	Ready();
+	Wait(2.f * Table->TurnSeconds + 3.f * Table->AwayTurnSeconds + 14.f);
+	TestTrue(TEXT("three moves of the server for him: he is off his stool, the deck is over"), !Table->Sitters[2] && !P[2]->IsSeated() && Table->SeatOf(P[0]) == 0 && Shown.Phase == EPistiPhase::Open);
+	Ready();
+	TestEqual(TEXT("he may sit down again"), Sit(2), 2);
+	Wait(0.3f);
+	Choose(0, APistiTable::DealChoice);
 	Ready();
 	P[2]->Destroy(); // the connection is gone: so is the prisoner
 	Wait(1.f);

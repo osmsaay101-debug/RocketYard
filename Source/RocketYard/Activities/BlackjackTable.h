@@ -31,6 +31,13 @@ struct FBlackjackPlace
 	/** Result: what comes back, the stake included */
 	UPROPERTY() int32 Back = 0;
 	UPROPERTY() TArray<uint8> Cards;
+
+	/** G-153, server only: whose stake this is, also when his body is gone; and for how many seconds he has sat here without one */
+	FCasinoPayee Payee;
+	float Idle = 0.f;
+
+	/** Somebody can sit down: a stake without a body belongs to a player who left in the middle of his hand */
+	bool IsFree() const { return !Who && Bet <= 0; }
 };
 
 USTRUCT()
@@ -86,6 +93,8 @@ public:
 protected:
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
+	virtual void ServerCutShort() override;
+	virtual bool ServerWatch() override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
 	FBlackjackShown Shown;
@@ -103,9 +112,10 @@ private:
 	// ---- server
 	void ServerTick();
 	void ServerStart();
-	void ServerSettle();
-	/** Places nobody stands at any more are free again; a stake that was not played goes back */
-	void ServerFreePlaces(bool bAll);
+	/** CutHands: a bit for every hand that could not be played to its end; its stake goes back */
+	void ServerSettle(uint32 CutHands = 0);
+	/** Places nobody stands at any more are free again; a stake that was not played goes back. Why: the first words of what is told */
+	void ServerFreePlaces(bool bAll, const TCHAR* Why = TEXT("Masadan kalktın,"));
 	/** After a stake: when to deal */
 	void ServerStakesChanged(bool bFirst);
 	/** After a move or a card at NextStep: until when the turn runs. TurnBefore: whose it was. */
@@ -114,6 +124,8 @@ private:
 	FRYBlackjack Game;
 	/** The last card has landed: from here on the next move counts */
 	double NextStep = 0.0;
+	/** G-153: whoever sits down or changes his chips puts the deal off, but not beyond this */
+	double LatestDeal = 0.0;
 
 	// ---- every machine
 	int32 PlaceOf(const ACH_Prisoner* Prisoner) const;
@@ -121,6 +133,8 @@ private:
 	int32 NumStakes() const;
 	/** The time for one turn: shorter the more hands are played */
 	float TurnSeconds() const;
+	/** G-153: how long a round with so many hands can take; none is begun that the ship would not wait for */
+	static float RoundSeconds(int32 Hands);
 	static FTransform PlaceFrame(int32 Place);
 	static FVector StakePlace(int32 Place);
 

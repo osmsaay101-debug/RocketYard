@@ -307,6 +307,23 @@ TArray<int8> FDailyCaveLayout::TightPlaces() const
 	return Tight;
 }
 
+FVector FDailyCaveLayout::NearestOnTrack(const FVector2D& At) const
+{
+	FVector Best = Track.Num() ? Track[0] : FVector::ZeroVector;
+	for (int32 i = 0; i + 1 < Track.Num(); ++i)
+	{
+		const FVector2D A(Track[i]);
+		const FVector2D Step = FVector2D(Track[i + 1]) - A;
+		const double Part = FMath::Clamp(FVector2D::DotProduct(At - A, Step) / FMath::Max(1.0, Step.SizeSquared()), 0.0, 1.0);
+		const FVector P = FMath::Lerp(Track[i], Track[i + 1], Part);
+		if (FVector2D::DistSquared(FVector2D(P), At) < FVector2D::DistSquared(FVector2D(Best), At))
+		{
+			Best = P;
+		}
+	}
+	return Best;
+}
+
 bool FDailyCaveLayout::NearTrack(const FVector2D& At, float Distance) const
 {
 	for (int32 i = 0; i + 1 < Track.Num(); ++i)

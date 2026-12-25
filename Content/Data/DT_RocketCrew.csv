@@ -1,0 +1,2 @@
+---,HelpSpeed,HelpHeat,HelpBand,HelpNoise,ShiftMin,ShiftMax,ShiftTime,SlipNoise,TurnNoise,NoiseFull,NoiseFade,FadeAfter,StepsTime,ListenTime,KnockTime,RestTime,Mercy,HeardLoudest,HeardOthers,QuietRelief,RunSpeed,ThrowSpeed,SiloRadius
+Default,1.45,1.35,0.035,0.4,4,7,1.8,10,0.4,100,5,2,2.5,6,2,40,0.35,15,5,5,420,450,1150

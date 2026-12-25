@@ -1,12 +1,14 @@
-// Rocket Yard - G-18: the mini-game HUD. A compact glass panel at the lower centre (above the hotbar) that shows what
-// the local player's tactile station (rocket rig, lock, pan, arm wrestle, dice, bellows...) or tool job (fishing,
-// mining, chopping) reports through FRYTactileHudState: title, step, status, progress, meters with a sweet zone and
-// the controls as key caps. Built entirely in C++ (no .uasset). Reads local / replicated state only.
+// Rocket Yard - G-18, G-154: the mini-game HUD. A piece of torn cardboard at the lower centre (above the hotbar) that shows
+// what the local player's tactile station (rocket rig, lock, pan, arm wrestle, dice, bellows...) or tool job (fishing,
+// mining, chopping) reports through FRYTactileHudState: its name on tape, the step, news on a dab of paint, progress as
+// marks or a stroke, meters with a sweet zone, the controls as metal key tags (RYScrapStyle). Built entirely in C++
+// (no .uasset). Reads local / replicated state only.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Tactile/RYTactileStation.h"
+#include "UI/RYScrapStyle.h"
 #include "WBP_TactileHud.generated.h"
 
 class UBorder;
@@ -16,6 +18,7 @@ class UHorizontalBoxSlot;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
+class UVerticalBoxSlot;
 class UWidget;
 class UWrapBox;
 
@@ -134,7 +137,7 @@ private:
 	void ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHudMeter& M);
 	void ApplyControl(FRYTactileHudControlRow& Row, const FRYTactileHudControl& C);
 	void Animate(float Dt);
-	/** Paints the top strip, the progress line and the rim in Color (the station's tone) */
+	/** Paints the progress line in Color (the station's tone) */
 	void PaintTone(const FLinearColor& Color);
 	/** G-128: the pointer of a station whose view stands still */
 	void MovePointer(const AActor* Station);
@@ -146,7 +149,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWidget> PanelRoot;
 	UPROPERTY(Transient) TObjectPtr<UBorder> PointerDot;
 	UPROPERTY(Transient) TObjectPtr<UBorder> Panel;
-	UPROPERTY(Transient) TObjectPtr<UBorder> Strip;
+	UPROPERTY(Transient) TObjectPtr<UBorder> TitleTape;
+	UPROPERTY(Transient) TObjectPtr<UBorder> ThinNews;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ThinNewsText;
+	UPROPERTY(Transient) FRYScrapTally Tally;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ProgressText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SubtitleText;
@@ -155,11 +161,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UHorizontalBoxSlot> ProgressFillSlot;
 	UPROPERTY(Transient) TObjectPtr<UHorizontalBoxSlot> ProgressRestSlot;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> MeterBox;
-	UPROPERTY(Transient) TObjectPtr<UHorizontalBox> StatusRow;
-	UPROPERTY(Transient) TObjectPtr<UBorder> StatusDot;
+	UPROPERTY(Transient) TObjectPtr<UBorder> StatusPaint;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatusText;
-	UPROPERTY(Transient) TObjectPtr<UWidget> Divider;
 	UPROPERTY(Transient) TObjectPtr<UWrapBox> ControlBox;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBoxSlot> ControlSlot;
 
 	UPROPERTY(Transient) TArray<FRYTactileHudMeterRow> MeterRows;
 	UPROPERTY(Transient) TArray<FRYTactileHudControlRow> ControlRows;
@@ -183,6 +188,7 @@ private:
 	// animation state
 	float Time = 0.f;
 	float StatusPop = 1.f;
+	float TallyPop = 1.f;
 	float ProgressTarget = -1.f;
 	float ProgressShown = -1.f;
 	float ProgressApplied = -1.f;

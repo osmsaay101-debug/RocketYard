@@ -31,7 +31,7 @@ def c_loaded():
         g = gs(k)
         sd = T.side(k)
         T.check("%s: day %d (want %d), HUD %s | %s" % (sd, g.get_editor_property("current_day"), e["day"], T.text(k, "Txt_DayNumber"), T.text(k, "Txt_PhaseName")),
-                g.get_editor_property("current_day") == e["day"] and T.text(k, "Txt_DayNumber") == "GUN %d" % e["day"] and T.text(k, "Txt_PhaseName") == "GUNDUZ")
+                g.get_editor_property("current_day") == e["day"] and T.text(k, "Txt_DayNumber") == "GÜN %d" % e["day"] and T.text(k, "Txt_PhaseName") == "GÜNDÜZ")
         T.check("%s: vault $%d" % (sd, g.get_editor_property("shared_vault_coins")), g.get_editor_property("shared_vault_coins") == e["vault"])
         parts = [str(p) for p in g.get_editor_property("rocket_parts_owned")]
         T.check("%s: the rocket parts %s" % (sd, parts), parts == e["parts"])

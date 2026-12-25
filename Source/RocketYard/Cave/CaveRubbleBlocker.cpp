@@ -50,12 +50,12 @@ void ACaveRubbleBlocker::Interact_Implementation(AController* Interactor)
 		SetCollapsed(false);
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gocuk acildi! Yol temiz.")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Göçük açıldı! Yol temiz.")), ENotifySeverity::Success);
 		}
 	}
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Gocuk kaziliyor (%d vurus kaldi)"), HitsRemaining)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Göçük kazılıyor (%d vuruş kaldı)"), HitsRemaining)));
 	}
 }
 
@@ -65,7 +65,7 @@ FText ACaveRubbleBlocker::GetInteractPrompt_Implementation() const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] Gocugu Kaz (%d vurus kaldi)"), HitsRemaining));
+	return FText::FromString(FString::Printf(TEXT("[E] Göçüğü Kaz (%d vuruş kaldı)"), HitsRemaining));
 }
 
 void ACaveRubbleBlocker::OnRep_RubbleState()

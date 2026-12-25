@@ -288,9 +288,9 @@ void ADailyLabyrinthMine::StartNewDayCave(int32 OptionalForcedSeed)
 				{
 					P->SetActorLocation(Wake + Offset, false, nullptr, ETeleportType::TeleportPhysics);
 				}
-				const TCHAR* ThemeName = ActiveTheme == ELabyrinthTheme::DampMoss ? TEXT("Nemli Magara")
+				const TCHAR* ThemeName = ActiveTheme == ELabyrinthTheme::DampMoss ? TEXT("Nemli Mağara")
 					: (ActiveTheme == ELabyrinthTheme::DryDusty ? TEXT("Kuru Tozlu Maden") : TEXT("Derin Bazalt Labirent"));
-				TellLabPlayer(P, FString::Printf(TEXT("Yeni gun magarasi! Tema: %s | Tas Stogu: %d (Kota: %d -> %%120)"), ThemeName, TotalStock, TodayQuota), ENotifySeverity::Success);
+				TellLabPlayer(P, FString::Printf(TEXT("Yeni gün mağarası! Tema: %s | Taş Stoğu: %d (Kota: %d -> %%120)"), ThemeName, TotalStock, TodayQuota), ENotifySeverity::Success);
 				Idx++;
 			}
 		}
@@ -1124,14 +1124,14 @@ FText ADailyLabyrinthMine::GetDynamicInteractPrompt(const UPrimitiveComponent* H
 	if (!HitComp) return FText::GetEmpty();
 	if (HitComp == CageMesh)
 	{
-		return FText::FromString(TEXT("[E] Yeni Gun Magarasi Olustur (Test)"));
+		return FText::FromString(TEXT("[E] Yeni Gün Mağarası Oluştur (Test)"));
 	}
 	if (const int32* KeyPtr = GhostCompToKey.Find(HitComp))
 	{
 		const int32 Piece = (*KeyPtr) % 3;
 		const int32 Wood = Settings().WoodPerSupportPiece;
 		const FString Cost = Wood > 0 ? FString::Printf(TEXT(" (%d Odun)"), Wood) : FString();
-		return FText::FromString((Piece == 2 ? TEXT("[E] Tavan Kirisi Kur") : TEXT("[E] Destek Diregi Kur")) + Cost);
+		return FText::FromString((Piece == 2 ? TEXT("[E] Tavan Kirişi Kur") : TEXT("[E] Destek Diregi Kur")) + Cost);
 	}
 	return FText::GetEmpty();
 }
@@ -1191,7 +1191,7 @@ bool ADailyLabyrinthMine::TryInstallSupportPiece(AController* Builder, int32 Poc
 		UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 		if (!Stash || !Stash->TryConsumeItem(false, FName(TEXT("Wood")), Wood))
 		{
-			TellLabPlayer(Prisoner, FString::Printf(TEXT("Odun yetmiyor! Destek parcasi basina %d odun lazim."), Wood), ENotifySeverity::Warning);
+			TellLabPlayer(Prisoner, FString::Printf(TEXT("Odun yetmiyor! Destek parçası başına %d odun lazım."), Wood), ENotifySeverity::Warning);
 			return false;
 		}
 	}
@@ -1202,7 +1202,7 @@ bool ADailyLabyrinthMine::TryInstallSupportPiece(AController* Builder, int32 Poc
 
 	if (P.SupportMask == LabAllPieces)
 	{
-		TellLabPlayer(Prisoner, TEXT("Iskelet tamam! Artik bu gevsek tas cebini guvenle kazabilirsin."), ENotifySeverity::Success);
+		TellLabPlayer(Prisoner, TEXT("İskelet tamam! Artık bu gevşek taş cebini güvenle kazabilirsin."), ENotifySeverity::Success);
 	}
 	return true;
 }
@@ -1222,7 +1222,7 @@ void ADailyLabyrinthMine::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveCompon
 	if (P.bRequiresSupport && P.SupportMask != LabAllPieces)
 	{
 		Multicast_FX(HitWorldLoc, 5);
-		TellLabPlayer(Miner, TEXT("Tavan gevsek! Kazmadan once onundeki iskeleti kur ([E] ile 2 direk + 1 kiris)."), ENotifySeverity::Warning);
+		TellLabPlayer(Miner, TEXT("Tavan gevşek! Kazmadan önce önündeki iskeleti kur ([E] ile 2 direk + 1 kiriş)."), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -1259,7 +1259,7 @@ void ADailyLabyrinthMine::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveCompon
 		}
 		else
 		{
-			TellLabPlayer(Miner, TEXT("Tas kirildi — bu sefer icinden sadece moloz cikti."), ENotifySeverity::Info);
+			TellLabPlayer(Miner, TEXT("Taş kırıldı — bu sefer içinden sadece moloz çıktı."), ENotifySeverity::Info);
 		}
 	}
 	else
@@ -1275,7 +1275,7 @@ void ADailyLabyrinthMine::AwardStone(ACH_Prisoner* Miner, int32 Amount, const FV
 	if (!Miner || Amount <= 0) return;
 	FInventoryItemData Stone;
 	Stone.ItemId = FName(TEXT("Stone"));
-	Stone.DisplayName = FText::FromString(TEXT("Tas"));
+	Stone.DisplayName = FText::FromString(TEXT("Taş"));
 	Stone.Category = EItemCategory::LegalQuota;
 	Stone.BaseValue = 12;
 	Stone.QuotaValue = 1;
@@ -1332,7 +1332,7 @@ void ADailyLabyrinthMine::SpawnRewardForPocket(const FLabyrinthPocketState& Pock
 			Prop->FinishSpawning(FTransform(OutNormal.Rotation(), PropLoc));
 			SpawnedLootActors.Add(Prop);
 		}
-		TellLabPlayer(Miner, FString::Printf(TEXT("Tasin icinden [%s] cikti! ([E] ile dene!)"), *Chosen->DisplayName.ToString()), ENotifySeverity::Success);
+		TellLabPlayer(Miner, FString::Printf(TEXT("Taşın içinden [%s] çıktı! ([E] ile dene!)"), *Chosen->DisplayName.ToString()), ENotifySeverity::Success);
 	}
 	else
 	{
@@ -1350,7 +1350,7 @@ void ADailyLabyrinthMine::SpawnRewardForPocket(const FLabyrinthPocketState& Pock
 			Pickup->InitDroppedItem(Item, Chosen->LootKind == ELabyrinthLootKind::Contraband, Toss);
 			SpawnedLootActors.Add(Pickup);
 		}
-		TellLabPlayer(Miner, FString::Printf(TEXT("SURPRIZ! Tasin icinden %s ($%d) dustu!"), *Chosen->DisplayName.ToString(), Chosen->BaseValue), ENotifySeverity::Success);
+		TellLabPlayer(Miner, FString::Printf(TEXT("SÜRPRİZ! Taşın içinden %s ($%d) düştü!"), *Chosen->DisplayName.ToString(), Chosen->BaseValue), ENotifySeverity::Success);
 	}
 }
 

@@ -48,6 +48,6 @@ def drop():
 
 
 STEPS = [(2.5, s_start), (1.5, lambda: look(at(-90, 0, 70))), (1.5, lambda: T.shot(0, "bed_eye")), (0.8, lambda: None)]
-for iid, name in (("Wood", "Odun"), ("Hay", "Misir"), ("Fish", "Mercan Baligi"), ("Fish", "Uskumru Baligi"), ("Stone", "Tas"), ("FishMeat", "Balik Eti"), ("IronOre", "Demir Cevheri"), ("MetalSupport", "Metal Destek")):
+for iid, name in (("Wood", "Odun"), ("Hay", "Mısır"), ("Fish", "Mercan Balığı"), ("Fish", "Uskumru Balığı"), ("Stone", "Tas"), ("FishMeat", "Balık Eti"), ("IronOre", "Demir Cevheri"), ("MetalSupport", "Metal Destek")):
     STEPS += [(0.2, give(iid, name)), (1.3, lambda n=name: T.shot(0, "held_" + n.replace(" ", "_"))), (0.8, drop)]
 T.run("g89_view", STEPS)

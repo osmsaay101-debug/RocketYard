@@ -72,7 +72,7 @@ void ACaveNoiseManager::AddNoise(float Amount, AController* InstigatorController
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("DIKKAT! Magarada gocuk oldu! Cikis tikanmis olabilir!")), ENotifySeverity::Danger);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("DİKKAT! Mağarada göçük oldu! Çıkış tıkanmış olabilir!")), ENotifySeverity::Danger);
 				}
 			}
 		}

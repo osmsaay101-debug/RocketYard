@@ -44,8 +44,8 @@ AFarmBasketRack::AFarmBasketRack()
 
 	BasketFor = TEXT("Hay");
 	PilePlaces = { FTransform(FRotator(0.0, 14.0, 0.0), FVector(-29.0, 1.5, 39.6)), FTransform(FRotator(0.0, 51.0, 0.0), FVector(30.0, -1.0, 39.6)) };
-	TakenText = TEXT("Sepet elinde: tarlada kopardigin misir icine dolar.");
-	TakeLine = TEXT("MISIR SEPETI AL");
+	TakenText = TEXT("Sepet elinde: tarlada kopardığın mısır içine dolar.");
+	TakeLine = TEXT("MISIR SEPETİ AL");
 }
 
 AFishBasketRack::AFishBasketRack()
@@ -62,8 +62,8 @@ AFishBasketRack::AFishBasketRack()
 	PilePlaces = { FTransform(FRotator(0.0, 90.0, 0.0), FVector(-41.0, 4.0, 38.2)), FTransform(FRotator(0.0, 90.0, 0.0), FVector(41.0, 4.0, 38.2)) };
 	PileStep = 12.f;
 	PileTwist = 1.6f;
-	TakenText = TEXT("Balik sepeti elinde: yakinina koy ya da elinde tut, tuttugun balik icine girer.");
-	TakeLine = TEXT("BALIK SEPETI AL");
+	TakenText = TEXT("Balık sepeti elinde: yakınına koy ya da elinde tut, tuttuğun balık içine girer.");
+	TakeLine = TEXT("BALIK SEPETİ AL");
 }
 
 void AFarmBasketRack::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -145,7 +145,7 @@ void AFarmBasketRack::Interact_Implementation(AController* Interactor)
 	}
 	else if (OddLocal::HandsFree(Who))
 	{
-		OddLocal::Tell(Who, TEXT("Bos sepet kalmadi, hepsi kullanimda."), ENotifySeverity::Warning);
+		OddLocal::Tell(Who, TEXT("Boş sepet kalmadı, hepsi kullanımda."), ENotifySeverity::Warning);
 	}
 	Count();
 }

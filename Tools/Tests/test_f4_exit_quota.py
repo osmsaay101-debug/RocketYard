@@ -162,7 +162,7 @@ def s_fish():
     me = T.pawn(0)
     f = unreal.InventoryItemData()
     f.set_editor_property("item_id", "Fish")
-    f.set_editor_property("display_name", "Balik")
+    f.set_editor_property("display_name", "Balık")
     f.set_editor_property("category", unreal.ItemCategory.LEGAL_QUOTA)
     f.set_editor_property("quota_value", 1)
     f.set_editor_property("quantity", S["targets"]["Fish"])

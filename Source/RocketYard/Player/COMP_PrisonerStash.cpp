@@ -213,7 +213,7 @@ void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item)
 	}
 
 	const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-	TellOwner(FString::Printf(TEXT("Bel cantan dolu! Yere dustu: %s x%d"), *Label, Item.Quantity), ENotifySeverity::Warning);
+	TellOwner(FString::Printf(TEXT("Bel çantan dolu! Yere düştü: %s x%d"), *Label, Item.Quantity), ENotifySeverity::Warning);
 }
 
 void UCOMP_PrisonerStash::EquipOxygenTank()
@@ -304,6 +304,7 @@ int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
 		}
 		else
 		{
+			Items[i].Cracks -= FMath::RoundToInt(static_cast<float>(Items[i].Cracks) * Take / Have);
 			Items[i].Quantity = Have - Take;
 		}
 	}
@@ -332,6 +333,7 @@ void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhe
 	if (FInventoryItemData* Same = SecretStash.FindByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; }))
 	{
 		Same->Quantity += FMath::Max(1, Item.Quantity);
+		Same->Cracks += Item.Cracks;
 		return;
 	}
 
@@ -508,7 +510,7 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 			if (CurrentOxygen <= 0.f)
 			{
 				OnOxygenDepleted.Broadcast();
-				TellOwner(TEXT("OKSIJENIN BITTI! Yuzeye cik."), ENotifySeverity::Danger);
+				TellOwner(TEXT("OKSİJENİN BİTTİ! Yüzeye çık."), ENotifySeverity::Danger);
 			}
 		}
 	}
@@ -572,6 +574,8 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 		{
 			FInventoryItemData SplitStack = Items[FromIdx];
 			SplitStack.Quantity = MoveQty;
+			SplitStack.Cracks = FMath::RoundToInt(static_cast<float>(SplitStack.Cracks) * MoveQty / SourceQty); // G-156: each part takes its share
+			Items[FromIdx].Cracks -= SplitStack.Cracks;
 			SplitStack.SlotIndex = ToSlot;
 			Items[FromIdx].Quantity = SourceQty - MoveQty;
 			Items.Add(SplitStack);
@@ -583,6 +587,9 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 	if (Items[ToIdx].ItemId == Items[FromIdx].ItemId)
 	{
 		// Merge into target stack
+		const int32 MovedCracks = FMath::RoundToInt(static_cast<float>(Items[FromIdx].Cracks) * MoveQty / SourceQty);
+		Items[ToIdx].Cracks += MovedCracks;
+		Items[FromIdx].Cracks -= MovedCracks;
 		Items[ToIdx].Quantity += MoveQty;
 		if (MoveQty >= SourceQty)
 		{
@@ -636,6 +643,8 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 
 	FInventoryItemData DroppedData = Items[FromIdx];
 	DroppedData.Quantity = DropQty;
+	DroppedData.Cracks = FMath::RoundToInt(static_cast<float>(DroppedData.Cracks) * DropQty / SourceQty);
+	Items[FromIdx].Cracks -= DroppedData.Cracks;
 	DroppedData.SlotIndex = -1;
 
 	if (DropQty >= SourceQty)
@@ -671,7 +680,7 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
 		{
 			const FString Label = DroppedData.DisplayName.IsEmpty() ? DroppedData.ItemId.ToString() : DroppedData.DisplayName.ToString();
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yere birakildi: %s x%d"), *Label, DropQty)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yere bırakıldı: %s x%d"), *Label, DropQty)));
 		}
 	}
 }
@@ -680,7 +689,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 {
 	FInventoryItemData TallowItem;
 	TallowItem.ItemId = FName(TEXT("Tallow"));
-	TallowItem.DisplayName = FText::FromString(TEXT("Ic Yagi"));
+	TallowItem.DisplayName = FText::FromString(TEXT("İç Yağı"));
 	TallowItem.Category = EItemCategory::LegalQuota;
 	TallowItem.BaseValue = 18;
 	TallowItem.QuotaValue = 0;
@@ -688,7 +697,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 
 	FInventoryItemData MeatItem;
 	MeatItem.ItemId = FName(TEXT("FishMeat"));
-	MeatItem.DisplayName = FText::FromString(TEXT("Balik Eti"));
+	MeatItem.DisplayName = FText::FromString(TEXT("Balık Eti"));
 	MeatItem.Category = EItemCategory::LegalQuota;
 	MeatItem.BaseValue = 30;
 	MeatItem.QuotaValue = 1;
@@ -703,7 +712,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 	{
 		FInventoryItemData Pearl;
 		Pearl.ItemId = FName(TEXT("RarePearl"));
-		Pearl.DisplayName = FText::FromString(TEXT("Nadir Inci"));
+		Pearl.DisplayName = FText::FromString(TEXT("Nadir İnci"));
 		Pearl.Category = EItemCategory::Contraband;
 		Pearl.BaseValue = 120;
 		Pearl.QuotaValue = 2;
@@ -716,8 +725,8 @@ void UCOMP_PrisonerStash::GiveFishInside()
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
-				? (bPearlFits ? TEXT("Baligin icinden NADIR INCI cikti! Bel cantanda.") : TEXT("Baligin icinden NADIR INCI cikti!"))
-				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")), ENotifySeverity::Success);
+				? (bPearlFits ? TEXT("Balığın içinden NADİR İNCİ çıktı! Bel çantanda.") : TEXT("Balığın içinden NADİR İNCİ çıktı!"))
+				: TEXT("Balığın içi çıkarıldı: +1 İç Yağı, +1 Balık Eti")), ENotifySeverity::Success);
 		}
 	}
 }

@@ -638,17 +638,17 @@ void ADormFixture::SitDown(ACH_Prisoner* Prisoner)
 {
 	if (IsValid(Occupant) && Occupant != Prisoner && Occupant->GetSeat() == SeatPoint)
 	{
-		Tell(Prisoner, Type == EDormFixture::Bed ? TEXT("Bu yatak dolu.") : TEXT("Dolu! Sirani bekle."));
+		Tell(Prisoner, Type == EDormFixture::Bed ? TEXT("Bu yatak dolu.") : TEXT("Dolu! Sıranı bekle."));
 		return;
 	}
 	if (Prisoner->IsSeated())
 	{
-		Tell(Prisoner, TEXT("Once oturdugun yerden kalk."));
+		Tell(Prisoner, TEXT("Önce oturduğun yerden kalk."));
 		return;
 	}
 	if (Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish())
 	{
-		Tell(Prisoner, TEXT("Once elindekini birak."));
+		Tell(Prisoner, TEXT("Önce elindekini bırak."));
 		return;
 	}
 	if (const URYTactileComponent* Tactile = Prisoner->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
@@ -669,7 +669,7 @@ void ADormFixture::SitDown(ACH_Prisoner* Prisoner)
 	if (Type == EDormFixture::Bed)
 	{
 		PlayFor(EDormSound::BedCreak);
-		Tell(Prisoner, TEXT("Uzandin. Enerjin cabuk doluyor."));
+		Tell(Prisoner, TEXT("Uzandın. Enerjin çabuk doluyor."));
 	}
 	else
 	{
@@ -696,7 +696,7 @@ void ADormFixture::StandUp(ACH_Prisoner* Prisoner)
 	}
 	else if (!Prisoner->IsTased())
 	{
-		Tell(Prisoner, TEXT("Rahatladin. Ellerini yikamayi unutma!"));
+		Tell(Prisoner, TEXT("Rahatladın. Ellerini yıkamayı unutma!"));
 	}
 	if (RYRagdoll::IsActive(Prisoner))
 	{
@@ -823,7 +823,7 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 		SetOn(!bOn);
 		if (bOn)
 		{
-			Tell(Prisoner, TEXT("Elini yuzunu yikadin."));
+			Tell(Prisoner, TEXT("Elini yüzünü yıkadın."));
 		}
 		break;
 	case EDormFixture::Lamp:
@@ -834,7 +834,7 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 		if (Paper.TearsLeft == 0 && ADormCanteen::TakePaper(Prisoner)) // G-115
 		{
 			NewRoll();
-			Tell(Prisoner, TEXT("Yeni rulo takildi."));
+			Tell(Prisoner, TEXT("Yeni rulo takıldı."));
 		}
 		else
 		{
@@ -876,17 +876,17 @@ FText ADormFixture::GetInteractPrompt_Implementation() const
 			}
 			return FText::FromString(Type == EDormFixture::Bed ? TEXT("Yatak Dolu") : TEXT("Tuvalet Dolu"));
 		}
-		return RYUseKeys::Line(ERYUse::Ride, Type == EDormFixture::Bed ? TEXT("Yataga Uzan") : TEXT("Tuvalete Otur"));
+		return RYUseKeys::Line(ERYUse::Ride, Type == EDormFixture::Bed ? TEXT("Yatağa Uzan") : TEXT("Tuvalete Otur"));
 	case EDormFixture::Sink:
-		return FText::FromString(bOn ? TEXT("[E] Muslugu Kapat") : TEXT("[E] Muslugu Ac"));
+		return FText::FromString(bOn ? TEXT("[E] Musluğu Kapat") : TEXT("[E] Musluğu Aç"));
 	case EDormFixture::Lamp:
-		return FText::FromString(bOn ? TEXT("[E] Lambayi Sondur") : TEXT("[E] Lambayi Yak"));
+		return FText::FromString(bOn ? TEXT("[E] Lambayı Söndür") : TEXT("[E] Lambayı Yak"));
 	case EDormFixture::Paper:
 		if (const APlayerController* PC = Paper.TearsLeft == 0 ? GetWorld()->GetFirstPlayerController() : nullptr; PC && ADormCanteen::HoldsPaper(Cast<ACH_Prisoner>(PC->GetPawn())))
 		{
 			return FText::FromString(TEXT("[E] Yeni Ruloyu Tak")); // G-115
 		}
-		return FText::FromString(Paper.TearsLeft == 0 ? TEXT("Kagit Bitti") : Paper.bOut ? TEXT("[E] Kagidi Kopar") : TEXT("[E] Ruloyu Cevir"));
+		return FText::FromString(Paper.TearsLeft == 0 ? TEXT("Kağıt Bitti") : Paper.bOut ? TEXT("[E] Kağıdı Kopar") : TEXT("[E] Ruloyu Çevir"));
 	default:
 		return FText::GetEmpty();
 	}

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 
 /** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. Loot: rocks side by side. Old: chest and old cart. */
 enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas };
@@ -147,6 +148,8 @@ public:
 	TArray<int8> TightPlaces() const;
 	/** The track passes within so many centimetres of a place on the ground plan */
 	bool NearTrack(const FVector2D& At, float Distance) const;
+	/** G-157: the place in the middle of the track that is nearest to this one */
+	FVector NearestOnTrack(const FVector2D& At) const;
 
 	// ---- the rock ----
 	/** The floor is the same everywhere, so every tunnel meets the others at the right height */

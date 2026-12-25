@@ -313,7 +313,7 @@ bool ADormCanteen::HasFullHand(const ACH_Prisoner* Prisoner)
 {
 	if (TreatOf(Prisoner) || AClubStage::DrinkOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
-		CanteenLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
+		CanteenLocal::Tell(Prisoner, TEXT("Önce elindekini bitir."));
 		return true;
 	}
 	return false;
@@ -360,7 +360,7 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	}
 	if (!IsOpenNow())
 	{
-		CanteenLocal::Tell(Prisoner, TEXT("Kantin kapandi, sabah acilir."));
+		CanteenLocal::Tell(Prisoner, TEXT("Kantin kapandı, sabah açılır."));
 		return;
 	}
 	const bool bPack = Row->Kind == ECanteenKind::Cigarette;
@@ -376,12 +376,12 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	}
 	if (!bPack && !CanHold(Prisoner))
 	{
-		CanteenLocal::Tell(Prisoner, TEXT("Once ellerini bosalt."));
+		CanteenLocal::Tell(Prisoner, TEXT("Önce ellerini boşalt."));
 		return;
 	}
 	if (!Prisoner->GetStashComponent()->SpendPersonalCoins(Row->Price))
 	{
-		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, $%d lazim."), Row->Price), ENotifySeverity::Warning);
+		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, $%d lazım."), Row->Price), ENotifySeverity::Warning);
 		Multicast_Fx(Prisoner, ECanteenFx::NoMoney, static_cast<uint8>(Product));
 		return;
 	}
@@ -389,7 +389,7 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	{
 		const bool bFirst = Pocket->GetPacks().Num() == 0;
 		Pocket->ServerAdd(Ids[Product], Row->Uses);
-		CanteenLocal::Tell(Prisoner, bFirst ? FString(TEXT("Paket cebinde. [7] ile bir tane cikar, sol tik ile yak."))
+		CanteenLocal::Tell(Prisoner, bFirst ? FString(TEXT("Paket cebinde. [7] ile bir tane çıkar, sol tık ile yak."))
 			: FString::Printf(TEXT("Paket cebinde: %d sigaran var."), Pocket->CountInPocket()), ENotifySeverity::Success);
 	}
 	else
@@ -414,7 +414,7 @@ void ADormCanteen::ServerUse(ACH_Prisoner* Prisoner)
 	if (InHand[Mine].UsesLeft == 0 && Row->BoostSeconds > 0.f)
 	{
 		Prisoner->GetStaminaComponent()->StartBoost(Row->BoostSeconds);
-		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%.0f saniye daha hizlisin!"), Row->BoostSeconds), ENotifySeverity::Success);
+		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%.0f saniye daha hızlısın!"), Row->BoostSeconds), ENotifySeverity::Success);
 	}
 	Multicast_Fx(Prisoner, ECanteenFx::Use, InHand[Mine].Product);
 	ForceNetUpdate();
@@ -488,7 +488,7 @@ void ADormCanteen::ServerTake(ACH_Prisoner* Prisoner, ACanteenItem* Item)
 		{
 			Item->Destroy();
 		}
-		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%d sigara cebinde. [7] ile bir tane cikar."), Takes), ENotifySeverity::Success);
+		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%d sigara cebinde. [7] ile bir tane çıkar."), Takes), ENotifySeverity::Success);
 		return;
 	}
 	if (!CanHold(Prisoner) || HasFullHand(Prisoner))
@@ -583,7 +583,7 @@ FText ADormCanteen::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	const FString Name = Row->DisplayName.ToString();
 	return FText::FromString(Row->Kind == ECanteenKind::Paper ? Name + TEXT(": biten rulonun yerine tak")
-		: FString::Printf(TEXT("[Sol Tik] %s Ic (%d/%d)"), *Name, static_cast<int32>(Mine->UsesLeft), Row->Uses));
+		: FString::Printf(TEXT("[Sol Tık] %s İç (%d/%d)"), *Name, static_cast<int32>(Mine->UsesLeft), Row->Uses));
 }
 
 FText ADormCanteen::GetInteractPrompt_Implementation() const
@@ -593,14 +593,14 @@ FText ADormCanteen::GetInteractPrompt_Implementation() const
 	const ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 	if (!IsOpenNow())
 	{
-		return FText::FromString(TEXT("Kantin kapali, sabah acilir"));
+		return FText::FromString(TEXT("Kantin kapalı, sabah açılır"));
 	}
 	if (!Row || !Prisoner || (TreatOf(Prisoner) && Row->Kind != ECanteenKind::Cigarette))
 	{
 		return FText::GetEmpty();
 	}
 	const FString Name = Row->DisplayName.ToString();
-	return Prisoner->GetStashComponent()->PersonalBlackMarketCoins < Row->Price ? FText::FromString(FString::Printf(TEXT("%s: $%d lazim"), *Name, Row->Price))
+	return Prisoner->GetStashComponent()->PersonalBlackMarketCoins < Row->Price ? FText::FromString(FString::Printf(TEXT("%s: $%d lazım"), *Name, Row->Price))
 		: RYUseKeys::Line(ERYUse::Use, FString::Printf(TEXT("%s Al ($%d)"), *Name, Row->Price));
 }
 

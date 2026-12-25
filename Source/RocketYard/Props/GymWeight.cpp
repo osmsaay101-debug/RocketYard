@@ -260,7 +260,7 @@ void AGymWeight::Interact_Implementation(AController* Interactor)
 	}
 	if (Prisoner->GetCarryComponent()->WhatIsInHands() != ERYInHands::Nothing && Prisoner->GetCarryComponent()->WhatIsInHands() != ERYInHands::Tool)
 	{
-		GymWeightLocal::Tell(Prisoner, TEXT("Once elindekini birak."));
+		GymWeightLocal::Tell(Prisoner, TEXT("Önce elindekini bırak."));
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -738,5 +738,5 @@ void AGymWeight::UpdateVisual()
 
 FText AGymWeight::GetInteractPrompt_Implementation() const
 {
-	return GetAttachParentActor() ? FText::GetEmpty() : RYUseKeys::Line(ERYUse::Take, IsDumbbell() ? TEXT("Dambili Al") : TEXT("Agirligi Al"));
+	return GetAttachParentActor() ? FText::GetEmpty() : RYUseKeys::Line(ERYUse::Take, IsDumbbell() ? TEXT("Dambılı Al") : TEXT("Ağırlığı Al"));
 }

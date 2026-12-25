@@ -76,7 +76,7 @@ void UCOMP_SoilVacuum::Work(double Now)
 		return;
 	}
 	NextStep = Now + 0.15;
-	Tell(Cast<UInstancedStaticMeshComponent>(Hit.GetComponent()) ? TEXT("Tas hortuma sigmaz, onu kazmayla kir!") : TEXT("Kara kaya cekilmez. Kahverengi topraga tut!"), Now);
+	Tell(Cast<UInstancedStaticMeshComponent>(Hit.GetComponent()) ? TEXT("Taş hortuma sığmaz, onu kazmayla kır!") : TEXT("Kara kaya çekilmez. Kahverengi toprağa tut!"), Now);
 }
 
 // =====================================================================================================================

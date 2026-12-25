@@ -2,6 +2,7 @@
 #include "Algo/Reverse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
@@ -151,23 +152,24 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	const FString Left = FString::Printf(TEXT("Fazla %d adet yarinin kotasina kaliyor."), Rest);
+	const FString Left = FString::Printf(TEXT("Fazla %d adet yarının kotasına kalıyor."), Rest);
 	if (TotalDelivered > 0)
 	{
 		Stash->ReduceSuspicion(FMath::Min(10.f, TotalDelivered * 0.5f));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi! %s"), TotalDelivered, Rest > 0 ? *Left : TEXT(""))), ENotifySeverity::Success);
+		UCOMP_PrisonerWatch::HonestWork(Prisoner); // G-156
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak günlük kotaya teslim edildi! %s"), TotalDelivered, Rest > 0 ? *Left : TEXT(""))), ENotifySeverity::Success);
 	}
 	else if (Rest > 0)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bugunun kotasi bunlari artik istemiyor. ") + Left), ENotifySeverity::Info);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bugünün kotası bunları artık istemiyor. ") + Left), ENotifySeverity::Info);
 	}
 	else
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak getirmedin (odun, tas, misir, balik).")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanın istediği bir kaynak getirmedin (odun, taş, mısır, balık).")), ENotifySeverity::Warning);
 	}
 }
 
 FText AQuotaDropoffActor::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Gunluk Kotayi Teslim Et"));
+	return FText::FromString(TEXT("[E] Günlük Kotayı Teslim Et"));
 }

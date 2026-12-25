@@ -1489,7 +1489,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("GIRILMEZ! -%d. kat tamamlanmadan alt kata inilmez! (%d / %d)"),
+				TEXT("GİRİLMEZ! -%d. kat tamamlanmadan alt kata inilmez! (%d / %d)"),
 				LockedLayer, Done, GetRequiredCellsForLayer(LockedLayer))), ENotifySeverity::Warning);
 		}
 		return;
@@ -1499,7 +1499,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kaya cok sert (maden siniri)! Yumusak toprak veya cevheri kaz.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kaya çok sert (maden sınırı)! Yumuşak toprak veya cevheri kaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1557,7 +1557,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU! Desteksiz bolgeden sonra cevher kirdin! Once [E] ile iskeleti kur!")), ENotifySeverity::Danger);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GÖÇÜK OLDU! Desteksiz bölgeden sonra cevher kırdın! Önce [E] ile iskeleti kur!")), ENotifySeverity::Danger);
 		}
 		return;
 	}
@@ -1597,7 +1597,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 		else
 		{
 			OreDrop.ItemId = FName(TEXT("VolcanoDiamond"));
-			OreDrop.DisplayName = FText::FromString(TEXT("Volkan Elmasi Cevheri"));
+			OreDrop.DisplayName = FText::FromString(TEXT("Volkan Elması Cevheri"));
 			OreDrop.Category = EItemCategory::Contraband;
 			OreDrop.BaseValue = 400;
 			OreDrop.Quantity = 1;
@@ -1628,7 +1628,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity) + CoopText), ENotifySeverity::Success);
+				TEXT("Cevher kırıldı! Yere %s x%d düştü! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity) + CoopText), ENotifySeverity::Success);
 		}
 	}
 }
@@ -1643,7 +1643,7 @@ void AVoxelMineGrid::GiveMineStone(ACH_Prisoner* Miner) const
 
 	FInventoryItemData StoneItem;
 	StoneItem.ItemId = FName(TEXT("Stone"));
-	StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
+	StoneItem.DisplayName = FText::FromString(TEXT("Taş"));
 	StoneItem.Category = EItemCategory::LegalQuota;
 	StoneItem.BaseValue = 12;
 	StoneItem.QuotaValue = 1;
@@ -1725,7 +1725,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 					if (PC)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GÖÇÜK OLDU! Desteksiz bloktan sonra ilerledin! Önce [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
 					}
 					continue;
 				}
@@ -1742,7 +1742,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 				if (PC)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bölüm açıldı (+Taş)! İlerlemeden önce [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
 				}
 			}
 		}
@@ -1818,10 +1818,10 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			if (PC)
 			{
 				const FString Msg = bNeedsTallow
-					? TEXT("Maden feneri icin 1 IC YAGI lazim!")
+					? TEXT("Maden feneri için 1 İÇ YAĞI lazım!")
 					: bNeedsMetal
-						? TEXT("Metal iskelet destegi icin 1 METAL DESTEK lazim!")
-						: TEXT("Tahta destek icin 1 ODUN lazim!");
+						? TEXT("Metal iskelet desteği için 1 METAL DESTEK lazım!")
+						: TEXT("Tahta destek için 1 ODUN lazım!");
 				PC->Client_ShowStatusMessage(FText::FromString(Msg), ENotifySeverity::Warning);
 			}
 			return;
@@ -1849,13 +1849,13 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			if (LayerNum > 0 && IsLayerCompleted(LayerNum))
 			{
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("-%d. Kat acilis hedefi tamamlandi (%d/%d)! GIRILMEZ bariyeri acildi, asansor alt kata iniyor artik!"),
+					TEXT("-%d. Kat açılış hedefi tamamlandı (%d/%d)! GİRİLMEZ bariyeri açıldı, asansör alt kata iniyor artık!"),
 					LayerNum, CountCompletedCellsInLayer(LayerNum), LayerReq)), ENotifySeverity::Success);
 			}
 			else
 			{
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("Iskelet TAMAMLANDI (%d Odun + %d Metal + %d Ic Yagi)!"), ReqWood, ReqMetal, ReqTallow)), ENotifySeverity::Success);
+					TEXT("İskelet TAMAMLANDI (%d Odun + %d Metal + %d İç Yağı)!"), ReqWood, ReqMetal, ReqTallow)), ENotifySeverity::Success);
 			}
 		}
 		else
@@ -1864,8 +1864,8 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			const int32 MetalDone = FMath::Clamp(NextStep - ReqWood, 0, ReqMetal);
 			const int32 TallowDone = FMath::Max(0, NextStep - ReqWood - ReqMetal);
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s yerlestirildi! (Odun: %d/%d | Metal: %d/%d | Ic Yagi: %d/%d)"),
-				bNeedsTallow ? TEXT("Yag feneri") : (bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca")),
+				TEXT("%s yerleştirildi! (Odun: %d/%d | Metal: %d/%d | İç Yağı: %d/%d)"),
+				bNeedsTallow ? TEXT("Yağ feneri") : (bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parça")),
 				WoodDone, ReqWood, MetalDone, ReqMetal, TallowDone, ReqTallow)));
 		}
 	}
@@ -1878,7 +1878,7 @@ ERYHandGesture AVoxelMineGrid::GetHandGesture_Implementation(APawn* Who, const F
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] ISKELET KUR"));
+	return FText::FromString(TEXT("[E] İSKELET KUR"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const
@@ -1905,7 +1905,7 @@ FText AVoxelMineGrid::GetGhostInteractPromptForLocation(const FVector& ViewerWor
 {
 	int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
 	GetClosestGhostCellProgress(ViewerWorldLoc, WoodDone, MetalDone, TallowDone);
-	return FText::FromString(FString::Printf(TEXT("[E] ISKELET KUR (Odun: %d/8 | Metal: %d/4 | Ic Yagi: %d/1)"), WoodDone, MetalDone, TallowDone));
+	return FText::FromString(FString::Printf(TEXT("[E] İSKELET KUR (Odun: %d/8 | Metal: %d/4 | İç Yağı: %d/1)"), WoodDone, MetalDone, TallowDone));
 }
 
 void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc, uint8 FXType)

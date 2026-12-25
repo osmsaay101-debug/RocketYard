@@ -84,7 +84,9 @@ int32 FRYTrade::GetPrice(FName Buyer, const FInventoryItemData& Item)
 		return Item.BaseValue;
 	}
 	const int32* More = Row->BuyerPrices.Find(Buyer);
-	return More ? *More : Row->Value;
+	// G-156: every crack takes a quarter off, a stack is worth its average
+	const float Wear = FMath::Clamp(static_cast<float>(Item.Cracks) / FMath::Max(1, Item.Quantity), 0.f, 3.f);
+	return FMath::RoundToInt((More ? *More : Row->Value) * (1.f - 0.25f * Wear));
 }
 
 int32 FRYTrade::GetPriceToday(const UWorld* World, FName Buyer, const FInventoryItemData& Item)

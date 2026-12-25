@@ -39,7 +39,7 @@ void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 	Txt_SeatStatus->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_SeatStatus, 3.f);
 
-	Txt_LaunchCountdown = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LaunchCountdown"), TEXT("Kalkis hazir degil"), 14, RYStyle::Warn);
+	Txt_LaunchCountdown = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LaunchCountdown"), TEXT("Kalkış hazır değil"), 14, RYStyle::Warn);
 	Txt_LaunchCountdown->SetAutoWrapText(true);
 	Txt_LaunchCountdown->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_LaunchCountdown, 5.f);
@@ -137,7 +137,7 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 	{
 		// Caps title (G-18 heading style)
 		Txt_StageTitle->SetText(FText::FromString(bFinished ? FString(TEXT("ROKET TAMAM"))
-			: FString::Printf(TEXT("PARCA %d/%d: %s"), RocketSite->PartsBuilt + 1, ARocketSiteBase::PartCount, *NextLabel.ToUpper())));
+			: FString::Printf(TEXT("PARÇA %d/%d: %s"), RocketSite->PartsBuilt + 1, ARocketSiteBase::PartCount, *NextLabel.ToUpper())));
 	}
 
 	if (Bar_AssemblyProgress)
@@ -148,7 +148,7 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 
 	if (Txt_SeatStatus)
 	{
-		Txt_SeatStatus->SetText(FText::FromString(FString::Printf(TEXT("Sandalyeler: %d / %d, bagli olan: %d"),
+		Txt_SeatStatus->SetText(FText::FromString(FString::Printf(TEXT("Sandalyeler: %d / %d, bağlı olan: %d"),
 			RocketSite->CountChairs(false), ARocketSiteBase::MaxSeats, RocketSite->CountChairs(true))));
 	}
 
@@ -157,17 +157,17 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 		FString Line;
 		if (RocketSite->bLaunchCountdownActive)
 		{
-			Line = FString::Printf(TEXT("KALKIS: %.1f sn"), FMath::Max(0.f, RocketSite->LaunchCountdownRemaining));
+			Line = FString::Printf(TEXT("KALKIŞ: %.1f sn"), FMath::Max(0.f, RocketSite->LaunchCountdownRemaining));
 		}
 		else if (bFinished)
 		{
-			Line = TEXT("Roket hazir. Merdivenden cik, sandalyene otur. Kirmizi dugme kumanda masasinda.");
+			Line = TEXT("Roket hazır. Merdivenden çık, sandalyene otur. Kırmızı düğme kumanda masasında.");
 		}
 		else
 		{
 			Line = RocketSite->CountPartsAtHand(GetOwningPlayer<APC_PrisonerController>()) > 0
-				? FString(TEXT("Parca hazir. Paneli kapat, tezgahta [E] ile montaja basla."))
-				: FString::Printf(TEXT("EKSIK: %s ($%d). Kara Borsa gemisinden al."), *NextLabel, ARocketSiteBase::GetPartCost(Next));
+				? FString(TEXT("Parça hazır. Paneli kapat, tezgahta [E] ile montaja başla."))
+				: FString::Printf(TEXT("EKSİK: %s ($%d). Kara Borsa gemisinden al."), *NextLabel, ARocketSiteBase::GetPartCost(Next));
 		}
 		Txt_LaunchCountdown->SetText(FText::FromString(Line));
 	}

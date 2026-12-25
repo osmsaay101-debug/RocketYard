@@ -77,8 +77,8 @@ void ACaveGasZone::Tick(float DeltaSeconds)
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
 			const FText Msg = bFullyPoisoned
-				? FText::FromString(TEXT("TAM ZEHIRLENME! Sesin 10 dk helyum gibi kalacak (disarda 2x hizli gecer)!"))
-				: FText::FromString(TEXT("Zehirli gaz! Oksijen dusuyor & sesin inceliyor!"));
+				? FText::FromString(TEXT("TAM ZEHİRLENME! Sesin 10 dk helyum gibi kalacak (dışarda 2x hızlı geçer)!"))
+				: FText::FromString(TEXT("Zehirli gaz! Oksijen düşüyor & sesin inceliyor!"));
 			PC->Client_ShowStatusMessage(Msg, ENotifySeverity::Danger);
 		}
 	}

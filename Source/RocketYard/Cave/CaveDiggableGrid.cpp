@@ -324,7 +324,7 @@ void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak icin SOL TIK ile elindeki kazmayi duvara vur!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak için SOL TIK ile elindeki kazmayı duvara vur!")));
 	}
 }
 
@@ -365,7 +365,7 @@ void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector&
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan otesi kazilamaz.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan ötesi kazılamaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -376,7 +376,7 @@ void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector&
 		RebuildISMVisuals();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaya catladi! Bir kazma darbesi daha!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaya çatladı! Bir kazma darbesi daha!")));
 		}
 		return;
 	}
@@ -393,7 +393,7 @@ void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector&
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gizli gecit duvarini kazdin! Arkasinda bir sey var...")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gizli geçit duvarını kazdın! Arkasında bir şey var...")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -439,7 +439,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::DiamondCluster);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! Kazmayla vurup cikar!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS göründü! Kazmayla vurup çıkar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -451,7 +451,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::AbsurdProp, Pick);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu GARIP BIR CISIM cikti! [E] ile cikar!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprağa gömülü GARİP BİR CİSİM çıktı! [E] ile çıkar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -462,7 +462,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::GoldNugget);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu ALTIN KULCESI buldun! [E] ile cikar!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprağa gömülü ALTIN KÜLÇESİ buldun! [E] ile çıkar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -473,7 +473,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::IronOre);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu DEMIR CEVHERI cikti! [E] ile cikar!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprağa gömülü DEMİR CEVHERİ çıktı! [E] ile çıkar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -483,7 +483,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 	{
 		FInventoryItemData Stone;
 		Stone.ItemId = FName(TEXT("Stone"));
-		Stone.DisplayName = FText::FromString(TEXT("Tas"));
+		Stone.DisplayName = FText::FromString(TEXT("Taş"));
 		Stone.Category = EItemCategory::LegalQuota;
 		Stone.QuotaValue = 1;
 		Stone.Quantity = 1;
@@ -497,5 +497,5 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 
 FText ACaveDiggableGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[SOL TIK] Kazma ile Yan Duvari Kaz"));
+	return FText::FromString(TEXT("[SOL TIK] Kazma ile Yan Duvarı Kaz"));
 }

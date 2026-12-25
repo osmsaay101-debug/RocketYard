@@ -53,7 +53,7 @@ namespace
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Tas Ocagindan +%d METAL DESTEK alindi! (Maden iskeletinde kullan)"), Count)), ENotifySeverity::Success);
+				TEXT("Taş Ocağından +%d METAL DESTEK alındı! (Maden iskeletinde kullan)"), Count)), ENotifySeverity::Success);
 		}
 	}
 }
@@ -678,13 +678,13 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 	}
 	if (!Stash->TryConsumeItem(false, IronOreId, 1))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek icin DEMIR CEVHERI lazim! Magara 2. odadan demir kaz.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek için DEMİR CEVHERİ lazım! Mağara 2. odadan demir kaz.")), ENotifySeverity::Warning);
 		return;
 	}
 	ServerAddOre(PC);
 	PC->Client_ShowStatusMessage(FText::FromString(QueuedIronOre > 1
-		? FString::Printf(TEXT("Demir cevheri ocaga atildi. Onunde %d cevher var."), QueuedIronOre - 1)
-		: FString(TEXT("Demir cevheri ocaga atildi, eriyor..."))));
+		? FString::Printf(TEXT("Demir cevheri ocağa atıldı. Önünde %d cevher var."), QueuedIronOre - 1)
+		: FString(TEXT("Demir cevheri ocağa atıldı, eriyor..."))));
 }
 
 void ASmeltingFurnace::ServerAddOre(APC_PrisonerController* By)
@@ -747,13 +747,13 @@ FText ASmeltingFurnace::GetInteractPrompt_Implementation() const
 {
 	if (ReadyMetalSupports > 0)
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] Metal Destek Al (%d Hazir)"), ReadyMetalSupports));
+		return FText::FromString(FString::Printf(TEXT("[E] Metal Destek Al (%d Hazır)"), ReadyMetalSupports));
 	}
 	if (IsMelting())
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] Demir Ekle (Eriyor: %%%d | Ocakta: %d)"), FMath::RoundToInt(GetSmeltProgress() * 100.f), QueuedIronOre));
 	}
-	return FText::FromString(TEXT("[E] Tas Ocagi: Demir Cevheri Erit (1 Demir -> 1 Metal Destek)"));
+	return FText::FromString(TEXT("[E] Taş Ocağı: Demir Cevheri Erit (1 Demir -> 1 Metal Destek)"));
 }
 
 // =====================================================================================================================

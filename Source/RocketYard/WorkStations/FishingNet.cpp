@@ -8,6 +8,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_FishingNet.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
@@ -84,6 +85,7 @@ void AFishingNet::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// However it goes, he has his net back
 	if (HasAuthority() && IsValid(Thrower) && EndPlayReason == EEndPlayReason::Destroyed)
 	{
+		ServerTellLost();
 		Thrower->GetFishingNet()->ServerNetBack(this);
 	}
 	Super::EndPlay(EndPlayReason);
@@ -124,6 +126,28 @@ void AFishingNet::Tick(float DeltaTime)
 // =====================================================================================================================
 // Server
 // =====================================================================================================================
+
+void AFishingNet::ServerTellLost()
+{
+	// G-158: a net that comes back before it was hauled in says why (knocked down, another tool in the hand, too far away)
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController());
+	if (!PC || Phase == EFishingNetPhase::Missed || Phase == EFishingNetPhase::Spilled)
+	{
+		return;
+	}
+	const bool bTased = Thrower->IsTased();
+	const bool bTooFar = FVector::DistSquared(Thrower->GetActorLocation(), GetActorLocation()) > FMath::Square(FarthestThrow);
+	FString Why = bTased ? TEXT("Ağın ipi elinden kaydı!") : bTooFar ? TEXT("Çok uzaklaştın, ağın ipi koptu!") : TEXT("Ağın ipini bıraktın!");
+	if (Caught.Num() > 0)
+	{
+		Why += FString::Printf(TEXT(" İçindeki %d av kaçtı."), Caught.Num());
+	}
+	PC->Client_ShowStatusMessage(FText::FromString(Why), ENotifySeverity::Warning);
+	if (!bTased && (bTooFar || Caught.Num() > 0))
+	{
+		UCOMP_PrisonerWatch::MakeNoise(this, Thrower, Thrower->GetActorLocation(), ERYNoise::LineSnap);
+	}
+}
 
 void AFishingNet::Throw(ACH_Prisoner* By, const FVector& InVelocity)
 {
@@ -264,6 +288,10 @@ void AFishingNet::ServerSpill()
 		LayFish(ESeaCatchType::Mackerel);
 	}
 	LastSpilled = Fish;
+	if (Fish > 0)
+	{
+		UCOMP_PrisonerWatch::HonestWork(Thrower, static_cast<float>(Fish));
+	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController()))
 	{
 		PC->Client_ShowStatusMessage(LastSpilled + Boots > 0

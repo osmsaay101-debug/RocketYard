@@ -5,6 +5,7 @@
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "Tactile/RYTactileFX.h"
+#include "WorkStations/CornPull.h"
 #include "FarmCropPlot.generated.h"
 
 class USceneComponent;
@@ -447,7 +448,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> BeaconMID;
 };
 
-/** Dense tall corn stalk cluster with a ripe drooping golden corn cob. G-23: one [E] picks it, no mini-game (+1 Misir for the corn quota). */
+/**
+ * Dense tall corn stalk cluster with a ripe drooping corn cob (+1 Misir for the corn quota).
+ * G-159: [E] takes hold of the cob and the mouse pulls it off: slowly nobody hears it, with a jerk a guard does (WorkStations/CornPull.h).
+ * The puller's machine sends only that he holds on, how far he has pulled and that he let go; the server has its own clock.
+ */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACornStalkHarvestActor : public AActor, public IInteractableInterface
 {
@@ -480,6 +485,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Pull; }
 
 	/** So far a prisoner can reach (cm). G-116: with a corn basket in his hands one press picks every ripe cob within this, as many as fit */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
@@ -501,9 +507,37 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Farming")
 	int32 LastHarvestYield = 0;
 
+	/** G-159: the ripe stalk his use key takes hold of, with free hands or a corn basket in them. His machine and the server ask the same */
+	static ACornStalkHarvestActor* BeforeHim(const ACH_Prisoner* Prisoner);
+
+	/** G-159 server: takes hold of the cob; false = somebody else has it, or he cannot */
+	bool Grip(ACH_Prisoner* Prisoner);
+	/** G-159 server: only from the one who holds it. HowFar: 255 = pulled all the way */
+	void ServerPull(const ACH_Prisoner* From, uint8 HowFar);
+	void ServerLetGo(const ACH_Prisoner* From);
+
+	/** G-159, his own machine: the stalk gives way at once, the server says later whether he has it */
+	void LocalGrip(ACH_Prisoner* Me);
+	/** False: he was not pulling here */
+	bool LocalLetGo();
+	/** ... it was the wrong stalk: only his own machine forgets it */
+	void LocalForget() { EndLocalPull(false); }
+
+	const ACH_Prisoner* GetPuller() const { return Puller; }
+
+	/** G-159 server: the one golden cob of the field (ADenseCornfieldManager says when and where) */
+	void SetGolden(bool bNow);
+	bool IsGolden() const { return bGolden && bHasRipeCob; }
+	/** G-159, every frame while it is golden, on machines with a screen: it sways and sparkles */
+	void ShowGold();
+
 private:
 	UFUNCTION()
 	void OnRep_RipeState();
+	UFUNCTION()
+	void OnRep_Puller();
+	UFUNCTION()
+	void OnRep_Golden();
 
 	void RefreshCobVisual();
 	/** Server: the cob is gone until it has grown again */
@@ -511,6 +545,65 @@ private:
 	float RegrowTimer = 0.f;
 	/** G-06: the cob state last shown, so a picked cob shakes the corn around it once */
 	bool bShownRipe = true;
+
+	// ---- G-159: the pull ----
+
+	/** Whose hand is on the cob */
+	UPROPERTY(ReplicatedUsing = OnRep_Puller)
+	TObjectPtr<ACH_Prisoner> Puller;
+	/** How far it leans towards him, 255 = all the way; changes at most eight times a second */
+	UPROPERTY(Replicated)
+	uint8 Bend = 0;
+	/** The cob was torn off, not pulled off. Changes only together with bHasRipeCob */
+	UPROPERTY(Replicated)
+	bool bYanked = false;
+	UPROPERTY(ReplicatedUsing = OnRep_Golden)
+	bool bGolden = false;
+
+	/** Could he take this cob right now. bTell: he is told why not */
+	bool MayPick(const ACH_Prisoner* Prisoner, bool bTell) const;
+	/** How many cobs it counts as */
+	int32 GetWorth() const;
+	void TickPull(float DeltaTime);
+	/** Server: the cob stays on */
+	void Release();
+	/** Ticks only while something moves or grows: ripe stalks nobody touches do not */
+	void RefreshTick();
+
+	void TickLocalPull(float DeltaTime);
+	/** bTell: the server is told that he let go */
+	void EndLocalPull(bool bTell);
+	void ShowHand() const;
+	void TickLean(float DeltaTime);
+	/** Sway: degrees to the side, for the golden cob */
+	void PlaceCob(float Sway);
+
+	// server
+	FRYCobPull Pull;
+	TWeakObjectPtr<AActor> GripLoad; // what his hands carried when he took hold
+	bool bGripped = false; // outlives a puller who is gone from one moment to the next
+	float BendWait = 0.f;
+	float SnapWait = 0.f;
+
+	// his own machine
+	TWeakObjectPtr<ACH_Prisoner> LocalPuller;
+	FRYCobPull LocalPull;
+	FRotator ViewStart = FRotator::ZeroRotator;
+	FRotator ViewShown = FRotator::ZeroRotator;
+	FVector2D Dragged = FVector2D::ZeroVector; // degrees the view would have turned by now (pitch, yaw)
+	float LocalFar = 0.f;
+	float LocalWait = 0.f;
+	float SendWait = 0.f;
+	uint8 SentFar = 0;
+	bool bServerSaysSo = false; // the server has his hand on the cob too
+
+	// every machine with a screen
+	FRYSpring Lean;
+	FQuat LeanTurn = FQuat::Identity;
+	FVector LeanTo = FVector::ForwardVector;
+	FRYSoundThrottle LeanSound;
+	double NextSparkle = 0.0;
+	bool bLeaning = false;
 };
 
 /** Low-lying contraband weed plant hidden between dense corn stalks (4 strains with different models & cash values). */
@@ -730,6 +823,12 @@ public:
 	/** G-81: within the rectangle the corn stands in */
 	bool IsInsideField(float WorldX, float WorldY) const;
 
+	/** G-159: a stalk or a weed. The ball round it that the use key finds also stops sight traces, though there is only a plant */
+	static bool IsSeeThrough(const AActor* Actor);
+
+	/** G-159, every machine: this cob has become the golden one, or it is over (picked, faded, evening) */
+	void NoteGold(ACornStalkHarvestActor* Cob, bool bNow);
+
 	/** G-15: the dirt mounds the moles leave (pooled, cosmetic, on every machine with a screen) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UInstancedStaticMeshComponent> MoleTrailISM;
@@ -785,4 +884,16 @@ private:
 	int32 NextTrailMound = 0;
 	int32 TrailMoundsMade = 0;
 	bool bTrailDirty = false;
+
+	/** G-159 server, once a second: brings the golden cob and takes it away again */
+	void StepGold();
+	FTimerHandle GoldTimer;
+	TWeakObjectPtr<ACornStalkHarvestActor> GoldCob; // on every machine
+	double GoldUntil = 0.0;
+	double NextGold = 0.0;
+
+	/** G-159: whoever goes through the corn is heard (every machine with a screen) */
+	void RustleFor(const ACH_Prisoner* Prisoner, int32 Slot);
+	double NextRustle[MaxPushers] = {};
+	double NextShake = 0.0;
 };

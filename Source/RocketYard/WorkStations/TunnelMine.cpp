@@ -942,7 +942,7 @@ void ATunnelMine::HandlePickaxeHit(ACH_Prisoner* Miner, const FVector& HitWorldL
 	if (T == INDEX_NONE || P.Y * TunnelSides[T] < FaceV(T) - 50.f)
 	{
 		Multicast_FX(HitWorldLoc, 0);
-		TellPlayer(Miner, TEXT("Burasi sert ana kaya. Tunelin sonundaki duvari kaz!"), ENotifySeverity::Warning);
+		TellPlayer(Miner, TEXT("Burası sert ana kaya. Tünelin sonundaki duvarı kaz!"), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -955,13 +955,13 @@ void ATunnelMine::HandlePickaxeHit(ACH_Prisoner* Miner, const FVector& HitWorldL
 		Multicast_FX(HitWorldLoc, 0);
 		S.CollapseAt = FMath::Min(S.CollapseAt, FMath::Max(Now() + 3.f, S.CollapseAt - 2.f));
 		ForceNetUpdate();
-		TellPlayer(Miner, TEXT("Once destegi kur: iki direk, bir kiris! Vurdukca tavan daha cabuk cokuyor!"), ENotifySeverity::Danger);
+		TellPlayer(Miner, TEXT("Önce desteği kur: iki direk, bir kiriş! Vurdukça tavan daha çabuk çöküyor!"), ENotifySeverity::Danger);
 		return;
 	}
 	if (S.Open > Slices)
 	{
 		Multicast_FX(HitWorldLoc, 0);
-		TellPlayer(Miner, TEXT("Tunelin sonu. Baska bir tunel dene."), ENotifySeverity::Info);
+		TellPlayer(Miner, TEXT("Tünelin sonu. Başka bir tünel dene."), ENotifySeverity::Info);
 		return;
 	}
 
@@ -991,7 +991,7 @@ void ATunnelMine::HandlePickaxeHit(ACH_Prisoner* Miner, const FVector& HitWorldL
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 	{
-		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("%sDILIM %d / %d"), bCrack ? TEXT("CATLAK!  ") : TEXT(""), static_cast<int32>(S.Open), Slices)), FMath::Min(1.f, Done));
+		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("%sDILIM %d / %d"), bCrack ? TEXT("ÇATLAK!  ") : TEXT(""), static_cast<int32>(S.Open), Slices)), FMath::Min(1.f, Done));
 	}
 	if (Done >= 1.f)
 	{
@@ -1045,17 +1045,17 @@ void ATunnelMine::OpenSlice(int32 T, ACH_Prisoner* Miner)
 		}
 	}
 
-	FString Text = FString::Printf(TEXT("Dilim acildi! Tavan %d saniye dayanir: direkleri ve kirisi tak!"), FMath::RoundToInt(Seconds));
+	FString Text = FString::Printf(TEXT("Dilim açıldı! Tavan %d saniye dayanır: direkleri ve kirişi tak!"), FMath::RoundToInt(Seconds));
 	if (Iron == 0)
 	{
-		Text += bFresh ? TEXT(" (Bu damar bos)") : TEXT(" (Cokuntunun cevheri zaten alinmisti)");
+		Text += bFresh ? TEXT(" (Bu damar boş)") : TEXT(" (Çöküntünün cevheri zaten alınmıştı)");
 	}
 	TellPlayer(Miner, Text, ENotifySeverity::Warning);
 
 	if (FMath::FRand() < Set.RatChancePerSlice && CountCreatures() < Set.MaxCreatures)
 	{
 		SpawnCreature(EMineCreatureType::Rat, ToLocal(T, FMath::FRandRange(-60.f, 60.f), FaceV(T) - 70.f, AMineCreature::HalfHeightOf(EMineCreatureType::Rat) + 8.f), TunnelSides[T] > 0.f ? -90.f : 90.f);
-		TellPlayer(Miner, TEXT("Duvarin arkasindan bir TUNEL FARESI firladi!"), ENotifySeverity::Danger);
+		TellPlayer(Miner, TEXT("Duvarın arkasından bir TÜNEL FARESİ fırladı!"), ENotifySeverity::Danger);
 	}
 }
 
@@ -1083,7 +1083,7 @@ void ATunnelMine::Collapse(int32 T)
 			++Slot;
 			P->TeleportTo(Out, P->GetActorRotation(), false, true);
 			P->ApplyTaserStun(1.5f);
-			TellPlayer(P, TEXT("TAVAN COKTU! Desteksiz dilimde cok kaldin!"), ENotifySeverity::Danger);
+			TellPlayer(P, TEXT("TAVAN ÇÖKTÜ! Desteksiz dilimde çok kaldın!"), ENotifySeverity::Danger);
 		}
 	}
 	for (TActorIterator<AMineCreature> It(GetWorld()); It; ++It)
@@ -1135,7 +1135,7 @@ void ATunnelMine::ServerStep()
 				}
 				if (Left <= 3.5f)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("KAC! TAVAN COKUYOR!")), ENotifySeverity::Danger);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("KAÇ! TAVAN ÇÖKÜYOR!")), ENotifySeverity::Danger);
 				}
 				PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("TAVAN DAYANIYOR: %d SN"), FMath::CeilToInt(Left))), FMath::Clamp(Left / FMath::Max(1.f, S.CollapseAt - S.CrackleFrom), 0.f, 1.f));
 			}
@@ -1223,14 +1223,14 @@ FText ATunnelMine::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) 
 	}
 	if (HitComp == CageMesh)
 	{
-		return FText::FromString(TEXT("[E] Yeni Sefer (tuneller karisir)"));
+		return FText::FromString(TEXT("[E] Yeni Sefer (tüneller karışır)"));
 	}
 	const int32 Ghost = Ghosts.IndexOfByPredicate([HitComp](const TObjectPtr<UStaticMeshComponent>& G) { return G.Get() == HitComp; });
 	if (Ghost != INDEX_NONE)
 	{
 		const int32 Wood = Settings().WoodPerPiece;
 		const FString Cost = Wood > 0 ? FString::Printf(TEXT(" (%d Odun)"), Wood) : FString();
-		return FText::FromString((Ghost % 3 == 2 ? TEXT("[E] Kirisi Tak") : TEXT("[E] Diregi Dik")) + Cost);
+		return FText::FromString((Ghost % 3 == 2 ? TEXT("[E] Kirişi Tak") : TEXT("[E] Diregi Dik")) + Cost);
 	}
 	return FText::GetEmpty();
 }
@@ -1294,7 +1294,7 @@ void ATunnelMine::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tunelde hala biri var! Once herkes galeriye ciksin.")), ENotifySeverity::Warning);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tünelde hâlâ biri var! Önce herkes galeriye çıksın.")), ENotifySeverity::Warning);
 			}
 			return;
 		}
@@ -1303,7 +1303,7 @@ void ATunnelMine::Interact_Implementation(AController* Interactor)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor daha yeni geldi. %d sn bekle."), FMath::CeilToInt(NextTripAt - Time))), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansör daha yeni geldi. %d sn bekle."), FMath::CeilToInt(NextTripAt - Time))), ENotifySeverity::Info);
 		}
 		return;
 	}
@@ -1313,7 +1313,7 @@ void ATunnelMine::Interact_Implementation(AController* Interactor)
 		ConfirmUntil = Time + 5.0;
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Yeni sefer butun tunelleri siler! Eminsen tekrar [E] bas.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Yeni sefer bütün tünelleri siler! Eminsen tekrar [E] bas.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1325,7 +1325,7 @@ void ATunnelMine::Interact_Implementation(AController* Interactor)
 	{
 		if (APC_PrisonerController* Each = Cast<APC_PrisonerController>(It->Get()))
 		{
-			Each->Client_ShowStatusMessage(FText::FromString(TEXT("Yeni sefer! Tuneller karisti: cevher parlayan duvari ara.")), ENotifySeverity::Info);
+			Each->Client_ShowStatusMessage(FText::FromString(TEXT("Yeni sefer! Tüneller karıştı: cevher parlayan duvarı ara.")), ENotifySeverity::Info);
 		}
 	}
 }
@@ -1345,7 +1345,7 @@ void ATunnelMine::InstallPiece(int32 T, int32 Piece, APC_PrisonerController* PC)
 		UCOMP_PrisonerStash* Stash = Builder ? Builder->GetStashComponent() : nullptr;
 		if (!Stash || !Stash->TryConsumeItem(false, FName(TEXT("Wood")), Wood))
 		{
-			TellPlayer(Builder, FString::Printf(TEXT("Odun yetmiyor! Parca basina %d odun lazim."), Wood), ENotifySeverity::Warning);
+			TellPlayer(Builder, FString::Printf(TEXT("Odun yetmiyor! Parça başına %d odun lazım."), Wood), ENotifySeverity::Warning);
 			return;
 		}
 	}
@@ -1356,7 +1356,7 @@ void ATunnelMine::InstallPiece(int32 T, int32 Piece, APC_PrisonerController* PC)
 		S.CollapseAt = 0.f;
 		S.CrackleFrom = 0.f;
 		const bool bEnd = S.Open > FMath::Clamp(Settings().SlicesPerTunnel, 1, MaxSlices);
-		TellPlayer(Builder, bEnd ? TEXT("Tavan saglam! Tunelin sonuna geldin.") : TEXT("Tavan saglam! Simdi ileri kazabilirsin."), ENotifySeverity::Success);
+		TellPlayer(Builder, bEnd ? TEXT("Tavan sağlam! Tünelin sonuna geldin.") : TEXT("Tavan sağlam! Şimdi ileri kazabilirsin."), ENotifySeverity::Success);
 	}
 	Changed();
 }

@@ -214,7 +214,7 @@ FText ARocketChair::GetInteractPrompt_Implementation() const
 		{
 			return FText::FromString(TEXT("Dolu"));
 		}
-		return RYUseKeys::Line(ERYUse::Ride, Site && Site->bLaunchCountdownActive ? FString(TEXT("Otur")) : TEXT("Otur   -   ") + RYUseKeys::Tag(RYUseKeys::UntieKey()) + TEXT(" Sok"));
+		return RYUseKeys::Line(ERYUse::Ride, Site && Site->bLaunchCountdownActive ? FString(TEXT("Otur")) : TEXT("Otur   -   ") + RYUseKeys::Tag(RYUseKeys::UntieKey()) + TEXT(" Sök"));
 	default:
 		return FText::GetEmpty();
 	}
@@ -224,7 +224,7 @@ FText ARocketChair::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
 	if (const ARocketChair* Held = CarriedBy(Prisoner))
 	{
-		return FText::FromString(Held->Site && Held->Site->IsInRocket(Prisoner) ? TEXT("[E] Sandalyeyi Bagla") : TEXT("[E] Sandalyeyi Birak"));
+		return FText::FromString(Held->Site && Held->Site->IsInRocket(Prisoner) ? TEXT("[E] Sandalyeyi Bağla") : TEXT("[E] Sandalyeyi Bırak"));
 	}
 	const ARocketChair* Own = SatOn(Prisoner);
 	if (!Own || (Own->Site && Own->Site->bHasLaunched))
@@ -256,7 +256,7 @@ void ARocketChair::Interact_Implementation(AController* Interactor)
 	{
 		if (Who->GetCarriedActor())
 		{
-			Tell(Who, TEXT("Once elindekini birak."));
+			Tell(Who, TEXT("Önce elindekini bırak."));
 		}
 	}
 	else if (Spot.Kind == ERocketChairPlace::OnGround)
@@ -374,7 +374,7 @@ void ARocketChair::UseWhileCarried()
 	}
 	else if (!PutDown(false))
 	{
-		Tell(Who, TEXT("Sandalye buraya sigmiyor, biraz acil."));
+		Tell(Who, TEXT("Sandalye buraya sığmıyor, biraz açıl."));
 	}
 }
 
@@ -388,7 +388,7 @@ bool ARocketChair::HandleDrop(ACH_Prisoner* Prisoner)
 	}
 	if (!Held->PutDown(false))
 	{
-		Tell(Prisoner, TEXT("Sandalye buraya sigmiyor, biraz acil."));
+		Tell(Prisoner, TEXT("Sandalye buraya sığmıyor, biraz açıl."));
 	}
 	return true;
 }
@@ -458,7 +458,7 @@ void ARocketChair::Tick(float DeltaSeconds)
 		}
 		else if (FVector::DistSquared2D(GetActorLocation(), Site->GetRocketRoot()->GetComponentLocation()) > FMath::Square(Site->ChairLeash))
 		{
-			Tell(Who, TEXT("Sandalye roketin yanina geri kondu."), ENotifySeverity::Info);
+			Tell(Who, TEXT("Sandalye roketin yanına geri kondu."), ENotifySeverity::Info);
 			PutBeside();
 		}
 	}

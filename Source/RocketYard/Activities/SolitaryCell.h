@@ -10,6 +10,24 @@ class UBoxComponent;
 class USoundBase;
 class UStaticMeshComponent;
 
+/** G-153: one who sits here, with his own time */
+USTRUCT()
+struct FRYInmate
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<ACH_Prisoner> Who;
+
+	/** Whole seconds left, for his own prompt and display */
+	UPROPERTY()
+	int32 Seconds = 0;
+
+	/** Server */
+	UPROPERTY(NotReplicated)
+	float Left = 0.f;
+};
+
 /** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
 UCLASS()
 class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor, public IRYTactileStation
@@ -25,7 +43,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** Server: searches the prisoner, puts them in the cell and starts the clock */
+	/** Server: searches the prisoner, puts them in the cell and starts their clock (nobody else's) */
 	void LockUp(ACH_Prisoner* Prisoner);
 
 	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::LockPick; }
@@ -80,6 +98,15 @@ protected:
 	/** Server. Everybody at the lock lets go at once, except Opener (the one who picked it watches it turn) */
 	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* Opener = nullptr);
 
+	/** G-153, server: his time is up while others still sit: he is put in front of the closed door */
+	void LetOut(int32 Index);
+
+	/** G-153: Prisoner's place in Sitting; INDEX_NONE: he is not locked up here (every machine) */
+	int32 FindInmate(const ACH_Prisoner* Prisoner) const;
+
+	/** Server: he lets go of the lock */
+	void EndLockSession(const ACH_Prisoner* Prisoner);
+
 	/** G-04: the lock can be looked at and used only while the door is locked (every machine, from bLocked) */
 	void UpdateDoorInteraction();
 
@@ -105,12 +132,12 @@ protected:
 	UPROPERTY(Replicated)
 	bool bLocked = false;
 
-	/** Whole seconds left, for the prompt */
+	/** Whole seconds until the door opens: the longest time of all */
 	UPROPERTY(Replicated)
 	int32 SecondsLeft = 0;
 
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<ACH_Prisoner>> Inmates;
+	UPROPERTY(Transient, Replicated)
+	TArray<FRYInmate> Sitting;
 
 	/** Picks broken, for the snap everyone near hears */
 	UPROPERTY(ReplicatedUsing = OnRep_PickBreaks)
@@ -147,6 +174,5 @@ protected:
 	bool bDoorSoundStateKnown = false;
 	bool bDoorSoundLocked = false;
 
-	float TimeLeft = 0.f;
 	float DoorSlide = 130.f;
 };

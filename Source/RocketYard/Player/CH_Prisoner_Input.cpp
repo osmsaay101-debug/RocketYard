@@ -12,6 +12,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UI/PC_PrisonerController_K2.h"
+#include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -120,7 +121,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		// G-53: a tied rocket chair
 		PlayerInputComponent->BindKey(RYUseKeys::UntieKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleUntieKey);
 		// G-103: lets go of what is in the hands
-		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Pressed, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKey);
+		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Pressed, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKeyDown);
+		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Released, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKeyUp); // G-156: held = thrown
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleKey); // G-126
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleKeyRelease); // G-142
 		// right mouse button (the second hand at a tactile station)

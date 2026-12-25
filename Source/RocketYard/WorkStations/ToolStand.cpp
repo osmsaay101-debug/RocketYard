@@ -211,7 +211,7 @@ void AToolStand::Interact_Implementation(AController* Interactor)
 			{
 				Tools->Server_EquipToolSlot(Tool + 1);
 			}
-			Lines.Add(FString::Printf(TEXT("%s alindi  %s"), UCOMP_PrisonerTools::GetToolName(Tool), UCOMP_PrisonerTools::GetToolKey(Tool)));
+			Lines.Add(FString::Printf(TEXT("%s alındı  %s"), UCOMP_PrisonerTools::GetToolName(Tool), UCOMP_PrisonerTools::GetToolKey(Tool)));
 		}
 	}
 	OddLocal::Tell(Who, FString::Join(Lines, TEXT("   -   ")), ENotifySeverity::Success);

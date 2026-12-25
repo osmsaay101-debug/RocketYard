@@ -239,7 +239,7 @@ def c_arm_up():
         T.log("the fight was already over before getting up (coins change %d)" % -lost)
 
 
-ARM_TICKS = [(0.15, arm_tick)] * 60
+ARM_TICKS = [(0.15, arm_tick)] * 75
 
 steps = [
     (3.0, s_start),

@@ -3805,9 +3805,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     7. Mini oyunlar kayda (log) neredeyse hiçbir şey yazmıyor.
   - **Yapılacak:** Yukarıdaki yedi madde düzeltilsin; ekrandaki yazılar Türkçe harflerle yazılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yedi maddenin her biri kodda düzeltildi.
+    - [x] Derleme geçiyor.
+    - [x] Yedi maddenin her biri kodda düzeltildi.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi; yeni kural testleri (`RocketYard.Casino.Money`, bilek güreşi, pişti) yazıldı ama çalıştırılmadı.
 
 - [ ] **G-154** Mini oyun arayüzü oyunun kendi temasıyla — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_TactileHud.*`, `UI/RYScrapStyle.*` (yeni), `UI/WBP_MainHUD_Status.cpp`, `UI/RocketYardUIShot.*`, `Content/UI/Theme/Scrap` (yeni), `Tools/Blender/`
@@ -3817,9 +3818,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Bir iş yapılırken ekranda en fazla bir şerit kalsın. Bilgi mümkünse eşyanın üstünde görünsün (misina, çatlak, dikiş); çubuk yalnız başka yolu yoksa çizilsin.
     3. Balıktaki kadran kalksın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Ekran resminde 1920×1080 ve 1280×720'de okunuyor, taşma yok.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: 1920×1080 ekran resimlerine bakıldı (taşma yok), 1280×720'ye bakılmadı; oyunda denenmedi.
 
 - [ ] **G-155** Şüphe: ses, saklanma ve uslu çalışma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerWatch.*` (yeni), `AI_And_Events/WatchRules.*` (yeni), `Content/Data/DT_Watch` (yeni), `AI_And_Events/AI_GuardPatrol.cpp`, `UI/WBP_MainHUD_Status.cpp`
@@ -3831,9 +3833,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Barın yerinde gardiyan gözü olsun: şüphe arttıkça açılsın, gardiyan gerçekten görürken oyuncuya baksın.
     5. Sayılar tabloda dursun, karar sunucuda olsun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekran resminde göz dört hâliyle doğru.
+    - [x] Derleme geçiyor.
+    - [x] Ekran resminde göz dört hâliyle doğru.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 - [ ] **G-156** Eşya toplama: kırılgan mal, elden ele atma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/BrakeCart.*`, `Content/Data/DT_CaveOddities`
@@ -3843,9 +3846,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `[Q]` basılı tutunca eldeki eşya fırlatılsın; arkadaş havada yakalayabilsin. Yakalanan kırılmasın.
     3. Madende kaçağı cebe atmak ve arabadan aşırmak da gardiyan görürse tepki doğursun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Çatlak sayısı kayıtta ve maden arabasında kaybolmuyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: çatlak sayısı çantada, arabada ve kayıtta kodda taşınıyor, testi yazıldı ama çalıştırılmadı; oyunda denenmedi.
 
 - [ ] **G-157** Maden: kayayı oku — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave*`, `Content/Data/DT_DailyCave`, `Content/Art/`
@@ -3856,10 +3860,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. İki kişi aynı taşa sırayla vurunca vuruş güçlensin.
     4. Temiz kırılan taşın buluntusu sağlam, hoyrat kırılanınki çatlak çıksın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde çatlak ve damar taşın üstünde görünüyor.
-    - [ ] Sonradan katılan yarım kırılmış taşı doğru görüyor (kodda).
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde çatlak ve damar taşın üstünde görünüyor.
+    - [x] Sonradan katılan yarım kırılmış taşı doğru görüyor (kodda).
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 - [ ] **G-158** Balık: misina dövüşü — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishingNet.cpp`, `Player/COMP_PrisonerTools.*`, `Content/Data/`
@@ -3870,9 +3875,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Kıyıda balığı bir hamleyle çek; arkadaşın `[E]` ile kepçe gibi tutarsa kaçma riski olmasın.
     4. 60 saniye sınırı, düşen oyuncunun elindeki balık ve ağın habersiz kaybolması düzelsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Motor resminde olta bükülüyor, misina gerginliği görünüyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oltanın bükülmesine ve misinaya motor resminde bakılmadı; oyunda denenmedi. Eski dört PIE testi (`test_f4_06_*`, `test_g15_work_tactile`, `test_g86_rod_net`) eski sarma kurallarıyla oynuyor, güncellenmeli.
 
 - [ ] **G-159** Mısır tarlası: çekip kopar, içinde saklan — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `WorkStations/FarmMole.*`, `Player/COMP_PrisonerInteraction.*`, `Content/Data/`
@@ -3883,21 +3889,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Mısırın içinde çömelmek gardiyandan saklasın, koşmak ele versin (G-155 ile).
     4. Enerji ve bekleme (G-145) aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 - [ ] **G-160** Roket montajı ekip işi olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
-  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Escape/RocketHush.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
   - **Sorun:** (2026-12-25, kullanıcı) "roketin birleştirilmesi ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bir kişi çalışıyor, öteki bekliyor; hatanın bedeli yok; kaynak bitmiş görünüp bitmiyor; bırakınca iş siliniyor.
   - **Yapılacak:**
     1. İkinci kişi tezgâhın yanındaki kola asılsın: parça sabit durur, iş kolaylaşır ve ses azalır. Tek başına da yapılabilsin, ama daha gürültülü olsun.
-    2. Hata ses çıkarsın; ses birikince gardiyan bakmaya gelsin. Ekip brandayı çekip tezgâhı örtebilsin. Açıkta yakalanan şüphe alsın ve o anki işi yarı yarıya geri gitsin.
+    2. Hata ses çıkarsın. Silo gizli kapının ardında ve oraya gardiyan yürüyemiyor; ses taşınca gardiyan kapıyı dinlesin: "SUS!" anı. Işığı aralıktan vursun, ekip birkaç saniye çalışmadan ve koşmadan dursun. Ses çıkaran şüphe alsın, o anki iş yarı yarıya geri gitsin.
     3. Kaynak dikişi yalnız gerçekten dolunca dolu görünsün. Yarım kalan iş saklansın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] `RocketYard.HandGames` kuralları iki makinede aynı sonucu veriyor (test yazıldı).
-    - [ ] Motor resminde branda ve kol yerinde, havada duran parça yok.
+    - [x] Motor resminde kol ve teneke çanlar yerinde, havada duran parça yok.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: kural testi yazıldı ama çalıştırılmadı; oyunda denenmedi.
 
 - [ ] **G-161** Oyuna özgü ortak karakter bedeni ve giriş ekranında karakter düzenleyici; gardiyan ve satıcılar aynı bedenden — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-161-karakter-duzenleyici
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/karakter_stili.md`, `Tools/Blender/avatar_*_g161.py`, `Tools/UE5/*_g161.py`, `Content/Art/Characters/Avatar/`, `Content/Data/DT_Avatar*`, `Core/RYAvatarTypes.h`, `Player/COMP_Avatar.*`, `UI/WBP_CharacterEditor.*`, `UI/CharacterPreviewStage.*`, `Player/CH_Prisoner.*`, `AI_And_Events/AI_GuardPatrol.*`, satıcı sınıfları

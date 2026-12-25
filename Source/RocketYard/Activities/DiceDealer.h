@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Activities/CasinoGame.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "Tactile/RYTactileStation.h"
@@ -83,6 +84,9 @@ public:
 	/** G-09: which of the casino ship's dice tables this is (set when it is spawned) */
 	UPROPERTY(ReplicatedUsing = OnRep_TableIndex, BlueprintReadOnly, Category = "RocketYard|Dice")
 	int32 TableIndex = 0;
+
+	/** G-153, server: a throw that is still rolling is settled, so that no money stays on the table (ACasinoGame::ServerRefundAll) */
+	void ServerCutShort();
 
 	/** Every machine: the dealer stands at a table of the casino ship, so this actor's own table goes */
 	void UseShipTable();
@@ -176,7 +180,7 @@ protected:
 
 private:
 	// ---- server
-	/** Takes the stake, rolls, and owes the player what he won until the dice lie still */
+	/** Takes the stake and rolls; LastRoll is settled when the dice lie still */
 	void ServerRoll(APC_PrisonerController* PC, ACH_Prisoner* Prisoner, int32 StakeIndex);
 	void ServerPay();
 	/** While somebody plays or is owed something */
@@ -184,8 +188,9 @@ private:
 	bool IsAt(const ACH_Prisoner* Prisoner) const;
 	static int32 CoinsOf(const ACH_Prisoner* Prisoner);
 	void SeatChanged();
-	int32 Owed = 0;
-	TWeakObjectPtr<ACH_Prisoner> OwedTo;
+	/** LastRoll is not settled yet, and whose it is */
+	bool bOpenRoll = false;
+	FCasinoPayee Payee;
 	double PayAt = 0.0;
 	/** One throw at a time: no second bet while the dice are in the air */
 	double BusyUntil = 0.0;

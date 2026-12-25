@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "COMP_PrisonerCarry.generated.h"
 
+class ACaveOddity;
 class ACH_Prisoner;
 class UStaticMeshComponent;
 struct FRYAnimInputs;
@@ -54,11 +55,20 @@ public:
 	AActor* GetCarriedActor() const { return CarriedActor.Get(); }
 
 	// ---- G-103 [Q]: lets go of what is in his hands, whatever it is
-	/** Owning client */
+	/** Owning client: let go of it now */
 	void HandleDropKey();
+	/** G-156, owning client: with something in his hands that can be thrown, a short press lets go of it and a long one throws it; anything else
+	 *  leaves the hands as the key goes down */
+	void HandleDropKeyDown();
+	void HandleDropKeyUp();
+	/** G-156: 0..1, how far he has swung back; 0 on every machine but his own */
+	float GetThrowCharge() const;
 	/** The client says only "let go": what it is, where it lands and whether it may, the server finds out itself */
 	UFUNCTION(Server, Reliable)
 	void Server_DropHeld();
+	/** G-156: "I held the key so long, throw": the server takes his body and his view as it has them itself */
+	UFUNCTION(Server, Reliable)
+	void Server_ThrowHeld(float HoldSeconds);
 	/** Every machine: what the key would let go of; the one answer for the prompt and the server */
 	ERYInHands WhatIsInHands() const;
 	/** On his feet and nothing else keeps his hands: no seat, no shock, no work at a station */
@@ -92,6 +102,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry", meta = (ClampMin = "0.1"))
 	float DropCooldown = 0.35f;
 
+	/** G-156: the server takes one throw of a prisoner in this time (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry", meta = (ClampMin = "0.1"))
+	float ThrowCooldown = 0.4f;
+
 	/** G-103: so far before his feet things without a rule of their own land (cm) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry", meta = (ClampMin = "30"))
 	float DropDistance = 60.f;
@@ -101,6 +115,11 @@ private:
 	/** G-103, server: the carried thing goes to the ground the way its own class does it */
 	void DropThing();
 	double NextDropTime = 0.0;
+	/** G-156, his own machine: since when he holds the key, and what for; below 0: he does not */
+	double SwingSince = -1.0;
+	TWeakObjectPtr<ACaveOddity> Swings;
+	/** What he swings right now; null when it has left his hands or something else keeps them */
+	ACaveOddity* SwungNow() const;
 	/** A carried root that simulates physics would fall out of the hands: off while carried, back on when dropped */
 	static void SetCarriedPhysics(AActor* Actor, bool bCarried);
 	/** Finds of the cave, balls, chairs and the hopper draw themselves; anything else follows CarryAttachPoint */

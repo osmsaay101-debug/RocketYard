@@ -1,0 +1,5 @@
+---,Pull,TireSeconds,TireLeak,TellSeconds,RunMin,RunMax,RestMin,RestMax,DeepShare,SlackSeconds,WakeStrength,TensionRise,RiseEased,TensionFall,ReelRest,ReelRun,ReelSlack,RunOut,CounterDegrees,DeepFrom,DeepDegrees,ShoreSeconds,HeaveDegrees,HoldSeconds,IdleSeconds,FightSeconds,BiteMin,BiteMax,NibbleChance
+Mackerel,0.85,2.4,0.08,0.35,1,1.8,0.7,1.2,0.3,2.5,0.4,1.1,0.6,0.32,0.075,0.03,0.3,0.05,25,-6,16,5,12,1.2,20,120,2.6,5.4,0.55
+Snapper,1,4,0.08,0.35,1,1.8,0.7,1.2,0.45,2.5,0.4,1.1,0.6,0.32,0.075,0.03,0.24,0.05,25,-6,16,5,12,1.2,20,120,3,6,0.55
+YellowBoot,0.35,1.2,0.5,0.35,1,1.8,0.7,1.2,0.7,2.5,0.3,1.1,0.6,0.32,0.12,0.08,0.3,0.02,25,-6,16,0,12,1.2,20,120,2.6,5.4,0
+GoldNecklace,0.25,0.9,0.5,0.35,1,1.8,0.7,1.2,0.3,2.5,0.3,1.1,0.6,0.32,0.12,0.08,0.3,0.02,25,-6,16,0,12,1.2,20,120,2.6,5.4,0

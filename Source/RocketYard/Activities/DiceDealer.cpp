@@ -107,6 +107,7 @@ ADiceDealer::ADiceDealer()
 void ADiceDealer::BeginPlay()
 {
 	Super::BeginPlay();
+	PlayRange = FMath::Max(PlayRange, ACasinoGame::RangeOf(*InteractBox)); // G-153: where the prompt shows, he may play
 	FDockNpc::PlayIdle(DealerMesh);
 	OnRep_TableIndex();
 	BuildParts();
@@ -147,6 +148,7 @@ void ADiceDealer::UseShipTable()
 	// over the whole table: the player stands on its far side, about 210 cm from the dealer
 	InteractBox->SetRelativeLocation(FVector(90.f, 0.f, 95.f));
 	InteractBox->SetBoxExtent(FVector(97.f, 80.f, 95.f));
+	PlayRange = FMath::Max(PlayRange, ACasinoGame::RangeOf(*InteractBox));
 	if (RollClock < 0.f)
 	{
 		LayDiceDown();
@@ -176,7 +178,7 @@ bool ADiceDealer::IsOpen() const
 
 FText ADiceDealer::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(IsOpen() ? TEXT("[E] Kasaya Karşı Zar At") : TEXT("[E] Zar Masası (Gece Açılır)"));
+	return FText::FromString(!IsOpen() ? TEXT("Zar masası (gece açılır)") : Seat.Player ? TEXT("Zar masası dolu") : TEXT("[E] Kasaya karşı zar at"));
 }
 
 // ------------------------------------------------------------------------------------------------------------- server
@@ -203,7 +205,7 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
 	ACH_Prisoner* Prisoner = GetPrisoner(PC);
-	if (!HasAuthority() || !Prisoner)
+	if (!HasAuthority() || !Prisoner || Prisoner->IsTased() || IsAt(Prisoner))
 	{
 		return;
 	}
@@ -215,13 +217,14 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 	}
 	if (!IsOpen())
 	{
-		Tell(PC, TEXT("Krupiye: Gündüz zar atılmaz. Gece gel."));
+		Tell(PC, TEXT("Krupiye: gündüz zar atılmaz, gece gel."));
 		return;
 	}
 	URYTactileComponent* Tactile = Prisoner->GetTactileComponent();
 	if (!Tactile || Tactile->GetActiveStation() || Prisoner->IsSeated())
 	{
-		return; // busy at a station (or already at this one)
+		Tell(PC, TEXT("Önce şimdiki işini bırak."));
+		return;
 	}
 	if (Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish())
 	{
@@ -318,12 +321,13 @@ void ADiceDealer::ServerRoll(APC_PrisonerController* PC, ACH_Prisoner* Prisoner,
 	const int32 Total = PlayerA + PlayerB;
 	const bool bDoubleSix = Total == 12;
 	const bool bWon = Total > House || bDoubleSix;
-	Owed = bDoubleSix ? Bet * 3 : (bWon ? Bet * 2 : 0);
-	OwedTo = Prisoner;
+	const int32 Back = bDoubleSix ? Bet * 3 : (bWon ? Bet * 2 : 0);
+	bOpenRoll = true;
+	Payee = FCasinoPayee(Prisoner);
 	PayAt = Now + RYDiceTable::AllLand;
 
-	const FString Outcome = bDoubleSix ? FString::Printf(TEXT("DÜŞEŞ! $%d aldın!"), Owed)
-		: bWon ? FString::Printf(TEXT("Kazandın! $%d aldın."), Owed)
+	const FString Outcome = bDoubleSix ? FString::Printf(TEXT("Düşeş! $%d aldın!"), Back)
+		: bWon ? FString::Printf(TEXT("Kazandın! $%d aldın."), Back)
 		: Total == House ? FString::Printf(TEXT("Beraberlikte kasa alır: -$%d"), Bet)
 		: FString::Printf(TEXT("Kaybettin: -$%d"), Bet);
 	LastRollText = FString::Printf(TEXT("Sen %d+%d=%d, kasa %d. "), PlayerA, PlayerB, Total, House) + Outcome;
@@ -334,7 +338,7 @@ void ADiceDealer::ServerRoll(APC_PrisonerController* PC, ACH_Prisoner* Prisoner,
 	LastRoll.Roller = Prisoner;
 	LastRoll.bWon = bWon;
 	LastRoll.Bet = Bet;
-	LastRoll.Payout = Owed;
+	LastRoll.Payout = Back;
 	if (const AGameStateBase* GSB = GetWorld()->GetGameState())
 	{
 		LastRoll.ServerTime = GSB->GetServerWorldTimeSeconds();
@@ -345,24 +349,33 @@ void ADiceDealer::ServerRoll(APC_PrisonerController* PC, ACH_Prisoner* Prisoner,
 
 void ADiceDealer::ServerPay()
 {
-	const ACH_Prisoner* Winner = OwedTo.Get();
-	if (UCOMP_PrisonerStash* Stash = Owed > 0 && Winner ? Winner->GetStashComponent() : nullptr)
+	if (bOpenRoll)
 	{
-		Stash->AddPersonalCoins(Owed);
+		bOpenRoll = false;
+		ACasinoGame::EndRound(GetWorld(), TEXT("zar"), Payee, LastRoll.Bet, LastRoll.Payout);
 	}
-	Owed = 0;
+}
+
+void ADiceDealer::ServerCutShort()
+{
+	if (bOpenRoll)
+	{
+		bOpenRoll = false;
+		PayAt = 0.0;
+		ACasinoGame::CutRound(GetWorld(), TEXT("zar"), Payee, LastRoll.Bet, LastRoll.Payout);
+	}
 }
 
 bool ADiceDealer::ServerTick()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Owed > 0 && Now >= PayAt)
+	if (Now >= PayAt)
 	{
 		ServerPay();
 	}
 	if (!Seat.Player)
 	{
-		return Owed > 0;
+		return bOpenRoll;
 	}
 	if (Now < NextWatchTime)
 	{
@@ -376,7 +389,7 @@ bool ADiceDealer::ServerTick()
 	}
 	else if (Now >= BusyUntil && (!IsOpen() || Now - LastActTime > IdleSeconds))
 	{
-		Tell(Cast<APC_PrisonerController>(Seat.Player->GetController()), IsOpen() ? TEXT("Krupiye: Oynamıyorsan masayı başkasına bırak.") : TEXT("Gemi kalkıyor, masa kapandı."));
+		Tell(Cast<APC_PrisonerController>(Seat.Player->GetController()), IsOpen() ? TEXT("Krupiye: oynamıyorsan masayı başkasına bırak.") : TEXT("Gemi kalkıyor, masa kapandı."));
 		Seat.Player->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Finished);
 	}
 	return true;
@@ -668,6 +681,10 @@ void ADiceDealer::DrawChips(float T)
 	{
 		bChipsMoved = true;
 		PlayAt(URYTactileFX::FindSound(LastRoll.bWon ? TEXT("/Game/Audio/Casino/SFX_Casino_Win.SFX_Casino_Win") : TEXT("/Game/Audio/Casino/SFX_Casino_ChipsSweep.SFX_Casino_ChipsSweep")), ERYProcSfx::Click, Stake, 0.7f, 1.f);
+		if (LastRoll.bWon && !IsHidden())
+		{
+			URYTactileFX::Burst(this, GetActorTransform().TransformPosition(Stake), GetActorUpVector(), FRYBurstParams::Chips(FLinearColor(0.95f, 0.68f, 0.18f), LastRoll.Payout > 2 * LastRoll.Bet ? 18 : 8));
+		}
 	}
 }
 
@@ -849,7 +866,7 @@ bool ADiceDealer::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		}
 		else
 		{
-			const TCHAR* Word = Mine == 12 ? TEXT("DÜŞEŞ!") : LastRoll.bWon ? TEXT("Kazandın!") : Mine == House ? TEXT("Berabere") : TEXT("Kasa aldı");
+			const TCHAR* Word = Mine == 12 ? TEXT("Düşeş!") : LastRoll.bWon ? TEXT("Kazandın!") : Mine == House ? TEXT("Berabere") : TEXT("Kasa aldı");
 			Out.Status = FText::FromString(FString::Printf(TEXT("%s  Sen %d, kasa %d: %s$%d"), Word, Mine, House, LastRoll.bWon ? TEXT("+") : TEXT("-"), LastRoll.bWon ? LastRoll.Payout - LastRoll.Bet : LastRoll.Bet));
 			Out.StatusTone = LastRoll.bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
 		}
@@ -859,7 +876,7 @@ bool ADiceDealer::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		Out.Status = bCanPay ? INVTEXT("Fişini seç, zarları salla") : INVTEXT("Paran yetmiyor");
 		Out.StatusTone = bCanPay ? ERYTactileHudTone::Neutral : ERYTactileHudTone::Bad;
 	}
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Basılı Tut: Salla, Bırak: At"), !bRolls && bCanPay));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Basılı tut: salla, bırak: at"), !bRolls && bCanPay));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Fiş: $%d"), Stake))));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));
 	return true;

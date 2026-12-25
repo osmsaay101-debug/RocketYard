@@ -119,7 +119,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		FinishMiningSession(Interactor, false);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Cikarma basarisiz! Esya hala toprakta gomulu, tekrar dene.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Çıkarma başarısız! Eşya hâlâ toprakta gömülü, tekrar dene.")), ENotifySeverity::Warning);
 		}
 		return true;
 	}
@@ -145,7 +145,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Demir cevheri topraktan cikarildi! (+3 Kota & Arabaya Cevher)")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Demir cevheri topraktan çıkarıldı! (+3 Kota & Arabaya Cevher)")), ENotifySeverity::Success);
 		}
 		break;
 
@@ -154,7 +154,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		{
 			FInventoryItemData Gold;
 			Gold.ItemId = FName(TEXT("GoldNugget"));
-			Gold.DisplayName = FText::FromString(TEXT("Ham Altin Kulcesi"));
+			Gold.DisplayName = FText::FromString(TEXT("Ham Altın Külçesi"));
 			Gold.Category = EItemCategory::Contraband;
 			Gold.BaseValue = 250;
 			Gold.QuotaValue = 3;
@@ -177,7 +177,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gomulu cisim topraktan cikarildi! Artik [E] ile kullanabilirsin!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gömülü cisim topraktan çıkarıldı! Artık [E] ile kullanabilirsin!")), ENotifySeverity::Success);
 		}
 		break;
 
@@ -194,7 +194,7 @@ void ACaveEmbeddedFindActor::GiveDiamond(APC_PrisonerController* Miner)
 {
 	FInventoryItemData Diamond;
 	Diamond.ItemId = FName(TEXT("Diamond"));
-	Diamond.DisplayName = FText::FromString(TEXT("Saf Kacak Elmas"));
+	Diamond.DisplayName = FText::FromString(TEXT("Saf Kaçak Elmas"));
 	Diamond.Category = EItemCategory::Contraband;
 	Diamond.BaseValue = 550;
 	Diamond.QuotaValue = 5;
@@ -207,15 +207,15 @@ FText ACaveEmbeddedFindActor::GetInteractPrompt_Implementation() const
 {
 	if (bIsBeingMined)
 	{
-		return FText::FromString(TEXT("Baska bir mahkum cikariliyor..."));
+		return FText::FromString(TEXT("Başka bir mahkûm çıkarılıyor..."));
 	}
 
 	switch (FindKind)
 	{
-	case ECaveEmbeddedFindKind::IronOre:        return FText::FromString(TEXT("[E] Gomulu Demir Cevherini Cikar (Mini Oyun)"));
-	case ECaveEmbeddedFindKind::GoldNugget:     return FText::FromString(TEXT("[E] Gomulu Altin Kulcesini Cikar (Mini Oyun)"));
-	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[SOL TIK] Gomulu Elmasi Kazmayla Kir"));
-	case ECaveEmbeddedFindKind::AbsurdProp:     return FText::FromString(TEXT("[E] Topraga Gomulu Garip Cismi Cikar (Mini Oyun)"));
-	default:                                    return FText::FromString(TEXT("[E] Topraktan Cikar"));
+	case ECaveEmbeddedFindKind::IronOre:        return FText::FromString(TEXT("[E] Gömülü Demir Cevherini Çıkar (Mini Oyun)"));
+	case ECaveEmbeddedFindKind::GoldNugget:     return FText::FromString(TEXT("[E] Gömülü Altın Külçesini Çıkar (Mini Oyun)"));
+	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[SOL TIK] Gömülü Elması Kazmayla Kır"));
+	case ECaveEmbeddedFindKind::AbsurdProp:     return FText::FromString(TEXT("[E] Toprağa Gömülü Garip Cismi Çıkar (Mini Oyun)"));
+	default:                                    return FText::FromString(TEXT("[E] Topraktan Çıkar"));
 	}
 }

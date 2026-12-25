@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Core/RocketYardTypes.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "RocketYardUIShot.generated.h"
 
 class UUserWidget;
@@ -39,7 +40,11 @@ public:
 
 	/** G-93: the hint panel of the tool jobs and stations with a made-up state */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
-	static bool CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName);
+	static bool CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName, int32 Which = 0);
+
+	/** G-155: the guard's eye beside the energy bar in one state */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName);
 
 	/** G-96: three made-up saved games in this folder's own saves (true), or away with them (false), for the pictures of the menu */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot")

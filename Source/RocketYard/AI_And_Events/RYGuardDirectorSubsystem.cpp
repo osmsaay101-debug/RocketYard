@@ -1,6 +1,7 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/GuardRules.h"
+#include "AI_And_Events/WatchRules.h"
 #include "AI_And_Events/XRayFuseBox.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
@@ -124,7 +125,7 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(
-				FText::FromString(TEXT("SUCUSTU! Gardiyan mali cebine atarken seni gordu!")),
+				FText::FromString(TEXT("SUÇÜSTÜ! Gardiyan malı cebine atarken seni gördü!")),
 				ENotifySeverity::Danger);
 		}
 	}
@@ -139,14 +140,14 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(
-				FText::FromString(TEXT("Yakininda gardiyan var! Bir hisirti duydu, ustunu aramaya geliyor!")),
+				FText::FromString(TEXT("Yakınında gardiyan var! Bir hışırtı duydu, üstünü aramaya geliyor!")),
 				ENotifySeverity::Warning);
 		}
 	}
 	else if (PC)
 	{
 		PC->Client_ShowStatusMessage(
-			FText::FromString(TEXT("Kacak esya sessizce bel cantana girdi.")),
+			FText::FromString(TEXT("Kaçak eşya sessizce bel çantana girdi.")),
 			ENotifySeverity::Success);
 	}
 
@@ -155,6 +156,73 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		Director->LastPocketResult = Result;
 	}
 	return Result;
+}
+
+float URYGuardDirectorSubsystem::LevelNow(const FNoisePlace& Place) const
+{
+	return FMath::Max(0.f, Place.Level - FWatchRulesRow::Get().NoiseFade * static_cast<float>(GetWorld()->GetTimeSeconds() - Place.Since));
+}
+
+URYGuardDirectorSubsystem::FNoisePlace* URYGuardDirectorSubsystem::PlaceOf(const FVector& Where)
+{
+	const double Reach = FMath::Square(static_cast<double>(FWatchRulesRow::Get().NoisePlace));
+	return NoisePlaces.FindByPredicate([&Where, Reach](const FNoisePlace& Place) { return FVector::DistSquared(Place.Where, Where) < Reach; });
+}
+
+bool URYGuardDirectorSubsystem::AddNoise(ACH_Prisoner* Who, const FVector& Where, float Loudness)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Client || Loudness <= 0.f)
+	{
+		return false;
+	}
+	const FWatchRulesRow& Rules = FWatchRulesRow::Get();
+	const double Now = World->GetTimeSeconds();
+	NoisePlaces.RemoveAll([this, Now](const FNoisePlace& Place) { return Now > Place.RestUntil && LevelNow(Place) <= 0.f; });
+	FNoisePlace* Place = PlaceOf(Where);
+	if (!Place)
+	{
+		Place = &NoisePlaces.AddDefaulted_GetRef();
+		Place->Where = Where;
+	}
+	if (Now < Place->RestUntil)
+	{
+		return false;
+	}
+	Place->Level = FMath::Min(Rules.NoiseSpill, LevelNow(*Place) + Loudness);
+	Place->Since = Now;
+	if (Place->Level < Rules.NoiseSpill || AAI_GuardPatrol::CallToNoise(World, Where, Rules.NoiseReach, 1) == 0)
+	{
+		return false; // not loud enough, or nobody is near enough to come: the next noise tries again
+	}
+	Place->Level = 0.f;
+	Place->RestUntil = Now + Rules.NoiseRest;
+	UE_LOG(LogTemp, Log, TEXT("Noise: a guard comes to %s (%s)"), *Where.ToCompactString(), Who ? *Who->GetName() : TEXT("nobody"));
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController());
+		if (PC && FVector::DistSquared(It->GetActorLocation(), Where) < FMath::Square(Rules.NoisePlace))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyan gürültüyü duydu, bakmaya geliyor!")), ENotifySeverity::Warning);
+		}
+	}
+	return true;
+}
+
+float URYGuardDirectorSubsystem::GetNoiseAt(const FVector& Where) const
+{
+	const FNoisePlace* Place = const_cast<URYGuardDirectorSubsystem*>(this)->PlaceOf(Where);
+	return Place ? FMath::Clamp(LevelNow(*Place) / FMath::Max(1.f, FWatchRulesRow::Get().NoiseSpill), 0.f, 1.f) : 0.f;
+}
+
+void URYGuardDirectorSubsystem::HushNoise(const FVector& Where)
+{
+	FNoisePlace* Place = GetWorld() ? PlaceOf(Where) : nullptr;
+	if (Place)
+	{
+		Place->Level = 0.f;
+		Place->RestUntil = GetWorld()->GetTimeSeconds() + FWatchRulesRow::Get().NoiseRest;
+	}
 }
 
 void URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(UWorld* World)
@@ -223,7 +291,7 @@ void URYGuardDirectorSubsystem::TickFollowers()
 			It.Value() = true;
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Suphen tavan yapti, gardiyan pesine takildi! Ustunu aramadan kacagi teslim et ya da rusvet ver.")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Şüphen tavan yaptı, gardiyan peşine takıldı! Üstünü aramadan kaçağı teslim et ya da rüşvet ver.")), ENotifySeverity::Danger);
 			}
 		}
 	}

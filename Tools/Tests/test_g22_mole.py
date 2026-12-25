@@ -82,7 +82,7 @@ def give(k, n_purple, n_hay):
     if n_purple > purple(k):
         stash(k).add_contraband_item(item("Weed_Purple", "Mor Tomurcuk", CAT.CONTRABAND, 110, n_purple - purple(k)))
     if n_hay > hay(k):
-        stash(k).add_legal_item(item("Hay", "Misir", CAT.LEGAL_QUOTA, 0, n_hay - hay(k)))
+        stash(k).add_legal_item(item("Hay", "Mısır", CAT.LEGAL_QUOTA, 0, n_hay - hay(k)))
 
 
 def ground(x, y):
@@ -201,7 +201,7 @@ def c_world():
         T.check("%s: the corn parts around it" % T.side(k), v.a > 0 and (V(v.r, v.g, 0) - V(S["home"].x, S["home"].y, 0)).length() < 260, "%.2f" % v.a)
         T.check("%s: the loot is shown" % T.side(k), live(k)[0].get_editor_property("has_stolen_loot"))
         T.check("%s: the [E] trace hits it" % T.side(k), trace_hits(k))
-        T.check("%s: the prompt" % T.side(k), "Kostebegi Yakala" in str(live(k)[0].get_interact_prompt()), str(live(k)[0].get_interact_prompt()))
+        T.check("%s: the prompt" % T.side(k), "Köstebeği yakala" in str(live(k)[0].get_interact_prompt()), str(live(k)[0].get_interact_prompt()))
     T.check("it stays near the victim", S["far"] < 260, "%.0f cm" % S["far"])
     T.check("nothing holds the victim", spawn(1).get_tactile_component().get_active_station() is None and not spawn(1).get_editor_property("is_tased"))
     p = S["mole"].get_visual_location()

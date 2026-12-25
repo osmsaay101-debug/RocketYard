@@ -203,12 +203,12 @@ void ADormMainDoor::SetLocked(bool bNewLocked)
 		if (AGM_PrisonIsland::IsInsideCellblock(Pawn->GetActorLocation()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(bLocked
-				? TEXT("Gardiyan kogusun kapisini kilitledi. Koridorun sonundaki posterin arkasina bak.")
-				: TEXT("Sabah oldu, kogusun kapisi acildi.")));
+				? TEXT("Gardiyan koğuşun kapısını kilitledi. Koridorun sonundaki posterin arkasına bak.")
+				: TEXT("Sabah oldu, koğuşun kapısı açıldı.")));
 		}
 		else if (bLocked)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kogusun kapisi kilitlendi. Iceri ancak arkadaki delikten girilir.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Koğuşun kapısı kilitlendi. İçeri ancak arkadaki delikten girilir.")), ENotifySeverity::Warning);
 		}
 	}
 }
@@ -274,11 +274,11 @@ void ADormMainDoor::Interact_Implementation(AController* Interactor)
 	// Only a word to whoever tries: the door itself listens to the phase of the day and to the guard
 	if (APC_PrisonerController* PC = HasAuthority() && bLocked ? Cast<APC_PrisonerController>(Interactor) : nullptr)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kapi disaridan zincirli. Sabah acilir.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kapı dışarıdan zincirli. Sabah açılır.")));
 	}
 }
 
 FText ADormMainDoor::GetInteractPrompt_Implementation() const
 {
-	return bLocked ? FText::FromString(TEXT("Kapi Kilitli")) : FText::GetEmpty();
+	return bLocked ? FText::FromString(TEXT("Kapı Kilitli")) : FText::GetEmpty();
 }

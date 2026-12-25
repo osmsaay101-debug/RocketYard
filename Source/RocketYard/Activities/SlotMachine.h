@@ -51,6 +51,8 @@ public:
 protected:
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
+	virtual void ServerCutShort() override;
+	virtual bool ServerWatch() override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Spin)
 	FSlotSpin Spin;
@@ -72,12 +74,15 @@ protected:
 private:
 	/** Seconds after the pull at which a reel stands still; the last one takes its time when the first two promise something */
 	static double StopTime(const FSlotSpin& Of, int32 Reel);
-	/** Server: pays what the reels have won, once */
+	/** Server: settles the spin that is still going on, once */
 	void ServerPay();
 	void SetReel(int32 Reel, float Pitch);
 
-	int32 Owed = 0;
-	TWeakObjectPtr<ACH_Prisoner> OwedTo;
+	/** Server: Spin is not settled yet, and whose it is */
+	bool bOpenSpin = false;
+	FCasinoPayee Payee;
+	/** Server: when the player last did something */
+	double LastAct = 0.0;
 
 	// ---- every machine
 	uint8 SeenCount = 0;

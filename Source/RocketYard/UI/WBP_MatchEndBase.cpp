@@ -30,7 +30,7 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 		return;
 	}
 
-	Txt_ResultTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultTitle"), TEXT("MAC SONUCU"), 28, RYStyle::TextMain);
+	Txt_ResultTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultTitle"), TEXT("MAÇ SONUCU"), 28, RYStyle::TextMain);
 	Txt_ResultTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ResultTitle, 10.f);
 

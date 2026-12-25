@@ -1,6 +1,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketLaunchButton.h"
+#include "Escape/RocketRigHelper.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -215,6 +216,7 @@ ARocketSiteBase::ARocketSiteBase()
 	BuildRocket();
 	// The assembly rig next to the console (bolts, seam, fuel tank and gauge)
 	BuildRig();
+	BuildCans();
 }
 
 void ARocketSiteBase::BuildRocket()
@@ -377,6 +379,7 @@ void ARocketSiteBase::BeginPlay()
 		LaunchButton->SetActorRelativeLocation(RedButton);
 	}
 
+	CrewTable = FRocketCrewRow::Table();
 	ShowParts();
 	UpdateCrates();
 	PlaceRig();
@@ -388,6 +391,7 @@ void ARocketSiteBase::BeginPlay()
 		}
 	}
 	UpdateRig();
+	SpawnRigHelper();
 }
 
 void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -400,10 +404,18 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (HasAuthority())
 	{
 		ServerEndRigSession(ERYTactileEndReason::Interrupted);
+		if (IsValid(RigHelper))
+		{
+			RigHelper->Destroy();
+		}
 	}
 	if (IsValid(LaunchButton))
 	{
 		LaunchButton->Destroy();
+	}
+	if (IsValid(HushShow))
+	{
+		HushShow->Destroy();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -418,6 +430,10 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
 	DOREPLIFETIME(ARocketSiteBase, WorkPulse);
+	DOREPLIFETIME(ARocketSiteBase, RigHelper);
+	DOREPLIFETIME(ARocketSiteBase, WorkerAtRig);
+	DOREPLIFETIME(ARocketSiteBase, KeptWork);
+	DOREPLIFETIME(ARocketSiteBase, Hush);
 }
 
 // ---------------------------------------------------------------------------------------------------------- every machine
@@ -520,11 +536,20 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		TurnShownBolts(DeltaSeconds);
+		UpdateCans(DeltaSeconds);
+		UpdateHushView(DeltaSeconds);
+	}
+
 	if (!HasAuthority())
 	{
 		return;
 	}
 	ServerCheckWorker();
+	ServerKeepWork(false);
+	ServerTickHush(DeltaSeconds);
 	if (!bHasLaunched && SeatedPrisoners.Num() > 0)
 	{
 		// Left the game, or his chair by another rule (admin camera, teleport)
@@ -575,8 +600,9 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 		if (!CanUseRig(PC))
 		{
 			const APlayerState* Busy = RigWorker.IsValid() ? RigWorker->PlayerState.Get() : nullptr;
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Montaj tezgahinda %s calisiyor. Bitirmesini bekle."),
-				IsValid(Busy) ? *Busy->GetPlayerName() : TEXT("biri"))), ENotifySeverity::Warning);
+			// G-160: whoever would have to wait can help
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Tezgâhta %s çalışıyor%s"), IsValid(Busy) ? *Busy->GetPlayerName() : TEXT("biri"),
+				IsValid(RigHelper) && RigHelper->IsFree() ? TEXT(". Yandaki kola asıl!") : TEXT(", kol da tutuluyor."))), ENotifySeverity::Info);
 			return;
 		}
 		// How far: the server's own measure, the reach of the session
@@ -599,10 +625,15 @@ FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 	}
 	const FString Next = GetPartLabel(GetNextPartId());
 	// The prompt is drawn for this machine's own player
-	const bool bReady = CountPartsAtHand(GetWorld() ? Cast<APC_PrisonerController>(GetWorld()->GetFirstPlayerController()) : nullptr) > 0;
+	const APC_PrisonerController* Local = GetWorld() ? Cast<APC_PrisonerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
+	const bool bReady = CountPartsAtHand(Local) > 0;
+	if (bReady && IsValid(WorkerAtRig) && Local && WorkerAtRig != Local->GetPawn() && IsValid(RigHelper) && RigHelper->IsFree())
+	{
+		return FText::FromString(TEXT("Tezgâh dolu. Yandaki kola asıl!")); // G-160
+	}
 	return FText::FromString(bReady
-		? FString::Printf(TEXT("[E] Montaj Tezgahi: %s (%d/%d)"), *Next, PartsBuilt + 1, PartCount)
-		: FString::Printf(TEXT("[E] Roket Paneli: %s lazim"), *Next));
+		? FString::Printf(TEXT("[E] Montaj Tezgâhı: %s (%d/%d)"), *Next, PartsBuilt + 1, PartCount)
+		: FString::Printf(TEXT("[E] Roket Paneli: %s lazım"), *Next));
 }
 
 // ---------------------------------------------------------------------------------------------------------- server: parts
@@ -611,6 +642,7 @@ void ARocketSiteBase::SetPartsBuilt(int32 Count)
 {
 	const int32 Old = PartsBuilt;
 	PartsBuilt = FMath::Clamp(Count, 0, PartCount);
+	ServerForgetWork(); // G-160: what was begun belonged to the part that is on now
 	OnRep_PartsBuilt(Old); // the listen-server host gets no OnRep
 	ForceNetUpdate();
 	if (AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
@@ -633,7 +665,7 @@ bool ARocketSiteBase::BuildNextPart(APC_PrisonerController* Player)
 	SetPartsBuilt(PartsBuilt + 1); // takes the part from the team's, too
 	if (IsFinished())
 	{
-		TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkis dugmesi kumanda masasinda."), ENotifySeverity::Success);
+		TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkış düğmesi kumanda masasında."), ENotifySeverity::Success);
 	}
 	return true;
 }
@@ -644,6 +676,8 @@ void ARocketSiteBase::ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSave
 	{
 		return;
 	}
+	HushLogic = FRYHushLogic(); // G-160: a loaded game begins quietly
+	PublishHush();
 	SetPartsBuilt(InPartsBuilt);
 	for (const FRYSavedChair& Chair : InChairs)
 	{
@@ -681,7 +715,7 @@ bool ARocketSiteBase::AdminCompleteRocket()
 	{
 		SpawnChair(INDEX_NONE, FindFreeSlot(RocketRoot->GetComponentTransform().TransformPosition(GetChairSlot(Slot).GetLocation())));
 	}
-	TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkis dugmesi kumanda masasinda."), ENotifySeverity::Success);
+	TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkış düğmesi kumanda masasında."), ENotifySeverity::Success);
 	return true;
 }
 
@@ -824,8 +858,8 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player, ARocketChair* 
 	SeatedPrisoners.Add(Player->PlayerState);
 	Prisoner->SitInSeat(Chair->GetSeatPoint(), ERYSeatPose::Rocket);
 
-	const FString Msg = bLaunchCountdownActive ? FString::Printf(TEXT("Oturdun! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))
-		: IsFinished() ? FString(TEXT("Oturdun. Herkes hazirsa kumanda masasindaki kirmizi dugmeye basin."))
+	const FString Msg = bLaunchCountdownActive ? FString::Printf(TEXT("Oturdun! Kalkışa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))
+		: IsFinished() ? FString(TEXT("Oturdun. Herkes hazırsa kumanda masasındaki kırmızı düğmeye basın."))
 		: FString(TEXT("Oturdun. Roket daha bitmedi."));
 	Player->Client_ShowStatusMessage(FText::FromString(Msg), ENotifySeverity::Info);
 	return true;
@@ -845,7 +879,7 @@ bool ARocketSiteBase::LeaveRocketSeat(APC_PrisonerController* Player)
 	if (bLaunchCountdownActive && LivePassengers(SeatedPrisoners) == 0)
 	{
 		bLaunchCountdownActive = false;
-		TellEveryone(GetWorld(), TEXT("Kalkis iptal: sandalyelerde kimse kalmadi."), ENotifySeverity::Warning);
+		TellEveryone(GetWorld(), TEXT("Kalkış iptal: sandalyelerde kimse kalmadı."), ENotifySeverity::Warning);
 	}
 	return true;
 }
@@ -864,15 +898,15 @@ void ARocketSiteBase::UseLaunchButton(APC_PrisonerController* Player)
 	auto Warn = [Player](const FString& Text) { Player->Client_ShowStatusMessage(FText::FromString(Text), ENotifySeverity::Warning); };
 	if (!IsFinished())
 	{
-		Warn(FString::Printf(TEXT("Daha olmaz: %s takili degil."), *GetPartLabel(GetNextPartId())));
+		Warn(FString::Printf(TEXT("Daha olmaz: %s takılı değil."), *GetPartLabel(GetNextPartId())));
 	}
 	else if (bLaunchCountdownActive)
 	{
-		Warn(FString::Printf(TEXT("Geri sayim basladi: %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining)));
+		Warn(FString::Printf(TEXT("Geri sayım başladı: %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining)));
 	}
 	else if (LivePassengers(SeatedPrisoners) == 0)
 	{
-		Warn(TEXT("Once biri sandalyesine otursun."));
+		Warn(TEXT("Önce biri sandalyesine otursun."));
 	}
 	else
 	{
@@ -892,7 +926,7 @@ bool ARocketSiteBase::ConfirmLaunch(APC_PrisonerController* Player)
 	}
 	if (LivePassengers(SeatedPrisoners) == 0)
 	{
-		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri sandalyesine otursun.")), ENotifySeverity::Warning);
+		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Önce biri sandalyesine otursun.")), ENotifySeverity::Warning);
 		return false;
 	}
 	return StartLaunchCountdown(LaunchConfirmDelay);
@@ -906,7 +940,7 @@ bool ARocketSiteBase::StartLaunchCountdown(float Seconds)
 	}
 	bLaunchCountdownActive = true;
 	LaunchCountdownRemaining = FMath::Max(0.f, Seconds);
-	TellEveryone(GetWorld(), FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Sandalyene otur!"), FMath::CeilToInt(LaunchCountdownRemaining)), ENotifySeverity::Warning);
+	TellEveryone(GetWorld(), FString::Printf(TEXT("ROKET %d SANİYE SONRA KALKIYOR! Sandalyene otur!"), FMath::CeilToInt(LaunchCountdownRemaining)), ENotifySeverity::Warning);
 	return true;
 }
 

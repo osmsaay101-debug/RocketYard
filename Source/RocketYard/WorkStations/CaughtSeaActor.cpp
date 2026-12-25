@@ -6,6 +6,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/Tuktuk.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -201,6 +202,18 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		SlapRecoilTimer = FMath::Max(0.f, SlapRecoilTimer - DeltaTime);
 	}
 
+	// G-158: it does not stay in the air for ever when its holder leaves the game
+	if (HasAuthority() && CatchState == ECaughtSeaState::HeldInHand)
+	{
+		const bool bHeld = IsValid(HoldingPrisoner) && HoldingPrisoner->GetController() && HoldingPrisoner->GetHeldFloppingFish() == this;
+		HeldByNobody = bHeld ? 0.f : HeldByNobody + DeltaTime;
+		if (HeldByNobody > 1.f)
+		{
+			DropByItself();
+			return;
+		}
+	}
+
 	// Visual wriggling while held in first-person view
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
@@ -250,8 +263,8 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 				{
 					if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(FishToTell > 1 ? FString::Printf(TEXT("%d balik yere dustu! [E] ile tek tek al, kacmadan yakala!"), FishToTell)
-							: FString(TEXT("Balik yere dustu! [E] ile eline al, kacmadan yakala!"))));
+						PC->Client_ShowStatusMessage(FText::FromString(FishToTell > 1 ? FString::Printf(TEXT("%d balık yere düştü! [E] ile tek tek al, kaçmadan yakala!"), FishToTell)
+							: FString(TEXT("Balık yere düştü! [E] ile eline al, kaçmadan yakala!"))));
 					}
 				}
 			}
@@ -281,7 +294,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")), ENotifySeverity::Warning);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balık denize kaçtı! Yetişemedin.")), ENotifySeverity::Warning);
 				}
 			}
 			Destroy();
@@ -314,7 +327,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")), ENotifySeverity::Warning);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balık denize kaçtı! Yetişemedin.")), ENotifySeverity::Warning);
 				}
 			}
 			Destroy();
@@ -355,8 +368,8 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				const FString Who = Catcher->GetPlayerState() ? Catcher->GetPlayerState()->GetPlayerName() : FString(TEXT("baskasinin"));
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu av %s'in! %d sn sonra alabilirsin."), *Who,
+				const FString Who = Catcher->GetPlayerState() ? Catcher->GetPlayerState()->GetPlayerName() : FString(TEXT("Başkası"));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bunu %s tuttu, %d sn sonra alabilirsin."), *Who,
 					FMath::CeilToInt(CatcherOnly - Age))), ENotifySeverity::Warning);
 			}
 			return;
@@ -384,19 +397,11 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 			{
 				if (PC)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elindeki baligi once iki kere tokatla!")), ENotifySeverity::Warning);
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Önce elindeki balığı iki kez tokatla!")), ENotifySeverity::Warning);
 				}
 				return;
 			}
-			CatchState = ECaughtSeaState::HeldInHand;
-			HoldingPrisoner = Prisoner; // G-103: a slap it has had before it was let go still counts
-			SetLifeSpan(0.f); // Never despawn while held in hand!
-			RefreshMeshAndCollision();
-			Prisoner->PickupFloppingFish(this);
-			if (PC)
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baligi yakaladin! Cirpiniyor: [SOL TIK] veya [E] ile 2 kez tokatla!")));
-			}
+			PutInHandOf(*Prisoner);
 		}
 		return;
 	}
@@ -410,7 +415,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 			{
 				FInventoryItemData Boot;
 				Boot.ItemId = FName(TEXT("YellowBoot"));
-				Boot.DisplayName = FText::FromString(TEXT("Sari Cizme"));
+				Boot.DisplayName = FText::FromString(TEXT("Sarı Çizme"));
 				Boot.Category = EItemCategory::LegalQuota;
 				Boot.BaseValue = 15;
 				Boot.Quantity = 1;
@@ -420,7 +425,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 			{
 				FInventoryItemData Necklace;
 				Necklace.ItemId = FName(TEXT("GoldNecklace"));
-				Necklace.DisplayName = FText::FromString(TEXT("Altin Kolye"));
+				Necklace.DisplayName = FText::FromString(TEXT("Altın Kolye"));
 				Necklace.Category = EItemCategory::Contraband;
 				Necklace.BaseValue = 280;
 				Necklace.QuotaValue = 1;
@@ -440,6 +445,82 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 	}
 }
 
+void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
+{
+	CatchState = ECaughtSeaState::HeldInHand;
+	HoldingPrisoner = &Who; // G-103: a slap it has had before it was let go still counts
+	HeldByNobody = 0.f;
+	SetLifeSpan(0.f); // Never despawn while held in hand!
+	RefreshMeshAndCollision();
+	Who.PickupFloppingFish(this);
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [E] ile iki kez tokatla.")));
+	}
+}
+
+bool ACaughtSeaActor::CanGrabFromLine(const ACH_Prisoner& Friend, ESeaCatchType Type, FString& OutWhyNot)
+{
+	if (Friend.GetHeldFloppingFish())
+	{
+		OutWhyNot = TEXT("Önce elindeki balığı iki kez tokatla!");
+		return false;
+	}
+	if (const ACaveOddity* Held = ACaveOddity::CarriedBy(&Friend); Held && Held->TakesIn(FishItem(Type)))
+	{
+		OutWhyNot = TEXT("Sepetinde yer yok!");
+		return Held->GetBasketRoom() > 0;
+	}
+	OutWhyNot = TEXT("Ellerin dolu!");
+	return !Friend.GetCarriedActor() && !Friend.IsSeated();
+}
+
+void ACaughtSeaActor::GrabFromLine(ACH_Prisoner& Friend)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	OriginalCaster = &Friend;
+	if (ACaveOddity::CarriedBy(&Friend))
+	{
+		GiveFishTo(&Friend); // G-118: into the basket in his hands
+		return;
+	}
+	PutInHandOf(Friend);
+}
+
+void ACaughtSeaActor::DropByItself()
+{
+	FVector At = GetActorLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(FishFalls), false, this);
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	if (IsValid(HoldingPrisoner))
+	{
+		HoldingPrisoner->ClearHeldFloppingFish(this);
+		Params.AddIgnoredActor(HoldingPrisoner);
+	}
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, At, At - FVector(0.0, 0.0, 600.0), ECC_Visibility, Params)
+		|| USeaWaterLibrary::IsPointInWater(this, Hit.ImpactPoint))
+	{
+		Multicast_PlayCatchSFX(1, At); // into the sea
+		Destroy();
+		return;
+	}
+	At.Z = Hit.ImpactPoint.Z + 8.0;
+	SetActorLocation(At);
+	ShoreTargetLoc = At;
+	CatchState = ECaughtSeaState::FloppingOnGround;
+	HoldingPrisoner = nullptr;
+	HeldByNobody = FlopTotalTime = 0.f;
+	StillFor = StillSecondsEach;
+	bPutDown = true;
+	SetLifeSpan(60.f);
+	RefreshMeshAndCollision();
+	ForceNetUpdate();
+}
+
 void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 {
 	if (!HasAuthority() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
@@ -457,7 +538,7 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIGA TOKAT ATTIN! (1/2) Bir kez daha vur!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığa tokat attın! Bir kez daha vur.")));
 		}
 		return;
 	}
@@ -470,7 +551,7 @@ FInventoryItemData ACaughtSeaActor::FishItem(ESeaCatchType Type, int32 Quantity)
 	const bool bSnapper = Type == ESeaCatchType::Snapper;
 	FInventoryItemData Item;
 	Item.ItemId = FName(TEXT("Fish"));
-	Item.DisplayName = FText::FromString(bSnapper ? TEXT("Mercan Baligi") : TEXT("Uskumru Baligi"));
+	Item.DisplayName = FText::FromString(bSnapper ? TEXT("Mercan Balığı") : TEXT("Uskumru Balığı"));
 	Item.Category = EItemCategory::LegalQuota;
 	Item.BaseValue = bSnapper ? 45 : 28;
 	Item.QuotaValue = 1;
@@ -551,17 +632,17 @@ FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
 {
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), 2 - SlapsRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Balığı tokatla (%d/2)"), 2 - SlapsRemaining));
 	}
 	if (IsLivingFish())
 	{
-		return FText::FromString(TEXT("[E] BALIGI YAKALA"));
+		return FText::FromString(TEXT("[E] Balığı yakala"));
 	}
 	if (CatchType == ESeaCatchType::YellowBoot)
 	{
-		return FText::FromString(TEXT("[E] SARI CIZME AL"));
+		return FText::FromString(TEXT("[E] Sarı çizmeyi al"));
 	}
-	return FText::FromString(TEXT("[E] ALTIN KOLYE AL"));
+	return FText::FromString(TEXT("[E] Altın kolyeyi al"));
 }
 
 void ACaughtSeaActor::Multicast_PlayCatchSFX_Implementation(uint8 SfxMode, const FVector& Loc)

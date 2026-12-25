@@ -36,7 +36,7 @@ namespace RYRoulette
 
 	FString NumberText(int32 Number)
 	{
-		return FString::Printf(TEXT("%d %s"), Number, Number == 0 ? TEXT("Yeşil") : RYCasino::IsRed(Number) ? TEXT("Kırmızı") : TEXT("Siyah"));
+		return FString::Printf(TEXT("%d %s"), Number, Number == 0 ? TEXT("yeşil") : RYCasino::IsRed(Number) ? TEXT("kırmızı") : TEXT("siyah"));
 	}
 }
 
@@ -71,7 +71,7 @@ void ARouletteTable::BeginPlay()
 
 FText ARouletteTable::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(IsOpen() ? TEXT("[E] Rulet Oyna") : TEXT("Rulet (Gece Açılır)"));
+	return FText::FromString(IsOpen() ? TEXT("[E] Rulet oyna") : TEXT("Rulet (gece açılır)"));
 }
 
 // ------------------------------------------------------------------------------------------------------------- server
@@ -91,8 +91,13 @@ void ARouletteTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choic
 {
 	ACH_Prisoner* Prisoner = GetPrisoner(PC);
 	const FCasinoRulesRow& Law = Rules();
-	if (!Prisoner || Shown.Phase > ERoulettePhase::Bets || !IsOpen())
+	if (!Prisoner || Shown.Phase > ERoulettePhase::Bets)
 	{
+		return;
+	}
+	if (!IsOpen())
+	{
+		Tell(PC, TEXT("Gemi kalkıyor, masa kapandı."));
 		return;
 	}
 	if (Choice == ReadyChoice)
@@ -113,7 +118,7 @@ void ARouletteTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choic
 	{
 		if (Index != INDEX_NONE)
 		{
-			PayCoins(Prisoner, Shown.Bets[Index].Amount);
+			PayPlayer(GetWorld(), Shown.Bets[Index].Payee, Shown.Bets[Index].Amount);
 			Shown.Bets.RemoveAt(Index);
 			Ready.Remove(Prisoner);
 			if (Shown.Bets.Num() == 0)
@@ -132,7 +137,7 @@ void ARouletteTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choic
 	}
 	if (StakeOf(Prisoner, Field) + Value > Law.RouletteMaxPerField || (Index == INDEX_NONE && Fields >= MaxFieldsEach))
 	{
-		Tell(PC, Index == INDEX_NONE ? FString(TEXT("Krupiye: Bu kadar yere yeter.")) : FString::Printf(TEXT("Krupiye: Bir yere en çok $%d."), Law.RouletteMaxPerField));
+		Tell(PC, Index == INDEX_NONE ? FString(TEXT("Krupiye: bu kadar yer yeter.")) : FString::Printf(TEXT("Krupiye: bir yere en çok $%d."), Law.RouletteMaxPerField));
 		return;
 	}
 	if (!TakeCoins(Prisoner, Value))
@@ -146,6 +151,7 @@ void ARouletteTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choic
 		Bet.Who = Prisoner;
 		Bet.Field = static_cast<uint8>(Field);
 		Bet.Amount = Value;
+		Bet.Payee = FCasinoPayee(Prisoner);
 	}
 	else
 	{
@@ -178,25 +184,33 @@ void ARouletteTable::ServerSpin()
 	Publish();
 }
 
-void ARouletteTable::ServerSettle()
+TArray<ARouletteTable::FAccount> ARouletteTable::Accounts() const
 {
-	TMap<ACH_Prisoner*, FIntPoint> Sums; // staked, comes back
+	TArray<FAccount> All;
 	for (const FRouletteBet& Bet : Shown.Bets)
 	{
-		if (IsValid(Bet.Who))
+		FAccount* His = All.FindByPredicate([&Bet](const FAccount& A) { return A.Payee.IsSame(Bet.Payee); });
+		if (!His)
 		{
-			FIntPoint& Sum = Sums.FindOrAdd(Bet.Who, FIntPoint::ZeroValue);
-			Sum.X += Bet.Amount;
-			Sum.Y += Bet.Amount * RYCasino::FieldPays(Bet.Field, Shown.Number);
+			His = &All.AddDefaulted_GetRef();
+			His->Payee = Bet.Payee;
 		}
+		His->Staked += Bet.Amount;
+		His->Back += Bet.Amount * RYCasino::FieldPays(Bet.Field, Shown.Number);
 	}
-	for (const TPair<ACH_Prisoner*, FIntPoint>& Sum : Sums)
+	return All;
+}
+
+void ARouletteTable::ServerSettle()
+{
+	for (const FAccount& His : Accounts())
 	{
-		PayCoins(Sum.Key, Sum.Value.Y);
-		if (!IsAt(Sum.Key)) // the others read it on the panel
+		EndRound(GetWorld(), TEXT("rulet"), His.Payee, His.Staked, His.Back);
+		const ACH_Prisoner* Body = His.Payee.Body();
+		if (!IsAt(Body)) // the others read it on the panel
 		{
-			TellPrisoner(Sum.Key, FString::Printf(TEXT("Rulet: %s. %s"), *RYRoulette::NumberText(Shown.Number),
-				*(Sum.Value.Y > 0 ? FString::Printf(TEXT("$%d aldın."), Sum.Value.Y) : FString::Printf(TEXT("-$%d"), Sum.Value.X))));
+			TellPrisoner(Body, FString::Printf(TEXT("Rulet: %s. %s"), *RYRoulette::NumberText(Shown.Number),
+				*(His.Back > 0 ? FString::Printf(TEXT("$%d aldın."), His.Back) : FString::Printf(TEXT("-$%d"), His.Staked))));
 		}
 	}
 	Shown.Phase = ERoulettePhase::Result;
@@ -204,15 +218,34 @@ void ARouletteTable::ServerSettle()
 	Publish();
 }
 
-void ARouletteTable::ServerClose()
+void ARouletteTable::ServerClose(const TCHAR* Why)
 {
-	for (const FRouletteBet& Bet : Shown.Bets)
+	for (const FAccount& His : Accounts())
 	{
-		PayCoins(Bet.Who, Bet.Amount);
+		GiveBack(GetWorld(), TEXT("rulet"), His.Payee, His.Staked, Why);
 	}
 	Shown.Bets.Reset();
 	Shown.Phase = ERoulettePhase::Open;
+	Ready.Reset();
 	Publish();
+}
+
+void ARouletteTable::ServerCutShort()
+{
+	if (Shown.Phase == ERoulettePhase::Bets)
+	{
+		ServerClose(TEXT("Masa kapandı,"));
+	}
+	else if (Shown.Phase == ERoulettePhase::Spin)
+	{
+		for (const FAccount& His : Accounts())
+		{
+			CutRound(GetWorld(), TEXT("rulet"), His.Payee, His.Staked, His.Back);
+		}
+		Shown.Bets.Reset();
+		Shown.Phase = ERoulettePhase::Open;
+		Publish();
+	}
 }
 
 void ARouletteTable::ServerTick()
@@ -224,7 +257,7 @@ void ARouletteTable::ServerTick()
 	{
 		if (!IsOpen())
 		{
-			ServerClose();
+			ServerClose(TEXT("Gemi kalkıyor,"));
 			break;
 		}
 		// Everybody who has a chip down and still stands here is ready
@@ -371,6 +404,33 @@ FVector ARouletteTable::GetFieldSpot(int32 Field) const
 	return GetActorTransform().TransformPosition(FVector(RYCasino::FieldMiddle(Field), RYRoulette::Felt));
 }
 
+void ARouletteTable::Cheer() const
+{
+	TMap<const ACH_Prisoner*, FIntPoint> Sums; // staked, comes back
+	for (const FRouletteBet& Bet : Shown.Bets)
+	{
+		FIntPoint& Sum = Sums.FindOrAdd(Bet.Who.Get(), FIntPoint::ZeroValue);
+		Sum.X += Bet.Amount;
+		Sum.Y += Bet.Amount * RYCasino::FieldPays(Bet.Field, Shown.Number);
+	}
+	bool bAny = false, bBig = false;
+	for (const TPair<const ACH_Prisoner*, FIntPoint>& Sum : Sums)
+	{
+		bAny |= Sum.Value.Y > Sum.Value.X;
+		bBig |= IsBigWin(Rules(), Sum.Value.X, Sum.Value.Y);
+	}
+	if (!bAny)
+	{
+		return;
+	}
+	WinBurst(FVector(RYCasino::FieldMiddle(Shown.Number), RYRoulette::Felt + 2.f), bBig ? 22 : 10);
+	const FIntPoint* Mine = LocalPlayer.IsValid() ? Sums.Find(LocalPlayer.Get()) : nullptr;
+	if (bBig || (Mine && Mine->Y > Mine->X))
+	{
+		PlayAt(bBig ? JackpotSound : WinSound, ERYProcSfx::Ratchet, RYRoulette::BankPlace, bBig ? 0.9f : 0.6f);
+	}
+}
+
 void ARouletteTable::DrawTable(double Now)
 {
 	const bool bResult = Shown.Phase == ERoulettePhase::Result;
@@ -413,6 +473,10 @@ void ARouletteTable::DrawTable(double Now)
 		const double Moments[3] = { RYRoulette::SweepStart, RYRoulette::PayStart, RYRoulette::HomeStart };
 		while (SoundStep < 3 && Age > Moments[SoundStep])
 		{
+			if (SoundStep == 1)
+			{
+				Cheer();
+			}
 			if (Shown.Bets.Num() > 0)
 			{
 				PlayAt(SweepSound, ERYProcSfx::Rustle, RYRoulette::BankPlace, SoundStep == 0 ? 0.8f : 0.55f, 1.f + 0.08f * SoundStep);
@@ -554,7 +618,7 @@ bool ARouletteTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 		break;
 	}
 	const bool bTake = !Values.IsValidIndex(ChipChoice);
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(Pointed == OnWheel ? FString(TEXT("Beklemeden Çevir")) : bTake ? FString(TEXT("Fişini Geri Al")) : FString::Printf(TEXT("%s Koy"), *ChipText(Values, ChipChoice))),
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(Pointed == OnWheel ? FString(TEXT("Beklemeden çevir")) : bTake ? FString(TEXT("Fişini geri al")) : FString::Printf(TEXT("%s koy"), *ChipText(Values, ChipChoice))),
 		bBetting && (Pointed == OnWheel ? Staked > 0 && !bSaidReady : bField)));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Fiş: %s"), *ChipText(Values, ChipChoice)))));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));

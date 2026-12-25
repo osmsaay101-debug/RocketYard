@@ -423,7 +423,7 @@ void ACaveCarvableWall::HandlePickaxeCarve(AController* Interactor, const FVecto
 		OnRep_PassageOpened();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GIZLI GECIT ACILDI! Artik Roket Silosuna kalici olarak gecebilirsin!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GİZLİ GEÇİT AÇILDI! Artık Roket Silosuna kalıcı olarak geçebilirsin!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -436,7 +436,7 @@ void ACaveCarvableWall::HandlePickaxeCarve(AController* Interactor, const FVecto
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan daha derine kazilamaz.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan daha derine kazılamaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -484,7 +484,7 @@ void ACaveCarvableWall::Interact_Implementation(AController* Interactor)
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("SOL TIK ile elindeki kazmayla bu topragi oy! Icinden gomulu esyalar cikacak.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("SOL TIK ile elindeki kazmayla bu toprağı oy! İçinden gömülü eşyalar çıkacak.")));
 		}
 	}
 }
@@ -492,6 +492,6 @@ void ACaveCarvableWall::Interact_Implementation(AController* Interactor)
 FText ACaveCarvableWall::GetInteractPrompt_Implementation() const
 {
 	return bIsSecretPassageWall
-		? FText::FromString(TEXT("[SOL TIK] Gevsek Toprak Duvari Kazma ile Oy"))
-		: FText::FromString(TEXT("[SOL TIK] Kazma ile Topragi Oy (Gomulu Cevher Ara)"));
+		? FText::FromString(TEXT("[SOL TIK] Gevşek Toprak Duvarı Kazma ile Oy"))
+		: FText::FromString(TEXT("[SOL TIK] Kazma ile Toprağı Oy (Gömülü Cevher Ara)"));
 }

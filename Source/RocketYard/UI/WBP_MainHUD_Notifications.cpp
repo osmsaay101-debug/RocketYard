@@ -2,6 +2,7 @@
 // Messages carry their own severity (ENotifySeverity); the text is never searched for keywords.
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/RYScrapStyle.h"
 
 namespace
 {
@@ -112,7 +113,7 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Se
 
 	if (Severity == ENotifySeverity::Danger && HazardStampRoot && Txt_HazardStamp)
 	{
-		FString Stamp = Message.ToString().ToUpper();
+		FString Stamp = RYScrap::Upper(Message.ToString());
 		if (Stamp.Len() > 42)
 		{
 			Stamp = Stamp.Left(40) + TEXT("..");
@@ -163,13 +164,39 @@ void UWBP_MainHUDBase::TickNotifications(float DeltaTime)
 
 void UWBP_MainHUDBase::ShowWorkProgress(const FText& Label, float Fraction)
 {
-	if (RadialProgressMID)
+	// "KAYA 3 / 7": three of seven marks beside "KAYA"; anything else is a stroke of paint
+	FString Name = Label.ToString();
+	int32 Done = 0, Of = 0;
+	FString Left, Right;
+	if (Name.Split(TEXT("/"), &Left, &Right, ESearchCase::CaseSensitive, ESearchDir::FromEnd) && Right.TrimStartAndEnd().IsNumeric())
 	{
-		RadialProgressMID->SetScalarParameterValue(TEXT("ProgressPct"), FMath::Clamp(Fraction, 0.f, 1.f));
+		Left.TrimEndInline();
+		int32 At = Left.Len();
+		while (At > 0 && FChar::IsDigit(Left[At - 1]))
+		{
+			--At;
+		}
+		Of = FCString::Atoi(*Right.TrimStart());
+		if (At < Left.Len() && Of > 0 && Of <= FRYScrapTally::MaxMarks && (At == 0 || Left[At - 1] == TEXT(' ')))
+		{
+			Done = FCString::Atoi(*Left.Mid(At));
+			Name = Left.Left(At).TrimEnd();
+		}
+		else
+		{
+			Of = 0;
+		}
 	}
 	if (Txt_RadialProgressLabel)
 	{
-		Txt_RadialProgressLabel->SetText(Label);
+		Txt_RadialProgressLabel->SetText(FText::FromString(Name));
+	}
+	if (WorkTally.Root && WorkBarRoot && WorkFill)
+	{
+		WorkTally.Root->SetVisibility(Of > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		WorkBarRoot->SetVisibility(Of > 0 ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		WorkTally.Set(Done, Of);
+		WorkFill->SetRenderScale(FVector2D(FMath::Clamp(Fraction, 0.f, 1.f), 1.f));
 	}
 	if (RadialProgressRoot)
 	{

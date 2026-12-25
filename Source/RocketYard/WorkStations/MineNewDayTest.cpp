@@ -5,12 +5,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Core/GS_IslandState.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformProcess.h"
+#include "Player/CH_Prisoner.h"
 #include "ProceduralMeshComponent.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyCaveLayout.h"
@@ -159,6 +161,89 @@ bool FRYMineNewDayTest::RunTest(const FString& Parameters)
 	}
 	// Two days can have nearly the same way by chance, but not all of them
 	TestTrue(TEXT("yesterday's ways have closed"), OldClosed > 0);
+	return true;
+}
+
+// G-157: the stones of a real mine: a vein only where one can stand before it, and the blows it saves
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYMineVeinTest, "RocketYard.MineVein", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYMineVeinTest::RunTest(const FString& Parameters)
+{
+	MineNewDayTestLocal::FMine Mine;
+	if (!TestTrue(TEXT("a mine with a plan"), Mine.Cave && Mine.Cave->GetPlan()))
+	{
+		return true;
+	}
+	const FDailyCaveLayout& Plan = *Mine.Cave->GetPlan();
+	const FTransform Place = Mine.Cave->GetActorTransform();
+	int32 Open[3] = { 0, 0, 0 };
+	int32 Buried = 0;
+	int32 First[3] = { INDEX_NONE, INDEX_NONE, INDEX_NONE };
+	for (int32 i = 0; i < Plan.Rocks.Num(); ++i)
+	{
+		const FCaveRock& R = Plan.Rocks[i];
+		FVector Spot;
+		FVector Way;
+		if (!Mine.Cave->GetVein(i, Spot, Way))
+		{
+			Buried += R.Size > 0 ? 1 : 0;
+			continue;
+		}
+		++Open[R.Size];
+		First[R.Size] = First[R.Size] == INDEX_NONE ? i : First[R.Size];
+		const FVector Local = Place.InverseTransformPosition(Spot);
+		const FVector2D Feet(Local + Place.InverseTransformVectorNoScale(Way) * 45.0);
+		TestTrue(FString::Printf(TEXT("stone %d: one can stand before its vein"), i), Plan.OpenDistance(Feet, false) < 0.f);
+		TestTrue(FString::Printf(TEXT("stone %d: its vein is at a height to strike (%.0f cm)"), i, Local.Z - R.At.Z), Local.Z - R.At.Z > 20.0 && Local.Z - R.At.Z < 180.0);
+	}
+	AddInfo(FString::Printf(TEXT("%d medium and %d large stones with a vein, %d still in the soil"), Open[1], Open[2], Buried));
+	TestEqual(TEXT("small stones have none"), Open[0], 0);
+	TestTrue(TEXT("some look out of the walls"), Open[1] + Open[2] > 0);
+	TestTrue(TEXT("what lies in the soil has none yet"), Buried > 0);
+
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACH_Prisoner* Miner = Mine.World->SpawnActor<ACH_Prisoner>(Mine.Cave->GetHallWakeLocation(), FRotator::ZeroRotator, Always);
+	if (!TestNotNull(TEXT("a miner"), Miner))
+	{
+		return true;
+	}
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Stones(Mine.Cave);
+	for (int32 Size = 1; Size <= 2; ++Size)
+	{
+		if (First[Size] == INDEX_NONE)
+		{
+			continue;
+		}
+		for (UInstancedStaticMeshComponent* C : Stones)
+		{
+			for (int32 k = 0; k < C->GetInstanceCount(); ++k)
+			{
+				FTransform At;
+				if (!C->GetInstanceTransform(k, At, false) || FVector::DistSquared(At.GetLocation(), Plan.Rocks[First[Size]].At) > 4.0)
+				{
+					continue;
+				}
+				// Every blow exactly on the vein, wherever it has gone
+				int32 Blows = 0;
+				FVector Spot;
+				FVector Way;
+				FVector Last = FVector::ZeroVector;
+				while (Blows < 20 && Mine.Cave->GetVein(First[Size], Spot, Way))
+				{
+					TestTrue(TEXT("a struck vein opens somewhere else"), FVector::Dist(Spot, Last) > 20.0);
+					Last = Spot;
+					Mine.Cave->HandlePickaxeHit(Miner, C, k, Spot - Way);
+					++Blows;
+				}
+				const FDailyCaveRow& Set = Mine.Cave->GetSettings();
+				const int32 Needed = FMath::RoundToInt((Size == 1 ? Set.MediumHits : Set.LargeHits) * Set.FewPlayersHitFactor);
+				TestEqual(FString::Printf(TEXT("size %d: only as many blows as the veins make of it"), Size), Blows, FMath::DivideAndRoundUp(Needed, FMath::Max(1, Set.VeinBlows)));
+				k = C->GetInstanceCount();
+			}
+		}
+	}
+	TestTrue(TEXT("a stone also breaks without ever meeting the vein"), Mine.Cave->Debug_BreakRock(Miner));
 	return true;
 }
 

@@ -221,16 +221,24 @@ public:
 	/** A full one is heavy */
 	float CarryPace() const;
 
-	/** Server: puts stone and one find (row of DT_CaveLuck, 255 = none) into it and leaves the stone without room; false = full */
-	bool Fill(int32& InOutStone, uint8 Find);
+	/** Server: puts stone and one find (row of DT_CaveLuck, 255 = none; G-156: with so many cracks) into it and leaves the stone without room; false = full */
+	bool Fill(int32& InOutStone, uint8 Find, int32 Wear = 0);
 	/** G-75, server: he puts the piece in his hands into it; leaves the stone without room; false = full */
-	bool TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find);
+	bool TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find, int32 Wear = 0);
 	/** Server: part of the load falls out onto the floor */
 	void Spill(float Part, const FVector& Around);
 	/** G-80, server: the scale has counted every find and this much of the stone; the rest stays in it for tomorrow's quota */
 	void TakeCounted(int32 CountedStone);
-	/** G-80, server: the load of a saved game */
-	void PutBack(int32 InStone, const TArray<uint8>& InFinds);
+	/** G-80, server: the load of a saved game; G-156: InWear goes with InFinds, a save from before has none */
+	void PutBack(int32 InStone, const TArray<uint8>& InFinds, const TArray<uint8>& InWear = TArray<uint8>());
+	/** G-156: cracks of the find at this place of Finds */
+	int32 GetFindWear(int32 Index) const { return FindWear.IsValidIndex(Index) ? FindWear[Index] : 0; }
+	/** G-156: what the finds in it are worth, each with its own cracks */
+	int32 FindsWorth() const;
+	/** G-156: something can be put into it now: nobody carries it, the cart stands on its wheels, the chute does not tip */
+	bool IsOpen() const;
+	/** G-156: a thrown piece on its way from From to To goes through its opening; Slack = how much wider that is (cm) */
+	bool IsHitBy(const FVector& From, const FVector& To, double Slack) const;
 	int32 LoadNow() const { return Stone + Finds.Num() * 2; }
 	int32 Room() const;
 	float FillPart() const;
@@ -243,6 +251,8 @@ public:
 	UPROPERTY(Replicated) int32 Stone = 0;
 	/** Rows of DT_CaveLuck */
 	UPROPERTY(Replicated) TArray<uint8> Finds;
+	/** G-156: the cracks of each of them, in the same order */
+	UPROPERTY(Replicated) TArray<uint8> FindWear;
 
 	static constexpr int32 MaxNuggets = 12;
 
@@ -268,6 +278,9 @@ private:
 	ADailyCave* GetCave() const;
 	void PourIn(ACH_Prisoner* Who);
 	void StealFrom(ACH_Prisoner* Who);
+	/** G-156: Finds and FindWear change together */
+	void AddFind(uint8 Find, int32 Wear);
+	void RemoveFind(int32 Index);
 
 	float ShownFill = 0.f;
 	int32 ShownFinds = -1;

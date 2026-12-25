@@ -329,7 +329,7 @@ void UCOMP_Smoking::Server_Wish_Implementation(ERYSmokeWish Wish)
 			if (bLightNext && !bToldAtTable)
 			{
 				bToldAtTable = true;
-				SmokingLocal::Tell(Prisoner(), TEXT("[7] Basili tut: icine cek, birak: ufle"));
+				SmokingLocal::Tell(Prisoner(), TEXT("[7] Basılı tut: içine çek, bırak: üfle"));
 			}
 		}
 		else if (AtTable())
@@ -385,7 +385,7 @@ void UCOMP_Smoking::TakeOut()
 	const ADormCanteen* Canteen = ADormCanteen::Get(this);
 	if (Packs.Num() == 0)
 	{
-		SmokingLocal::Tell(P, TEXT("Sigaran yok. Kogus kantininde satiliyor."));
+		SmokingLocal::Tell(P, TEXT("Sigaran yok. Koğuş kantininde satılıyor."));
 		return;
 	}
 	if (!Canteen)
@@ -409,7 +409,7 @@ void UCOMP_Smoking::TakeOut()
 	}
 	if (!CanSmoke())
 	{
-		SmokingLocal::Tell(P, TEXT("Once ellerini bosalt."));
+		SmokingLocal::Tell(P, TEXT("Önce ellerini boşalt."));
 		return;
 	}
 	Brand = From->Brand;
@@ -666,10 +666,10 @@ FText UCOMP_Smoking::GetPrompt() const
 	if (State.bLit)
 	{
 		// He is told twice, then the view is free
-		return TimesDrawn < 2 ? FText::FromString(TEXT("[Sol Tik] Basili tut: icine cek, birak: ufle")) : FText::GetEmpty();
+		return TimesDrawn < 2 ? FText::FromString(TEXT("[Sol Tık] Basılı tut: içine çek, bırak: üfle")) : FText::GetEmpty();
 	}
-	const FString Others = Packs.Num() > 1 || (Packs.Num() == 1 && Packs[0].Brand != ADormCanteen::Get(this)->NameOf(State.Product)) ? TEXT("   -   [Sag Tik] Baska marka") : TEXT("");
-	return FText::FromString(FString::Printf(TEXT("[Sol Tik] %s Yak%s"), *R->DisplayName.ToString(), *Others));
+	const FString Others = Packs.Num() > 1 || (Packs.Num() == 1 && Packs[0].Brand != ADormCanteen::Get(this)->NameOf(State.Product)) ? TEXT("   -   [Sağ Tık] Başka marka") : TEXT("");
+	return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s Yak%s"), *R->DisplayName.ToString(), *Others));
 }
 
 // =====================================================================================================================

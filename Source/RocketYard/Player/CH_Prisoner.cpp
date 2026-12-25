@@ -34,6 +34,7 @@
 #include "Engine/DataTable.h"
 #include "Core/PC_PrisonerController.h"
 #include "Tactile/RYTactileComponent.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Misc/ConfigCacheIni.h"
 #include "AudioDevice.h"
 #include "Net/VoiceConfig.h"
@@ -140,6 +141,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
 	FootstepsComponent = CreateDefaultSubobject<UCOMP_Footsteps>(TEXT("FootstepsComponent"));
 	TactileComponent = CreateDefaultSubobject<URYTactileComponent>(TEXT("TactileComponent"));
+	WatchComponent = CreateDefaultSubobject<UCOMP_PrisonerWatch>(TEXT("WatchComponent"));
 
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);
@@ -312,7 +314,7 @@ void ACH_Prisoner::BeginPlay()
 		};
 		GrantDevItem(TEXT("Wood"), TEXT("Odun"), 100);
 		GrantDevItem(TEXT("MetalSupport"), TEXT("Metal Destek"), 100);
-		GrantDevItem(TEXT("Tallow"), TEXT("Ic Yagi"), 100);
+		GrantDevItem(TEXT("Tallow"), TEXT("İç Yağı"), 100);
 		StashComponent->PersonalBlackMarketCoins = FMath::Max(StashComponent->PersonalBlackMarketCoins, 500);
 	}
 #endif
@@ -720,7 +722,7 @@ void ACH_Prisoner::WakeUpInDorm()
 	StashComponent->CurrentOxygen = StashComponent->MaxOxygen;
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kogusta kendine geldin.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Koğuşta kendine geldin.")));
 	}
 }
 
@@ -906,7 +908,7 @@ void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)), ENotifySeverity::Danger);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROŞOK YEDİN! (%.1f sn yerde kaldın!)"), TaseStunTimer)), ENotifySeverity::Danger);
 	}
 }
 
@@ -947,7 +949,7 @@ void ACH_Prisoner::FinishKnockdown()
 	}
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayağa kalktın! Gardiyandan uzaklaş!")));
 	}
 }
 
