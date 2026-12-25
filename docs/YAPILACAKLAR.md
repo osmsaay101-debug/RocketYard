@@ -3935,9 +3935,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `/Game/Art` ve `/Game/UI` bütünüyle pakete girsin.
     3. Tek tıkla paket çıkaran `Tools/paket_yap.bat`.
   - **Bitti sayılır:**
-    - [ ] Development paketi hatasız çıkıyor.
-    - [ ] Paketlenmiş oyun ana menüde açılıyor.
+    - [x] Development paketi hatasız çıkıyor. 4232 dosya işlendi, zip 2,6 GB.
+    - [x] Paketlenmiş oyun ana menüde açılıyor. Steam bağlandı; ada da ayrıca açıldı, kayıtta eksik dosya yok.
     - [ ] Unreal'i olmayan bir bilgisayarda açılıyor ve Steam'den odaya girilebiliyor.
+  - ⚠️ Kısmen: Unreal'i olmayan bir bilgisayarda ve Steam odasıyla denenmedi; arkadaş denemesini bekliyor.
   - Not: Shipping yapılandırması ve kendi AppID'miz F8-04'te; bu paket yalnızca arkadaş denemesi için.
 
 ### Acil düzeltmeler
