@@ -36,11 +36,9 @@ T, Rot = Matrix.Translation, Matrix.Rotation
 
 PAN = Vector((0.0, -0.100, 0.740))                                                                 # the middle of the tray's underside
 LEAN = math.radians(18)                                                                            # the dial leans back
-DIAL = Vector((0.0, 0.240, 0.925))                                                                 # the middle of its face
+DIAL = Vector((0.0, 0.240, 0.945))                                                                 # the middle of the display's face
 FACE = Vector((0, -cos(LEAN), sin(LEAN)))                                                          # the way it looks
-AXIS = DIAL + FACE * 0.011                                                                         # where the needle turns
-SWEEP, KILOS = math.radians(300), 50                                                               # 0 kg at -150 degrees from the top, 50 kg at +150, clockwise
-R_FACE = 0.166
+GLASS = (0.314, 0.119, 0.012)                                                                      # G-166: the dark window: width, height, how far its middle is above DIAL. The game puts the lit figures on it
 PANEL_W, PANEL_H, PANEL_Z, PANEL_Y = 1.50, 1.10, 0.85, -0.046                                      # the board: size, lower edge, its plane
 
 
@@ -50,8 +48,8 @@ style("fs_sea", like="paint_green", a="#3E8580", b="#2F6A68", under="#8C877E", w
 style("fs_iron", like="iron_cast", a="#4A4744", b="#37332F", under="#8D8984", wear=0.6, rough=0.58, metal=0.6, rust=0.42, bump=0.3, **NEAR)
 style("fs_rust", like="steel_rusty", a="#6E4A34", b="#7E4C2A", under="#9A958D", wear=0.4, rough=0.8, metal=0.35, rust=0.65, bump=0.35, **NEAR)
 style("fs_brass", like="steel", a="#B98C3E", b="#8F6A30", under="#EBCB86", wear=0.62, rough=0.34, metal=0.75, rust=0.0, bump=0.12, grime=0.7, **NEAR)
-style("fs_dial", kind="plain", a="#EFE4C6", b="#E4D5AE", under="#F7F0DC", wear=0.0, rough=0.26, bump=0.0, grime=0.35, edge=0.004, dust=0.0, streaks=0.0)
-style("fs_needle", like="paint_red", a="#C22F20", b="#9E2418", under="#8D8A85", wear=0.50, rough=0.38, rust=0.18, bump=0.1, grime=0.3, edge=0.003, dust=0.0, streaks=0.0)
+style("fs_glass", kind="plain", a="#0E0B09", b="#17120E", under="#2A231C", wear=0.0, rough=0.16, bump=0.0, grime=0.10, edge=0.002, dust=0.0, streaks=0.0)
+style("fs_knob", like="paint_red", a="#C22F20", b="#9E2418", under="#8D8A85", wear=0.50, rough=0.38, rust=0.18, bump=0.1, grime=0.3, edge=0.003, dust=0.0, streaks=0.0)
 style("fs_tray", like="tin", a="#B4BABA", b="#959C9D", under="#E4E8E8", wear=0.55, rough=0.36, metal=0.55, rust=0.22, bump=0.14, grime=0.6, edge=0.005, dust=0.0, streaks=0.15)
 style("fs_patch", like="tin", a="#9A8A74", b="#7D6A54", under="#CFC8BC", wear=0.5, rough=0.5, metal=0.45, rust=0.5, bump=0.2, **NEAR)
 style("fs_nail", like="steel_rusty", a="#55402F", b="#6A4229", under="#A09A90", wear=0.3, rough=0.7, metal=0.4, rust=0.5, dust=0.0, streaks=0.0, edge=0.003)
@@ -120,22 +118,9 @@ def spots(m, colour, scale, lo, hi, k=0.6, depth=0.0):
     layer(m, colour, lambda N: N.ramp(N.noise(N.pos, scale, 3.0, 0.5), lo, hi, k), depth=depth, keep=0.3)
 
 
-def _dial(m):
-    uv = lambda N: N.pc
-    def polar(N):
-        x = N.xyz(N.pc)
-        u, v = N.mul(N.m("SUBTRACT", x[0], 0.5), 2 * R_FACE), N.mul(N.m("SUBTRACT", x[1], 0.5), 2 * R_FACE)
-        return N.m("SQRT", N.m("ADD", N.mul(u, u), N.mul(v, v)))
-    layer(m, "#C9A866", lambda N: N.mul(N.ramp(polar(N), 0.085, 0.166, 0.55), N.ramp(N.noise(N.pc, 5.0, 6.0), 0.36, 0.66)), keep=0.4)          # yellowed to the rim
-    layer(m, "#B08A4C", lambda N: N.ramp(N.noise(N.vec(N.pc, (1.0, 0.22, 1.0)), 9.0, 5.0, 0.6), 0.60, 0.74, 0.45), keep=0.5)                     # water ran down
-    im = bpy.data.images.load(os.path.join(LOOK, "dial_mask.png"))
-    im.colorspace_settings.name = "Non-Color"
-    ink = lambda N, c: N.n("ShaderNodeSeparateColor", c, {0: N.n("ShaderNodeTexImage", "Color", {"Vector": uv(N)}, image=im, extension="CLIP")})
-    worn = lambda N: N.ramp(N.noise(N.pc, 46.0, 7.0, 0.7), 0.30, 0.36)
-    layer(m, "#8E2B1E", lambda N: N.mul(ink(N, 1), worn(N), 0.92), rough=0.4)
-    layer(m, "#1F1A17", lambda N: N.mul(ink(N, 0), worn(N), 0.97), rough=0.4)
-    layer(m, "#6B3A1E", lambda N: N.ramp(N.m("ADD", polar(N), N.mul(N.m("SUBTRACT", N.noise(N.pc, 11.0, 6.0, 0.65), 0.5), 0.050)), 0.1655, 0.1690), rough=0.8, depth=-0.002)     # enamel gone at the rim
-    layer(m, "#7E4A26", lambda N: N.mul(N.ramp(polar(N), 0.024, 0.014), N.ramp(N.noise(N.pc, 18.0), 0.36, 0.52), 0.8), rough=0.7)                  # rust round the axle
+def _glass(m):
+    layer(m, "#3A322A", lambda N: N.ramp(N.noise(N.vec(N.pos, (9.0, 1.0, 160.0)), 1.0, 4.0, 0.55, 0.5), 0.66, 0.72, 0.30), rough=0.45)          # wiped with a wet sleeve
+    layer(m, "#4A4036", lambda N: N.ramp(N.noise(N.pos, 38.0, 6.0, 0.7), 0.66, 0.74, 0.35), rough=0.6)                                            # dried drops
 
 
 def _tray(m):
@@ -170,7 +155,7 @@ def _dots(m, colour="#F6E6C8", s=60.0, k=0.5):
 
 
 COATS.update({
-    "fs_dial": _dial, "fs_tray": _tray, "fb_panel": _panel, "fs_rope": g98.twist(0.024, "#6B5430"),
+    "fs_glass": _glass, "fs_tray": _tray, "fb_panel": _panel, "fs_rope": g98.twist(0.024, "#6B5430"),
     "fs_blue": lambda m: paint(m, "#4F7D8C", 0.62), "fs_red": lambda m: paint(m, "#93392B", 0.60), "fs_white": lambda m: paint(m, "#CFC7B2", 0.60),
     "sc_steel": lambda m: (layer(m, "#D5DADB", lambda N: N.ramp(N.noise(N.vec(N.pos, (150.0, 60.0, 9.0)), 1.0, 3.0), 0.60, 0.72, 0.5), depth=-0.0008)),
     "sc_edge": lambda m: (layer(m, "#8E979B", lambda N: N.ramp(N.noise(N.vec(N.pos, (20.0, 60.0, 190.0)), 1.0, 3.0), 0.50, 0.66, 0.6), depth=-0.0008)),
@@ -336,67 +321,6 @@ def export(ob, name):
 
 
 # ---- the scale ------------------------------------------------------------------------------------------------------
-def dial_mask(px=2048):
-    """Red: ticks and figures. Green: the thin rings. Drawn by the camera from flat shapes"""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = bpy.context.scene
-
-    def glow(c):
-        m = bpy.data.materials.new("g")
-        m.use_nodes = True
-        nt = m.node_tree
-        nt.nodes.clear()
-        e, o = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
-        e.inputs[0].default_value = c
-        nt.links.new(e.outputs[0], o.inputs[0])
-        return m
-    ink, thin = glow((1, 0, 0, 1)), glow((0, 1, 0, 1))
-    way = lambda kg: SWEEP * (kg / KILOS - 0.5)                                                    # from the top, clockwise
-
-    def mesh(quads, mat, z):
-        me = bpy.data.meshes.new("q")
-        me.from_pydata([(*p, z) for q in quads for p in q], [], [tuple(range(4 * i, 4 * i + 4)) for i in range(len(quads))])
-        me.materials.append(mat)
-        sc.collection.objects.link(bpy.data.objects.new("q", me))
-    at = lambda r, g, s=0.0: (r * sin(g) + s * cos(g), r * cos(g) - s * sin(g))
-    ticks = []
-    for kg in range(KILOS + 1):
-        five = kg % 5 == 0
-        r0, w = (0.1335, 0.0023) if five else (0.1425, 0.0011)
-        ticks.append([at(r0, way(kg), -w), at(r0, way(kg), w), at(0.1530, way(kg), w), at(0.1530, way(kg), -w)])
-    mesh(ticks, ink, 0.0)
-    for r, w in ((0.1545, 0.0011), (0.0820, 0.0008)):
-        n = 120
-        g = [-SWEEP / 2 - 0.006 + (SWEEP + 0.012) * i / n for i in range(n + 1)]
-        mesh([[at(r - w, a), at(r + w, a), at(r + w, b), at(r - w, b)] for a, b in zip(g, g[1:])], thin, 0.001)
-    path = next((p for p in ("C:/Windows/Fonts/ROCKB.TTF", "C:/Windows/Fonts/timesbd.ttf") if os.path.exists(p)), None)
-    font = bpy.data.fonts.load(path) if path else None
-    for kg in range(0, KILOS + 1, 5):
-        c = bpy.data.curves.new("t", "FONT")
-        c.body, c.size, c.align_x, c.align_y, c.offset = str(kg), 0.041, "CENTER", "CENTER", 0.0002
-        if font:
-            c.font = font
-        c.materials.append(ink)
-        o = bpy.data.objects.new("t", c)
-        sc.collection.objects.link(o)
-        bpy.context.view_layer.update()
-        mid = sum((Vector(q) for q in o.bound_box), Vector()) / 8                                  # by its real middle, not by the font's line
-        p = at(0.1090, way(kg))
-        o.location = (p[0] - mid.x, p[1] - mid.y, 0.002)
-    c = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
-    c.data.type, c.data.ortho_scale = "ORTHO", 2 * R_FACE
-    c.location = (0, 0, 1)
-    sc.collection.objects.link(c)
-    sc.camera = c
-    sc.render.engine = "CYCLES"
-    kit._gpu(sc)
-    sc.cycles.samples, sc.cycles.use_denoising = 24, False
-    sc.view_settings.view_transform = "Standard"
-    sc.render.resolution_x = sc.render.resolution_y = px
-    sc.render.filepath = os.path.join(LOOK, "dial_mask.png")
-    bpy.ops.render.render(write_still=True)
-
-
 def oblong(w, h, r, z, n=3, along=4, across=2, move=None):
     """Points of a rounded rectangle, counter-clockwise, with some more on its sides; move(x, y, z) -> point"""
     C, P = rrect(w, h, r, n), []
@@ -452,16 +376,6 @@ def tray(a):
         a.lathe([(0.052, -0.006), (0.050, -0.012), (0.030, -0.020), (0.027, -0.030), (0.027, -0.072)], (0, 0, 0), "fs_iron", segs=12)
 
 
-def needle(a):
-    """Origin on the axle, pointing up; its back lies 4 mm behind the origin"""
-    with a.fine(3.0):
-        with hard(a, 0.6):
-            a.plate([(-0.0070, -0.004), (-0.0034, -0.036), (0.0034, -0.036), (0.0070, -0.004), (0.0060, 0.045), (0.0016, 0.118), (0.0, 0.146), (-0.0016, 0.118), (-0.0060, 0.045)], -0.0012, 0.0012, "fs_needle", bevel=0.0006)
-        Q = Rot(PI / 2, 4, "X")                                                                    # its Z looks to the front
-        a.lathe([(0.0125, -0.0016), (0.0125, 0.0016), (0.0100, 0.0030), (0, 0.0032)], (0, 0, -0.046), "fs_needle", Q, segs=12)
-        a.lathe([(0.0150, -0.0040), (0.0150, 0.0030), (0.0125, 0.0055), (0.0060, 0.0070), (0.0050, 0.0095), (0, 0.0105)], (0, 0, 0), "fs_brass", Q, segs=12)
-
-
 def stand(a):
     rng = a.rng
     # legs: two grey posts, a dark one from elsewhere, and a branch from the beach
@@ -509,15 +423,21 @@ def stand(a):
     a.box((0.085, 0.060, 0.0025), (-0.285, -0.262, 0.5880), "fs_patch", rot=(0, 0, 0.18), bevel=0.0008)                                               # tin over a split end
     for x, y in ((-0.318, -0.246), (-0.255, -0.276), (-0.258, -0.240)):
         a.nail((x, y, 0.5885), r=0.007)
-    # on the shelf: rope and two old weights
+    # on the shelf: rope and the battery
     P = []
     for k in range(34):
         g, r = 2 * PI * k / 11, 0.092 - 0.016 * (k // 11 % 2) + 0.006 * sin(k * 1.7)
         P.append((-0.165 + r * cos(g), -0.030 + r * sin(g), 0.185 + 0.022 * k / 11))
     a.rope(P + [(-0.080, -0.150, 0.195), (-0.095, -0.215, 0.186), (-0.110, -0.262, 0.165), (-0.118, -0.272, 0.110)], 0.0125)
-    for x, y, k in ((0.130, 0.010, 1.0), (0.225, -0.085, 0.76)):
+    # an old car battery: the display runs on it
+    a.box((0.205, 0.135, 0.128), (0.165, -0.010, 0.236), "fs_iron", rot=(0, 0, 0.10), bevel=0.006, warp=0.001, cuts=1)
+    a.box((0.212, 0.142, 0.022), (0.165, -0.010, 0.311), "fs_knob", rot=(0, 0, 0.10), bevel=0.004)
+    for s in (-1, 1):
         with hard(a, 0.6):
-            a.lathe([(0.044 * k, 0.0), (0.050 * k, 0.006 * k), (0.050 * k, 0.058 * k), (0.042 * k, 0.070 * k), (0.016 * k, 0.074 * k), (0.014 * k, 0.088 * k), (0.020 * k, 0.098 * k), (0.013 * k, 0.108 * k), (0, 0.110 * k)], (x, y, 0.171), "fs_iron", segs=9)
+            a.lathe([(0.013, 0.0), (0.011, 0.020), (0, 0.021)], (0.165 + s * 0.068, 0.012 + s * 0.007, 0.321), "fs_brass", segs=9)
+        a.box((0.034, 0.024, 0.010), (0.165 + s * 0.068, 0.020 + s * 0.007, 0.332), "fs_rust", rot=(0, 0, 0.1 + 0.4 * s), bevel=0.002)
+        a.tube(g98._curve([(0.165 + s * 0.068, 0.030, 0.334), (0.150 + s * 0.060, 0.120, 0.375), (0.120 + s * 0.030, 0.250, 0.330), (0.095 + s * 0.012, 0.350, 0.400), (0.075 + s * 0.011, 0.352, 0.580), (0.060 + s * 0.010, 0.330, 0.720), (0.050 + s * 0.010, 0.322, 0.850)], 4),
+               0.0046, "fs_knob" if s > 0 else "fs_iron", segs=5)
     # a rag over the front board, a cork on a string beside it
     def cloth(u, v, w):
         fold = 0.007 * sin(u * 11 + 1) + 0.003 * sin(u * 23 + 4 * v)
@@ -533,7 +453,7 @@ def stand(a):
 
 
 def housing(a):
-    """The iron foot with the works, the neck and the drum behind the dial"""
+    """The iron foot with the works, the neck and the box with the display"""
     S = lambda w, d, z, y=0.022, r=0.050: [p + Vector((0, y, 0)) for p in oblong(w, d, r, z, n=3, along=0, across=0)]
     with a.fine(1.15):
         a.loft([S(0.428, 0.560, 0.600), S(0.446, 0.578, 0.607), S(0.446, 0.578, 0.622), S(0.430, 0.560, 0.630), S(0.392, 0.520, 0.672, r=0.046), S(0.374, 0.500, 0.684, r=0.042), S(0.350, 0.474, 0.688, r=0.034)], "fs_sea", angle=0.75)
@@ -562,39 +482,77 @@ def housing(a):
             a.rivet((x, 0.16 * x, 0.004), (0, 0, 1), "fs_iron", 0.0052)
     # neck, with a rib on each side
     N = lambda w, d, z, y, r: [p + Vector((0, y, 0)) for p in oblong(w, d, r, z, n=2, along=0, across=0)]
-    a.loft([N(0.290, 0.150, 0.684, 0.200, 0.036), N(0.262, 0.128, 0.694, 0.204, 0.036), N(0.176, 0.090, 0.722, 0.222, 0.034), N(0.140, 0.076, 0.756, 0.246, 0.030), N(0.146, 0.060, 0.798, 0.254, 0.026)], "fs_sea", angle=0.9)
+    a.loft([N(0.290, 0.150, 0.684, 0.200, 0.036), N(0.262, 0.128, 0.694, 0.204, 0.036), N(0.176, 0.090, 0.722, 0.222, 0.034), N(0.140, 0.076, 0.756, 0.246, 0.030), N(0.134, 0.060, 0.798, 0.258, 0.026), N(0.130, 0.056, 0.885, 0.276, 0.024)], "fs_sea", angle=0.9)
     for s in (-1, 1):
         for y in (0.165, 0.240):
             a.bolt((s * 0.118, y, 0.694), "fs_rust", (0, 0, 1), 0.011)
     a.tube([Vector((0.090 * cos(g) * (1 + 0.10 * cos(4 * g + PI)), 0.234 + 0.052 * sin(g) * (1 + 0.10 * cos(4 * g + PI)), 0.722 + 0.0066 * g / PI)) for g in (2 * PI * k / 8 for k in range(25))], 0.0034, "fs_rust", segs=4)         # wire
-    # the drum, in the frame of the dial: x right, y up, z to who reads it
+    # the box with the display, in the frame of its face: x right, y up, z to who reads it
     with a.moved(frame(FACE, loc=DIAL)):
-        with hard(a, 0.55):
-            a.lathe([(0.187, -0.006), (0.189, -0.014), (0.189, -0.062), (0.178, -0.076), (0.140, -0.086), (0.060, -0.094), (0, -0.095)], (0, 0, 0), "fs_sea", segs=30)
-            with a.fine(1.5):
-                a.lathe([(R_FACE - 0.002, -0.001), (R_FACE - 0.001, 0.016), (0.1705, 0.0235), (0.1800, 0.0255), (0.1905, 0.0215), (0.1965, 0.0110), (0.1965, -0.0040), (0.1880, -0.0090)], (0, 0, 0), "fs_brass", segs=36)
-        with a.fine(3.1):
-            disc = [[Vector((0, 0, 0))], [Vector((R_FACE * cos(2 * PI * k / 36), R_FACE * sin(2 * PI * k / 36), 0)) for k in range(36)]]
-            a.grid(disc, "fs_dial", lambda i, k: (disc[i][k if i else 0].x / (2 * R_FACE) + 0.5, disc[i][k if i else 0].y / (2 * R_FACE) + 0.5, 0.0), loop=True, to=lambda p: Vector((0, 0, 1)))
-        for k in range(8):
-            g = 2 * PI * (k + 0.5) / 8
-            if k == 5:                                                                             # lost: a nail is bent over instead
-                a.tube([(0.181 * cos(g), 0.181 * sin(g), 0.020), (0.181 * cos(g), 0.181 * sin(g), 0.031), (0.172 * cos(g), 0.176 * sin(g), 0.033)], 0.0024, "fs_rust", segs=4)
-            else:
-                a.rivet((0.1805 * cos(g), 0.1805 * sin(g), 0.0252), (0, 0, 1), "fs_iron", 0.0062)
-        # tape over a split in the rim
-        ring = lambda g, o: [Vector((r * cos(g), r * sin(g), z)) for r, z in ((0.1670 - o, 0.012), (0.1700 - o, 0.0240 + o), (0.1800, 0.0262 + o), (0.1912 + o, 0.0222 + o), (0.1972 + o, 0.0115), (0.1972 + o, -0.020))]
-        rows = [ring(2.52 + 0.17 * i / 3, 0.0009) for i in range(4)]
-        a.grid(rows, "fs_tape", lambda i, k: (0.03 * i, 0.012 * k, 0.0), to=lambda p: Vector((p.x, p.y, 0.12)), crease=1.4)
-        # a loop to carry it by, wound with cord
-        a.tube([(-0.066, 0.176, -0.040), (-0.062, 0.206, -0.042), (-0.036, 0.222, -0.044), (0.036, 0.222, -0.044), (0.062, 0.206, -0.042), (0.066, 0.176, -0.040)], 0.0062, "fs_iron", segs=6)
-        a.rope([(-0.034, 0.222, -0.044), (0.034, 0.222, -0.044)], 0.0105, 7)
-        for g in (0.9, 2.2, 3.9, 5.4):                                                              # the lid at the back
-            a.bolt((0.150 * cos(g), 0.150 * sin(g), -0.084), "fs_rust", (0, 0, -1), 0.008)
+        B = lambda w, h, z, r, y=0.0: oblong(w, h, r, z, n=3, along=2, across=0, move=lambda x, y_, z_: (x, y_ + y, z_))
+        with a.fine(1.2):
+            a.loft([B(0.300, 0.110, -0.088, 0.020), B(0.352, 0.160, -0.082, 0.024), B(0.380, 0.188, -0.066, 0.026), B(0.386, 0.194, -0.030, 0.026), B(0.386, 0.194, -0.012, 0.026), B(0.376, 0.184, -0.003, 0.022)], "fs_sea", angle=0.8)
+        w, h, up = GLASS
+        with a.fine(1.6):
+            a.box((w, h, 0.004), (0, up, -0.0020), "fs_glass", bevel=0.0004)
+            F = lambda o, z: B(w + 2 * o, h + 2 * o, z, 0.010 + max(0.0, o), up)
+            a.loft([F(0.0215, -0.005), F(0.0215, 0.010), F(0.0185, 0.0150), F(0.0070, 0.0165), F(0.0010, 0.0125), F(-0.0005, -0.001)], "fs_brass", angle=0.8, caps=False)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                if (sx, sy) != (1, 1):
+                    a.rivet((sx * (w / 2 + 0.0115), up + sy * (h / 2 + 0.0115), 0.0155), (0, 0, 1), "fs_iron", 0.0055)
+        # under the window: two knobs, and tape over the hole of a third
+        for x, m in ((-0.128, "fs_knob"), (-0.088, "fs_iron")):
+            with hard(a, 0.6):
+                a.lathe([(0.0125, -0.006), (0.0125, 0.001), (0.0095, 0.002), (0.0095, 0.009), (0.0075, 0.011), (0, 0.0115)], (x, -0.0800, 0), m, segs=12)
+        a.box((0.052, 0.018, 0.0012), (0.105, -0.0800, -0.0022), "fs_tape", rot=(0, 0, 0.12), bevel=0.0004)
+        # a bent tin sheet keeps the sun off the window
+        rows = [[Vector((x, 0.0985 + 0.006 * (1 - (x / 0.2) ** 2) + 0.004 * sin(x * 23) * v + 0.016 * v, -0.045 + 0.125 * v)) for x in (-0.200 + 0.040 * i for i in range(11))] for v in (0.0, 0.35, 0.7, 1.0)]
+        for k, m in ((0.0, 1), (0.0022, -1)):
+            r = [[p + Vector((0, k, 0)) for p in (row if m > 0 else row[::-1])] for row in rows]
+            a.grid(r, "fs_patch", lambda i, j, r=r: tuple(r[i][j]), to=lambda p, m=m: Vector((0, -m, 0)))
+        for x in (-0.150, 0.155):
+            a.rivet((x, 0.1075, -0.030), (0, 1, 0), "fs_rust", 0.0065)
+        for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):                                          # the lid at the back
+            a.bolt((sx * 0.135, sy * 0.050, -0.086), "fs_rust", (0, 0, -1), 0.007)
+
+
+def lit_parts():
+    """What the game lights up: one bar of a figure (it lies along X, 3.7 cm long and 0.8 wide) and the letters kg (their left lower corner is the origin). Both look along -Y; one flat colour, nothing baked"""
+    def shape(name, bm):
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        me.uv_layers.new(name="UVMap")
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        report(o)
+        export(o, name)
+    bm = bmesh.new()
+    P = [(-0.0185, 0), (-0.0145, -0.004), (0.0145, -0.004), (0.0185, 0), (0.0145, 0.004), (-0.0145, 0.004)]
+    front, back = ([bm.verts.new((x * k, y, z * k)) for x, z in P] for y, k in ((-0.0012, 0.94), (0.0, 1.0)))
+    bm.faces.new(front)
+    for i in range(6):
+        bm.faces.new((front[i], back[i], back[(i + 1) % 6], front[(i + 1) % 6]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if front[0].link_faces[0].normal.y > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    shape("SM_FishScale_Segment", bm)
+    c = bpy.data.curves.new("kg", "FONT")
+    c.body, c.size, c.extrude, c.resolution_u = "kg", 0.052, 0.0006, 3
+    path = "C:/Windows/Fonts/bahnschrift.ttf"
+    if os.path.exists(path):
+        c.font = bpy.data.fonts.load(path)
+    o = bpy.data.objects.new("kg", c)
+    bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update()
+    bm = bmesh.new()
+    bm.from_mesh(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh())
+    bm.transform(Rot(PI / 2, 4, "X") @ T((-min(v.co.x for v in bm.verts), 0, -max(v.co.z for v in bm.verts) + 0.0012)))
+    bpy.data.objects.remove(o)
+    shape("SM_FishScale_Kg", bm)
 
 
 def Scale(bake):
-    dial_mask()
     a = Work("SM_FishScale")
     with a.piece("SM_FishScale"):
         with a.fine(0.75):
@@ -602,19 +560,13 @@ def Scale(bake):
         housing(a)
     with a.piece("SM_FishScale_Pan", T((1.6, 0, 0.9))), a.fine(1.05):
         tray(a)
-    with a.piece("SM_FishScale_Needle", T((-1.2, 0, 0.9))):
-        needle(a)
     o = a.split(2048, bake)
-    lean = Rot(-LEAN, 4, "X")
     o["SM_FishScale_Pan"].matrix_world = T(PAN)
-    n = o["SM_FishScale_Needle"]
-    turned = lambda kg: T(AXIS) @ lean @ Rot(SWEEP * (kg / KILOS - 0.5), 4, "Y")
-    n.matrix_world = turned(12)
     tk.studio("Scale", (-1.25, -2.05, 1.62), (0, 0.0, 0.57), size=(1100, 1200), lens=62)
     tk.studio("Scale_back", (1.5, 2.0, 1.45), (0, 0.0, 0.57), size=(1000, 1100), lens=62)
     tk.studio("Scale_player", (0.0, -1.05, 1.65), (0, 0.05, 0.86), size=(1200, 900), lens=38)
-    n.matrix_world = turned(27.5)
     tk.studio("Scale_dial", DIAL + FACE * 0.9, DIAL, size=(900, 900), lens=75)
+    lit_parts()
 
 
 # ---- the board ------------------------------------------------------------------------------------------------------

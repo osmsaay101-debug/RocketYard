@@ -55,6 +55,11 @@ public:
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
+	/** Tests, his own machine: the hand goes there (in the rules' measure); Press 1 = button down, 0 = up, -1 = as it is */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Hand(ACH_Prisoner* Prisoner, FVector2D To, int32 Press = -1);
+	/** Tests, his own machine: X, Y of every organ (Z = kind + 100 x layer, W = 1: out), or of every gem (Z = 1: nothing hides it, W = 1: taken) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") TArray<FVector4> Debug_Inside(const ACH_Prisoner* Prisoner, bool bGems) const;
+
 protected:
 	/** The fish as everybody sees it: closed, then open */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<UStaticMeshComponent> FishMesh;

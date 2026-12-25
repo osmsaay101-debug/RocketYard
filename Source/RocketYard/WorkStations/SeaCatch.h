@@ -120,6 +120,9 @@ struct ROCKETYARD_API FRYSeaCatch
 	static float SizeOf(const FInventoryItemData& Item);
 	/** "3,4 kg" */
 	static FString KgText(float Kg);
+	/** G-166, one short line: "Uskumru · Ort. ~0,8 kg", and once it was on the scale "Uskumru · 0,68 kg (Ort. 0,8)". Before that its own weight stays
+	 *  a secret. Empty: it is no whole fish. bOutHeavy: weighed, and heavier than an average one */
+	static FString WeightLine(const FInventoryItemData& Item, bool& bOutHeavy);
 
 	/** A fish as goods, the way every catch is counted. Kg = 0: an average one */
 	static FInventoryItemData FishItem(ESeaCatchType Type, float Kg = 0.f);

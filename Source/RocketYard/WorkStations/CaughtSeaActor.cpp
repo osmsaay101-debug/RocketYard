@@ -4,6 +4,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -183,7 +184,7 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 	{
 		const FBox Box = DesiredMesh->GetBoundingBox();
 		GrabShape->SetRelativeLocation(Box.GetCenter());
-		GrabShape->SetSphereRadius(static_cast<float>(FMath::Clamp(Box.GetExtent().X * DesiredScale.X * 0.8, 28.0, 45.0)));
+		GrabShape->SetSphereRadius(static_cast<float>(FMath::Clamp(Box.GetExtent().X * DesiredScale.X * 0.8, 32.0, 45.0)));
 	}
 	GrabShape->SetCollisionEnabled(bCanBeGrabbed ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 }
@@ -245,6 +246,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		FlightAlpha = FMath::Min(1.f, FlightAlpha + DeltaTime / 0.52f);
 		FVector Pos = FMath::Lerp(LaunchStartLoc, ShoreTargetLoc, FlightAlpha);
 		Pos.Z += FMath::Sin(FlightAlpha * PI) * 115.f;
+		Pos.Z = FMath::Max(Pos.Z, AFishingBobber::GroundAt(GetWorld(), Pos, FMath::Max(LaunchStartLoc.Z, ShoreTargetLoc.Z) + 130.0) + 10.0); // G-166: over the beach, not through it
 		SetActorLocation(Pos);
 		SetActorRotation(FRotator(FlightAlpha * 180.f, FlopClock * 320.f, 0.f));
 
@@ -522,7 +524,7 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
 		LastFishGiven = bCoop ? 2 : 1;
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
-		Stash->AddLegalItem(Fish);
+		ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
 		if (bCoop)
 		{
 			const ESeaCatchType More = CatchType == ESeaCatchType::Tuna ? ESeaCatchType::Mullet : CatchType; // a second tuna would be a gift

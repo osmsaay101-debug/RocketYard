@@ -576,14 +576,52 @@ FVector AFishingBobber::FindShorePlace() const
 	const float Feet = Me.Z - CasterPrisoner->GetSimpleCollisionHalfHeight();
 	FVector Place = Me + Out * 95.f;
 	Place.Z = FMath::Max(WaterSurfaceZ, Feet - 60.f); // from a high pier it hangs on the line just below the planks
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(FishShore), false, CasterPrisoner);
-	Params.AddIgnoredActor(this);
-	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Place.X, Place.Y, Feet + 60.f), FVector(Place.X, Place.Y, Feet - 160.f), ECC_Visibility, Params))
-	{
-		Place.Z = FMath::Max(Place.Z, Hit.ImpactPoint.Z + 6.f);
-	}
+	Place.Z = FMath::Max(Place.Z, GroundAt(GetWorld(), Place, Feet + 120.0) + 6.0); // G-166: the beach may rise before him
 	return Place;
+}
+
+double AFishingBobber::GroundAt(const UWorld* World, const FVector& At, double FromZ)
+{
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(FishGround), false);
+	const bool bHit = World && World->LineTraceSingleByObjectType(Hit, FVector(At.X, At.Y, FromZ), FVector(At.X, At.Y, FromZ - 700.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+	return bHit ? Hit.ImpactPoint.Z : -1.0e6;
+}
+
+double AFishingBobber::FloorAt(const UWorld* World, const FVector& At, double WaterZ, double FromZ, const FVector& Beside)
+{
+	if (!Beside.IsZero())
+	{
+		const double Here = FloorAt(World, At, WaterZ, FromZ);
+		return Here < WaterZ ? Here : FMath::Min(Here, FMath::Max(FloorAt(World, At + Beside, WaterZ, FromZ), FloorAt(World, At - Beside, WaterZ, FromZ)));
+	}
+	auto Known = [WaterZ](double Z) { return FMath::Abs(Z - WaterZ) < 2.0 ? -1.0e6 : Z; }; // the sea's own surface is no ground
+	const double Top = GroundAt(World, At, FromZ);
+	if (Top > WaterZ + 12.0)
+	{
+		// From the water up: planks have an underside
+		TArray<FHitResult> Hits;
+		World->LineTraceMultiByObjectType(Hits, FVector(At.X, At.Y, WaterZ + 1.0), FVector(At.X, At.Y, Top - 0.5), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(FishPlanks), false));
+		for (const FHitResult& Hit : Hits)
+		{
+			if (!Hit.bStartPenetrating && Hit.ImpactNormal.Z < -0.5)
+			{
+				return Known(GroundAt(World, At, Hit.ImpactPoint.Z - 1.0));
+			}
+		}
+	}
+	return Known(Top);
+}
+
+FVector AFishingBobber::SwimOn(const UWorld* World, const FVector& From, const FVector& Spot, double WaterZ, float Clearance, float DeltaTime)
+{
+	constexpr double Fastest = 700.0;
+	const FVector Step = (FMath::VInterpTo(From, Spot, DeltaTime, 14.f) - From).GetClampedToMaxSize(Fastest * DeltaTime);
+	FVector Now = From + Step;
+	// Where it is, not only where it goes to: Spot may be down in the water again behind the planks it still lies on
+	const FVector Beside = FVector::CrossProduct(FVector::UpVector, (Spot - From).GetSafeNormal2D()) * 28.0;
+	Now.Z = FMath::Max(Now.Z, FloorAt(World, Now, WaterZ, FMath::Max3(WaterZ, From.Z, Spot.Z) + 130.0, Beside) + Clearance * 0.8);
+	return Now;
 }
 
 void AFishingBobber::TickFight(float DeltaTime)
@@ -612,7 +650,7 @@ void AFishingBobber::TickFight(float DeltaTime)
 		ForceNetUpdate();
 	}
 	FightState = Fight.GetState();
-	SetActorLocation(SwimSpot());
+	SetActorLocation(SwimOn(GetWorld(), GetActorLocation(), SwimSpot(), HookSpot.Z, GetSwimClearance(), DeltaTime));
 	ServerStepMoreBites();
 
 	switch (Fight.GetEnd())
@@ -647,7 +685,8 @@ void AFishingBobber::SpawnCatches(int32 First, bool bAnybodys)
 	Kgs.RemoveAt(0, FMath::Min(First, Kgs.Num()));
 	const int32 NumFish = All.FilterByPredicate([](ESeaCatchType Type) { return FRYSeaCatch::IsFish(Type); }).Num();
 	int32 Fish = 0;
-	const FVector From = GetActorLocation() + FVector(0.f, 0.f, 20.f);
+	FVector From = GetActorLocation() + FVector(0.f, 0.f, 20.f);
+	From.Z = FMath::Max(From.Z, GroundAt(GetWorld(), From, FMath::Max(From.Z, CasterPrisoner->GetActorLocation().Z) + 60.0) + 14.0); // G-166
 	for (int32 i = 0; i < All.Num(); ++i)
 	{
 		const FVector Target = ACaughtSeaActor::ShoreSpot(*CasterPrisoner, i, this);
@@ -840,7 +879,7 @@ void AFishingBobber::TickCopy(float DeltaTime)
 	}
 	Fight.Step(DeltaTime, HandsNow());
 	ShowFight();
-	SetActorLocation(FMath::VInterpTo(GetActorLocation(), SwimSpot(), DeltaTime, 14.f));
+	SetActorLocation(SwimOn(GetWorld(), GetActorLocation(), SwimSpot(), HookSpot.Z, GetSwimClearance(), DeltaTime));
 }
 
 void AFishingBobber::PostNetReceiveLocationAndRotation()
@@ -939,15 +978,55 @@ float AFishingBobber::GetReelTurn() const
 
 FVector AFishingBobber::SwimSpot() const
 {
-	const FVector Hook = HookSpot, Edge = ShorePlace;
-	const float In = Fight.GetProgress();
-	FVector Spot = FMath::Lerp(Hook, Edge, In);
+	return SwimAt(GetWorld(), HookSpot, ShorePlace, Fight.GetProgress(), Fight.GetSide(), Fight.GetDepth(), GetSwimClearance());
+}
+
+float AFishingBobber::GetSwimClearance() const
+{
+	const UStaticMesh* Mesh = FRYSeaCatch::Get(RolledCatchType).Mesh;
+	const double Belly = Mesh ? -Mesh->GetBoundingBox().Min.Z * FRYSeaCatch::SizeOf(RolledCatchType, RolledKg) : 8.0;
+	return 18.f + static_cast<float>(FMath::Clamp(Belly, 4.0, 45.0)); // it is drawn 17 cm below the bobber (UpdateFish)
+}
+
+FVector AFishingBobber::SwimAt(const UWorld* World, const FVector& Hook, const FVector& Edge, float In, float Side, float Depth, float Clearance)
+{
+	const double Over = FMath::Max(Hook.Z, Edge.Z) + 130.0; // higher than the planks he stands on, lower than what hangs over them
+	FVector Spot = FMath::Lerp(Hook, Edge, static_cast<double>(In));
 	const FVector Way = (Hook - Edge).GetSafeNormal2D();
 	const FVector Right(-Way.Y, Way.X, 0.0); // the angler's right, looking down the line
+	auto Ground = [World, Over, &Hook, Beside = Right * 28.0](const FVector& At) { return FloorAt(World, At, Hook.Z, Over, Beside); };
 	const float Room = FMath::Min(190.f * (1.f - 0.7f * In), 0.4f * static_cast<float>(FVector::Dist2D(Hook, Edge)));
-	Spot += Right * (Fight.GetSide() * Room);
+	// G-166: it runs to the side only as far as there is water, or ground no higher than on its way in
+	const FVector Run = Right * (Side < 0.f ? -1.0 : 1.0);
+	const double Far = FMath::Abs(Side) * Room;
+	const double High = FMath::Max(Hook.Z + 6.0, Ground(Spot) + 25.0);
+	double Free = Far;
+	for (double Step = 40.0; Step < Far + 40.0; Step += 40.0)
+	{
+		if (Ground(Spot + Run * FMath::Min(Step, Far)) > High)
+		{
+			double Good = Step - 40.0, Bad = FMath::Min(Step, Far);
+			for (int32 Try = 0; Try < 4; ++Try)
+			{
+				const double Mid = (Good + Bad) * 0.5;
+				(Ground(Spot + Run * Mid) > High ? Bad : Good) = Mid;
+			}
+			Free = FMath::Max(0.0, Good - 10.0);
+			break;
+		}
+	}
+	Spot += Run * Free;
 	// In the water until the very end, then up to where he can reach it
-	Spot.Z = FMath::Lerp(Hook.Z, Edge.Z, static_cast<double>(FMath::SmoothStep(0.9f, 1.f, In))) - 55.0 * Fight.GetDepth() * (1.f - In);
+	Spot.Z = FMath::Lerp(Hook.Z, Edge.Z, static_cast<double>(FMath::SmoothStep(0.9f, 1.f, In))) - 55.0 * Depth * (1.f - In);
+	// ... but never into the ground: up the beach on top of it, and up a step (a rock, the planks) a little before it gets there
+	const double Left = FVector::Dist2D(Spot, Edge);
+	for (const double Ahead : { 0.0, 20.0, 45.0, 80.0 })
+	{
+		if (Ahead <= Left)
+		{
+			Spot.Z = FMath::Max(Spot.Z, Ground(Spot - Way * Ahead) + Clearance - Ahead * 1.3);
+		}
+	}
 	return Spot;
 }
 

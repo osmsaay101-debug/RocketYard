@@ -1,7 +1,7 @@
 // Rocket Yard - G-163: opening a fish. The rules; AFishSurgery and its view draw them.
 // The belly is 20 long (X -10 at the gills' side .. +10) and 2 x HalfWidth wide, whatever the fish; +Y is towards whoever cuts.
 // First the scalpel is drawn along the belly's line: steadily and not beside it, else it slips. Then the organs lie on top of each other;
-// one after the other is taken hold of and pulled over the edge. Gems lie at the bottom and are picked up once nothing lies on them.
+// one after the other is taken hold of and pushed aside, or pulled over the edge and thrown away. Gems lie at the bottom and are picked up once nothing lies on them.
 // The green gall must not be touched: it bursts, the eyes are full of it, and one of several gems is gone.
 #pragma once
 
@@ -17,7 +17,8 @@ namespace RYSurgery
 	constexpr double MostBeside = 1.5;  // so far beside the line too
 	constexpr double StartReach = 1.7;  // how close to the blade's place one has to press
 	constexpr double GemReach = 1.15;
-	constexpr double HandX = 15.5, HandY = 8.4; // how far the hand goes
+	constexpr double HandX = 15.5, HandY = 9.4; // how far the hand goes
+	constexpr double LeastSide = 4.7;   // G-166: so far to the side an organ can lie, however narrow the belly is: half over its edge
 	constexpr int MostOrgans = 16;
 	constexpr int MostGems = 8;
 
@@ -98,11 +99,13 @@ namespace RYSurgery
 		{
 			for (const FOrgan& O : Organs)
 			{
-				if (!O.bOut && O.Covers(G.X, G.Y, 0.85)) { return false; }
+				if (!O.bOut && O.Covers(G.X, G.Y, Hides())) { return false; }
 			}
 			return true;
 		}
-		bool IsInside(double X, double Y) const { return Sq(X / (HalfLength + 0.8)) + Sq(Y / (HalfWidth + 0.8)) <= 1.0; }
+		/** G-166: an organ hides what lies under this much of it: less of it in a narrow belly, where there is little room beside it */
+		double Hides() const { return HalfWidth < 3.4 ? 0.7 : 0.85; }
+		bool IsInside(double X, double Y) const { return Sq(X / (HalfLength + 0.8)) + Sq(Y / std::fmax(HalfWidth + 0.8, LeastSide)) <= 1.0; }
 		/** The one under the hand that would be taken hold of; -1 none */
 		int OrganAt(double X, double Y) const
 		{

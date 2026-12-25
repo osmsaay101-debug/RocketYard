@@ -247,6 +247,8 @@ public:
 	void NoteWeighed();
 	/** G-163, server: what kind of goods it is and how much of it */
 	const FInventoryItemData& GetGoods() const { return Goods; }
+	/** A fish nobody has opened yet */
+	bool IsWholeFish() const { return !IsBasket() && Goods.ItemId == FName(TEXT("Fish")); }
 	/** So many cobs are seen in the corn basket, and how much higher they lie (G-82) */
 	int32 GetCobsShown() const { return IsCornBasket() ? GetHeapShown() : 0; }
 	float GetCobsLift() const { return IsCornBasket() && BasketLevel >= 3 ? 5.f : 0.f; }
@@ -465,8 +467,8 @@ private:
 	void Pocket(ACH_Prisoner* Prisoner);
 
 	// ---- G-89 ----
-	/** Fill: corn or fish for the basket, from a stalk, the ground or still alive; Rack: where the empty basket goes back to */
-	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack };
+	/** Fill: corn or fish for the basket, from a stalk, the ground or still alive; Rack: where the empty basket goes back to; Scale: AFishScale (G-166) */
+	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack, Scale };
 	/** What he aims at with this piece in his hands */
 	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr) const;
 	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there.
@@ -483,7 +485,6 @@ private:
 	bool UseGoods(ACH_Prisoner* Holder);
 	/** G-163: the use key with a fish in his hands: it is opened with the scalpel (AFishSurgery) */
 	void GutFish(ACH_Prisoner* Holder);
-	bool IsWholeFish() const { return !IsBasket() && Goods.ItemId == FName(TEXT("Fish")); }
 	/** G-118: one fish out of the basket in his hands, onto the ground before him */
 	void TakeOneOut(ACH_Prisoner* Holder);
 	bool IsCornBasket() const { return Info.BasketFor == FName(TEXT("Hay")); }

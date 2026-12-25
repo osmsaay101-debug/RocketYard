@@ -8,8 +8,8 @@ Tools/Blender/build_fish_station_g163.py.
 /Game/Art/Fishing/Station: SM_*, MI_* (instances of M_Goods_Baked, G-98), M_Fish_Splat (new: "Tint" x a pale wet surface), Textures/T_*. /Game/UI/Junk: T_View_Goo, T_View_Soot.
 Everything looks along +Y. For the code (cm, from the origin of SM_FishScale on the ground):
   tray     SM_FishScale_Pan at (0, 10, 74); its stem reaches 7 cm into the housing: it may sink 1.5 cm
-  needle   SM_FishScale_Needle at (0, -22.95, 92.84). The dial leans back 18 degrees, normal (0, 0.951, 0.309): Quat(Roll -18) * Quat(Pitch -turn).
-           turn = -150 + 300 * kg / 50 degrees, clockwise for who reads it; 0 = straight up = 25 kg
+  display  the middle of the glass at (0, -24.3, 95.7), 31 x 12 cm, normal (0, 0.951, 0.309): Roll -18. SM_FishScale_Segment is one bar (along X), SM_FishScale_Kg the letters;
+           both wear M_FishScale_Lit: custom data 0 of an instance = 1 lit, 0 off (it still shows faintly)
   board    SM_FishBoard_Sheet gets the same transform as SM_FishBoard. The free surface: middle (0, 4.6, 140), 150 wide, 110 high, normal +Y
   scalpel  origin = the point of the blade, handle along +Z, it cuts towards +X
 """
@@ -35,9 +35,10 @@ ONE = ((1.0, 1.0),)
 LEAN = (-18.0, 0.0, 0.0)                                                                           # roll, pitch, yaw
 # set, LODs, boxes (middle, size[, turn])
 MESHES = {
-    "SM_FishScale": ("FishScale", FAR, [((0, -0.9, 29.3), (70, 65.4, 58.6)), ((0, -2.2, 63.8), (44.6, 57.8, 10.4)), ((0, -23.5, 72.5), (17, 10, 8)), ((0, -27.3, 91.4), (37, 12, 37), LEAN)]),
+    "SM_FishScale": ("FishScale", FAR, [((0, -0.9, 29.3), (70, 65.4, 58.6)), ((0, -2.2, 63.8), (44.6, 57.8, 10.4)), ((0, -24.5, 78), (16, 9, 20)), ((0, -27.4, 93.4), (38.6, 10.4, 19.4), LEAN)]),
     "SM_FishScale_Pan": ("FishScale", FAR, [((0, 0, 0.2), (70, 38, 0.4))]),
-    "SM_FishScale_Needle": ("FishScale", ONE, []),
+    "SM_FishScale_Segment": ("FishScale_Lit", ONE, []),
+    "SM_FishScale_Kg": ("FishScale_Lit", ONE, []),
     "SM_FishBoard": ("FishBoard", FAR, [((-79.5, -3.4, 108.5), (9.2, 9.2, 217)), ((79.5, -3.4, 108.5), (9.2, 9.2, 217)), ((0, 4.2, 140), (165, 6, 125))]),
     "SM_FishBoard_Sheet": ("FishBoard_Sheet", ONE, []),
     "SM_Tool_Scalpel": ("Tool_Scalpel", NEAR, []),
@@ -134,7 +135,36 @@ def splat_material(tex):
     instance("MI_Splat_Flesh", path, tex)
 
 
+def lit_material():
+    """The figures of the scale: a colour that shines by itself; an instance that is off keeps a trace of it"""
+    path = DEST + "/M_FishScale_Lit"
+    if EAL.does_asset_exist(path):
+        return log("M_FishScale_Lit stays as it is (AFishScale holds it, it cannot be rebuilt): to change it, delete its file and those of SM_FishScale_Segment and _Kg first")
+    m = TOOLS.create_asset("M_FishScale_Lit", DEST, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    node = lambda cls, x, y: MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + cls), x, y)
+    colour = node("VectorParameter", -800, -200)
+    colour.set_editor_property("parameter_name", "Color")
+    colour.set_editor_property("default_value", unreal.LinearColor(1.0, 0.20, 0.015, 1))
+    on = node("PerInstanceCustomData", -800, 100)
+    on.set_editor_property("data_index", 0)
+    on.set_editor_property("const_default_value", 1.0)
+    low, high = node("ScalarParameter", -800, 250), node("ScalarParameter", -800, 400)
+    for n, name, v in ((low, "Off", 0.03), (high, "Glow", 1.6)):
+        n.set_editor_property("parameter_name", name)
+        n.set_editor_property("default_value", v)
+    mix, out = node("LinearInterpolate", -450, 200), node("Multiply", -200, 0)
+    for a, b, pin in ((low, mix, "A"), (high, mix, "B"), (on, mix, "Alpha"), (colour, out, "A"), (mix, out, "B")):
+        assert MEL.connect_material_expressions(a, "", b, pin), pin
+    assert MEL.connect_material_property(out, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    save(path)
+
+
 def material(k):
+    if k == "FishScale_Lit":
+        return lit_material()
     tex = {m: texture("T_%s_%s" % (k, m)) for m in ("BC", "N", "ORM")}
     if None in tex.values():
         return log("!! no material for " + k)
@@ -157,7 +187,7 @@ def model(name):
     if mesh is None:
         return
     for i in range(len(mesh.static_materials)):
-        mesh.set_material(i, unreal.load_asset(DEST + "/MI_" + k))
+        mesh.set_material(i, unreal.load_asset(DEST + ("/M_" if k == "FishScale_Lit" else "/MI_") + k))
     opt = unreal.StaticMeshReductionOptions()
     opt.auto_compute_lod_screen_size = False
     opt.reduction_settings = [unreal.StaticMeshReductionSettings(percent_triangles=p, screen_size=s) for p, s in lods]
