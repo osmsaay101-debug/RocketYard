@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/RYHandRig.h"
 #include "TwoBoneIK.h"
 
@@ -444,6 +445,8 @@ private:
 	void ApplySeatHold(FPoseContext& Out) const;
 	/** G-126: the clip has the hand at the lips of a man who stands still: it goes along with the head */
 	void ApplySmokeDraw(FPoseContext& Out) const;
+	/** G-161: a big belly pushes the hanging arms aside */
+	void ApplyArmSpread(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -1828,6 +1831,31 @@ void FAnimNode_RYCharacter::ApplySmokeDraw(FPoseContext& Out) const
 	PutHand(Out, 1, FMath::Lerp(Hand.GetLocation(), Wanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Hand.GetRotation(), Wanted.GetRotation(), A), false);
 }
 
+void FAnimNode_RYCharacter::ApplyArmSpread(FPoseContext& Out) const
+{
+	const float Wanted = Proxy->Inputs.ArmSpread;
+	if (Wanted < 0.5f || !PelvisIndex.IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	const FVector Shoulders[2] = { RYAnim::ComponentSpace(Out.Pose, ArmIndex[0]).GetLocation(), RYAnim::ComponentSpace(Out.Pose, ArmIndex[1]).GetLocation() };
+	const FVector Down = (RYAnim::ComponentSpace(Out.Pose, PelvisIndex).GetLocation() - (Shoulders[0] + Shoulders[1]) * 0.5).GetSafeNormal();
+	for (int32 s = 0; s < 2; ++s)
+	{
+		const FVector Along = (RYAnim::ComponentSpace(Out.Pose, ElbowIndex[s]).GetLocation() - Shoulders[s]).GetSafeNormal();
+		const FVector Aside = (Shoulders[s] - Shoulders[1 - s]).GetSafeNormal(); // whatever way the body lies
+		const FVector Axis = FVector::CrossProduct(Along, Aside).GetSafeNormal();
+		const float Away = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(static_cast<float>(Along | Aside), -1.f, 1.f)));
+		// only an arm that hangs beside the belly; one that reaches forward or up has nothing in its way
+		const float Turn = FMath::Clamp(Wanted - Away, 0.f, Wanted) * FMath::SmoothStep(0.35f, 0.85f, static_cast<float>(Along | Down));
+		if (Turn > 0.1f && !Axis.IsNearlyZero())
+		{
+			TurnBone(Out.Pose, ArmIndex[s], FQuat(Axis, FMath::DegreesToRadians(Turn)));
+			TurnBone(Out.Pose, ElbowIndex[s], FQuat(Axis, FMath::DegreesToRadians(-0.6f * Turn))); // the forearm hangs down again
+		}
+	}
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -1856,6 +1884,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyOverlays(Output); // before the hips turn: the saw's clips bring a spine of their own, which has to take the turn back
 	ApplyHipYaw(Output);
 	ApplyUpperBodySlot(Output);
+	ApplyArmSpread(Output); // before everything that puts a hand somewhere
 	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
@@ -1977,8 +2006,8 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	if (const USkeletalMesh* Body = SitDrive.Anim ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr)
 	{
 		Config.bFist = FRYHandRig::BodyGrip(Body, Config.Fist[0], FRYHandRig::Left) && FRYHandRig::BodyGrip(Body, Config.Fist[1], FRYHandRig::Right);
-		// The clip's hand lies on Koca's knee; Zargana's is thinner
-		Config.KneeDrop = Body->GetFName() == TEXT("SK_Zargana") ? 5.f : 0.f;
+		// The clip's hand lies on Koca's knee; Zargana's and the shared body's are thinner
+		Config.KneeDrop = Body->GetFName() == TEXT("SK_Zargana") || Body->GetFName() == TEXT("SK_Av_Body") ? 5.f : 0.f;
 	}
 	SetClip(ERYAnimState::Push, PushBrace);
 	Config.Acts = Acts;
@@ -2072,6 +2101,11 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
 	FRYAnimInputs Inputs;
 	GatherInputs(Inputs);
+	if (!Avatar.IsValid() && GetSkelMeshComponent() && GetSkelMeshComponent()->GetSkeletalMeshAsset() == UCOMP_Avatar::BodyMesh())
+	{
+		Avatar = UCOMP_Avatar::Of(GetSkelMeshComponent()); // may come later than this graph
+	}
+	Inputs.ArmSpread = Avatar.IsValid() ? Avatar->GetArmSpread() : 0.f;
 	TraceFeet(Inputs);
 	if (const APawn* Pawn = TryGetPawnOwner())
 	{

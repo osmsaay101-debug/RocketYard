@@ -1,0 +1,46 @@
+{
+ "slot": "Body",
+ "name": "Body",
+ "title": "Body",
+ "colours": [],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 32348,
+ "shapes": [
+  "Blink",
+  "Bulk",
+  "Cheeks",
+  "EarOut",
+  "EarSize",
+  "EyeGap",
+  "EyeSize",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "LidTilt",
+  "LidTop",
+  "LipThick",
+  "MouthCurve",
+  "MouthWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide",
+  "Thin",
+  "UnderSleeve"
+ ],
+ "box": [
+  [
+   -1.0049999952316284,
+   -0.27399998903274536,
+   0.8999999761581421
+  ],
+  [
+   1.027999997138977,
+   0.2720000147819519,
+   1.7410000562667847
+  ]
+ ]
+}

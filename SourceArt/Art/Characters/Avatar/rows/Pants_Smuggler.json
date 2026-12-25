@@ -1,0 +1,27 @@
+{
+ "slot": "Pants",
+ "name": "Pants_Smuggler",
+ "title": "Çizgili Pantolon",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 7350,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2619999945163727,
+   -0.14800000190734863,
+   0.13699999451637268
+  ],
+  [
+   0.2619999945163727,
+   0.27399998903274536,
+   0.7149999737739563
+  ]
+ ]
+}

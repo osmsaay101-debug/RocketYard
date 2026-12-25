@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Cropped",
+ "title": "Kısa Kesim",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5250,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.24799999594688416,
+   -0.1679999977350235,
+   1.3049999475479126
+  ],
+  [
+   0.24699999392032623,
+   0.28200000524520874,
+   1.7510000467300415
+  ]
+ ]
+}

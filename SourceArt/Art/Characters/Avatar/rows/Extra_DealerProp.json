@@ -1,0 +1,26 @@
+{
+ "slot": "Extra",
+ "name": "Extra_DealerProp",
+ "title": "İskambil Destesi",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 908,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.9380000233650208,
+   0.006000000052154064,
+   0.9570000171661377
+  ],
+  [
+   0.9769999980926514,
+   0.10100000351667404,
+   0.9869999885559082
+  ]
+ ]
+}

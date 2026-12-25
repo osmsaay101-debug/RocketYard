@@ -1,0 +1,25 @@
+{
+ "slot": "Extra",
+ "name": "Extra_CigEar",
+ "title": "Kulak Arkası Sigara",
+ "colours": [],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 524,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.2590000033378601,
+   -0.04800000041723251,
+   1.4730000495910645
+  ],
+  [
+   -0.23600000143051147,
+   0.08500000089406967,
+   1.5130000114440918
+  ]
+ ]
+}

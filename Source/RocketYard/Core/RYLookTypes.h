@@ -157,6 +157,10 @@ struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	TObjectPtr<UAnimSequence> TraderIdle;
 
+	/** G-161: the trader as a row of DT_AvatarPresets: the shared body in his own clothes. None: TraderMesh */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FName TraderLook;
+
 	/** The casino's croupiers at their tables: X, Y, Z of the feet in the hull's space, W the way they look */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	TArray<FVector4> Dealers;

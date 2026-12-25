@@ -1,0 +1,30 @@
+{
+ "slot": "Brows",
+ "name": "Brows_Straight",
+ "title": "Düz Kaş",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 1750,
+ "shapes": [
+  "BrowThick",
+  "BrowTilt",
+  "BrowUp",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.16699999570846558,
+   -0.20999999344348907,
+   1.503999948501587
+  ],
+  [
+   0.16699999570846558,
+   -0.09600000083446503,
+   1.5479999780654907
+  ]
+ ]
+}

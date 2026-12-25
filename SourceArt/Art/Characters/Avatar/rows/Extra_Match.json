@@ -1,0 +1,31 @@
+{
+ "slot": "Extra",
+ "name": "Extra_Match",
+ "title": "Ağızda Kibrit",
+ "colours": [],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 349,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.09099999815225601,
+   -0.24799999594688416,
+   1.277999997138977
+  ],
+  [
+   -0.03700000047683716,
+   -0.15700000524520874,
+   1.2999999523162842
+  ]
+ ]
+}

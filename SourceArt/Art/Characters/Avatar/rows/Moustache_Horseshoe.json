@@ -1,0 +1,36 @@
+{
+ "slot": "Moustache",
+ "name": "Moustache_Horseshoe",
+ "title": "At Nalı Bıyık",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2450,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.12700000405311584,
+   -0.21199999749660492,
+   1.1929999589920044
+  ],
+  [
+   0.12800000607967377,
+   -0.06300000101327896,
+   1.350000023841858
+  ]
+ ]
+}

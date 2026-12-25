@@ -162,9 +162,6 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Look, BlueprintReadOnly, Category = "RocketYard|Guard")
 	int32 Look = 0;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
-	TObjectPtr<class UDataTable> LooksTable;
-
 	/** Kept in memory for FGuardRulesRow::Get */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<class UDataTable> RulesTable;

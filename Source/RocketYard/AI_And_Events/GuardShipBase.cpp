@@ -34,8 +34,7 @@ void AGuardShipBase::BeginPlay()
 	if (const FRYShipFitRow* Fit = Voyage->FitOut(GuardShipTag))
 	{
 		Voyage->SetBoarding(Fit->Ladder);
-		FDockNpc::Dress(QuartermasterMesh, Fit->TraderMesh, Fit->TraderIdle);
-		QuartermasterMesh->SetVisibility(Fit->TraderMesh != nullptr);
+		QuartermasterMesh->SetVisibility(FDockNpc::Dress(QuartermasterMesh, *Fit));
 		FDockNpc::PlayIdle(QuartermasterMesh);
 		Voyage->AddPassenger(this, FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet));
 	}

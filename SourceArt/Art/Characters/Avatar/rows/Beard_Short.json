@@ -1,0 +1,35 @@
+{
+ "slot": "Beard",
+ "name": "Beard_Short",
+ "title": "Kısa Sakal",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4550,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.24899999797344208,
+   -0.17599999904632568,
+   1.1670000553131104
+  ],
+  [
+   0.25,
+   0.04899999871850014,
+   1.4759999513626099
+  ]
+ ]
+}

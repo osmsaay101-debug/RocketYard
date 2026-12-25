@@ -11,6 +11,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/RYCameraManager.h"
 #include "Player/COMP_Stamina.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
@@ -206,6 +207,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	HeadlampMesh->SetDefaultCustomPrimitiveDataFloat(0, 1.f); // dark until it is switched on
 
 	ProximityVOIPTalker = CreateDefaultSubobject<UVOIPTalker>(TEXT("ProximityVOIPTalker"));
+	AvatarComponent = CreateDefaultSubobject<UCOMP_Avatar>(TEXT("AvatarComponent")); // G-161
 
 	if (USkeletalMeshComponent* CharMesh = GetMesh())
 	{
@@ -558,7 +560,11 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 	if (AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr)
 	{
 		PrisonerNumber = GM->GetPrisonerNumber(GetPlayerState());
-		LookIndex = GM->GetPrisonerLook(GetPlayerState(), FRYCharacterLookRow::Count(LooksTable, TEXT("Prisoner")));
+		const int32 Presets = FRYAvatarTables::PresetsOf(TEXT("Prisoner")).Num();
+		LookIndex = GM->GetPrisonerLook(GetPlayerState(), Presets > 0 ? Presets : FRYCharacterLookRow::Count(LooksTable, TEXT("Prisoner")));
+		// G-161: his own look when his machine has already sent it (Server_SetAvatar), else one of the ready-made ones
+		const APS_Prisoner* PS = GetPlayerState<APS_Prisoner>();
+		Avatar = PS && PS->Avatar.bSet ? PS->Avatar : FRYAvatarTables::Preset(*FString::Printf(TEXT("Prisoner_%d"), FMath::Max(0, LookIndex) + 1));
 		ApplyLook();
 		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money, bags and suspicion
 	}
@@ -587,6 +593,53 @@ void ACH_Prisoner::OnRep_LookIndex()
 	ApplyLook();
 }
 
+void ACH_Prisoner::OnRep_Avatar()
+{
+	ApplyLook();
+}
+
+void ACH_Prisoner::SetAvatar(const FRYAvatar& Look)
+{
+	if (HasAuthority() && Look.bSet && Look != Avatar)
+	{
+		Avatar = Look;
+		ApplyLook();
+	}
+}
+
+FLinearColor ACH_Prisoner::GetSkinTint() const
+{
+	return Avatar.bSet ? AvatarComponent->GetSkinTint() : FLinearColor::White;
+}
+
+void ACH_Prisoner::OnAvatarDressed()
+{
+	FVector Shift = FVector::ZeroVector;
+	float Scale = 1.f;
+	AvatarComponent->GetHeadlamp(Shift, Scale);
+	PlaceHeadlamp(Shift, Scale);
+	RefreshChestCard();
+}
+
+void ACH_Prisoner::PlaceHeadlamp(const FVector& Shift, float Scale)
+{
+	const USkeletalMesh* Asset = GetMesh() ? GetMesh()->GetSkeletalMeshAsset() : nullptr;
+	if (!HeadlampMesh || !Asset)
+	{
+		return;
+	}
+	// the lamp sits on the head bone; the shift says how far this head differs, in the body's rest pose
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	FTransform HeadInMesh = FTransform::Identity;
+	for (int32 Bone = Ref.FindBoneIndex(TEXT("Head")); Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+	{
+		HeadInMesh = HeadInMesh * Ref.GetRefBonePose()[Bone];
+	}
+	const ACH_Prisoner* Defaults = GetClass()->GetDefaultObject<ACH_Prisoner>();
+	HeadlampMesh->SetRelativeLocation(Defaults->HeadlampMesh->GetRelativeLocation() + HeadInMesh.InverseTransformVector(Shift));
+	HeadlampMesh->SetWorldScale3D(FVector(Scale > 0.f ? Scale : 1.f)); // absolute scale, see the constructor
+}
+
 const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 {
 	return FRYCharacterLookRow::Find(LooksTable, TEXT("Prisoner"), LookIndex);
@@ -594,7 +647,7 @@ const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 
 UMaterialInterface* ACH_Prisoner::GetArmMaterial() const
 {
-	const FRYCharacterLookRow* Look = GetLook();
+	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own colours the plain arms (GetSkinTint, GetTopColor)
 	return Look ? Look->ArmMaterial.Get() : nullptr;
 }
 
@@ -602,6 +655,30 @@ void ACH_Prisoner::ApplyLook()
 {
 	USkeletalMeshComponent* CharMesh = GetMesh();
 	const FRYCharacterLookRow* Look = GetLook();
+	if (FirstPersonArmMesh && Look && Look->ArmMaterial)
+	{
+		FirstPersonArmMesh->SetMaterial(0, Look->ArmMaterial);
+	}
+	if (CharMesh && Avatar.bSet)
+	{
+		// G-161: the shared body and what he wears. Card and headlamp follow when the clothes are there (OnAvatarDressed)
+		const USkeletalMesh* Before = CharMesh->GetSkeletalMeshAsset();
+		if (!AvatarComponent->OnDressed.IsBoundToObject(this))
+		{
+			AvatarComponent->SetLeader(CharMesh);
+			AvatarComponent->OnDressed.AddUObject(this, &ACH_Prisoner::OnAvatarDressed);
+		}
+		AvatarComponent->SetOwnHands(IsLocallyControlled() ? FirstPersonHands.Get() : nullptr); // the others never see their hands
+		if (AvatarComponent->Wear(Avatar))
+		{
+			if (CharMesh->GetSkeletalMeshAsset() != Before)
+			{
+				ToolsComponent->RefreshEquippedToolVisuals(); // G-55: the grip belongs to the body's own hand
+			}
+			RefreshChestCard();
+			return;
+		}
+	}
 	if (CharMesh && Look && Look->Mesh)
 	{
 		if (CharMesh->GetSkeletalMeshAsset() != Look->Mesh)
@@ -614,27 +691,11 @@ void ACH_Prisoner::ApplyLook()
 		{
 			CharMesh->SetMaterial(0, Look->Material);
 		}
-		if (FirstPersonArmMesh && Look->ArmMaterial)
-		{
-			FirstPersonArmMesh->SetMaterial(0, Look->ArmMaterial);
-		}
 		if (FirstPersonHands && Look->FirstPersonArms)
 		{
 			FirstPersonHands->SetHandMesh(Look->FirstPersonArms); // G-63
 		}
-		if (HeadlampMesh)
-		{
-			// the lamp sits on the head bone; the table says how far this head differs, in the body's rest pose
-			const FReferenceSkeleton& Ref = Look->Mesh->GetRefSkeleton();
-			FTransform HeadInMesh = FTransform::Identity;
-			for (int32 Bone = Ref.FindBoneIndex(TEXT("Head")); Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
-			{
-				HeadInMesh = HeadInMesh * Ref.GetRefBonePose()[Bone];
-			}
-			const ACH_Prisoner* Defaults = GetClass()->GetDefaultObject<ACH_Prisoner>();
-			HeadlampMesh->SetRelativeLocation(Defaults->HeadlampMesh->GetRelativeLocation() + HeadInMesh.InverseTransformVector(Look->HeadlampShift));
-			HeadlampMesh->SetWorldScale3D(FVector(Look->HeadlampScale > 0.f ? Look->HeadlampScale : 1.f)); // absolute scale, see the constructor
-		}
+		PlaceHeadlamp(Look->HeadlampShift, Look->HeadlampScale);
 	}
 	RefreshChestCard();
 }
@@ -670,8 +731,18 @@ void ACH_Prisoner::RefreshChestCard()
 	const FRYCharacterLookRow Card = Look ? *Look : FRYCharacterLookRow(); // G-50: the defaults are the V3 prisoner's card
 	const FVector CardNormal = Card.CardNormal.GetSafeNormal();
 	const FVector CardUp = Card.CardUp.GetSafeNormal();
-	const FTransform CardInMesh(FRotationMatrix::MakeFromXZ(CardNormal, CardUp).ToQuat(),
+	FTransform CardInMesh(FRotationMatrix::MakeFromXZ(CardNormal, CardUp).ToQuat(),
 		Card.CardAt + CardNormal * 0.25f);
+	if (Avatar.bSet && Asset == UCOMP_Avatar::BodyMesh())
+	{
+		// G-161: the card of the top he wears, moved along with his belly; a vest has none
+		const bool bCard = AvatarComponent->GetCard(CardInMesh) && AvatarComponent->IsDressed();
+		CardInMesh.AddToTranslation(CardInMesh.GetUnitAxis(EAxis::X) * 0.25);
+		if (!bCard)
+		{
+			ChestCardText->SetText(FText::GetEmpty());
+		}
+	}
 	ChestCardText->SetRelativeTransform(CardInMesh.GetRelativeTransform(BoneInMesh));
 }
 
@@ -679,6 +750,12 @@ void ACH_Prisoner::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
 	VoiceComponent->SetupProximityVoice();
+}
+
+void ACH_Prisoner::PawnClientRestart()
+{
+	Super::PawnClientRestart();
+	ApplyLook(); // G-161: only now is it certain that these are his own hands
 }
 
 void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -693,6 +770,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
 	DOREPLIFETIME(ACH_Prisoner, PrisonerNumber);
 	DOREPLIFETIME(ACH_Prisoner, LookIndex);
+	DOREPLIFETIME(ACH_Prisoner, Avatar);
 }
 
 void ACH_Prisoner::PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker)
@@ -1222,4 +1300,5 @@ void ACH_Prisoner::ApplyCameraPerspective()
 	{
 		HeadlampMesh->SetOwnerNoSee(!bIsThirdPerson);
 	}
+	AvatarComponent->SyncWithLeader(); // G-161: his clothes too
 }

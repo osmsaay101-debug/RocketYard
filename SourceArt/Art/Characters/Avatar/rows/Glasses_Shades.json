@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Shades",
+ "title": "Güneş Gözlüğü",
+ "colours": [
+  "#282432",
+  "#FF8A1E",
+  "#C8208A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2886,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.25099998712539673,
+   -0.24899999797344208,
+   1.409000039100647
+  ],
+  [
+   0.25099998712539673,
+   0.15199999511241913,
+   1.5019999742507935
+  ]
+ ]
+}

@@ -69,7 +69,7 @@ void ACasinoShipBase::TakeTablesAboard()
 			{
 				const FVector4& D = Fit->Dealers[It->TableIndex];
 				Place = FTransform(FRotator(0.f, D.W, 0.f), FVector(D));
-				It->DressDealer(Fit->TraderMesh, Fit->TraderIdle);
+				It->DressDealer(*Fit);
 			}
 			Voyage->AddPassenger(*It, Place);
 		}
@@ -85,7 +85,7 @@ void ACasinoShipBase::TakeAboard(ACasinoGame* Game)
 	}
 	if (Fit)
 	{
-		Game->DressDealer(Fit->TraderMesh, Fit->TraderIdle);
+		Game->DressDealer(*Fit);
 	}
 	Voyage->AddPassenger(Game, FTransform(FRotator(0.f, Row->Yaw, 0.f), Row->Place));
 }

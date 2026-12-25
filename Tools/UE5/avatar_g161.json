@@ -1,0 +1,388 @@
+{
+ "_note": "G-161. Codes are for ever: saved looks and the network know parts and colours by them. New things go to the end. Read by import_avatar_g161.py tables",
+ "codes": {
+  "Hair": {
+   "1": "Hair_Cropped",
+   "2": "Hair_Buzz",
+   "3": "Hair_SidePart",
+   "4": "Hair_Slick",
+   "5": "Hair_Messy",
+   "6": "Hair_Curly",
+   "7": "Hair_FlatTop",
+   "8": "Hair_Mohawk",
+   "9": "Hair_Horseshoe",
+   "10": "Hair_Bun",
+   "11": "Hair_Long",
+   "12": "Hair_Bob",
+   "13": "Hair_Dreads"
+  },
+  "Brows": {
+   "1": "Brows_Straight",
+   "2": "Brows_Bushy",
+   "3": "Brows_Thin",
+   "4": "Brows_Arched",
+   "5": "Brows_Mono"
+  },
+  "Beard": {
+   "1": "Beard_Full",
+   "2": "Beard_Short",
+   "3": "Beard_Goatee",
+   "4": "Beard_Chops",
+   "5": "Beard_Long",
+   "6": "Beard_Sailor"
+  },
+  "Moustache": {
+   "1": "Moustache_Walrus",
+   "2": "Moustache_Handlebar",
+   "3": "Moustache_Pencil",
+   "4": "Moustache_Chevron",
+   "5": "Moustache_Horseshoe"
+  },
+  "Glasses": {
+   "1": "Glasses_Round",
+   "2": "Glasses_Square",
+   "3": "Glasses_Aviator",
+   "4": "Glasses_Shades",
+   "5": "Glasses_Hippie",
+   "6": "Glasses_Reading",
+   "7": "Glasses_Taped",
+   "8": "Glasses_Eyepatch",
+   "9": "Glasses_Goggles"
+  },
+  "Hat": {
+   "1": "Hat_Striped",
+   "2": "Hat_Beanie",
+   "3": "Hat_Baseball",
+   "4": "Hat_Bandana",
+   "5": "Hat_Bucket",
+   "6": "Hat_Straw",
+   "7": "Hat_Ushanka",
+   "8": "Hat_Fedora",
+   "9": "Hat_Captain",
+   "10": "Hat_Boonie",
+   "11": "Hat_Rasta",
+   "12": "Hat_Visor",
+   "13": "Hat_Paper",
+   "14": "Hat_HardHat",
+   "15": "Hat_GuardRanger",
+   "16": "Hat_GuardCap",
+   "17": "Hat_GuardOfficer"
+  },
+  "Top": {
+   "1": "Top_Jumpsuit",
+   "2": "Top_Vest",
+   "3": "Top_TankTop",
+   "4": "Top_StripedShirt",
+   "5": "Top_TeeShirt",
+   "6": "Top_Hoodie",
+   "7": "Top_WorkShirt",
+   "8": "Top_Puffer",
+   "9": "Top_Overalls",
+   "10": "Top_GuardRanger",
+   "11": "Top_GuardBlue",
+   "12": "Top_Officer",
+   "13": "Top_Mafia",
+   "14": "Top_Keeper",
+   "15": "Top_Smuggler",
+   "16": "Top_Dealer",
+   "17": "Top_Club",
+   "18": "Top_Captain",
+   "19": "Top_Hippie"
+  },
+  "Pants": {
+   "1": "Pants_Jumpsuit",
+   "2": "Pants_Striped",
+   "3": "Pants_Jeans",
+   "4": "Pants_Cargo",
+   "5": "Pants_Sweat",
+   "6": "Pants_Shorts",
+   "7": "Pants_GuardRanger",
+   "8": "Pants_GuardBlue",
+   "9": "Pants_Officer",
+   "10": "Pants_Mafia",
+   "11": "Pants_Keeper",
+   "12": "Pants_Smuggler",
+   "13": "Pants_Dealer",
+   "14": "Pants_Club",
+   "15": "Pants_Captain",
+   "16": "Pants_Hippie"
+  },
+  "Shoes": {
+   "1": "Shoes_WorkBoot",
+   "2": "Shoes_Sneakers",
+   "3": "Shoes_Slippers",
+   "4": "Shoes_Rubber",
+   "5": "Shoes_Oxford",
+   "6": "Shoes_Mafia",
+   "7": "Shoes_Guard",
+   "8": "Shoes_Smuggler",
+   "9": "Shoes_Dealer",
+   "10": "Shoes_Club",
+   "11": "Shoes_Captain",
+   "12": "Shoes_Hippie"
+  },
+  "Extra": {
+   "1": "Extra_Plaster",
+   "2": "Extra_Earring",
+   "3": "Extra_CigEar",
+   "4": "Extra_Match",
+   "5": "Extra_Chain",
+   "6": "Extra_Towel",
+   "7": "Extra_Scarf",
+   "8": "Extra_Headphones",
+   "9": "Extra_SmugglerScarf",
+   "10": "Extra_DealerFace",
+   "11": "Extra_ClubPhones"
+  },
+  "Held": {
+   "1": "Extra_SmugglerProp",
+   "2": "Extra_DealerProp",
+   "3": "Extra_ClubProp",
+   "4": "Extra_CaptainProp",
+   "5": "Extra_HippieProp",
+   "6": "Extra_MafiaProp",
+   "7": "Extra_OfficerProp"
+  }
+ },
+ "colors": {
+  "Skin": {
+   "1": ["Skin_Base", [0.56, 0.5, 0.465]],
+   "2": ["Skin_Pale", [0.72, 0.69, 0.67]],
+   "3": ["Skin_Fair", [0.64, 0.58, 0.55]],
+   "4": ["Skin_Rosy", [0.66, 0.5, 0.46]],
+   "5": ["Skin_Tan", [0.47, 0.38, 0.32]],
+   "6": ["Skin_Olive", [0.46, 0.41, 0.31]],
+   "7": ["Skin_Bronze", [0.37, 0.27, 0.2]],
+   "8": ["Skin_Brown", [0.27, 0.18, 0.125]],
+   "9": ["Skin_Deep", [0.19, 0.12, 0.085]],
+   "10": ["Skin_Dark", [0.125, 0.08, 0.058]]
+  },
+  "Hair": {
+   "1": ["Hair_Black", "#1B1613"],
+   "2": ["Hair_DarkBrown", "#3A2618"],
+   "3": ["Hair_Brown", "#5E3C24"],
+   "4": ["Hair_LightBrown", "#85603A"],
+   "5": ["Hair_Sand", "#A98450"],
+   "6": ["Hair_Blond", "#D2AE69"],
+   "7": ["Hair_Red", "#9C421D"],
+   "8": ["Hair_DarkRed", "#5C2019"],
+   "9": ["Hair_Grey", "#8C8984"],
+   "10": ["Hair_White", "#DDD9D0"],
+   "11": ["Hair_Blue", "#2F5D8A"],
+   "12": ["Hair_Green", "#3E7A3A"],
+   "13": ["Hair_Pink", "#B4486F"]
+  },
+  "Eyes": {
+   "1": ["Eyes_Brown", "#6A3F1D"],
+   "2": ["Eyes_Dark", "#33200F"],
+   "3": ["Eyes_Hazel", "#85652F"],
+   "4": ["Eyes_Amber", "#A86F24"],
+   "5": ["Eyes_Green", "#5F8045"],
+   "6": ["Eyes_Blue", "#4F83B0"],
+   "7": ["Eyes_Grey", "#8494A0"]
+  },
+  "Cloth": {
+   "1": ["Cloth_White", "#E9E4D8"],
+   "2": ["Cloth_LightGrey", "#A9A8A2"],
+   "3": ["Cloth_Grey", "#6A6B6B"],
+   "4": ["Cloth_Black", "#262627"],
+   "5": ["Cloth_Orange", "#C2601F"],
+   "6": ["Cloth_Yellow", "#D9A62E"],
+   "7": ["Cloth_Red", "#A2332C"],
+   "8": ["Cloth_Burgundy", "#5F1F2B"],
+   "9": ["Cloth_Pink", "#C97F8D"],
+   "10": ["Cloth_Purple", "#5D4479"],
+   "11": ["Cloth_Navy", "#27334E"],
+   "12": ["Cloth_Blue", "#3C6491"],
+   "13": ["Cloth_Sky", "#83A8C4"],
+   "14": ["Cloth_Teal", "#2F6D6C"],
+   "15": ["Cloth_Green", "#3F6E42"],
+   "16": ["Cloth_Olive", "#6C6D3C"],
+   "17": ["Cloth_Sand", "#C4A97A"],
+   "18": ["Cloth_Brown", "#6B482D"]
+  }
+ },
+ "over_coat": {
+  "Top_Captain": 1.0, "Top_Club": 1.0, "Top_Dealer": 1.0, "Top_Hoodie": 1.0, "Top_Smuggler": 1.0,
+  "Top_Hippie": 0.5, "Top_Keeper": 0.5, "Top_Puffer": 0.5
+ },
+ "lamp": {
+  "Hat_Ushanka": {"HeadlampShift": [0, -0.5, 1.0], "HeadlampScale": 1.13},
+  "Hat_Rasta": {"HeadlampShift": [0, -2.0, 0.5], "HeadlampScale": 1.12},
+  "Hat_Fedora": {"HeadlampShift": [0, 0, 2.2], "HeadlampScale": 1.0},
+  "Hat_HardHat": {"HeadlampShift": [0, 0, 0.5], "HeadlampScale": 1.05},
+  "Hat_Beanie": {"HeadlampShift": [0, 0, 0.6], "HeadlampScale": 1.04},
+  "Hat_Bandana": {"HeadlampShift": [0, 0, 0], "HeadlampScale": 1.03},
+  "Hat_Straw": {"HeadlampShift": [0, 0, 1.0], "HeadlampScale": 1.0}
+ },
+ "presets": {
+  "Prisoner_1": {
+   "title": "Koca",
+   "parts": ["Top_Vest", "Pants_Jumpsuit", "Shoes_WorkBoot", "Beard_Full", "Moustache_Walrus", "Brows_Bushy", "Extra_Chain"],
+   "shapes": {"Weight": 0.35, "Bulk": 0.55, "Belly": 0.2, "HeadWide": 0.15, "Jaw": 0.2, "NoseSize": -0.05, "MouthWide": 0.1},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Tan", "Eyes": "Eyes_Brown"},
+   "marks": {"Stubble": 0.5}
+  },
+  "Pick_1": {
+   "title": "Koca",
+   "parts": ["Top_Vest", "Pants_Jumpsuit", "Shoes_WorkBoot", "Beard_Full", "Moustache_Walrus", "Brows_Bushy", "Extra_Chain"],
+   "shapes": {"Weight": 0.35, "Bulk": 0.55, "Belly": 0.2, "HeadWide": 0.15, "Jaw": 0.2, "NoseSize": -0.05, "MouthWide": 0.1},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Tan", "Eyes": "Eyes_Brown"},
+   "marks": {"Stubble": 0.5}
+  },
+  "Prisoner_2": {
+   "title": "Zargana",
+   "parts": ["Hat_Striped", "Hair_Cropped", "Top_Jumpsuit", "Pants_Jumpsuit", "Shoes_WorkBoot", "Brows_Straight"],
+   "shapes": {"Weight": -0.15, "BrowTilt": 0.4, "NoseSize": 0.2, "EarSize": 0.2, "EarOut": 0.3, "MouthCurve": -0.4},
+   "colors": {"Hair": "Hair_DarkBrown", "Brows": "Hair_DarkBrown", "Beard": "Hair_DarkBrown", "Moustache": "Hair_DarkBrown", "Skin": "Skin_Base", "Eyes": "Eyes_Brown"}
+  },
+  "Pick_2": {
+   "title": "Zargana",
+   "parts": ["Hat_Striped", "Hair_Cropped", "Top_Jumpsuit", "Pants_Jumpsuit", "Shoes_WorkBoot", "Brows_Straight"],
+   "shapes": {"Weight": -0.15, "BrowTilt": 0.4, "NoseSize": 0.2, "EarSize": 0.2, "EarOut": 0.3, "MouthCurve": -0.4},
+   "colors": {"Hair": "Hair_DarkBrown", "Brows": "Hair_DarkBrown", "Beard": "Hair_DarkBrown", "Moustache": "Hair_DarkBrown", "Skin": "Skin_Base", "Eyes": "Eyes_Brown"}
+  },
+  "Prisoner_3": {
+   "title": "Fıçı",
+   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_WorkBoot"],
+   "shapes": {"Weight": 0.95, "Belly": 0.6, "Cheeks": 0.6, "HeadWide": 0.3, "NoseWide": 0.4, "EarSize": 0.1},
+   "colors": {"Hair": "Hair_Red", "Brows": "Hair_Red", "Beard": "Hair_Red", "Moustache": "Hair_Red", "Skin": "Skin_Rosy", "Eyes": "Eyes_Green"},
+   "marks": {"Freckles": 0.6}
+  },
+  "Pick_3": {
+   "title": "Fıçı",
+   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_WorkBoot"],
+   "shapes": {"Weight": 0.95, "Belly": 0.6, "Cheeks": 0.6, "HeadWide": 0.3, "NoseWide": 0.4, "EarSize": 0.1},
+   "colors": {"Hair": "Hair_Red", "Brows": "Hair_Red", "Beard": "Hair_Red", "Moustache": "Hair_Red", "Skin": "Skin_Rosy", "Eyes": "Eyes_Green"},
+   "marks": {"Freckles": 0.6}
+  },
+  "Prisoner_4": {
+   "title": "Çivi",
+   "parts": ["Hair_Messy", "Glasses_Taped", "Brows_Thin", "Top_TeeShirt", "Pants_Sweat", "Shoes_Slippers"],
+   "shapes": {"Weight": -0.95, "Height": 0.7, "NoseLong": 0.5, "NoseHook": 0.4, "EarOut": 0.7, "Jaw": -0.4, "HeadWide": -0.3},
+   "colors": {"Hair": "Hair_Sand", "Brows": "Hair_Sand", "Beard": "Hair_Sand", "Moustache": "Hair_Sand", "Skin": "Skin_Fair", "Eyes": "Eyes_Blue", "Top": "Cloth_Sky"}
+  },
+  "Pick_4": {
+   "title": "Çivi",
+   "parts": ["Hair_Messy", "Glasses_Taped", "Brows_Thin", "Top_TeeShirt", "Pants_Sweat", "Shoes_Slippers"],
+   "shapes": {"Weight": -0.95, "Height": 0.7, "NoseLong": 0.5, "NoseHook": 0.4, "EarOut": 0.7, "Jaw": -0.4, "HeadWide": -0.3},
+   "colors": {"Hair": "Hair_Sand", "Brows": "Hair_Sand", "Beard": "Hair_Sand", "Moustache": "Hair_Sand", "Skin": "Skin_Fair", "Eyes": "Eyes_Blue", "Top": "Cloth_Sky"}
+  },
+  "Prisoner_5": {
+   "title": "Kaptan",
+   "parts": ["Hat_Beanie", "Beard_Sailor", "Brows_Bushy", "Top_Puffer", "Pants_Cargo", "Shoes_Rubber"],
+   "shapes": {"Weight": 0.3, "Bulk": 0.2, "Belly": 0.3, "NoseSize": 0.4, "Cheeks": 0.2, "LidTop": 0.3},
+   "colors": {"Hair": "Hair_White", "Brows": "Hair_White", "Beard": "Hair_White", "Moustache": "Hair_White", "Skin": "Skin_Rosy", "Eyes": "Eyes_Grey"}
+  },
+  "Pick_5": {
+   "title": "Kaptan",
+   "parts": ["Hat_Beanie", "Beard_Sailor", "Brows_Bushy", "Top_Puffer", "Pants_Cargo", "Shoes_Rubber"],
+   "shapes": {"Weight": 0.3, "Bulk": 0.2, "Belly": 0.3, "NoseSize": 0.4, "Cheeks": 0.2, "LidTop": 0.3},
+   "colors": {"Hair": "Hair_White", "Brows": "Hair_White", "Beard": "Hair_White", "Moustache": "Hair_White", "Skin": "Skin_Rosy", "Eyes": "Eyes_Grey"}
+  },
+  "Prisoner_6": {
+   "title": "Yumruk",
+   "parts": ["Hair_FlatTop", "Brows_Straight", "Beard_Goatee", "Top_TankTop", "Pants_Cargo", "Shoes_Sneakers"],
+   "shapes": {"Bulk": 1.0, "Weight": -0.05, "Jaw": 0.6, "HeadSize": -0.3, "NoseWide": 0.5, "LipThick": 0.4},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Deep", "Eyes": "Eyes_Dark"},
+   "marks": {"Scar": 1.0}
+  },
+  "Pick_6": {
+   "title": "Yumruk",
+   "parts": ["Hair_FlatTop", "Brows_Straight", "Beard_Goatee", "Top_TankTop", "Pants_Cargo", "Shoes_Sneakers"],
+   "shapes": {"Bulk": 1.0, "Weight": -0.05, "Jaw": 0.6, "HeadSize": -0.3, "NoseWide": 0.5, "LipThick": 0.4},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Deep", "Eyes": "Eyes_Dark"},
+   "marks": {"Scar": 1.0}
+  },
+  "Prisoner_7": {
+   "title": "Tarla",
+   "parts": ["Hat_Straw", "Hair_Long", "Moustache_Chevron", "Brows_Arched", "Top_Overalls", "Pants_Jeans", "Shoes_Rubber", "Extra_Match"],
+   "shapes": {"Weight": -0.4, "Height": -0.4, "NoseLong": 0.3, "Cheeks": -0.3, "MouthCurve": 0.4},
+   "colors": {"Hair": "Hair_LightBrown", "Brows": "Hair_LightBrown", "Beard": "Hair_LightBrown", "Moustache": "Hair_LightBrown", "Skin": "Skin_Olive", "Eyes": "Eyes_Hazel"},
+   "marks": {"Stubble": 0.6}
+  },
+  "Pick_7": {
+   "title": "Tarla",
+   "parts": ["Hat_Straw", "Hair_Long", "Moustache_Chevron", "Brows_Arched", "Top_Overalls", "Pants_Jeans", "Shoes_Rubber", "Extra_Match"],
+   "shapes": {"Weight": -0.4, "Height": -0.4, "NoseLong": 0.3, "Cheeks": -0.3, "MouthCurve": 0.4},
+   "colors": {"Hair": "Hair_LightBrown", "Brows": "Hair_LightBrown", "Beard": "Hair_LightBrown", "Moustache": "Hair_LightBrown", "Skin": "Skin_Olive", "Eyes": "Eyes_Hazel"},
+   "marks": {"Stubble": 0.6}
+  },
+  "Prisoner_8": {
+   "title": "Neon",
+   "parts": ["Hair_Mohawk", "Glasses_Shades", "Brows_Arched", "Top_Hoodie", "Pants_Shorts", "Shoes_Sneakers", "Extra_Headphones"],
+   "shapes": {"Weight": 0.1, "Height": 0.2, "Jaw": 0.1, "MouthCurve": 0.5},
+   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Pink", "Moustache": "Hair_Pink", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber", "Top": "Cloth_Purple"}
+  },
+  "Pick_8": {
+   "title": "Neon",
+   "parts": ["Hair_Mohawk", "Glasses_Shades", "Brows_Arched", "Top_Hoodie", "Pants_Shorts", "Shoes_Sneakers", "Extra_Headphones"],
+   "shapes": {"Weight": 0.1, "Height": 0.2, "Jaw": 0.1, "MouthCurve": 0.5},
+   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Pink", "Moustache": "Hair_Pink", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber", "Top": "Cloth_Purple"}
+  },
+  "Guard_1": {
+   "title": "Gardiyan",
+   "parts": ["Hat_GuardRanger", "Hair_Buzz", "Glasses_Aviator", "Brows_Bushy", "Top_GuardRanger", "Pants_GuardRanger", "Shoes_Guard", "Extra_Match"],
+   "shapes": {"Bulk": 0.5, "Jaw": 0.5, "NoseSize": 0.1, "MouthCurve": -0.4, "BrowTilt": 0.4},
+   "colors": {"Hair": "Hair_Grey", "Brows": "Hair_DarkBrown", "Beard": "Hair_Grey", "Moustache": "Hair_Grey", "Skin": "Skin_Tan", "Eyes": "Eyes_Brown"},
+   "marks": {"Stubble": 0.8, "Scar": 1.0}
+  },
+  "Guard_2": {
+   "title": "Gardiyan",
+   "parts": ["Hat_GuardCap", "Hair_Cropped", "Moustache_Walrus", "Brows_Bushy", "Top_GuardBlue", "Pants_GuardBlue", "Shoes_Guard"],
+   "shapes": {"Weight": 0.8, "Belly": 0.5, "Cheeks": 0.5, "NoseSize": 0.6, "NoseWide": 0.4, "BrowTilt": 0.6},
+   "colors": {"Hair": "Hair_Brown", "Brows": "Hair_Brown", "Beard": "Hair_Brown", "Moustache": "Hair_Brown", "Skin": "Skin_Rosy", "Eyes": "Eyes_Brown"},
+   "marks": {"Stubble": 0.3}
+  },
+  "Trader_BlackMarket": {
+   "title": "Kaçakçı",
+   "parts": ["Hat_Boonie", "Hair_Cropped", "Brows_Straight", "Top_Smuggler", "Pants_Smuggler", "Shoes_Smuggler", "Extra_SmugglerScarf", "Extra_SmugglerProp"],
+   "shapes": {"Weight": -0.3, "EyeSize": 0.1, "BrowTilt": 0.2},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Bronze", "Eyes": "Eyes_Green"}
+  },
+  "Trader_Canteen": {
+   "title": "Kantinci",
+   "parts": ["Hat_Paper", "Hair_Curly", "Moustache_Walrus", "Brows_Bushy", "Top_Keeper", "Pants_Keeper", "Shoes_WorkBoot", "Extra_CigEar"],
+   "shapes": {"Weight": 0.5, "Belly": 0.4, "Cheeks": 0.3, "NoseSize": 0.4, "LidTop": 0.35, "BrowTilt": -0.3, "EarSize": 0.2},
+   "colors": {"Hair": "Hair_DarkBrown", "Brows": "Hair_DarkBrown", "Beard": "Hair_DarkBrown", "Moustache": "Hair_DarkBrown", "Skin": "Skin_Tan", "Eyes": "Eyes_Brown"},
+   "marks": {"Stubble": 0.7}
+  },
+  "Trader_Casino": {
+   "title": "Krupiye",
+   "parts": ["Hat_Visor", "Hair_Bob", "Brows_Arched", "Top_Dealer", "Pants_Dealer", "Shoes_Dealer", "Extra_DealerFace", "Extra_DealerProp"],
+   "shapes": {"Weight": -0.4, "Jaw": -0.5, "NoseSize": -0.6, "EyeSize": 0.4, "LipThick": 0.5, "MouthCurve": 0.4, "EarSize": -0.4, "Height": -0.3},
+   "colors": {"Hair": "Hair_DarkRed", "Brows": "Hair_DarkRed", "Beard": "Hair_DarkRed", "Moustache": "Hair_DarkRed", "Skin": "Skin_Tan", "Eyes": "Eyes_Green"}
+  },
+  "Trader_Club": {
+   "title": "DJ",
+   "parts": ["Hair_FlatTop", "Glasses_Shades", "Brows_Thin", "Top_Club", "Pants_Club", "Shoes_Club", "Extra_ClubPhones", "Extra_ClubProp"],
+   "shapes": {"Weight": -0.2, "Bulk": 0.2, "NoseWide": 0.4, "LipThick": 0.5, "MouthCurve": 0.5},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Deep", "Eyes": "Eyes_Dark"}
+  },
+  "Trader_Drunkard": {
+   "title": "Kaptan",
+   "parts": ["Hat_Captain", "Hair_Long", "Beard_Sailor", "Moustache_Walrus", "Brows_Bushy", "Top_Captain", "Pants_Captain", "Shoes_Captain", "Extra_CaptainProp"],
+   "shapes": {"Weight": 0.6, "Belly": 0.5, "NoseSize": 0.5, "Cheeks": 0.5, "LidTop": 0.4, "MouthCurve": 0.3},
+   "colors": {"Hair": "Hair_White", "Brows": "Hair_White", "Beard": "Hair_White", "Moustache": "Hair_White", "Skin": "Skin_Rosy", "Eyes": "Eyes_Blue"}
+  },
+  "Trader_GuardShip": {
+   "title": "Levazımcı",
+   "parts": ["Hat_GuardOfficer", "Hair_Cropped", "Glasses_Reading", "Moustache_Chevron", "Brows_Bushy", "Top_Officer", "Pants_Officer", "Shoes_Guard", "Extra_OfficerProp"],
+   "shapes": {"Belly": 0.4, "NoseSize": 0.3, "LidTop": 0.4, "EarSize": 0.3},
+   "colors": {"Hair": "Hair_Grey", "Brows": "Hair_DarkBrown", "Beard": "Hair_Grey", "Moustache": "Hair_Grey", "Skin": "Skin_Base", "Eyes": "Eyes_Blue"}
+  },
+  "Trader_Mafia": {
+   "title": "Baba",
+   "parts": ["Hat_Fedora", "Hair_Slick", "Moustache_Pencil", "Brows_Bushy", "Top_Mafia", "Pants_Mafia", "Shoes_Mafia", "Extra_MafiaProp"],
+   "shapes": {"Weight": 0.6, "Bulk": 0.3, "HeadWide": 0.3, "Jaw": 0.4, "NoseSize": 0.3, "NoseHook": 0.4, "BrowTilt": 0.4, "MouthCurve": -0.3},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Olive", "Eyes": "Eyes_Dark"},
+   "marks": {"Stubble": 0.4, "Scar": 1.0}
+  },
+  "Trader_Stoner": {
+   "title": "Hippi",
+   "parts": ["Hat_Rasta", "Hair_Dreads", "Beard_Goatee", "Moustache_Pencil", "Glasses_Hippie", "Brows_Thin", "Top_Hippie", "Pants_Hippie", "Shoes_Hippie", "Extra_HippieProp"],
+   "shapes": {"Weight": -0.7, "NoseLong": 0.4, "LidTop": 0.6, "MouthCurve": 0.6},
+   "colors": {"Hair": "Hair_Brown", "Brows": "Hair_Brown", "Beard": "Hair_Brown", "Moustache": "Hair_Brown", "Skin": "Skin_Tan", "Eyes": "Eyes_Green"}
+  }
+ }
+}

@@ -242,6 +242,8 @@ struct FRYAnimInputs
 	float Steer = 0.f;
 	/** G-124: how far the repetition is, 0 .. 1 */
 	float SeatScrub = 0.f;
+	/** G-161: degrees the upper arms stay away from a big body at least */
+	float ArmSpread = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -474,6 +476,9 @@ protected:
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
+	/** G-161: who dressed this body */
+	TWeakObjectPtr<class UCOMP_Avatar> Avatar;
+
 	FVector CarryPalms = FVector::ZeroVector;
 	bool bCarryPalms = false;
 

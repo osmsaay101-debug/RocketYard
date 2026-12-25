@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Buzz",
+ "title": "Sıfıra Yakın",
+ "colours": [
+  "#3F2A1E"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 3324,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.24300000071525574,
+   -0.16099999845027924,
+   1.3020000457763672
+  ],
+  [
+   0.24300000071525574,
+   0.2770000100135803,
+   1.746000051498413
+  ]
+ ]
+}

@@ -3916,13 +3916,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Giriş ekranında karakter düzenleyici: döndürme, yakınlaştırma, renkler, rastgele, kaydet. Görünüm bilgisayarda saklanır, sunucu denetler, herkes aynısını görür (3. şahıs, 1. şahıs kolları, ayna).
     4. Gardiyanlar ve satıcılar aynı bedenden, kendi kıyafetleriyle yeniden kurulur.
   - **Bitti sayılır:**
-    - [ ] Stil belgesi yazıldı; editör modülü derleniyor.
-    - [ ] En zayıf, orta ve en kilolu/iri bedende hareketler motor resminde bozulmuyor (yürüme, koşma, oturma, çömelme, yüzme, taşıma, alet).
+    - [x] Stil belgesi yazıldı; editör modülü derleniyor.
+    - [x] En zayıf, orta ve en kilolu/iri bedende hareketler motor resminde bozulmuyor (yürüme, koşma, oturma, çömelme, yüzme, taşıma, alet).
     - [ ] Kıyafet, saç, sakal ve şapka her bedende birbirinin içinden çıkmıyor (motor resmi).
     - [ ] Giriş ekranındaki düzenleyici her seçeneği gösteriyor ve seçim oyuna taşınıyor.
-    - [ ] Gardiyanlar ve satıcılar yeni bedenle motor resminde düzgün.
-    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Gardiyanlar ve satıcılar yeni bedenle motor resminde düzgün.
+    - [x] Kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Düzenleyicinin bütün sayfaları, ana menü ve lobi motor resminde görüldü; "kaydet, oyuna gir, herkes aynısını görsün" akışı yalnızca kodda var, oynanmadı. Ada ekransız 60 saniye açıldı: oyuncu, gardiyanlar ve satıcılar giyiniyor, çökme yok.
+  - **Bilinen küçük kusurlar:** en kilolu bedende manşet kenarında ve yelek açıklığında iğne ucu kadar ten görünebiliyor; baş lambasının kayışı düz tepe saça biraz gömülüyor. Bilek güreşinin kolları eski model, yalnızca ten ve yen rengi oyuncunun görünümüne uyuyor.
+  - **Belgeler:** `docs/tasarim/karakter_stili.md` (stil, şekiller, kare süresi), resimler `docs/test/g161/`.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

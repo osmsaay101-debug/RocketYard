@@ -32,6 +32,10 @@ public:
 	static bool CaptureTradeWindow(UObject* WorldContextObject, FName Buyer, bool bBuying, const TMap<FName, int32>& Pocket, FName Chosen, int32 Asked,
 		const FString& OutDir, const FString& FileName);
 
+	/** G-161: the character editor with one of its pages open, on a row of DT_AvatarPresets (none: the own look) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureCharacterEditor(UObject* WorldContextObject, int32 Category, FName Preset, const FString& OutDir, const FString& FileName);
+
 	/** G-93: a screen in a chosen state: widgets shown or hidden and texts written by their names, notices up
 	 *  ("2|text": severity and text; HUD only). ClassPath: a widget class, native or blueprint. Width 1728 = the canvas of a 16:10 screen */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))

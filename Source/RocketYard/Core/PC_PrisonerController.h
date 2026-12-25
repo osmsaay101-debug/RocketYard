@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RYAvatarTypes.h"
 #include "Core/ServerSessions.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "PC_PrisonerController.generated.h"
@@ -59,6 +60,11 @@ public:
 	UFUNCTION(Server, Reliable, Category = "RocketYard|MiniGame")
 	void Server_MiniGameInput(APrisonMiniGameActor* Source, int32 Value);
 
+	/** G-161: the look made in the main menu. Looks only. Who: the owner of this controller, for himself. How far: no matter, nothing in the world is touched.
+	 *  How often: once a second; the client sends it once, when it comes in. The server takes only parts and colours a player may have (FRYAvatarTables::Clean) */
+	UFUNCTION(Server, Reliable, Category = "RocketYard|Avatar")
+	void Server_SetAvatar(const FRYAvatar& Look);
+
 	/** On-screen notification; Severity sets its colour. The text itself is never inspected (F2-03). */
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_ShowStatusMessage(const FText& Message, ENotifySeverity Severity = ENotifySeverity::Info);
@@ -103,6 +109,11 @@ public:
 	void BP_OnMatchEnded(bool bEscaped, const FText& Reason);
 
 protected:
+	virtual void BeginPlay() override;
+
+	/** Server: when Server_SetAvatar came last */
+	double LastAvatarAt = -10.0;
+
 	/** F5-03: last sale request time on the server, so a modified client cannot spam haggles */
 	double LastSaleTime = -1000.0;
 

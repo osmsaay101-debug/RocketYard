@@ -1,0 +1,36 @@
+{
+ "slot": "Moustache",
+ "name": "Moustache_Handlebar",
+ "title": "Burma Bıyık",
+ "colours": [
+  "#4A2F1F"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2450,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.16200000047683716,
+   -0.21699999272823334,
+   1.2879999876022339
+  ],
+  [
+   0.164000004529953,
+   -0.16200000047683716,
+   1.378000020980835
+  ]
+ ]
+}

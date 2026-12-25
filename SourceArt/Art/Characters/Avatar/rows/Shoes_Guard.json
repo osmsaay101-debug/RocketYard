@@ -1,0 +1,26 @@
+{
+ "slot": "Shoes",
+ "name": "Shoes_Guard",
+ "title": "Gardiyan Botu",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 4024,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2619999945163727,
+   -0.1550000011920929,
+   0.0
+  ],
+  [
+   0.2619999945163727,
+   0.1940000057220459,
+   0.2199999988079071
+  ]
+ ]
+}

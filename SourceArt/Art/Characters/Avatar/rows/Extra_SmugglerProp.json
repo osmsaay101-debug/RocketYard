@@ -1,0 +1,27 @@
+{
+ "slot": "Extra",
+ "name": "Extra_SmugglerProp",
+ "title": "Köstekli Saat",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 1574,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.9290000200271606,
+   0.03200000151991844,
+   0.7919999957084656
+  ],
+  [
+   -0.8629999756813049,
+   0.08900000154972076,
+   1.0010000467300415
+  ]
+ ]
+}

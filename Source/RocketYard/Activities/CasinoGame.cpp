@@ -13,6 +13,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYLookTypes.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
 #include "Engine/StaticMesh.h"
@@ -525,9 +526,9 @@ void ACasinoTable::BeginPlay()
 	FDockNpc::PlayIdle(DealerMesh);
 }
 
-void ACasinoTable::DressDealer(USkeletalMesh* Body, UAnimSequence* Idle)
+void ACasinoTable::DressDealer(const FRYShipFitRow& Fit)
 {
-	FDockNpc::Dress(DealerMesh, Body, Idle);
+	FDockNpc::Dress(DealerMesh, Fit);
 }
 
 void ACasinoTable::ChipSound(const FVector& Local, float Volume) const

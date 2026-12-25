@@ -18,6 +18,7 @@
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -107,13 +108,13 @@ ADormCanteen::ADormCanteen()
 	Keeper->SetRelativeLocationAndRotation(CanteenLocal::AtCounter, FRotator(0.f, -90.f, 0.f)); // the bodies look along +Y
 	Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Keeper->SetCanEverAffectNavigation(false);
-	Keeper->SetSkeletalMesh(CanteenLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Trader_Canteen.SK_Trader_Canteen")));
+	Keeper->SetSkeletalMesh(CanteenLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/Avatar/SK_Av_Body.SK_Av_Body"))); // G-161: dressed in BeginPlay
 	Keeper->SetAnimInstanceClass(UABP_ClubPerformer::StaticClass());
 	Keeper->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	Keeper->bEnableUpdateRateOptimizations = true;
 	Keeper->SetCullDistance(6000.f);
 	Served = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Served"));
-	Served->SetupAttachment(Keeper, TEXT("Serve")); // sockets of SK_Trader_Canteen
+	Served->SetupAttachment(Keeper, TEXT("Serve")); // sockets of SK_Av_Body
 	KeeperRag = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KeeperRag"));
 	KeeperRag->SetupAttachment(Keeper, TEXT("Rag"));
 	KeeperRag->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/Characters/G50/SM_Trader_Canteen_Rag.SM_Trader_Canteen_Rag")));
@@ -181,6 +182,7 @@ void ADormCanteen::BeginPlay()
 {
 	Super::BeginPlay();
 	CanteenLocal::All.AddUnique(this);
+	UCOMP_Avatar::Dress(Keeper, TEXT("Trader_Canteen"), true);
 	FillShelf();
 }
 

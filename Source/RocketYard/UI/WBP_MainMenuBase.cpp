@@ -1,7 +1,7 @@
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/PC_PrisonerController_K2.h"
-#include "UI/CharacterPreviewStage.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/WBP_CharacterEditor.h"
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_SavedGames.h"
 #include "UI/WBP_SettingsPanel.h"
@@ -83,7 +83,6 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), RYStyle::BtnFill), 0.22f, 0.42f, 0.46f, 0.48f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), RYStyle::BtnFill), 0.22f, 0.49f, 0.46f, 0.55f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), RYStyle::BtnFill), 0.22f, 0.56f, 0.46f, 0.62f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), RYStyle::BtnFill), 0.22f, 0.63f, 0.46f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), RYStyle::BadFill), 0.22f, 0.81f, 0.46f, 0.89f, 12);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKİ MAHKÛMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, RYStyle::TextMain), 0.49f, 0.20f, 0.78f, 0.25f, 10);
@@ -101,21 +100,6 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SaveSummary"), TEXT("Kayıtlı oyun yok."), 11, RYStyle::TextDim), 0.49f, 0.70f, 0.78f, 0.75f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazır."), 11, RYStyle::TextMain), 0.49f, 0.76f, 0.78f, 0.89f, 10);
 
-	UBorder* PrevBorder = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
-	PrevBorder->SetBrushColor(FLinearColor(0.05f, 0.07f, 0.10f, 0.95f));
-	PrevBorder->SetVisibility(ESlateVisibility::Collapsed);
-	Place(PrevBorder, 0.30f, 0.10f, 0.70f, 0.90f, 50);
-
-	UVerticalBox* PrevVBox = WT->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
-	PrevBorder->AddChild(PrevVBox);
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PreviewAnimName"), TEXT("MAHKÛM ÖNİZLEME [IDLE]"), 15, RYStyle::TextMain), 6.f);
-	UImage* PrevImg = WT->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_CharacterPreview"));
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevImg, 8.f, HAlign_Center);
-	UHorizontalBox* PrevRow = WT->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevRow, 4.f, HAlign_Center);
-	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CyclePreviewAnim"), TEXT("ANİMASYON DEĞİŞTİR"), RYStyle::BtnFill));
-	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ClosePreview"), TEXT("KAPAT"), RYStyle::BadFill));
-
 	WidgetBlueprintObj->MarkPackageDirty();
 	return true;
 }
@@ -123,7 +107,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 {
-	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby")) || !WidgetTree->FindWidget(TEXT("Btn_LoadSave")) || !WidgetTree->FindWidget(TEXT("Btn_MenuNewGame")) || !WidgetTree->FindWidget(TEXT("LobbyPanelSize"))))
+	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby")) || !WidgetTree->FindWidget(TEXT("Btn_LoadSave")) || !WidgetTree->FindWidget(TEXT("Btn_MenuNewGame")) || !WidgetTree->FindWidget(TEXT("Btn_MenuCharacter")) || !WidgetTree->FindWidget(TEXT("LobbyPanelSize"))))
 	{
 		WidgetTree->RootWidget = nullptr;
 		BuildDefaultLayout();
@@ -176,15 +160,15 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	}
 
 	// =========================================================================
-	// 3. LEFT VERTICAL STACK: 5 TRANSLUCENT ROUNDED BUTTONS (over open water)
+	// 3. LEFT VERTICAL STACK: 6 TRANSLUCENT ROUNDED BUTTONS (over open water)
 	// =========================================================================
 	UVerticalBox* LandingStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLandingStack"));
 	CachedLandingStack = LandingStack;
 	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(LandingStack))
 	{
 		S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
-		S->SetPosition(FVector2D(106.f, 466.f));
-		S->SetSize(FVector2D(268.f, 480.f));
+		S->SetPosition(FVector2D(106.f, 400.f));
+		S->SetSize(FVector2D(268.f, 574.f));
 		S->SetZOrder(12);
 	}
 
@@ -231,6 +215,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 
 	Btn_MenuNewGame    = MakeLandingBtn(TEXT("Btn_MenuNewGame"),    TEXT("Yeni Oyun"));
 	Btn_MenuSavedGames = MakeLandingBtn(TEXT("Btn_MenuSavedGames"), TEXT("Kay\u0131tl\u0131 Oyunlar"));
+	Btn_MenuCharacter  = MakeLandingBtn(TEXT("Btn_MenuCharacter"),  TEXT("Karakter")); // G-161
 	Btn_MenuLobby      = MakeLandingBtn(TEXT("Btn_MenuLobby"),      TEXT("Lobi"));
 	Btn_MenuSettings   = MakeLandingBtn(TEXT("Btn_MenuSettings"),   TEXT("Ayarlar"));
 	Btn_MenuQuit       = MakeLandingBtn(TEXT("Btn_MenuQuit"),       TEXT("\u00C7\u0131k\u0131\u015F Yap"));
@@ -285,9 +270,6 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"));
 	Btn_LeaveLobby->SetVisibility(ESlateVisibility::Collapsed);
 	LeftCol->AddChildToVerticalBox(Btn_LeaveLobby);
-	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"));
-	Btn_PreviewCharacter->SetVisibility(ESlateVisibility::Collapsed);
-	LeftCol->AddChildToVerticalBox(Btn_PreviewCharacter);
 
 	// --- right: who is in the room, voice, connection ---
 	UVerticalBox* RightCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LobbyRightCol"));
@@ -354,45 +336,6 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	Fill(Footer, Txt_LobbyStatus, 20.f);
 	Btn_CloseLobby = FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, TEXT("Btn_CloseLobby"), TEXT("GERİ"), RYStyle::BadFill);
 	SetLobbyModalVisible(false);
-
-	// --- CHARACTER PREVIEW OVERLAY (Hidden by default) ---
-	Border_CharacterPreview = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
-	FRocketYardUIBuilder::StylePanel(Border_CharacterPreview);
-	Border_CharacterPreview->SetPadding(FMargin(20.f, 14.f));
-	Border_CharacterPreview->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* PS = Canvas->AddChildToCanvas(Border_CharacterPreview))
-	{
-		PS->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		PS->SetAlignment(FVector2D(0.5f, 0.5f));
-		PS->SetSize(FVector2D(480.f, 590.f));
-		PS->SetZOrder(40);
-	}
-
-	UVerticalBox* PrevVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
-	Border_CharacterPreview->AddChild(PrevVBox);
-
-	Txt_PreviewAnimName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PreviewAnimName"), TEXT("MAHKÛM ÖNİZLEME [IDLE]"), 15, RYStyle::TextMain);
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, Txt_PreviewAnimName, 6.f, HAlign_Center);
-
-	USizeBox* ImgSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PreviewImgSize"));
-	ImgSize->SetWidthOverride(410.f);
-	ImgSize->SetHeightOverride(450.f);
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, ImgSize, 8.f, HAlign_Center);
-
-	Img_CharacterPreview = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_CharacterPreview"));
-	ImgSize->AddChild(Img_CharacterPreview);
-
-	UHorizontalBox* PrevBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevBtnRow, 4.f, HAlign_Center);
-
-	Btn_CyclePreviewAnim = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_CyclePreviewAnim"), TEXT("ANİMASYON DEĞİŞTİR"), RYStyle::Warn);
-	if (UHorizontalBoxSlot* S = PrevBtnRow->AddChildToHorizontalBox(Btn_CyclePreviewAnim))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
-	}
-
-	Btn_ClosePreview = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ClosePreview"), TEXT("KAPAT"), RYStyle::BadFill);
-	PrevBtnRow->AddChildToHorizontalBox(Btn_ClosePreview);
 }
 
 void UWBP_MainMenuBase::NativeConstruct()
@@ -410,12 +353,10 @@ void UWBP_MainMenuBase::NativeConstruct()
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
 	if (Btn_CloseLobby)      Btn_CloseLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
 	if (Btn_LobbyCloseX)     Btn_LobbyCloseX->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
-	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
-	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
-	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
 
 	if (Btn_MenuNewGame)    Btn_MenuNewGame->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuNewGameClicked);
 	if (Btn_MenuSavedGames) Btn_MenuSavedGames->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleLoadSaveClicked);
+	if (Btn_MenuCharacter) Btn_MenuCharacter->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuCharacterClicked);
 	if (Btn_MenuLobby)    Btn_MenuLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuLobbyClicked);
 	if (Btn_MenuSettings) Btn_MenuSettings->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuSettingsClicked);
 	if (Btn_MenuQuit)     Btn_MenuQuit->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuQuitClicked);
@@ -474,12 +415,10 @@ void UWBP_MainMenuBase::NativeDestruct()
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
 	if (Btn_CloseLobby)      Btn_CloseLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
 	if (Btn_LobbyCloseX)     Btn_LobbyCloseX->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
-	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
-	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
-	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
 
 	if (Btn_MenuNewGame)    Btn_MenuNewGame->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuNewGameClicked);
 	if (Btn_MenuSavedGames) Btn_MenuSavedGames->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLoadSaveClicked);
+	if (Btn_MenuCharacter) Btn_MenuCharacter->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuCharacterClicked);
 	if (Btn_MenuLobby)    Btn_MenuLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuLobbyClicked);
 	if (Btn_MenuSettings) Btn_MenuSettings->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuSettingsClicked);
 	if (Btn_MenuQuit)     Btn_MenuQuit->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuQuitClicked);
@@ -510,10 +449,10 @@ void UWBP_MainMenuBase::NativeDestruct()
 		ActiveSavedGames = nullptr;
 	}
 
-	if (PreviewStage)
+	if (ActiveCharacterEditor)
 	{
-		PreviewStage->Destroy();
-		PreviewStage = nullptr;
+		ActiveCharacterEditor->RemoveFromParent();
+		ActiveCharacterEditor = nullptr;
 	}
 
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
@@ -939,67 +878,20 @@ void UWBP_MainMenuBase::HandleCloseLobbyClicked()
 	RemoveFromParent();
 }
 
-void UWBP_MainMenuBase::HandlePreviewCharacterClicked()
+void UWBP_MainMenuBase::HandleMenuCharacterClicked()
 {
-	if (!PreviewStage && GetWorld())
+	if (ActiveCharacterEditor)
 	{
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		PreviewStage = GetWorld()->SpawnActor<ACharacterPreviewStage>(FVector(0.f, 0.f, -5000.f), FRotator::ZeroRotator, Params);
+		return;
 	}
-
-	if (PreviewStage)
+	ActiveCharacterEditor = UWBP_CharacterEditor::OpenFor(GetOwningPlayer(), 80); // G-161
+	if (ActiveCharacterEditor)
 	{
-		PreviewStage->SetStageActive(true);
-		if (Img_CharacterPreview && PreviewStage->GetRenderTarget())
+		ActiveCharacterEditor->OnClosed = [this]()
 		{
-			FSlateBrush Brush;
-			if (!CharacterPreviewMID)
-			{
-				if (UMaterialInterface* BaseUIMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/M_UI_CharacterPreview.M_UI_CharacterPreview")))
-				{
-					CharacterPreviewMID = UMaterialInstanceDynamic::Create(BaseUIMat, this);
-				}
-			}
-			if (CharacterPreviewMID)
-			{
-				CharacterPreviewMID->SetTextureParameterValue(TEXT("PreviewRT"), PreviewStage->GetRenderTarget());
-				Brush.SetResourceObject(CharacterPreviewMID);
-			}
-			else
-			{
-				Brush.SetResourceObject(PreviewStage->GetRenderTarget());
-			}
-			Brush.DrawAs = ESlateBrushDrawType::Image;
-			Brush.ImageSize = FVector2D(410.f, 450.f);
-			Img_CharacterPreview->SetBrush(Brush);
-		}
-	}
-
-	if (Border_CharacterPreview)
-	{
-		Border_CharacterPreview->SetVisibility(ESlateVisibility::Visible);
-	}
-}
-
-void UWBP_MainMenuBase::HandleCyclePreviewAnimClicked()
-{
-	if (PreviewStage && Txt_PreviewAnimName)
-	{
-		const FString Label = PreviewStage->CycleAnimation();
-		Txt_PreviewAnimName->SetText(FText::FromString(FString::Printf(TEXT("MAHKÛM ÖNİZLEME [%s]"), *Label)));
-	}
-}
-
-void UWBP_MainMenuBase::HandleClosePreviewClicked()
-{
-	if (PreviewStage)
-	{
-		PreviewStage->SetStageActive(false);
-	}
-	if (Border_CharacterPreview)
-	{
-		Border_CharacterPreview->SetVisibility(ESlateVisibility::Collapsed);
+			ActiveCharacterEditor = nullptr;
+			SetKeyboardFocus();
+		};
 	}
 }
 

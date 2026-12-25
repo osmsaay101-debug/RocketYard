@@ -1,0 +1,33 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Square",
+ "title": "Kemik Gözlük",
+ "colours": [
+  "#25242B"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2886,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.25,
+   -0.24699999392032623,
+   1.4019999504089355
+  ],
+  [
+   0.25,
+   0.15199999511241913,
+   1.5130000114440918
+  ]
+ ]
+}

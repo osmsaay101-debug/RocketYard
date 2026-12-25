@@ -1,0 +1,34 @@
+{
+ "slot": "Beard",
+ "name": "Beard_Chops",
+ "title": "Favori",
+ "colours": [
+  "#6B4428"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4724,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2639999985694885,
+   -0.17299999296665192,
+   1.1990000009536743
+  ],
+  [
+   0.2669999897480011,
+   0.05000000074505806,
+   1.4819999933242798
+  ]
+ ]
+}

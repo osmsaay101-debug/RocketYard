@@ -1,0 +1,33 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Taped",
+ "title": "Bantlı Gözlük",
+ "colours": [
+  "#854C2D"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2974,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.25,
+   -0.25200000405311584,
+   1.3990000486373901
+  ],
+  [
+   0.25,
+   0.15199999511241913,
+   1.5069999694824219
+  ]
+ ]
+}

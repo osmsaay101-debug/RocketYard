@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYLookTypes.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -155,9 +156,9 @@ void ADiceDealer::UseShipTable()
 	}
 }
 
-void ADiceDealer::DressDealer(USkeletalMesh* Body, UAnimSequence* Idle)
+void ADiceDealer::DressDealer(const FRYShipFitRow& Fit)
 {
-	FDockNpc::Dress(DealerMesh, Body, Idle);
+	FDockNpc::Dress(DealerMesh, Fit);
 }
 
 const ACasinoShipBase* ADiceDealer::FindShip() const

@@ -1,0 +1,35 @@
+{
+ "slot": "Beard",
+ "name": "Beard_Full",
+ "title": "Gür Sakal",
+ "colours": [
+  "#2B2422"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4934,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2590000033378601,
+   -0.257999986410141,
+   1.0019999742507935
+  ],
+  [
+   0.26100000739097595,
+   0.04699999839067459,
+   1.475000023841858
+  ]
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_SidePart",
+ "title": "Yandan Ayrık",
+ "colours": [
+  "#6B4428"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 7000,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.257999986410141,
+   -0.19599999487400055,
+   1.2380000352859497
+  ],
+  [
+   0.25699999928474426,
+   0.2919999957084656,
+   1.7899999618530273
+  ]
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_FlatTop",
+ "title": "Düz Tepe",
+ "colours": [
+  "#2A1F1A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 7000,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.2409999966621399,
+   -0.17000000178813934,
+   1.3020000457763672
+  ],
+  [
+   0.2409999966621399,
+   0.2759999930858612,
+   1.8559999465942383
+  ]
+ ]
+}

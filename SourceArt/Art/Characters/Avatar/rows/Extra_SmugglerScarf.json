@@ -1,0 +1,29 @@
+{
+ "slot": "Extra",
+ "name": "Extra_SmugglerScarf",
+ "title": "Kaçakçı Fuları",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 3809,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2540000081062317,
+   -0.28700000047683716,
+   0.9769999980926514
+  ],
+  [
+   0.24799999594688416,
+   0.32499998807907104,
+   1.468999981880188
+  ]
+ ]
+}

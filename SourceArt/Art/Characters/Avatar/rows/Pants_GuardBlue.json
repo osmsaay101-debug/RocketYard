@@ -1,0 +1,27 @@
+{
+ "slot": "Pants",
+ "name": "Pants_GuardBlue",
+ "title": "Gardiyan Pantolonu",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 9902,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2879999876022339,
+   -0.17900000512599945,
+   0.0689999982714653
+  ],
+  [
+   0.27900001406669617,
+   0.3070000112056732,
+   0.8159999847412109
+  ]
+ ]
+}

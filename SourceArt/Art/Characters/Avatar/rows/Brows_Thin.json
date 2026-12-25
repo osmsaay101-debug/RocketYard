@@ -1,0 +1,30 @@
+{
+ "slot": "Brows",
+ "name": "Brows_Thin",
+ "title": "İnce Kaş",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 1400,
+ "shapes": [
+  "BrowThick",
+  "BrowTilt",
+  "BrowUp",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.16200000047683716,
+   -0.1979999989271164,
+   1.5130000114440918
+  ],
+  [
+   0.16099999845027924,
+   -0.10300000011920929,
+   1.5440000295639038
+  ]
+ ]
+}

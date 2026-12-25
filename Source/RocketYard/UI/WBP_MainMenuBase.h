@@ -19,7 +19,7 @@ class UTextBlock;
 class UVerticalBox;
 class USteamLobbySubsystem;
 class URY_SaveSubsystem;
-class ACharacterPreviewStage;
+class UWBP_CharacterEditor;
 class UWBP_ConnectionError;
 class UWBP_SavedGames;
 class UWBP_SettingsPanel;
@@ -90,30 +90,6 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_CloseLobby;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_PreviewCharacter;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_CyclePreviewAnim;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_ClosePreview;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> Border_CharacterPreview;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Img_CharacterPreview;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Txt_PreviewAnimName;
-
-	UPROPERTY(Transient)
-	TObjectPtr<ACharacterPreviewStage> PreviewStage;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> CharacterPreviewMID;
-
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_ConnectionError> ActiveConnectionErrorModal;
 
@@ -144,6 +120,9 @@ protected:
 	TObjectPtr<UButton> Btn_MenuSavedGames;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuCharacter;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_MenuLobby;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -160,6 +139,10 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_SavedGames> ActiveSavedGames;
+
+	/** G-161 */
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_CharacterEditor> ActiveCharacterEditor;
 
 	bool bLobbyOnlyMode = false;
 
@@ -227,13 +210,7 @@ protected:
 	void HandleCloseLobbyClicked();
 
 	UFUNCTION()
-	void HandlePreviewCharacterClicked();
-
-	UFUNCTION()
-	void HandleCyclePreviewAnimClicked();
-
-	UFUNCTION()
-	void HandleClosePreviewClicked();
+	void HandleMenuCharacterClicked();
 
 	UFUNCTION()
 	void HandleLobbyCreateComplete(bool bSuccess);

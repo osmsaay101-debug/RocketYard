@@ -1,0 +1,35 @@
+{
+ "slot": "Beard",
+ "name": "Beard_Sailor",
+ "title": "Denizci Sakalı",
+ "colours": [
+  "#D8D0C2"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4934,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2669999897480011,
+   -0.26499998569488525,
+   1.0509999990463257
+  ],
+  [
+   0.2750000059604645,
+   0.04800000041723251,
+   1.475000023841858
+  ]
+ ]
+}

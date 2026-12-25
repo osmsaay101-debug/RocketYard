@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Messy",
+ "title": "Dağınık",
+ "colours": [
+  "#4A2F1F"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 7000,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.2770000100135803,
+   -0.20499999821186066,
+   1.25600004196167
+  ],
+  [
+   0.27000001072883606,
+   0.3050000071525574,
+   1.7879999876022339
+  ]
+ ]
+}

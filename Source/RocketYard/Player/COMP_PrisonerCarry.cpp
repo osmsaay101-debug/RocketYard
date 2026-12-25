@@ -1,4 +1,5 @@
 #include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_Avatar.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
@@ -463,7 +464,9 @@ FTransform UCOMP_PrisonerCarry::HoldInBodyHands(const FVector& Half)
 		}
 	}
 	// Before the belly, between the palms; what is too wide for that lies on the hands, a little lower
-	const double Ahead = FMath::Max(Palms | Forward, BellyFront + Half.X);
+	const UCOMP_Avatar* Avatar = P->GetAvatarComponent(); // G-161: BellyFront holds up to a fat man or a big belly, not for both at once
+	const double Belly = BellyFront * FMath::Max(1.f, (Avatar ? Avatar->GetBellyGrowth() : 1.f) / 1.47f);
+	const double Ahead = FMath::Max(Palms | Forward, Belly + Half.X);
 	const double Height = (Palms | Up) + (Half.Y <= WidestClasp ? 0.39 * Half.Z : Half.Z - 8.0);
 	HoldHalf = Half;
 	HoldMiddle = Forward * Ahead + Right * ((Palms | Right) * 0.5) + Up * Height;

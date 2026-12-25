@@ -1,5 +1,6 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/PS_Prisoner.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/RYCameraManager.h"
@@ -281,6 +282,39 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 	else
 	{
 		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alınamadı: para yetmiyor ya da bu eşya zaten sende var.")), ENotifySeverity::Warning);
+	}
+}
+
+void APC_PrisonerController::BeginPlay()
+{
+	Super::BeginPlay();
+	if (IsLocalController())
+	{
+		if (const FRYAvatar Own = FRYAvatarTables::LoadOwn(); Own.bSet)
+		{
+			Server_SetAvatar(Own); // G-161
+		}
+	}
+}
+
+void APC_PrisonerController::Server_SetAvatar_Implementation(const FRYAvatar& Look)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	APS_Prisoner* PS = GetPlayerState<APS_Prisoner>();
+	if (!PS || Now - LastAvatarAt < 1.0)
+	{
+		return;
+	}
+	LastAvatarAt = Now;
+	const FRYAvatar Clean = FRYAvatarTables::Clean(Look);
+	if (!Clean.bSet)
+	{
+		return;
+	}
+	PS->Avatar = Clean;
+	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn()))
+	{
+		Prisoner->SetAvatar(Clean);
 	}
 }
 

@@ -1,6 +1,7 @@
 #include "Player/RYFirstPersonHands.h"
 
 #include "Animation/SeatGrips.h"
+#include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -116,6 +117,18 @@ namespace RYHandsLocal
 		static const FAxes Axes;
 		return Axes.Axis[Side][Index];
 	}
+
+	/** Morph targets by hand: a poseable mesh has no animation that would bring them */
+	void ShapeMesh(UPoseableMeshComponent& On, const TMap<FName, float>& Shapes)
+	{
+		if (const USkeletalMesh* Mesh = Cast<USkeletalMesh>(On.GetSkinnedAsset()))
+		{
+			On.ActiveMorphTargets.Reset();
+			On.MorphTargetWeights.Init(0.f, Mesh->GetMorphTargets().Num());
+			FAnimationRuntime::AppendActiveMorphTargets(Mesh, Shapes, On.ActiveMorphTargets, On.MorphTargetWeights);
+			On.MarkRenderDynamicDataDirty();
+		}
+	}
 }
 
 using namespace RYHandsLocal;
@@ -159,7 +172,82 @@ void URYFirstPersonHands::SetHandMesh(USkeletalMesh* Mesh)
 	{
 		SetSkinnedAssetAndUpdate(Mesh);
 		Bones = Rig.Ref;
+		ShapeMesh(*this, Shapes);
 	}
+}
+
+void URYFirstPersonHands::SetSleeve(USkeletalMesh* Mesh)
+{
+	if (!Mesh)
+	{
+		if (Sleeve)
+		{
+			Sleeve->DestroyComponent();
+			Sleeve = nullptr;
+		}
+		return;
+	}
+	if (!Sleeve)
+	{
+		Sleeve = NewObject<URYFirstPersonSleeve>(GetOwner(), NAME_None, RF_Transient);
+		Sleeve->SetupAttachment(this);
+		Sleeve->RegisterComponent();
+	}
+	if (Sleeve->GetSkinnedAsset() != Mesh)
+	{
+		Sleeve->EmptyOverrideMaterials();
+		Sleeve->SetSkinnedAssetAndUpdate(Mesh);
+		ShapeMesh(*Sleeve, Shapes);
+	}
+	Sleeve->Follow(*this);
+}
+
+void URYFirstPersonHands::SetShapes(const TMap<FName, float>& InShapes)
+{
+	Shapes = InShapes;
+	ShapeMesh(*this, Shapes);
+	if (Sleeve)
+	{
+		ShapeMesh(*Sleeve, Shapes);
+	}
+}
+
+URYFirstPersonSleeve::URYFirstPersonSleeve(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+	SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetGenerateOverlapEvents(false);
+	SetCanEverAffectNavigation(false);
+	SetCastShadow(false);
+	SetOnlyOwnerSee(true);
+	SetVisibility(false);
+	bReceivesDecals = false;
+}
+
+void URYFirstPersonSleeve::Follow(const URYFirstPersonHands& Arms)
+{
+	if (GetVisibleFlag() != Arms.GetVisibleFlag())
+	{
+		SetVisibility(Arms.GetVisibleFlag());
+	}
+	if (bOnlyOwnerSee != Arms.bOnlyOwnerSee)
+	{
+		SetOnlyOwnerSee(Arms.bOnlyOwnerSee);
+	}
+	if (IsVisible() && BoneSpaceTransforms.Num() == Arms.BoneSpaceTransforms.Num()) // both come from the one skeleton with all its bones
+	{
+		BoneSpaceTransforms = Arms.BoneSpaceTransforms;
+		MarkRefreshTransformDirty();
+		RefreshBoneTransforms();
+	}
+}
+
+FBoxSphereBounds URYFirstPersonSleeve::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const USceneComponent* Arms = GetAttachParent();
+	return Arms ? Arms->CalcBounds(LocalToWorld) : Super::CalcBounds(LocalToWorld);
 }
 
 ACH_Prisoner* URYFirstPersonHands::Prisoner() const
@@ -186,6 +274,10 @@ void URYFirstPersonHands::Hide()
 	if (IsVisible())
 	{
 		SetVisibility(false);
+	}
+	if (Sleeve)
+	{
+		Sleeve->Follow(*this);
 	}
 	for (FHand& Hand : Hands)
 	{
@@ -949,4 +1041,8 @@ void URYFirstPersonHands::WriteBones(const FVector (&Anchors)[2])
 	}
 	MarkRefreshTransformDirty();
 	RefreshBoneTransforms();
+	if (Sleeve)
+	{
+		Sleeve->Follow(*this); // G-161
+	}
 }

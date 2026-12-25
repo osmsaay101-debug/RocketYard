@@ -1,0 +1,30 @@
+{
+ "slot": "Extra",
+ "name": "Extra_ClubPhones",
+ "title": "Boyun Kulaklığı",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 3936,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.1940000057220459,
+   -0.10199999809265137,
+   0.8539999723434448
+  ],
+  [
+   0.27900001406669617,
+   0.28700000047683716,
+   1.218000054359436
+  ]
+ ]
+}

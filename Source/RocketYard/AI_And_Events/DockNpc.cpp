@@ -2,8 +2,10 @@
 #include "Animation/AnimSequence.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/RYLookTypes.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Actor.h"
+#include "Player/COMP_Avatar.h"
 #include "UObject/ConstructorHelpers.h"
 
 USkeletalMeshComponent* FDockNpc::Create(AActor* Owner, USceneComponent* Parent, const FVector& FeetOffset)
@@ -42,22 +44,24 @@ UBoxComponent* FDockNpc::CreateInteractBox(AActor* Owner, USceneComponent* Paren
 	return Box;
 }
 
-void FDockNpc::Dress(USkeletalMeshComponent* Mesh, USkeletalMesh* Body, UAnimSequence* Idle)
+bool FDockNpc::Dress(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit)
 {
 	if (!Mesh)
 	{
-		return;
+		return false;
 	}
-	if (Body && Mesh->GetSkeletalMeshAsset() != Body)
+	const bool bAvatar = UCOMP_Avatar::Dress(Mesh, Fit.TraderLook, true) != nullptr; // G-161
+	if (!bAvatar && Fit.TraderMesh && Mesh->GetSkeletalMeshAsset() != Fit.TraderMesh)
 	{
 		Mesh->EmptyOverrideMaterials();
-		Mesh->SetSkeletalMesh(Body);
+		Mesh->SetSkeletalMesh(Fit.TraderMesh);
 	}
-	if (Idle && Mesh->AnimationData.AnimToPlay != Idle)
+	if (Fit.TraderIdle && Mesh->AnimationData.AnimToPlay != Fit.TraderIdle)
 	{
-		Mesh->AnimationData.AnimToPlay = Idle;
-		Mesh->PlayAnimation(Idle, true);
+		Mesh->AnimationData.AnimToPlay = Fit.TraderIdle;
+		Mesh->PlayAnimation(Fit.TraderIdle, true);
 	}
+	return bAvatar || Fit.TraderMesh != nullptr;
 }
 
 void FDockNpc::PlayIdle(USkeletalMeshComponent* Mesh)

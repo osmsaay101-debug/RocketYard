@@ -1,0 +1,33 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Round",
+ "title": "Yuvarlak Gözlük",
+ "colours": [
+  "#C79A3E"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2886,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.25,
+   -0.24400000274181366,
+   1.3980000019073486
+  ],
+  [
+   0.25,
+   0.15199999511241913,
+   1.50600004196167
+  ]
+ ]
+}

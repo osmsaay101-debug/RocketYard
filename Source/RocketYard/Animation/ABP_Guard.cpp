@@ -8,7 +8,7 @@
 namespace
 {
 	#define RY_GUARD_CLIP(Name) []() -> UAnimSequence* { \
-		static ConstructorHelpers::FObjectFinder<UAnimSequence> Finder(TEXT("/Game/Art/Characters/Rigged/" Name "." Name)); \
+		static ConstructorHelpers::FObjectFinder<UAnimSequence> Finder(TEXT("/Game/Art/Characters/Avatar/Anim_Av_Guard_" Name ".Anim_Av_Guard_" Name)); \
 		return Finder.Succeeded() ? Finder.Object : nullptr; }()
 
 	FRYClip MakeGuardClip(UAnimSequence* Anim, float Start = 0.f, float End = -1.f, bool bLoop = false, float Rate = 1.f)
@@ -22,7 +22,7 @@ namespace
 		return Clip;
 	}
 
-	// Anim_Guard_V3_StandUp is 11.4 s, most of it lying still: the guard pushes up from 5.6 s and is upright by 8.6 s
+	// StandUp is 11.4 s, most of it lying still: the guard pushes up from 5.6 s and is upright by 8.6 s
 	constexpr float StandUpStart = 5.6f;
 	constexpr float StandUpEnd = 8.6f;
 	constexpr float StandUpRate = 1.25f;
@@ -35,21 +35,22 @@ float UABP_Guard::GetStandUpSeconds()
 
 UABP_Guard::UABP_Guard()
 {
-	static ConstructorHelpers::FObjectFinder<URYLocomotionBlendSet> LocomotionFinder(TEXT("/Game/Art/Characters/Animation/BS_Guard_Locomotion.BS_Guard_Locomotion"));
+	static ConstructorHelpers::FObjectFinder<URYLocomotionBlendSet> LocomotionFinder(TEXT("/Game/Art/Characters/Animation/BS_Av_Guard_Locomotion.BS_Av_Guard_Locomotion"));
 	if (LocomotionFinder.Succeeded())
 	{
 		Locomotion = LocomotionFinder.Object;
 	}
 
-	Trip = MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Trip"));
-	StandUp = MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
+	GroundedHandBones = { TEXT("LeftHand"), TEXT("RightHand") }; // the shared body: the arms stay out of a big belly
+	Trip = MakeGuardClip(RY_GUARD_CLIP("Trip"));
+	StandUp = MakeGuardClip(RY_GUARD_CLIP("StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
 
 	// EGuardAct order without None: Watch, Point, Search, Inspect
 	Acts = {
-		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Watch"), 0.f, -1.f, true),
-		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Point"), 0.f, -1.f, true),
-		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Search"), 0.f, -1.f, true),
-		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Inspect"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Watch"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Point"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Search"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Inspect"), 0.f, -1.f, true),
 	};
 }
 

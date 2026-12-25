@@ -1,0 +1,27 @@
+{
+ "slot": "Pants",
+ "name": "Pants_GuardRanger",
+ "title": "Çavuş Pantolonu",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 9902,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.27900001406669617,
+   -0.17900000512599945,
+   0.07599999755620956
+  ],
+  [
+   0.2980000078678131,
+   0.31700000166893005,
+   0.8140000104904175
+  ]
+ ]
+}

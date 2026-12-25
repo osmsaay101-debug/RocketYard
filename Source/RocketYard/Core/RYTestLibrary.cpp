@@ -22,6 +22,7 @@
 #include "Core/PS_Prisoner.h"
 #include "GameFramework/GameStateBase.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
@@ -480,6 +481,29 @@ void URYTestLibrary::SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<i
 		Prisoner->GetToolsComponent()->RestoreLevels(Levels); // four or six of them are read as a save from before G-91
 	}
 #endif
+}
+
+bool URYTestLibrary::DressForTest(USkeletalMeshComponent* Body, FName Preset, const FRYAvatarPresetRow& Row)
+{
+#if WITH_EDITOR
+	UWorld* World = Body ? Body->GetWorld() : nullptr;
+	if (World && !World->IsGameWorld() && Body->GetOwner() && UCOMP_Avatar::BodyMesh())
+	{
+		UCOMP_Avatar* Avatar = UCOMP_Avatar::Of(Body);
+		if (!Avatar)
+		{
+			Avatar = NewObject<UCOMP_Avatar>(Body->GetOwner(), NAME_None, RF_Transient);
+			Avatar->SetLeader(Body, true);
+			Avatar->RegisterComponent();
+		}
+		if (URYFirstPersonHands* Hands = Body->GetOwner()->FindComponentByClass<URYFirstPersonHands>())
+		{
+			Avatar->SetOwnHands(Hands);
+		}
+		return Avatar->Wear(Preset.IsNone() ? FRYAvatarTables::FromRow(Row) : FRYAvatarTables::Preset(Preset));
+	}
+#endif
+	return false;
 }
 
 void URYTestLibrary::GiveToolsForTest(ACH_Prisoner* Prisoner)

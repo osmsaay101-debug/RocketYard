@@ -19,6 +19,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -2450,6 +2451,11 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		}
 		if (ArmMids.IsValidIndex(i) && ArmMids[i])
 		{
+			if (Body)
+			{
+				Col *= Body->GetSkinTint(); // G-161
+				ArmMids[i]->SetVectorParameterValue(TEXT("ClothTint"), Body->GetAvatarComponent()->GetTopColor()); // the sleeve in his top's colour
+			}
 			ArmMids[i]->SetVectorParameterValue(TEXT("SkinTint"), Col);
 		}
 	}

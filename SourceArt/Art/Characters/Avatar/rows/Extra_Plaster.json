@@ -1,0 +1,25 @@
+{
+ "slot": "Extra",
+ "name": "Extra_Plaster",
+ "title": "Yara Bandı",
+ "colours": [],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 664,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   0.05299999937415123,
+   -0.13099999725818634,
+   1.621000051498413
+  ],
+  [
+   0.12200000137090683,
+   -0.07400000095367432,
+   1.684999942779541
+  ]
+ ]
+}

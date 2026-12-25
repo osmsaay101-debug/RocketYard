@@ -110,6 +110,7 @@ UCOMP_Smoking::UCOMP_Smoking()
 	BlowClip = RY_SMOKE_CLIP("Smoke_Blow_Zargana");
 	Zargana.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light_Zargana"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough_Zargana"), FlickClip };
 	Zargana.Draw = RY_SMOKE_CLIP("Smoke_Draw_Zargana");
+	BodyClips.Add(TEXT("SK_Av_Body"), FRYSmokeClips(Zargana)); // G-161: the shared body's mouth is where Zargana's was
 
 	PackSound = RY_SMOKE_SOUND("SFX_Smoke_Pack");
 	LighterOpenSound = RY_SMOKE_SOUND("SFX_Lighter_Open");

@@ -1,0 +1,29 @@
+{
+ "slot": "Shoes",
+ "name": "Shoes_Slippers",
+ "title": "Terlik ve Çorap",
+ "colours": [
+  "#3F6A8C",
+  "#B9AE98"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4462,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2680000066757202,
+   -0.15199999511241913,
+   0.0
+  ],
+  [
+   0.2680000066757202,
+   0.18700000643730164,
+   0.19599999487400055
+  ]
+ ]
+}
