@@ -46,9 +46,10 @@ TSharedRef<SWidget> UWBP_MainHUDBase::RebuildWidget()
 	}
 	if (WidgetTree)
 	{
-		WidgetTree->ForEachWidget([](UWidget* W)
+		WidgetTree->ForEachWidget([this](UWidget* W)
 		{
-			if (UTextBlock* Txt = Cast<UTextBlock>(W))
+			UTextBlock* Txt = Cast<UTextBlock>(W);
+			if (Txt && Txt != Txt_HazardStamp) // G-153: "Stam" is in its name too, so the warning was always an empty box
 			{
 				const FString S = Txt->GetText().ToString();
 				if (S.Contains(TEXT("/100")) || S.Contains(TEXT("25/")) || Txt->GetName().Contains(TEXT("Susp")) || Txt->GetName().Contains(TEXT("Stam")))
@@ -123,9 +124,10 @@ void UWBP_MainHUDBase::NativeConstruct()
 	// Hide any legacy hardcoded "25/100" / "100/100" bar value labels baked in the Blueprint asset
 	if (WidgetTree)
 	{
-		WidgetTree->ForEachWidget([](UWidget* W)
+		WidgetTree->ForEachWidget([this](UWidget* W)
 		{
-			if (UTextBlock* Txt = Cast<UTextBlock>(W))
+			UTextBlock* Txt = Cast<UTextBlock>(W);
+			if (Txt && Txt != Txt_HazardStamp) // G-153: "Stam" is in its name too, so the warning was always an empty box
 			{
 				const FString S = Txt->GetText().ToString();
 				if (S.Contains(TEXT("/100")) || S.Contains(TEXT("25/")) || Txt->GetName().Contains(TEXT("Susp")) || Txt->GetName().Contains(TEXT("Stam")))

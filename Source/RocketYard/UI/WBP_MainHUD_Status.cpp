@@ -349,7 +349,7 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	Bar_InteractProgress->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 3.f);
 
-	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(18.f, 6.f, 22.f, 9.f));
+	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(18.f, 9.f, 22.f, 8.f));
 	if (UImage* Glass = Cast<UImage>(InteractCard->GetChildAt(0)))
 	{
 		Glass->SetBrush(RYScrap::CardStrip());

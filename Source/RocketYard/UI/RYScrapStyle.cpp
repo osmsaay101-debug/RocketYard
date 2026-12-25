@@ -136,7 +136,7 @@ FString Upper(FString Line)
 	{
 		UBorder* Tag = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
 		Tag->SetBrush(Box(TEXT("Key"), FMargin(0.22f, 0.4f), 0.62f));
-		Tag->SetPadding(FMargin(11.f, 3.f, 11.f, 5.f));
+		Tag->SetPadding(FMargin(11.f, 5.f, 11.f, 4.f)); // the font sits high in its line
 		Tag->SetHorizontalAlignment(HAlign_Center);
 		Tag->SetVerticalAlignment(VAlign_Center);
 		Tag->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
