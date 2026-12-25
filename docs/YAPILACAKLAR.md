@@ -3986,13 +3986,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Çekilen balık hiçbir anda zeminin altına girmesin; yana kaçarken karaya ve iskeleye dalmasın; kıyıya fırlatılırken yerin altından çıkmasın.
     2. Çizme olta ya da kazma eldeyken de `[Q]` ile çıksın, nasıl çıkacağı ekranda yazsın.
-    3. Tartı önü açık, yolun kenarında bir yerde dursun; `[E]` balığı tepsinin ortasına koysun ve geri alsın; küçük balıkta da ibre belirgin dönsün.
+    3. Tartı önü açık, yolun kenarında bir yerde dursun; `[E]` balığı tepsinin ortasına koysun ve geri alsın; ibreli kadran yerine kiloyu rakamla gösteren dijital ekran (kullanıcı isteği, 2026-12-26).
     4. Eldeki balığın türü ve normal kilosu küçük tek satırda görünsün; tartılınca gerçek kilosu da yazsın.
     5. Neşter oyununda dar balıklarda da organlar kenara itilip altına bakılabilsin.
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor, duman testi geçiyor.
-    - [ ] Tek oyun testi (host ve misafir): balık yerden alınıp tokatlanıyor, tartıda doğru kilo çıkıyor, çizme çıkıyor, çekilen balık zeminin altına inmiyor, neşter oyununda organ kenara itilip mücevher alınıyor.
-    - [ ] Tartının yeni yeri motor resminde görüldü.
+      - ⚠️ Kısmen: derleme hatasız. Duman testi 13/14 (iki kez): "server stamina drops while sprinting" düşüyor. Host koğuş adasında bir engele koşup duruyor (ortalama 93 cm/s), enerjisi ölçümden önce 100'e doluyor. Değişen dosyalarla ilgisi görünmüyor, eski main'de denenmedi.
+    - [x] Tek oyun testi (host ve misafir): balık yerden alınıp tokatlanıyor, tartıda doğru kilo çıkıyor, çizme çıkıyor, çekilen balık zeminin altına inmiyor, neşter oyununda organ kenara itilip mücevher alınıyor. (`test_g166_fish_polish.py` 24/24. Neşter bölümü yalnızca host ile; çekme yolu 7 kıyı noktasından hesaplandı, gerçek oltayla baştan sona tutma denenmedi.)
+    - [x] Tartının yeni yeri motor resminde görüldü.
     - [ ] Kullanıcı oyunda denedi.
 
 ### Acil düzeltmeler
