@@ -469,6 +469,10 @@ void URYTactileComponent::OnRep_ActiveStation()
 	{
 		LocalBeginOrEnd();
 	}
+	if (P && P->HasAuthority() && P->GetToolsComponent())
+	{
+		P->GetToolsComponent()->ServerRefreshLamp(); // G-168: the server comes by here at every beginning and every end, whatever the reason
+	}
 }
 
 void URYTactileComponent::LocalBeginOrEnd()

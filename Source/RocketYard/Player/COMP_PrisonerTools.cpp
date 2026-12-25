@@ -416,6 +416,10 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		HeldFloppingFish->DropFromHolder(Prisoner());
 	}
+	if (bFlashlightSwitchOn && !bFlashlightOn)
+	{
+		ServerRefreshLamp(); // G-168: a game keeps it dark; it comes back by itself, also when the table is gone from one moment to the next
+	}
 	// G-15: a cast being charged ends with the rod, a tase or a station worked by hand
 	if (bChargingCast)
 	{
@@ -564,7 +568,7 @@ void UCOMP_PrisonerTools::RefreshOwnedTools()
 	}
 	if (!HasTool(Lamp))
 	{
-		bFlashlightOn = false;
+		bFlashlightOn = bFlashlightSwitchOn = false;
 	}
 	RefreshEquippedToolVisuals();
 }
@@ -1364,9 +1368,49 @@ void UCOMP_PrisonerTools::Server_ToggleFlashlight_Implementation()
 	{
 		return; // G-150
 	}
-	bFlashlightOn = !bFlashlightOn;
-	bFlashlightSwitchOn = bFlashlightOn;
-	RefreshEquippedToolVisuals();
+	if (IsLampKeptDark())
+	{
+		// G-168: the switch is not touched: he gets up with the lamp as he sat down
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController());
+		if (PC && Now - LastToolHintTime > 1.5)
+		{
+			LastToolHintTime = Now;
+			PC->Client_ShowStatusMessage(INVTEXT("Oyun sürerken kafa feneri kapalı kalır."), ENotifySeverity::Info);
+		}
+		return;
+	}
+	bFlashlightSwitchOn = !bFlashlightSwitchOn;
+	ServerRefreshLamp();
+}
+
+// G-168: one place decides whether the lamp burns, so no way out of a game can leave it wrong
+bool UCOMP_PrisonerTools::IsLampKeptDark() const
+{
+	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	const AActor* At = Tactile ? Tactile->GetActiveStation() : nullptr;
+	const IRYTactileStation* Station = IsValid(At) ? Cast<IRYTactileStation>(At) : nullptr;
+	return (Station && Station->TactileDarkensLamp()) || (GetWorld() && GetWorld()->GetTimeSeconds() < LampDarkUntil);
+}
+
+void UCOMP_PrisonerTools::ServerRefreshLamp()
+{
+	const ACH_Prisoner* Me = Prisoner();
+	if (!Me || !Me->HasAuthority() || Me->IsActorBeingDestroyed())
+	{
+		return;
+	}
+	const bool bLit = bFlashlightSwitchOn && HasTool(Lamp) && !IsLampKeptDark();
+	if (bLit != bFlashlightOn)
+	{
+		bFlashlightOn = bLit; // everybody sees it: replicated
+		RefreshEquippedToolVisuals(); // the host gets no OnRep
+	}
+}
+
+void UCOMP_PrisonerTools::ServerDarkenLampFor(float Seconds)
+{
+	LampDarkUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + Seconds : 0.0;
+	ServerRefreshLamp();
 }
 
 void UCOMP_PrisonerTools::OnRep_EquippedTool()
