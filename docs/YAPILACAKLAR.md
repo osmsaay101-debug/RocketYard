@@ -3949,9 +3949,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Altın kolye oltadan kalksın. Mücevher yalnızca ortalamanın üstündeki balığın içinden çıkabilsin; balığın büyüklüğüne göre en fazla 3 parça.
     4. Eldeki balık neşterle açılsın: karın çizgi boyunca kesilir, organların arasından mücevher ayıklanır. Açılan balık mundar olur, kotaya verilemez.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tartı ve tabela kıyıda duruyor, motor resminde görüldü.
+    - [x] Derleme geçiyor.
+    - [x] Tartı ve tabela kıyıda duruyor, motor resminde görüldü (iskele girişinin yanı).
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir); neşter oyunu ve tartma hiç oynanmadı. Ada ekransız 30 saniye hatasız açıldı. Türler, kilolar ve oranlar `DT_SeaCatch` içinde; bir ad ya da kilo değişince levha `build_fish_station_g163.py -- sheet bake` ile yeniden çizilir.
 - [ ] **G-164** Oltaya köpekbalığı gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/SeaShark.*` (yeni), `Player/COMP_PrisonerInteraction.cpp`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "köpekbalığı da çıkabilir; karaya çıkarsa kuyruğunu sallayacak, kuyruğu çarparsa yere düşürecek, belli bir süre direndikten sonra denize geri kaçacak, o esnada köpekbalığını yumruklamamız gerekecek".
@@ -3960,8 +3961,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Yeterince yumruk yerse bayılsın, yoksa süre dolunca denize kaçsın.
     3. Bayılan köpekbalığı aynı neşter oyunuyla açılsın; normal balıktan fazla (4-8 parça) mücevher çıksın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Köpekbalığı motor resminde görüldü (kapalı ve açık). Süreler, yumruk sayısı ve kuyruğun gücü `DT_SeaShark` içinde.
 - [ ] **G-165** Oltaya takılan sekiz komik çöp — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_SeaJunk.*` (yeni), `WorkStations/CaveOddity.*`, `AI_And_Events/AI_GuardPatrol.*`, `Content/Data/DT_CaveOddities`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "ekstra komik etkilere sahip çöpler koyabiliriz oltaya takılabilecek olarak"; önerilen listeye "Sekizi de olsun" dedi.
@@ -3975,8 +3977,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     7. Can simidi: bele sıkışır, çarpılan herkes sekip gider.
     8. Sarı çizme: teki topallatır, çifti hızlandırır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Sekiz çöp motor resminde görüldü; üstte duruşları yalnızca Blender'da denendi. Boyları ve ağırlıkları `DT_CaveOddities` içindeki `Junk_` satırlarında.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

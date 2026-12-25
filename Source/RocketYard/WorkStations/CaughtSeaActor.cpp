@@ -28,18 +28,6 @@ ACaughtSeaActor::ACaughtSeaActor()
 	CatchMesh->SetMobility(EComponentMobility::Movable);
 	CatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MackerelFinder(TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"));
-	if (MackerelFinder.Succeeded()) { Mesh_Mackerel = MackerelFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SnapperFinder(TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"));
-	if (SnapperFinder.Succeeded()) { Mesh_Snapper = SnapperFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BootFinder(TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"));
-	if (BootFinder.Succeeded()) { Mesh_YellowBoot = BootFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> NeckFinder(TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"));
-	if (NeckFinder.Succeeded()) { Mesh_GoldNecklace = NeckFinder.Object; }
-
 	static ConstructorHelpers::FObjectFinder<USoundBase> CatchSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Catch.SFX_Fish_Catch"));
 	if (CatchSfx.Succeeded()) { CatchSound = CatchSfx.Object; }
 
@@ -54,6 +42,7 @@ void ACaughtSeaActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACaughtSeaActor, CatchType);
+	DOREPLIFETIME(ACaughtSeaActor, WeightKg);
 	DOREPLIFETIME(ACaughtSeaActor, CatchState);
 	DOREPLIFETIME(ACaughtSeaActor, SlapsRemaining);
 	DOREPLIFETIME(ACaughtSeaActor, HoldingPrisoner);
@@ -66,9 +55,10 @@ void ACaughtSeaActor::BeginPlay()
 	SetLifeSpan(60.f);
 }
 
-void ACaughtSeaActor::InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster)
+void ACaughtSeaActor::InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster, float InKg)
 {
 	CatchType = InType;
+	WeightKg = InKg > 0.f ? InKg : FRYSeaCatch::RollKg(InType);
 	LaunchStartLoc = InLaunchStart;
 	ShoreTargetLoc = InShoreTarget;
 	SeaReturnLoc = InSeaReturnLoc;
@@ -142,29 +132,9 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 		return;
 	}
 
-	UStaticMesh* DesiredMesh = nullptr;
-	FVector DesiredScale = FVector::OneVector;
-
-	switch (CatchType)
-	{
-	case ESeaCatchType::Mackerel:
-		DesiredMesh = Mesh_Mackerel;
-		DesiredScale = FVector(1.35f);
-		break;
-	case ESeaCatchType::Snapper:
-		DesiredMesh = Mesh_Snapper;
-		DesiredScale = FVector(1.35f);
-		break;
-	case ESeaCatchType::YellowBoot:
-		DesiredMesh = Mesh_YellowBoot;
-		DesiredScale = FVector(1.25f);
-		break;
-	case ESeaCatchType::GoldNecklace:
-		DesiredMesh = Mesh_GoldNecklace;
-		DesiredScale = FVector(1.55f);
-		break;
-	}
-
+	// G-163: as big as it is heavy
+	const FVector DesiredScale(FRYSeaCatch::SizeOf(CatchType, WeightKg));
+	UStaticMesh* DesiredMesh = FRYSeaCatch::Get(CatchType).Mesh;
 	if (DesiredMesh && CatchMesh->GetStaticMesh() != DesiredMesh)
 	{
 		CatchMesh->SetStaticMesh(DesiredMesh);
@@ -174,7 +144,9 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 	{
 		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		CatchMesh->SetCastShadow(false);
-		SetActorScale3D(FVector(0.82f));
+		// In the hand no fish is longer than two hands can hold before the eyes
+		const float Long = DesiredMesh ? DesiredMesh->GetBoundingBox().GetSize().X * DesiredScale.X : 50.f;
+		SetActorScale3D(DesiredScale * FMath::Min(1.f, 52.f / FMath::Max(1.f, Long)));
 	}
 	else if (CatchState == ECaughtSeaState::FlyingToShore)
 	{
@@ -271,7 +243,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			else
 			{
 				CatchState = ECaughtSeaState::RestingOnGround;
-				SetActorRotation(FRotator(0.f, FMath::FRandRange(0.f, 360.f), (CatchType == ESeaCatchType::YellowBoot) ? 0.f : 0.f));
+				SetActorRotation(FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f));
 			}
 			RefreshMeshAndCollision();
 		}
@@ -391,6 +363,10 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 				{
 					GiveFishTo(Prisoner); // G-118: straight into the basket in his hands, nobody has to slap it
 				}
+				else if (PC && ACaveOddity::IsTooBig(FishItem(CatchType)))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu balık sepete sığmaz! Sepeti bırak, iki elinle tut.")), ENotifySeverity::Warning);
+				}
 				return;
 			}
 			if (Prisoner->GetHeldFloppingFish() != nullptr)
@@ -406,43 +382,6 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Non-living catch (YellowBoot or GoldNecklace): collect straight to inventory!
-	if (CatchState == ECaughtSeaState::RestingOnGround)
-	{
-		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-		{
-			if (CatchType == ESeaCatchType::YellowBoot)
-			{
-				FInventoryItemData Boot;
-				Boot.ItemId = FName(TEXT("YellowBoot"));
-				Boot.DisplayName = FText::FromString(TEXT("Sarı Çizme"));
-				Boot.Category = EItemCategory::LegalQuota;
-				Boot.BaseValue = 15;
-				Boot.Quantity = 1;
-				Stash->AddLegalItem(Boot);
-			}
-			else
-			{
-				FInventoryItemData Necklace;
-				Necklace.ItemId = FName(TEXT("GoldNecklace"));
-				Necklace.DisplayName = FText::FromString(TEXT("Altın Kolye"));
-				Necklace.Category = EItemCategory::Contraband;
-				Necklace.BaseValue = 280;
-				Necklace.QuotaValue = 1;
-				Necklace.Quantity = 1;
-				if (PC)
-				{
-					PC->OfferContrabandFind(Necklace, this);
-				}
-				else
-				{
-					Stash->AddContrabandItem(Necklace);
-				}
-			}
-		}
-		Multicast_PlayCatchSFX(0, GetActorLocation());
-		Destroy();
-	}
 }
 
 void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
@@ -546,39 +485,27 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 	GiveFishTo(Holder); // the second slap knocked it out
 }
 
-FInventoryItemData ACaughtSeaActor::FishItem(ESeaCatchType Type, int32 Quantity)
-{
-	const bool bSnapper = Type == ESeaCatchType::Snapper;
-	FInventoryItemData Item;
-	Item.ItemId = FName(TEXT("Fish"));
-	Item.DisplayName = FText::FromString(bSnapper ? TEXT("Mercan Balığı") : TEXT("Uskumru Balığı"));
-	Item.Category = EItemCategory::LegalQuota;
-	Item.BaseValue = bSnapper ? 45 : 28;
-	Item.QuotaValue = 1;
-	Item.Quantity = Quantity;
-	return Item;
-}
-
 void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 {
 	if (UCOMP_PrisonerStash* Stash = To->GetStashComponent())
 	{
-		FInventoryItemData Fish = FishItem(CatchType);
+		const FInventoryItemData Fish = FishItem(CatchType, WeightKg);
 
 		// F5-06 co-op (server): another prisoner fishing this shore with you -> one more fish, shown on screen
 		AController* Partner = nullptr;
 		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, To->GetController(), EWorkJobType::Fishing, To->GetActorLocation(),
 			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
-		if (bCoop)
-		{
-			Fish.Quantity += 1;
-		}
-		LastFishGiven = Fish.Quantity;
+		LastFishGiven = bCoop ? 2 : 1;
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
 		Stash->AddLegalItem(Fish);
+		if (bCoop)
+		{
+			const ESeaCatchType More = CatchType == ESeaCatchType::Tuna ? ESeaCatchType::Mullet : CatchType; // a second tuna would be a gift
+			Stash->AddLegalItem(FishItem(More, FRYSeaCatch::RollKg(More))); // G-163: a fish of its own, with its own weight
+		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(To->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), Fish.Quantity, *Fish.DisplayName.ToString())
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), LastFishGiven, *Fish.DisplayName.ToString())
 				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString())), ENotifySeverity::Success);
 		}
 	}
@@ -638,11 +565,7 @@ FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(TEXT("[E] Balığı yakala"));
 	}
-	if (CatchType == ESeaCatchType::YellowBoot)
-	{
-		return FText::FromString(TEXT("[E] Sarı çizmeyi al"));
-	}
-	return FText::FromString(TEXT("[E] Altın kolyeyi al"));
+	return FText::GetEmpty();
 }
 
 void ACaughtSeaActor::Multicast_PlayCatchSFX_Implementation(uint8 SfxMode, const FVector& Loc)

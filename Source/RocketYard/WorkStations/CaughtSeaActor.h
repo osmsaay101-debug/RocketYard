@@ -4,21 +4,13 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "WorkStations/SeaCatch.h"
 #include "CaughtSeaActor.generated.h"
 
 class UStaticMesh;
 class UStaticMeshComponent;
 class USoundBase;
 class ACH_Prisoner;
-
-UENUM(BlueprintType)
-enum class ESeaCatchType : uint8
-{
-	Mackerel     = 0,
-	Snapper      = 1,
-	YellowBoot   = 2,
-	GoldNecklace = 3
-};
 
 UENUM(BlueprintType)
 enum class ECaughtSeaState : uint8
@@ -31,9 +23,9 @@ enum class ECaughtSeaState : uint8
 
 /**
  * Physical catch spawned on shore when reeling succeeds:
- * - Living fish (Mackerel / Snapper) flop toward the ocean and escape if not picked up in time.
- * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] or [E]) turns it into an inventory Fish item.
- * - Non-living catches (YellowBoot, GoldNecklace) rest on shore for direct [E] pickup.
+ * - The fish flops toward the ocean and escapes if not picked up in time.
+ * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] or [E]) turns it into goods (FRYSeaCatch::FishItem).
+ * G-163: junk is a thing of its own (UCOMP_SeaJunk::Land), the shark too (ASeaShark).
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACaughtSeaActor : public AActor, public IInteractableInterface
@@ -50,7 +42,7 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
-	void InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster);
+	void InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster, float InKg = 0.f);
 
 	/** G-86, server: the Index-th of NumFish fish of one cast. It flops where it fell until those before it had their time
 	 *  (StillSecondsEach), and only then makes for the sea; the first one tells the angler how many there are */
@@ -69,8 +61,8 @@ public:
 	 *  Where there is none (the edge of a pier) it is at his feet */
 	static FVector ShoreSpot(const ACH_Prisoner& Angler, int32 Index, const AActor* Ignore = nullptr);
 
-	/** A fish of this kind as goods, the way every catch is counted (rod and net) */
-	static FInventoryItemData FishItem(ESeaCatchType Type, int32 Quantity = 1);
+	/** A fish of this kind as goods, the way every catch is counted (rod and net); Kg = 0: an average one */
+	static FInventoryItemData FishItem(ESeaCatchType Type, float Kg = 0.f) { return FRYSeaCatch::FishItem(Type, Kg); }
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
@@ -85,7 +77,7 @@ public:
 	float CatcherOnlySeconds = 10.f;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	bool IsLivingFish() const { return CatchType == ESeaCatchType::Mackerel || CatchType == ESeaCatchType::Snapper; }
+	bool IsLivingFish() const { return FRYSeaCatch::IsFish(CatchType); }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetSlapsRemaining() const { return SlapsRemaining; }
@@ -104,6 +96,10 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	ESeaCatchType CatchType = ESeaCatchType::Mackerel;
 
+	/** G-163: how heavy it is; its size shows it */
+	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float WeightKg = 0.f;
+
 	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	ECaughtSeaState CatchState = ECaughtSeaState::FlyingToShore;
 
@@ -116,18 +112,6 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<UStaticMeshComponent> CatchMesh;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	TObjectPtr<UStaticMesh> Mesh_Mackerel;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	TObjectPtr<UStaticMesh> Mesh_Snapper;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	TObjectPtr<UStaticMesh> Mesh_YellowBoot;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	TObjectPtr<UStaticMesh> Mesh_GoldNecklace;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Audio")
 	TObjectPtr<USoundBase> CatchSound;

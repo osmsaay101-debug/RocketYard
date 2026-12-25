@@ -146,6 +146,11 @@ public:
 
 	EGuardPost GetPost() const { return Post; }
 
+	/** G-165, server: giant underpants in the face: he gropes about, falls over them, and is rid of them after 5 s. False = he has a pair on already */
+	bool BlindWithUndies();
+	/** G-165, server: thrown off his feet (soap, a mine); whatever he was at is forgotten */
+	void Fling(const FVector& Velocity);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
@@ -202,6 +207,18 @@ private:
 
 	UPROPERTY(Replicated)
 	EGuardAct Act = EGuardAct::None;
+
+	/** G-165 */
+	UPROPERTY(ReplicatedUsing = OnRep_Blind)
+	bool bBlind = false;
+	UFUNCTION()
+	void OnRep_Blind();
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> BlindMesh;
+	float BlindTimer = 0.f;
+	bool bFellBlind = false;
+	/** Server, every frame while he sees nothing */
+	void TickBlind(float DeltaSeconds);
 
 	EGuardPost Post = EGuardPost::Road;
 	FVector HomeLocation = FVector::ZeroVector;

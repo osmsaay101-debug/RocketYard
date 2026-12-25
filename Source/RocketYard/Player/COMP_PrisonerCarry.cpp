@@ -7,6 +7,7 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_Smoking.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Player/COMP_PowerTool.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Activities/ClubStage.h"
@@ -206,7 +207,7 @@ FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
 	const ERYInHands What = MayDrop() ? WhatIsInHands() : ERYInHands::Nothing;
 	if (What == ERYInHands::Nothing)
 	{
-		return FString();
+		return bAlone && MayDrop() && Prisoner()->GetSeaJunk() ? Prisoner()->GetSeaJunk()->GetTakeOffHint() : FString(); // G-165
 	}
 	const FString Key = RYUseKeys::Tag(RYUseKeys::DropKey());
 	if (What == ERYInHands::Tool)
@@ -238,6 +239,10 @@ void UCOMP_PrisonerCarry::HandleDropKey()
 	if (WhatIsInHands() != ERYInHands::Nothing)
 	{
 		Server_DropHeld();
+	}
+	else if (P->GetSeaJunk() && P->GetSeaJunk()->HandleTakeOffKey())
+	{
+		// G-165: with nothing in the hands it is for what he wears
 	}
 	else if (P->GetEquippedToolSlot() > 0)
 	{

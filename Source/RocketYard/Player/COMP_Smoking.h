@@ -264,6 +264,7 @@ protected:
 	TObjectPtr<USoundAttenuation> CloseSounds;
 
 private:
+	friend class UCOMP_SeaJunk; // G-165: a rotten sock makes him cough (Cough)
 	ACH_Prisoner* Prisoner() const;
 	const FRYSmokeClips& ClipsOf(const USkeletalMesh* Body) const;
 	const FRYCanteenRow* Row() const;

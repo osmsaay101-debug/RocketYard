@@ -24,6 +24,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FarmCropPlot.h"
+#include "WorkStations/SeaShark.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
@@ -1013,6 +1014,10 @@ void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 		if (AAI_GuardPatrol* Guard = Cast<AAI_GuardPatrol>(HitResult.GetActor()))
 		{
 			Guard->ProvokeByPrisoner(Prisoner());
+		}
+		else if (ASeaShark* Shark = Cast<ASeaShark>(HitResult.GetActor()))
+		{
+			Shark->Punch(Prisoner(), HitResult.ImpactPoint); // G-164
 		}
 		else if (ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(HitResult.GetActor()))
 		{

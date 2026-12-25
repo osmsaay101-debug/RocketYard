@@ -1,4 +1,5 @@
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/SeaCatch.h"
 
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
@@ -33,6 +34,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_PrisonerWatch.h"
 #include "Player/COMP_ProximityVoice.h"
+#include "Player/COMP_SeaJunk.h"
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -106,7 +108,7 @@ namespace OddLocal
 	}
 
 	// Sounds no asset exists for, made once
-	enum class EMade : uint8 { Drum, Squeal, Flush, Num };
+	enum class EMade : uint8 { Drum, Squeal, Flush, Boom, Num };
 	constexpr int32 Rate = 22050;
 
 	const TArray<int16>& Made(EMade Which)
@@ -117,7 +119,7 @@ namespace OddLocal
 		{
 			return Out;
 		}
-		const float Seconds = Which == EMade::Drum ? 0.22f : (Which == EMade::Squeal ? 1.1f : 3.2f);
+		const float Seconds = Which == EMade::Drum ? 0.22f : (Which == EMade::Squeal ? 1.1f : (Which == EMade::Boom ? 1.6f : 3.2f));
 		Out.SetNumUninitialized(FMath::RoundToInt(Seconds * Rate));
 		FRandomStream Rand(52);
 		float Phase = 0.f, Low = 0.f, Low2 = 0.f;
@@ -135,6 +137,11 @@ namespace OddLocal
 			case EMade::Squeal: // a microphone that hears itself: climbs, screams, is cut off
 				Phase += 2.f * PI * (1500.f + 1100.f * FMath::Min(1.f, T / 0.4f) + 45.f * FMath::Sin(T * 2.f * PI * 6.f)) / Rate;
 				S = FMath::Clamp(FMath::Sin(Phase) * 1.6f + FMath::Sin(Phase * 0.5f) * 0.3f, -1.f, 1.f) * FMath::Square(FMath::Min(1.f, T / 0.3f)) * FMath::Min(1.f, (Seconds - T) / 0.05f) * 0.5f;
+				break;
+			case EMade::Boom: // G-165: a blow in the belly, and the rubble after it
+				Low += (Noise - Low) * (0.03f + 0.5f * FMath::Exp(-T * 14.f));
+				Phase += 2.f * PI * (34.f + 75.f * FMath::Exp(-T * 9.f)) / Rate;
+				S = FMath::Clamp(FMath::Sin(Phase) * FMath::Exp(-T * 3.6f) * 1.5f + Low * 2.6f * FMath::Exp(-T * 3.f), -1.f, 1.f) * FMath::Min(1.f, (Seconds - T) / 0.2f);
 				break;
 			default: // water rushing down, then the pipe swallows the rest
 				Low += (Noise - Low) * 0.22f;
@@ -260,6 +267,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
 	DOREPLIFETIME(ACaveOddity, bLit);
+	DOREPLIFETIME(ACaveOddity, BangAt);
 }
 
 ACaveOddity* ACaveOddity::Make(UWorld* World, FName Row, uint8 Stone, uint8 Luck, const FVector& Where, const FVector& Toss)
@@ -291,6 +299,16 @@ ACaveOddity* ACaveOddity::Make(UWorld* World, FName Row, uint8 Stone, uint8 Luck
 		return nullptr;
 	}
 	Find->Loosen(Toss);
+	Find->PoppedAt = World->GetTimeSeconds();
+	if (Find->Info.Kind == ECaveOddity::SeaMine)
+	{
+		Find->BangAt = static_cast<float>(Find->ServerNow() + 6.6); // G-165: it lands after 0.6 s
+		Find->bLit = true;
+	}
+	else if (Find->Info.Kind == ECaveOddity::Dentures)
+	{
+		Find->QuietAt = Find->PoppedAt + 60.0;
+	}
 	if (!Find->Info.bUpright)
 	{
 		Find->Body->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 160.f);
@@ -356,7 +374,8 @@ FString ACaveOddity::GetFindName() const
 	if (IsGoodsPiece())
 	{
 		const FString Name = Goods.DisplayName.IsEmpty() ? Goods.ItemId.ToString() : Goods.DisplayName.ToString();
-		return Goods.Quantity > 1 ? FString::Printf(TEXT("%s x%d"), *Name, Goods.Quantity) : Name;
+		return Goods.Quantity > 1 ? FString::Printf(TEXT("%s x%d"), *Name, Goods.Quantity)
+			: Goods.bWeighed && Goods.WeightKg > 0.f ? FString::Printf(TEXT("%s (%s)"), *Name, *FRYSeaCatch::KgText(Goods.WeightKg)) : Name;
 	}
 	FInventoryItemData Item;
 	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
@@ -370,7 +389,7 @@ void ACaveOddity::AllRows(const UObject* Context, TArray<FName>& OutRows)
 	{
 		Rows->ForeachRow<FCaveOddityRow>(TEXT("CaveOddity"), [&OutRows](const FName& Key, const FCaveOddityRow& Row)
 		{
-			if (Row.Kind != ECaveOddity::GoldToilet && Row.Kind != ECaveOddity::Loot)
+			if (Row.Kind != ECaveOddity::GoldToilet && Row.Kind != ECaveOddity::Loot && !IsJunk(Row.Kind))
 			{
 				OutRows.Add(Key);
 			}
@@ -434,7 +453,7 @@ float ACaveOddity::SizeOfStone(int32 Stone) { return FMath::Clamp(FMath::Pow(Sto
 
 void ACaveOddity::ApplyRow()
 {
-	if (RowName.IsNone() || (AppliedRow == RowName && AppliedStone == LootStone))
+	if (RowName.IsNone() || (AppliedRow == RowName && AppliedStone == LootStone && AppliedFish == Goods.ItemId && AppliedKg == Goods.WeightKg))
 	{
 		return;
 	}
@@ -445,6 +464,8 @@ void ACaveOddity::ApplyRow()
 	}
 	AppliedRow = RowName;
 	AppliedStone = LootStone;
+	AppliedFish = Goods.ItemId;
+	AppliedKg = Goods.WeightKg;
 	Info = *Row;
 	if (LootStone > 0)
 	{
@@ -458,6 +479,17 @@ void ACaveOddity::ApplyRow()
 	else if (UStaticMesh* Ore = LootLuck != NoLuck ? ADailyCave::GetFindMesh(LootLuck) : nullptr)
 	{
 		Info.Mesh = Ore; // G-76: every ore has a model of its own (DT_CaveLuck)
+	}
+	else if (const FSeaCatchRow* Fish = Info.BasketFor.IsNone() ? FRYSeaCatch::Of(Goods) : nullptr)
+	{
+		// G-163: a heavy fish is a big one, and one that was opened stays open
+		Info.Size *= FRYSeaCatch::SizeOf(Goods);
+		Info.MassKg = FMath::Clamp(Goods.WeightKg > 0.f ? Goods.WeightKg : Info.MassKg, 0.3f, 60.f);
+		UStaticMesh* Looks = Goods.ItemId == FRYSeaCatch::SpoiledId && Fish->OpenMesh ? Fish->OpenMesh : Fish->Mesh;
+		if (Looks)
+		{
+			Info.Mesh = Looks;
+		}
 	}
 	Info.Size = Info.Size.ComponentMax(FVector(4.0));
 
@@ -740,16 +772,17 @@ ACaveOddity* ACaveOddity::HelpInReach(const ACH_Prisoner* Prisoner)
 
 float ACaveOddity::PaceOf(const ACH_Prisoner* Prisoner)
 {
+	const float Worn = UCOMP_SeaJunk::PaceOf(Prisoner); // G-165: boots, and teeth in the trouser leg
 	if (OddLocal::All.Num() == 0 || !Prisoner)
 	{
-		return 1.f;
+		return Worn;
 	}
 	const ACaveOddity* O = CarriedBy(Prisoner);
 	if (!O)
 	{
 		O = HelpedBy(Prisoner);
 	}
-	return O ? FMath::Clamp(O->Helper && O->Info.PaceOfTwo > 0.f ? O->Info.PaceOfTwo : O->Info.Pace, 0.05f, 1.5f) : 1.f;
+	return O ? FMath::Clamp(O->Helper && O->Info.PaceOfTwo > 0.f ? O->Info.PaceOfTwo : O->Info.Pace, 0.05f, 1.5f) * Worn : Worn;
 }
 
 void ACaveOddity::SetTickEvery(float Seconds)
@@ -785,6 +818,7 @@ float ACaveOddity::WantedTick() const
 	case ECaveOddity::Duck:  return 0.07f;
 	case ECaveOddity::Gnome: return 0.1f;
 	case ECaveOddity::Disco: return 0.15f;
+	case ECaveOddity::Soap:  return 0.05f; // G-165: somebody who runs is soon over it
 	default:                 return 0.5f;
 	}
 }
@@ -814,6 +848,10 @@ void ACaveOddity::Tick(float DeltaSeconds)
 	{
 		UpdateVisual(DeltaSeconds, GetHolder());
 		UpdateLights(DeltaSeconds);
+		if (IsJunk())
+		{
+			UpdateJunk();
+		}
 	}
 	SetTickEvery(WantedTick());
 }
@@ -1246,6 +1284,40 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, At, 0.8f, 1.2f);
 		Squash.Kick(-4.f);
 		break;
+	case ECaveOddityFx::Boom: // G-165
+	{
+		OddLocal::PlayMade(this, OddLocal::EMade::Boom, At, 1.5f, 1.f, LoudSound);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, At, 1.f, 0.6f);
+		URYTactileFX::Flash(this, At + FVector(0.0, 0.0, 40.0), FLinearColor(1.f, 0.55f, 0.18f), 25000.f, 1400.f, 0.35f);
+		FRYBurstParams Fire = FRYBurstParams::Sparks(26);
+		Fire.Speed = 900.f;
+		URYTactileFX::Burst(this, At, FVector::UpVector, Fire);
+		FRYBurstParams Cloud = FRYBurstParams::Smoke(FLinearColor(0.03f, 0.03f, 0.03f), 16);
+		Cloud.Speed = 380.f;
+		Cloud.SizeCm = 34.f;
+		URYTactileFX::Burst(this, At, FVector::UpVector, Cloud);
+		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::DustRing(FLinearColor(0.3f, 0.26f, 0.2f), 20));
+		URYTactileFX::ShakeNearby(this, At, Info.Range * 3.f, 2.f);
+		break;
+	}
+	case ECaveOddityFx::Geyser: // G-165: the sea has swallowed it
+	{
+		OddLocal::PlayMade(this, OddLocal::EMade::Boom, At, 0.8f, 0.7f, LoudSound);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Splash, At, 1.f, 0.55f);
+		FRYBurstParams Water = FRYBurstParams::Splash(30);
+		Water.Speed = 1100.f;
+		Water.ConeDegrees = 16.f;
+		Water.SizeCm = 9.f;
+		Water.Life = 1.6f;
+		URYTactileFX::Burst(this, At, FVector::UpVector, Water);
+		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::DustRing(FLinearColor(0.8f, 0.9f, 0.95f), 20));
+		URYTactileFX::ShakeNearby(this, At, 1500.f, 0.6f);
+		break;
+	}
+	case ECaveOddityFx::Slip: // G-165
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Squeak, At, 1.f, 1.7f);
+		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Steam(8));
+		break;
 	}
 }
 
@@ -1260,7 +1332,7 @@ ERYUse ACaveOddity::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit)
 
 bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
 {
-	if (OddLocal::All.Num() == 0 || !Prisoner)
+	if (!Prisoner || (OddLocal::All.Num() == 0 && !UCOMP_SeaJunk::AnyWorn()))
 	{
 		return false;
 	}
@@ -1277,7 +1349,7 @@ bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
 		return true;
 	}
 	OutUse = SatOn(Prisoner) ? ERYUse::Ride : ERYUse::Take;
-	return HelpedBy(Prisoner) || SatOn(Prisoner) || CatchInReach(Prisoner) || HelpInReach(Prisoner);
+	return HelpedBy(Prisoner) || SatOn(Prisoner) || CatchInReach(Prisoner) || HelpInReach(Prisoner) || UCOMP_SeaJunk::CanPull(Prisoner);
 }
 
 FText ACaveOddity::GetInteractPrompt_Implementation() const
@@ -1306,7 +1378,7 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 
 FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
-	if (OddLocal::All.Num() == 0 || !Prisoner)
+	if (!Prisoner || (OddLocal::All.Num() == 0 && !UCOMP_SeaJunk::AnyWorn()))
 	{
 		return FText::GetEmpty();
 	}
@@ -1339,7 +1411,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
-		if (Cave && Cave->IsAtScale(Prisoner))
+		if (Cave && !O->IsJunk() && Cave->IsAtScale(Prisoner))
 		{
 			return FText::FromString(FString::Printf(TEXT("[E] SAT: %s (+$%d)"), *Upper(O->GetFindName()), O->GetValue()));
 		}
@@ -1352,6 +1424,10 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		case ECaveOddity::Duck:       More = TEXT("   [SOL TIK] SIK"); break;
 		case ECaveOddity::Bowling:    More = Prisoner->GetInteractionComponent()->GetOddityCharge() > 0.f ? TEXT("   [SOL TIK] BIRAK VE YUVARLA") : TEXT("   [SOL TIK] BASILI TUT: YUVARLA"); break;
 		case ECaveOddity::GoldToilet: More = IsValid(O->Helper) ? TEXT("") : TEXT("   (ÇOK AĞIR: BİRİ DİĞER UCUNDAN TUTSUN)"); break;
+		case ECaveOddity::YellowBoot: More = TEXT("   [SOL TIK] GİY"); break; // G-165
+		case ECaveOddity::Undies:
+		case ECaveOddity::DiverHelmet:
+		case ECaveOddity::SwimRing:   More = TEXT("   [SOL TIK] BİRİNE GEÇİR"); break;
 		default: break;
 		}
 		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s"), More));
@@ -1372,7 +1448,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] DİĞER UCUNDAN TUT: %s"), *Upper(O->GetFindName())));
 	}
-	return FText::GetEmpty();
+	return UCOMP_SeaJunk::PullPrompt(Prisoner); // G-165
 }
 
 // =====================================================================================================================
@@ -1408,7 +1484,7 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 {
 	// Who: the caller is the prisoner's own component. How far: his own hands or seat; HelpInReach measures the rest on the server.
 	// How often: NextInteract of the find.
-	if (!Prisoner || !Prisoner->HasAuthority() || OddLocal::All.Num() == 0)
+	if (!Prisoner || !Prisoner->HasAuthority())
 	{
 		return false;
 	}
@@ -1457,7 +1533,7 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 					O->UseGoods(Prisoner); // into the quota box, or down. Can destroy it
 				}
 			}
-			else if (Cave && Cave->IsAtScale(Prisoner))
+			else if (Cave && !O->IsJunk() && Cave->IsAtScale(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
 				if (!IsValid(O))
@@ -1467,6 +1543,10 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 			}
 			else
 			{
+				if (O->IsJunk() && Cave && Cave->IsAtScale(Prisoner))
+				{
+					OddLocal::Tell(Prisoner, TEXT("Kantarcı burnunu tuttu: buna kimse para vermez.")); // G-165
+				}
 				O->PutDown();
 			}
 		}
@@ -1505,7 +1585,7 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		}
 		return true;
 	}
-	return false;
+	return UCOMP_SeaJunk::HandlePull(Prisoner); // G-165: what a friend cannot get off by himself
 }
 
 ACaveHopper* ACaveOddity::HopperInReach(const ACH_Prisoner* Prisoner)
@@ -1558,6 +1638,8 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	case ECaveOddity::Megaphone:  OddLocal::Tell(Prisoner, TEXT("Megafon elinde: konuşursan seni tüm ada duyar!"), ENotifySeverity::Warning); break;
 	case ECaveOddity::Drum:       OddLocal::Tell(Prisoner, TEXT("Her adımda çalar... gardiyanlar da duyar!"), ENotifySeverity::Warning); break;
 	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Biri diğer ucundan tutsun.")); break;
+	case ECaveOddity::SeaMine:    OddLocal::Tell(Prisoner, TEXT("TİK TAK! Hemen denize fırlat!"), ENotifySeverity::Danger); break; // G-165
+	case ECaveOddity::Sock:       OddLocal::Tell(Prisoner, TEXT("Kokusu üstüne siniyor... Gardiyan bile yaklaşmaz!"), ENotifySeverity::Warning); break;
 	default: break;
 	}
 }
@@ -1729,6 +1811,12 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 	{
 		SafeSpot = GetActorLocation();
 	}
+	else if (IsJunk() && bHandled)
+	{
+		SetActorHiddenInGame(true); // G-165: back to where it came from, and nobody misses it
+		SetLifeSpan(0.3f);
+		return;
+	}
 	else
 	{
 		// Nobody can dive for it: back to the last dry place
@@ -1736,7 +1824,7 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 		Loosen(FVector::ZeroVector);
 		return;
 	}
-	SetNetUpdateFrequency(Info.Kind == ECaveOddity::Gnome ? 10.f : 2.f);
+	SetNetUpdateFrequency(Info.Kind == ECaveOddity::Gnome ? 10.f : Info.Kind == ECaveOddity::Dentures && bLit ? 20.f : 2.f);
 	ForceNetUpdate();
 }
 
@@ -1757,6 +1845,10 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 	if (Info.Kind == ECaveOddity::Disco)
 	{
 		TickLamp();
+	}
+	if (IsJunk() && TickJunk(Holder)) // G-165
+	{
+		return;
 	}
 	if (Holder)
 	{
@@ -1820,6 +1912,10 @@ void ACaveOddity::TickLoose(float DeltaSeconds)
 	{
 		const FVector From = FlewFrom;
 		FlewFrom = At;
+		if (IsJunk() && (ReachTarget(At) || HitSomebody(From, At))) // G-165
+		{
+			return; // it is on somebody
+		}
 		if (LandIn(From, At))
 		{
 			return; // it is gone
@@ -1905,6 +2001,14 @@ void ACaveOddity::TickResting(float DeltaSeconds)
 	else if (Info.Kind == ECaveOddity::Gnome && !bStowed)
 	{
 		TickGnome(DeltaSeconds);
+	}
+	else if (Info.Kind == ECaveOddity::Soap) // G-165
+	{
+		TickSoap();
+	}
+	else if (Info.Kind == ECaveOddity::Dentures && !On)
+	{
+		TickDentures(DeltaSeconds);
 	}
 }
 
@@ -2121,8 +2225,9 @@ bool ACaveOddity::HandleUse(ACH_Prisoner* Prisoner, float Charge)
 	}
 	if (Carried)
 	{
-		O->Use(Prisoner, Charge);
-		return O->Info.Kind == ECaveOddity::Bowling;
+		const bool bBowling = O->Info.Kind == ECaveOddity::Bowling;
+		O->Use(Prisoner, Charge); // can destroy it. Nothing of O after this
+		return bBowling;
 	}
 	if (Seat)
 	{
@@ -2152,6 +2257,21 @@ void ACaveOddity::Use(ACH_Prisoner* Prisoner, float Charge)
 		break;
 	case ECaveOddity::Bowling:
 		Roll(Prisoner, Charge);
+		break;
+	case ECaveOddity::YellowBoot: // G-165
+		if (UCOMP_SeaJunk* On = UCOMP_SeaJunk::Of(Prisoner); On && On->PutOn(ECaveOddity::YellowBoot))
+		{
+			Destroy(); // EndPlay frees the hands
+		}
+		else
+		{
+			OddLocal::Tell(Prisoner, TEXT("İki ayağında da çizme var!"));
+		}
+		break;
+	case ECaveOddity::Undies:
+	case ECaveOddity::DiverHelmet:
+	case ECaveOddity::SwimRing:
+		PutOnAimed(Prisoner);
 		break;
 	default:
 		break;

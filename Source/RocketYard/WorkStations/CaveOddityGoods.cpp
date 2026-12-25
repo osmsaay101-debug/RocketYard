@@ -28,6 +28,7 @@
 #include "WorkStations/FarmBasketRack.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishBasketFish.h"
+#include "WorkStations/FishSurgery.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/SmeltingFurnace.h"
@@ -85,9 +86,11 @@ namespace
 		{
 			return Crate;
 		}
-		if (Item.ItemId == FishId && Item.DisplayName.ToString().Contains(TEXT("Uskumru")))
+		if (Item.ItemId == FishId || Item.ItemId == FRYSeaCatch::SpoiledId)
 		{
-			return FName(TEXT("Goods_Mackerel"));
+			const FName Kind(*FString::Printf(TEXT("Goods_%s"), *Item.Variant.ToString()));
+			return !Item.Variant.IsNone() && Table->GetRowMap().Contains(Kind) ? Kind
+				: FName(Item.DisplayName.ToString().Contains(TEXT("Uskumru")) ? TEXT("Goods_Mackerel") : TEXT("Goods_Fish"));
 		}
 		const FName Own(*FString::Printf(TEXT("Goods_%s"), *Item.ItemId.ToString()));
 		return Table->GetRowMap().Contains(Own) ? Own : Crate;
@@ -138,6 +141,7 @@ ACaveOddity* ACaveOddity::PopGoods(UWorld* World, const FInventoryItemData& Item
 		Piece->Goods = Item;
 		Piece->Goods.Quantity = FMath::Max(1, Item.Quantity);
 		Piece->Goods.SlotIndex = INDEX_NONE;
+		Piece->ApplyRow(); // G-163: as big as this fish is heavy
 		if (Facing)
 		{
 			Piece->SetActorRotation(*Facing, ETeleportType::TeleportPhysics);
@@ -462,7 +466,8 @@ int32 ACaveOddity::PutIn(const FInventoryItemData& Item, bool bAll)
 	const int32 In = !HasAuthority() || !TakesIn(Item) ? 0 : bAll ? Brought : FMath::Min(Brought, GetBasketRoom());
 	if (In > 0)
 	{
-		if (Inside.Num() > 0 && Inside.Last().DisplayName.EqualTo(Item.DisplayName) && Inside.Last().QuotaValue == Item.QuotaValue && Inside.Last().BaseValue == Item.BaseValue)
+		if (Inside.Num() > 0 && Inside.Last().DisplayName.EqualTo(Item.DisplayName) && Inside.Last().QuotaValue == Item.QuotaValue && Inside.Last().BaseValue == Item.BaseValue
+			&& Inside.Last().Variant == Item.Variant && Inside.Last().WeightKg == Item.WeightKg && Inside.Last().bWeighed == Item.bWeighed)
 		{
 			Inside.Last().Quantity += In;
 		}
@@ -931,7 +936,7 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
 	}
 	default:
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI AYIKLA")
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] NEŞTERLE KARNINI AÇ")
 			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GÖTÜR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BİR BALIK ÇIKAR") : TEXT("")));
 	}
 }
@@ -1014,9 +1019,46 @@ void ACaveOddity::GutFish(ACH_Prisoner* Holder)
 	{
 		TakeOneOut(Holder);
 	}
-	else if (IsWholeFish() && TakeGoods(1) > 0) // can destroy this
+	else if (IsWholeFish())
 	{
-		Holder->GetStashComponent()->GiveFishInside();
+		const FInventoryItemData Fish = Goods;
+		if (AFishSurgery::CanBegin(Holder) && TakeGoods(1) > 0) // can destroy this
+		{
+			AFishSurgery::BeginWithFish(Holder, Fish);
+		}
+	}
+}
+
+bool ACaveOddity::IsTooBig(const FInventoryItemData& Item)
+{
+	const FSeaCatchRow* Fish = FRYSeaCatch::Of(Item);
+	return Fish && Fish->bTooBigForBasket;
+}
+
+float ACaveOddity::GetKg() const
+{
+	if (!IsGoodsPiece())
+	{
+		return Info.MassKg;
+	}
+	if (!IsBasket())
+	{
+		return FMath::Max(1, Goods.Quantity) * (Goods.WeightKg > 0.f ? Goods.WeightKg : Info.MassKg);
+	}
+	float Sum = 3.f; // the basket itself
+	for (const FInventoryItemData& One : Inside)
+	{
+		Sum += FMath::Max(1, One.Quantity) * (One.WeightKg > 0.f ? One.WeightKg : IsCornBasket() ? 0.4f : 1.5f);
+	}
+	return Sum;
+}
+
+void ACaveOddity::NoteWeighed()
+{
+	if (HasAuthority() && IsWholeFish() && !Goods.bWeighed && Goods.WeightKg > 0.f)
+	{
+		Goods.bWeighed = true;
+		ForceNetUpdate();
 	}
 }
 

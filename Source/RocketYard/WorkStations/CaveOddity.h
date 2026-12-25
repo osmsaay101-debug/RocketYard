@@ -14,6 +14,7 @@
 class ACaveHopper;
 class ACH_Prisoner;
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UProceduralMeshComponent;
 struct FCollisionQueryParams;
 struct FRYSavedGoods;
@@ -46,7 +47,25 @@ enum class ECaveOddity : uint8
 	/** For two carriers; somebody can sit on it */
 	GoldToilet,
 	/** G-75: a piece of stone or an ore of the mine; goes into the hopper of the cart. The row's Size is that of a piece of four stones */
-	Loot
+	Loot,
+
+	// ---- G-165: junk from the fishing hook, worth nothing. Everything from here on is junk (IsJunk). What somebody wears of it is in UCOMP_SeaJunk
+	/** Whoever walks over it slips, and so does the soap */
+	Soap,
+	/** Ticks, then it goes off; in the sea it only splashes */
+	SeaMine,
+	/** Sticks to a face */
+	Undies,
+	/** Stinks: people cough, and guards keep away from whoever carried it */
+	Sock,
+	/** Runs after people by itself and bites the trouser leg */
+	Dentures,
+	/** Goes onto a head and gets stuck there */
+	DiverHelmet,
+	/** Goes round somebody; whoever he bumps into flies */
+	SwimRing,
+	/** One makes him limp, two make him run */
+	YellowBoot
 };
 
 /** One absurd find (DT_CaveOddities) */
@@ -120,7 +139,7 @@ struct FCaveOddityRow : public FTableRowBase
 
 /** Something everybody hears and sees once */
 UENUM()
-enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit, Crack, Swing, Catch };
+enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit, Crack, Swing, Catch, Boom, Geyser, Slip };
 
 UCLASS()
 class ROCKETYARD_API ACaveOddity : public AActor, public IInteractableInterface
@@ -214,12 +233,20 @@ public:
 	bool IsBasket() const { return !Info.BasketFor.IsNone(); }
 	FName GetBasketFor() const { return Info.BasketFor; }
 	/** This belongs in this basket, whether there is room or not */
-	bool TakesIn(const FInventoryItemData& Item) const { return IsBasket() && Item.ItemId == Info.BasketFor && IsGoods(Item); }
+	bool TakesIn(const FInventoryItemData& Item) const { return IsBasket() && Item.ItemId == Info.BasketFor && IsGoods(Item) && !IsTooBig(Item); }
+	/** G-163: a fish that no basket holds */
+	static bool IsTooBig(const FInventoryItemData& Item);
 	/** So many cobs or fish are in it */
 	int32 GetInside() const { return IsBasket() ? FMath::Max(0, Goods.Quantity) : 0; }
 	int32 GetBasketRoom() const { return FMath::Max(0, GetBasketMost() - GetInside()); }
 	/** G-116: what a basket of its level holds (DT_ToolUpgrades) */
 	int32 GetBasketMost() const;
+	/** G-163: how much it weighs with everything in it (kg) */
+	float GetKg() const;
+	/** G-163, server: it has lain on the scale, its name says how heavy it is from now on */
+	void NoteWeighed();
+	/** G-163, server: what kind of goods it is and how much of it */
+	const FInventoryItemData& GetGoods() const { return Goods; }
 	/** So many cobs are seen in the corn basket, and how much higher they lie (G-82) */
 	int32 GetCobsShown() const { return IsCornBasket() ? GetHeapShown() : 0; }
 	float GetCobsLift() const { return IsCornBasket() && BasketLevel >= 3 ? 5.f : 0.f; }
@@ -239,7 +266,21 @@ public:
 	/** Server: what he got goes into the basket in his hands, then into those that stand near enough (the row's Range). Returns how many */
 	static int32 GiveToBaskets(ACH_Prisoner* To, const FInventoryItemData& Item);
 
-	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
+	// ---- G-165: the junk from the fishing hook. CaveOddityJunk.cpp ----
+	static bool IsJunk(ECaveOddity What) { return What > ECaveOddity::Loot; }
+	bool IsJunk() const { return IsJunk(Info.Kind); }
+	/** Its row in DT_CaveOddities */
+	static FName JunkRow(ECaveOddity What);
+	/** Server: it appears in his hands; before him when they are not free */
+	static ACaveOddity* PopInHands(ACH_Prisoner* Who, FName Row);
+	/** Server: it is on its way into his face or round his belly (the toss itself is in Pop) */
+	void FlyOnto(ACH_Prisoner* Who);
+	/** Server, the teeth: when their spring has run down, and until when they are too dizzy to bite (world time) */
+	void WindUp(double InQuietAt, double InStunUntil);
+	/** Server: only so many pieces of junk lie about, the oldest go */
+	static void TidyJunk(const UWorld* World, int32 Most);
+
+	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores, nor junk of the sea */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 
 	// ---- G-103: the drop key, and a bought tool that lies on the ground. It is never carried in both hands: whoever takes it has it in the belt ----
@@ -334,8 +375,12 @@ protected:
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
-	/** Somebody's lamp shines on the disco ball */
+	/** Somebody's lamp shines on the disco ball; G-165: the mine ticks, the teeth are lively */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) bool bLit = false;
+	/** G-165, the mine: when it goes off, in the server's world time */
+	UPROPERTY(ReplicatedUsing = OnRep_Wake) float BangAt = 0.f;
+	/** G-165: the lamp of the mine */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LampLook;
 
 	UFUNCTION() void OnRep_Row();
 	UFUNCTION() void OnRep_Wake();
@@ -436,7 +481,7 @@ private:
 	FText GoodsPrompt(const ACH_Prisoner* Holder) const;
 	/** [E] with goods in the hands; false = the thing he aims at takes them itself */
 	bool UseGoods(ACH_Prisoner* Holder);
-	/** A held fish is opened: fat, meat, now and then a pearl */
+	/** G-163: the use key with a fish in his hands: it is opened with the scalpel (AFishSurgery) */
 	void GutFish(ACH_Prisoner* Holder);
 	bool IsWholeFish() const { return !IsBasket() && Goods.ItemId == FName(TEXT("Fish")); }
 	/** G-118: one fish out of the basket in his hands, onto the ground before him */
@@ -453,9 +498,41 @@ private:
 	void SitDown(ACH_Prisoner* Prisoner);
 	void StandUp(ACH_Prisoner* Prisoner);
 
+	// ---- G-165: junk. CaveOddityJunk.cpp ----
+	/** Server: mine, sock and teeth, in the hands or not; true = it has gone off, nothing of it is left */
+	bool TickJunk(ACH_Prisoner* Holder);
+	void TickSoap();
+	void TickDentures(float DeltaSeconds);
+	void Explode(bool bInSea);
+	/** Server: what is thrown sticks to the first one it hits; true = it is gone */
+	bool HitSomebody(const FVector& From, const FVector& To);
+	/** Server: it flies onto somebody (FlyOnto); true = it is on him and gone */
+	bool ReachTarget(const FVector& At);
+	/** The use key: onto whom he looks at from near. Can destroy it */
+	void PutOnAimed(ACH_Prisoner* Prisoner);
+	/** Every machine that shows something: beeps, lamp, jaw, stench */
+	void UpdateJunk();
+	double ServerNow() const;
+	double NextBeep = 0.0;
+	double BeepAt = -100.0;
+	// server only
+	TWeakObjectPtr<ACH_Prisoner> FlyTarget;
+	double PoppedAt = 0.0;
+	double QuietAt = 0.0;
+	double StunUntil = 0.0;
+	double NextStink = 0.0;
+	double NextSlip = 0.0;
+	/** The teeth: where they run to while nobody is near, and until when they go round what stands in the way */
+	double NextTurn = 0.0;
+	double DodgeUntil = 0.0;
+	float RunYaw = 0.f;
+
 	FCaveOddityRow Info;
 	FName AppliedRow;
 	uint8 AppliedStone = 0;
+	/** G-163: the fish its size was taken from */
+	FName AppliedFish;
+	float AppliedKg = 0.f;
 	/** What lies at each place of the heap (row of its goods) */
 	TArray<FName> ShownInside;
 	float ShownLift = 0.f;
