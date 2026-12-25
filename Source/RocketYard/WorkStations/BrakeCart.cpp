@@ -1329,7 +1329,8 @@ void ACaveHopper::PourIn(ACH_Prisoner* Who)
 		while (Room() > 0 && Cave->MakeFind(static_cast<uint8>(Row), Item) && Item.Category != EItemCategory::LegalQuota)
 		{
 			// G-156: asked before it is taken out: the cracks come along
-			const FInventoryItemData* Have = Stash->SecretStash.FindByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
+			const int32 LastAt = Stash->SecretStash.FindLastByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; }); // TakeItem takes from the last one
+			const FInventoryItemData* Have = LastAt != INDEX_NONE ? &Stash->SecretStash[LastAt] : nullptr;
 			const int32 Wear = Have ? OddLocal::WearOf(*Have) : 0;
 			if (Stash->TakeItem(true, Item.ItemId, 1) <= 0)
 			{

@@ -1,7 +1,7 @@
 """
 G-157: /Game/Art/DailyCave/M_RockVein, the one material of all cracks on the stones of the mine (ADailyCave lays them there as one mesh per stone).
 
-Vertex colour: red = the vein, it glows and breathes; green = the pale broken edge of a dark crack; neither = the dark inside of a crack.
+Vertex colour: red = the vein, it glows and breathes within a burnt rim; green = the pale broken edge of a dark crack; neither = the dark inside of a crack.
 Everything is pulled a little towards the eye along the line of sight, so that a coarser LOD of the stone does not cover it. No translucency, no texture.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_rock_vein_g157.py"
@@ -11,10 +11,11 @@ import unreal
 DEST, NAME = "/Game/Art/DailyCave", "M_RockVein"
 EAL, MEL, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 CODE = """
-float hot = smoothstep(0.12, 0.95, Crack.r);
-Glowing = GlowColor.rgb * (Glow * (0.25 * Crack.r + hot) * (0.80 + 0.20 * sin(Seconds * 4.4)));
+float hot = smoothstep(0.38, 0.72, Crack.r);
+float3 fire = GlowColor.rgb * lerp(float3(1.0, 0.18, 0.02), float3(1.0, 0.62, 0.35), smoothstep(0.72, 1.0, Crack.r));
+Glowing = fire * (Glow * 0.5 * hot * (0.80 + 0.20 * sin(Seconds * 4.4)));
 Rough = 0.95;
-return lerp(float3(0.012, 0.010, 0.008), float3(0.40, 0.34, 0.25), Crack.g) * (1.0 - 0.9 * saturate(Crack.r * 4.0));
+return lerp(float3(0.012, 0.010, 0.008), float3(0.40, 0.34, 0.25), Crack.g) * (1.0 - 0.9 * saturate(Crack.r * 1.2));
 """
 
 

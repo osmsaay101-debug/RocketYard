@@ -785,6 +785,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 			else
 			{
 				TriggerToolSwing();
+				ActiveFishingBobber->LocalReelInput(true); // the server may be in the bite already: his own copy must know that he holds
 				Server_ReelFishingLine();
 			}
 		}

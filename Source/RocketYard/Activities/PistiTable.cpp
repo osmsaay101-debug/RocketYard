@@ -1571,7 +1571,7 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 	}
 	else
 	{
-		Lines.Add(FString::Printf(TEXT("İhale: %s %d%s%s"), *NameFor(Shown.Bidder, Me), Shown.Bid, Shown.Trump < 4 ? TEXT(", Koz: ") : TEXT(""), SuitName(Shown.Trump)));
+		Lines.Add(FString::Printf(TEXT("İhale: %s %d%s%s"), Shown.Joined & (1 << Shown.Bidder) ? TEXT("Kalkan oyuncu") : *NameFor(Shown.Bidder, Me), Shown.Bid, Shown.Trump < 4 ? TEXT(", Koz: ") : TEXT(""), SuitName(Shown.Trump)));
 		FString Tricks;
 		for (int32 Side = 0; Side < NumSides(); ++Side)
 		{

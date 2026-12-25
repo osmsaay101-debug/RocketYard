@@ -4,7 +4,7 @@
 
 namespace
 {
-	const FColor VeinEdge(70, 0, 0);
+	const FColor VeinEdge(12, 0, 0); // burnt: its dark rim is what makes the glow stand out on a pale stone
 	const FColor VeinCore(255, 0, 0);
 	const FColor CrackEdge(0, 235, 0);
 	const FColor CrackCore(0, 0, 0);
@@ -96,17 +96,17 @@ namespace
 		const FVector Level = FVector::CrossProduct(FVector::UpVector, N).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		const FColor& Edge = bGlow ? VeinEdge : CrackEdge;
 		const FColor& Core = bGlow ? VeinCore : CrackCore;
-		const float Thick = bGlow ? 1.f : 0.75f;
+		const float Thick = bGlow ? 1.65f : 0.75f;
 		for (int32 Arm = 0; Arm < 4; ++Arm)
 		{
 			FRandomStream Rand(Seed * 31 + Arm * 977 + 5); // of its own, so that it only gets longer while it grows
 			const float Angle = 90.f * Arm + 37.f * (Seed & 7) + Rand.FRandRange(-24.f, 24.f);
 			const FVector Heading = Level.RotateAngleAxis(Angle, N);
-			const TArray<FVector> Path = LayCrack(Shape, Rand, Spot, Heading, nullptr, Lengths[Arm] * Grown, 2.2f * Thick, 0.4f, Edge, Core, Out);
+			const TArray<FVector> Path = LayCrack(Shape, Rand, Spot, Heading, nullptr, Lengths[Arm] * Grown, 2.2f * Thick, bGlow ? 1.f : 0.4f, Edge, Core, Out);
 			if (Arm % 2 == 0 && Path.Num() > 3)
 			{
 				FRandomStream Twig(Seed * 53 + Arm);
-				LayCrack(Shape, Twig, Path[Path.Num() / 2], Heading.RotateAngleAxis(Twig.FRand() < 0.5f ? -58.f : 58.f, N), nullptr, 10.f * Grown, 1.1f * Thick, 0.3f, Edge, Core, Out);
+				LayCrack(Shape, Twig, Path[Path.Num() / 2], Heading.RotateAngleAxis(Twig.FRand() < 0.5f ? -58.f : 58.f, N), nullptr, 10.f * Grown, 1.1f * Thick, bGlow ? 0.8f : 0.3f, Edge, Core, Out);
 			}
 		}
 	}

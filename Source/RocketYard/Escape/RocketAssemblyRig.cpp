@@ -210,6 +210,7 @@ void ARocketSiteBase::ServerCheckWorker()
 	}
 	else if (ServerWork && ServerWork->Outcome == 0
 		&& ((ServerWork->bHelp && !(IsValid(RigHelper) && RigHelper->HelpedWithin(RocketRig::HelpGrace)))
+			|| ServerWork->LastSetback > Hush.Setbacks // no honest machine names one that has not happened
 			|| (ServerWork->LastSetback < Hush.Setbacks && FPlatformTime::Seconds() > SetbackDue)))
 	{
 		// G-160: his machine says nothing of a lever that nobody holds any more, or of what came loose: no work goes on like that

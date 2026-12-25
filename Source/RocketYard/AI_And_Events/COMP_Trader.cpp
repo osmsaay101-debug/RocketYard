@@ -56,7 +56,13 @@ TArray<FInventoryItemData> UCOMP_Trader::GetGoodsOf(const UCOMP_PrisonerStash* S
 	{
 		if (FRYTrade::CanSell(Item) && !Goods.ContainsByPredicate([&Item](const FInventoryItemData& G) { return G.ItemId == Item.ItemId; }))
 		{
-			Goods.Add_GetRef(Item).Quantity = Stash->CountItem(true, Item.ItemId);
+			FInventoryItemData& Sum = Goods.Add_GetRef(Item);
+			Sum.Quantity = Stash->CountItem(true, Item.ItemId);
+			Sum.Cracks = 0; // G-156: of all his stacks of it, as the quantity
+			for (const FInventoryItemData& Stack : Stash->SecretStash)
+			{
+				Sum.Cracks += Stack.ItemId == Item.ItemId ? Stack.Cracks : 0;
+			}
 		}
 	}
 	if (Stash->HasInfiniteItems())

@@ -330,7 +330,6 @@ bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* P
 	SeatPlayer[Seat] = Player;
 	bAway[Seat] = false;
 	AutoMoves[Seat] = 0;
-	AskAgainAt[Seat] = 0.f;
 	SatAs[Seat] = ++SatLast;
 	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
 	{
@@ -365,7 +364,7 @@ void ASeatedGameTable::Leave(int32 Seat)
 	SeatLeft(Seat, Name);
 	if (Player && IsInHand(Seat))
 	{
-		Player->Client_ShowStatusMessage(FText::FromString(TEXT("El bitene kadar yerin duruyor, geri oturabilirsin.")), ENotifySeverity::Info);
+		Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("El bitene kadar yerin duruyor: masaya bakıp %s ile geri oturabilirsin."), *RYUseKeys::Tag(ERYUse::Ride))), ENotifySeverity::Info);
 	}
 	if (Ask.IsOpen())
 	{

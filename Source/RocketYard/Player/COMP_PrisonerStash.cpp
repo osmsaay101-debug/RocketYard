@@ -574,6 +574,8 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 		{
 			FInventoryItemData SplitStack = Items[FromIdx];
 			SplitStack.Quantity = MoveQty;
+			SplitStack.Cracks = FMath::RoundToInt(static_cast<float>(SplitStack.Cracks) * MoveQty / SourceQty); // G-156: each part takes its share
+			Items[FromIdx].Cracks -= SplitStack.Cracks;
 			SplitStack.SlotIndex = ToSlot;
 			Items[FromIdx].Quantity = SourceQty - MoveQty;
 			Items.Add(SplitStack);
@@ -585,6 +587,9 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 	if (Items[ToIdx].ItemId == Items[FromIdx].ItemId)
 	{
 		// Merge into target stack
+		const int32 MovedCracks = FMath::RoundToInt(static_cast<float>(Items[FromIdx].Cracks) * MoveQty / SourceQty);
+		Items[ToIdx].Cracks += MovedCracks;
+		Items[FromIdx].Cracks -= MovedCracks;
 		Items[ToIdx].Quantity += MoveQty;
 		if (MoveQty >= SourceQty)
 		{
@@ -638,6 +643,8 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 
 	FInventoryItemData DroppedData = Items[FromIdx];
 	DroppedData.Quantity = DropQty;
+	DroppedData.Cracks = FMath::RoundToInt(static_cast<float>(DroppedData.Cracks) * DropQty / SourceQty);
+	Items[FromIdx].Cracks -= DroppedData.Cracks;
 	DroppedData.SlotIndex = -1;
 
 	if (DropQty >= SourceQty)

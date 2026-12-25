@@ -329,7 +329,7 @@ private:
 	int32 ClampedReelReports = 0;
 	/** A line nobody touches for so long is taken in */
 	static constexpr float ForgottenSeconds = 180.f;
-	static constexpr float FarthestLine = 3000.f;
+	static constexpr float FarthestLine = 3600.f;
 
 	// ---- the fight, on every machine
 	FFishFight Fight;

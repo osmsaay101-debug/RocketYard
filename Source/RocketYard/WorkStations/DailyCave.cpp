@@ -2948,11 +2948,33 @@ int32 ADailyCave::FindVein(int32 Rock, int32 Stage, int32 Last, const ACH_Prison
 		}
 		return !Layout->Carts.ContainsByPredicate([&At, Room](const FCaveCart& C) { return FVector2D::DistSquared(FVector2D(C.At), At) < FMath::Square(60.f + Room); });
 	};
-	// Where one can stand before it; in a narrow tunnel a little nearer will do
-	for (const float Feet : { 75.f, 45.f })
+	// A wooden post right before it would cover it
+	auto IsBehindPost = [this](const FVector& Spot, const FVector& Out)
 	{
+		const FVector2D From(Spot), To(Spot + Out * 120.0);
+		for (const ECaveProp Kind : { ECaveProp::Post, ECaveProp::LanternPost, ECaveProp::BlueLanternPost })
+		{
+			for (const FTransform& Post : Layout->Props[static_cast<int32>(Kind)])
+			{
+				const FVector2D At(Post.GetLocation());
+				if (FVector2D::DistSquared(FMath::ClosestPointOnSegment2D(At, From, To), At) < FMath::Square(30.0) && FMath::Abs(Post.GetLocation().Z - Spot.Z) < 400.0)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	// Where one can stand before it; in a narrow tunnel a little nearer will do, and at last a place behind a post
+	for (const FVector2f& Way : { FVector2f(75.f, 1.f), FVector2f(45.f, 1.f), FVector2f(75.f, 0.f), FVector2f(45.f, 0.f) })
+	{
+		const float Feet = Way.X;
 		const int32 Slot = FRockVein::Choose(*Shape, Stone, Ask, [&](const FVector& Spot, const FVector& Out)
 		{
+			if (Way.Y > 0.f && IsBehindPost(Spot, Out))
+			{
+				return false;
+			}
 			const FVector2D Front(Spot + Out * 12.0);
 			const FVector2D Stand(Spot + Out * Feet);
 			return IsFree(Front, 4.f) && IsFree(Stand, 12.f) && IsOpenGround(Front, 6.f) && IsOpenGround(Stand, Feet > 60.f ? 22.f : 12.f);
