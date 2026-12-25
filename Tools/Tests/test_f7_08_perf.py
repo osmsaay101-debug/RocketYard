@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 S = {}
-DROPS = [("FishMeat", "Balik Eti"), ("Tallow", "Ic Yagi"), ("YellowBoot", "Sari Cizme"), ("GoldNecklace", "Altin Kolye"),
-         ("Mackerel_Fish", "Uskumru"), ("Snapper_Fish", "Mercan Baligi"), ("Wood", "Odun"), ("Stone", "Tas")]
+DROPS = [("FishMeat", "Balık Eti"), ("Tallow", "İç Yağı"), ("YellowBoot", "Sarı Çizme"), ("GoldNecklace", "Altın Kolye"),
+         ("Mackerel_Fish", "Uskumru"), ("Snapper_Fish", "Mercan Balığı"), ("Wood", "Odun"), ("Stone", "Tas")]
 
 
 def server_copy_of_client():

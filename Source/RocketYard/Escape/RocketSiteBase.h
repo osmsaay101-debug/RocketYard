@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "Escape/RocketHush.h"
 #include "Tactile/RYTactileFX.h"
 #include "Tactile/RYTactileStation.h"
 #include "RocketSiteBase.generated.h"
@@ -13,6 +14,7 @@ class APC_PrisonerController;
 class APlayerState;
 class ARocketChair;
 class ARocketLaunchButton;
+class ARocketRigHelper;
 class UBoxComponent;
 class UDataTable;
 class UNiagaraSystem;
@@ -39,6 +41,18 @@ struct FRocketWorkPulse
 	uint8 Count = 0;
 };
 
+/** G-160: the task at hand as far as it is (RYRocket::FLogic::Keep), so that the next one goes on where the last one stopped and the
+ *  others see how far it is. Empty: nothing is begun */
+USTRUCT()
+struct FRocketKeptWork
+{
+	GENERATED_BODY()
+
+	/** PartsBuilt when it was made: it belongs to the next part */
+	UPROPERTY() uint8 Part = 0;
+	UPROPERTY() TArray<uint8> Data;
+};
+
 /** G-120: the worker's hand at the rig and what the picture adds to the rules. Only on his own machine, never replicated */
 struct FRocketRigHand
 {
@@ -46,6 +60,7 @@ struct FRocketRigHand
 	FRYSpring Needle;
 	static constexpr int32 NumBeads = 26; // on the seam
 	float Heat[NumBeads] = {};            // their glow
+	int32 Gaps = 0;                       // G-160: places on the seam that are still open behind the torch
 	float Pump = 0.f;                     // 0 up .. 1 down
 	float Spanner = -130.f;
 	FVector ToolAt = FVector::ZeroVector;
@@ -65,6 +80,8 @@ struct FRocketRigHand
  * - [E] at the console or the rig with the next part at hand begins that work, without it the rocket panel.
  * - The room in the rocket is real: up the ladder, through the door. Up to eight chairs (ARocketChair) are carried in and tied
  *   down there; nothing is teleported.
+ * - G-160: a second player can hold the lever beside the rig (ARocketRigHelper). The work is loud; too loud and a guard listens behind the
+ *   hidden door (RocketHush.h).
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
  * Everything that flies hangs on RocketRoot; the launch FX controller moves it on every machine.
  */
@@ -134,6 +151,18 @@ public:
 	/** From TactileAnchor: covers everywhere [E] reaches the console or the rig from */
 	virtual float TactileRange() const override { return 480.f; }
 	virtual FVector TactileAnchor() const override;
+
+	// ---- G-160: two at the rig, and the noise they make (RocketCrew.cpp)
+
+	/** Every machine: somebody works at the rig */
+	bool IsRigWorkedAt() const { return WorkerAtRig != nullptr; }
+	/** Every machine: a guard is behind the door, nobody may make a noise */
+	bool IsHushed() const { return FRYHushLogic::IsHush(Hush.Phase); }
+	/** Server: something was Loud loud in the silo (0..100 of DT_RocketCrew NoiseFull) */
+	void ServerNoise(float Loud);
+	/** So near to the rocket's pad that the guard would hear him */
+	bool IsInSilo(const AActor* Actor) const;
+	const ARocketRigHelper* GetRigHelper() const { return RigHelper; }
 
 	/** The stage worked at now, 0..3 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -362,7 +391,7 @@ protected:
 	void UpdateRig();
 	/** The bolts, the seam and the gauge as these rules have them */
 	void DrawRig(const RYRocket::FLogic& Work);
-	void ShowBeadHeat(int32 Index, float Heat);
+	void ShowBeadHeat(int32 Index, float Heat, bool bGap = false);
 
 	/** The worker's clanks, sparks and hisses for the others; the server sends at most about 4 a second */
 	UPROPERTY(ReplicatedUsing = OnRep_WorkPulse)
@@ -382,9 +411,82 @@ protected:
 	void ServerCheckWorker();
 	/** Ends the worker's session (if any) */
 	void ServerEndRigSession(ERYTactileEndReason Reason);
+	void SetRigWorker(APC_PrisonerController* Player);
 
 	TWeakObjectPtr<APC_PrisonerController> RigWorker;
 	/** PartsBuilt as the worker brings it up */
 	int32 WorkBuilt = 0;
 	double LastPulseTime = -100.0;
+
+	// ---- G-160 (RocketCrew.cpp)
+
+	/** The lever; the server spawns it */
+	UPROPERTY(Transient, Replicated)
+	TObjectPtr<ARocketRigHelper> RigHelper;
+
+	UPROPERTY(Transient, Replicated)
+	TObjectPtr<ACH_Prisoner> WorkerAtRig;
+
+	UPROPERTY(Transient, ReplicatedUsing = OnRep_KeptWork)
+	FRocketKeptWork KeptWork;
+	UFUNCTION()
+	void OnRep_KeptWork();
+
+	UPROPERTY(Transient, ReplicatedUsing = OnRep_Hush)
+	FRocketHushState Hush;
+	UFUNCTION()
+	void OnRep_Hush(const FRocketHushState& Old);
+
+	double ServerNow() const;
+	/** What RYRocket::FLogic starts with: the stage, the tasks done, the lever's worth and what is kept */
+	void WorkParams(int32 Last, TArray<float>& Out) const;
+
+	// server
+	void SpawnRigHelper();
+	/** Notes how far the worker is; bLast: he leaves, or is gone already */
+	void ServerKeepWork(bool bLast);
+	void ServerForgetWork();
+	void ServerTickHush(float DeltaSeconds);
+	/** The one who makes a noise right now, or null */
+	ACH_Prisoner* FindLoudest(const TArray<ACH_Prisoner*>& InSilo, const FRocketCrewRow& Set) const;
+	void PublishHush();
+	/** The server's own copy of the work, taken when the session makes it; it stays until the work is noted down */
+	mutable TSharedPtr<RYRocket::FLogic> ServerWork;
+	mutable bool bTakeNextGame = false;
+	/** By this machine's clock (FPlatformTime), like the steps of the work: when it began and when the listening did */
+	double WorkStart = 0.0;
+	double ListenStart = 0.0;
+	double LastKept = -100.0;
+	double SetbackDue = 0.0;
+	FRYHushLogic HushLogic;
+
+	// every machine: the cans that hang from the rig and tell how loud it is
+	void BuildCans();
+	void UpdateCans(float DeltaSeconds);
+	void UpdateHushView(float DeltaSeconds);
+	/** The others see the bolts turn on between two words from the server */
+	void TurnShownBolts(float DeltaSeconds);
+	void DrawBolt(int32 Index, int32 Stage, double Rot, double Share);
+
+	static constexpr int32 NumCans = 5;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> CanLine;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> NoiseCans;
+	FRYSpring CanSwing[NumCans];
+	FRYSpring CanSway[NumCans];
+	FRYSoundThrottle CanSound;
+	float CanTimer = 0.f;
+	bool bCansStill = true;
+
+	TSharedPtr<RYRocket::FLogic> ShownWork;
+	/** How far the bolts are turned in on the picture (radians); the stage -1: they are there at once */
+	double ShownTurn[4] = {};
+	int32 ShownStage = -1;
+	bool bBoltsTurn = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketHushShow> HushShow;
+	/** DT_RocketCrew stays loaded while there is a site (FRocketCrewRow::Get) */
+	UPROPERTY(Transient)
+	TObjectPtr<const UObject> CrewTable;
+	float DimTimer = 0.f;
 };

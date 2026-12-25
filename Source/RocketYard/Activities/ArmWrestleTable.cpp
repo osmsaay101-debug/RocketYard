@@ -11,6 +11,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "EngineUtils.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -26,12 +27,9 @@
 
 namespace
 {
-	constexpr float FightSeconds = 15.f;
-	constexpr float MaxPressesPerSecond = 11.f;  // Faster than this is a macro (F5-09: and the grip gives out long before)
-	constexpr float PushPerPress = 0.055f;
-	constexpr float PushRateSmoothing = 0.4f;    // seconds: how fast the surge meter follows the presses
-	constexpr double JoinCooldown = 1.0;         // one join per controller per second
-	constexpr float DrawBalance = 0.02f;         // a timeout this close to even is a draw: both stakes go back
+	constexpr double JoinCooldown = 1.0;  // one join per controller per second
+	constexpr double CalmPress = 0.5;     // G-153: another round costs money: a press left over from the hammering does not ask for it
+	constexpr float GuardRange = 2500.f;  // the guard comes from this far, prisoners this near hear of it
 
 	const TCHAR* SideName(int32 Side)
 	{
@@ -206,7 +204,7 @@ void AArmWrestleTable::EndPlay(const EEndPlayReason::Type EndPlayReason)
 				{
 					PayOut(i, Stake);
 				}
-				TellSide(i, bRefund ? FString::Printf(TEXT("Masa kalkti, $%d bahsin iade edildi."), Stake) : FString(TEXT("Masa kalkti.")), true, true);
+				TellSide(i, bRefund ? FString::Printf(TEXT("Masa kalktı, $%d geri verildi."), Stake) : FString(TEXT("Masa kalktı.")), true);
 			}
 		}
 		ClearTable();
@@ -290,6 +288,9 @@ void AArmWrestleTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AArmWrestleTable, CrampLeft);
 	DOREPLIFETIME(AArmWrestleTable, BraceMask);
 	DOREPLIFETIME(AArmWrestleTable, SurgeMask);
+	DOREPLIFETIME(AArmWrestleTable, SpentMask);
+	DOREPLIFETIME(AArmWrestleTable, CounterMask);
+	DOREPLIFETIME(AArmWrestleTable, RematchMask);
 	DOREPLIFETIME(AArmWrestleTable, LastWinner);
 	DOREPLIFETIME(AArmWrestleTable, LastCounterSide);
 	DOREPLIFETIME(AArmWrestleTable, Counters);
@@ -534,22 +535,22 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	}
 	if (!CanPlay(Player))
 	{
-		Tell(Player, TEXT("Bilek guresi masasina yaklasmalisin veya sok halindesin."));
+		Tell(Player, TEXT("Masaya biraz daha yaklaş."));
 		return;
 	}
 	if (IndexOf(Prisoner) != INDEX_NONE)
 	{
-		Tell(Player, TEXT("Zaten bilek guresi masasindasin."));
+		Tell(Player, TEXT("Zaten masadasın."));
 		return;
 	}
 	if (State == EArmWrestleState::Fight || State == EArmWrestleState::Over)
 	{
-		Tell(Player, TEXT("Masada mac var, bitmesini bekle."));
+		Tell(Player, TEXT("Masada maç var, bitmesini bekle."));
 		return;
 	}
 	if (Prisoner->IsSeated())
 	{
-		Tell(Player, TEXT("Once oturdugun yerden kalk."));
+		Tell(Player, TEXT("Önce oturduğun yerden kalk."));
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -563,25 +564,25 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	{
 		if ((OccupiedMask & (1 << i)) && !IsSideReady(i))
 		{
-			LeaveSide(i, TEXT("Masadan ayrildigin icin bekleme iptal oldu"));
+			LeaveSide(i, TEXT("Masadan ayrıldın."));
 		}
 	}
 	const int32 Side = PickSide(Prisoner);
 	if (Side == INDEX_NONE)
 	{
-		Tell(Player, TEXT("Iki taraf da dolu."));
+		Tell(Player, TEXT("İki taraf da dolu."));
 		return;
 	}
 	const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	if (!Stash || Stash->PersonalBlackMarketCoins < Stake)
 	{
-		Tell(Player, FString::Printf(TEXT("Bilek guresi bahsi $%d. Cebinde yok."), Stake));
+		Tell(Player, FString::Printf(TEXT("Bahis $%d, cebinde o kadar yok."), Stake));
 		return;
 	}
 	LastJoinTime.Add(Player, Now);
 	if (!PlaceAtSide(Prisoner, Side))
 	{
-		Tell(Player, TEXT("Tabure dolu: taburenin yaninda biri duruyor."));
+		Tell(Player, TEXT("Taburenin yanında biri duruyor."));
 		return;
 	}
 	if (Contestants.Num() != 2)
@@ -592,48 +593,51 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	OccupiedMask |= 1 << Side;
 	SideController[Side] = Player;
 	SidePlayerState[Side] = Player->PlayerState;
-	LastLegacyPressTime[Side] = -10.0;
 	Prisoner->ReceiveControllerChangedDelegate.AddUniqueDynamic(this, &AArmWrestleTable::OnContestantControllerChanged);
 
-	// G-15: the hands meet on the table in first person; the old screen only without a tactile component
+	// G-15: the hands meet on the table in first person. G-153: there is no other way to play: without a session he gets up again
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
 	if (!Tactile || !Tactile->ServerBeginSession(this))
 	{
-		Player->Client_OpenMiniGame(this);
+		ReleaseSide(Side);
+		if (OccupiedMask == 0)
+		{
+			ClearTable();
+		}
+		Tell(Player, TEXT("Şu an oturamazsın."));
+		ForceNetUpdate();
+		return;
 	}
 	if (OccupiedMask != 3 || !TryStartFight())
 	{
 		if (OccupiedMask != 0)
 		{
-			State = EArmWrestleState::Waiting;
+			State = EArmWrestleState::Waiting; // his display says that he waits and when the stake is taken
 			SecondsLeft = 0.f;
-		}
-		if (IndexOf(Prisoner) != INDEX_NONE && State == EArmWrestleState::Waiting)
-		{
-			Tell(Player, FString::Printf(TEXT("%s tarafindasin. Rakip bekleniyor; $%d bahis mac baslayinca alinir."), SideName(Side), Stake));
 		}
 	}
 	ForceNetUpdate();
+}
+
+bool AArmWrestleTable::CanPay(int32 Idx) const
+{
+	const ACH_Prisoner* P = GetSidePrisoner(Idx);
+	const UCOMP_PrisonerStash* Stash = P ? P->GetStashComponent() : nullptr;
+	return Stash && Stash->PersonalBlackMarketCoins >= Stake;
 }
 
 bool AArmWrestleTable::TryStartFight()
 {
 	// both stakes go in together, each checked by the server; a side that cannot pay any more is freed and the
 	// other keeps waiting
-	bool bCanPay[2] = { false, false };
-	for (int32 i = 0; i < 2; ++i)
-	{
-		const ACH_Prisoner* P = GetSidePrisoner(i);
-		const UCOMP_PrisonerStash* Stash = P ? P->GetStashComponent() : nullptr;
-		bCanPay[i] = Stash && Stash->PersonalBlackMarketCoins >= Stake;
-	}
+	const bool bCanPay[2] = { CanPay(0), CanPay(1) };
 	if (!bCanPay[0] || !bCanPay[1])
 	{
 		for (int32 i = 0; i < 2; ++i)
 		{
 			if (!bCanPay[i])
 			{
-				TellSide(i, FString::Printf(TEXT("Bilek guresi bahsi $%d. Cebinde yok."), Stake), false, true);
+				TellSide(i, FString::Printf(TEXT("Bahis $%d, cebinde o kadar yok."), Stake), false);
 				ReleaseSide(i);
 			}
 		}
@@ -655,31 +659,57 @@ bool AArmWrestleTable::TryStartFight()
 void AArmWrestleTable::StartFight()
 {
 	State = EArmWrestleState::Fight;
-	SecondsLeft = FightSeconds;
-	Balance = 0.f;
+	SecondsLeft = MatchNumbers.CountSeconds + MatchNumbers.FightSeconds;
 	LastWinner = -1;
-	BraceMask = 0;
-	SurgeMask = 0;
+	RematchMask = 0;
 	LocalCounterTime = -10.0;
+	Match.Start(MatchNumbers);
+	CopyMatch();
+
+	// The yard guard cannot resist watching (one who is after somebody has no time for it)
+	WatchingGuard.Reset();
+	bGuardTold = false;
+	if (AAI_GuardPatrol* Guard = AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), GuardRange); Guard && !Guard->bIsAlerted)
+	{
+		GuardSpot = GetActorLocation() - GetActorRightVector() * 260.f;
+		WatchingGuard = Guard;
+		Guard->DirectToLocation(GuardSpot, SecondsLeft, GetActorLocation(), EGuardAct::Watch);
+	}
+	ForceNetUpdate();
+}
+
+void AArmWrestleTable::CopyMatch()
+{
+	Balance = Match.Balance;
 	for (int32 i = 0; i < 2; ++i)
 	{
-		PendingPresses[i] = 0.f;
-		Grip[i] = 1.f;
-		CrampLeft[i] = 0.f;
-		PushRate[i] = 0.f;
-		SurgeEndTime[i] = -10.0;
-		bBracedThroughSurge[i] = false;
-		if (ACH_Prisoner* P = GetSidePrisoner(i))
-		{
-			Tell(Cast<APC_PrisonerController>(P->GetController()),
-				FString::Printf(TEXT("Mac basladi! Rakibin: %s"), *NameOf(GetSidePrisoner(1 - i))), ENotifySeverity::Success);
-		}
+		Grip[i] = Match.Grip[i];
+		CrampLeft[i] = Match.Cramp[i];
 	}
+	BraceMask = Match.BraceMask;
+	SurgeMask = Match.SurgeMask;
+	SpentMask = Match.SpentMask;
+	CounterMask = Match.CounterMask;
+}
 
-	// The yard guard cannot resist watching
-	if (AAI_GuardPatrol* Guard = AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), 2500.f))
+void AArmWrestleTable::TellGuardWatches()
+{
+	// only what is true: he may have refused (night, the locked gate), be on his way or run after somebody
+	const AAI_GuardPatrol* Guard = WatchingGuard.Get();
+	if (bGuardTold || !Guard || Guard->bIsAlerted || FVector::DistSquared(Guard->GetActorLocation(), GuardSpot) > FMath::Square(220.f)
+		|| FVector::DotProduct(Guard->GetActorForwardVector(), (GetActorLocation() - Guard->GetActorLocation()).GetSafeNormal2D()) < 0.7f)
 	{
-		Guard->DirectToLocation(GetActorLocation() - GetActorRightVector() * 260.f, FightSeconds, GetActorLocation(), EGuardAct::Watch);
+		return;
+	}
+	bGuardTold = true;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
+		const ACH_Prisoner* P = GetPrisoner(PC);
+		if (P && FVector::DistSquared(P->GetActorLocation(), GetActorLocation()) <= FMath::Square(GuardRange))
+		{
+			Tell(PC, TEXT("Gardiyan bilek güreşine daldı, arkasını görmüyor."));
+		}
 	}
 }
 
@@ -700,7 +730,7 @@ int32 AArmWrestleTable::SideOfController(const AController* Controller) const
 	return INDEX_NONE;
 }
 
-void AArmWrestleTable::TellSide(int32 Idx, const FString& Message, bool bGood, bool bFeedback)
+void AArmWrestleTable::TellSide(int32 Idx, const FString& Message, bool bGood)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(SideController[Idx].Get());
 	if (!Player)
@@ -708,18 +738,23 @@ void AArmWrestleTable::TellSide(int32 Idx, const FString& Message, bool bGood, b
 		const ACH_Prisoner* P = GetSidePrisoner(Idx);
 		Player = P ? Cast<APC_PrisonerController>(P->GetController()) : nullptr;
 	}
-	if (!Player)
+	// (gone: the money still lands in their record, PayOut)
+	Tell(Player, Message, bGood ? ENotifySeverity::Success : ENotifySeverity::Warning);
+}
+
+int32 AArmWrestleTable::StakeHeldFor(const ACH_Prisoner* Prisoner)
+{
+	if (Prisoner)
 	{
-		return; // gone: the money still lands in their record (PayOut)
+		for (TActorIterator<AArmWrestleTable> It(Prisoner->GetWorld()); It; ++It)
+		{
+			if (It->bStakesIn && (It->GetSidePrisoner(0) == Prisoner || It->GetSidePrisoner(1) == Prisoner))
+			{
+				return Stake;
+			}
+		}
 	}
-	if (bFeedback)
-	{
-		Player->Client_MiniGameFeedback(Message, bGood, true);
-	}
-	else
-	{
-		Tell(Player, Message, bGood ? ENotifySeverity::Success : ENotifySeverity::Info);
-	}
+	return 0;
 }
 
 void AArmWrestleTable::PayOut(int32 Idx, int32 Amount)
@@ -783,7 +818,7 @@ void AArmWrestleTable::ReleaseSide(int32 Idx)
 	OccupiedMask &= ~(1 << Idx);
 	SideController[Idx].Reset();
 	SidePlayerState[Idx].Reset();
-	PendingPresses[Idx] = 0.f;
+	RematchMask = 0; // nobody to wrestle again with
 	if (IsValid(P))
 	{
 		P->ReceiveControllerChangedDelegate.RemoveDynamic(this, &AArmWrestleTable::OnContestantControllerChanged);
@@ -820,7 +855,10 @@ void AArmWrestleTable::LeaveSide(int32 Idx, const TCHAR* Why)
 		return;
 	}
 	// waiting: nothing was taken yet, only the side is freed
-	TellSide(Idx, FString::Printf(TEXT("%s. Bahis alinmamisti."), Why), true, true);
+	if (Why)
+	{
+		TellSide(Idx, Why, false);
+	}
 	ReleaseSide(Idx);
 	if (OccupiedMask == 0)
 	{
@@ -838,55 +876,7 @@ void AArmWrestleTable::OnContestantControllerChanged(APawn* Pawn, AController* O
 	const int32 Idx = IndexOf(Cast<ACH_Prisoner>(Pawn));
 	if (Idx != INDEX_NONE && NewController != SideController[Idx].Get())
 	{
-		LeaveSide(Idx, TEXT("Bedenini biraktin"));
-	}
-}
-
-void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
-{
-	// Who: the side is the server's record for this controller. The old screen's RPC only counts for a player with
-	// no tactile component (presses then go one at a time, rate-limited per side); a tactile player presses LMB.
-	int32 Idx = IndexOf(GetPrisoner(Player));
-	if (Idx == INDEX_NONE)
-	{
-		Idx = SideOfController(Player);
-	}
-	if (Idx == INDEX_NONE)
-	{
-		return;
-	}
-	if (Value < 0)
-	{
-		LeaveSide(Idx, TEXT("Bilek guresinden kalktin"));
-		return;
-	}
-	if (State == EArmWrestleState::Over)
-	{
-		return; // the result is in: nothing changes it
-	}
-	if (State != EArmWrestleState::Fight || Value == 0)
-	{
-		return;
-	}
-	const ACH_Prisoner* Prisoner = GetSidePrisoner(Idx);
-	if (!Prisoner || Prisoner->GetTactileComponent())
-	{
-		return;
-	}
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastLegacyPressTime[Idx] < 1.0 / MaxPressesPerSecond)
-	{
-		return;
-	}
-	LastLegacyPressTime[Idx] = Now;
-	AddPress(Idx, 1.f);
-}
-
-void AArmWrestleTable::AddPress(int32 Idx, float Presses)
-{
-	if (Idx >= 0 && Idx < 2 && State == EArmWrestleState::Fight)
-	{
-		PendingPresses[Idx] = FMath::Min(PendingPresses[Idx] + Presses, MaxPressesPerSecond);
+		LeaveSide(Idx, nullptr);
 	}
 }
 
@@ -925,6 +915,10 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 	}
 
 	SecondsLeft = FMath::Max(0.f, SecondsLeft - DeltaSeconds);
+	if (State != EArmWrestleState::Waiting)
+	{
+		TellGuardWatches();
+	}
 
 	if (State == EArmWrestleState::Over)
 	{
@@ -935,6 +929,25 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			{
 				ReleaseSide(i);
 			}
+		}
+		if (RematchMask == (RematchOpen | 3))
+		{
+			// both want it and may still have spent their money meanwhile (a deal by voice, a bribe)
+			const bool bCanPay[2] = { CanPay(0), CanPay(1) };
+			if (bCanPay[0] && bCanPay[1])
+			{
+				TryStartFight();
+				return;
+			}
+			for (int32 i = 0; i < 2; ++i)
+			{
+				TellSide(i, bCanPay[i] ? FString(TEXT("Rakibinin parası bahse yetmiyor.")) : FString::Printf(TEXT("Bahis $%d, cebinde o kadar yok."), Stake), false);
+			}
+			SecondsLeft = 0.f;
+		}
+		if (OccupiedMask != 3)
+		{
+			SecondsLeft = FMath::Min(SecondsLeft, 1.f); // alone: no other round, he gets up soon
 		}
 		if (SecondsLeft <= 0.f || OccupiedMask == 0)
 		{
@@ -951,7 +964,7 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			if ((OccupiedMask & (1 << i)) && !IsStillSitting(i))
 			{
 				const ACH_Prisoner* Gone = GetSidePrisoner(i);
-				LeaveSide(i, Gone && Gone->IsTased() ? TEXT("Soklandigin icin bekleme iptal oldu") : TEXT("Masadan uzaklastigin icin bekleme iptal oldu"));
+				LeaveSide(i, Gone && Gone->IsTased() ? TEXT("Şoklandın, yerin boşaldı.") : TEXT("Masadan uzaklaştın."));
 				return;
 			}
 		}
@@ -970,90 +983,27 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// F5-09: every press spends grip and a tired arm pushes weaker. Run the grip out and the arm cramps and slips
-	// back, so hammering the key (or a macro at 20/s) loses to a steady, human pace of about 6-8 presses a second.
-	// G-15: who braces (RMB held on their own tactile session)
-	uint8 NewBrace = 0;
+	if (IsCounting())
+	{
+		return; // 3, 2, 1: nothing pressed counts yet, for nobody
+	}
+
+	// G-15: who braces (RMB held on their own tactile session); the rest is the rules' (ArmWrestleRules.h)
+	uint8 Braces = 0;
 	for (int32 i = 0; i < 2; ++i)
 	{
 		const ACH_Prisoner* C = GetSidePrisoner(i);
 		const URYTactileComponent* T = C ? C->GetTactileComponent() : nullptr;
 		if (T && T->GetActiveStation() == this && T->IsAltHeld())
 		{
-			NewBrace |= 1 << i;
+			Braces |= 1 << i;
 		}
 	}
-	BraceMask = NewBrace;
-
-	const float Alpha = 1.f - FMath::Exp(-DeltaSeconds / PushRateSmoothing);
-	float Push[2] = { 0.f, 0.f };
-	for (int32 i = 0; i < 2; ++i)
+	Match.Step(DeltaSeconds, Braces);
+	CopyMatch();
+	if (Match.IsPinned() || SecondsLeft <= 0.f)
 	{
-		float Presses = FMath::Min(PendingPresses[i], MaxPressesPerSecond * DeltaSeconds);
-		PendingPresses[i] -= Presses;
-		if (BraceMask & (1 << i))
-		{
-			// both hands set: no push, and holding on costs grip
-			Presses = 0.f;
-			Grip[i] -= BraceGripPerSecond * DeltaSeconds;
-		}
-		if (CrampLeft[i] > 0.f)
-		{
-			CrampLeft[i] = FMath::Max(0.f, CrampLeft[i] - DeltaSeconds);
-			Presses = 0.f;
-			PendingPresses[i] = 0.f;
-		}
-		// G-17: how hard this side is pushing right now (presses a second, smoothed): the surge meter
-		PushRate[i] += (Presses / FMath::Max(DeltaSeconds, 0.001f) - PushRate[i]) * Alpha;
-		Grip[i] = FMath::Min(1.f, Grip[i] + GripRecoverPerSecond * DeltaSeconds);
-		Push[i] = Presses * (MinGripStrength + (1.f - MinGripStrength) * Grip[i]);
-		Grip[i] -= Presses * GripCostPerPress;
-		if (Grip[i] <= 0.f)
-		{
-			Grip[i] = 0.f;
-			CrampLeft[i] = CrampSeconds;
-			Balance += i == 0 ? -CrampSlip : CrampSlip;
-			if (ACH_Prisoner* P = GetSidePrisoner(i))
-			{
-				Tell(Cast<APC_PrisonerController>(P->GetController()), TEXT("KOLUN KRAMP GIRDI! Cok hizli bastin, kolun kaydi. Duzenli bas."));
-			}
-		}
-	}
-
-	// G-17: a side pushing hard is surging; whoever braces through the other's surge may counter right after it
-	const double Now = GetWorld()->GetTimeSeconds();
-	uint8 NewSurge = 0;
-	for (int32 i = 0; i < 2; ++i)
-	{
-		const int32 Opp = 1 - i;
-		const bool bWas = (SurgeMask & (1 << i)) != 0;
-		const bool bNow = CrampLeft[i] <= 0.f && PushRate[i] >= (bWas ? SurgeOffRate : SurgeOnRate);
-		if (bNow && !bWas)
-		{
-			bBracedThroughSurge[Opp] = false; // a fresh wave: brace through this one
-		}
-		if (bNow && (BraceMask & (1 << Opp)))
-		{
-			bBracedThroughSurge[Opp] = true;
-		}
-		if (bWas && !bNow)
-		{
-			SurgeEndTime[i] = Now;
-		}
-		NewSurge |= bNow ? (1 << i) : 0;
-	}
-	SurgeMask = NewSurge;
-
-	const float Against0 = (BraceMask & 1) ? BraceFactor : 1.f;
-	const float Against1 = (BraceMask & 2) ? BraceFactor : 1.f;
-	Balance = FMath::Clamp(Balance + (Push[0] * Against1 - Push[1] * Against0) * PushPerPress, -1.f, 1.f);
-	if (FMath::Abs(Balance) >= 1.f)
-	{
-		Finish(Balance > 0.f ? 0 : 1);
-	}
-	else if (SecondsLeft <= 0.f)
-	{
-		Finish(FMath::Abs(Balance) < DrawBalance ? -1 : (Balance > 0.f ? 0 : 1));
+		Finish(Match.Leader());
 	}
 }
 
@@ -1066,7 +1016,15 @@ void AArmWrestleTable::Finish(int32 WinnerIdx, bool bForfeit)
 	{
 		return;
 	}
+	// G-153: gone while it still counted 3, 2, 1: nothing was wrestled, both stakes go back
+	const bool bNoMatch = bForfeit && IsCounting();
+	const bool bPinned = Match.IsPinned();
+	if (bNoMatch)
+	{
+		WinnerIdx = -1;
+	}
 	State = EArmWrestleState::Over;
+	OverSince = GetWorld()->GetTimeSeconds();
 	const bool bPay = bStakesIn;
 	bStakesIn = false;
 	for (int32 i = 0; i < 2; ++i)
@@ -1083,7 +1041,7 @@ void AArmWrestleTable::Finish(int32 WinnerIdx, bool bForfeit)
 			{
 				PayOut(i, Stake);
 			}
-			Msg = FString::Printf(TEXT("Berabere! $%d bahsin iade edildi."), Stake);
+			Msg = FString::Printf(TEXT("%s, $%d geri verildi."), bNoMatch ? TEXT("Maç başlamadan bitti") : TEXT("Berabere"), Stake);
 			bGood = true;
 		}
 		else if (i == WinnerIdx)
@@ -1092,27 +1050,26 @@ void AArmWrestleTable::Finish(int32 WinnerIdx, bool bForfeit)
 			{
 				PayOut(i, Stake * 2);
 			}
-			Msg = bForfeit ? FString::Printf(TEXT("Rakibin masayi birakti, kazandin! +$%d"), Stake * 2)
-				: FString::Printf(TEXT("BILEGI BUKTUN! +$%d"), Stake * 2);
+			Msg = FString::Printf(TEXT("%s +$%d"), bForfeit ? TEXT("Rakibin masadan kalktı, kazandın!") : bPinned ? TEXT("Bileği büktün!") : TEXT("Süre doldu, öndeydin!"), Stake * 2);
 			bGood = true;
 		}
 		else
 		{
-			Msg = bForfeit ? FString::Printf(TEXT("Masayi biraktin, bahsi rakibin aldi. -$%d"), Stake)
-				: FString::Printf(TEXT("%s kazandi. -$%d"), *NameOf(GetSidePrisoner(1 - i)), Stake);
+			Msg = bForfeit ? FString::Printf(TEXT("Masadan kalktın, bahsi rakibin aldı. -$%d"), Stake)
+				: FString::Printf(TEXT("%s kazandı. -$%d"), *NameOf(GetSidePrisoner(1 - i)), Stake);
 		}
-		TellSide(i, Msg, bGood, true);
+		TellSide(i, Msg, bGood);
 	}
 	LastWinner = static_cast<int8>(FMath::Clamp(WinnerIdx, -1, 1));
-	BraceMask = 0;
-	SurgeMask = 0;
+	BraceMask = SurgeMask = SpentMask = CounterMask = 0;
 	if (bForfeit)
 	{
 		ClearTable();
 		return;
 	}
-	// the pinned hands and "Kazandin!" stay for a moment; then both step back
-	SecondsLeft = OverSeconds;
+	// the pinned hands stay for a moment; G-153: then both may ask for another round, if both have the money
+	RematchMask = OccupiedMask == 3 && CanPay(0) && CanPay(1) ? RematchOpen : 0;
+	SecondsLeft = MatchNumbers.ResultSeconds + (RematchMask ? MatchNumbers.RematchSeconds : 0.f);
 	ForceNetUpdate();
 }
 
@@ -1127,9 +1084,9 @@ void AArmWrestleTable::ClearTable()
 	}
 	SecondsLeft = 0.f;
 	Balance = 0.f;
-	BraceMask = 0;
-	SurgeMask = 0;
+	BraceMask = SurgeMask = SpentMask = CounterMask = RematchMask = 0;
 	OccupiedMask = 0;
+	WatchingGuard.Reset();
 	Contestants.Init(nullptr, 2);
 	ForceNetUpdate();
 }
@@ -1139,12 +1096,12 @@ FText AArmWrestleTable::GetInteractPrompt_Implementation() const
 	switch (State)
 	{
 	case EArmWrestleState::Waiting:
-		return FText::FromString(FString::Printf(TEXT("[E] Rakip Ol - Bilek Guresi ($%d)"), Stake));
+		return FText::FromString(FString::Printf(TEXT("[E] Rakip Ol - Bilek Güreşi ($%d)"), Stake));
 	case EArmWrestleState::Fight:
 	case EArmWrestleState::Over:
-		return FText::FromString(TEXT("Bilek Guresi Suruyor"));
+		return FText::FromString(TEXT("Bilek Güreşi Sürüyor"));
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi - Tabureye Otur ($%d)"), Stake));
+		return FText::FromString(FString::Printf(TEXT("[E] Bilek Güreşi - Tabureye Otur ($%d)"), Stake));
 	}
 }
 
@@ -1166,7 +1123,7 @@ bool AArmWrestleTable::IsSurging(const ACH_Prisoner* Prisoner) const
 
 FText AArmWrestleTable::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tik] duzenli bas: it  |  [Sag Tik] basili: diren (rakip yuklenince)  |  [E] Birak"));
+	return FText::FromString(TEXT("[Sol Tık] Bastır  |  [Sağ Tık] Diren  |  [E] Kalk"));
 }
 
 void AArmWrestleTable::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
@@ -1178,26 +1135,35 @@ void AArmWrestleTable::TactileServerInput(APC_PrisonerController* PC, ERYTactile
 	}
 	const ACH_Prisoner* Prisoner = GetPrisoner(PC);
 	const int32 Idx = IndexOf(Prisoner);
-	if (Idx == INDEX_NONE || State != EArmWrestleState::Fight)
+	if (Idx == INDEX_NONE)
 	{
-		return; // waiting for the other hand (or the result is in): presses do nothing
+		return;
 	}
-	const int32 Opp = 1 - Idx;
 	const double Now = GetWorld()->GetTimeSeconds();
-	const URYTactileComponent* T = Prisoner->GetTactileComponent();
-	const bool bStillBracing = T && T->IsAltHeld();
-	if (bBracedThroughSurge[Idx] && !bStillBracing && !(SurgeMask & (1 << Opp)) && Now - SurgeEndTime[Opp] <= CounterWindowSeconds)
+	const double SincePress = Now - LastPressTime[Idx];
+	LastPressTime[Idx] = Now;
+	if (State == EArmWrestleState::Over)
 	{
-		// held on through the opponent's wave and struck as it ended
-		bBracedThroughSurge[Idx] = false;
-		PendingPresses[Idx] = FMath::Min(PendingPresses[Idx] + CounterPresses, MaxPressesPerSecond);
+		// G-153: he wants another round: a press of its own once the result has been seen, not the last of the hammering
+		if ((RematchMask & RematchOpen) && Now - OverSince >= MatchNumbers.ResultSeconds && SincePress >= CalmPress)
+		{
+			RematchMask |= 1 << Idx;
+			ForceNetUpdate();
+		}
+		return;
+	}
+	if (State != EArmWrestleState::Fight || IsCounting())
+	{
+		return; // waiting for the other hand, or it still counts 3, 2, 1: presses do nothing
+	}
+	const URYTactileComponent* T = Prisoner->GetTactileComponent();
+	if (Match.Press(Idx, T && T->IsAltHeld()))
+	{
+		// held on through the opponent's surge and struck as it ended
 		LastCounterSide = static_cast<uint8>(Idx);
 		++Counters;
 		OnRep_Counters();
-		Tell(PC, TEXT("KARSI HAMLE! Rakibin yuklenmesini karsilayip bastirdin."), ENotifySeverity::Success);
-		return;
 	}
-	AddPress(Idx, 1.f); // the tactile component already checked owner, range and pace
 }
 
 void AArmWrestleTable::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
@@ -1215,7 +1181,7 @@ void AArmWrestleTable::TactileServerEnded(APC_PrisonerController* PC, ERYTactile
 	}
 	if (Idx != INDEX_NONE)
 	{
-		LeaveSide(Idx, Reason == ERYTactileEndReason::Cancelled ? TEXT("Bilek guresinden kalktin") : TEXT("Masadan ayrildin"));
+		LeaveSide(Idx, Reason == ERYTactileEndReason::Cancelled ? nullptr : TEXT("Masadan ayrıldın."));
 	}
 }
 
@@ -1242,7 +1208,7 @@ void AArmWrestleTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileActio
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bFight = State == EArmWrestleState::Fight;
+	const bool bFight = State == EArmWrestleState::Fight && !IsCounting();
 	const bool bCramped = CrampLeft[Me] > 0.f;
 	const FVector Clasp = ClaspWorld();
 	// FOV punches at most every 0.15 s from input (a held key or a scroll wheel cannot stack them)
@@ -1267,11 +1233,11 @@ void AArmWrestleTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileActio
 			break;
 		}
 		++LocalPressesFelt;
-		const float Streak = static_cast<float>(FMath::Min(LocalStreak, 14));
+		const float Streak = (SpentMask & (1 << Me)) ? 0.f : static_cast<float>(FMath::Min(LocalStreak, 14)); // a spent arm has no drive
 		const bool bSurging = (SurgeMask & (1 << Me)) != 0;
 		// impact: the view drives into the table, the hands give a little towards my side
 		URYTactileFX::CameraKick(Prisoner, FVector(1.4f + 0.06f * Streak, 0.f, -0.5f), FRotator(-0.6f - 0.03f * Streak, 0.f, (LocalStreak & 1) ? 0.35f : -0.35f));
-		NudgeSpring.Kick(WinSign(Me) * (55.f + 3.f * Streak));
+		NudgeSpring.Kick(WinSign(Me) * ((SpentMask & (1 << Me)) ? 15.f : 55.f + 3.f * Streak));
 		if (bSurging && bCanPunch)
 		{
 			LastFovPunchTime = Now;
@@ -1381,19 +1347,25 @@ FVector AArmWrestleTable::ClaspWorld() const
 	return GetActorTransform().TransformPosition(LastClaspLocal.IsZero() ? TableTopLocal() + FVector(0.f, 0.f, ClaspHeight) : LastClaspLocal);
 }
 
+int32 AArmWrestleTable::CountStep() const
+{
+	if (State != EArmWrestleState::Fight)
+	{
+		return INDEX_NONE;
+	}
+	const float ToGo = SecondsLeft - MatchNumbers.FightSeconds;
+	if (ToGo > 0.f)
+	{
+		return FMath::Clamp(2 - FMath::FloorToInt(ToGo * 3.f / FMath::Max(MatchNumbers.CountSeconds, 0.1f)), 0, 2);
+	}
+	return ToGo > -0.6f ? 3 : INDEX_NONE;
+}
+
 FString AArmWrestleTable::GetLocalCountdown() const
 {
-	if (State != EArmWrestleState::Fight || !GetWorld())
-	{
-		return FString();
-	}
-	const double T = GetWorld()->GetTimeSeconds() - LocalFightStartTime;
-	if (T < 0.0 || T >= 1.35)
-	{
-		return FString();
-	}
 	static const TCHAR* Steps[] = { TEXT("3"), TEXT("2"), TEXT("1"), TEXT("BASTIR!") };
-	return Steps[FMath::Clamp(FMath::FloorToInt(T / 0.3), 0, 3)];
+	const int32 Step = CountStep();
+	return Step == INDEX_NONE ? FString() : FString(Steps[Step]);
 }
 
 bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
@@ -1401,96 +1373,120 @@ bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 	// Owning client: replicated table state and this machine's clock only
 	const int32 Me = IndexOf(Local);
 	const int32 Opp = Me == INDEX_NONE ? INDEX_NONE : 1 - Me;
-	Out.Title = INVTEXT("BILEK GURESI");
+	Out.Title = INVTEXT("Bilek güreşi");
 	Out.bPanelAside = true; // G-19: the hands fill the lower middle of the view
 	const bool bFight = State == EArmWrestleState::Fight;
 	const bool bOver = State == EArmWrestleState::Over;
 	const bool bOppHere = Opp != INDEX_NONE && (OccupiedMask & (1 << Opp)) != 0;
+	const FString Bet = FString::Printf(TEXT("$%d"), Stake);
 
 	if (!bFight && !bOver)
 	{
-		Out.Subtitle = INVTEXT("Rakip bekleniyor...");
-		Out.Status = FText::FromString(FString::Printf(TEXT("%s tarafindasin - bahis $%d, mac baslayinca alinir"), Me == INDEX_NONE ? TEXT("?") : SideName(Me), Stake));
+		Out.Subtitle = INVTEXT("Rakip bekleniyor");
+		Out.Status = FText::FromString(Bet + TEXT(" bahis, maç başlayınca alınır"));
 		Out.StatusTone = ERYTactileHudTone::Neutral;
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Birak"), true));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Kalk"), true));
 		return true;
 	}
 
-	Out.Subtitle = bOppHere ? FText::FromString(FString::Printf(TEXT("Rakip: %s"), *NameOf(GetSidePrisoner(Opp)))) : INVTEXT("Rakip");
-	Out.Progress = bFight ? FMath::Clamp(SecondsLeft / FightSeconds, 0.f, 1.f) : 0.f;
-	Out.ProgressText = bFight ? FText::FromString(FString::Printf(TEXT("%d sn"), FMath::CeilToInt(SecondsLeft))) : INVTEXT("Bitti");
+	Out.Subtitle = bOppHere ? FText::FromString(FString::Printf(TEXT("Rakip: %s"), *NameOf(GetSidePrisoner(Opp)))) : INVTEXT("Rakip kalktı");
+	const uint8 MyBit = Me != INDEX_NONE ? 1 << Me : 0;
+	const uint8 OppBit = Opp != INDEX_NONE ? 1 << Opp : 0;
 
-	const float Mine = GetBalanceFor(Local);
-	FRYTactileHudMeter BalanceMeter;
-	BalanceMeter.Label = INVTEXT("SEN  -  RAKIP");
-	BalanceMeter.Value = FMath::Clamp(0.5f + 0.5f * Mine, 0.f, 1.f);
-	BalanceMeter.ZoneMin = 0.5f;
-	BalanceMeter.ZoneMax = 1.f;
-	BalanceMeter.Tone = Mine > 0.1f ? ERYTactileHudTone::Good : (Mine < -0.1f ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral);
-	BalanceMeter.ValueText = Mine > 0.1f ? INVTEXT("Ondesin") : (Mine < -0.1f ? INVTEXT("Geridesin") : INVTEXT("Esit"));
-	Out.Meters.Add(BalanceMeter);
+	if (bOver)
+	{
+		// G-153: the result, then the question of another round
+		const bool bWon = Me != INDEX_NONE && LastWinner == Me;
+		const bool bAsk = (RematchMask & RematchOpen) && SecondsLeft < MatchNumbers.RematchSeconds;
+		const bool bIAsked = (RematchMask & MyBit) != 0;
+		const FString Result = LastWinner < 0 ? TEXT("Berabere.") : (bWon ? TEXT("Kazandın!") : TEXT("Kaybettin."));
+		Out.Status = FText::FromString(!bAsk ? Result : bIAsked ? FString(TEXT("Rakibin cevabı bekleniyor"))
+			: (RematchMask & OppBit) ? FString(TEXT("Rakibin rövanş istiyor")) : Result + TEXT(" Rövanş?"));
+		Out.StatusTone = LastWinner < 0 || bIAsked ? ERYTactileHudTone::Neutral : (bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
+		if (bAsk)
+		{
+			Out.Progress = FMath::Clamp(SecondsLeft / FMath::Max(MatchNumbers.RematchSeconds, 0.1f), 0.f, 1.f);
+			Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d sn"), FMath::CeilToInt(SecondsLeft)));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("Rövanş (%s)"), *Bet)), !bIAsked));
+		}
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Kalk")));
+		return true;
+	}
 
+	const float FightLeft = FMath::Min(SecondsLeft, MatchNumbers.FightSeconds);
+	Out.Progress = FMath::Clamp(FightLeft / FMath::Max(MatchNumbers.FightSeconds, 0.1f), 0.f, 1.f);
+	Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d sn"), FMath::CeilToInt(FightLeft)));
+
+	// who is ahead is seen on the hands; how much is left in the arm is not
 	const bool bCramped = Me != INDEX_NONE && CrampLeft[Me] > 0.f;
 	const float MyGrip = Me != INDEX_NONE ? Grip[Me] : 1.f;
 	FRYTactileHudMeter GripMeter;
-	GripMeter.Label = INVTEXT("KAVRAMA");
+	GripMeter.Label = INVTEXT("Kavrama");
 	GripMeter.Value = FMath::Clamp(MyGrip, 0.f, 1.f);
 	GripMeter.ZoneMin = 0.35f;
 	GripMeter.ZoneMax = 1.f;
 	GripMeter.Tone = bCramped ? ERYTactileHudTone::Bad : (MyGrip < 0.35f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good);
-	GripMeter.ValueText = bCramped ? INVTEXT("KRAMP") : FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MyGrip * 100.f)));
+	GripMeter.ValueText = bCramped ? INVTEXT("Kramp") : FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(MyGrip * 100.f)));
 	Out.Meters.Add(GripMeter);
 
-	const bool bOppSurge = Opp != INDEX_NONE && (SurgeMask & (1 << Opp)) != 0;
-	const bool bMeBrace = Me != INDEX_NONE && (BraceMask & (1 << Me)) != 0;
+	const float Mine = GetBalanceFor(Local);
+	const bool bOppSurge = (SurgeMask & OppBit) != 0;
+	const bool bMeBrace = (BraceMask & MyBit) != 0;
+	const bool bMySpent = (SpentMask & MyBit) != 0;
+	const bool bStrike = (CounterMask & MyBit) != 0;
+	const bool bCounting = IsCounting();
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (bOver)
+	auto Say = [&Out](const FText& Text, ERYTactileHudTone Tone)
 	{
-		const bool bWon = Me != INDEX_NONE && LastWinner == Me;
-		Out.Status = LastWinner < 0 ? INVTEXT("Berabere!") : (bWon ? INVTEXT("Kazandin!") : INVTEXT("Kaybettin"));
-		Out.StatusTone = LastWinner < 0 ? ERYTactileHudTone::Neutral : (bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
-	}
-	else if (const FString Count = GetLocalCountdown(); !Count.IsEmpty())
+		Out.Status = Text;
+		Out.StatusTone = Tone;
+	};
+	if (const FString Count = GetLocalCountdown(); !Count.IsEmpty())
 	{
-		// G-19: the hands lock: 3-2-1 knocks on this machine's clock (the presses count from the start, as before)
-		Out.Status = FText::FromString(Count);
-		Out.StatusTone = Count.Len() > 1 ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn;
+		Say(FText::FromString(Count), bCounting ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good);
 	}
 	else if (bCramped)
 	{
-		Out.Status = INVTEXT("Kramp! Kolun kaydi, bekle...");
-		Out.StatusTone = ERYTactileHudTone::Bad;
+		Say(INVTEXT("Kramp girdi, kolun kaydı"), ERYTactileHudTone::Bad);
 	}
-	else if (Now - LocalCounterTime < 1.2)
+	else if (bStrike)
+	{
+		// the moment the whole game is about
+		Say(bMeBrace ? INVTEXT("Sağ tuşu bırak ve bastır!") : INVTEXT("Şimdi bastır!"), ERYTactileHudTone::Good);
+	}
+	else if (Now - LocalCounterTime < 1.0)
 	{
 		const bool bMine = Me != INDEX_NONE && LastCounterSide == Me;
-		Out.Status = bMine ? INVTEXT("Karsi hamle!") : INVTEXT("Rakip karsi hamle yapti!");
-		Out.StatusTone = bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
+		Say(bMine ? INVTEXT("Karşı hamle!") : INVTEXT("Rakip karşı hamle yaptı"), bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
 	}
 	else if (bOppSurge)
 	{
-		Out.Status = bMeBrace ? INVTEXT("Diren! Bitince bastir") : INVTEXT("Rakip yukleniyor - Sag Tik ile diren");
-		Out.StatusTone = ERYTactileHudTone::Warn;
+		Say(bMeBrace ? INVTEXT("Dayan, yüklenmesi bitince bastır") : INVTEXT("Rakip yükleniyor, diren!"), ERYTactileHudTone::Warn);
+	}
+	else if (bMySpent)
+	{
+		Say(INVTEXT("Kolun yoruldu, biraz dinlen"), ERYTactileHudTone::Warn);
+	}
+	else if (SpentMask & OppBit)
+	{
+		Say(INVTEXT("Rakibin kolu yoruldu, bastır!"), ERYTactileHudTone::Good);
 	}
 	else if (MyGrip < 0.35f)
 	{
-		Out.Status = INVTEXT("Yavasla, kavraman bitiyor");
-		Out.StatusTone = ERYTactileHudTone::Warn;
+		Say(bMeBrace ? INVTEXT("Kavraman bitiyor, direnmeyi bırak") : INVTEXT("Kavraman bitiyor, yavaşla"), ERYTactileHudTone::Warn);
 	}
-	else if (Mine > 0.5f)
+	else if (SurgeMask & MyBit)
 	{
-		Out.Status = INVTEXT("Bastir, az kaldi!");
-		Out.StatusTone = ERYTactileHudTone::Good;
+		Say(INVTEXT("Yükleniyorsun, kolun yorulmadan dur"), ERYTactileHudTone::Neutral);
 	}
-	else if (Mine < -0.5f)
+	else if (FMath::Abs(Mine) > 0.5f)
 	{
-		Out.Status = INVTEXT("Dayan!");
-		Out.StatusTone = ERYTactileHudTone::Bad;
+		Say(Mine > 0.f ? INVTEXT("Az kaldı, bastır!") : INVTEXT("Dayan!"), Mine > 0.f ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
 	}
 
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("It"), bFight && !bCramped && !bOppSurge));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Diren (basili)"), bFight && bOppSurge));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Birak")));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Bastır"), !bCounting && !bCramped && !bMySpent && !bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Diren (basılı tut)"), bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), bCounting ? INVTEXT("Kalk") : INVTEXT("Kalk (bahis gider)")));
 	return true;
 }
 
@@ -2112,9 +2108,7 @@ void AArmWrestleTable::UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now)
 	// clock says how long it has been running)
 	if (bFight && PrevVisState != EArmWrestleState::Fight)
 	{
-		const double Elapsed = FMath::Max(0.0, static_cast<double>(FightSeconds - SecondsLeft));
-		bSawFightStart = Elapsed < 0.6;
-		LocalFightStartTime = Now - (bSawFightStart ? 0.0 : Elapsed);
+		bSawFightStart = MatchNumbers.CountSeconds + MatchNumbers.FightSeconds - SecondsLeft < 0.6f;
 		CountdownStep = bSawFightStart ? -1 : 3;
 		TiltSpring.Snap(Balance * 78.f);
 		NudgeSpring.Snap(0.f);
@@ -2136,8 +2130,8 @@ void AArmWrestleTable::UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now)
 	}
 	if (bFight && bSawFightStart)
 	{
-		const int32 Step = FMath::FloorToInt(static_cast<float>(Now - LocalFightStartTime) / 0.3f);
-		if (Step != CountdownStep && Step >= 0 && Step <= 3)
+		const int32 Step = CountStep(); // G-153: the table's own clock: "push!" is the moment from which presses count
+		if (Step != INDEX_NONE && Step != CountdownStep)
 		{
 			CountdownStep = Step;
 			if (Step < 3)
@@ -2311,12 +2305,14 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	// Waiting: only the waiting side's arm stands on its elbow pad; a match: both, hands clasped in the middle
 	const bool bBoth = State == EArmWrestleState::Fight || State == EArmWrestleState::Over;
 	const bool bFight = State == EArmWrestleState::Fight;
+	const bool bResult = State == EArmWrestleState::Over && Now - OverStartTime < MatchNumbers.ResultSeconds;
 	const bool bSideShown[2] = { bBoth || (OccupiedMask & 1) != 0, bBoth || (OccupiedMask & 2) != 0 };
 	for (int32 s = 0; s < 2; ++s)
 	{
 		ShowArm(s, ClaspRig, bBoth);
 		ShowArm(s, OpenRig, !bBoth && bSideShown[s]);
-		StakePiles[s]->SetVisibility(bSideShown[s]);
+		// G-153: after the end the money is taken; a bet on the table again: he wants another round
+		StakePiles[s]->SetVisibility(bSideShown[s] && (State != EArmWrestleState::Over || bResult || (RematchMask & (1 << s))));
 	}
 
 	// the bodies: all restores first, then the poses (a side swap or a player from another table is given back
@@ -2347,9 +2343,9 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	{
 		Target = Balance * 78.f;
 	}
-	else if (State == EArmWrestleState::Over && LastWinner >= 0)
+	else if (bResult && LastWinner >= 0)
 	{
-		Target = WinSign(LastWinner) * 90.f;
+		Target = WinSign(LastWinner) * 90.f; // (then the hands come up again, ready for another round)
 	}
 	if (FreezeTimer > 0.f)
 	{
@@ -2362,7 +2358,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 			NudgeSpring.Kick(PendingNudge);
 			PendingNudge = 0.f;
 		}
-		const bool bSlam = State == EArmWrestleState::Over && LastWinner >= 0;
+		const bool bSlam = bResult && LastWinner >= 0;
 		TiltSpring.Update(Target, DeltaSeconds, bSlam ? 5.f : 3.f, bSlam ? 0.45f : 1.f);
 		NudgeSpring.Update(0.f, DeltaSeconds, 5.5f, 0.42f);
 		if (FMath::Abs(TiltSpring.Value) > 90.f)

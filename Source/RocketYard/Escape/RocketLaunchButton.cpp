@@ -39,5 +39,5 @@ void ARocketLaunchButton::Interact_Implementation(AController* Interactor)
 
 FText ARocketLaunchButton::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Kalkis Dugmesi"));
+	return FText::FromString(TEXT("[E] Kalkış Düğmesi"));
 }

@@ -104,8 +104,14 @@ struct FOkeyShown
 	UPROPERTY() int16 Penalty[4] = { 0, 0, 0, 0 };
 	UPROPERTY() int16 Points[4] = { 0, 0, 0, 0 };
 	UPROPERTY() int16 Total[4] = { 0, 0, 0, 0 };
-	/** Plain okey: somebody has no points left. The next hand starts a new count */
+	/** The match is over (plain okey: somebody has no points left; 101: the last hand is played). The next hand starts a new one */
 	UPROPERTY() bool bCountOver = false;
+	/** G-153: hands finished in this match */
+	UPROPERTY() uint8 Hands = 0;
+	/** Bit per stool: somebody else sits there than the one who played the hand whose result is shown */
+	UPROPERTY() uint8 Joined = 0;
+	/** Bit per stool: who has won the match */
+	UPROPERTY() uint8 Champion = 0;
 
 	/** Server time: from when the next move counts (the tiles have landed), and when the server plays itself */
 	UPROPERTY() float ReadyAt = 0.f;
@@ -132,8 +138,6 @@ public:
 	static constexpr int32 DrawChoice = 1001;
 	static constexpr int32 TakeChoice = 1002;
 	static constexpr int32 GiveBackChoice = 1003;
-	/** + 0 plain okey, 1 101 */
-	static constexpr int32 KindChoice = 1010;
 	/** + group * 200 + tile: 101, lay a tile off */
 	static constexpr int32 AddChoice = 10000;
 	/** In the cellblock's own space: in the yard before it, beside the card table */
@@ -169,6 +173,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "0.0")) float ResultSeconds = 4.f;
 	/** Plain okey: everybody starts with this many and loses some with every hand he does not win */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 StartPoints = 20;
+	/** G-153, 101: a match is so many hands, the fewest points win it */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "1")) int32 HundredHands = 5;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 WinPoints = 2;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 DoubleWinPoints = 4;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 IndicatorPoints = 1;
@@ -200,8 +206,15 @@ protected:
 
 	// ASeatedGameTable
 	virtual bool IsGameOn() const override { return Shown.Phase == EOkeyPhase::Play; }
+	virtual bool IsInHand(int32 Seat) const override { return Shown.Phase == EOkeyPhase::Play && (Shown.Seats & (1 << Seat)) != 0; }
 	virtual void SeatTaken(int32 Seat) override;
 	virtual void SeatLeft(int32 Seat, const FString& Name) override;
+	/** 0 plain okey, 1 101 */
+	virtual int32 NumGameKinds() const override { return 2; }
+	virtual int32 GetGameKind() const override { return Shown.bHundred ? 1 : 0; }
+	virtual const TCHAR* GameKindName(int32 Kind) const override { return Kind == 1 ? TEXT("101") : TEXT("Düz okey"); }
+	virtual void ChangeGameKind(int32 Kind) override;
+	virtual FString ScoreLine() const override { return ScoresOf(Shown.Total, FirstTotal(), INDEX_NONE); }
 
 private:
 	// ---- server
@@ -210,7 +223,16 @@ private:
 	void Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result, bool bByServer = false);
 	void OnTurnTimeout();
 	void EndHand();
+	/** The last tile is thrown: the points, and whether that was the match */
+	void FinishHand();
+	/** A new match: everybody starts again */
 	void ClearTotals();
+	/** What everybody starts a match with, and what somebody has who sits down in one: whoever missed a hand is not better off than those who played */
+	int32 FirstTotal() const { return Shown.bHundred ? 0 : StartPoints; }
+	int32 TotalOnJoining(int32 Seat) { return JoinCount(Seat, FirstTotal(), Shown.bHundred ? 1 : -1); }
+	/** Whoever sits there now played the hand that is shown */
+	bool HasPlayed(int32 Seat) const { return (Shown.Seats & ~Shown.Joined & (1 << Seat)) != 0; }
+	FString ChampionNames(int32 Me) const;
 	/** Copies what may be seen out of the rules and sends each hand to its owner alone */
 	void Publish(bool bNewTurn);
 	/** The clock of whoever's turn it is, from in so many seconds on */

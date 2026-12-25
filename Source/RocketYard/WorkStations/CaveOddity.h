@@ -14,6 +14,7 @@
 class ACaveHopper;
 class ACH_Prisoner;
 class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
 struct FCollisionQueryParams;
 struct FRYSavedGoods;
 class UDataTable;
@@ -90,6 +91,10 @@ struct FCaveOddityRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") bool bAtBelly = false;
 	/** Size of the two arms round it in the own view, 0 = none */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float ArmsScale = 0.f;
+	/** G-156: a hit that takes or gives more speed than this (cm/s) cracks it; a fall out of the hands is about 450. 0 = it never breaks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float BreakSpeed = 0.f;
+	/** G-156: its speed when it is thrown with a full swing (cm/s): the lighter, the faster. 0 = nobody can throw it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float ThrowSpeed = 0.f;
 
 	/** How far it works (cm): the drum for guards, the horn's blast, the megaphone's voice, the gnome's attention, the lamp on the disco ball */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float Range = 600.f;
@@ -115,7 +120,7 @@ struct FCaveOddityRow : public FTableRowBase
 
 /** Something everybody hears and sees once */
 UENUM()
-enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit };
+enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit, Crack, Swing, Catch };
 
 UCLASS()
 class ROCKETYARD_API ACaveOddity : public AActor, public IInteractableInterface
@@ -144,6 +149,35 @@ public:
 	static float SizeOfStone(int32 Stone);
 	/** G-75: pieces that lie about do not stop a blow of the pick */
 	static void IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params);
+
+	// ---- G-156: a dear find cracks when it hits something hard, and any single piece can be thrown and caught in the air ----
+	static constexpr int32 MaxWear = 3;
+	/** Server: so many cracks; what cannot break (goods, stone, the rubber duck) keeps none */
+	void SetWear(int32 NewWear);
+	int32 GetWear() const { return Wear; }
+	/** The row says how hard a hit it takes; goods of the quota never wear, whatever the row says */
+	bool CanWear() const;
+	/** Server: it was in somebody's hands before (it comes out of the cart): the next hard hit counts */
+	void NoteHandled() { bHandled = true; }
+	/** What so many cracks leave of a price: 100, 75, 50, 25 % */
+	static int32 WornValue(int32 Value, int32 InWear);
+	/** Behind the name: ", çatlak"; nothing for a whole one */
+	static const TCHAR* WearWords(int32 InWear);
+	/** Server: somebody was thrown off his balance: something dear falls out of his hands and is not put down gently */
+	static void KnockFrom(ACH_Prisoner* Who);
+	/** One piece that one prisoner can swing: no basket, no tool, nothing that takes two */
+	bool CanBeThrown() const;
+	/** So long the key is held for a throw at all, and for the hardest one (s) */
+	static constexpr float ThrowHoldLeast = 0.25f;
+	static constexpr float ThrowHoldFull = 0.8f;
+	/** Server: he throws what he carries where he looks. HoldSeconds is only what his machine says; false = it cannot be thrown (from) here */
+	static bool HandleThrow(ACH_Prisoner* Prisoner, float HoldSeconds);
+	/** Server and his own machine: whose throw it is; he cannot catch it himself in the first moment */
+	void NoteThrown(const ACH_Prisoner* By);
+	/** The piece that flies by within his reach while his hands are empty; the server and his own machine ask the same */
+	static ACaveOddity* CatchInReach(const ACH_Prisoner* Prisoner);
+	/** Capital letters, the Turkish ones too (FString::ToUpper knows only a to z) */
+	static FString Upper(const FString& Text);
 
 	// ---- G-89: goods (wood, corn, fish, stone...): every piece is picked up and put down by hand. CaveOddityGoods.cpp ----
 	/** Goods are pieces in the world; everything else stays in the bag */
@@ -222,7 +256,9 @@ public:
 	static bool HandleDrop(ACH_Prisoner* Prisoner);
 
 	FName GetRow() const { return RowName; }
-	int32 GetValue() const { return Info.Value; }
+	/** What it is worth now: G-156, a cracked one less. An ore of the mine: what the scale pays for it */
+	int32 GetValue() const;
+	/** G-156: with its cracks: "Trampet, çatlak" */
 	FString GetFindName() const;
 	FVector GetSafeSpot() const { return SafeSpot; }
 	/** Server: where it comes back to when it gets lost; bGoThere = it moves there now */
@@ -273,6 +309,8 @@ protected:
 	/** G-103: SecondMesh of the row */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SecondVisual;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> CobMesh;
+	/** G-156: the cracks on the model, one mesh for all of them; made with the first one */
+	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> CrackLines;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> HornSound;
@@ -291,6 +329,8 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Row) TArray<FInventoryItemData> Inside;
 	/** G-82: 1..5 */
 	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 BasketLevel = 1;
+	/** G-156: cracks, 0..MaxWear */
+	UPROPERTY(ReplicatedUsing = OnRep_Wear) uint8 Wear = 0;
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
@@ -299,6 +339,7 @@ protected:
 
 	UFUNCTION() void OnRep_Row();
 	UFUNCTION() void OnRep_Wake();
+	UFUNCTION() void OnRep_Wear();
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Fx(ECaveOddityFx Fx, FVector_NetQuantize At, float Strength);
 	UFUNCTION() void OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
@@ -311,6 +352,10 @@ private:
 	/** G-75: the hopper that stands near enough before him to take a piece, full or not; null = none */
 	static ACaveHopper* HopperInReach(const ACH_Prisoner* Prisoner);
 	void ShowMesh(UStaticMesh* Mesh);
+	/** G-156: draws the cracks anew, only when their number or the model has changed */
+	void ShowWear();
+	/** G-156: it is in the air; its speed as this machine knows it */
+	bool IsFlying(FVector& OutVelocity) const;
 	/** Ticks every frame from now on */
 	void Wake();
 	void SetTickEvery(float Seconds);
@@ -358,6 +403,19 @@ private:
 	void Loosen(const FVector& Velocity);
 	void Rest(UPrimitiveComponent* Floor);
 	void Use(ACH_Prisoner* Prisoner, float Charge);
+	/** G-156: one crack more, for everybody to hear and to see */
+	void CrackOnce(const FVector& At);
+	/** G-156: out of his hands as they are, not laid down */
+	void LetFall(const ACH_Prisoner* From, const FVector& Velocity);
+	/** G-156: from there (his own side of every wall) as far towards To as a piece of this size gets */
+	FVector ClearWay(const ACH_Prisoner* Who, const FVector& From, const FVector& To) const;
+	/** G-156: Power 0..1; false = there is no room for it before him */
+	bool Throw(ACH_Prisoner* Prisoner, float Power);
+	void CatchBy(ACH_Prisoner* Prisoner);
+	/** G-156: a thrown piece on its way from From to To goes into the basket or the mine cart it hits; true = nothing is left of it */
+	bool LandIn(const FVector& From, const FVector& To);
+	/** The stone or ore goes into the box of the mine cart; what finds no room stays. false = it was full. Can destroy this */
+	bool GoInto(ACaveHopper* Into, ACH_Prisoner* Who);
 	/** G-76: the ore he holds goes into his hidden pocket and this piece is gone; stays in his hands when there is no room */
 	void Pocket(ACH_Prisoner* Prisoner);
 
@@ -404,6 +462,9 @@ private:
 	/** The mesh on the body's centre */
 	FTransform VisualRest;
 	bool bVisualMoved = false;
+	/** G-156: the cracks that are drawn, and on which model */
+	int32 ShownWear = 0;
+	TWeakObjectPtr<UStaticMesh> ShownWearOn;
 	/** G-102, every machine: the model slides from where it was seen to its new place on the bed; from the bed */
 	FTransform GlideFrom;
 	double GlideSince = -1.0;
@@ -422,6 +483,9 @@ private:
 	/** Whose camera went down to the seat on this machine */
 	TWeakObjectPtr<ACH_Prisoner> LowEye;
 	double AwakeUntil = 0.0;
+	/** Who threw it last; on a client only its own prisoner */
+	TWeakObjectPtr<const ACH_Prisoner> Thrower;
+	double ThrownAt = -100.0;
 
 	// clients: the last movement the server sent
 	FVector NetLocation = FVector::ZeroVector;
@@ -448,7 +512,14 @@ private:
 	double NextLampCheck = 0.0;
 	double LitUntil = 0.0;
 	bool bTrodden = false;
-	TWeakObjectPtr<const ACH_Prisoner> Thrower;
+	/** G-156: somebody has had it in his hands; before that no hit counts */
+	bool bHandled = false;
+	/** G-156: thrown and not come to rest yet: it can land in a basket */
+	bool bThrown = false;
+	FVector FlewFrom = FVector::ZeroVector;
+	double NextCrack = 0.0;
+	/** G-156: whose noise it is when it breaks */
+	TWeakObjectPtr<ACH_Prisoner> LastHands;
 	TMap<TWeakObjectPtr<ACH_Prisoner>, double> KnockedAt;
 };
 

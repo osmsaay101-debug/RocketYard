@@ -1,4 +1,4 @@
-// Shared by CaveOddity.cpp and CaveOddityGoods.cpp only
+// Shared by CaveOddity.cpp, CaveOddityGoods.cpp and BrakeCart.cpp only
 #pragma once
 
 #include "CoreMinimal.h"
@@ -19,4 +19,28 @@ namespace OddLocal
 	bool HandsFree(const ACH_Prisoner* Who);
 	/** Something that can move and carry a find along: the elevator's cage, the cart's hopper, the tuktuk's bed */
 	bool CarriesThings(const UPrimitiveComponent* Floor);
+
+	// G-156: a stack in the belt bag knows its cracks only as a sum (FInventoryItemData::Cracks), one piece of it has the average.
+	// Templates, so that this builds with and without that field.
+	template <typename ItemType>
+	int32 WearOf(const ItemType& Item)
+	{
+		if constexpr (requires { Item.Cracks; })
+		{
+			return FMath::Clamp(FMath::RoundToInt(static_cast<float>(Item.Cracks) / FMath::Max(1, Item.Quantity)), 0, 3);
+		}
+		else
+		{
+			return 0;
+		}
+	}
+
+	template <typename ItemType>
+	void GiveWear(ItemType& Item, int32 Wear)
+	{
+		if constexpr (requires { Item.Cracks; })
+		{
+			Item.Cracks = Wear * FMath::Max(1, Item.Quantity);
+		}
+	}
 }

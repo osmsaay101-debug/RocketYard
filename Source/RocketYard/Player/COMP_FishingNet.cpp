@@ -102,7 +102,7 @@ void UCOMP_FishingNet::ServerThrow(float Power)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Me->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balikcilik sadece balikcilik iskelesi cevresinde yapilabilir!")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balık yalnızca balıkçı iskelesinin çevresinde tutulur!")), ENotifySeverity::Warning);
 		}
 		return;
 	}

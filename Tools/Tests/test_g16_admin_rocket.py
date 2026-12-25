@@ -1,4 +1,4 @@
-# G-16 - F10 admin panel "ROKETI KUR": one click and the rocket is finished.
+# G-16 - F10 admin panel "ROKETİ KUR": one click and the rocket is finished.
 #   The host opens the panel: the button is there with a readable label, the close button too.
 #   The client asks the server for it (every player has the panel, G-104): on the server and on the client all twelve parts are on (G-53), the island
 #   state shows 100 %, the finished rocket shows. The host's click after that changes nothing. There is a tied-down chair for
@@ -48,7 +48,7 @@ def c_button():
     T.check("F10 opens the admin panel on the host", p is not None)
     if not p:
         return
-    T.check("the panel has the 'ROKETI KUR' button (Btn_Action5)", label(p, "Btn_Action5") == "ROKETI KUR", repr(label(p, "Btn_Action5")))
+    T.check("the panel has the 'ROKETİ KUR' button (Btn_Action5)", label(p, "Btn_Action5") == "ROKETİ KUR", repr(label(p, "Btn_Action5")))
     T.check("the close button is still there", label(p, "Btn_Close") == "[F10] KAPAT", repr(label(p, "Btn_Close")))
     T.shot(0, "admin_panel_rocket_button")
 

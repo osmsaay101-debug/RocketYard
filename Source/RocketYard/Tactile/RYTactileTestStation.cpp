@@ -68,7 +68,7 @@ FText ARYTactileTestStation::GetInteractPrompt_Implementation() const
 
 FText ARYTactileTestStation::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tik] Vur  [E] Birak"));
+	return FText::FromString(TEXT("[Sol Tık] Vur  [E] Bırak"));
 }
 
 void ARYTactileTestStation::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)

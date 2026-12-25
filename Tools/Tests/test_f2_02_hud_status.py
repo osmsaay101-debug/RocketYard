@@ -32,12 +32,12 @@ def s_start():
             T.check("%s: quota row %s" % (sd, e.resource_id), ok, d)
             T.check("%s: quota label %s" % (sd, e.resource_id), T.text(k, "Txt_QuotaLabel_%s" % e.resource_id) == str(e.display_name),
                     repr(T.text(k, "Txt_QuotaLabel_%s" % e.resource_id)))
-        T.check("%s: phase name" % sd, T.text(k, "Txt_PhaseName") == "GUNDUZ", repr(T.text(k, "Txt_PhaseName")))
+        T.check("%s: phase name" % sd, T.text(k, "Txt_PhaseName") == "GÜNDÜZ", repr(T.text(k, "Txt_PhaseName")))
         T.check("%s: timer still shown" % sd, ":" in (T.text(k, "Txt_PhaseTimer") or ""), repr(T.text(k, "Txt_PhaseTimer")))
-        want = ("BU GECE: " + boat) if boat else "GECE TEKNESI: gece belli olur"
+        want = ("BU GECE: " + boat) if boat else "GECE TEKNESİ: gece belli olur"
         T.check("%s: tonight's boat line" % sd, T.text(k, "Txt_ActiveNightBoat") == want, repr(T.text(k, "Txt_ActiveNightBoat")))
         T.check("%s: rocket stage" % sd, T.text(k, "Txt_RocketStage") == "ROKET 0/5: baslanmadi", repr(T.text(k, "Txt_RocketStage")))
-        T.check("%s: rocket next part" % sd, (T.text(k, "Txt_RocketNext") or "").startswith("SONRAKI PARCA: 1."), repr(T.text(k, "Txt_RocketNext")))
+        T.check("%s: rocket next part" % sd, (T.text(k, "Txt_RocketNext") or "").startswith("SONRAKİ PARÇA: 1."), repr(T.text(k, "Txt_RocketNext")))
 
 
 def s_add_wood():
@@ -72,7 +72,7 @@ def s_after_rocket():
     for k in (0, 1):
         sd = T.side(k)
         T.check("%s: rocket stage 1" % sd, (T.text(k, "Txt_RocketStage") or "").startswith("ROKET 1/5: 1."), repr(T.text(k, "Txt_RocketStage")))
-        T.check("%s: rocket next part 2" % sd, (T.text(k, "Txt_RocketNext") or "").startswith("SONRAKI PARCA: 2."), repr(T.text(k, "Txt_RocketNext")))
+        T.check("%s: rocket next part 2" % sd, (T.text(k, "Txt_RocketNext") or "").startswith("SONRAKİ PARÇA: 2."), repr(T.text(k, "Txt_RocketNext")))
         bar = T.widget(k, "Bar_RocketProgress")
         T.check("%s: rocket bar 20%%" % sd, bar is not None and abs(bar.get_editor_property("percent") - 0.2) < 0.01, "%.2f" % (bar.get_editor_property("percent") if bar else -1))
     T.gm().advance_phase()
@@ -81,7 +81,7 @@ def s_after_rocket():
 
 def s_evening():
     for k in (0, 1):
-        T.check("%s: phase name evening" % T.side(k), T.text(k, "Txt_PhaseName") == "AKSAM KONTROLU", repr(T.text(k, "Txt_PhaseName")))
+        T.check("%s: phase name evening" % T.side(k), T.text(k, "Txt_PhaseName") == "AKŞAM KONTROLÜ", repr(T.text(k, "Txt_PhaseName")))
 
 
 def s_night():
@@ -89,7 +89,7 @@ def s_night():
     for k in (0, 1):
         sd = T.side(k)
         T.check("%s: phase name night" % sd, T.text(k, "Txt_PhaseName") == "GECE", repr(T.text(k, "Txt_PhaseName")))
-        T.check("%s: boat at the pier" % sd, T.text(k, "Txt_ActiveNightBoat") == "ISKELEDE: " + boat, repr(T.text(k, "Txt_ActiveNightBoat")))
+        T.check("%s: boat at the pier" % sd, T.text(k, "Txt_ActiveNightBoat") == "İSKELEDE: " + boat, repr(T.text(k, "Txt_ActiveNightBoat")))
 
 
 T.run("f2_02_hud_status", [

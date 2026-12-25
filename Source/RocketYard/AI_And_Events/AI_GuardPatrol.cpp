@@ -1,8 +1,11 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "WorkStations/FarmCropPlot.h"
+#include "MaterialDomain.h"
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
@@ -957,7 +960,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 	{
 		if (AGM_PrisonIsland::IsInsideCellblock(Target->GetActorLocation()))
 		{
-			Tell(Target, TEXT("Yatagina yetistin! Gardiyan seni uyuyor sandi."), ENotifySeverity::Success);
+			Tell(Target, TEXT("Yatağına yetiştin! Gardiyan seni uyuyor sandı."), ENotifySeverity::Success);
 		}
 		StopChase();
 		return;
@@ -991,7 +994,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 			NextTripCheckTimer = FMath::FRandRange(6.0f, 9.0f);
 			GetCharacterMovement()->StopMovementImmediately();
 			Multicast_PlayTripAndFall();
-			Tell(Target, TEXT("Gardiyan ayagina takilip dustu! Simdi kac!"), ENotifySeverity::Success);
+			Tell(Target, TEXT("Gardiyan ayağına takılıp düştü! Şimdi kaç!"), ENotifySeverity::Success);
 			return;
 		}
 		NextTripCheckTimer = FMath::FRandRange(4.5f, 7.0f);
@@ -1006,7 +1009,7 @@ void AAI_GuardPatrol::BeginFrisk(ACH_Prisoner* Prisoner)
 	bSearching = false;
 	bGateSearch = false;
 	FriskTimer = 0.f;
-	Tell(Prisoner, TEXT("DUR! Ust aramasi, kimildama! (Rusvet icin gardiyana [E])"), ENotifySeverity::Danger);
+	Tell(Prisoner, TEXT("DUR! Üst araması, kımıldama! (Rüşvet için gardiyana [E])"), ENotifySeverity::Danger);
 }
 
 void AAI_GuardPatrol::EndFrisk(float Cooldown)
@@ -1040,7 +1043,7 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 	{
 		EndFrisk(FriskCooldownSeconds);
 		Target->GetStashComponent()->AddSuspicion(20.f);
-		Tell(Target, TEXT("GARDIYANDAN KACIYORSUN! (+%20 suphe)"), ENotifySeverity::Danger);
+		Tell(Target, TEXT("GARDİYANDAN KAÇIYORSUN! (+%20 şüphe)"), ENotifySeverity::Danger);
 		ProvokeByPrisoner(Target);
 		return;
 	}
@@ -1059,13 +1062,13 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 			}
 			if (bAtGate)
 			{
-				Tell(Target, TEXT("Gardiyan: Temizsin, gec."), ENotifySeverity::Success);
+				Tell(Target, TEXT("Gardiyan: Temizsin, geç."), ENotifySeverity::Success);
 			}
 			else
 			{
 				const float Relief = FGuardRulesRow::Get().CleanRelief;
 				Target->GetStashComponent()->ReduceSuspicion(Relief);
-				Tell(Target, *FString::Printf(TEXT("Temiz ciktin. (-%%%.0f suphe) Yoluna devam et."), Relief), ENotifySeverity::Success);
+				Tell(Target, *FString::Printf(TEXT("Temiz çıktın. (-%%%.0f şüphe) Yoluna devam et."), Relief), ENotifySeverity::Success);
 			}
 		}
 		return;
@@ -1328,7 +1331,7 @@ bool AAI_GuardPatrol::TickFollow(float DeltaSeconds)
 	}
 	if (Target->GetStashComponent()->SuspicionLevel <= Rules.FollowUntil)
 	{
-		Tell(Target, TEXT("Gardiyan pesini birakti."), ENotifySeverity::Success);
+		Tell(Target, TEXT("Gardiyan peşini bıraktı."), ENotifySeverity::Success);
 		StopFollowing(0.f);
 		return false;
 	}
@@ -1490,7 +1493,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 					Stash->AddSuspicion(NightSpotSuspicionPerSecond * 3.5f * DeltaSeconds);
 					if (Stash->SuspicionLevel >= FriskSuspicion)
 					{
-						Tell(Prisoner, TEXT("GARDIYAN SENI HISSETTI! Kogusa kac!"), ENotifySeverity::Danger);
+						Tell(Prisoner, TEXT("GARDİYAN SENİ HİSSETTİ! Koğuşa kaç!"), ENotifySeverity::Danger);
 						ProvokeByPrisoner(Prisoner);
 						return;
 					}
@@ -1521,14 +1524,14 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 			if (ShoutCooldown <= 0.f)
 			{
 				ShoutCooldown = 10.f;
-				Tell(Prisoner, TEXT("Fener isigi ustunde! Saklan, yoksa yakalanirsin."), ENotifySeverity::Warning);
+				Tell(Prisoner, TEXT("Fener ışığı üstünde! Saklan, yoksa yakalanırsın."), ENotifySeverity::Warning);
 			}
 			// G-130: faster spotting when the prisoner is close to the guard
 			const float Mult = Dist < 450.f ? 3.5f : (Dist < 850.f ? 1.8f : 1.0f);
 			Stash->AddSuspicion(NightSpotSuspicionPerSecond * Mult * DeltaSeconds);
 			if (Stash->SuspicionLevel >= FriskSuspicion)
 			{
-				Tell(Prisoner, TEXT("GARDIYAN SENI GORDU! Kogusa kac!"), ENotifySeverity::Danger);
+				Tell(Prisoner, TEXT("GARDİYAN SENİ GÖRDÜ! Koğuşa kaç!"), ENotifySeverity::Danger);
 				ProvokeByPrisoner(Prisoner);
 				return;
 			}
@@ -1545,7 +1548,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 		if (Phase == EDayPhase::EveningBridgeCheck && ShoutCooldown <= 0.f && !AGM_PrisonIsland::IsOnDormIsland(PLoc))
 		{
 			ShoutCooldown = 12.f;
-			Tell(Prisoner, TEXT("Gardiyan: Herkes kogusa! Kapi kapanmak uzere!"), ENotifySeverity::Warning);
+			Tell(Prisoner, TEXT("Gardiyan: Herkes koğuşa! Kapı kapanmak üzere!"), ENotifySeverity::Warning);
 			WaypointPauseTimer = FMath::Max(WaypointPauseTimer, 1.5f);
 			FaceTowards(PLoc, 1.f);
 		}
@@ -1561,7 +1564,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 	}
 	if (bIsAlerted || TripPhaseTimer > 0.f || StandUpPhaseTimer > 0.f)
 	{
-		Tell(Prisoner, TEXT("Su an seni dinleyecek halde degil!"), ENotifySeverity::Warning);
+		Tell(Prisoner, TEXT("Şu an seni dinleyecek halde değil!"), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -1573,7 +1576,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 		const int32 Price = GetBribePrice(Prisoner);
 		if (!Stash->SpendPersonalCoins(Price))
 		{
-			Tell(Prisoner, *FString::Printf(TEXT("Gardiyan: Bos cep konusmaz. ($%d lazim)"), Price), ENotifySeverity::Warning);
+			Tell(Prisoner, *FString::Printf(TEXT("Gardiyan: Boş cep konuşmaz. ($%d lazım)"), Price), ENotifySeverity::Warning);
 			return;
 		}
 		Stash->ReduceSuspicion(Rules.BribeRelief);
@@ -1581,16 +1584,16 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 		{
 			EndFrisk(FriskCooldownSeconds);
 		}
-		Tell(Prisoner, *FString::Printf(TEXT("Gardiyan parayi cebe atti: Ben bir sey gormedim. (-%%%.0f suphe)"), Rules.BribeRelief), ENotifySeverity::Success);
+		Tell(Prisoner, *FString::Printf(TEXT("Gardiyan parayı cebe attı: Ben bir şey görmedim. (-%%%.0f şüphe)"), Rules.BribeRelief), ENotifySeverity::Success);
 		return;
 	}
 
 	static const TCHAR* const Lines[] = {
-		TEXT("Gardiyan: Kotani doldur, aksam rahat edersin."),
-		TEXT("Gardiyan: Baliklarin ici kontrol edilmiyor... Yani, ediliyor! Isine bak."),
-		TEXT("Gardiyan: Gece yoklama var. Yatagindan kacani hucreye atarim."),
+		TEXT("Gardiyan: Kotanı doldur, akşam rahat edersin."),
+		TEXT("Gardiyan: Balıkların içi kontrol edilmiyor... Yani, ediliyor! İşine bak."),
+		TEXT("Gardiyan: Gece yoklama var. Yatağından kaçanı hücreye atarım."),
 		TEXT("Gardiyan: O sigorta kutusu yine atarsa ben tamir edecegim. Of."),
-		TEXT("Gardiyan: Bilek guresi platformunda kimin kolu daha saglam, gorecegiz."),
+		TEXT("Gardiyan: Bilek güreşi platformunda kimin kolu daha sağlam, göreceğiz."),
 	};
 	Tell(Prisoner, Lines[FMath::RandHelper(UE_ARRAY_COUNT(Lines))]);
 	if (DirectedTravelTimer <= 0.f)
@@ -1624,7 +1627,7 @@ FText AAI_GuardPatrol::GetInteractPrompt_Implementation() const
 	const ACH_Prisoner* Prisoner = LocalPlayer ? Cast<ACH_Prisoner>(LocalPlayer->GetPawn()) : nullptr;
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	const bool bBribe = Prisoner && (FriskTarget == Prisoner || Prisoner->GetStashComponent()->SuspicionLevel >= Rules.BribeFrom);
-	return FText::FromString(bBribe ? FString::Printf(TEXT("[E] Rusvet Ver ($%d, -%%%.0f Suphe)"), GetBribePrice(Prisoner), Rules.BribeRelief) : TEXT("[E] Gardiyanla Konus"));
+	return FText::FromString(bBribe ? FString::Printf(TEXT("[E] Rüşvet Ver ($%d, -%%%.0f Şüphe)"), GetBribePrice(Prisoner), Rules.BribeRelief) : TEXT("[E] Gardiyanla Konuş"));
 }
 
 bool AAI_GuardPatrol::CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const
@@ -1691,6 +1694,10 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 
 bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
 {
+	if (UCOMP_PrisonerWatch::IsCoveredFrom(TargetPrisoner, GetActorLocation()))
+	{
+		return false; // G-155: the corn has no collision, but it hides whoever moves slowly in it
+	}
 	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
 	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
 	const FVector TargetHead = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 68.f);
@@ -1699,12 +1706,19 @@ bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
 	Params.AddIgnoredActor(this);
 	auto HasClearLine = [&](const FVector& Point) -> bool
 	{
+		// G-159: the balls round the cobs and weeds, there for the use key, are no wall
+		FCollisionQueryParams Through = Params;
 		FHitResult HitResult;
-		if (GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, Point, ECC_Visibility, Params))
+		for (int32 Plants = 0; Plants < 24 && GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, Point, ECC_Visibility, Through); ++Plants)
 		{
-			return HitResult.GetActor() == TargetPrisoner;
+			if (!ADenseCornfieldManager::IsSeeThrough(HitResult.GetActor()))
+			{
+				return HitResult.GetActor() == TargetPrisoner;
+			}
+			Through.AddIgnoredActor(HitResult.GetActor());
+			HitResult = FHitResult();
 		}
-		return true;
+		return !HitResult.bBlockingHit;
 	};
 
 	return HasClearLine(TargetHead) || HasClearLine(TargetChest);

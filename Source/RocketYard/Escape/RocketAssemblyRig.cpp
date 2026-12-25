@@ -1,16 +1,19 @@
 // Rocket Yard - G-120: ARocketSiteBase as a station worked by hand (before: a 2D task screen, G-24): who is at it, the part each
 // task that is done puts on the rocket (G-53: one task, one part), and the rig next to the console: a board with four bolts, a
 // weld seam and a pressure gauge. The rules are in Escape/RocketAssemblyRules.h; the rig shows the worker his own copy of them
-// close up, everyone else the tasks done and the sparks and sounds of the work.
+// close up, everyone else the tasks done and the sparks and sounds of the work. G-160: the lever, what is kept, the noise and the
+// hush are in Escape/RocketCrew.cpp.
 #include "Escape/RocketSiteBase.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "AI_And_Events/WatchRules.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Escape/RocketAssemblyRules.h"
+#include "Escape/RocketRigHelper.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -37,7 +40,7 @@ namespace RocketRig
 
 	// where the view stands for each board and what it looks at
 	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(98.f, -55.f, 122.f) };
-	constexpr float ViewFov = 60.f;
+	constexpr float ViewFov = 64.f; // the cans on the upper beam are still in it
 	constexpr float ViewFollows = 0.12f; // the view leans after the hand by this much
 
 	constexpr double HandScale = 1.8;   // cm per look unit
@@ -46,6 +49,9 @@ namespace RocketRig
 	// The others hear and see the work at most this often (s), and only this near (cm)
 	constexpr double PulseInterval = 0.25;
 	constexpr float PulseRadius = 4000.f;
+
+	/** G-160: seconds the worker's machine may take to learn that the lever was let go and to say so */
+	constexpr double HelpGrace = 2.5;
 
 	/** A place on a board: Right and Up as the player sees it, Front out of the board (rig space) */
 	FVector OnBoard(int32 Task, double Right, double Up, double Front)
@@ -102,20 +108,25 @@ bool ARocketSiteBase::CanUseRig(const APC_PrisonerController* Player) const
 void ARocketSiteBase::ServerBeginWork(APC_PrisonerController* Player)
 {
 	// Taken before the session begins: it may end at once (a window is up on the player's machine)
-	RigWorker = Player;
+	SetRigWorker(Player);
 	WorkBuilt = PartsBuilt;
 	LastPulseTime = -100.0;
-	if (!URYTactileComponent::FindFor(Player)->ServerBeginSession(this))
+	ServerWork.Reset();
+	WorkStart = FPlatformTime::Seconds();
+	bTakeNextGame = true; // the session makes the server's copy of the work first
+	const bool bBegan = URYTactileComponent::FindFor(Player)->ServerBeginSession(this);
+	bTakeNextGame = false;
+	if (!bBegan)
 	{
-		RigWorker = nullptr;
+		ServerWork.Reset();
+		SetRigWorker(nullptr);
 	}
 }
 
 void ARocketSiteBase::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
 {
 	// RYRocket::EParam. A task whose part is not here is not played: the work ends before it
-	const int32 Done = FMath::Clamp(GetStageTasksDone(), 0, TasksPerStage - 1);
-	Out = { static_cast<float>(GetWorkStage()), static_cast<float>(Done), static_cast<float>(Done + FMath::Max(1, CountPartsAtHand(PC))) };
+	WorkParams(FMath::Clamp(GetStageTasksDone(), 0, TasksPerStage - 1) + FMath::Max(1, CountPartsAtHand(PC)), Out);
 }
 
 void ARocketSiteBase::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
@@ -124,6 +135,21 @@ void ARocketSiteBase::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskE
 	{
 		return;
 	}
+	// G-160: how loud that was
+	const float Quieter = IsValid(RigHelper) && RigHelper->IsHelping() ? FRocketCrewRow::Get().HelpNoise : 1.f;
+	if (Event.Id == RYRocket::EvMiss)
+	{
+		ServerNoise(FWatchRulesRow::Get().RocketMiss * Quieter);
+	}
+	else if (Event.Id == RYRocket::EvBoltTick)
+	{
+		ServerNoise(FRocketCrewRow::Get().TurnNoise * Quieter);
+	}
+	else if (Event.Id == RYRocket::EvWork && FMath::RoundToInt(Event.A) != RYRocket::WorkBad)
+	{
+		ServerNoise(FWatchRulesRow::Get().RocketWork * Quieter);
+	}
+
 	if (Event.Id == RYRocket::EvTaskDone)
 	{
 		// The part goes on now, whoever watches the rocket sees it; leaving early takes nothing back
@@ -154,8 +180,8 @@ void ARocketSiteBase::TaskServerFinished(APC_PrisonerController* PC, int32 Outco
 	if (!IsFinished())
 	{
 		const FName Next = GetNextPartId();
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Roket %d/%d. Siradaki parca: %s%s"), PartsBuilt, PartCount, *GetPartLabel(Next),
-			HasPartReady(Next) ? TEXT("") : TEXT(" (kacakcidan al)"))), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Roket %d/%d. Sıradaki parça: %s%s"), PartsBuilt, PartCount, *GetPartLabel(Next),
+			HasPartReady(Next) ? TEXT("") : TEXT(" (kaçakçıdan al)"))), ENotifySeverity::Success);
 	}
 }
 
@@ -164,7 +190,8 @@ void ARocketSiteBase::TactileServerEnded(APC_PrisonerController* PC, ERYTactileE
 	// an old worker's late end must not free the rig under the next one
 	if (HasAuthority() && RigWorker.Get() == PC)
 	{
-		RigWorker = nullptr;
+		ServerKeepWork(true);
+		SetRigWorker(nullptr);
 	}
 }
 
@@ -174,18 +201,28 @@ void ARocketSiteBase::ServerCheckWorker()
 	URYTactileComponent* Tactile = PC ? URYTactileComponent::FindFor(PC) : nullptr;
 	if (!Tactile || !Tactile->IsWorkingAt(this))
 	{
-		RigWorker = nullptr; // the session ended somewhere else
+		ServerKeepWork(true);
+		SetRigWorker(nullptr); // the session ended somewhere else
 	}
 	else if (PartsBuilt != WorkBuilt)
 	{
 		Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // a part went on in another way meanwhile
+	}
+	else if (ServerWork && ServerWork->Outcome == 0
+		&& ((ServerWork->bHelp && !(IsValid(RigHelper) && RigHelper->HelpedWithin(RocketRig::HelpGrace)))
+			|| ServerWork->LastSetback > Hush.Setbacks // no honest machine names one that has not happened
+			|| (ServerWork->LastSetback < Hush.Setbacks && FPlatformTime::Seconds() > SetbackDue)))
+	{
+		// G-160: his machine says nothing of a lever that nobody holds any more, or of what came loose: no work goes on like that
+		Tactile->ServerEndSession(ERYTactileEndReason::Interrupted);
 	}
 }
 
 void ARocketSiteBase::ServerEndRigSession(ERYTactileEndReason Reason)
 {
 	const APC_PrisonerController* PC = RigWorker.Get();
-	RigWorker = nullptr; // first: TactileServerEnded has nothing left to do for this worker
+	SetRigWorker(nullptr); // first: TactileServerEnded has nothing left to do for this worker
+	ServerWork.Reset();
 	if (URYTactileComponent* Tactile = PC ? URYTactileComponent::FindFor(PC) : nullptr; Tactile && Tactile->IsWorkingAt(this))
 	{
 		Tactile->ServerEndSession(Reason);
@@ -272,43 +309,124 @@ void ARocketSiteBase::UpdateRig()
 	{
 		return;
 	}
-	RYRocket::FLogic Idle;
-	Idle.Start(1, { static_cast<float>(GetWorkStage()), static_cast<float>(GetStageTasksDone()) });
+	// what is fitted and, G-160, how far the task at hand is
+	TArray<float> Params;
+	WorkParams(TasksPerStage, Params);
+	if (!ShownWork)
+	{
+		ShownWork = MakeShared<RYRocket::FLogic>();
+	}
+	ShownWork->Start(1, std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
 	RigHand = FRocketRigHand();
-	DrawRig(Idle);
+	DrawRig(*ShownWork);
+	if (ShownStage != ShownWork->Stage || !HasActorBegunPlay() || !URYTactileFX::ShowsCosmetics(this))
+	{
+		ShownStage = ShownWork->Stage;
+		for (int32 i = 0; i < RYRocket::NumBolts; ++i)
+		{
+			ShownTurn[i] = ShownWork->Bolts[i].Share() * RYRocket::BoltAngle;
+		}
+	}
+	bBoltsTurn = true;
+	TurnShownBolts(0.f);
+}
+
+void ARocketSiteBase::TurnShownBolts(float DeltaSeconds)
+{
+	if (!bBoltsTurn || bWorksHere || !ShownWork)
+	{
+		return;
+	}
+	bBoltsTurn = false;
+	for (int32 i = 0; i < RYRocket::NumBolts; ++i)
+	{
+		const RYRocket::FBolt& Bolt = ShownWork->Bolts[i];
+		const double Goal = Bolt.Share() * RYRocket::BoltAngle;
+		ShownTurn[i] = FMath::Abs(Goal - ShownTurn[i]) < 0.02 ? Goal : FMath::FInterpTo(ShownTurn[i], Goal, static_cast<double>(DeltaSeconds), 5.0);
+		bBoltsTurn |= ShownTurn[i] != Goal;
+		DrawBolt(i, ShownWork->Stage, Bolt.Rot + ShownTurn[i] - Goal, ShownTurn[i] / RYRocket::BoltAngle);
+	}
+}
+
+void ARocketSiteBase::DrawBolt(int32 Index, int32 Stage, double Rot, double Share)
+{
+	using namespace RocketRig;
+	if (!RigBolts.IsValidIndex(Index) || !BoltSeats.IsValidIndex(Index))
+	{
+		return;
+	}
+	double X, Y;
+	RYRocket::BoltAt(Stage, Index, X, Y);
+	BoltSeats[Index]->SetRelativeLocation(OnBoard(RYRocket::TaskBolts, X, Y, 0.0));
+	RigBolts[Index]->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskBolts, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Share))),
+		FRotator(0.f, 0.f, -FMath::RadiansToDegrees(static_cast<float>(Rot)))); // clockwise for the player
 }
 
 void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 {
 	using namespace RocketRig;
-	for (int32 i = 0; i < RigBolts.Num(); ++i)
+	if (bWorksHere) // the others: TurnShownBolts
 	{
-		double X, Y;
-		RYRocket::BoltAt(Work.Stage, i, X, Y);
-		const RYRocket::FBolt& Bolt = Work.Bolts[i];
-		const float Turned = -FMath::RadiansToDegrees(static_cast<float>(Bolt.Rot)); // clockwise for the player
-		BoltSeats[i]->SetRelativeLocation(OnBoard(RYRocket::TaskBolts, X, Y, 0.0));
-		RigBolts[i]->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskBolts, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Bolt.Share()))),
-			FRotator(0.f, 0.f, Turned));
+		for (int32 i = 0; i < RYRocket::NumBolts; ++i)
+		{
+			DrawBolt(i, Work.Stage, Work.Bolts[i].Rot, Work.Bolts[i].Share());
+		}
 	}
 	SeamPlates->SetRelativeRotation(FRotator(0.f, 0.f, Work.Stage % 2 ? 180.f : 0.f)); // the same curve upside down (RYRocket::SeamY)
+	// G-160: each bead stands for the three or four points around it and is whole only when all of them are. The seam between the first
+	// and the last place that was touched has to be closed: what is still open there glows, so nobody has to look for it
+	bool bWhole[Beads] = {}, bBegun[Beads] = {};
+	float Mean[Beads] = {};
+	int32 FirstBegun = Beads, LastBegun = -1, NumWhole = 0;
+	for (int32 i = 0; i < Beads; ++i)
+	{
+		const int32 From = i * (RYRocket::NumSeam - 1) / (Beads - 1);
+		const int32 To = i == Beads - 1 ? RYRocket::NumSeam : (i + 1) * (RYRocket::NumSeam - 1) / (Beads - 1);
+		bWhole[i] = true;
+		for (int32 k = From; k < To; ++k)
+		{
+			bWhole[i] &= Work.Seam[k].Fill >= 1;
+			bBegun[i] |= Work.Seam[k].Fill > 0.02;
+			Mean[i] += static_cast<float>(Work.Seam[k].Fill) / (To - From);
+		}
+		NumWhole += bWhole[i] ? 1 : 0;
+		if (bBegun[i])
+		{
+			FirstBegun = FMath::Min(FirstBegun, i);
+			LastBegun = i;
+		}
+	}
+	// nearly done, or nearly at an end: the end counts as well
+	if (NumWhole > Beads * 2 / 3 || FirstBegun <= 2)
+	{
+		FirstBegun = 0;
+	}
+	if (NumWhole > Beads * 2 / 3 || LastBegun >= Beads - 3)
+	{
+		LastBegun = Beads - 1;
+	}
+	RigHand.Gaps = 0;
+	bool bLastWasGap = false;
 	for (int32 i = 0; i < WeldBeads.Num(); ++i)
 	{
 		const RYRocket::FSeamPoint& P = Work.Seam[i * (RYRocket::NumSeam - 1) / (Beads - 1)];
 		UStaticMeshComponent* Bead = WeldBeads[i];
-		const bool bThere = P.Fill > 0.12;
-		Bead->SetVisibility(bThere);
-		if (!bThere)
+		const bool bMelts = Work.bArc && bBegun[i] && FMath::Square(P.X - Work.TX) + FMath::Square(P.Y - Work.TY) < FMath::Square(3.2);
+		const bool bGap = !bWhole[i] && !bMelts && i >= FirstBegun && i <= LastBegun;
+		RigHand.Gaps += bGap && !bLastWasGap ? 1 : 0;
+		bLastWasGap = bGap;
+		Bead->SetVisibility(bWhole[i] || bMelts || bGap);
+		if (!Bead->IsVisible())
 		{
 			continue;
 		}
 		// each bead lies along the groove, no two the same
 		const double Slope = (RYRocket::SeamY(Work.Stage, P.X + 0.3) - RYRocket::SeamY(Work.Stage, P.X - 0.3)) / 0.6;
-		const float Size = static_cast<float>(0.4 + 0.6 * P.Fill) * (i % 3 == 1 ? 1.08f : 1.f);
+		const FVector Size = bGap ? FVector(0.3, 1.0, 0.45) : FVector((bWhole[i] ? 1.0 : 0.35 + 0.45 * Mean[i]) * (i % 3 == 1 ? 1.08 : 1.0));
 		Bead->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskSeam, P.X, P.Y, 0.0),
 			FRotator(0.f, 0.f, FMath::RadiansToDegrees(static_cast<float>(FMath::Atan(Slope)))));
-		Bead->SetRelativeScale3D(FVector(Size));
-		ShowBeadHeat(i, RigHand.Heat[i]);
+		Bead->SetRelativeScale3D(Size);
+		ShowBeadHeat(i, RigHand.Heat[i], bGap);
 	}
 	for (int32 i = 0; i < BandMarks.Num(); ++i)
 	{
@@ -319,12 +437,12 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 	PumpHandle->SetRelativeLocation(PumpTop - FVector(0.f, 0.f, RigHand.Pump * PumpStroke));
 }
 
-void ARocketSiteBase::ShowBeadHeat(int32 Index, float Heat)
+void ARocketSiteBase::ShowBeadHeat(int32 Index, float Heat, bool bGap)
 {
 	// a cold bead has the model's own material
 	UStaticMeshComponent* Bead = WeldBeads[Index];
 	const bool bGlows = Bead->GetNumOverrideMaterials() > 0;
-	if (Heat < 0.03f || !URYTactileFX::ShowsCosmetics(this))
+	if ((Heat < 0.03f && !bGap) || !URYTactileFX::ShowsCosmetics(this))
 	{
 		if (bGlows)
 		{
@@ -335,8 +453,10 @@ void ARocketSiteBase::ShowBeadHeat(int32 Index, float Heat)
 	UMaterialInstanceDynamic* Glow = bGlows ? Cast<UMaterialInstanceDynamic>(Bead->GetMaterial(0)) : URYTactileFX::Paint(Bead, FLinearColor::White, 1.f);
 	if (Glow)
 	{
-		Glow->SetVectorParameterValue(TEXT("Color"), RocketRig::HotColor(Heat));
-		Glow->SetScalarParameterValue(TEXT("Glow"), 0.6f + 7.f * Heat * Heat);
+		// a gap breathes for the worker: it is no hot metal, it is work left
+		const float Breath = bWorksHere && GetWorld() ? 0.5f + 0.5f * FMath::Sin(static_cast<float>(FMath::Fmod(GetWorld()->GetTimeSeconds(), 100.0)) * 6.5f) : 0.4f;
+		Glow->SetVectorParameterValue(TEXT("Color"), bGap ? FLinearColor(1.f, 0.14f, 0.02f) : RocketRig::HotColor(Heat));
+		Glow->SetScalarParameterValue(TEXT("Glow"), bGap ? 0.9f + 3.f * Breath : 0.6f + 7.f * Heat * Heat);
 	}
 }
 
@@ -344,7 +464,19 @@ void ARocketSiteBase::ShowBeadHeat(int32 Index, float Heat)
 
 TSharedPtr<FRYTaskLogic> ARocketSiteBase::MakeHandGame() const
 {
-	return MakeShared<RYRocket::FLogic>();
+	TSharedRef<RYRocket::FLogic> Work = MakeShared<RYRocket::FLogic>();
+	if (bTakeNextGame)
+	{
+		// G-160: the server's copy. The site notes down how far it is, and lets it believe in a helper only if there is one
+		bTakeNextGame = false;
+		ServerWork = Work;
+		Work->MayHelp = [Site = TWeakObjectPtr<const ARocketSiteBase>(this)]
+		{
+			const ARocketRigHelper* Helper = Site.IsValid() ? Site->GetRigHelper() : nullptr;
+			return IsValid(Helper) && Helper->HelpedWithin(RocketRig::HelpGrace);
+		};
+	}
+	return Work;
 }
 
 void ARocketSiteBase::TactileLocalBegin(ACH_Prisoner* Prisoner)
@@ -357,6 +489,7 @@ void ARocketSiteBase::TactileLocalEnd(ACH_Prisoner* Prisoner)
 	WorkSpanner->SetVisibility(false);
 	WorkTorch->SetVisibility(false);
 	bWorksHere = false;
+	ShownStage = -1;
 	UpdateRig();
 }
 
@@ -407,6 +540,16 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	if (!Work)
 	{
 		return;
+	}
+	// G-160: what the server says of the lever and of the hush goes into the work at a step of this machine's own, so that both copies
+	// of the rules change at the same one
+	if (const bool bHeld = IsValid(RigHelper) && RigHelper->IsHelping(); Work->bHelp != bHeld)
+	{
+		Tactile->LocalTaskInput(RYRocket::InHelp, bHeld ? 1 : 0, 0);
+	}
+	if (Work->LastSetback < Hush.Setbacks)
+	{
+		Tactile->LocalTaskInput(RYRocket::InSetback, Hush.Setbacks, 0);
 	}
 	const FTransform& Rig = RigRoot->GetComponentTransform();
 	const int32 Task = Work->Cur;
@@ -515,7 +658,7 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		break;
 	case RYRocket::EvTaskDone:
 		Play(StepDoneSound, ERYProcSfx::Thud, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), 0.8f, 1.1f);
-		Note(TEXT("Tamam, parca yerinde!"), ERYTactileHudTone::Good);
+		Note(TEXT("Tamam, parça yerinde!"), ERYTactileHudTone::Good);
 		break;
 	case RYRocket::EvBoltGrab:
 		Play(nullptr, ERYProcSfx::Click, Bolt, 0.6f, 0.8f);
@@ -529,18 +672,18 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		Play(nullptr, ERYProcSfx::Squeak, Bolt, 0.6f, 0.8f);
 		URYTactileFX::Burst(this, Bolt, Front, FRYBurstParams::Sparks(12), BoltStripFX);
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.5f, 0.4f, 0.f), FRotator(0.f, 0.f, 1.2f));
-		Note(TEXT("Dis siyirdi! Geri cevir"), ERYTactileHudTone::Bad);
+		Note(TEXT("Diş sıyırdı! Geri çevir."), ERYTactileHudTone::Bad);
 		break;
 	case RYRocket::EvBoltFixed:
 		Play(nullptr, ERYProcSfx::Click, Bolt, 0.8f, 1.2f);
-		Note(TEXT("Dis duzeldi, yavas sik"), ERYTactileHudTone::Good);
+		Note(TEXT("Diş düzeldi, yavaş sık."), ERYTactileHudTone::Good);
 		break;
 	case RYRocket::EvBoltTight:
 		Play(nullptr, ERYProcSfx::Thud, Bolt, 0.8f, 1.1f);
 		Play(nullptr, ERYProcSfx::Click, Bolt, 0.9f, 0.7f);
 		URYTactileFX::Burst(this, Bolt, Front, FRYBurstParams::Sparks(6));
 		URYTactileFX::CameraKick(Prisoner, FVector(1.f, 0.f, 0.f), FRotator(0.f, 0.f, -0.6f));
-		Note(TEXT("Siki!"), ERYTactileHudTone::Good);
+		Note(TEXT("Sıkı!"), ERYTactileHudTone::Good);
 		break;
 	case RYRocket::EvBurn:
 	{
@@ -549,7 +692,7 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		Play(BoltStripSound, ERYProcSfx::Hiss, Hole, 0.8f, 1.3f);
 		URYTactileFX::Burst(this, Hole, FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 6), WeldSmokeFX);
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.2f, 0.f, 0.3f));
-		Note(TEXT("Delindi! Tek yerde durma"), ERYTactileHudTone::Bad);
+		Note(TEXT("Delindi! Tek yerde durma."), ERYTactileHudTone::Bad);
 		break;
 	}
 	case RYRocket::EvStroke:
@@ -560,12 +703,22 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		Play(FuelOverflowSound, ERYProcSfx::Hiss, Gauge, 1.f, 0.8f);
 		URYTactileFX::Burst(this, Rig.TransformPosition(RocketRig::Valve), FVector::UpVector, FRYBurstParams::Steam(12), FuelSteamFX);
 		URYTactileFX::CameraKick(Prisoner, FVector(-2.f, 0.f, 0.f), FRotator(0.8f, 0.f, 0.f));
-		Note(TEXT("Tisss! Fazla basinc"), ERYTactileHudTone::Bad);
+		Note(TEXT("Tısss! Fazla basınç."), ERYTactileHudTone::Bad);
 		break;
 	case RYRocket::EvRound:
 		Play(nullptr, ERYProcSfx::Click, Gauge, 1.f, 0.9f);
 		Play(FuelOverflowSound, ERYProcSfx::Hiss, Gauge, 0.4f, 1.3f);
-		Note(TEXT("Oldu, simdi ikinci basinc"), ERYTactileHudTone::Good);
+		Note(TEXT("Oldu, şimdi ikinci basınç."), ERYTactileHudTone::Good);
+		break;
+	case RYRocket::EvHelp:
+		Play(nullptr, Index ? ERYProcSfx::Ratchet : ERYProcSfx::Squeak, Rig.TransformPosition(ARocketRigHelper::PlaceAtRig + FVector(0.f, 0.f, 90.f)), 0.5f, 0.8f);
+		Note(Index ? TEXT("Kol tutuluyor, hızlan!") : TEXT("Kol boşaldı, yavaş!"), Index ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
+		break;
+	case RYRocket::EvSetback:
+		Play(BoltStripSound, ERYProcSfx::Crack, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), 1.f, 0.7f);
+		URYTactileFX::Burst(this, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), Front, FRYBurstParams::Smoke(FLinearColor(0.3f, 0.27f, 0.24f), 8));
+		URYTactileFX::CameraKick(Prisoner, FVector(-1.6f, 0.f, 0.8f), FRotator(0.f, 0.f, 1.4f));
+		Note(TEXT("Sarsıntı işin yarısını söktü!"), ERYTactileHudTone::Bad);
 		break;
 	default:
 		break;
@@ -590,9 +743,11 @@ bool ARocketSiteBase::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 		{
 			Tight += Bolt.bDone ? 1 : 0;
 		}
-		Status = FString::Printf(TEXT("Civata %d/%d"), Tight, RYRocket::NumBolts);
-		Key(TEXT("LMB"), TEXT("Civatayi tut"), Work->Held < 0);
-		Key(TEXT("Mouse"), TEXT("Saat yonunde cevir, acele etme"), Work->Held >= 0);
+		Out.TallyDone = Tight;
+		Out.TallyOf = RYRocket::NumBolts;
+		Status = TEXT("Cıvataları sık");
+		Key(TEXT("LMB"), TEXT("Cıvatayı tut"), Work->Held < 0);
+		Key(TEXT("Mouse"), Work->bHelp ? TEXT("Saat yönünde çevir") : TEXT("Saat yönünde çevir, acele etme"), Work->Held >= 0);
 	}
 	else if (Work->Cur == RYRocket::TaskSeam)
 	{
@@ -601,21 +756,30 @@ bool ARocketSiteBase::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 		{
 			Filled += P.Fill;
 		}
-		Status = FString::Printf(TEXT("Dikis %%%d"), FMath::FloorToInt32(Filled * 100.0 / RYRocket::NumSeam));
-		Key(TEXT("LMB"), TEXT("Basili tut: ark"), !Work->bArc);
-		Key(TEXT("Mouse"), TEXT("Dikisi sabit hizla izle"), Work->bArc);
+		// never 100 while something is open; the torch down and holes left: say so
+		const int32 Percent = FMath::Min(99, FMath::FloorToInt32(Filled * 100.0 / RYRocket::NumSeam));
+		Status = !Work->bArc && RigHand.Gaps > 0 && Percent > 50 ? FString::Printf(TEXT("Dikişte %d boşluk kaldı"), RigHand.Gaps) : FString::Printf(TEXT("Dikiş %%%d"), Percent);
+		Key(TEXT("LMB"), TEXT("Basılı tut: ark"), !Work->bArc);
+		Key(TEXT("Mouse"), TEXT("Dikişi sabit hızla izle"), Work->bArc);
 	}
 	else
 	{
-		Status = FString::Printf(TEXT("Basinc %d/%d  -  yesilde %.1f sn"), Work->Round + 1, RYRocket::GaugeRounds, FMath::Max(0.0, RYRocket::GaugeHold - Work->InGreen));
+		Out.TallyDone = Work->Round + (Work->DoneT > 0 ? 1 : 0);
+		Out.TallyOf = RYRocket::GaugeRounds;
+		Status = FString::Printf(TEXT("Yeşilde %.1f sn tut"), FMath::Max(0.0, RYRocket::GaugeHold - Work->InGreen));
 		Out.StatusTone = Work->IsGreen() ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
-		Key(TEXT("LMB"), TEXT("Pompala, ibreyi yesilde tut"), !Work->bPumping && Work->Press < Work->Lo);
+		Key(TEXT("LMB"), TEXT("Pompala, ibreyi yeşilde tut"), !Work->bPumping && Work->Press < Work->Lo);
 	}
-	Key(TEXT("E"), TEXT("Birak"));
+	Key(TEXT("E"), TEXT("Bırak"));
 	if (RigHand.NoteSeconds > 0.f)
 	{
 		Status = RigHand.Note;
 		Out.StatusTone = RigHand.NoteTone;
+	}
+	if (IsHushed())
+	{
+		Status = Hush.Phase == ERYHush::Knock ? TEXT("Duydu! Kıpırdama.") : TEXT("Sus! Kıpırdama.");
+		Out.StatusTone = Hush.Phase == ERYHush::Knock ? ERYTactileHudTone::Bad : ERYTactileHudTone::Warn;
 	}
 	Out.Status = FText::FromString(Status);
 	return true;

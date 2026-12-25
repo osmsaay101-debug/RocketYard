@@ -52,6 +52,14 @@ void FLogic::OnStart()
 	AimLeft = 0;
 	const int First = std::max(0, std::min(TasksInStage - 1, int(Param(PaTasksDone, 0) + 0.5)));
 	Last = std::max(First + 1, std::min(int(TasksInStage), int(Param(PaLast, TasksInStage) + 0.5)));
+	bHelp = false;
+	LastSetback = int(Param(PaSetback, 0) + 0.5);
+	const double Defaults[3] = { HelpSpeed, HelpHeat, HelpBand };
+	for (int I = 0; I < 3; ++I)
+	{
+		const double By = Param(PaHelpSpeed + I, 0);
+		HelpBy[I] = By > 0 ? By : Defaults[I];
+	}
 	// all three boards have a state to draw from the start: what was done before, what is still to do
 	for (FBolt& B : Bolts)
 	{
@@ -67,9 +75,10 @@ void FLogic::OnStart()
 		Seam[I].Fill = First > TaskSeam ? 1 : 0;
 	}
 	Round = 0;
-	GaugeBand(Stage, 0, Lo, Hi);
+	SetBand();
 	Press = Pump = InGreen = Burst = Vent = 0;
 	Begin(First);
+	TakeKept();
 	Slide = -1; // the view flies to the first board anyway
 }
 
@@ -88,6 +97,159 @@ void FLogic::Begin(int Task)
 	BotAt = 0;
 	BotN = 0;
 	Event(EvTaskStart, Cur);
+}
+
+void FLogic::SetBand()
+{
+	GaugeBand(Stage, Round, Lo, Hi);
+	if (bHelp)
+	{
+		Lo -= HelpBy[2];
+		Hi = std::min(Hi + HelpBy[2], GaugeMax - 0.04); // never up to where it bursts
+	}
+}
+
+void FLogic::SetHelp(bool bOn)
+{
+	if (bOn == bHelp || (bOn && MayHelp && !MayHelp()))
+	{
+		return;
+	}
+	bHelp = bOn;
+	SetBand();
+	if (!bOn)
+	{
+		// what was fine a moment ago is no mistake now: time to slow down, and the seam does not burn at once
+		for (FBolt& B : Bolts)
+		{
+			B.Over = -HelpLetGo;
+		}
+		for (FSeamPoint& Q : Seam)
+		{
+			Q.Heat = std::min(Q.Heat, SeamBurns * 0.85);
+		}
+	}
+	Event(EvHelp, bOn ? 1 : 0);
+}
+
+void FLogic::Keep(std::vector<uint8_t>& Out) const
+{
+	Out.clear();
+	if (Outcome != 0 || DoneT > 0)
+	{
+		return; // the part is on, nothing is left over
+	}
+	// rounded down: it never comes back as more than it was, and full only if it is
+	const auto Put = [&Out](double V) { Out.push_back(V >= 1 ? uint8_t(255) : uint8_t(std::max(0.0, std::min(254.0, std::floor(V * 255 + 1e-6))))); };
+	if (Cur == TaskBolts)
+	{
+		for (const FBolt& B : Bolts) { Put(B.Share()); }
+		for (const FBolt& B : Bolts) { Put(B.bStrip ? 1 : 0); }
+	}
+	else if (Cur == TaskSeam)
+	{
+		for (const FSeamPoint& Q : Seam) { Put(Q.Fill); }
+	}
+	else
+	{
+		Out.push_back(uint8_t(Round));
+		Put(InGreen / GaugeHold);
+	}
+	for (const uint8_t V : Out)
+	{
+		if (V != 0)
+		{
+			return;
+		}
+	}
+	Out.clear();
+}
+
+void FLogic::TakeKept()
+{
+	if (int(Params.size()) != PaKept + KeptSize(Cur))
+	{
+		return; // begun by nobody
+	}
+	const auto At = [this](int I) { return std::max(0.0, std::min(1.0, Param(size_t(PaKept + I), 0) / 255)); };
+	if (Cur == TaskBolts)
+	{
+		bool bAll = true;
+		for (int I = 0; I < NumBolts; ++I)
+		{
+			FBolt& B = Bolts[I];
+			B.Prog = At(I) * BoltAngle;
+			B.Rot += B.Prog;
+			B.bDone = At(I) >= 1;
+			B.bStrip = !B.bDone && At(NumBolts + I) >= 1;
+			bAll = bAll && B.bDone;
+		}
+		if (bAll)
+		{
+			Bolts[NumBolts - 1].bDone = false; // cannot be: there must be something left to turn
+			Bolts[NumBolts - 1].Prog = BoltAngle * 0.9;
+		}
+	}
+	else if (Cur == TaskSeam)
+	{
+		for (int I = 0; I < NumSeam; ++I)
+		{
+			Seam[I].Fill = At(I);
+		}
+	}
+	else
+	{
+		Round = std::max(0, std::min(GaugeRounds - 1, int(Param(PaKept, 0) + 0.5)));
+		InGreen = std::min(At(1), 0.98) * GaugeHold;
+		SetBand();
+	}
+}
+
+void FLogic::Setback()
+{
+	if (Outcome != 0 || DoneT > 0)
+	{
+		return;
+	}
+	SetButton(false);
+	bArc = false;
+	Speed = 0;
+	double All = 0;
+	if (Cur == TaskBolts)
+	{
+		// the first ones hold, the others spin out again
+		for (const FBolt& B : Bolts) { All += B.Share(); }
+		All /= 2;
+		for (FBolt& B : Bolts)
+		{
+			const double Now = std::min(B.Share(), All);
+			All -= Now;
+			B.bDone = B.bDone && Now >= 1;
+			B.Prog = Now * BoltAngle;
+			B.Over = B.Back = 0;
+			B.bStrip = false;
+		}
+	}
+	else if (Cur == TaskSeam)
+	{
+		for (const FSeamPoint& Q : Seam) { All += Q.Fill; }
+		All /= 2;
+		for (FSeamPoint& Q : Seam)
+		{
+			const double Now = std::min(Q.Fill, All);
+			All -= Now;
+			Q.Fill = Now;
+			Q.Heat = std::min(Q.Heat, 0.5);
+		}
+	}
+	else
+	{
+		All = (Round * GaugeHold + InGreen) / 2;
+		Round = std::min(GaugeRounds - 1, int(All / GaugeHold));
+		InGreen = All - Round * GaugeHold;
+		SetBand();
+	}
+	Event(EvSetback, Cur);
 }
 
 void FLogic::Solved()
@@ -120,6 +282,16 @@ void FLogic::OnInput(const FRYTaskInput& In)
 		HY = ToY = Y;
 		AimLeft = 0;
 		SetButton(In.Id == InDown);
+		break;
+	case InHelp:
+		SetHelp(In.A != 0);
+		break;
+	case InSetback:
+		if (In.A > LastSetback)
+		{
+			LastSetback = In.A;
+			Setback();
+		}
 		break;
 	default:
 		break;
@@ -252,7 +424,7 @@ void FLogic::StepBolts(bool bOn)
 	{
 		Event(EvBoltTick, I);
 	}
-	B.Over = Speed > BoltMaxSpeed ? B.Over + Dt : std::max(0.0, B.Over - Dt * 2);
+	B.Over = Speed > MaxSpeed() ? B.Over + Dt : std::max(0.0, B.Over - Dt * 2);
 	if (B.Over > 0.13)
 	{
 		B.bStrip = true;
@@ -286,6 +458,7 @@ void FLogic::StepSeam(bool bOn)
 	TX += (HX - TX) * K;
 	TY += (HY - TY) * K;
 	Cut = std::max(0.0, Cut - Dt);
+	const double Burns = BurnHeat();
 	const bool bWas = bArc;
 	bArc = bOn && bTorch && Cut <= 0;
 	OffSeam = 99;
@@ -299,7 +472,7 @@ void FLogic::StepSeam(bool bOn)
 		{
 			const double W = 1 - D / SeamReach * 0.6;
 			Q.Fill = std::min(1.0, Q.Fill + Dt * 5.2 * W);
-			Q.Heat = std::min(1.3, Q.Heat + Dt * 2.5 * W);
+			Q.Heat = std::min(Burns + 0.18, Q.Heat + Dt * 2.5 * W);
 		}
 	}
 	if (!bArc)
@@ -321,7 +494,7 @@ void FLogic::StepSeam(bool bOn)
 	bool bClosed = true;
 	for (int I = 0; I < NumSeam && Burnt < 0; ++I)
 	{
-		if (Seam[I].Heat > 1.12 && Seam[I].Hole <= 0)
+		if (Seam[I].Heat > Burns && Seam[I].Hole <= 0)
 		{
 			Burnt = I;
 		}
@@ -411,7 +584,7 @@ void FLogic::StepGauge(bool bOn)
 	if (Round + 1 < GaugeRounds)
 	{
 		++Round;
-		GaugeBand(Stage, Round, Lo, Hi);
+		SetBand();
 		InGreen = 0;
 		Vent = 0.55;
 		bPumping = false;
@@ -452,7 +625,8 @@ void FLogic::Bot(std::vector<FRYTaskInput>& Out)
 		if (Held < 0) { BotAt = 0; Do(InDown, X + 5, Y); return; }
 		if (BotN % 3 == 0)
 		{
-			BotAt += (Bolts[I].bStrip ? 6.0 : -6.0) * 3 * Dt;
+			// with the lever held as fast as a bare hand would strip it
+			BotAt += (Bolts[I].bStrip ? 6.0 : bHelp ? -12.0 : -6.0) * 3 * Dt;
 			Do(InAim, X + std::cos(BotAt) * 5, Y + std::sin(BotAt) * 5);
 		}
 	}

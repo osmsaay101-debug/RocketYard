@@ -1,9 +1,10 @@
-// HUD_Status: cash, suspicion, day/phase/time, daily quota, crosshair, interaction card, fishing dial
+// HUD_Status: cash, day/phase/time, daily quota, crosshair, work progress, warning stamp, interaction card
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "Engine/DataTable.h"
 #include "Escape/RocketSiteBase.h"
+#include "UI/RYScrapStyle.h"
 
 namespace
 {
@@ -82,7 +83,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 		TCS->SetAlignment(FVector2D(0.5f, 0.f));
 		TCS->SetAutoSize(true);
 	}
-	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 16, RYStyle::TextMain);
+	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GÜN 1"), 16, RYStyle::TextMain);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_DayNumber))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -99,7 +100,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	}
 	// F2-02: phase name between the day and the timer ("GUN 1 | GUNDUZ | 11:32")
 	UnifiedTopRow->RemoveChild(Txt_PhaseTimer);
-	Txt_PhaseName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseName"), TEXT("GUNDUZ"), 16, Col_MustardGold);
+	Txt_PhaseName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseName"), TEXT("GÜNDÜZ"), 16, Col_MustardGold);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseName))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -203,8 +204,8 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 {
 	// =========================================================================
-	// 3. CENTER: CROSSHAIR DOT + CONCEPT C RADIAL PROGRESS + CONCEPT C HAZARD STAMP
-	//    + THE STRIP WITH THE KEY TO PRESS, BELOW THEM OVER THE HOTBAR
+	// 3. CENTER: CROSSHAIR DOT + HOW FAR THE STONE IN FRONT IS + WARNING STAMP
+	//    + THE STRIP WITH THE KEY TO PRESS, BELOW THEM OVER THE HOTBAR (G-154: RYScrapStyle)
 	// =========================================================================
 	CrosshairDot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CrosshairDot"));
 	CrosshairDot->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.90f));
@@ -216,56 +217,65 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 		DotSlot->SetSize(FVector2D(5.f, 5.f));
 	}
 
-	// 3A. Crosshair Radial Progress Ring (Shaft % / Ore hits)
-	UVerticalBox* RadialRootBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RadialProgressRoot"));
-	RadialRootBox->SetVisibility(ESlateVisibility::Collapsed);
-	RadialProgressRoot = RadialRootBox;
-	if (UCanvasPanelSlot* RadSlot = Canvas->AddChildToCanvas(RadialRootBox))
+	// 3A. How far the work in front of him is: its name and marks on a scrap of cardboard under the crosshair
+	UBorder* WorkScrap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RadialProgressRoot"));
+	WorkScrap->SetBrush(RYScrap::CardStrip());
+	WorkScrap->SetPadding(FMargin(20.f, 7.f, 20.f, 10.f));
+	WorkScrap->SetRenderTransformPivot(FVector2D(0.5f, 0.f));
+	WorkScrap->SetVisibility(ESlateVisibility::Collapsed);
+	RadialProgressRoot = WorkScrap;
+	if (UCanvasPanelSlot* RadSlot = Canvas->AddChildToCanvas(WorkScrap))
 	{
 		RadSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		RadSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		RadSlot->SetPosition(FVector2D(0.f, 14.f));
+		RadSlot->SetAlignment(FVector2D(0.5f, 0.f));
+		RadSlot->SetPosition(FVector2D(0.f, 46.f));
 		RadSlot->SetAutoSize(true);
 		RadSlot->SetZOrder(15);
 	}
-
-	USizeBox* RadRingSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RadRingSize"));
-	RadRingSize->SetWidthOverride(112.f);
-	RadRingSize->SetHeightOverride(112.f);
-	if (UVerticalBoxSlot* S = RadialRootBox->AddChildToVerticalBox(RadRingSize))
+	UHorizontalBox* WorkRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("WorkRow"));
+	WorkScrap->SetContent(WorkRow);
+	Txt_RadialProgressLabel = RYScrap::Text(WidgetTree, TEXT("Txt_RadialProgressLabel"), 18);
+	if (UHorizontalBoxSlot* S = WorkRow->AddChildToHorizontalBox(Txt_RadialProgressLabel))
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Center);
 	}
-
-	Img_RadialProgress = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_RadialProgress"));
-	if (Mat_RadialProgress)
+	WorkTally.Build(WidgetTree, TEXT("WorkTally"), 27.f, RYScrap::Ink);
+	if (UHorizontalBoxSlot* S = WorkRow->AddChildToHorizontalBox(WorkTally.Root))
 	{
-		RadialProgressMID = UMaterialInstanceDynamic::Create(Mat_RadialProgress, this);
-		if (RadialProgressMID)
-		{
-			RadialProgressMID->SetScalarParameterValue(TEXT("ProgressPct"), 0.f);
-			FSlateBrush RadBrush;
-			RadBrush.SetResourceObject(RadialProgressMID);
-			RadBrush.ImageSize = FVector2D(112.f, 112.f);
-			RadBrush.DrawAs = ESlateBrushDrawType::Image;
-			Img_RadialProgress->SetBrush(RadBrush);
-		}
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 	}
-	RadRingSize->AddChild(Img_RadialProgress);
-
-	Txt_RadialProgressLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RadialProgressLabel"), TEXT("SAFT %0 / %95"), 12, Col_WarmCream);
-	Txt_RadialProgressLabel->SetJustification(ETextJustify::Center);
-	UOverlay* RadLabelPill = WrapInPanel(TEXT("RadLabelPill"), Txt_RadialProgressLabel, FMargin(12.f, 4.f));
-	if (UVerticalBoxSlot* S = RadialRootBox->AddChildToVerticalBox(RadLabelPill))
+	USizeBox* WorkBar = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("WorkBar"));
+	WorkBar->SetWidthOverride(130.f);
+	WorkBar->SetHeightOverride(16.f);
+	WorkBarRoot = WorkBar;
+	if (UHorizontalBoxSlot* S = WorkRow->AddChildToHorizontalBox(WorkBar))
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetPadding(FMargin(0.f, -10.f, 0.f, 0.f));
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 	}
+	UBorder* WorkGroove = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorkGroove"));
+	WorkGroove->SetBrush(RYScrap::Groove());
+	WorkGroove->SetPadding(FMargin(0.f, 1.f));
+	WorkBar->SetContent(WorkGroove);
+	WorkFill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorkFill"));
+	WorkFill->SetBrush(RYScrap::Paint());
+	WorkFill->SetBrushColor(RYScrap::Turquoise);
+	WorkFill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+	WorkGroove->SetContent(WorkFill);
 
-	// 3B. Warning stamp below the crosshair
-	Txt_HazardStamp = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HazardStamp"), TEXT("GIRILMEZ"), 14, Col_WarmCream);
+	// 3B. Warning stamp below the crosshair: red paint
+	Txt_HazardStamp = RYScrap::Text(WidgetTree, TEXT("Txt_HazardStamp"), 21, RYScrap::Cream);
+	Txt_HazardStamp->SetText(FText::FromString(TEXT("GİRİLMEZ")));
 	Txt_HazardStamp->SetJustification(ETextJustify::Center);
-	UOverlay* HazardStamp = WrapInPanel(TEXT("HazardStamp"), Txt_HazardStamp, FMargin(24.f, 14.f), RYStyle::Bad);
+	UOverlay* HazardStamp = WrapInPanel(TEXT("HazardStamp"), Txt_HazardStamp, FMargin(34.f, 7.f, 38.f, 10.f), RYStyle::Bad);
+	if (UImage* Bg = Cast<UImage>(HazardStamp->GetChildAt(0)))
+	{
+		Bg->SetBrush(RYScrap::Paint());
+		Bg->SetColorAndOpacity(RYScrap::Red);
+	}
+	HazardStamp->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	HazardStamp->SetRenderTransformAngle(-1.5f);
 	HazardStamp->SetVisibility(ESlateVisibility::Collapsed);
 	HazardStampRoot = HazardStamp;
 	if (UCanvasPanelSlot* HazSlot = Canvas->AddChildToCanvas(HazardStamp))
@@ -277,7 +287,7 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 		HazSlot->SetZOrder(25);
 	}
 
-	// 3C. Prompt strip over the hotbar: one line, see-through, the middle of the view stays free (G-114)
+	// 3C. Prompt strip over the hotbar: one line, the middle of the view stays free (G-114)
 	UVerticalBox* InteractCardVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InteractCardVBox"));
 
 	UHorizontalBox* InteractTitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractTitleRow"));
@@ -285,21 +295,19 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 
 	// The key to press (its letter comes with the prompt)
 	USizeBox* KeyEBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("KeyEBox"));
-	KeyEBox->SetMinDesiredWidth(28.f);
-	KeyEBox->SetHeightOverride(28.f);
+	KeyEBox->SetMinDesiredWidth(34.f);
+	KeyEBox->SetHeightOverride(31.f);
 	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(KeyEBox))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(0.f, 0.f, 9.f, 0.f));
 	}
-	UBorder* KeyCap = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, TEXT("KeycapE"), TEXT("E"));
+	UBorder* KeyCap = RYScrap::KeyTag(WidgetTree, TEXT("KeycapE"), TEXT("E"), 14);
 	KeyEBox->AddChild(KeyCap);
 	InteractKeyBox = KeyEBox;
 	Txt_InteractKeyLabel = Cast<UTextBlock>(KeyCap->GetContent());
-	Txt_InteractKeyLabel->SetFont(FRocketYardUIBuilder::GameFont(14));
 
-	Txt_InteractPrompt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_InteractPrompt"), TEXT(""), 15, Col_WarmCream);
-	Txt_InteractPrompt->SetAutoWrapText(false);
+	Txt_InteractPrompt = RYScrap::Text(WidgetTree, TEXT("Txt_InteractPrompt"), 20);
 	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(Txt_InteractPrompt))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -323,7 +331,9 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 			S->SetVerticalAlignment(VAlign_Center);
 			S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
 		}
-		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 14, Col_WarmCream);
+		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 14, RYScrap::Ink);
+		OutTxt->SetFont(RYScrap::BodyFont(19));
+		OutTxt->SetShadowOffset(FVector2D::ZeroVector);
 		OutTxt->SetAutoWrapText(false);
 		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(OutTxt))
 		{
@@ -339,10 +349,10 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	Bar_InteractProgress->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 3.f);
 
-	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(10.f, 5.f, 14.f, 5.f));
+	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(18.f, 9.f, 22.f, 8.f));
 	if (UImage* Glass = Cast<UImage>(InteractCard->GetChildAt(0)))
 	{
-		Glass->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::GlassFill, 0.55f), RYStyle::WithAlpha(RYStyle::GlassRim, 0.6f), 10.f, 1.f));
+		Glass->SetBrush(RYScrap::CardStrip());
 	}
 	InteractCard->SetVisibility(ESlateVisibility::Collapsed);
 	InteractCardRoot = InteractCard;
@@ -350,96 +360,10 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	{
 		CardSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
 		CardSlot->SetAlignment(FVector2D(0.5f, 1.f));
-		// The hotbar reaches up to 131, the loot pop-up beside it to 164 at its highest; the fishing dial ends at about 230
+		// The hotbar reaches up to 131, the loot pop-up beside it to 164 at its highest
 		CardSlot->SetPosition(FVector2D(0.f, -170.f));
 		CardSlot->SetAutoSize(true);
 		CardSlot->SetZOrder(20);
-	}
-
-	// 3D. Fishing Tension Dial (below Crosshair during Reeling)
-	UVerticalBox* FishVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FishingGaugeVBox"));
-	Txt_FishingGaugeHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishingGaugeHeader"), TEXT("ORTA HIZDA TUT  •  [SOL TIK]"), 13, Col_WarmCream);
-	Txt_FishingGaugeHeader->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(FishVBox, Txt_FishingGaugeHeader, 4.f);
-
-	USizeBox* DialBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishDialBox"));
-	DialBox->SetWidthOverride(300.f);
-	DialBox->SetHeightOverride(169.f);
-	FRocketYardUIBuilder::AddToVBox(FishVBox, DialBox, 4.f);
-
-	UOverlay* DialOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("FishDialOv"));
-	DialBox->AddChild(DialOv);
-
-	Img_FishDialArc = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_FishDialArc"));
-	if (Mat_FishTensionDial)
-	{
-		FishDialMID = UMaterialInstanceDynamic::Create(Mat_FishTensionDial, this);
-		if (FishDialMID)
-		{
-			FishDialMID->SetScalarParameterValue(TEXT("NeedleVal"), 0.5f);
-			FishDialMID->SetScalarParameterValue(TEXT("DangerPct"), 0.f);
-			FSlateBrush DialBrush;
-			DialBrush.SetResourceObject(FishDialMID);
-			DialBrush.ImageSize = FVector2D(300.f, 169.f);
-			DialBrush.DrawAs = ESlateBrushDrawType::Image;
-			Img_FishDialArc->SetBrush(DialBrush);
-		}
-	}
-	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialArc))
-	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-	}
-
-	Img_FishDialFrame = MakeTexImage(WidgetTree, TEXT("Img_FishDialFrame"), Tex_UI_FishDialFrame, FVector2D(300.f, 169.f));
-	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialFrame))
-	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-	}
-
-	Img_FishCatchBadge = MakeTexImage(WidgetTree, TEXT("Img_FishCatchBadge"), Tex_IconFish, FVector2D(34.f, 34.f));
-	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishCatchBadge))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Bottom);
-		S->SetPadding(FMargin(0.f, 0.f, 0.f, 52.f));
-	}
-
-	Img_FishDialNeedle = MakeTexImage(WidgetTree, TEXT("Img_FishDialNeedle"), Tex_UI_FishDialNeedle, FVector2D(36.f, 144.f));
-	Img_FishDialNeedle->SetRenderTransformPivot(FVector2D(0.5f, 0.8515f));
-	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialNeedle))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Bottom);
-		S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.5f));
-	}
-
-	Txt_FishZoneBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishZoneBadge"), TEXT("DENGE"), 11, Col_MustardGold);
-	Txt_FishZoneBadge->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Txt_FishZoneBadge))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Bottom);
-		S->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
-	}
-
-	Bar_FishingProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_FishingProgress"), RYStyle::Accent, 0.f);
-	FRocketYardUIBuilder::AddToVBox(FishVBox, Bar_FishingProgress, 3.f);
-
-	Bar_FishingDanger = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_FishingDanger"), Col_FadedRed, 0.f);
-	FRocketYardUIBuilder::AddToVBox(FishVBox, Bar_FishingDanger, 0.f);
-
-	UOverlay* FishGaugePanel = WrapInPanel(TEXT("FishingGauge"), FishVBox, FMargin(14.f, 10.f));
-	FishGaugePanel->SetVisibility(ESlateVisibility::Collapsed);
-	FishingGaugeRoot = FishGaugePanel;
-	if (UCanvasPanelSlot* FishSlot = Canvas->AddChildToCanvas(FishGaugePanel))
-	{
-		FishSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		FishSlot->SetAlignment(FVector2D(0.5f, 0.f));
-		FishSlot->SetPosition(FVector2D(0.f, 54.f));
-		FishSlot->SetAutoSize(true);
-		FishSlot->SetZOrder(22);
 	}
 }
 
@@ -457,10 +381,10 @@ void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 	switch (NewPhase)
 	{
 	case EDayPhase::Day:
-		PhaseLabel = TEXT("GUNDUZ");
+		PhaseLabel = TEXT("GÜNDÜZ");
 		break;
 	case EDayPhase::EveningBridgeCheck:
-		PhaseLabel = TEXT("AKSAM KONTROLU");
+		PhaseLabel = TEXT("AKŞAM KONTROLÜ");
 		PhaseColor = Col_ScrapOrange;
 		break;
 	case EDayPhase::Night:
@@ -608,11 +532,11 @@ void UWBP_MainHUDBase::RefreshNightBoatLine()
 	FString Line;
 	if (LastNightBoatName.IsEmpty())
 	{
-		Line = bNight ? TEXT("ISKELEDE: tekne yok") : TEXT("GECE TEKNESI: gece belli olur");
+		Line = bNight ? TEXT("İSKELEDE: tekne yok") : TEXT("GECE TEKNESİ: gece belli olur");
 	}
 	else
 	{
-		Line = FString::Printf(TEXT("%s %s"), bNight ? TEXT("ISKELEDE:") : TEXT("BU GECE:"), *LastNightBoatName.ToString());
+		Line = FString::Printf(TEXT("%s %s"), bNight ? TEXT("İSKELEDE:") : TEXT("BU GECE:"), *LastNightBoatName.ToString());
 	}
 	Txt_ActiveNightBoat->SetText(FText::FromString(Line));
 	Txt_ActiveNightBoat->SetColorAndOpacity(FSlateColor(bNight ? RYStyle::Air : Col_SoftSilver));
@@ -636,7 +560,7 @@ void UWBP_MainHUDBase::HandleRocketProgressUpdated(int32 PartsBuilt, float NewPe
 		const FName Next = ARocketSiteBase::GetPartAt(PartsBuilt + 1);
 		Txt_RocketNext->SetText(FText::FromString(PartsBuilt >= Count
 			? FString(TEXT("ROKET HAZIR: rokete binin"))
-			: FString::Printf(TEXT("SONRAKI PARCA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
+			: FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
 		Txt_RocketNext->SetColorAndOpacity(FSlateColor(PartsBuilt >= Count ? Col_CashGreen : Col_SoftSilver));
 	}
 }

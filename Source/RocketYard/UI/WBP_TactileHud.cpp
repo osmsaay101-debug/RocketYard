@@ -6,6 +6,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
@@ -20,28 +21,20 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYScrapStyle.h"
 
 namespace
 {
-	constexpr float PanelWidth = 480.f;
-	constexpr float ThinWidth = 640.f; // G-120: one line of controls
+	constexpr float PanelWidth = 470.f;
+	constexpr float ThinWidth = 440.f; // G-120: one line of controls; it grows with them
+	constexpr float PanelSide = 30.f;  // from the torn edge to what is written
+	constexpr float MarkerWidth = 6.f;
 	constexpr float PointerSize = 15.f; // G-128
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
 	constexpr float PopSeconds = 0.28f;
 	constexpr float BarInterpSpeed = 14.f;
-
-	FLinearColor ToneColor(ERYTactileHudTone Tone, bool bNeutralIsAccent)
-	{
-		switch (Tone)
-		{
-		case ERYTactileHudTone::Good: return RYStyle::Good;
-		case ERYTactileHudTone::Warn: return RYStyle::Warn;
-		case ERYTactileHudTone::Bad:  return RYStyle::Bad;
-		default:                      return bNeutralIsAccent ? RYStyle::Accent : RYStyle::TextMain;
-		}
-	}
 
 	float EaseOut(float T)
 	{
@@ -113,6 +106,8 @@ namespace
 		S.ProgressText = FText::GetEmpty();
 		S.Meters.Reset();
 		S.Controls.Reset();
+		S.TallyDone = 0;
+		S.TallyOf = 0;
 		S.bPanelAside = false;
 		S.AsideHeight = 0.6f;
 		S.bThin = false;
@@ -161,37 +156,54 @@ void UWBP_TactileHud::BuildLayout()
 	}
 	PointerDot->SetVisibility(ESlateVisibility::Collapsed);
 
-	Panel = FRocketYardUIBuilder::MakeGlassPanel(Tree, TEXT("TactileHud_Panel"), RYStyle::GlassRim, 12.f);
-	SizeBox->SetContent(Panel);
+	// the card, and over its upper edge what is stuck on it: the name on tape, or the news of a thin line
+	UOverlay* Pile = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("TactileHud_Pile"));
+	SizeBox->SetContent(Pile);
+	Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_Panel"));
+	Panel->SetBrush(RYScrap::Card());
+	Panel->SetPadding(FMargin(PanelSide, 34.f, PanelSide, 22.f));
+	FillOverlay(Pile, Panel, FMargin(0.f));
 
-	UVerticalBox* Outer = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TactileHud_Outer"));
-	Panel->SetContent(Outer);
-
-	// the accent strip on top, in the station's tone
-	Strip = FRocketYardUIBuilder::MakeAccentStrip(Tree, TEXT("TactileHud_Strip"), RYStyle::Accent, 3.f);
-	StripShown = StripTarget = RYStyle::Accent;
-	if (UVerticalBoxSlot* S = Outer->AddChildToVerticalBox(Strip))
+	TitleTape = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_TitleTape"));
+	TitleTape->SetBrush(RYScrap::Tape());
+	TitleTape->SetPadding(FMargin(24.f, 5.f, 26.f, 8.f));
+	TitleTape->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+	TitleTape->SetRenderTransformAngle(-1.6f);
+	TitleTape->SetRenderTranslation(FVector2D(16.f, -13.f));
+	if (UOverlaySlot* S = Pile->AddChildToOverlay(TitleTape))
 	{
-		S->SetPadding(FMargin(22.f, 0.f, 22.f, 0.f));
+		S->SetHorizontalAlignment(HAlign_Left);
+		S->SetVerticalAlignment(VAlign_Top);
+	}
+	TitleText = RYScrap::Text(Tree, TEXT("TactileHud_Title"), 17, RYScrap::Ink, true);
+	TitleTape->SetContent(TitleText);
+
+	UTextBlock* NewsText = nullptr;
+	ThinNews = RYScrap::PaintedLine(Tree, TEXT("TactileHud_ThinNews"), 20, &NewsText);
+	ThinNewsText = NewsText;
+	ThinNews->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	ThinNews->SetRenderTranslation(FVector2D(0.f, -20.f));
+	ThinNews->SetVisibility(ESlateVisibility::Collapsed);
+	if (UOverlaySlot* S = Pile->AddChildToOverlay(ThinNews))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Top);
 	}
 
 	UVerticalBox* Body = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TactileHud_Body"));
-	if (UVerticalBoxSlot* S = Outer->AddChildToVerticalBox(Body))
-	{
-		S->SetPadding(FMargin(20.f, 10.f, 20.f, 14.f));
-	}
+	Panel->SetContent(Body);
 
-	// title (caps) and the short progress text on the right
+	// what to do, and the short progress text on the right
 	UHorizontalBox* Header = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_Header"));
 	Body->AddChildToVerticalBox(Header);
-	TitleText = FRocketYardUIBuilder::MakeHeading(Tree, TEXT("TactileHud_Title"), TEXT(""), 18, RYStyle::TextMain);
-	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(TitleText))
+	SubtitleText = RYScrap::Text(Tree, TEXT("TactileHud_Subtitle"), 17, RYScrap::InkDim);
+	SubtitleText->SetAutoWrapText(true);
+	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(SubtitleText))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	ProgressText = FRocketYardUIBuilder::MakeText(Tree, TEXT("TactileHud_ProgressText"), TEXT(""), 13, RYStyle::TextDim);
-	ProgressText->SetAutoWrapText(false);
+	ProgressText = RYScrap::Text(Tree, TEXT("TactileHud_ProgressText"), 15, RYScrap::Ink, true);
 	ProgressText->SetJustification(ETextJustify::Right);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(ProgressText))
 	{
@@ -199,30 +211,30 @@ void UWBP_TactileHud::BuildLayout()
 		S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 	}
 
-	SubtitleText = FRocketYardUIBuilder::MakeText(Tree, TEXT("TactileHud_Subtitle"), TEXT(""), 13, RYStyle::TextDim);
-	SubtitleText->SetShadowOffset(FVector2D::ZeroVector);
-	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(SubtitleText))
+	// how much is done: marks where it can be counted, else a stroke of paint in a pencilled box
+	Tally.Build(Tree, TEXT("TactileHud_Tally"), 34.f, RYScrap::Ink);
+	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(Tally.Root))
 	{
-		S->SetPadding(FMargin(0.f, 1.f, 0.f, 0.f));
+		S->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+		S->SetHorizontalAlignment(HAlign_Left);
 	}
-
-	// overall progress: a thin rounded line
 	USizeBox* ProgSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_ProgressSize"));
-	ProgSize->SetHeightOverride(4.f);
+	ProgSize->SetHeightOverride(16.f);
 	ProgressRow = ProgSize;
 	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(ProgSize))
 	{
-		S->SetPadding(FMargin(0.f, 8.f, 0.f, 2.f));
+		S->SetPadding(FMargin(0.f, 7.f, 0.f, 2.f));
 	}
+	UOverlay* ProgBar = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("TactileHud_ProgressBar"));
+	ProgSize->SetContent(ProgBar);
 	UBorder* ProgTrack = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_ProgressTrack"));
-	ProgTrack->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, FLinearColor::Transparent, 2.f, 0.f));
-	ProgTrack->SetPadding(FMargin(0.f));
-	ProgSize->SetContent(ProgTrack);
+	ProgTrack->SetBrush(RYScrap::Groove());
+	FillOverlay(ProgBar, ProgTrack, FMargin(0.f));
 	UHorizontalBox* ProgBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_ProgressBox"));
-	ProgTrack->SetContent(ProgBox);
+	FillOverlay(ProgBar, ProgBox, FMargin(0.f, 1.f));
 	ProgressFill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_ProgressFill"));
-	ProgressFill->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 2.f, 0.f));
-	ProgressFill->SetBrushColor(RYStyle::Accent);
+	ProgressFill->SetBrush(RYScrap::Paint());
+	ProgressFill->SetBrushColor(RYScrap::Turquoise);
 	// the fill spans the track and is scaled from its left edge (a render transform: no layout pass while it glides)
 	ProgressFill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
 	ProgressFill->SetRenderScale(FVector2D(0.f, 1.f));
@@ -241,47 +253,21 @@ void UWBP_TactileHud::BuildLayout()
 		BuildMeterRow(i);
 	}
 
-	// status: a tone dot and the line
-	StatusRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_StatusRow"));
-	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(StatusRow))
+	// the news, on a dab of paint in its tone
+	UTextBlock* Line = nullptr;
+	StatusPaint = RYScrap::PaintedLine(Tree, TEXT("TactileHud_Status"), 20, &Line);
+	StatusText = Line;
+	StatusText->SetAutoWrapText(true);
+	StatusPaint->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(StatusPaint))
 	{
-		S->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
-	}
-	USizeBox* DotSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_StatusDotSize"));
-	DotSize->SetWidthOverride(8.f);
-	DotSize->SetHeightOverride(8.f);
-	StatusDot = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_StatusDot"));
-	StatusDot->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 4.f, 0.f));
-	StatusDot->SetBrushColor(RYStyle::Accent);
-	DotSize->SetContent(StatusDot);
-	if (UHorizontalBoxSlot* S = StatusRow->AddChildToHorizontalBox(DotSize))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(1.f, 0.f, 9.f, 0.f));
-	}
-	StatusText = FRocketYardUIBuilder::MakeText(Tree, TEXT("TactileHud_Status"), TEXT(""), 15, RYStyle::TextMain);
-	StatusText->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
-	if (UHorizontalBoxSlot* S = StatusRow->AddChildToHorizontalBox(StatusText))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	// a hairline, then the controls as key caps
-	USizeBox* DivSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_DividerSize"));
-	DivSize->SetHeightOverride(1.f);
-	UBorder* DivLine = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_Divider"));
-	DivLine->SetBrushColor(RYStyle::GlassRim);
-	DivSize->SetContent(DivLine);
-	Divider = DivSize;
-	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(DivSize))
-	{
-		S->SetPadding(FMargin(0.f, 10.f, 0.f, 8.f));
+		S->SetPadding(FMargin(-10.f, 8.f, 0.f, 0.f));
+		S->SetHorizontalAlignment(HAlign_Left);
 	}
 
 	ControlBox = Tree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), TEXT("TactileHud_Controls"));
-	ControlBox->SetInnerSlotPadding(FVector2D(16.f, 6.f));
-	Body->AddChildToVerticalBox(ControlBox);
+	ControlBox->SetInnerSlotPadding(FVector2D(18.f, 5.f));
+	ControlSlot = Body->AddChildToVerticalBox(ControlBox);
 	ControlRows.SetNum(MaxControls);
 	for (int32 i = 0; i < MaxControls; ++i)
 	{
@@ -298,23 +284,20 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 	Row.Root = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *P);
 	if (UVerticalBoxSlot* S = MeterBox->AddChildToVerticalBox(Row.Root))
 	{
-		S->SetPadding(FMargin(0.f, 7.f, 0.f, 0.f));
+		S->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 	}
 	Row.Root->SetVisibility(ESlateVisibility::Collapsed);
 
 	UHorizontalBox* Head = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Head")));
 	Row.Root->AddChildToVerticalBox(Head);
-	Row.Label = FRocketYardUIBuilder::MakeHeading(Tree, *(P + TEXT("_Label")), TEXT(""), 12, RYStyle::TextDim);
-	Row.Label->SetShadowOffset(FVector2D::ZeroVector);
+	Row.Label = RYScrap::Text(Tree, *(P + TEXT("_Label")), 16, RYScrap::InkDim);
 	if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Row.Label))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Bottom);
 	}
-	Row.Value = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Value")), TEXT(""), 13, RYStyle::TextMain);
-	Row.Value->SetAutoWrapText(false);
+	Row.Value = RYScrap::Text(Tree, *(P + TEXT("_Value")), 16, RYScrap::Ink);
 	Row.Value->SetJustification(ETextJustify::Right);
-	Row.Value->SetShadowOffset(FVector2D::ZeroVector);
 	if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Row.Value))
 	{
 		S->SetVerticalAlignment(VAlign_Bottom);
@@ -322,49 +305,50 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 	}
 
 	USizeBox* BarSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_BarSize")));
-	BarSize->SetHeightOverride(14.f);
+	BarSize->SetHeightOverride(20.f);
 	if (UVerticalBoxSlot* S = Row.Root->AddChildToVerticalBox(BarSize))
 	{
-		S->SetPadding(FMargin(0.f, 3.f, 0.f, 0.f));
+		S->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
 	}
 	UOverlay* Bar = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *(P + TEXT("_Bar")));
 	BarSize->SetContent(Bar);
 
-	// 0: the track
+	// 0: the pencilled box
 	UBorder* Track = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Track")));
-	Track->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::GlassRim, 4.f, 1.f));
-	FillOverlay(Bar, Track, FMargin(0.f, 2.f));
+	Track->SetBrush(RYScrap::Groove());
+	FillOverlay(Bar, Track, FMargin(0.f, 1.f));
 
-	// 1: the sweet zone band
+	// 1: the good part, dabbed green
 	Row.ZoneBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Zone")));
 	FillOverlay(Bar, Row.ZoneBox, FMargin(0.f, 2.f));
 	Row.ZoneLead = AddFill(Row.ZoneBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_ZoneLead"))), 0.f);
 	Row.ZoneBandBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_ZoneBand")));
-	Row.ZoneBandBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Good, 0.24f), RYStyle::WithAlpha(RYStyle::Good, 0.70f), 3.f, 1.f));
+	Row.ZoneBandBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, RYScrap::Ink, 1.f, 1.5f));
+	Row.ZoneBandBorder->SetBrushColor(RYScrap::Green.CopyWithNewOpacity(0.55f));
 	Row.ZoneBand = AddFill(Row.ZoneBox, Row.ZoneBandBorder, 0.f);
 	Row.ZoneTail = AddFill(Row.ZoneBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_ZoneTail"))), 1.f);
 	Row.ZoneBox->SetVisibility(ESlateVisibility::Collapsed);
 
 	// 2: the fill
 	UHorizontalBox* FillBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_FillBox")));
-	FillOverlay(Bar, FillBox, FMargin(2.f, 4.f));
+	FillOverlay(Bar, FillBox, FMargin(0.f, 4.f));
 	Row.Fill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Fill")));
-	Row.Fill->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 2.f, 0.f));
-	Row.Fill->SetBrushColor(RYStyle::WithAlpha(RYStyle::Accent, 0.9f));
+	Row.Fill->SetBrush(RYScrap::Paint());
+	Row.Fill->SetBrushColor(RYScrap::Turquoise);
 	Row.Fill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
 	Row.Fill->SetRenderScale(FVector2D(0.f, 1.f));
 	Row.FillSlot = AddFill(FillBox, Row.Fill, 1.f);
 	Row.FillRest = AddFill(FillBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_FillRest"))), 0.f);
 
-	// 3: the marker at the current value, taller than the track
+	// 3: the marker at the current value, taller than the box
 	UHorizontalBox* MarkBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_MarkBox")));
 	FillOverlay(Bar, MarkBox, FMargin(0.f));
 	Row.MarkerLead = AddFill(MarkBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_MarkLead"))), 0.f);
 	USizeBox* MarkSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_MarkSize")));
-	MarkSize->SetWidthOverride(3.f);
+	MarkSize->SetWidthOverride(MarkerWidth);
 	Row.Marker = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Marker")));
-	Row.Marker->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor(0.f, 0.f, 0.f, 0.6f), 1.5f, 1.f));
-	Row.Marker->SetBrushColor(RYStyle::TextMain);
+	Row.Marker->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, RYScrap::Ink, 1.5f, 1.5f));
+	Row.Marker->SetBrushColor(RYScrap::Yellow);
 	MarkSize->SetContent(Row.Marker);
 	if (UHorizontalBoxSlot* S = MarkBox->AddChildToHorizontalBox(MarkSize))
 	{
@@ -385,11 +369,10 @@ void UWBP_TactileHud::BuildControlRow(int32 Index)
 	Row.Root->SetVisibility(ESlateVisibility::Collapsed);
 
 	USizeBox* CapSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_CapSize")));
-	CapSize->SetMinDesiredWidth(26.f);
-	CapSize->SetHeightOverride(22.f);
+	CapSize->SetMinDesiredWidth(34.f);
+	CapSize->SetHeightOverride(30.f);
 	Row.CapBox = CapSize;
-	Row.Cap = FRocketYardUIBuilder::MakeKeyCap(Tree, *(P + TEXT("_Cap")), TEXT(""), false);
-	Row.Cap->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	Row.Cap = RYScrap::KeyTag(Tree, *(P + TEXT("_Cap")));
 	Row.CapText = Cast<UTextBlock>(Row.Cap->GetContent());
 	CapSize->SetContent(Row.Cap);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(CapSize))
@@ -398,9 +381,7 @@ void UWBP_TactileHud::BuildControlRow(int32 Index)
 		S->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 	}
 
-	Row.Action = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Action")), TEXT(""), 14, RYStyle::TextMain);
-	Row.Action->SetAutoWrapText(false);
-	Row.Action->SetShadowOffset(FVector2D(0.f, 1.f));
+	Row.Action = RYScrap::Text(Tree, *(P + TEXT("_Action")), 18, RYScrap::Ink);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(Row.Action))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -493,7 +474,7 @@ void UWBP_TactileHud::ParseHint(const FText& Hint)
 		{
 			HintControls.Emplace(FText::GetEmpty(), Hint);
 		}
-		HintControls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")));
+		HintControls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Bırak")));
 	}
 }
 
@@ -590,10 +571,21 @@ void UWBP_TactileHud::ApplyState()
 		bThinApplied = S.bThin;
 		if (USizeBox* Size = Cast<USizeBox>(PanelRoot))
 		{
-			Size->SetWidthOverride(bThinApplied ? ThinWidth : PanelWidth);
+			Size->ClearWidthOverride();
+			Size->ClearMinDesiredWidth();
+			if (bThinApplied)
+			{
+				Size->SetMinDesiredWidth(ThinWidth);
+			}
+			else
+			{
+				Size->SetWidthOverride(PanelWidth);
+			}
 		}
-		SetShown(Strip, !bThinApplied);
-		SetShown(TitleText, !bThinApplied);
+		Panel->SetBrush(bThinApplied ? RYScrap::CardStrip() : RYScrap::Card());
+		Panel->SetPadding(bThinApplied ? FMargin(PanelSide, 24.f, PanelSide, 15.f) : FMargin(PanelSide, 34.f, PanelSide, 22.f));
+		ControlSlot->SetHorizontalAlignment(bThinApplied ? HAlign_Center : HAlign_Fill);
+		SetShown(TitleTape, !bThinApplied);
 	}
 
 	// title in caps (only re-cased when it changes)
@@ -601,7 +593,7 @@ void UWBP_TactileHud::ApplyState()
 	if (!RawTitle.Equals(LastTitleRaw, ESearchCase::CaseSensitive))
 	{
 		LastTitleRaw = RawTitle;
-		TitleText->SetText(FText::FromString(RawTitle.ToUpper()));
+		TitleText->SetText(FText::FromString(RYScrap::Upper(RawTitle)));
 	}
 
 	SetTextIfChanged(SubtitleText, S.Subtitle);
@@ -610,7 +602,13 @@ void UWBP_TactileHud::ApplyState()
 	SetShown(ProgressText, !S.ProgressText.IsEmpty());
 
 	ProgressTarget = S.Progress < 0.f ? -1.f : FMath::Clamp(S.Progress, 0.f, 1.f);
-	SetShown(ProgressRow, ProgressTarget >= 0.f);
+	const bool bMarks = S.TallyOf > 0 && S.TallyOf <= FRYScrapTally::MaxMarks;
+	SetShown(ProgressRow, ProgressTarget >= 0.f && !bMarks);
+	SetShown(Tally.Root, bMarks, ESlateVisibility::SelfHitTestInvisible);
+	if (bMarks && Tally.Set(S.TallyDone, S.TallyOf))
+	{
+		TallyPop = 0.f;
+	}
 
 	ShownMeters = FMath::Min(S.Meters.Num(), MaxMeters);
 	for (int32 i = 0; i < MaxMeters; ++i)
@@ -623,25 +621,27 @@ void UWBP_TactileHud::ApplyState()
 		}
 	}
 
-	// status: pops when the text changes, coloured by tone
+	// status: pops when the text changes, on paint of its tone; a thin line has it stuck over its edge
 	if (!StatusText->GetText().ToString().Equals(S.Status.ToString(), ESearchCase::CaseSensitive))
 	{
 		StatusText->SetText(S.Status);
+		ThinNewsText->SetText(S.Status);
 		if (!S.Status.IsEmpty())
 		{
 			StatusPop = 0.f;
 			bPopDone = false;
 		}
 	}
-	SetShown(StatusRow, !S.Status.IsEmpty());
+	SetShown(StatusPaint, !S.bThin && !S.Status.IsEmpty());
+	SetShown(ThinNews, S.bThin && !S.Status.IsEmpty());
 	if (!bStatusToneSet || StatusTone != S.StatusTone)
 	{
 		bStatusToneSet = true;
 		StatusTone = S.StatusTone;
-		StatusText->SetColorAndOpacity(FSlateColor(ToneColor(StatusTone, false)));
-		StatusDot->SetBrushColor(ToneColor(StatusTone, true));
+		RYScrap::PaintLine(StatusPaint, StatusTone);
+		RYScrap::PaintLine(ThinNews, StatusTone);
 	}
-	StripTarget = ToneColor(S.StatusTone, true);
+	StripTarget = RYScrap::TonePaint(S.StatusTone);
 
 	ShownControls = FMath::Min(S.Controls.Num(), MaxControls);
 	for (int32 i = 0; i < MaxControls; ++i)
@@ -653,8 +653,12 @@ void UWBP_TactileHud::ApplyState()
 			ApplyControl(Row, S.Controls[i]);
 		}
 	}
-	SetShown(Divider, ShownControls > 0 && !S.bThin);
 	SetShown(ControlBox, ShownControls > 0);
+	const FMargin ControlPad(0.f, S.bThin && S.Subtitle.IsEmpty() && !bMarks ? 0.f : S.bThin ? 6.f : 12.f, 0.f, 0.f);
+	if (ControlSlot->GetPadding() != ControlPad)
+	{
+		ControlSlot->SetPadding(ControlPad);
+	}
 }
 
 void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHudMeter& M)
@@ -671,7 +675,7 @@ void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHud
 		if (Pct != Row.Pct)
 		{
 			Row.Pct = Pct;
-			Row.Value->SetText(FText::FromString(FString::Printf(TEXT("%d%%"), Pct)));
+			Row.Value->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), Pct)));
 		}
 	}
 	else
@@ -697,8 +701,8 @@ void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHud
 	{
 		Row.bToneSet = true;
 		Row.Tone = M.Tone;
-		Row.Fill->SetBrushColor(RYStyle::WithAlpha(ToneColor(M.Tone, true), 0.92f));
-		Row.Value->SetColorAndOpacity(FSlateColor(M.Tone == ERYTactileHudTone::Neutral ? RYStyle::TextMain : ToneColor(M.Tone, true)));
+		Row.Fill->SetBrushColor(RYScrap::TonePaint(M.Tone));
+		Row.Value->SetColorAndOpacity(FSlateColor(M.Tone == ERYTactileHudTone::Bad ? RYScrap::Red : RYScrap::Ink));
 	}
 
 	// the band lights up while the value sits in it
@@ -706,8 +710,8 @@ void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHud
 	if (bInZone != Row.bInZone)
 	{
 		Row.bInZone = bInZone;
-		Row.ZoneBandBorder->SetBrushColor(bInZone ? FLinearColor(1.6f, 1.6f, 1.6f, 1.f) : FLinearColor::White);
-		Row.Marker->SetBrushColor(bInZone ? RYStyle::Good : RYStyle::TextMain);
+		Row.ZoneBandBorder->SetBrushColor(RYScrap::Green.CopyWithNewOpacity(bInZone ? 0.95f : 0.55f));
+		Row.Marker->SetBrushColor(bInZone ? RYScrap::Cream : RYScrap::Yellow);
 	}
 }
 
@@ -720,9 +724,7 @@ void UWBP_TactileHud::ApplyControl(FRYTactileHudControlRow& Row, const FRYTactil
 	{
 		Row.bLitSet = true;
 		Row.bLit = C.bHighlight;
-		FRocketYardUIBuilder::SetKeyCapLit(Row.Cap, Row.bLit);
-		Row.Cap->SetRenderScale(FVector2D(1.f, 1.f));
-		Row.Action->SetColorAndOpacity(FSlateColor(Row.bLit ? RYStyle::Warn : RYStyle::TextMain));
+		RYScrap::LightKeyTag(Row.Cap, Row.bLit);
 	}
 }
 
@@ -736,9 +738,9 @@ void UWBP_TactileHud::SetMeterShown(FRYTactileHudMeterRow& Row, float V)
 	float BarWidth = Row.Root ? Row.Root->GetCachedGeometry().GetLocalSize().X : 0.f;
 	if (BarWidth < 10.f)
 	{
-		BarWidth = PanelWidth - 40.f; // the body's padding; before the first layout
+		BarWidth = PanelWidth - 2.f * PanelSide; // before the first layout
 	}
-	Row.Marker->SetRenderTranslation(FVector2D(V * (BarWidth - 3.f), 0.f));
+	Row.Marker->SetRenderTranslation(FVector2D(V * (BarWidth - MarkerWidth), 0.f));
 }
 
 void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -777,7 +779,7 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			ApplyState();
 			if (bNewSession)
 			{
-				// and the strip, progress line and rim start in this session's tone (no glide from the last one)
+				// and the progress line starts in this session's tone (no glide from the last one)
 				PaintTone(StripTarget);
 			}
 		}
@@ -821,7 +823,6 @@ void UWBP_TactileHud::ShowForShot(const FRYTactileHudState& State)
 void UWBP_TactileHud::PaintTone(const FLinearColor& Color)
 {
 	StripShown = Color;
-	Strip->SetBrushColor(Color);
 	ProgressFill->SetBrushColor(Color);
 }
 
@@ -862,7 +863,7 @@ void UWBP_TactileHud::Animate(float Dt)
 		}
 	}
 
-	// the strip and progress line take the station's tone
+	// the progress line takes the station's tone
 	if (!StripShown.Equals(StripTarget, 0.002f))
 	{
 		PaintTone(FMath::Lerp(StripShown, StripTarget, FMath::Clamp(Dt * 10.f, 0.f, 1.f)));
@@ -874,22 +875,28 @@ void UWBP_TactileHud::Animate(float Dt)
 		StatusPop = FMath::Min(StatusPop + Dt / PopSeconds, 1.f);
 		const float E = EaseOut(StatusPop);
 		const float Scale = 1.f + 0.16f * (1.f - E);
-		StatusText->SetRenderScale(FVector2D(Scale, Scale));
-		StatusText->SetRenderOpacity(0.35f + 0.65f * E);
-		StatusDot->SetRenderScale(FVector2D(1.f + 0.6f * (1.f - E), 1.f + 0.6f * (1.f - E)));
+		UBorder* News = bThinApplied ? ThinNews.Get() : StatusPaint.Get();
+		News->SetRenderScale(FVector2D(Scale, Scale));
+		News->SetRenderOpacity(0.35f + 0.65f * E);
 		bPopDone = StatusPop >= 1.f;
 	}
 
-	// the control to use now glows
+	// a fresh mark is still wet
+	if (TallyPop < 1.f)
+	{
+		TallyPop = FMath::Min(TallyPop + Dt / PopSeconds, 1.f);
+		const float Scale = 1.f + 0.14f * (1.f - EaseOut(TallyPop));
+		Tally.Root->SetRenderScale(FVector2D(Scale, Scale));
+	}
+
+	// the control to use now beats
 	const float Glow = 0.5f + 0.5f * FMath::Sin(Time * 6.5f);
 	for (int32 i = 0; i < ShownControls; ++i)
 	{
 		FRYTactileHudControlRow& Row = ControlRows[i];
 		if (Row.bLit)
 		{
-			const float B = 0.72f + 0.28f * Glow;
-			Row.Cap->SetBrushColor(FLinearColor(B, B, B, 1.f));
-			Row.Cap->SetRenderScale(FVector2D(1.f + 0.06f * Glow, 1.f + 0.06f * Glow));
+			RYScrap::LightKeyTag(Row.Cap, true, Glow);
 		}
 	}
 }

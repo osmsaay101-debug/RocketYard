@@ -127,7 +127,7 @@ def c_cash():
 
 def c_freeze():
     T.check("time: the guest stops the clock for everyone", not S["frozen"] and frozen(0) and frozen(1))
-    T.check("time: his button offers to start it", label("Btn_Action4") == "ZAMANI BASLAT", repr(label("Btn_Action4")))
+    T.check("time: his button offers to start it", label("Btn_Action4") == "ZAMANI BAŞLAT", repr(label("Btn_Action4")))
     click("Btn_Action4")
 
 

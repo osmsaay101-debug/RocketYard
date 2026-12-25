@@ -290,6 +290,12 @@ private:
 	double LastServerAltInputTime = -1.0;
 	/** Who started the session (the pawn may lose its controller before the session ends) */
 	TWeakObjectPtr<APC_PrisonerController> SessionController;
+	/** G-153: one line in the log for every session that ended: what is needed to look into "it just closed" */
+	void LogSession(const APC_PrisonerController* Who, const FString& Reason) const;
+	FName SessionStation;           // its class: the station may be gone by then
+	double SessionStart = 0.0;
+	int32 SessionDroppedBefore = 0; // DroppedInputs when it began
+	int32 SessionOutcome = 0;       // of the hand game: 0 not decided, 1 done, 2 failed
 	bool IsServerSide() const { return GetOwner() && GetOwner()->HasAuthority(); }
 	// owning client: its own button state (a remote client has no server record)
 	bool bLocalPrimaryHeld = false;

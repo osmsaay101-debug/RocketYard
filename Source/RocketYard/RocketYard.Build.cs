@@ -34,6 +34,7 @@ public class RocketYard : ModuleRules
 			"SlateCore",
 			"RenderCore",
 			"RHI",
+			"Chaos", // G-156: rays against the collision of a mesh, for the cracks on it
 			"Niagara" // G-15: optional Niagara slots on the tactile stations (code fallbacks when empty)
 		});
 	}

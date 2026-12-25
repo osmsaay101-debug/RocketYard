@@ -156,8 +156,8 @@ def s_start():
     T.check("day-1 quota targets for 3 players %s" % {k: v[1] for k, v in q.items()}, all(q.get(r, (0, -1))[1] == n for r, n in DAY1.items()))
     for k in K:
         sd = T.side(k)
-        T.check("%s: HUD shows GUN 1 | GUNDUZ | %s" % (sd, T.text(k, "Txt_PhaseTimer")),
-                T.text(k, "Txt_DayNumber") == "GUN 1" and T.text(k, "Txt_PhaseName") == "GUNDUZ" and ":" in (T.text(k, "Txt_PhaseTimer") or ""))
+        T.check("%s: HUD shows GÜN 1 | GÜNDÜZ | %s" % (sd, T.text(k, "Txt_PhaseTimer")),
+                T.text(k, "Txt_DayNumber") == "GÜN 1" and T.text(k, "Txt_PhaseName") == "GÜNDÜZ" and ":" in (T.text(k, "Txt_PhaseTimer") or ""))
         rows = []
         for rid, (cur, tgt) in quotas(k).items():
             bar = T.widget(k, "Bar_Quota_" + rid)
@@ -245,7 +245,7 @@ def s_corn():
 def c_corn():
     T.log("client2 notices: %s" % S["seen"][2][-5:])
     y = S["cob"].get_editor_property("last_harvest_yield")
-    mole = any("KOSTEBEK" in t for t in S["seen"][2])
+    mole = any("KÖSTEBEK" in t for t in S["seen"][2])
     T.check("corn: client2 picked the cob with one key (cob gave %d, Hay %+d%s)" % (y, basket(2, "Hay") - S["hay0"], ", a mole stole it" if mole else ""),
             y >= 1 and (basket(2, "Hay") > S["hay0"] or mole))
 
@@ -347,7 +347,7 @@ def s_evening():
 def c_evening():
     for k in K:
         T.check("%s: HUD shows AKSAM KONTROLU with the countdown %s" % (T.side(k), T.text(k, "Txt_PhaseTimer")),
-                T.text(k, "Txt_PhaseName") == "AKSAM KONTROLU" and ":" in (T.text(k, "Txt_PhaseTimer") or ""))
+                T.text(k, "Txt_PhaseName") == "AKŞAM KONTROLÜ" and ":" in (T.text(k, "Txt_PhaseTimer") or ""))
 
 
 def gate():
@@ -419,11 +419,11 @@ def c_boat():
     for k in K:
         bk = tonight(k)
         T.check("%s: tonight's boat sailed in on its route and moored (%s), HUD: %s" % (T.side(k), T.ename(bk.voyage.get_voyage_state()), T.text(k, "Txt_ActiveNightBoat")),
-                bk.voyage.has_placed_route() and T.ename(bk.voyage.get_voyage_state()) == "DOCKED" and T.text(k, "Txt_ActiveNightBoat") == "ISKELEDE: " + n)
+                bk.voyage.has_placed_route() and T.ename(bk.voyage.get_voyage_state()) == "DOCKED" and T.text(k, "Txt_ActiveNightBoat") == "İSKELEDE: " + n)
     for k in (0, 1):
         spawn(k).set_actor_location(b.get_actor_location() + V(0, 150 + 120 * k, 120), False, True)
     unreal.RYTestLibrary.move_later(T.pawn(1), b.get_actor_location() + V(0, 270, 120), 0.0)
-    stash(1).add_contraband_item(item("GoldWatch", "Altin Saat", unreal.ItemCategory.CONTRABAND, 2, 150))
+    stash(1).add_contraband_item(item("GoldWatch", "Altın Saat", unreal.ItemCategory.CONTRABAND, 2, 150))
     stash(0).add_contraband_item(item("Diamond", "Elmas", unreal.ItemCategory.CONTRABAND, 6, 120))
     T.shot(1, "7_boat_client1")
 
@@ -440,7 +440,7 @@ def s_sell_one():
     S["sold_id"] = "GoldWatch"
     S["sold_before"] = hidden(1, S["sold_id"])
     S["c1_before"] = coins(1)
-    S["price"] = tonight(1).trader.get_price(item(S["sold_id"], "Altin Saat", unreal.ItemCategory.CONTRABAND))
+    S["price"] = tonight(1).trader.get_price(item(S["sold_id"], "Altın Saat", unreal.ItemCategory.CONTRABAND))
     T.check("client1: the trade window is open and shows his goods", w is not None and T.widget(1, "Btn_Goods_0", w) is not None)
     # what the offer button sends, over the network; asked no more than he pays, he always says yes
     T.offer_later(1, tonight(1), S["sold_id"], 1, S["price"])
@@ -503,8 +503,8 @@ def c_morning():
     T.check("day-2 quota targets for 3 players %s" % {k: v[1] for k, v in q.items()}, all(q[r][1] == n for r, n in DAY2.items()))
     for k in K:
         sd = T.side(k)
-        T.check("%s: HUD shows GUN 2 | GUNDUZ and the new targets %s" % (sd, {r: T.text(k, "Txt_QuotaValue_" + r) for r in DAY2}),
-                T.text(k, "Txt_DayNumber") == "GUN 2" and T.text(k, "Txt_PhaseName") == "GUNDUZ"
+        T.check("%s: HUD shows GÜN 2 | GÜNDÜZ and the new targets %s" % (sd, {r: T.text(k, "Txt_QuotaValue_" + r) for r in DAY2}),
+                T.text(k, "Txt_DayNumber") == "GÜN 2" and T.text(k, "Txt_PhaseName") == "GÜNDÜZ"
                 and all(T.text(k, "Txt_QuotaValue_" + r) == "0 / %d" % n for r, n in DAY2.items()))
         tr = min(T.actors(k, unreal.ChoppableTree), key=lambda a: a.get_actor_location().distance(S["tree_loc"]))
         T.check("%s: yesterday's felled tree is still down (%s)" % (sd, T.ename(tr.get_editor_property("tree_state"))), tr.get_editor_property("tree_state") != unreal.TreeState.STANDING)
@@ -546,11 +546,11 @@ def s_mark():
 steps = [(0.1, s_mark), (4.0, s_start),
          # 2 work
          (0.5, s_work_setup), (0.5, s_chop_together), wait_seen(0, "CO-OP BONUSU", "the co-op bonus (host)", 8.0),
-         wait_seen(1, "CO-OP BONUSU", "the co-op bonus (client1)", 4.0), (2.0, s_pick_logs), wait_seen(1, "Odun toplandi", "+N Odun"),
+         wait_seen(1, "CO-OP BONUSU", "the co-op bonus (client1)", 4.0), (2.0, s_pick_logs), wait_seen(1, "Odun toplandı", "+N Odun"),
          (0.5, c_wood),
          (0.2, s_mine), wait_seen(1, "Tas", "+N Tas", 6.0), (0.3, c_mine),
          (0.2, s_corn)] + \
-        [wait_seen(2, "Misir", "+N Misir", 5.0), (0.3, c_corn),
+        [wait_seen(2, "Mısır", "+N Misir", 5.0), (0.3, c_corn),
          (0.2, s_fish), ("until", 5.0, fish_landed, "the fish lands"), (0.2, s_grab), (0.5, s_slap), wait_seen(0, "sepete girdi", "+N balik", 4.0), (0.3, c_fish),
          (0.3, lambda: T.shot(1, "2_work_client1")),
          # 3 find
@@ -559,7 +559,7 @@ steps = [(0.1, s_mark), (4.0, s_start),
          (0.3, s_offer(2)), ("until", 4.0, lambda: window(2) is not None, "client2 choice window"), (0.3, s_choose(2, True)),
          wait_seen(2, "gardiyana teslim", "the find handed over"), (0.3, c_handed),
          # 4 quota
-         (0.5, s_fill_and_deliver), wait_all("Gunluk kota doldu", "the quota is full"), (0.8, c_quota_full),
+         (0.5, s_fill_and_deliver), wait_all("Günlük kota doldu", "the quota is full"), (0.8, c_quota_full),
          (0.1, check_all_seen("kotaya teslim edildi", "its own delivery")),
          # 5 evening
          (0.5, s_evening), (1.5, c_evening),
@@ -578,7 +578,7 @@ steps = [(0.1, s_mark), (4.0, s_start),
          (0.3, s_market), (1.0, c_market),
          (0.3, lambda: T.shot(0, "8_night_host")),
          # 9 morning
-         (0.5, s_morning), wait_all("Yeni gun", "the new day"), (2.0, c_morning),
+         (0.5, s_morning), wait_all("Yeni gün", "the new day"), (2.0, c_morning),
          (0.3, lambda: T.shot(2, "9_day2_client2")),
          (0.5, c_all_day)]
 T.run("f5_exit_full_day", steps)

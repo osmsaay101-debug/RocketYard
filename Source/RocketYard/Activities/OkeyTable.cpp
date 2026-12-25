@@ -161,34 +161,84 @@ void AOkeyTable::MakeTiles()
 
 void AOkeyTable::ClearTotals()
 {
+	Counts.Reset();
+	HandsPlayed = 0;
 	Shown.bCountOver = false;
-	for (int16& Sum : Shown.Total)
+	Shown.Hands = Shown.Champion = 0;
+	for (int32 i = 0; i < NumSeats; ++i)
 	{
-		Sum = static_cast<int16>(Shown.bHundred ? 0 : StartPoints);
+		Shown.Total[i] = static_cast<int16>(Sitters[i] ? TotalOnJoining(i) : FirstTotal());
 	}
 }
 
 void AOkeyTable::SeatTaken(int32 Seat)
 {
-	ClearTotals();
-	if (Shown.Phase == EOkeyPhase::Result)
+	// G-153: the others keep what they have, and he has what he had when he got up
+	Shown.Total[Seat] = static_cast<int16>(TotalOnJoining(Seat));
+	Shown.Hands = static_cast<uint8>(HandsPlayed); // nobody of the old match is left: a new one
+	if (IsInHand(Seat))
 	{
-		EndHand();
+		// He is back in the same hand: his tiles, and the whole time if it is his turn
+		Publish(false);
+		if (Shown.Turn == Seat)
+		{
+			StartClock(FMath::Max(0.f, Shown.ReadyAt - ServerNow()));
+		}
+	}
+	else if (Shown.Phase == EOkeyPhase::Result)
+	{
+		Shown.Joined |= 1 << Seat;
 	}
 }
 
 void AOkeyTable::SeatLeft(int32 Seat, const FString& Name)
 {
-	const bool bPlayed = Shown.Phase == EOkeyPhase::Play && (Shown.Seats & (1 << Seat));
+	Shown.Total[Seat] = static_cast<int16>(FirstTotal());
+	if (IsInHand(Seat))
+	{
+		int32 Left = 0;
+		for (const int32 Other : Order)
+		{
+			Left += Sitters[Other] != nullptr;
+		}
+		if (Left >= 2)
+		{
+			TellAll(FString::Printf(TEXT("%s masadan kalktı, elini masa oynuyor."), *Name));
+			if (Shown.Turn == Seat)
+			{
+				StartClock(FMath::Max(0.f, Shown.ReadyAt - ServerNow())); // the tiles may still be on their way
+			}
+		}
+		else
+		{
+			TellAll(FString::Printf(TEXT("%s masadan kalktı, el puansız bitti."), *Name));
+			EndHand();
+		}
+	}
+	else if (Shown.Phase == EOkeyPhase::Result && NumSeated() == 0)
+	{
+		EndHand(); // nobody reads it any more
+	}
+}
+
+void AOkeyTable::ChangeGameKind(int32 Kind)
+{
+	Shown.bHundred = Kind == 1;
 	ClearTotals();
-	if (bPlayed || Shown.Phase == EOkeyPhase::Result)
+	EndHand();
+}
+
+FString AOkeyTable::ChampionNames(int32 Me) const
+{
+	TArray<FString> Names;
+	for (int32 i = 0; i < NumSeats; ++i)
 	{
-		EndHand();
+		if (Shown.Champion & (1 << i))
+		{
+			Names.Add(HasPlayed(i) ? NameFor(i, Me) : FString(TEXT("Kalkan oyuncu")));
+		}
 	}
-	if (bPlayed)
-	{
-		TellAll(FString::Printf(TEXT("%s masadan kalktı, el bozuldu."), *Name));
-	}
+	return FString::Join(Names, TEXT(" ve "));
 }
 
 void AOkeyTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
@@ -202,16 +252,14 @@ void AOkeyTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	}
 	if (Shown.Phase != EOkeyPhase::Play)
 	{
-		// Whoever sits here may deal or change the game; between two hands nobody loses anything by it
-		if (Choice == DealChoice)
+		// Whoever sits here may deal; another game takes everybody's count away, so the others are asked (G-153)
+		if (Choice != DealChoice)
+		{
+			HandleAsk(Seat, Choice);
+		}
+		else if (!Ask.IsOpen())
 		{
 			Deal(Seat);
-		}
-		else if ((Choice == KindChoice || Choice == KindChoice + 1) && (Choice == KindChoice + 1) != Shown.bHundred)
-		{
-			Shown.bHundred = !Shown.bHundred;
-			ClearTotals();
-			EndHand();
 		}
 		return;
 	}
@@ -319,6 +367,7 @@ bool AOkeyTable::Deal(int32 Seat)
 		ClearTotals();
 	}
 	Order = Now;
+	Shown.Joined = 0;
 	Shown.Phase = EOkeyPhase::Play;
 	Shown.Seats = Mask;
 	Shown.Dealer = static_cast<uint8>(Now[Dealer]);
@@ -348,7 +397,7 @@ void AOkeyTable::Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result,
 		return;
 	}
 	const bool bIsBack = bAway[Seat] && !bByServer;
-	bAway[Seat] = bByServer;
+	MarkMove(Seat, bByServer);
 	const uint8 Before = Shown.Turn;
 	const int32 Player = PlayerOfSeat(Seat);
 	const int32 Penalty = Shown.Penalty[Seat];
@@ -358,14 +407,7 @@ void AOkeyTable::Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result,
 	Shown.MoveTile = Tile;
 	if (Rules.IsOver())
 	{
-		Shown.Phase = EOkeyPhase::Result;
-		for (int32 p = 0; p < Order.Num(); ++p)
-		{
-			const int32 At = Order[p];
-			Shown.Points[At] = static_cast<int16>(Rules.GetPoints(p));
-			Shown.Total[At] += Shown.Points[At];
-			Shown.bCountOver |= !Shown.bHundred && Shown.Total[At] <= 0;
-		}
+		FinishHand();
 	}
 	const bool bOkey = Tile != RYOkey::Closed && RYOkey::IsOkey(Tile, Rules.GetIndicator());
 	const bool bNewTurn = Rules.IsOver() || Order[Rules.GetTurn()] != Before;
@@ -376,7 +418,42 @@ void AOkeyTable::Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result,
 	Publish(bNewTurn);
 	if (Shown.bHundred && Kind == EOkeyMove::Discard && Rules.GetPenalty(Player) > Penalty)
 	{
-		TellAll(FString::Printf(TEXT("%s %s attı: %d ceza."), *SitterName(Sitters[Seat]), bOkey ? TEXT("okey") : TEXT("işlek taş"), Rules.GetPenalty(Player) - Penalty));
+		TellAll(FString::Printf(TEXT("%s %s attı: %d ceza."), *NameFor(Seat, INDEX_NONE), bOkey ? TEXT("okey") : TEXT("işlek taş"), Rules.GetPenalty(Player) - Penalty));
+	}
+}
+
+void AOkeyTable::FinishHand()
+{
+	Shown.Phase = EOkeyPhase::Result;
+	Shown.Joined = 0;
+	Shown.Hands = static_cast<uint8>(++HandsPlayed);
+	Shown.bCountOver = Shown.bHundred && HandsPlayed >= HundredHands;
+	for (int32 p = 0; p < Order.Num(); ++p)
+	{
+		const int32 At = Order[p];
+		Shown.Points[At] = static_cast<int16>(Rules.GetPoints(p));
+		if (Sitters[At])
+		{
+			Shown.Total[At] = static_cast<int16>(AddToCount(At, Shown.Points[At]));
+			Shown.bCountOver |= !Shown.bHundred && Shown.Total[At] <= 0;
+		}
+	}
+	if (!Shown.bCountOver)
+	{
+		return;
+	}
+	// The most points that are left, in 101 the fewest that were collected; two with the same number share it
+	const int32 Sign = Shown.bHundred ? -1 : 1;
+	int32 Best = MIN_int32;
+	for (const int32 At : Order)
+	{
+		const int32 Worth = Sitters[At] ? Sign * Shown.Total[At] : MIN_int32;
+		Shown.Champion = static_cast<uint8>(Worth > Best ? 1 << At : Worth == Best && Worth > MIN_int32 ? Shown.Champion | 1 << At : Shown.Champion);
+		Best = FMath::Max(Best, Worth);
+	}
+	if (Shown.Champion != 0)
+	{
+		Announce(FString::Printf(TEXT("%s: %s maçı kazandı, %d puan."), GameKindName(GetGameKind()), *ChampionNames(INDEX_NONE), Sign * Best), 0.6f);
 	}
 }
 
@@ -408,10 +485,16 @@ void AOkeyTable::OnTurnTimeout()
 	}
 	const uint8 Tile = Rules.PickDiscard(Player);
 	Moved(Seat, EOkeyMove::Discard, Tile, Rules.Discard(Player, Tile), true);
+	CountAutoMove(Seat); // last: it may take him off his stool, and end the hand with him
 }
 
 void AOkeyTable::EndHand()
 {
+	if (Shown.bCountOver)
+	{
+		ClearTotals();
+	}
+	Shown.Joined = 0;
 	Rules = FRYOkeyGame();
 	Order.Reset();
 	Shown.Phase = EOkeyPhase::Open;
@@ -491,7 +574,7 @@ void AOkeyTable::StartClock(float Busy)
 	Shown.TurnEnd = Shown.TurnWhole = 0.f;
 	if (Shown.Phase == EOkeyPhase::Play)
 	{
-		Shown.TurnWhole = bAway[Shown.Turn] ? AwayTurnSeconds : Shown.bHundred ? HundredTurnSeconds : TurnSeconds;
+		Shown.TurnWhole = TurnTimeOf(Shown.Turn, Shown.bHundred ? HundredTurnSeconds : TurnSeconds);
 		Shown.TurnEnd = Shown.ReadyAt + Shown.TurnWhole;
 		GetWorldTimerManager().SetTimer(TurnTimer, this, &AOkeyTable::OnTurnTimeout, Busy + Shown.TurnWhole + 0.4f, false);
 	}
@@ -529,7 +612,7 @@ void AOkeyTable::OnRep_Shown()
 		{
 			const int32 Who = Shown.MoveSeat & 3;
 			const FVector Spot = SeatFrame(Who).TransformPosition(FVector(-28.f, 0.f, Top + 2.f));
-			const bool bWon = Shown.Phase == EOkeyPhase::Result && Shown.Winner != 255;
+			const bool bWon = Shown.Phase == EOkeyPhase::Result && (Shown.Winner != 255 || Shown.bCountOver);
 			const bool bLoud = Shown.MoveKind == EOkeyMove::Open || bWon;
 			PlaySoundAt(bWon ? WinSound.Get() : Shown.MoveKind == EOkeyMove::Open ? OpenSound.Get()
 				: Shown.MoveKind == EOkeyMove::Draw || Shown.MoveKind == EOkeyMove::Take ? OneOf(DrawSounds) : OneOf(TileSounds), Spot, bLoud ? 0.95f : 0.7f);
@@ -1452,13 +1535,10 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 		{
 			return; // that click was still meant for a tile
 		}
-		if (Action == ERYTactileAction::Press)
+		if (Action == ERYTactileAction::Press || Action == ERYTactileAction::AltPress)
 		{
-			Tactile->LocalSendChoice(this, DealChoice);
-		}
-		else if (Action == ERYTactileAction::AltPress)
-		{
-			Tactile->LocalSendChoice(this, KindChoice + (Shown.bHundred ? 0 : 1));
+			const int32 Asked = AskChoice(LocalSeat, Action == ERYTactileAction::AltPress);
+			Tactile->LocalSendChoice(this, Asked != INDEX_NONE ? Asked : DealChoice);
 		}
 		return;
 	}
@@ -1625,9 +1705,18 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 	const int32 Bit = 1 << Me;
 	const FText LMB = INVTEXT("LMB"), RMB = INVTEXT("RMB");
 
-	if (Shown.Phase == EOkeyPhase::Open)
+	if (Shown.bHundred)
 	{
-		Out.Subtitle = Shown.bHundred ? INVTEXT("2, 3 ya da 4 kişi, az puan kazanır") : FText::FromString(FString::Printf(TEXT("2, 3 ya da 4 kişi, %d puandan düşülür"), StartPoints));
+		Out.TallyDone = Shown.Hands;
+		Out.TallyOf = HundredHands;
+	}
+
+	// Whoever sat down after the hand has nothing to do with its result: he sees what he waits for
+	if (Shown.Phase == EOkeyPhase::Open || (Shown.Phase == EOkeyPhase::Result && !HasPlayed(Me)))
+	{
+		const FString Scores = ScoresOf(Shown.Total, FirstTotal(), Me);
+		Out.Subtitle = !Scores.IsEmpty() ? FText::FromString(Scores)
+			: FText::FromString(Shown.bHundred ? FString::Printf(TEXT("2, 3 ya da 4 kişi, %d el, az puan kazanır"), HundredHands) : FString::Printf(TEXT("2, 3 ya da 4 kişi, %d puandan düşülür"), StartPoints));
 		Out.Status = Seated < 2 ? INVTEXT("Rakip bekleniyor") : FText::FromString(FString::Printf(TEXT("%d kişi hazır"), Seated));
 		Out.StatusTone = Seated < 2 ? ERYTactileHudTone::Neutral : ERYTactileHudTone::Good;
 	}
@@ -1646,8 +1735,12 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 			{
 				continue;
 			}
-			const FString Name = NameFor(Seat, Me);
-			if (bResult)
+			const FString Name = Shown.Joined & (1 << Seat) ? FString(TEXT("Kalkan oyuncu")) : NameFor(Seat, Me);
+			if (bResult && (!Sitters[Seat] || !HasPlayed(Seat)))
+			{
+				Lines.Add(FString::Printf(TEXT("%s: %+d"), *Name, Shown.Points[Seat])); // nobody's count
+			}
+			else if (bResult)
 			{
 				Lines.Add(FString::Printf(TEXT("%s: %+d, %s %d"), *Name, Shown.Points[Seat], Shown.bHundred ? TEXT("toplam") : TEXT("kalan"), Shown.Total[Seat]));
 			}
@@ -1672,19 +1765,15 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 			Out.StatusTone = Shown.Winner == 255 ? ERYTactileHudTone::Neutral : bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
 			if (Shown.bCountOver)
 			{
-				int32 Best = Me;
-				for (int32 i = 0; i < NumSeats; ++i)
-				{
-					Best = (Shown.Seats & (1 << i)) && Shown.Total[i] > Shown.Total[Best] ? i : Best;
-				}
-				Out.Status = Best == Me ? INVTEXT("Oyunu kazandın!") : FText::FromString(FString::Printf(TEXT("Oyunu %s kazandı"), *NameFor(Best, Me)));
-				Out.StatusTone = Best == Me ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
+				const bool bMatch = (Shown.Champion & Bit) != 0;
+				Out.Status = bMatch ? INVTEXT("Maçı kazandın!") : FText::FromString(FString::Printf(TEXT("Maçı %s kazandı"), *ChampionNames(Me)));
+				Out.StatusTone = bMatch ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
 			}
 		}
 		else if (Now >= Shown.ReadyAt)
 		{
 			const bool bUse = bMine && Shown.Taken != RYOkey::Closed;
-			Out.Status = !bMine ? FText::FromString(FString::Printf(TEXT("Sıra: %s"), *SitterName(Sitters[Shown.Turn & 3])))
+			Out.Status = !bMine ? FText::FromString(FString::Printf(TEXT("Sıra: %s"), *NameFor(Shown.Turn & 3, Me)))
 				: Shown.bMustDraw ? INVTEXT("Sıra sende: taş çek") : bUse ? (Shown.MoveKind == EOkeyMove::Take ? INVTEXT("Aldığın taşı kullan ya da yerine bırak") : INVTEXT("Aldığın taşı da kullanmalısın")) : INVTEXT("Sıra sende: taş at");
 			Out.StatusTone = bUse ? ERYTactileHudTone::Warn : bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 			const float Left = FMath::Max(0.f, Shown.TurnEnd - Now);
@@ -1710,51 +1799,59 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		}
 	}
 
+	// Never more than three: what the hand can do now, and how he gets up as long as there is room for it
 	if (Shown.Phase != EOkeyPhase::Play)
 	{
-		Out.Controls.Add(FRYTactileHudControl(LMB, INVTEXT("Taşları Dağıt"), Seated >= 2 && Now >= Shown.ReadyAt));
-		Out.Controls.Add(FRYTactileHudControl(RMB, Shown.bHundred ? INVTEXT("Oyunu Değiştir: DÜZ OKEY") : INVTEXT("Oyunu Değiştir: 101 OKEY")));
+		if (AskHud(Me, Out))
+		{
+			return true;
+		}
+		Out.Controls.Add(FRYTactileHudControl(LMB, Shown.bCountOver ? INVTEXT("Yeni maç") : INVTEXT("Taşları dağıt"), Seated >= 2 && Now >= Shown.ReadyAt));
+		Out.Controls.Add(FRYTactileHudControl(RMB, FText::FromString(FString::Printf(TEXT("Oyunu değiştir: %s"), GameKindName(1 - GetGameKind())))));
 	}
 	else
 	{
 		// What the left button does where he points now
 		const bool bTurn = IsMyTurn();
 		const bool bDraw = bTurn && Shown.bMustDraw;
-		FText Does = INVTEXT("Taşı Tut ve Sürükle");
+		FText Does = INVTEXT("Taşı tut, sürükle");
 		bool bLit = false;
 		if (Held != RYOkey::Closed)
 		{
 			bLit = bTurn && !Shown.bMustDraw;
-			Does = AimAt == EAim::Slot ? INVTEXT("Bırak: Buraya Diz") : !bLit ? INVTEXT("Bırak") : AimAt == EAim::OwnThrown ? INVTEXT("Bırak: Taşı At") : AimAt == EAim::Middle && !Shown.bHundred ? INVTEXT("Bırak: Bitir")
-				: AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: Taşı İşle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: Geri Ver")
+			Does = AimAt == EAim::Slot ? INVTEXT("Bırak: buraya diz") : !bLit ? INVTEXT("Bırak") : AimAt == EAim::OwnThrown ? INVTEXT("Bırak: taşı at") : AimAt == EAim::Middle && !Shown.bHundred ? INVTEXT("Bırak: bitir")
+				: AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: taşı işle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: geri ver")
 				: INVTEXT("Bırak");
 		}
 		else if (AimAt == EAim::Stock && bDraw)
 		{
-			Does = INVTEXT("Taş Çek");
+			Does = INVTEXT("Taş çek");
 			bLit = true;
 		}
 		else if (AimAt == EAim::Left && bDraw)
 		{
-			Does = INVTEXT("Soldaki Taşı Al");
+			Does = INVTEXT("Soldaki taşı al");
 			bLit = true;
 		}
 		else if ((AimAt == EAim::OwnArea || AimAt == EAim::Meld) && CanOpen())
 		{
-			Does = Shown.Opened & Bit ? INVTEXT("Perleri İndir") : INVTEXT("El Aç");
+			Does = Shown.Opened & Bit ? INVTEXT("Perleri indir") : INVTEXT("El aç");
 			bLit = true;
 		}
 		Out.Controls.Add(FRYTactileHudControl(LMB, Does, bLit));
 		if (bDraw && !bLit)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Ortadaki ya da Soldaki Taşı Seç"), true));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Ortadaki ya da soldaki taşa git"), true));
 		}
 		else if (bTurn && !Shown.bMustDraw && !bLit)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), CanOpen() ? INVTEXT("Istakanın Önüne Tıkla: Aç") : INVTEXT("Atmak İçin Sağ Köşeye Sürükle"), true));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), CanOpen() ? INVTEXT("Istakanın önüne tıkla: aç") : INVTEXT("Atmak için sağ köşeye sürükle"), true));
 		}
-		Out.Controls.Add(FRYTactileHudControl(RMB, bNextPairs ? INVTEXT("Çift Diz") : INVTEXT("Seri Diz")));
+		Out.Controls.Add(FRYTactileHudControl(RMB, bNextPairs ? INVTEXT("Çift diz") : INVTEXT("Seri diz")));
 	}
-	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(ERYUse::Ride).GetFName().ToString()), INVTEXT("Kalk")));
+	if (Out.Controls.Num() < 3)
+	{
+		Out.Controls.Add(UpControl());
+	}
 	return true;
 }

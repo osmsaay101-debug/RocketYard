@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/RYScrapStyle.h"
 #include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
@@ -46,7 +47,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 		if (Txt_DayNumber)
 		{
-			HudTexts.Set(Txt_DayNumber, FString::Printf(TEXT("GUN %d"), IslandState->CurrentDay));
+			HudTexts.Set(Txt_DayNumber, FString::Printf(TEXT("GÜN %d"), IslandState->CurrentDay));
 		}
 	}
 
@@ -66,7 +67,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIĞI TOKATLA (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -214,7 +215,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								}
 								else if (MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
 								{
-									RawPrompt = FText::FromString(TEXT("ISKELET KUR"));
+									RawPrompt = FText::FromString(TEXT("İSKELET KUR"));
 									bShowPrompt = true;
 
 									int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
@@ -224,17 +225,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 										if (Txt_InteractWood)
 										{
 											HudTexts.Set(Txt_InteractWood, FString::Printf(TEXT("%d/8"), WoodDone));
-											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? Col_CashGreen : Col_WarmCream));
+											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? RYScrap::Green : RYScrap::Ink));
 										}
 										if (Txt_InteractMetal)
 										{
 											HudTexts.Set(Txt_InteractMetal, FString::Printf(TEXT("%d/4"), MetalDone));
-											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? Col_CashGreen : Col_WarmCream));
+											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? RYScrap::Green : RYScrap::Ink));
 										}
 										if (Txt_InteractTallow)
 										{
 											HudTexts.Set(Txt_InteractTallow, FString::Printf(TEXT("%d/1"), TallowDone));
-											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? Col_CashGreen : Col_WarmCream));
+											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? RYScrap::Green : RYScrap::Ink));
 										}
 										MatProgress = static_cast<float>(WoodDone + MetalDone + TallowDone) / 13.f;
 									}
@@ -300,10 +301,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				const FString Key = RYUseKeys::TakeKeyOff(TitleStr);
 				if (Txt_InteractKeyLabel && InteractKeyBox)
 				{
-					HudTexts.Set(Txt_InteractKeyLabel, Key.ToUpper());
+					HudTexts.Set(Txt_InteractKeyLabel, RYScrap::Upper(Key));
 					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				}
-				HudTexts.Set(Txt_InteractPrompt, TitleStr.ToUpper());
+				HudTexts.Set(Txt_InteractPrompt, RYScrap::Upper(TitleStr));
 			}
 			if (InteractMatRow)
 			{
@@ -316,92 +317,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			}
 			// G-114: at a station and with the bag open its place belongs to their panel
 			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		}
-
-		// Fishing Tension Dial while pulling a catch
-		if (FishingGaugeRoot)
-		{
-			bool bShowFishing = false;
-			if (ACH_Prisoner* MyPrisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
-			{
-				if (AFishingBobber* Bobber = MyPrisoner->GetActiveFishingBobber())
-				{
-					if (Bobber->BobberState == EFishingBobberState::Biting && !Bobber->IsReelingForDisplay() && !bIsInventoryOpen)
-					{
-						// F4-06: the bite only waits a moment
-						bShowFishing = true;
-						if (Txt_FishingGaugeHeader) { HudTexts.Set(Txt_FishingGaugeHeader, TEXT("ISIRDI! HEMEN [SOL TIK]!")); Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
-						if (Txt_FishZoneBadge) { HudTexts.Set(Txt_FishZoneBadge, TEXT("SIMDI!")); Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
-						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(0.f); }
-						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(0.f); }
-					}
-					else if (Bobber->IsReelingForDisplay() && !bIsInventoryOpen)
-					{
-						bShowFishing = true;
-						const float Spd = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);
-						const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
-
-						if (FishDialMID)
-						{
-							FishDialMID->SetScalarParameterValue(TEXT("NeedleVal"), Spd);
-							FishDialMID->SetScalarParameterValue(TEXT("DangerPct"), Danger);
-							FishDialMID->SetScalarParameterValue(TEXT("BandLow"), Bobber->GetBandLow()); // G-92: a better rod has a wider green part
-							FishDialMID->SetScalarParameterValue(TEXT("BandHigh"), Bobber->GetBandHigh());
-						}
-						if (Img_FishDialNeedle)
-						{
-							Img_FishDialNeedle->SetRenderTransformAngle((Spd - 0.5f) * 168.f);
-						}
-						if (Img_FishCatchBadge)
-						{
-							UTexture2D* CatchTex = Tex_IconFish;
-							if (Bobber->RolledCatchType == ESeaCatchType::YellowBoot && Tex_IconYellowBoot)
-							{
-								CatchTex = Tex_IconYellowBoot;
-							}
-							else if (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace && Tex_IconGoldNecklace)
-							{
-								CatchTex = Tex_IconGoldNecklace;
-							}
-							if (CatchTex)
-							{
-								FSlateBrush CB;
-								CB.SetResourceObject(CatchTex);
-								CB.ImageSize = FVector2D(34.f, 34.f);
-								CB.DrawAs = ESlateBrushDrawType::Image;
-								Img_FishCatchBadge->SetBrush(CB);
-							}
-						}
-						if (Txt_FishingGaugeHeader && Txt_FishZoneBadge)
-						{
-							if (Spd < Bobber->GetBandLow())
-							{
-								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK YAVAS! [SOL TIK] BAS!"));
-								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-								HudTexts.Set(Txt_FishZoneBadge, TEXT("YAVAS!"));
-								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-							}
-							else if (Spd > Bobber->GetBandHigh())
-							{
-								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK HIZLI! [SOL TIK] BIRAK!"));
-								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-								HudTexts.Set(Txt_FishZoneBadge, TEXT("GERGIN!"));
-								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-							}
-							else
-							{
-								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("ORTA HIZ • DENGEYI KORU!"));
-								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen));
-								HudTexts.Set(Txt_FishZoneBadge, TEXT("DENGE"));
-								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen));
-							}
-						}
-						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(Bobber->ReelProgress); }
-						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(Danger); }
-					}
-				}
-			}
-			FishingGaugeRoot->SetVisibility(bShowFishing ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
@@ -435,7 +350,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Txt_RingHealthPct)
 				{
 					const bool bOxy = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bIsUnderwater;
-					HudTexts.Set(Txt_RingHealthPct, bOxy ? FString::Printf(TEXT("OKSIJEN\n(%d%%)"), FMath::RoundToInt(LeftPct * 100.f)) : FString());
+					HudTexts.Set(Txt_RingHealthPct, bOxy ? FString::Printf(TEXT("OKSİJEN\n(%d%%)"), FMath::RoundToInt(LeftPct * 100.f)) : FString());
 				}
 				if (Txt_RingStaminaPct)
 				{
@@ -448,7 +363,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (Prisoner->IsTased())
 				{
-					HudTexts.Set(Txt_RingCenterAlert, TEXT("SOK!"));
+					HudTexts.Set(Txt_RingCenterAlert, TEXT("ŞOK!"));
 					Txt_RingCenterAlert->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 				}
 				else if (Prisoner->IsStaminaExhausted())
@@ -529,12 +444,12 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 3. Stash, Coins, Suspicion & Live Inventory Refresh
+			// 3. Stash, Coins & Live Inventory Refresh (suspicion: UWBP_GuardEye)
 			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 			{
 				if (Txt_PersonalCash)
 				{
-					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KISISEL: $%d"), Stash->PersonalBlackMarketCoins));
+					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KİŞİSEL: $%d"), Stash->PersonalBlackMarketCoins));
 				}
 
 				int32 TotalItems = 0;
@@ -546,13 +461,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 
 				TrackInventoryChangesForLootPop(Stash);
-
-				if (Bar_Suspicion)
-				{
-					const float SuspPct = FMath::Clamp(Stash->SuspicionLevel / 100.f, 0.f, 1.f);
-					Bar_Suspicion->SetPercent(SuspPct);
-					Bar_Suspicion->SetVisibility(ESlateVisibility::Visible);
-				}
 
 				if (Bar_Oxygen)
 				{

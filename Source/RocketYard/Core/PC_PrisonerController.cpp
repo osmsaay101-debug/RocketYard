@@ -77,8 +77,8 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
 		}
 		Client_ShowStatusMessage(FText::FromString(bTimedOut
-			? TEXT("Secim suresi doldu: esya otomatik gardiyana teslim edildi (-Suphe, +Kota).")
-			: TEXT("Degerli esya gardiyana teslim edildi (-Suphe, +Kota).")), ENotifySeverity::Success);
+			? TEXT("Seçim süresi doldu: eşya otomatik gardiyana teslim edildi (-Şüphe, +Kota).")
+			: TEXT("Değerli eşya gardiyana teslim edildi (-Şüphe, +Kota).")), ENotifySeverity::Success);
 	}
 	else
 	{
@@ -88,7 +88,7 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 		if (bFits)
 		{
 			Stash->AddSuspicion(10.f);
-			Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi, artik bel cantanda!")), ENotifySeverity::Success);
+			Client_ShowStatusMessage(FText::FromString(TEXT("Eşya çalındı, artık bel çantanda!")), ENotifySeverity::Success);
 		}
 	}
 }
@@ -153,7 +153,7 @@ void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGame
 	}
 	else if (Value >= 0)
 	{
-		Client_MiniGameFeedback(TEXT("Masadan uzaklastin veya soklandin."), false, true);
+		Client_MiniGameFeedback(TEXT("Masadan uzaklaştın veya şoklandın."), false, true);
 	}
 }
 
@@ -193,7 +193,7 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 
 	RocketYardSessions::FPendingContrabandFind Consumed;
 	if (!PendingContrabandFinds.Consume(OfferId, Consumed))
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Bu teklif zaten kullanildi.")), ENotifySeverity::Warning);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Bu teklif zaten kullanıldı.")), ENotifySeverity::Warning);
 		return;
 	}
 

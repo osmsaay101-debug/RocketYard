@@ -524,7 +524,7 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(Berth ? TEXT("Gemi halati cozdu, iskeleye indirildin.") : TEXT("Gemi kalkiyor, sahile birakildin.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(Berth ? TEXT("Gemi halatı çözdü, iskeleye indirildin.") : TEXT("Gemi kalkıyor, sahile bırakıldın.")), ENotifySeverity::Info);
 		}
 	}
 }
@@ -545,7 +545,7 @@ bool UCOMP_BoatVoyage::IsTimeToLeave(float SecondsBeforeDawn)
 			APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController());
 			if (PC && IsAboard(*It))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi birazdan kalkiyor, isini bitir!")), ENotifySeverity::Warning);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi birazdan kalkıyor, ışını bitir!")), ENotifySeverity::Warning);
 			}
 		}
 	}

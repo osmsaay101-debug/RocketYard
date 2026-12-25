@@ -134,7 +134,7 @@ def s_start():
 def s_drop(k):
     def f():
         st = stash(k)
-        st.add_contraband_item(item("GoldWatch", "Altin Saat", unreal.ItemCategory.CONTRABAND, 80))
+        st.add_contraband_item(item("GoldWatch", "Altın Saat", unreal.ItemCategory.CONTRABAND, 80))
         slot = next(i.slot_index for i in st.get_editor_property("secret_stash") if str(i.item_id) == "GoldWatch")
         later(st, "Server_DropItemFromSlot %d 1" % slot)
         T.log("%s: drops the watch from slot %d" % (T.side(k), slot))
@@ -184,7 +184,7 @@ def s_sale(k):
         T.check("a night boat is at the pier", len(boats) > 0, "%d boats present" % len(boats))
         if not boats:
             return
-        necklace = item("GoldNecklace", "Altin Kolye", unreal.ItemCategory.CONTRABAND, 80)
+        necklace = item("GoldNecklace", "Altın Kolye", unreal.ItemCategory.CONTRABAND, 80)
         stash(k).add_contraband_item(necklace)
         move_to(k, boats[0].get_actor_location() + unreal.Vector(0, 0, 150))
         price = boats[0].trader.get_price(necklace)  # asked no more than he pays, he always says yes
@@ -228,7 +228,7 @@ def s_progress():
 
 
 def progress_shown():
-    return T.text(1, "Txt_RadialProgressLabel") == "CEVHER 3 / 5" and T.shown(1, "Txt_RadialProgressLabel")
+    return T.text(1, "Txt_RadialProgressLabel") == "CEVHER" and T.shown(1, "Txt_RadialProgressLabel")
 
 
 def s_after_progress():
@@ -250,7 +250,7 @@ def fast_boats():
 steps = [(3.0, s_start)]
 for k in (0, 1):
     steps += [
-        (0.5, s_drop(k)), wait_notice(k, "Yere birakildi", "item dropped"), (0.1, lambda k=k: expect(k, "item dropped", "Info")),
+        (0.5, s_drop(k)), wait_notice(k, "Yere bırakıldı", "item dropped"), (0.1, lambda k=k: expect(k, "item dropped", "Info")),
         (0.5, s_wood(k)), (0.8, s_delivery(k)), wait_notice(k, "kotaya teslim edildi", "quota delivery"), (0.1, lambda k=k: expect(k, "quota delivery", "Success")),
     ]
 steps += [(0.3, lambda: T.shot(0, "1_drop_and_delivery"))]
@@ -267,7 +267,7 @@ steps += [(0.1, fast_boats), (1.0, lambda: T.gm().advance_phase()), (1.0, lambda
 for k in (0, 1):
     steps += [(4.5, s_sale(k)), wait_notice(k, "Anlaştık", "boat sale"), (0.1, lambda k=k: expect(k, "boat sale", "Success"))]
 for k in (0, 1):
-    steps += [(0.5, s_penalty(k)), wait_notice(k, "HUCREYE ATILDIN", "solitary penalty"), (0.1, lambda k=k: expect(k, "solitary penalty", "Danger"))]
+    steps += [(0.5, s_penalty(k)), wait_notice(k, "HÜCREYE ATILDIN", "solitary penalty"), (0.1, lambda k=k: expect(k, "solitary penalty", "Danger"))]
 steps += [(0.3, lambda: T.shot(0, "4_sale_and_penalty")), (6.0, s_expire), (1.0, lambda: None)]
 
 T.run("f2_03_notifications", steps)

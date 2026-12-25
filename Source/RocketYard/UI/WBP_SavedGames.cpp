@@ -121,7 +121,7 @@ void UWBP_SavedGames::BuildLayout()
 			S->SetVerticalAlignment(VAlign_Center);
 		}
 		Texts->AddChildToVerticalBox(B::MakeHeading(WidgetTree, Named(TEXT("Day")), FString::Printf(TEXT("Gün %d"), Save.Day), 18));
-		B::AddToVBox(Texts, B::MakeHeading(WidgetTree, Named(TEXT("Info")), FString::Printf(TEXT("%s  •  %d mahkum"), *Describe(Save), Save.PlayerCount), 13, RYStyle::Warn), 2.f);
+		B::AddToVBox(Texts, B::MakeHeading(WidgetTree, Named(TEXT("Info")), FString::Printf(TEXT("%s  •  %d mahkûm"), *Describe(Save), Save.PlayerCount), 13, RYStyle::Warn), 2.f);
 
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(B::MakeHeading(WidgetTree, Named(TEXT("Date")), Save.SavedAtText, 13, RYStyle::TextDim)))
 		{
@@ -154,5 +154,5 @@ void UWBP_SavedGames::BuildLayout()
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
-	Bind(B::AddFooterButton(WidgetTree, Footer, TEXT("Btn_SavesBack"), TEXT("GERI"), RYStyle::BadFill), [this]() { Close(); });
+	Bind(B::AddFooterButton(WidgetTree, Footer, TEXT("Btn_SavesBack"), TEXT("GERİ"), RYStyle::BadFill), [this]() { Close(); });
 }

@@ -59,7 +59,7 @@ bool AToolBench::IsAtBench(const AActor* Who)
 
 FText AToolBench::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Aletlerini Gelistir"));
+	return FText::FromString(TEXT("[E] Aletlerini Geliştir"));
 }
 
 void AToolBench::Interact_Implementation(AController* Interactor)

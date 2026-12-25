@@ -56,17 +56,17 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 		return;
 	}
 
-	const TCHAR* Title = TEXT("HUCRE KILIDI");
-	const TCHAR* Hint = TEXT("Igne yesildeyken [SPACE] bas. 3 pimi ust uste dusur.");
+	const TCHAR* Title = TEXT("HÜCRE KİLİDİ");
+	const TCHAR* Hint = TEXT("İğne yeşildeyken [SPACE] bas. 3 pimi üst üste düşür.");
 	if (bDice)
 	{
 		Title = TEXT("ZAR MASASI");
-		Hint = TEXT("Iki zar at, kasayi gec. Duses 3 kat oder.");
+		Hint = TEXT("İki zar at, kasayı geç. Düşes 3 kat öder.");
 	}
 	else if (Mode == EPrisonMiniGame::ArmWrestle)
 	{
-		Title = TEXT("BILEK GURESI");
-		Hint = TEXT("[SPACE] tusuna durmadan bas, bilegi bukulen kaybeder!");
+		Title = TEXT("BİLEK GÜREŞİ");
+		Hint = TEXT("[SPACE] tuşuna durmadan bas, bileği bükülen kaybeder!");
 	}
 
 	const auto AddCenteredText = [this, Box](const TCHAR* Name, const FString& Text, int32 Size, const FLinearColor& Color)
@@ -87,7 +87,7 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	{
 		for (const int32 Bet : { 25, 50, 100 })
 		{
-			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHIS"), Bet), RYStyle::BtnFill, [this, Bet]() { PlaceBet(Bet); });
+			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHİS"), Bet), RYStyle::BtnFill, [this, Bet]() { PlaceBet(Bet); });
 		}
 	}
 	else
@@ -239,13 +239,13 @@ void UWBP_PrisonMiniGame::PressAction()
 	case EPrisonMiniGame::LockPick:
 		if (!bInZone)
 		{
-			ShowFeedback(TEXT("Tel kaydi, pimler geri dustu!"), false, false);
+			ShowFeedback(TEXT("Tel kaydı, pimler geri düştü!"), false, false);
 			SendInput(0);
 			StartPin(0);
 		}
 		else if (Pin + 1 < NumPins)
 		{
-			ShowFeedback(TEXT("Tik! Pim oturdu."), true, false);
+			ShowFeedback(TEXT("Tık! Pim oturdu."), true, false);
 			SendInput(1);
 			StartPin(Pin + 1);
 		}
@@ -338,7 +338,7 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	case EPrisonMiniGame::Dice:
 		RollTimer -= InDeltaTime;
 		SetInfo(RollTimer > 0.f
-			? FString::Printf(TEXT("Zarlar donuyor...  %d  %d"), FMath::RandRange(1, 6), FMath::RandRange(1, 6))
+			? FString::Printf(TEXT("Zarlar dönüyor...  %d  %d"), FMath::RandRange(1, 6), FMath::RandRange(1, 6))
 			: FString::Printf(TEXT("Cebin: $%d"), Prisoner->GetStashComponent()->PersonalBlackMarketCoins));
 		if (Txt_Feedback)
 		{
@@ -354,10 +354,10 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 			// F5-09: the grip shows how hard you can still push; hammering the key cramps the arm
 			const int32 GripPct = FMath::RoundToInt(Table->GetGripFor(Prisoner) * 100.f);
 			SetInfo(!bFight
-				? FString(TEXT("Rakip bekleniyor... karsi tarafa biri gecmeli"))
+				? FString(TEXT("Rakip bekleniyor... karşı tarafa biri geçmeli"))
 				: Table->IsCrampedFor(Prisoner)
-					? FString::Printf(TEXT("KRAMP! Kolun kaydi, bekle...  %d sn"), Seconds)
-					: FString::Printf(TEXT("BASTIR! %d sn   Kavrama %%%d%s"), Seconds, GripPct, GripPct < 35 ? TEXT(" - YAVASLA!") : TEXT("")));
+					? FString::Printf(TEXT("KRAMP! Kolun kaydı, bekle...  %d sn"), Seconds)
+					: FString::Printf(TEXT("BASTIR! %d sn   Kavrama %%%d%s"), Seconds, GripPct, GripPct < 35 ? TEXT(" - YAVAŞLA!") : TEXT("")));
 
 			const float Target = bFight ? 0.5f + 0.5f * Table->GetBalanceFor(Prisoner) : 0.5f;
 			NeedlePosition = FMath::FInterpTo(NeedlePosition, Target, InDeltaTime, 10.f);

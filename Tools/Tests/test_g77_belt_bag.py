@@ -11,7 +11,7 @@ import ry_pie as T
 V, CAT, LIB = unreal.Vector, unreal.ItemCategory, unreal.RYTestLibrary
 SPOT = V(1800, -13000, 470)  # the main road
 WHO = ("host", "guest")
-REAL = [("Diamond", "Elmas"), ("GoldNugget", "Altin"), ("MineRuby", "Yakut"), ("GoldNecklace", "Altin Kolye"), ("GoldWatch", "Kacak Altin Saat")]
+REAL = [("Diamond", "Elmas"), ("GoldNugget", "Altın"), ("MineRuby", "Yakut"), ("GoldNecklace", "Altın Kolye"), ("GoldWatch", "Kaçak Altın Saat")]
 S = {}
 
 

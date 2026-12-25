@@ -27,8 +27,8 @@ namespace
 {
 	const TCHAR* SettingsSection = TEXT("/Script/RocketYard.Settings");
 
-	const TCHAR* QualityNames[4] = { TEXT("DUSUK"), TEXT("ORTA"), TEXT("YUKSEK"), TEXT("EPIK") };
-	const TCHAR* WindowNames[3]  = { TEXT("TAM EKRAN"), TEXT("CERCEVESIZ"), TEXT("PENCERELI") };
+	const TCHAR* QualityNames[4] = { TEXT("DÜŞÜK"), TEXT("ORTA"), TEXT("YÜKSEK"), TEXT("EPİK") };
+	const TCHAR* WindowNames[3]  = { TEXT("TAM EKRAN"), TEXT("ÇERÇEVESİZ"), TEXT("PENCERELİ") };
 	const FIntPoint Resolutions[5] = { FIntPoint(1280, 720), FIntPoint(1600, 900), FIntPoint(1920, 1080), FIntPoint(2560, 1440), FIntPoint(3840, 2160) };
 	const float FrameLimits[5] = { 30.f, 60.f, 120.f, 144.f, 0.f };
 	const EWindowMode::Type WindowModes[3] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
@@ -114,7 +114,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 16.f));
 	}
-	const TCHAR* TabLabels[3] = { TEXT("GORUNTU"), TEXT("SES"), TEXT("KONTROL") };
+	const TCHAR* TabLabels[3] = { TEXT("GÖRÜNTÜ"), TEXT("SES"), TEXT("KONTROL") };
 	for (int32 i = 0; i < 3; ++i)
 	{
 		USizeBox* TabSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SettingsTabSize_%d"), i));
@@ -143,8 +143,8 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddCycleRow(PageVideo, TEXT("Row_WindowMode"), TEXT("Ekran Modu"), Val_WindowMode, [this](int32 D) { WindowModeIdx = (WindowModeIdx + D + 3) % 3; });
 	AddCycleRow(PageVideo, TEXT("Row_Resolution"), TEXT("Cozunurluk"), Val_Resolution, [this](int32 D) { ResolutionIdx = (ResolutionIdx + D + 5) % 5; });
 	AddCycleRow(PageVideo, TEXT("Row_VSync"), TEXT("Dikey Senkronizasyon (VSync)"), Val_VSync, [this](int32) { bVSync = !bVSync; });
-	AddCycleRow(PageVideo, TEXT("Row_FrameLimit"), TEXT("FPS Siniri"), Val_FrameLimit, [this](int32 D) { FrameLimitIdx = (FrameLimitIdx + D + 5) % 5; });
-	AddSliderRow(PageVideo, TEXT("Row_ResScale"), TEXT("Render Olcegi"), Slider_ResScale, Val_ResScale, 0.5f, 1.f, 0.05f);
+	AddCycleRow(PageVideo, TEXT("Row_FrameLimit"), TEXT("FPS Sınırı"), Val_FrameLimit, [this](int32 D) { FrameLimitIdx = (FrameLimitIdx + D + 5) % 5; });
+	AddSliderRow(PageVideo, TEXT("Row_ResScale"), TEXT("Render Ölçeği"), Slider_ResScale, Val_ResScale, 0.5f, 1.f, 0.05f);
 	Slider_ResScale->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleResScaleChanged);
 
 	// --- SES ---
@@ -152,25 +152,25 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddSliderRow(PageAudio, TEXT("Row_Volume"), TEXT("Ana Ses"), Slider_Volume, Val_Volume, 0.f, 1.f, 0.05f);
 	Slider_Volume->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleVolumeChanged);
 	AddCycleRow(PageAudio, TEXT("Row_MicMode"), TEXT("Sesli Sohbet"), Val_MicMode, [this](int32) { bOpenMic = !bOpenMic; });
-	UTextBlock* AudioHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AudioHint"), TEXT("Bas-Konus modunda konusmak icin [V] tusunu basili tut. Yakinlik sesi 16m menzillidir."), 12, RYStyle::TextDim);
+	UTextBlock* AudioHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AudioHint"), TEXT("Bas-Konuş modunda konuşmak için [V] tuşunu basılı tut. Yakınlık sesi 16m menzillidir."), 12, RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(PageAudio, AudioHint, 10.f);
 
 	// --- KONTROL ---
 	UVerticalBox* PageControls = MakePage(TEXT("Page_Controls"));
 	AddSliderRow(PageControls, TEXT("Row_Sensitivity"), TEXT("Fare Hassasiyeti"), Slider_Sensitivity, Val_Sensitivity, 0.2f, 2.5f, 0.05f);
 	Slider_Sensitivity->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleSensitivityChanged);
-	AddCycleRow(PageControls, TEXT("Row_InvertY"), TEXT("Fare Y Eksenini Ters Cevir"), Val_InvertY, [this](int32) { bInvertY = !bInvertY; });
-	FRocketYardUIBuilder::AddSectionTitle(WidgetTree, PageControls, TEXT("Txt_KeysTitle"), TEXT("TUSLAR"));
+	AddCycleRow(PageControls, TEXT("Row_InvertY"), TEXT("Fare Y Eksenini Ters Çevir"), Val_InvertY, [this](int32) { bInvertY = !bInvertY; });
+	FRocketYardUIBuilder::AddSectionTitle(WidgetTree, PageControls, TEXT("Txt_KeysTitle"), TEXT("TUŞLAR"));
 	AddKeyRow(PageControls, TEXT("Key_Move"), TEXT("Hareket"), TEXT("W A S D"));
 	// G-94: from the one place that decides the keys
-	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Al / Birak / Kullan"), RYUseKeys::KeyOf(ERYUse::Take).ToString());
+	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Al / Bırak / Kullan"), RYUseKeys::KeyOf(ERYUse::Take).ToString());
 	AddKeyRow(PageControls, TEXT("Key_Ride"), TEXT("Bin / In / Tut / It"), RYUseKeys::KeyOf(ERYUse::Ride).ToString());
 	AddKeyRow(PageControls, TEXT("Key_Drop"), TEXT("Elindekini Yere At"), RYUseKeys::DropKey().ToString());
 	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 3, 5, 6, 8"));
-	AddKeyRow(PageControls, TEXT("Key_Lamp"), TEXT("Kafa Lambasi"), TEXT("T"));
-	AddKeyRow(PageControls, TEXT("Key_Smoke"), TEXT("Sigara Cikar / At"), TEXT("7"));
-	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Canta / Envanter"), TEXT("TAB"));
-	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konus"), TEXT("V"));
+	AddKeyRow(PageControls, TEXT("Key_Lamp"), TEXT("Kafa Lambası"), TEXT("T"));
+	AddKeyRow(PageControls, TEXT("Key_Smoke"), TEXT("Sigara Çıkar / At"), TEXT("7"));
+	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Çanta / Envanter"), TEXT("TAB"));
+	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konuş"), TEXT("V"));
 	AddKeyRow(PageControls, TEXT("Key_Pause"), TEXT("Duraklat"), TEXT("ESC"));
 
 	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Main, TEXT("SettingsFooter"));
@@ -179,7 +179,7 @@ void UWBP_SettingsPanel::BuildLayout()
 		return FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, Name, Label, Fill, bFillSpace);
 	};
 	Bind(AddFooterBtn(TEXT("Btn_SettingsDefaults"), TEXT("VARSAYILAN"), RYStyle::BtnFill, true), [this]() { ResetDefaults(); });
-	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERI"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
+	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERİ"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
 	Bind(AddFooterBtn(TEXT("Btn_SettingsApply"), TEXT("UYGULA"), RYStyle::GoodFill, false), [this]() { ApplyAndSave(); });
 }
 
@@ -372,7 +372,7 @@ void UWBP_SettingsPanel::RefreshLabels()
 		const FIntPoint R = Resolutions[FMath::Clamp(ResolutionIdx, 0, 4)];
 		Val_Resolution->SetText(FText::FromString(FString::Printf(TEXT("%d x %d"), R.X, R.Y)));
 	}
-	if (Val_VSync)      Val_VSync->SetText(FText::FromString(bVSync ? TEXT("ACIK") : TEXT("KAPALI")));
+	if (Val_VSync)      Val_VSync->SetText(FText::FromString(bVSync ? TEXT("AÇIK") : TEXT("KAPALI")));
 	if (Val_FrameLimit)
 	{
 		const float L = FrameLimits[FMath::Clamp(FrameLimitIdx, 0, 4)];
@@ -380,9 +380,9 @@ void UWBP_SettingsPanel::RefreshLabels()
 	}
 	if (Val_ResScale)    Val_ResScale->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(ResScale * 100.f))));
 	if (Val_Volume)      Val_Volume->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(MasterVolume * 100.f))));
-	if (Val_MicMode)     Val_MicMode->SetText(FText::FromString(bOpenMic ? TEXT("ACIK MIKROFON") : TEXT("BAS-KONUS [V]")));
+	if (Val_MicMode)     Val_MicMode->SetText(FText::FromString(bOpenMic ? TEXT("AÇIK MİKROFON") : TEXT("BAS-KONUŞ [V]")));
 	if (Val_Sensitivity) Val_Sensitivity->SetText(FText::FromString(FString::Printf(TEXT("%.2fx"), Sensitivity)));
-	if (Val_InvertY)     Val_InvertY->SetText(FText::FromString(bInvertY ? TEXT("ACIK") : TEXT("KAPALI")));
+	if (Val_InvertY)     Val_InvertY->SetText(FText::FromString(bInvertY ? TEXT("AÇIK") : TEXT("KAPALI")));
 }
 
 void UWBP_SettingsPanel::HandleVolumeChanged(float Value)

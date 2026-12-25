@@ -427,7 +427,7 @@ void AFootballScoreboard::WatchBalls(float DeltaSeconds)
 
 FText AFootballScoreboard::GetInteractPrompt_Implementation() const
 {
-	return RYUseKeys::Line(ERYUse::Hold, TEXT("Skoru Sifirla"));
+	return RYUseKeys::Line(ERYUse::Hold, TEXT("Skoru Sıfırla"));
 }
 
 void AFootballScoreboard::Interact_Implementation(AController* Interactor)

@@ -80,11 +80,11 @@ namespace RocketYardSessions
 	{
 		switch (Reason)
 		{
-		case ERejectReason::NotFound:    return TEXT("Gecersiz veya kapanmis oturum.");
-		case ERejectReason::WrongOwner:  return TEXT("Bu oturum sana ait degil.");
-		case ERejectReason::WrongSource: return TEXT("Hedef nesne eslesmiyor.");
-		case ERejectReason::Expired:     return TEXT("Oturum suresi doldu.");
-		case ERejectReason::TooFast:     return TEXT("Cok hizli! Islemi normal suresinde tamamla.");
+		case ERejectReason::NotFound:    return TEXT("Geçersiz veya kapanmış oturum.");
+		case ERejectReason::WrongOwner:  return TEXT("Bu oturum sana ait değil.");
+		case ERejectReason::WrongSource: return TEXT("Hedef nesne eşleşmiyor.");
+		case ERejectReason::Expired:     return TEXT("Oturum süresi doldu.");
+		case ERejectReason::TooFast:     return TEXT("Çok hızlı! İşlemi normal süresinde tamamla.");
 		default:                         return FString();
 		}
 	}

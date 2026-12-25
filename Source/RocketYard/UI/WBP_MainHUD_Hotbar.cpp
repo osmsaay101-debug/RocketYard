@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/WBP_GuardEye.h"
 
 void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 {
@@ -32,11 +33,10 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	{
 		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/CustomHUD/%s.%s"), Name, Name));
 	};
-	UTexture2D* Tex_Exclam      = LoadCHUD(TEXT("T_CHUD_IconExclam"));
 	UTexture2D* Tex_Bolt        = LoadCHUD(TEXT("T_CHUD_IconBolt"));
 	UTexture2D* Tex_Backpack    = LoadCHUD(TEXT("T_CHUD_IconBackpack"));
 
-	// 1B. BOTTOM-LEFT: SUSPICION (RED) & ENERGY (YELLOW) ON GREY TRACK BARS
+	// 1B. BOTTOM-LEFT: THE GUARD'S EYE (SUSPICION) OVER THE ENERGY BAR (YELLOW)
 	UVerticalBox* BarsStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("BottomLeftBarsStack"));
 	TableHidden.Add(BarsStack);
 	if (UCanvasPanelSlot* BS = Canvas->AddChildToCanvas(BarsStack))
@@ -81,9 +81,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		TrackSize->AddChild(OutBar);
 	};
 
-	UProgressBar* SuspBarPtr = nullptr;
-	MakeTrackedBarRow(TEXT("RowSuspicion"), Tex_Exclam, FVector2D(13.f, 32.f), RYStyle::Bad, SuspBarPtr);
-	Bar_Suspicion = SuspBarPtr;
+	FRocketYardUIBuilder::AddToVBox(BarsStack, WidgetTree->ConstructWidget<UWBP_GuardEye>(UWBP_GuardEye::StaticClass(), TEXT("GuardEye")), 6.f, HAlign_Left); // G-155
 
 	UProgressBar* StamBarPtr = nullptr;
 	MakeTrackedBarRow(TEXT("RowStamina"), Tex_Bolt, FVector2D(22.f, 34.f), RYStyle::Warn, StamBarPtr);

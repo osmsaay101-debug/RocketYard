@@ -74,7 +74,7 @@ def watch(macro_srv, macro_cli):
     return f
 
 
-def fight_steps(macro, human, macro_cli, seconds=15.5):
+def fight_steps(macro, human, macro_cli, seconds=17.5):
     w = watch(macro, macro_cli)
     steps = []
     for i in range(int(seconds / 0.15)):
@@ -115,7 +115,7 @@ def host_on_client():
 steps = [(3.0, lambda: start("human_vs_macro", [T.pawn(0), srv_copy()])())]
 steps += fight_steps(macro=srv_copy, human=lambda: T.pawn(0), macro_cli=client_on_client)
 steps += [(0.8, lambda: result("human_vs_macro", lambda: T.pawn(0), srv_copy, "the steady host")()), (0.1, check_macro_cramped("client"))]
-steps += [(1.5, lambda: start("macro_vs_human", [T.pawn(0), srv_copy()])())]
+steps += [(11.0, lambda: start("macro_vs_human", [T.pawn(0), srv_copy()])())]
 steps += fight_steps(macro=lambda: T.pawn(0), human=srv_copy, macro_cli=host_on_client)
 steps += [(0.8, lambda: result("macro_vs_human", srv_copy, lambda: T.pawn(0), "the steady client")()), (0.1, check_macro_cramped("host"))]
 T.run("f5_09_arm_wrestle", steps)

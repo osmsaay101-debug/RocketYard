@@ -20,6 +20,7 @@ class UCOMP_PowerTool;
 class UCOMP_Smoking;
 class UCOMP_SoilVacuum;
 class URYTactileComponent;
+class UCOMP_PrisonerWatch;
 class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
@@ -153,6 +154,10 @@ public:
 	/** G-15: hands-on work at a station (rocket bolts, a cell lock, a pan...) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	URYTactileComponent* GetTactileComponent() const { return TactileComponent; }
+
+	/** G-155: whether a guard sees him, how loud it is round him */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_PrisonerWatch* GetWatchComponent() const { return WatchComponent; }
 
 	// Shortcuts kept for the HUD, work stations and anim graph (forward to the components)
 	static constexpr int32 MaxToolLevel = UCOMP_PrisonerTools::MaxToolLevel;
@@ -381,6 +386,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<URYTactileComponent> TactileComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_PrisonerWatch> WatchComponent;
 
 	// The components work on this prisoner's meshes, camera and state
 	friend class UCOMP_PrisonerTools;

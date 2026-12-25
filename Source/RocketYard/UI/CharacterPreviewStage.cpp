@@ -132,7 +132,7 @@ FString ACharacterPreviewStage::CycleAnimation()
 	ApplyLook(LookIndex + 1); // G-50: every press shows the next of the prisoners
 	ApplyAnimationByIndex(CurrentAnimIndex);
 
-	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YURUME"), TEXT("KOSMA"), TEXT("ZIPLAMA"), TEXT("TASIMA") };
+	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YÜRÜME"), TEXT("KOŞMA"), TEXT("ZIPLAMA"), TEXT("TAŞIMA") };
 	return Labels[CurrentAnimIndex];
 }
 

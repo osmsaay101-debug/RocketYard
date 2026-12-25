@@ -64,15 +64,15 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	BtnSettings->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenSettingsClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnSettings, 8.f);
 
-	UButton* BtnLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseLobby"), TEXT("CO-OP LOBI"), Col_SteelRim);
+	UButton* BtnLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseLobby"), TEXT("CO-OP LOBİ"), Col_SteelRim);
 	BtnLobby->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenLobbyClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnLobby, 8.f);
 
-	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("ANA MENUYE DON"), Col_SteelRim);
+	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("ANA MENÜYE DÖN"), Col_SteelRim);
 	BtnReturnMenu->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseReturnMenuClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnReturnMenu, 8.f);
 
-	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("KAYDET VE CIK"), RYStyle::BadFill);
+	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("KAYDET VE ÇIK"), RYStyle::BadFill);
 	BtnQuit->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseQuitClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnQuit, 2.f);
 
@@ -130,7 +130,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleQualityClicked);
 	AddSettingCycleRow(TEXT("Row_WinMode"), TEXT("Ekran"), Txt_SettingsWindowMode, TEXT("Btn_SetWinMode"))
 		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleWindowModeClicked);
-	AddSettingCycleRow(TEXT("Row_Res"), TEXT("Cozunurluk"), Txt_SettingsResolution, TEXT("Btn_SetRes"))
+	AddSettingCycleRow(TEXT("Row_Res"), TEXT("Çözünürlük"), Txt_SettingsResolution, TEXT("Btn_SetRes"))
 		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleResolutionClicked);
 	AddSettingCycleRow(TEXT("Row_VSync"), TEXT("VSync"), Txt_SettingsVSync, TEXT("Btn_SetVSync"))
 		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsToggleVSyncClicked);
@@ -161,7 +161,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	BtnApply->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsApplyClicked);
 	FRocketYardUIBuilder::AddToVBox(SetVBox, BtnApply, 6.f);
 
-	UButton* BtnSetBack = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SetBack"), TEXT("GERI"), Col_SteelRim);
+	UButton* BtnSetBack = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SetBack"), TEXT("GERİ"), Col_SteelRim);
 	BtnSetBack->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsBackClicked);
 	FRocketYardUIBuilder::AddToVBox(SetVBox, BtnSetBack, 2.f);
 }
@@ -201,9 +201,9 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 			if (Txt_PausePhaseBadge)
 			{
 				const TCHAR* PhaseStr = (GS->CurrentPhase == EDayPhase::Day)
-					? TEXT("GUNDUZ")
-					: (GS->CurrentPhase == EDayPhase::EveningBridgeCheck ? TEXT("AKSAM GECISI") : TEXT("GECE"));
-				Txt_PausePhaseBadge->SetText(FText::FromString(FString::Printf(TEXT("GUN %d  •  %s"), GS->CurrentDay, PhaseStr)));
+					? TEXT("GÜNDÜZ")
+					: (GS->CurrentPhase == EDayPhase::EveningBridgeCheck ? TEXT("AKŞAM GEÇİŞİ") : TEXT("GECE"));
+				Txt_PausePhaseBadge->SetText(FText::FromString(FString::Printf(TEXT("GÜN %d  •  %s"), GS->CurrentDay, PhaseStr)));
 			}
 			if (Txt_PauseStatVault)
 			{

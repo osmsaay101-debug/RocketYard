@@ -115,6 +115,7 @@ private:
 	void ServerSoak(float Dt);
 	void ServerHaul(float Dt);
 	void ServerSpill();
+	void ServerTellLost();
 	void SetPhase(EFishingNetPhase New);
 	/** The thrower's word, only as long as he can hold it */
 	bool IsPulled() const;

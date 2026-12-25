@@ -81,6 +81,10 @@ public:
 	UPROPERTY()
 	TArray<uint8> CartFinds;
 
+	/** G-156: the cracks of each of them, 0..3; older saves have none: they load whole */
+	UPROPERTY()
+	TArray<uint8> CartFindWear;
+
 	/** G-79: what lay on the bed of the tuktuk; only saves from before G-89 have it */
 	UPROPERTY()
 	TArray<FInventoryItemData> TuktukLoad;

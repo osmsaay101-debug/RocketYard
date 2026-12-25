@@ -191,7 +191,7 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	case EAdminAction::CompleteQuota:
 		if (!GM->AdminCompleteQuota())
 		{
-			Client_ShowStatusMessage(FText::FromString(TEXT("Kota bu gece sayildi. Sabah tekrar bas.")), ENotifySeverity::Warning);
+			Client_ShowStatusMessage(FText::FromString(TEXT("Kota bu gece sayıldı. Sabah tekrar bas.")), ENotifySeverity::Warning);
 		}
 		break;
 	}
@@ -212,7 +212,7 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 	if (bSuccess && Elapsed < static_cast<double>(CaveNode->MinMineDuration))
 	{
 		CaveNode->CancelMiningSession(this);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Cok hizli! Magara kazisi normal suresinde tamamlanmali.")), ENotifySeverity::Warning);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Çok hızlı! Mağara kazısı normal süresinde tamamlanmalı.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -233,7 +233,7 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 	if (!bSuccess)
 	{
 		CaveNode->FinishMiningSession(this, false);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kazi basarisiz oldu! Magarada gurultu cikti.")), ENotifySeverity::Warning);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kazı başarısız oldu! Mağarada gürültü çıktı.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -257,8 +257,8 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 	else
 	{
 		const FString BonusText = (ClampedMisses == 0)
-			? TEXT("Temiz vurus! (+Tas & +3 Cevher Arabaya)")
-			: TEXT("Kaya kirildi! (+Tas & +2 Cevher Arabaya)");
+			? TEXT("Temiz vuruş! (+Taş & +3 Cevher Arabaya)")
+			: TEXT("Kaya kırıldı! (+Taş & +2 Cevher Arabaya)");
 		Client_ShowStatusMessage(FText::FromString(BonusText), ENotifySeverity::Success);
 	}
 }
@@ -658,7 +658,7 @@ void APC_PrisonerController_K2::K2_TestChoice()
 	}
 	FInventoryItemData TestItem;
 	TestItem.ItemId = FName(TEXT("Diamond"));
-	TestItem.DisplayName = FText::FromString(TEXT("Kacak Elmas"));
+	TestItem.DisplayName = FText::FromString(TEXT("Kaçak Elmas"));
 	TestItem.Category = EItemCategory::Contraband;
 	TestItem.BaseValue = 500;
 	TestItem.QuotaValue = 5;
@@ -709,6 +709,6 @@ void APC_PrisonerController_K2::K2_TestMatchEnd()
 {
 #if !UE_BUILD_SHIPPING
 	if (!IsHostAdmin()) { return; }
-	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
+	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan başarıyla kaçtın!")));
 #endif
 }

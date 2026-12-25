@@ -2,6 +2,8 @@
 
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
+#include "Player/RYFirstPersonHands.h"
+#include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_PowerTool.h"
@@ -217,6 +219,10 @@ FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
 		// A burning one is known to be thrown away by its own key; the view stays free
 		return Prisoner()->GetSmokingComponent()->IsLit() ? FString() : Key + TEXT(" Paketi Yere At");
 	}
+	if (const ACaveOddity* Piece = What == ERYInHands::Thing ? Cast<ACaveOddity>(CarriedActor) : nullptr; Piece && Piece->CanBeThrown())
+	{
+		return Key + TEXT(" Yere At, BASILI TUT: FIRLAT"); // G-156
+	}
 	return Key + TEXT(" Yere At");
 }
 
@@ -234,8 +240,80 @@ void UCOMP_PrisonerCarry::HandleDropKey()
 	}
 	else if (P->GetEquippedToolSlot() > 0)
 	{
-		DropLocal::Tell(P, P->GetPowerTool(P->GetEquippedToolSlot()) ? TEXT("Bu alet sana hileyle verildi, yere birakilmaz.") : TEXT("Kazma, balta ve olta yere birakilmaz."));
+		DropLocal::Tell(P, P->GetPowerTool(P->GetEquippedToolSlot()) ? TEXT("Bu alet sana hileyle verildi, yere bırakılmaz.") : TEXT("Kazma, balta ve olta yere bırakılmaz."));
 	}
+}
+
+void UCOMP_PrisonerCarry::HandleDropKeyDown()
+{
+	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
+	ACaveOddity* Piece = MayDrop() && PC && !PC->bShowMouseCursor && WhatIsInHands() == ERYInHands::Thing ? Cast<ACaveOddity>(CarriedActor) : nullptr;
+	Swings = Piece && Piece->CanBeThrown() ? Piece : nullptr;
+	SwingSince = Swings.IsValid() ? GetWorld()->GetTimeSeconds() : -1.0;
+	if (!Swings.IsValid())
+	{
+		HandleDropKey();
+	}
+}
+
+void UCOMP_PrisonerCarry::HandleDropKeyUp()
+{
+	ACaveOddity* Piece = SwungNow();
+	const float Held = static_cast<float>(GetWorld()->GetTimeSeconds() - SwingSince);
+	SwingSince = -1.0;
+	Swings.Reset();
+	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
+	if (!Piece || !PC || PC->bShowMouseCursor)
+	{
+		return; // it left his hands meanwhile, or a window has opened: the key was not meant for this any more
+	}
+	if (Held < ACaveOddity::ThrowHoldLeast)
+	{
+		HandleDropKey();
+		return;
+	}
+	Piece->NoteThrown(Prisoner());
+	if (URYFirstPersonHands* Hands = Prisoner()->GetFirstPersonHands(); Hands && Hands->IsUsable())
+	{
+		Hands->PlayGesture(ERYHandGesture::Throw, FVector::ZeroVector); // both hands follow it
+	}
+	Server_ThrowHeld(FMath::Min(Held, ACaveOddity::ThrowHoldFull));
+}
+
+ACaveOddity* UCOMP_PrisonerCarry::SwungNow() const
+{
+	ACaveOddity* Piece = SwingSince >= 0.0 ? Swings.Get() : nullptr;
+	return Piece && Piece == CarriedActor && MayDrop() ? Piece : nullptr;
+}
+
+float UCOMP_PrisonerCarry::GetThrowCharge() const
+{
+	if (SwingSince < 0.0 || !SwungNow())
+	{
+		return 0.f;
+	}
+	// A short press is no swing: it only begins where that ends
+	const float Held = static_cast<float>(GetWorld()->GetTimeSeconds() - SwingSince);
+	return FMath::InterpEaseOut(0.f, 1.f, FMath::GetMappedRangeValueClamped(FVector2f(0.12f, ACaveOddity::ThrowHoldFull), FVector2f(0.f, 1.f), Held), 1.6f);
+}
+
+void UCOMP_PrisonerCarry::Server_ThrowHeld_Implementation(float HoldSeconds)
+{
+	// Who: the owner of this component, on his feet with his hands free for it (MayDrop), and only the piece in his own hands. How far:
+	// from the body and along the view the server has; the hold is no longer than the piece has been in his hands (ACaveOddity::HandleThrow).
+	// How often: ThrowCooldown, one clock with the short drop.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!FMath::IsFinite(HoldSeconds) || Now < NextDropTime || !MayDrop() || WhatIsInHands() != ERYInHands::Thing)
+	{
+		return;
+	}
+	NextDropTime = Now + ThrowCooldown;
+	if (!ACaveOddity::HandleThrow(Prisoner(), FMath::Clamp(HoldSeconds, ACaveOddity::ThrowHoldLeast, ACaveOddity::ThrowHoldFull)))
+	{
+		DropThing(); // no room to swing, or nothing one throws: he lets go of it
+		return;
+	}
+	Prisoner()->GetInteractionComponent()->Multicast_PlayBallAnim(false);
 }
 
 void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
@@ -266,7 +344,7 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
 	if (!Move || !Move->IsMovingOnGround() || USeaWaterLibrary::IsPointInWater(P, P->GetActorLocation() - FVector(0.0, 0.0, P->GetSimpleCollisionHalfHeight() - 4.0)))
 	{
-		DropLocal::Tell(P, TEXT("Yere birakmak icin kuru zeminde dur."));
+		DropLocal::Tell(P, TEXT("Yere bırakmak için kuru zeminde dur."));
 		return;
 	}
 	bool bDone = false;
@@ -279,7 +357,7 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 		const int32 Slot = P->GetEquippedToolSlot();
 		if (const UCOMP_FishingNet* Net = Cast<UCOMP_FishingNet>(P->GetPowerTool(Slot)); Net && Net->GetNet())
 		{
-			DropLocal::Tell(P, TEXT("Once agini topla."));
+			DropLocal::Tell(P, TEXT("Önce ağını topla."));
 			return;
 		}
 		bDone = ACaveOddity::DropTool(P, Slot);
@@ -298,7 +376,7 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 	}
 	if (!bDone)
 	{
-		DropLocal::Tell(P, TEXT("Burada yere birakacak yer yok."));
+		DropLocal::Tell(P, TEXT("Burada yere bırakacak yer yok."));
 	}
 }
 

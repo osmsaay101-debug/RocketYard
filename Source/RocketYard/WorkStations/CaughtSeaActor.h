@@ -58,6 +58,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float StillSecondsEach = 4.f;
 
+	/** G-158, server: right off the line into this friend's hands (or his basket): his to put away */
+	void GrabFromLine(ACH_Prisoner& Friend);
+	/** ... he can: nothing in his hands, or a basket with room for it. Else what to tell him */
+	static bool CanGrabFromLine(const ACH_Prisoner& Friend, ESeaCatchType Type, FString& OutWhyNot);
+	/** G-158, server: nobody has it before the others */
+	void LetAnybody() { bPutDown = true; }
+
 	/** Dry ground before the angler for the Index-th thing he pulls out: the first straight ahead, the others to both sides.
 	 *  Where there is none (the edge of a pier) it is at his feet */
 	static FVector ShoreSpot(const ACH_Prisoner& Angler, int32 Index, const AActor* Ignore = nullptr);
@@ -135,6 +142,11 @@ protected:
 	void OnRep_CatchVisuals();
 
 private:
+	/** Server: into his hand, wriggling */
+	void PutInHandOf(ACH_Prisoner& Who);
+	/** G-158, server: who held it is gone (he left the game): it falls down where it is and is everybody's */
+	void DropByItself();
+	float HeldByNobody = 0.f;
 	/** Server: he has it now, as goods; this one is gone */
 	void GiveFishTo(ACH_Prisoner* To);
 	void RefreshMeshAndCollision();

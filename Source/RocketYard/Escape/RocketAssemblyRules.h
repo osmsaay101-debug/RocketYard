@@ -1,9 +1,13 @@
 // Rocket Yard - G-120: fitting a rocket part by hand at the rig (before: twelve 2D tasks, G-24). The rules; the rig itself is
 // drawn by ARocketSiteBase (RocketAssemblyRig.cpp). Four stages of three tasks, one part each: four bolts, a weld seam and
 // the pressure gauge. Mistakes only cost time, the work cannot be lost. Plain C++, no engine headers.
+// G-160: a second player at the lever makes it easier (InHelp), what is begun is kept for the next one (Keep, PaKept), and a hush
+// that was heard shakes half of the task loose (InSetback).
 #pragma once
 
 #include "Tactile/RYTaskRules.h"
+
+#include <functional>
 
 namespace RYRocket
 {
@@ -13,7 +17,12 @@ namespace RYRocket
 	enum ETask { TaskBolts, TaskSeam, TaskGauge, TasksInStage };
 
 	/** A, B = the hand on the board, cm x100: to the right and up from the board's middle, as the player sees it */
-	enum EInput { InAim = 1, InDown = 2, InUp = 3 };
+	enum EInput
+	{
+		InAim = 1, InDown = 2, InUp = 3,
+		InHelp,   // G-160: A = 1 someone holds the lever, 0 nobody does. The worker's machine sends it, so both copies change at the same step
+		InSetback // G-160: A = how many times the guard heard the work; each number shakes the task loose once
+	};
 
 	enum EEvent
 	{
@@ -36,13 +45,17 @@ namespace RYRocket
 		EvStroke = 40,   // the pump goes down
 		EvBurst,         // too much pressure
 		EvRound,         // A = the next round: held long enough, now the other band
-		EvHeld           // held long enough for the last time
+		EvHeld,          // held long enough for the last time
+
+		EvHelp = 50,     // A = 1 the lever is held, 0 it is not any more
+		EvSetback        // A = task of the stage: half of it came loose
 	};
 	enum EWork { WorkClank, WorkSpark, WorkWeld, WorkHiss, WorkPump, WorkBad };
 
 	/** Parameters, in order: the stage 0..3, how many of its tasks are done already (0..2) and the task the parts at hand
-	 *  end before (1..3; without it all three are played) */
-	enum EParam { PaStage, PaTasksDone, PaLast };
+	 *  end before (1..3; without it all three are played). G-160: what the lever is worth (DT_RocketCrew; 0 = as below), how many setbacks
+	 *  there were before this work began, and from PaKept on what is left of the task at hand (FLogic::Keep, one number each) */
+	enum EParam { PaStage, PaTasksDone, PaLast, PaHelpSpeed, PaHelpHeat, PaHelpBand, PaSetback, PaKept };
 
 	// ---- the bolts: grab one, pull the spanner round clockwise; too fast strips the thread
 	constexpr int NumBolts = 4;
@@ -56,6 +69,7 @@ namespace RYRocket
 	constexpr double SeamHalf = 26;         // cm to either end
 	constexpr int NumSeam = 84;             // points the bead is laid in
 	constexpr double SeamReach = 1.6;       // cm around the torch that melt
+	constexpr double SeamBurns = 1.12;      // heat that melts through
 	/** The groove's height at X (cm). The mesh of the plates has the same curve (build_tactile_props_g120.py: seam_z) */
 	double SeamY(int Stage, double X);
 
@@ -65,6 +79,14 @@ namespace RYRocket
 	constexpr double GaugeMax = 0.93;
 	/** The green band of a round */
 	void GaugeBand(int Stage, int Round, double& Lo, double& Hi);
+
+	// ---- G-160: with the lever held: the thread takes a faster hand, the seam more heat, the band is wider at both ends
+	constexpr double HelpSpeed = 1.45, HelpHeat = 1.35, HelpBand = 0.035;
+	/** The lever slipped: so long (s) a hand that was fast enough with help may still slow down */
+	constexpr double HelpLetGo = 0.35;
+
+	/** How many numbers a task that is begun keeps */
+	constexpr int KeptSize(int Task) { return Task == TaskBolts ? NumBolts * 2 : Task == TaskSeam ? NumSeam : 2; }
 
 	struct FBolt
 	{
@@ -107,6 +129,20 @@ namespace RYRocket
 		bool bPumping = false;
 		bool IsGreen() const { return Press >= Lo && Press <= Hi; }
 
+		// ---- G-160
+		bool bHelp = false;      // someone holds the lever
+		int LastSetback = 0;     // the number of the last one that counted
+		/** Only the server's copy has one: whether somebody really holds the lever (or did a moment ago). The worker's machine only claims it */
+		std::function<bool()> MayHelp;
+		double MaxSpeed() const { return BoltMaxSpeed * (bHelp ? HelpBy[0] : 1); }
+		double BurnHeat() const { return SeamBurns * (bHelp ? HelpBy[1] : 1); }
+		/** The hand makes noise right now */
+		bool IsLoud() const { return Outcome == 0 && (bArc || bPumping || (Held >= 0 && std::abs(Speed) > 1.5)); }
+		/** The task at hand as far as it is, 0..255 each (255 only for what is really done); empty if nothing is begun */
+		void Keep(std::vector<uint8_t>& Out) const;
+		/** Half of the task at hand comes loose; what is fitted stays */
+		void Setback();
+
 		bool CanPlay() const { return Outcome == 0 && Slide < 0 && DoneT <= 0; }
 		virtual void Bot(std::vector<FRYTaskInput>& Out) override;
 
@@ -120,6 +156,9 @@ namespace RYRocket
 		void Solved();
 		void Miss() { ++Misses; Event(EvMiss); Event(EvWork, WorkBad); }
 		void SetButton(bool bOn);
+		void SetHelp(bool bOn);
+		void SetBand();
+		void TakeKept();
 		void StepBolts(bool bOn);
 		void StepSeam(bool bOn);
 		void StepGauge(bool bOn);
@@ -128,6 +167,7 @@ namespace RYRocket
 		int AimLeft = 0;
 		double Cut = 0, WeldWork = 0;
 		bool bTorch = false;
+		double HelpBy[3] = { HelpSpeed, HelpHeat, HelpBand };
 		// the bot
 		double BotAt = 0;
 		int BotN = 0;

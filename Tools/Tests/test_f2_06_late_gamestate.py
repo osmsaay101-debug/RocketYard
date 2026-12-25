@@ -30,7 +30,7 @@ def s_check():
     T.check("client: HUD is bound to the GameState", h.is_bound_to_island_state())
     timer = T.text(1, "Txt_PhaseTimer") or ""
     T.check("client: clock is shown", ":" in timer and timer != "00:00", repr(timer))
-    T.check("client: phase name is shown", T.text(1, "Txt_PhaseName") == "GUNDUZ", repr(T.text(1, "Txt_PhaseName")))
+    T.check("client: phase name is shown", T.text(1, "Txt_PhaseName") == "GÜNDÜZ", repr(T.text(1, "Txt_PhaseName")))
     q = quotas()
     T.check("server has quota rows", len(q) >= 4, str(len(q)))
     for e in q:

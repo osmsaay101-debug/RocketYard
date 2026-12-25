@@ -4,6 +4,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
@@ -389,6 +390,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	}
 
 	CurrentHits = FMath::Max(0, CurrentHits - Damage);
+	UCOMP_PrisonerWatch::MakeNoise(this, Miner, HitLocation, bStrong ? ERYNoise::MineHit : ERYNoise::MineMiss); // G-157
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
 	// F5-06 co-op (server): someone else is mining this ore wall too -> one more legal ore at the end
 	AController* CoopPartner = nullptr;
@@ -403,8 +405,8 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		if (PC)
 		{
 			PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(
-				TEXT("%s %d / %d%s"), *OreDisplayName.ToString().ToUpper(), MaxHits - CurrentHits, MaxHits,
-				bStrong ? TEXT("  GUCLU VURUS! (damar)") : TEXT("  (parlayan damara vur = 2x)"))),
+				TEXT("%s %d / %d%s"), *OreDisplayName.ToString(), MaxHits - CurrentHits, MaxHits,
+				bStrong ? TEXT("  GÜÇLÜ VURUŞ! (damar)") : TEXT("  (parlayan damara vur = 2x)"))),
 				MaxHits > 0 ? static_cast<float>(MaxHits - CurrentHits) / MaxHits : 0.f);
 		}
 		return;
@@ -412,6 +414,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 
 	// 5th hit: shatter and physically drop raw Ore pickup(s) onto the cave floor!
 	bIsDepleted = true;
+	UCOMP_PrisonerWatch::HonestWork(Miner); // G-157
 	RefreshVisuals();
 	ForceNetUpdate();
 	Multicast_PlayHitFX(HitLocation, FxNormal, 2, static_cast<uint8>(StrongStreak), Miner);
@@ -461,7 +464,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("%s kirildi! Yere x%d cevher dustu ([E] ile topla, Tas Ocaginda erit!)"), *OreDisplayName.ToString(), LastDropQuantity)
+			TEXT("%s kırıldı! Yere x%d cevher düştü ([E] ile topla, Taş Ocağında erit!)"), *OreDisplayName.ToString(), LastDropQuantity)
 			+ (bCoop && !bIsContrabandOre ? URYWorkCoopSubsystem::CoopSuffix(1, CoopPartner) : FString())), ENotifySeverity::Success);
 	}
 }

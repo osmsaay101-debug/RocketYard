@@ -4,6 +4,7 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Activities/BlackjackTable.h"
+#include "Activities/DiceDealer.h"
 #include "Activities/PrizeWheel.h"
 #include "Activities/RouletteTable.h"
 #include "Activities/SlotMachine.h"
@@ -13,6 +14,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -24,6 +26,7 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
+#include "TimerManager.h"
 
 namespace RYCasinoShip
 {
@@ -40,7 +43,200 @@ namespace RYCasinoShip
 		}
 		return nullptr;
 	}
+
+	/** Who plays under this key now; null: he is not here */
+	APS_Prisoner* StateOf(const UWorld* World, const FString& Key)
+	{
+		const AGameStateBase* Island = World && !Key.IsEmpty() ? World->GetGameState() : nullptr;
+		if (Island)
+		{
+			for (APlayerState* State : Island->PlayerArray)
+			{
+				APS_Prisoner* Prisoner = Cast<APS_Prisoner>(State);
+				if (IsValid(Prisoner) && Prisoner->GetPlayerKey() == Key)
+				{
+					return Prisoner;
+				}
+			}
+		}
+		return nullptr;
+	}
 }
+
+// ------------------------------------------------------------------------------------------------- the money (G-153)
+
+FCasinoPayee::FCasinoPayee(const ACH_Prisoner* Prisoner)
+{
+	if (IsValid(Prisoner))
+	{
+		Pawn = const_cast<ACH_Prisoner*>(Prisoner);
+		State = Prisoner->GetPlayerState<APS_Prisoner>();
+		Key = State.IsValid() ? State->GetPlayerKey() : FString();
+		Name = State.IsValid() ? State->GetPlayerName() : FString();
+	}
+}
+
+bool FCasinoPayee::IsSame(const FCasinoPayee& Other) const
+{
+	return Key == Other.Key && State.HasSameIndexAndSerialNumber(Other.State) && (!Key.IsEmpty() || Pawn.HasSameIndexAndSerialNumber(Other.Pawn));
+}
+
+ACH_Prisoner* FCasinoPayee::Body() const
+{
+	return State.IsValid() ? State->GetPawn<ACH_Prisoner>() : Pawn.Get();
+}
+
+void ACasinoGame::PayPlayer(UWorld* World, const FCasinoPayee& Who, int32 Coins)
+{
+	if (Coins <= 0 || !World)
+	{
+		return;
+	}
+	APS_Prisoner* State = Who.State.IsValid() ? Who.State.Get() : RYCasinoShip::StateOf(World, Who.Key); // or he has come back
+	const ACH_Prisoner* Body = State ? State->GetPawn<ACH_Prisoner>() : Who.Pawn.Get();
+	UCOMP_PrisonerStash* Stash = IsValid(Body) ? Body->GetStashComponent() : nullptr;
+	// ACH_Prisoner::UnPossessed has taken the old stash into the record: that is what the next body, the logout and the save go by
+	if (State && (State->IsRecordPending() || !Stash))
+	{
+		FRYPrisonerRecord Record = State->BuildRecord(nullptr);
+		Record.Coins += Coins;
+		State->SetPendingRecord(Record);
+	}
+	else if (Stash)
+	{
+		Stash->AddPersonalCoins(Coins);
+	}
+	else if (UCasinoDebts* Debts = World->GetSubsystem<UCasinoDebts>())
+	{
+		Debts->Owe(Who, Coins);
+	}
+}
+
+void ACasinoGame::EndRound(UWorld* World, const TCHAR* Game, const FCasinoPayee& Who, int32 Stake, int32 Back)
+{
+	UE_LOG(LogTemp, Log, TEXT("RY casino: %s, %s, stake $%d, payout $%d"), Game, *Who.Name, Stake, Back);
+	PayPlayer(World, Who, Back);
+	const ACasinoShipBase* Ship = World && IsBigWin(Rules(), Stake, Back) ? RYCasinoShip::ShipOf(World) : nullptr;
+	if (!Ship)
+	{
+		return;
+	}
+	const ACH_Prisoner* Winner = Who.Body();
+	const FString Message = FString::Printf(TEXT("%s %s oyununda $%d kazandı!"), Who.Name.IsEmpty() ? TEXT("Biri") : *Who.Name, Game, Back - Stake);
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		if (*It != Winner && Ship->Voyage->IsAboard(*It))
+		{
+			TellPrisoner(*It, Message, ENotifySeverity::Success);
+		}
+	}
+}
+
+void ACasinoGame::GiveBack(UWorld* World, const TCHAR* Game, const FCasinoPayee& Who, int32 Stake, const TCHAR* Why)
+{
+	if (Stake > 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("RY casino: %s, %s, stake $%d given back"), Game, *Who.Name, Stake);
+		PayPlayer(World, Who, Stake);
+		TellPrisoner(Who.Body(), FString::Printf(TEXT("%s $%d bahsin geri verildi."), Why, Stake));
+	}
+}
+
+void ACasinoGame::CutRound(UWorld* World, const TCHAR* Game, const FCasinoPayee& Who, int32 Stake, int32 Back)
+{
+	if (Back > Stake)
+	{
+		EndRound(World, Game, Who, Stake, Back);
+	}
+	else
+	{
+		GiveBack(World, Game, Who, Stake, TEXT("Oyun yarıda kaldı,"));
+	}
+}
+
+void ACasinoGame::ServerRefundAll(UWorld* World, TMap<FString, FRYPrisonerRecord>& Records)
+{
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACasinoGame> It(World); It; ++It)
+	{
+		It->ServerCutShort();
+	}
+	for (TActorIterator<ADiceDealer> It(World); It; ++It)
+	{
+		It->ServerCutShort();
+	}
+	if (UCasinoDebts* Debts = World->GetSubsystem<UCasinoDebts>())
+	{
+		Debts->MoveTo(Records);
+	}
+}
+
+bool ACasinoGame::IsBigWin(const FCasinoRulesRow& Law, int32 Stake, int32 Back)
+{
+	return Stake > 0 && Back > Stake && (Back >= Stake * Law.BigWinTimes || Back - Stake >= Law.BigWinCoins);
+}
+
+void UCasinoDebts::Owe(const FCasinoPayee& Who, int32 Coins)
+{
+	if (Who.Key.IsEmpty() || Coins <= 0)
+	{
+		return;
+	}
+	Owed.FindOrAdd(Who.Key) += Coins;
+	UE_LOG(LogTemp, Log, TEXT("RY casino: %s has left, $%d wait for him"), *Who.Name, Coins);
+	if (!GetWorld()->GetTimerManager().IsTimerActive(LookTimer))
+	{
+		GetWorld()->GetTimerManager().SetTimer(LookTimer, this, &UCasinoDebts::Look, 1.f, true);
+	}
+}
+
+void UCasinoDebts::Look()
+{
+	for (auto It = Owed.CreateIterator(); It; ++It)
+	{
+		const APS_Prisoner* State = RYCasinoShip::StateOf(GetWorld(), It.Key());
+		const ACH_Prisoner* Body = State ? State->GetPawn<ACH_Prisoner>() : nullptr;
+		if (Body)
+		{
+			const int32 Coins = It.Value();
+			It.RemoveCurrent();
+			ACasinoGame::PayPlayer(GetWorld(), FCasinoPayee(Body), Coins);
+			if (APC_PrisonerController* Player = Cast<APC_PrisonerController>(Body->GetController()))
+			{
+				Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kumarhane: yarım kalan oyunundan $%d aldın."), Coins)), ENotifySeverity::Success);
+			}
+		}
+	}
+	if (Owed.Num() == 0)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(LookTimer);
+	}
+}
+
+void UCasinoDebts::MoveTo(TMap<FString, FRYPrisonerRecord>& Records)
+{
+	for (auto It = Owed.CreateIterator(); It; ++It)
+	{
+		if (FRYPrisonerRecord* Record = Records.Find(It.Key()))
+		{
+			Record->Coins += It.Value();
+			It.RemoveCurrent();
+		}
+		else if (const APS_Prisoner* State = RYCasinoShip::StateOf(GetWorld(), It.Key()))
+		{
+			FCasinoPayee Who; // back, but without a body yet
+			Who.State = const_cast<APS_Prisoner*>(State);
+			const int32 Coins = It.Value();
+			It.RemoveCurrent();
+			ACasinoGame::PayPlayer(GetWorld(), Who, Coins);
+		}
+	}
+}
+
+// =====================================================================================================================
 
 ACasinoGame::ACasinoGame()
 {
@@ -97,7 +293,19 @@ void ACasinoGame::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 void ACasinoGame::BeginPlay()
 {
 	Super::BeginPlay();
+	if (InteractBox)
+	{
+		PlayRange = FMath::Max(PlayRange, RangeOf(*InteractBox));
+	}
 	OnRep_Row();
+}
+
+float ACasinoGame::RangeOf(const UBoxComponent& Box)
+{
+	constexpr float Look = 250.f, EyesUp = 100.f; // the interact range, and how far the body's middle is above the game's floor
+	const FVector Middle = Box.GetRelativeLocation().GetAbs(), Half = Box.GetUnscaledBoxExtent();
+	const float Corner = static_cast<float>(FVector2D(Middle.X + Half.X, Middle.Y + Half.Y).Size());
+	return FMath::Sqrt(FMath::Square(Corner + Look) + FMath::Square(EyesUp));
 }
 
 void ACasinoGame::OnRep_Row()
@@ -124,18 +332,61 @@ bool ACasinoGame::IsOpen() const
 	return Island && Island->CurrentPhase == EDayPhase::Night && Ship && Ship->Voyage->IsDocked();
 }
 
+float ACasinoGame::SecondsToCastOff() const
+{
+	const AGS_IslandState* Island = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	const ACasinoShipBase* Ship = IsOpen() ? RYCasinoShip::ShipOf(GetWorld()) : nullptr;
+	return Island && Ship ? Island->GetPhaseTimeRemaining() - Ship->Voyage->LeaveSeconds - Ship->LeaveBeforeDawnSeconds : 0.f; // as UCOMP_BoatVoyage::IsTimeToLeave
+}
+
+void ACasinoGame::StartWatch()
+{
+	FTimerManager& Timers = GetWorldTimerManager();
+	if (!Timers.IsTimerActive(WatchTimer))
+	{
+		Timers.SetTimer(WatchTimer, FTimerDelegate::CreateWeakLambda(this, [this]
+		{
+			if (!ServerWatch())
+			{
+				GetWorldTimerManager().ClearTimer(WatchTimer);
+			}
+		}), 1.f, true);
+	}
+}
+
+void ACasinoGame::SendIdlerAway(ACH_Prisoner* Prisoner)
+{
+	if (IsAt(Prisoner))
+	{
+		TellPrisoner(Prisoner, TEXT("Oynamıyorsan yerini başkasına bırak."));
+		Prisoner->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Finished);
+	}
+}
+
 void ACasinoGame::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
 	ACH_Prisoner* Prisoner = GetPrisoner(Player);
 	const ACasinoShipBase* Ship = RYCasinoShip::ShipOf(GetWorld());
-	if (!HasAuthority() || !Prisoner || !CanPlay(Player) || !Ship || !Ship->Voyage->IsAboard(Prisoner))
+	const URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
+	if (!HasAuthority() || !Tactile || !Ship || Prisoner->IsTased() || IsAt(Prisoner))
 	{
 		return;
 	}
-	const URYTactileComponent* Tactile = Prisoner->GetTactileComponent();
-	if (!Tactile || Tactile->GetActiveStation() || Prisoner->IsSeated())
+	// G-153: whoever is refused is told why
+	if (!Ship->Voyage->IsAboard(Prisoner))
 	{
+		Tell(Player, TEXT("Önce gemiye bin."));
+		return;
+	}
+	if (!CanPlay(Player))
+	{
+		Tell(Player, TEXT("Biraz daha yaklaş."));
+		return;
+	}
+	if (Tactile->GetActiveStation() || Prisoner->IsSeated())
+	{
+		Tell(Player, TEXT("Önce şimdiki işini bırak."));
 		return;
 	}
 	if (Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish())
@@ -186,15 +437,6 @@ bool ACasinoGame::TakeCoins(ACH_Prisoner* Prisoner, int32 Amount)
 {
 	UCOMP_PrisonerStash* Stash = IsValid(Prisoner) ? Prisoner->GetStashComponent() : nullptr;
 	return Stash && Amount > 0 && Stash->SpendPersonalCoins(Amount);
-}
-
-void ACasinoGame::PayCoins(ACH_Prisoner* Prisoner, int32 Amount)
-{
-	UCOMP_PrisonerStash* Stash = IsValid(Prisoner) ? Prisoner->GetStashComponent() : nullptr;
-	if (Stash && Amount > 0)
-	{
-		Stash->AddPersonalCoins(Amount);
-	}
 }
 
 void ACasinoGame::TellPrisoner(const ACH_Prisoner* Prisoner, const FString& Message, ENotifySeverity Severity)
@@ -274,6 +516,7 @@ ACasinoTable::ACasinoTable()
 	}
 	SweepSound = CasinoSound(TEXT("SFX_Casino_ChipsSweep"));
 	WinSound = CasinoSound(TEXT("SFX_Casino_Win"));
+	JackpotSound = CasinoSound(TEXT("SFX_Casino_Jackpot"));
 }
 
 void ACasinoTable::BeginPlay()
@@ -292,9 +535,17 @@ void ACasinoTable::ChipSound(const FVector& Local, float Volume) const
 	PlayAt(ChipSounds.Num() > 0 ? ChipSounds[FMath::RandRange(0, ChipSounds.Num() - 1)].Get() : nullptr, ERYProcSfx::Click, Local, Volume, FMath::FRandRange(0.95f, 1.08f));
 }
 
+void ACasinoTable::WinBurst(const FVector& Local, int32 Count) const
+{
+	if (!IsHidden())
+	{
+		URYTactileFX::Burst(this, GetActorTransform().TransformPosition(Local), GetActorUpVector(), FRYBurstParams::Chips(FLinearColor(0.95f, 0.68f, 0.18f), Count));
+	}
+}
+
 FString ACasinoTable::ChipText(const TArray<int32>& Values, int32 Choice)
 {
-	return Values.IsValidIndex(Choice) ? FString::Printf(TEXT("$%d"), Values[Choice]) : FString(TEXT("Geri Al"));
+	return Values.IsValidIndex(Choice) ? FString::Printf(TEXT("$%d"), Values[Choice]) : FString(TEXT("geri al"));
 }
 
 void ACasinoTable::AddStack(const FVector& At, int32 Amount, float Turn)

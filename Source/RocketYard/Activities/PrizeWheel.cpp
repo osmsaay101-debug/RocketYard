@@ -49,8 +49,8 @@ bool APrizeWheel::IsTurning() const
 
 FText APrizeWheel::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(!IsOpen() ? FString(TEXT("Çarkıfelek (Gece Açılır)")) : IsTurning() ? FString(TEXT("Çark Dönüyor"))
-		: FString::Printf(TEXT("[E] Çarkı Çevir ($%d)"), Rules().WheelPrice));
+	return FText::FromString(!IsOpen() ? FString(TEXT("Çarkıfelek (gece açılır)")) : IsTurning() ? FString(TEXT("Çark dönüyor"))
+		: FString::Printf(TEXT("[E] Çarkı çevir ($%d)"), Rules().WheelPrice));
 }
 
 void APrizeWheel::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner)
@@ -58,12 +58,13 @@ void APrizeWheel::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prison
 	// How often: one turn at a time
 	if (bOwes || IsTurning())
 	{
+		Tell(Player, TEXT("Çark dönüyor, bekle."));
 		return;
 	}
 	const FCasinoRulesRow& Law = Rules();
 	if (!TakeCoins(Prisoner, Law.WheelPrice))
 	{
-		Tell(Player, FString::Printf(TEXT("Çarkı çevirmek $%d."), Law.WheelPrice));
+		Tell(Player, FString::Printf(TEXT("Çarkı çevirmek $%d, paran yetmiyor."), Law.WheelPrice));
 		return;
 	}
 	++Spin.Count;
@@ -72,10 +73,21 @@ void APrizeWheel::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prison
 	Spin.Prize = Law.WheelPrizes[Spin.Segment % Law.WheelPrizes.Num()];
 	Spin.At = ServerNow();
 	Spin.Who = Prisoner;
+	Payee = FCasinoPayee(Prisoner);
+	Paid = Law.WheelPrice;
 	bOwes = true;
 	OnRep_Spin();
 	ForceNetUpdate();
 	WakeUp();
+}
+
+void APrizeWheel::ServerCutShort()
+{
+	if (bOwes)
+	{
+		bOwes = false;
+		CutRound(GetWorld(), TEXT("çarkıfelek"), Payee, Paid, Spin.Prize);
+	}
 }
 
 float APrizeWheel::RestRoll() const
@@ -112,9 +124,9 @@ bool APrizeWheel::TickGame(float DeltaSeconds)
 	if (HasAuthority() && bOwes && Age >= RYPrizeWheel::TurnTime)
 	{
 		bOwes = false;
-		PayCoins(Spin.Who, Spin.Prize);
-		TellPrisoner(Spin.Who, Spin.Prize > 0 ? FString::Printf(TEXT("Çarkıfelek: $%d"), Spin.Prize) : FString(TEXT("Çarkıfelek: Boş!")),
-			Spin.Prize > Rules().WheelPrice ? ENotifySeverity::Success : ENotifySeverity::Info);
+		EndRound(GetWorld(), TEXT("çarkıfelek"), Payee, Paid, Spin.Prize);
+		TellPrisoner(Payee.Body(), Spin.Prize > 0 ? FString::Printf(TEXT("Çarkıfelek: $%d aldın."), Spin.Prize) : FString::Printf(TEXT("Çarkıfelek: boş, -$%d"), Paid),
+			Spin.Prize > Paid ? ENotifySeverity::Success : ENotifySeverity::Info);
 	}
 	if (GetNetMode() == NM_DedicatedServer)
 	{

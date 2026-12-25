@@ -111,7 +111,7 @@ def s_tier2_suspicious():
     # Place guard 800 cm away FACING AWAY from prisoner (no line-of-sight cone)
     g.set_actor_location(S["base_loc"] + V(800.0, 0.0, 0.0), False, True)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
-    unreal.RYTestLibrary.offer_contraband_later(T.pc(0), item("GoldBar", "Altin Kulce"))
+    unreal.RYTestLibrary.offer_contraband_later(T.pc(0), item("GoldBar", "Altın Külçe"))
 
 
 def s_tier2_check():

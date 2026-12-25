@@ -163,7 +163,7 @@ namespace RYUpgrade
 			// G-72: the one thing a pick level changes, from the same table the mine digs by
 			const TActorIterator<ADailyCave> Cave(World);
 			const float First = Cave ? Cave->GetFirstDigWidth() : 112.f;
-			Add(TEXT("Kazi Genisligi"), TEXT(""), TEXT(" cm"), [First](int32 Lv) { return FMath::RoundToInt(First + FTools::GetDigWider(Lv)); });
+			Add(TEXT("Kazı Genişliği"), TEXT(""), TEXT(" cm"), [First](int32 Lv) { return FMath::RoundToInt(First + FTools::GetDigWider(Lv)); });
 			break;
 		}
 		case FTools::Axe:
@@ -171,25 +171,25 @@ namespace RYUpgrade
 			// G-82: how many blows fell a tree; fewer are better, so the bar shows the blow's power
 			const TActorIterator<AChoppableTree> Tree(World);
 			const float Health = Tree ? static_cast<float>(Tree->MaxHealth) : 8.f;
-			Add(TEXT("Agaci Devirme"), TEXT(""), TEXT(" vurus"), [Health](int32 Lv) { return FMath::CeilToInt(Health / FTools::GetChopPower(Lv) - 0.01f); });
+			Add(TEXT("Ağacı Devirme"), TEXT(""), TEXT(" vuruş"), [Health](int32 Lv) { return FMath::CeilToInt(Health / FTools::GetChopPower(Lv) - 0.01f); });
 			Stats[0].NowShare = FTools::GetChopPower(Level) / FTools::GetChopPower(MostLevel);
 			Stats[0].NextShare = FTools::GetChopPower(NextLevel) / FTools::GetChopPower(MostLevel);
 			break;
 		}
 		case FTools::Rod: // G-92: the same numbers the reel and the bite use
-			Add(TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Lv)); });
-			Add(TEXT("Nadir Sans"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Lv)); });
-			Add(TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * FTools::GetReelPace(Lv)); });
+			Add(TEXT("Olta Esnekliği"), TEXT("+/-"), TEXT("%"), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Lv)); });
+			Add(TEXT("Nadir Şans"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Lv)); });
+			Add(TEXT("Çekme Hızı"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * FTools::GetReelPace(Lv)); });
 			Add(TEXT("Kanca"), TEXT(""), TEXT(""), &FTools::GetHooks); // G-86
 			break;
 		case FTools::Basket: // G-118: one level for both baskets
-			Add(TEXT("Aldigi Misir"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Hay"), Lv); });
-			Add(TEXT("Aldigi Balik"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
+			Add(TEXT("Aldığı Mısır"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Hay"), Lv); });
+			Add(TEXT("Aldığı Balık"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
 			break;
 		default: // the headlamp: what its beam does with these levels
-			Add(TEXT("Isik Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * 0.35f) / 100.f); });
+			Add(TEXT("Işık Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * 0.35f) / 100.f); });
 			Add(TEXT("Parlaklik"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * (1.f + (Lv - 1) * FTools::FlashlightBrightnessPerLevel)); });
-			Add(TEXT("Koni Acisi"), TEXT(""), TEXT("°"), [](int32 Lv) { return 36 + (Lv - 1) * 5; });
+			Add(TEXT("Koni Açısı"), TEXT(""), TEXT("°"), [](int32 Lv) { return 36 + (Lv - 1) * 5; });
 			break;
 		}
 		return Stats;
@@ -431,7 +431,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	UVerticalBox* Missing = New<UVerticalBox>(Tree, TEXT("UpgradeMissing"));
 	Page.Missing = Missing;
 	PutV(Main, Missing, 24.f);
-	PutV(Missing, Build::MakeHeading(Tree, TEXT("Txt_UpgradeMissing"), TEXT("Once al:"), 16, RYStyle::TextDim));
+	PutV(Missing, Build::MakeHeading(Tree, TEXT("Txt_UpgradeMissing"), TEXT("Önce al:"), 16, RYStyle::TextDim));
 	Page.Source = Build::MakeText(Tree, TEXT("Txt_UpgradeSource"), FString(), 24, RYStyle::Warn);
 	PutV(Missing, Page.Source, 2.f);
 
@@ -445,7 +445,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		PutH(Hints, Build::MakeKeyCap(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key), Before);
 		PutH(Hints, Build::MakeHeading(Tree, FName(*FString::Printf(TEXT("Txt_UpgradeHint_%s"), Name)), Text, 14), 9.f);
 	};
-	AddHint(TEXT("Turn"), TEXT("SOL TIK"), TEXT("Basili tut: cevir"), 0.f);
+	AddHint(TEXT("Turn"), TEXT("SOL TIK"), TEXT("Basılı tut: çevir"), 0.f);
 	AddHint(TEXT("Close"), TEXT("ESC"), TEXT("Kapat"), 26.f);
 	Place(On, Hint, FVector2D(900.f, 1034.f), FVector2D::ZeroVector, FVector2D(0.5f, 1.f));
 }
@@ -632,7 +632,7 @@ void UWBP_MainHUDBase::RefreshUpgradePage()
 		}
 		else if (Level >= MostLevel)
 		{
-			Write(Card.State, TEXT("SON SEVIYE"), RYStyle::Good);
+			Write(Card.State, TEXT("SON SEVİYE"), RYStyle::Good);
 		}
 		else
 		{
@@ -646,7 +646,7 @@ void UWBP_MainHUDBase::RefreshUpgradePage()
 	const bool bLast = Level >= MostLevel;
 	const bool bCanPay = Price > 0 && State.Money >= Price;
 	Write(Page.Name, ToolTitle(SelectedUpgradeTool), RYStyle::TextMain);
-	Write(Page.Level, bOwned ? FString::Printf(TEXT("SEVIYE %d / %d"), Level, MostLevel) : FString(), RYStyle::TextDim);
+	Write(Page.Level, bOwned ? FString::Printf(TEXT("SEVİYE %d / %d"), Level, MostLevel) : FString(), RYStyle::TextDim);
 	PaintNotches(Page.Notches, bOwned ? Level : 0, bOwned && !bLast, 4.f);
 	Show(Page.Owned, bOwned);
 	Show(Page.Missing, !bOwned);
@@ -679,7 +679,7 @@ void UWBP_MainHUDBase::RefreshUpgradePage()
 	Write(Page.Price, FString::Printf(TEXT("$%d"), Price), bCanPay ? RYStyle::Warn : RYStyle::Bad);
 	Write(Page.Money, FString::Printf(TEXT("$%d"), State.Money), RYStyle::Warn);
 	StyleBuy(Page.Buy, bCanPay);
-	Write(Page.BuyLabel, bLast ? FString(TEXT("SON SEVIYE")) : bCanPay ? FString(TEXT("YUKSELT")) : FString::Printf(TEXT("$%d EKSIK"), Price - State.Money),
+	Write(Page.BuyLabel, bLast ? FString(TEXT("SON SEVİYE")) : bCanPay ? FString(TEXT("YÜKSELT")) : FString::Printf(TEXT("$%d EKSİK"), Price - State.Money),
 		bLast ? RYStyle::Good : bCanPay ? RYStyle::TextMain : RYStyle::Bad);
 }
 

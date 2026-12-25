@@ -69,9 +69,14 @@ struct FPistiShown
 	/** Per side: cards taken, pistis made */
 	UPROPERTY() uint8 Taken[4] = { 0, 0, 0, 0 };
 	UPROPERTY() uint8 Pistis[2] = { 0, 0 };
-	/** Per side: the points of the finished deck, and of all decks since these players sat down together */
+	/** Per side: the points of the finished deck */
 	UPROPERTY() int16 Points[4] = { 0, 0, 0, 0 };
+	/** G-153, per STOOL: what whoever sits there has collected in this match. It is his own: two partners may have different ones, the higher one counts */
 	UPROPERTY() int16 Total[4] = { 0, 0, 0, 0 };
+	/** Bit per stool: who has won the match with the last deck (0: it goes on) */
+	UPROPERTY() uint8 Champion = 0;
+	/** Bit per stool: somebody else sits there than the one who played the deck whose result is shown */
+	UPROPERTY() uint8 Joined = 0;
 
 	// ---- Batak
 	/** ERYBatakStage */
@@ -91,7 +96,8 @@ struct FPistiShown
 	/** Tricks per side */
 	UPROPERTY() uint8 Tricks[4] = { 0, 0, 0, 0 };
 
-	/** Server time: from when the next card may be played (the last ones have landed), and when the server plays it itself */
+	/** Server time: from when the last cards lie, from when the next one may be played (or the next deck dealt), and when the server plays it itself */
+	UPROPERTY() float LandedAt = 0.f;
 	UPROPERTY() float ReadyAt = 0.f;
 	UPROPERTY() float TurnEnd = 0.f;
 
@@ -111,8 +117,7 @@ public:
 
 	/** TactileServerChoice, instead of a card (0..51) */
 	static constexpr int32 DealChoice = 1000;
-	/** + ERYCardGame */
-	static constexpr int32 KindChoice = 1010;
+	/** ERYCardGame (KindChoice + one of them: ASeatedGameTable) */
 	static constexpr int32 NumKinds = 5;
 	/** + tricks, 0: pass */
 	static constexpr int32 BidChoice = 1100;
@@ -162,6 +167,11 @@ protected:
 	/** For all four together, however often he takes one back */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak", meta = (ClampMin = "5.0")) float BurySeconds = 45.f;
 
+	/** G-153: whoever has so many points first wins the match, and how long a result stands before anybody can deal it away */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Pisti", meta = (ClampMin = "1")) int32 PistiTarget = 51;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak", meta = (ClampMin = "1")) int32 BatakTarget = 51;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Pisti", meta = (ClampMin = "0.0")) float ResultSeconds = 4.f;
+
 	/** All 52 cards, one draw call */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
 	TObjectPtr<UInstancedStaticMeshComponent> CardMesh;
@@ -175,6 +185,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> PistiSwishSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> BurySounds;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> BuryDoneSound;
+	/** The end of a match */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> MatchWonSound;
 
 	/** What the others see of a player who puts a card down */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<UAnimSequence> PlayAnim;
@@ -186,8 +198,14 @@ protected:
 
 	// ASeatedGameTable
 	virtual bool IsGameOn() const override { return Shown.Phase == EPistiPhase::Play; }
+	virtual bool IsInHand(int32 Seat) const override { return Shown.Phase == EPistiPhase::Play && (Shown.Seats & (1 << Seat)) != 0; }
 	virtual void SeatTaken(int32 Seat) override;
 	virtual void SeatLeft(int32 Seat, const FString& Name) override;
+	virtual int32 NumGameKinds() const override { return NumKinds; }
+	virtual int32 GetGameKind() const override { return static_cast<int32>(Shown.Kind); }
+	virtual const TCHAR* GameKindName(int32 Kind) const override;
+	virtual void ChangeGameKind(int32 Kind) override;
+	virtual FString ScoreLine() const override { return ScoresOf(Shown.Total, 0, INDEX_NONE); }
 
 private:
 	// ---- server
@@ -201,9 +219,14 @@ private:
 	static bool CanPlay(ERYCardGame Kind, int32 Players);
 	void OnTurnTimeout();
 	void EndDeck();
+	/** The last card is played: the points, and whether that was the match */
+	void FinishDeck();
+	/** A new match: everybody has nothing */
 	void ClearTotals();
-	/** Copies what may be seen out of the rules, sends each hand to its owner alone and starts the clock of the next turn */
-	void Publish();
+	int32 Target() const { return Shown.IsBatak() ? BatakTarget : PistiTarget; }
+	/** Copies what may be seen out of the rules, sends each hand to its owner alone and starts the clock of the next turn.
+	 *  bSameClock: nobody has moved, somebody else came or went; whoever has the turn gets no new time for it */
+	void Publish(bool bSameClock = false);
 	int32 PlayerOfSeat(int32 Seat) const { return Order.IndexOfByKey(Seat); }
 
 	FRYPistiGame Rules;
@@ -230,7 +253,7 @@ private:
 		uint8 DrawnId = 254;
 		float DrawnGlow = -1.f;
 	};
-	enum class EStep : uint8 { Gather, Shuffle, Deal, DealTable, Play, Land, Take, Sweep, LayOut, Bury, Press, Stow, Done };
+	enum class EStep : uint8 { Gather, Shuffle, Deal, DealTable, Play, Land, Take, Sweep, LayOut, Bury, Press, Stow, MatchWon, Done };
 	struct FStep
 	{
 		double At = 0.0;
@@ -272,6 +295,12 @@ private:
 	bool IsInTeams() const;
 	int32 NumSides() const;
 	int32 SideOf(int32 Seat) const;
+	/** What a side has collected: the most that anybody of it has. Nobody of it sits here any more: MIN_int16 */
+	int32 SideTotal(int32 Side) const;
+	/** Whoever sits there now played the deck that is shown */
+	bool HasPlayed(int32 Seat) const { return (Shown.Seats & ~Shown.Joined & (1 << Seat)) != 0; }
+	/** "Ali ve Can": who won the match */
+	FString ChampionNames(int32 Me) const;
 	/** The stool that plays Steps places after Seat */
 	int32 SeatAfter(int32 Seat, int32 Steps) const;
 
