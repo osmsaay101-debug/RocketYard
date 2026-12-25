@@ -3927,6 +3927,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bilinen küçük kusurlar:** en kilolu bedende manşet kenarında ve yelek açıklığında iğne ucu kadar ten görünebiliyor; baş lambasının kayışı düz tepe saça biraz gömülüyor. Bilek güreşinin kolları eski model, yalnızca ten ve yen rengi oyuncunun görünümüne uyuyor.
   - **Belgeler:** `docs/tasarim/karakter_stili.md` (stil, şekiller, kare süresi), resimler `docs/test/g161/`.
 
+- [ ] **G-162** Unreal'i olmayan arkadaşlar için oyun paketi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-162-paket
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `Tools/paket_yap.bat` (yeni)
+  - **Sorun:** (2026-12-25, kullanıcı) "biz şuanda bu oyunu arkadaşlarımızla denemek istesek ne yapmamız lazım". Hazır paket yok. Ana menü haritası paket listesinde değil, oyun doğrudan adada açılıyor. Kodun ismiyle yüklediği klasörlerin çoğu (`DormIsland`, `Rocket`, `Props`, `Tactile`, `DailyCave`…) da listede değil, pakette eksik kalabilir.
+  - **Yapılacak:**
+    1. `Map_MainMenu` pakete girsin ve paketlenmiş oyun oradan açılsın.
+    2. `/Game/Art` ve `/Game/UI` bütünüyle pakete girsin.
+    3. Tek tıkla paket çıkaran `Tools/paket_yap.bat`.
+  - **Bitti sayılır:**
+    - [ ] Development paketi hatasız çıkıyor.
+    - [ ] Paketlenmiş oyun ana menüde açılıyor.
+    - [ ] Unreal'i olmayan bir bilgisayarda açılıyor ve Steam'den odaya girilebiliyor.
+  - Not: Shipping yapılandırması ve kendi AppID'miz F8-04'te; bu paket yalnızca arkadaş denemesi için.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
