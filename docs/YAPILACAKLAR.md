@@ -3980,6 +3980,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Sekiz çöp motor resminde görüldü; üstte duruşları yalnızca Blender'da denendi. Boyları ve ağırlıkları `DT_CaveOddities` içindeki `Junk_` satırlarında.
+- [ ] **G-166** Balıkçılık düzeltme ve cila paketi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-166-balik-cila
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/CaveOddityGoods.cpp`, `WorkStations/FishSurgery*`, `Player/COMP_SeaJunk.*`, `UI/`, `Content/Art/Fishing/Station/`, `Map_Island_Main`
+  - **Sorun:** (2026-12-25, kullanıcı ilk denemede) balık kıyıya çekilirken haritanın altından geliyor; giyilen çizme çıkarılamıyor; tartı kötü yerde, düzgün tartmıyor, üstüne balık düzgün konmuyor; balığın normal kilosu elde görünmüyor.
+  - **Yapılacak:**
+    1. Çekilen balık hiçbir anda zeminin altına girmesin; yana kaçarken karaya ve iskeleye dalmasın; kıyıya fırlatılırken yerin altından çıkmasın.
+    2. Çizme olta ya da kazma eldeyken de `[Q]` ile çıksın, nasıl çıkacağı ekranda yazsın.
+    3. Tartı önü açık, yolun kenarında bir yerde dursun; `[E]` balığı tepsinin ortasına koysun ve geri alsın; küçük balıkta da ibre belirgin dönsün.
+    4. Eldeki balığın türü ve normal kilosu küçük tek satırda görünsün; tartılınca gerçek kilosu da yazsın.
+    5. Neşter oyununda dar balıklarda da organlar kenara itilip altına bakılabilsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, duman testi geçiyor.
+    - [ ] Tek oyun testi (host ve misafir): balık yerden alınıp tokatlanıyor, tartıda doğru kilo çıkıyor, çizme çıkıyor, çekilen balık zeminin altına inmiyor, neşter oyununda organ kenara itilip mücevher alınıyor.
+    - [ ] Tartının yeni yeri motor resminde görüldü.
+    - [ ] Kullanıcı oyunda denedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
