@@ -4017,6 +4017,232 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçüldü.
     - [ ] Kullanıcı oyunda denedi.
 
+#### Gece paketi (2026-12-26, kullanıcı istedi: G-168 … G-177)
+
+Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G-173 → G-174 → G-175 → G-176. Her paket ayrı PR ile main'e girer.
+
+- [ ] **G-168** Casino Parlama Düzeltmesi & "Rob Run" Tarzı 3D Rulet Masası — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-168-rulet
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/RouletteTable.*`, `Activities/CasinoRules.*`, `Activities/CasinoGame.*`, `AI_And_Events/CasinoShipBase.*`, `Tools/UE5/import_playing_cards_g08.py`, `Tools/UE5/casino_tables_g117.py`, `Tools/UE5/ships_g50.json`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Kartlı Oyunlar & Rulet Masası Parlamasını Kökten Çöz:**
+       - Casino gemisinin salon/tavan ışıklarında `SpecularScale = 0.05–0.12`, masa lambasında `0.05` yap.
+       - Masaya oturunca/oyuna girince oyuncunun kafa lambası (`Headlamp`) açıksa geçici kapat (masadan kalkınca geri açılsın).
+       - `MI_PlayingCard_Casino` materyalini tam mat (`Roughness 0.92–0.96`, `Specular 0.02–0.05`, `FaceGlow 0.0`, gece Auto-Exposure uyumlu `Brightness ~0.11–0.14`) yap.
+       - Rulet çuhası ve sayı baskısı materyallerini matlaştır (`Roughness >= 0.90`, `Specular <= 0.06`), rakam kontrastını netleştir. Gece screenshot'ı ile doğrula.
+    2. **3D Rulet Masası Yenileme ("Rob Run" Tarzı, 2D Olmadan):**
+       - **Faz Bazlı 3D Kamera (`LocalHoldCloseUp`):**
+         - `Open`/`Bets` fazında 3D çuhaya yukarıdan-açılı bakan rahat bahis kamerası (3D alan vurgusu + süzülen 3D fiş önizlemesi).
+         - `Spin` fazında **masadaki tüm oyuncuların kamerası otomatik ve yumuşak şekilde dönen 3D çark ve topa odaklansın** (kimse kalkıp çark başına gitmek zorunda kalmasın).
+         - `Result` fazında top cebe oturduktan ~1 sn sonra kamera `Dolly` inişi ve fiş süpürme/ödemesini göstermek için 3D çuhaya dönsün.
+       - **Eksik Mekanikler:**
+         - **Split (18x)** ve **Corner (9x)** (opsiyonel Street 12x) iç kesişim bahisleri — server-authoritative `RYCasino::FieldPays` + unit test.
+         - `Mouse Scroll` / `RMB` fiş seçimi, alan üstünden tek tek fiş geri alma, `[R]` Rebet (Önceki Bahsi Tekrarla), `[X]` 2x Katla, `[C]` Tümünü Temizle, `[Space]` veya çarka tık ile "Hazırım / Çevir".
+         - Oyuncu renkli 3D fiş yığınları + çark yanında son 10–12 sayıyı (kırmızı/siyah/yeşil) gösteren **3D Son Sayılar Tabelası**.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gece motor resminde kartlar, çuha ve sayılar parlamıyor, rakamlar okunuyor.
+    - [ ] Birim testi: split, corner ve street ödemeleri doğru.
+    - [ ] Çark dönerken masadaki herkesin kamerası çarka, sonuçta çuhaya geçiyor.
+    - [ ] Fiş seçme, geri alma, tekrar, ikiye katlama, temizleme ve hazır tuşları sunucuda çalışıyor.
+    - [ ] Son sayılar tabelası motor resminde görünüyor.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-169** Gemi Hitbox/Gölge, Ada Altına Girme Engeli & Açık Deniz Köpekbalığı Sınırı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-169-gemi-sinir
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/UE5/import_ships_g50.py`, `SourceArt/Art/Ships/G50/*.json`, `AI_And_Events/*Ship*.cpp`, `Player/CH_Prisoner.cpp`, `WorkStations/SeaShark.*`, `Environment/SeaWaterVolume.*`, `Map_Island_Main.umap`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Gemilerin Hitbox'ları (Çatı/Tavan) & Gölgelendirmesi:**
+       - `Casino`, `BlackMarket`, `Pirate`, `Guard` gemilerindeki `<Ship>.json` `boxes` listesini tamamla; tüm çatı, tavan, tente, kabin üstü ve duvarlara kapalı collision ekle (zıplayınca kafa çarpsın, içinden geçilmesin).
+       - Gemi gölge ayarlarını (`CastShadow`, ince duvarlarda iki yüzlü gölge) ve iç ışıkların `AttenuationRadius` değerlerini düzelt (ışık sızması ve düz görünüm gitsin).
+    2. **Adanın Altına Girilebilme Sorunu:**
+       - Kıyı, kaya, iskele altı ve su altı sınırlarındaki açık boşlukları kapat.
+       - Server-side C++ güvenlik katmanı ekle: oyuncu gerçek maden/mağara hacimleri (`DailyCave`, `TunnelMine`, `DailyLabyrinthMine`) dışındayken ada/landscape yüzeyinin altına girerse sunucu oyuncuyu en yakın güvenli üst yüzeye geri çıkarsın.
+    3. **Açık Deniz Kaçış Engeli — Köpekbalığı (Mevcut `SM_Shark` / `M_Shark` Kullanarak):**
+       - Adadan yüzerek kaçmaya çalışan oyuncu kıyıdan belirli bir mesafe (uyarı eşiği) uzaklaştığında çevresinde **gerçek 3D köpekbalığı** (`SM_Shark` / `M_Shark` yüzme animasyonuyla) su yüzeyinde belirip daire çizmeye başlasın ve kısa uyarı sesi/mesajı gelsin.
+       - Oyuncu geri dönmeyip daha da açılırsa veya köpekbalığına yaklaşırsa: köpekbalığı hızlanıp oyuncuya saldırsın — **3D yeme/ısırık animasyonu + su sıçraması + kamera sarsıntısı + kısa kararma** sonrası oyuncu **koğuşta tekrar doğsun** (server-authoritative, elde taşınan eşya varsa güvenli temizlik).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Dört geminin çatı, tavan, tente ve duvarlarında çarpışma var (ışın testiyle ölçüldü).
+    - [ ] Ada altına inen oyuncuyu sunucu yüzeye çıkarıyor; maden ve mağaradakine dokunmuyor.
+    - [ ] Açılan yüzücünün çevresinde köpekbalığı dönüyor; dönmeyeni ısırıyor ve oyuncu koğuşta doğuyor.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-170** Oyuncu İsim Etiketleri + Konuşma İkonu & Giriş / Hazırlık Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-170-isim-hazirlik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/COMP_ProximityVoice.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `UI/WBP_MainHUD*`, giriş hazırlık widget'ı
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Oyun İçi Oyuncu İsim Etiketleri & Konuşma İkonu:**
+       - Karakterlerin başının üstünde sade, küçük, ekranı kaplamayan Steam/oyuncu adı görünsün.
+       - İsim etiketinin hemen yanında, o oyuncu `COMP_ProximityVoice` ile konuşurken yanan **minik hoparlör/ses dalgası ikonu** olsun.
+       - Belirli mesafeden uzaklaşınca (örn. `1200–1400 cm` sonrası yumuşak fade-out) **kaybolsun** ve duvar/engel arkasında (`LineOfSight` yoksa) **kesinlikle görünmesin** (saklanan oyuncuyu ele vermesin).
+    2. **Giriş / Hazırlık Ekranı (Süre Hemen Başlamasın):**
+       - Oyuna girildiği gibi 1. gün sayacı başlamasın; `GS_IslandState` üzerinde `PreGame` / `LobbyReady` bekleme fazı olsun.
+       - Girişte temiz bir hazırlık ekranı (veya koğuşta "Hazır / Oyunu Başlat" akışı) gelsin; Host **"Oyunu Başlat"** dediğinde (veya herkes hazır olunca) 1. gün sayacı aksın. (Headless PIE testleri için hızlı başlama uyumluluğu korunsun.)
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İsim etiketi yakında görünüyor, uzakta ve duvar arkasında kayboluyor; konuşurken ses ikonu yanıyor.
+    - [ ] Host başlatana ya da herkes hazır olana kadar 1. gün sayacı akmıyor; testler hızlı başlayabiliyor.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-171** Gardiyan Hareket & Devriye İyileştirmesi ("Fırsat Penceresi" Modeli) — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-171-gardiyan
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.cpp`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **“Gelip Kolaçan Et → Uzaklaş / Mola Ver” Döngüsü:**
+       - Gardiyanlar iş bölgelerinde ve madende oyuncunun başında kamp yapmasın: bölgeye gelip **15–25 sn** devriye/kolaçan attıktan sonra mutlaka uzak bir noktaya (maden giriş holü, asansör başı, yol kavşağı veya nöbet noktası) çekilip **30–50 sn** nefes alma/mola penceresi bıraksın.
+    2. **Maden Gardiyanı & Önceden Haber Verme:**
+       - Maden gardiyanı sürekli oyuncunun dibinde dönmesin; giriş holü ↔ tüneller arasında aralıklı tur atsın, mola anlarında sırtını dönsün.
+       - Yaklaşırken **el feneri ışığı + belirgin bot ayak sesi** 15–20 m önceden hissedilsin ki oyuncu saklanma / normal çalışma refleksi gösterebilsin.
+    3. **Şüpheye Göre Dinamik Mesafe & Gözetim:**
+       - **Düşük şüphe (`0–35`):** Oyuncunun dibine yapışmaz, uzaktan geçer gider.
+       - **Orta şüphe (`35–75`):** Arada bir uğrayıp kısa süre gözler, sonra mutlaka tekrar uzaklaşır.
+       - **Yüksek şüphe (`75–100`):** Yakından takip eder (`100` şüphede başından ayrılmaz); kaçak eşya teslimi şüpheyi ciddi düşürsün, rüşvet daha az düşürsün.
+    4. **Co-op Dikkat Dağıtma:**
+       - Bir oyuncu başka tarafta ses çıkararak (eşya/taş atma, koşma) veya gardiyanla konuşarak onu **10–15 sn** oyaladığında gardiyan o tarafa yönelsin; diğer arkadaş o arada kaçak malı cebe atabilsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gardiyan 15–25 sn kolaçan edip 30–50 sn uzaklaşıyor (test ya da kayıtla ölçüldü).
+    - [ ] Üç şüphe kademesi ayrı davranıyor; maden gardiyanı feneri ve ayak sesiyle önceden belli oluyor.
+    - [ ] Ses ya da konuşma gardiyanı 10–15 sn oyalıyor.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-172-ekonomi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Oyuncu Sayısına Göre Dinamik 3 Saatlik Ekonomi:**
+       - Benzer co-op/kaçış oyunlarının (Lethal Company, Schedule I, REPO vb.) ilerleme eğrisini referans alarak tüm ürün fiyatları, ganimet/mücevher değerleri, alet/sepet/tuktuk yükseltmeleri, karaborsa ve roket aşama maliyetlerini algoritmik olarak yeniden düzenle.
+       - **Kişisel giderler (alet/sepet yükseltme, kantin, roket koltuğu):** Oyuncu sayısından bağımsız **sabit** kalsın.
+       - **Ekip hedefleri (roket aşama maliyetleri + günlük kota):** `URocketYardScalingLibrary` üzerinden aktif (oturumda görülen maksimum) oyuncu sayısına göre **alt-doğrusal** ölçeklensin (`1 kişi ~0.40x`, `2 kişi ~0.65x`, `4 kişi 1.00x`, `6 kişi ~1.35x`, `8 kişi ~1.65x`) ki her ekip boyutunda tam kaçış döngüsü ortalama **en az ~3 saat** sürsün ve 1 kişiyle ucuza alıp sonradan arkadaş davet etme exploit'i olmasın.
+       - Denge formülünü ve saatlik gelir/gider tablosunu kısa bir doküman/not olarak kaydet.
+    2. **Kara Borsa / Satıcı Pazarlığında Katılaşma Mekaniği (`RYTrade.cpp` & `COMP_Trader`):**
+       - Şans faktörlü pazarlık korunsun; makul pazarlık reddinde (kabul şansı `>= %35`) mevcut gibi sadece normal sabır (`Patience`) düşsün.
+       - **Düşük şanslı / absürt yüksek teklif reddedildiğinde (kabul şansı `< %35`):** NPC satıcı katılaşsın — ekstra sabır kaybına ek olarak o mal için verdiği baz/tavan fiyatı aşağı kırsın (örn. 1. absürt redde `%12–15` fiyat kırımı + tepki repliği, 2. absürt redde `%20–25` ek kırım veya o gece o malı almayı reddetme).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Birim testi: 1, 2, 4, 6 ve 8 kişide ekip hedefi katsayıları doğru, kişisel giderler sabit.
+    - [ ] Birim testi: absürt teklif satıcıyı katılaştırıyor, makul teklif yalnız sabır düşürüyor.
+    - [ ] Denge formülü ve saatlik gelir/gider tablosu docs/ içinde.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-173** Roket Detayı, Uzaya Kadar Uçuş & Oyun Sonu İstatistik Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-173-roket
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssembly*`, `Environment/RocketLaunchFXController.*`, `Core/PS_Prisoner.*`, `Core/GS_IslandState.*`, `UI/WBP_MatchEndBase.*`, `UI/WBP_RocketAssemblyBase.*`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Roket Detayı & Aşama Mini Oyun Çeşitliliği:**
+       - Roketi görsel ve parçalı yapı olarak daha detaylı hale getir (motorlar, gövde panelleri, kabin, kalkış öncesi ışık/duman/buhar efektleri).
+       - Roket montaj mini oyunları hep aynı 3 mini oyun olmasın; her roket parçası için farklılaşan ve ekrana orantılı sığan mini oyunlar oluştur.
+    2. **Uzaya Kadar Uçuş Sekansı:**
+       - `ExecuteRocketLaunch()` sonrası roket kısa efektte kesilmesin; ateşleme, titreşim ve duman/alev iziyle **gökyüzüne ve uzaya kadar hızlanarak uçup gözden kaybolsun** (hem yolcular hem adada kalanlar bu uçuşu izlesin; oyun sonu ekranı ancak roket kaybolunca açılsın).
+    3. **Oyun Sonu Stat Ekranı (`UWBP_MatchEndBase`):**
+       - `APS_Prisoner` üzerinde her oyuncunun istatistiklerini sunucu otoriter olarak tut ve replike et: kaçış durumu, toplanan balık/mısır/odun/taş, kaçırılan mal/mücevher, toplam kazanç, kumar net kâr/zarar, gardiyana yakalanma/hücre sayısı, roket katkısı (ve kısa eğlenceli ünvanlar).
+       - Roket uzayda kaybolunca `UWBP_MatchEndBase` bu istatistikleri tüm oyuncular için temiz tablo/kart halinde göstersin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Roket motor resminde daha detaylı; her aşamanın mini oyunu farklı ve ekrana sığıyor.
+    - [ ] Roket gözden kaybolana kadar uçuyor, oyun sonu ekranı ondan sonra açılıyor.
+    - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-174-cila
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Süre, Enerji, Zıplama & Eşya Popup'ı:**
+       - Gündüz süresi **3 katına**, gece süresi **2 katına** çıksın; enerji tüketimi **%25 daha yavaş** azalsın; mısır toplarken de enerji yesin (spam engeli).
+       - Ara sıra `Space` ile zıplayamama (yaratıcı moda geçip çıkınca düzelme) bug'ını kök nedeninden çöz.
+       - Eşya/envanter arayüzü ekranda sabit kalmasın, sadece tuşa basınca **popup** şeklinde görünsün.
+    2. **Vagon & Tuktuk:**
+       - Vagon ittirme bug'ını ve çalışmayan freni düzelt.
+       - Tuktuk küçük çalılara takılmasın; arkası doldukça yol tutuşu/stabilitesi artsın.
+    3. **Okey, Pişti, Çay & 20'li Sigara Paketi:**
+       - Okey/Pişti'de sağdaki büyük bilgi kartını sakla (sadece tuşa basınca popup açılsın), arayüz çizgilerini temizle; fare hassasiyetini ve kamera/ıstaka açısını düzelt (çok aşağı bakma / mide bulantısı olmasın); okey el doluluğu ıstakanın hemen üstünde kompakt görünsün; **el ortaya açıldığında masadaki herkes açılan taşları net görebilsin**.
+       - Okey masasında yandaki çaylar içilebilir olsun, bitince kantindeki çay ocağından doldurulabilsin.
+       - **Sigara Paketi:** Her pakette **20 dal** olsun; her sigara içildiğinde **1'er 1'er** eksilsin ve pakette **kaç dal kaldığı** (`17/20` gibi) görüşü kapatmadan net görünsün. Okey/Pişti küllüklerine kül dökme ve basıp söndürme olsun; sigara içerken tamamen bitirmeden **istenen an fırlatılabilsin** (bitince otomatik fırlatsın).
+    4. **Kontrol Noktası, Kapılar & Kaçakçılık:**
+       - Kontrol noktası ve kota teslim yerinin üstünden/tepesinden tırmanıp geçme engellensin (sadece kapıdan giriş).
+       - Kota dolmadıkça bahçe + koğuş kapısı kilitlensin; kota dolunca sadece bahçe kapısı kilitlensin.
+       - Koğuş kapısı üstündeki tentenin altı koğuş içi sayılmasın (sadece gerçekten koğuş içine girince gardiyan takibi bıraksın).
+       - Şalter kapatıp kaçak malla kolayca geçmeyi zorlaştır; kaçak teslim kutusunda kapak açılma animasyonu olsun.
+    5. **Diğer Ada, Maden & Deniz Düzeltmeleri:**
+       - Ağaç kesince kaçak çıkarsa mouse scroll ile alma/teslim seçimi olsun.
+       - Madende çıkan ördek vb. itemlerin çantaya atılamama bug'ını düzelt.
+       - Rokete giden yoldaki madenler kırılmasın (sadece aşağıda maden yapılsın); maden girişindeki karanlık/ayrı map geçişini kesintisizleştir.
+       - Kilit açma mini oyununda flash efekti olmasın (minik animasyon yeter).
+       - Mısır tarlası başındaki kulübenin buglu kapılarını ve karanlık içini düzelt (gerekirse yanları açık).
+       - Deniz altında adanın çıplak altı görünmesin (masmavi su altı sisi/post-process + max ~2 karakter boyu dalış sınırı).
+       - Balık iskelesindeki olta takımı ve kutular iskelenin tam önünü kapatmasın, yanda dursun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Save / Load Güncelliği:** 3 saatlik oyun döngüsü için son eklenen tüm verilerin (karakter görünümü `G-161`, balık `WeightKg`/`GemSeed`/`bWeighed`/`Variant`, owned tools, maç istatistikleri, roket aşamaları, sigara paketi kalan dal) `SaveIslandNow()` / Load sırasında eksiksiz korunmasını denetle ve tamamla.
+    2. **Disconnect / Reconnect Koruması:** Oyuncu Okey/Pişti/Rulet masasında, Tuktuk/vagon koltuğunda, balık keserken veya sepet/balık taşırken bağlantısı koparsa koltuk/masa kilitli kalmasın, eşya/para kaybolmasın ve geri bağlanınca temiz devam etsin (PIE testi ile doğrula).
+    3. **"Sıkıştım (Unstuck)" Butonu:** Pause menüsüne `45–60 sn` cooldown'lı, yalnızca serbest durumdayken çalışan (gardiyan takibi / tased / hücredeyken devre dışı) güvenli noktaya/koğuşa çıkarma butonu ekle.
+    4. **Duman Testi 14/14 Onarımı:** `G-166`'da `13/14` düşen `"server stamina drops while sprinting"` testinin engele takılma sebebini düzeltip `run_smoke_test.ps1` paketini tekrar **14/14 PASS** yap.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kayıt ve yükleme yeni verilerin hepsini koruyor (test).
+    - [ ] Masada, araçta ya da elinde eşyayla kopan oyuncu yeri kilitlemiyor, eşyası ve parası kaybolmuyor (test).
+    - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
+    - [ ] Duman testi 14/14.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. Tüm paketler birleştikten sonra kapsamlı kod & multiplayer denetimi yap:
+       - `Server_*` RPC doğrulamaları, `COND_OwnerOnly` gizli çanta mahremiyeti, null/lifecycle kontrolleri.
+       - Tüm birim testleri (`RocketYard.*`), yeni PIE testleri (normal + `-PktLag=150`) ve `run_smoke_test.ps1` **14/14 PASS**.
+       - Bulunan teknik hataları kapatıp temiz, derlenmiş DLL ile `origin/main`'e push'la ve sabah okunacak kısa özet raporu yaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Bütün `RocketYard.*` birim testleri geçiyor.
+    - [ ] Yeni PIE testleri normal ve `-PktLag=150` ile geçiyor.
+    - [ ] Duman testi 14/14.
+    - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-177-balik-tempo
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`
+  - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste; listede G-167 idi, o numara karakter yenilemeye verildiği için G-177 oldu) aşağıdaki maddeler.
+  - **Yapılacak:**
+    1. **Tokatlama `E` Yerine Sadece `Sol Tık` + Klonlanma Bug'ı:**
+       - `ACaughtSeaActor::ApplySlapFromHolder` / `GiveFishTo` içine çift tetiklenmeyi engelleyen `bGiven` / `IsActorBeingDestroyed()` kilidi koy; `GiveFishTo` başında canlı balığı gizleyip detach et ki yeni `ACaveOddity` ele geldiğinde elde iki balık üst üste görünmesin.
+       - `COMP_PrisonerInteraction::HandleInteract` ve `CaughtSeaActor::Interact_Implementation` içindeki `[E]` tokatlamasını kaldır; tokatlama yalnızca `COMP_PrisonerTools::HandlePrimaryUse` (`Sol Tık`) ile çalışsın.
+       - 2. tokat sonrası yeni `ACaveOddity` ele geldiğinde `~0.35 sn` kısa `Sol Tık` kilidi koy ki hızlı tıklama yanlışlıkla hemen neşter (`GutFish`) açmasın. Tüm promptları `[Sol Tık] Balığı tokatla (%d/2)` yap.
+    2. **Fazla Kilolu Balığı Client'ta Neşterle Açamama (Replikasyon Race'i):**
+       - `AFishSurgery::Begin()` içinde `SpawnActorDeferred` kullanıp `It->Fish = InFish` atamasını `FinishSpawning` öncesinde yap.
+       - `TactileLocalBegin()` çağrıldığında remote client'ta `Row()` henüz `nullptr` ise `PendingPrisoner` olarak kaydet; `OnRep_Fish()` geldiğinde (ve `TactileLocalTick` güvenlik kontrolüyle) `AFishBellyView` otomatik kurulsun.
+       - `CanBegin()` başarısızsa oyuncuya kısa uyarı göster (`"Balığı kesmek için düz zeminde dur."`).
+    3. **Oltaya Eşya (Çöp / Junk) Takıldığında Dümdüz Çekme:**
+       - `FFishFightRow` içine `bStraightReel` (veya `Pull <= 0`) kuralı ekle; tüm `IsJunk` türleri için aktif olsun.
+       - Çöp takılınca `Tell`/`Run`/`Slack`/`Shore` fazlarına girmesin, sağa sola yatırma istemesin, kopmasın; `Sol Tık` basılı tuttukça dümdüz kıyıya çekilsin.
+    4. **Balık Tutma Süresi Kısaltma:**
+       - Mevcut dövüş mekaniğini koruyarak `DT_FishFight` içindeki çekme hızları (`ReelRest`, `ReelSlack`, `ReelRun`), `TireSeconds` ve bekleme aralığını (`BiteMin`/`BiteMax`) dengeli şekilde biraz kısalt (aşırı zorlayıcı ve uzun olmasın).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tokatlama yalnızca sol tıkla; ikinci tokattan sonra elde tek balık var, neşter kazara açılmıyor.
+    - [ ] Misafir ağır balığı neşterle açabiliyor.
+    - [ ] Çöp takılınca dümdüz çekiliyor, kopmuyor.
+    - [ ] Çekme ve bekleme süreleri kısaldı; eski ve yeni süre burada yazılı.
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
