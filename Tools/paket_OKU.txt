@@ -1,0 +1,24 @@
+ROCKET YARD - ARKADAŞ DENEMESİ
+
+GEREKENLER
+- Windows 10/11 (64 bit)
+- Steam açık ve herkes kendi hesabıyla giriş yapmış olmalı
+- Steam'de birbirinizle arkadaş olmalısınız
+
+KURULUM
+1. Zip'i bir klasöre çıkarın (zip'in içinden çalıştırmayın).
+2. Steam'i açın.
+3. RocketYard.exe dosyasını çalıştırın.
+   - Oyun imzasız olduğu için Windows uyarı gösterebilir.
+   - Eksik bileşen uyarısı çıkarsa: Engine\Extras\Redist\en-us\vc_redist.x64.exe dosyasını çalıştırın.
+
+OYUNA GİRİŞ
+- Ana menüden "Lobi"ye girin. Bir kişi "Oda Kur"a basar, oda açılınca "Arkadaş Davet Et" ile diğerlerini çağırır.
+- Diğerleri Steam davetini kabul eder. Davet gelmezse "Odaya Katıl"a basar.
+- En fazla 8 kişi.
+- Steam'de oyunun adı "Spacewar" görünür, bu normal.
+- Herkes aynı zip'i kullanmalı; farklı sürümler birbirine bağlanamaz.
+
+SORUN ÇIKARSA
+Şu klasördeki RocketYard.log dosyasını gönderin:
+RocketYard\Saved\Logs
