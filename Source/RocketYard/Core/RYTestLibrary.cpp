@@ -405,19 +405,17 @@ FVector URYTestLibrary::SwimForTest(ACH_Prisoner* Angler, FVector Hook)
 	const double Feet = Me.Z - Angler->GetSimpleCollisionHalfHeight();
 	FVector Edge = Me + (Hook - Me).GetSafeNormal2D() * 95.0;
 	Edge.Z = FMath::Max3(Hook.Z, Feet - 60.0, AFishingBobber::GroundAt(World, Edge, Feet + 120.0) + 6.0);
+	const FVector Beside = FVector::CrossProduct(FVector::UpVector, (Hook - Edge).GetSafeNormal2D()) * 28.0;
 	for (const float Side : { -1.f, -0.5f, 0.f, 0.5f, 1.f })
 	{
 		for (const float Depth : { 0.f, 1.f })
 		{
-			FVector Before = FVector::ZeroVector;
+			FVector Before = Hook;
 			for (int32 i = 0; i <= 200; ++i)
 			{
-				const FVector At = AFishingBobber::SwimAt(World, Hook, Edge, i / 200.f, Side, Depth, 24.f);
-				const double Ground = AFishingBobber::GroundAt(World, At, FMath::Max(Hook.Z, Edge.Z) + 130.0);
-				if (FMath::Abs(Ground - Hook.Z) > 2.0) // (the water's own surface)
-				{
-					Out.X = FMath::Min(Out.X, At.Z - Ground);
-				}
+				// As in the game, at 30 frames a second: a fish that comes in within seven seconds
+				const FVector At = AFishingBobber::SwimOn(World, Before, AFishingBobber::SwimAt(World, Hook, Edge, i / 200.f, Side * FMath::Min(1.f, i / 20.f), Depth, 24.f), Hook.Z, 24.f, 1.f / 30.f);
+				Out.X = FMath::Min(Out.X, At.Z - AFishingBobber::FloorAt(World, At, Hook.Z, FMath::Max(Hook.Z, Edge.Z) + 130.0, Beside));
 				Out.Y = i <= 20 ? FMath::Max(Out.Y, At.Z - Hook.Z) : Out.Y;
 				Out.Z = i > 0 ? FMath::Max(Out.Z, FVector::Dist(At, Before)) : Out.Z;
 				Before = At;

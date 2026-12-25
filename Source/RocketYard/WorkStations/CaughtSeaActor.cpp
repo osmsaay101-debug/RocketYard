@@ -524,7 +524,7 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
 		LastFishGiven = bCoop ? 2 : 1;
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
-		Stash->AddLegalItem(Fish);
+		ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
 		if (bCoop)
 		{
 			const ESeaCatchType More = CatchType == ESeaCatchType::Tuna ? ESeaCatchType::Mullet : CatchType; // a second tuna would be a gift

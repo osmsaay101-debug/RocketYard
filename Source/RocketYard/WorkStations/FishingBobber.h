@@ -117,6 +117,11 @@ public:
 	static double GroundAt(const UWorld* World, const FVector& At, double FromZ);
 	/** G-166: where a fish swims that was hooked at Hook and is reeled in to Edge. In 0..1, Side -1..1, Depth 0..1. It never gets into the ground:
 	 *  over the beach and the pier it is dragged along on top, and it does not run sideways into rocks */
+	/** What a fish cannot swim through there: the ground, but not planks with water or a beach under them, and not the sea itself (-1e6 = nothing).
+	 *  Beside: what is narrower than this to both sides, a post of the pier or a pole, does not count */
+	static double FloorAt(const UWorld* World, const FVector& At, double WaterZ, double FromZ, const FVector& Beside = FVector::ZeroVector);
+	/** From its place to Spot (SwimAt) in this time: quickly, but it never jumps, and stays above the ground */
+	static FVector SwimOn(const UWorld* World, const FVector& From, const FVector& Spot, double WaterZ, float Clearance, float DeltaTime);
 	static FVector SwimAt(const UWorld* World, const FVector& Hook, const FVector& Edge, float In, float Side, float Depth, float Clearance);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
