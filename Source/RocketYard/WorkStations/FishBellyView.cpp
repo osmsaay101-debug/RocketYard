@@ -187,8 +187,8 @@ void AFishBellyView::Show(const RYSurgery::FLogic& Fish, const FVector2D& Hand, 
 	{
 		const double X = RYSurgery::CutFrom + (i + 0.5) * Piece;
 		const bool bCut = Fish.Cut > X;
-		const double Y = Fish.Line(X), Slope = (Fish.Line(X + 0.2) - Fish.Line(X - 0.2)) / 0.4;
-		const FRotator Turn(FMath::RadiansToDegrees(FMath::Atan2(BellyAt(X + 0.4) - BellyAt(X - 0.4), 0.8)), FMath::RadiansToDegrees(FMath::Atan(Slope)), 0.f);
+		const double Y = Fish.Line(X), Tilt = (Fish.Line(X + 0.2) - Fish.Line(X - 0.2)) / 0.4;
+		const FRotator Turn(FMath::RadiansToDegrees(FMath::Atan2(BellyAt(X + 0.4) - BellyAt(X - 0.4), 0.8)), FMath::RadiansToDegrees(FMath::Atan(Tilt)), 0.f);
 		const FVector At = FVector(X, Y, BellyAt(X)) * Unit;
 		Dashes[i]->SetVisibility(!bCut && !Fish.bOpen && i % 2 == 0);
 		Dashes[i]->SetRelativeTransform(FTransform(Turn, At, FVector(Piece * 0.9, 0.17, 0.12) * Unit * 0.01));

@@ -27,7 +27,7 @@ TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 V = unreal.Vector
 
 # rim (linear), lift
-SETS = {"FishScale": ((0.06, 0.06, 0.055), 0.03), "FishBoard": ((0.0, 0.0, 0.0), 0.02), "FishBoard_Sheet": ((0.0, 0.0, 0.0), 0.05), "Tool_Scalpel": ((0.10, 0.10, 0.11), 0.05),
+SETS = {"FishScale": ((0.06, 0.06, 0.055), 0.03), "FishBoard": ((0.0, 0.0, 0.0), 0.02), "FishBoard_Sheet": ((0.0, 0.0, 0.0), 0.30), "Tool_Scalpel": ((0.10, 0.10, 0.11), 0.05),
         "Fish_Organs": ((0.26, 0.17, 0.15), 0.09)}
 FAR = ((1.0, 1.0), (0.45, 0.14), (0.16, 0.05))
 NEAR = ((1.0, 1.0), (0.5, 0.10))
