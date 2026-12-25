@@ -6,6 +6,7 @@
 #include "Core/RocketYardScaling.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "WorkStations/BrakeCart.h"
@@ -57,6 +58,20 @@ namespace
 		return L.At.Z > 600.0 ? 22.f : Set.LampLight;
 	}
 
+	/** FString::ToUpper leaves the Turkish letters small */
+	FString CaveCapitals(const FString& Text)
+	{
+		static const FString Small(TEXT("çğıiöşü"));
+		static const FString Capital(TEXT("ÇĞIİÖŞÜ"));
+		FString Out = Text;
+		for (TCHAR& C : Out)
+		{
+			int32 At = INDEX_NONE;
+			C = Small.FindChar(C, At) ? Capital[At] : FChar::ToUpper(C);
+		}
+		return Out;
+	}
+
 	const FLinearColor& GasColorOf(ECaveRoom Kind) { return Kind == ECaveRoom::HeavyGas ? HeavyGasColor : QuickGasColor; }
 	constexpr float FallSeconds = 0.55f;
 	constexpr float ShardSeconds = 9.f;
@@ -94,6 +109,7 @@ ADailyCave::ADailyCave()
 	WallMaterial = Look(TEXT("/Game/Art/DailyCave/M_CaveDig.M_CaveDig"));
 	RockMaterial = Look(TEXT("/Game/Art/DailyCave/M_BreakRock.M_BreakRock"));
 	FlameMaterial = Look(TEXT("/Game/Art/DailyCave/M_CaveGas_Glow.M_CaveGas_Glow"));
+	CrackMaterial = Look(TEXT("/Game/Art/DailyCave/M_RockVein.M_RockVein"));
 	SoilChipMaterial = Look(TEXT("/Game/Art/DailyCave/M_SoilChip.M_SoilChip"));
 	CartAsset = Mesh(TEXT("/Game/Art/Cave/SM_Cave_Minecart.SM_Cave_Minecart"));
 	ChestAsset = Mesh(TEXT("/Game/Art/CaveFinds/SM_CaveChest_Closed.SM_CaveChest_Closed"));
@@ -382,7 +398,7 @@ void ADailyCave::BeginPlay()
 		{
 			MineCart->AddTickPrerequisiteActor(this);
 			MineCart->StartIn(this);
-			LoadCart(SavedStone, SavedFinds);
+			LoadCart(SavedStone, SavedFinds, SavedWear);
 		}
 		GetWorldTimerManager().SetTimer(StepTimer, this, &ADailyCave::ServerStep, 0.25f, true);
 	}
@@ -427,7 +443,7 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 	State.Day = FMath::Max(1, Day);
 	State.Team = static_cast<uint8>(FMath::Clamp(PlayersNow(), 1, 250));
 	State.Seed = static_cast<int32>(HashCombine(GetTypeHash(RunSeed), GetTypeHash(State.Day * 7919)) & 0x7fffffff) | 1;
-	BlowsTaken.Reset();
+	StoneWorks.Reset();
 	Landing.Reset();
 	InGas.Reset();
 	StonesFallAt = 0.f;
@@ -441,6 +457,9 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 	const FIntPoint Grid = DigGrid();
 	State.Digs.Init(0, (Grid.X * Grid.Y + 31) / 32);
 	ShownDigs = State.Digs;
+	State.Cracks.Init(0, Layout->Rocks.Num());
+	State.Veins.Init(0, Layout->Rocks.Num());
+	ServerVeins({}, 0.f);
 	CountSoil();
 	bTouched = false;
 	StoneGiven = 0;
@@ -815,6 +834,8 @@ void ADailyCave::Build(bool bAtOnce)
 	BuiltDay = State.Day;
 	BuiltSeed = State.Seed;
 	BuiltTeam = State.Team;
+	HideAllCracks();
+	StoneMarks.Reset();
 	Layout = MakeShared<FDailyCaveLayout>();
 	Layout->Make(OrderFor(State.Day, State.Seed, State.Team));
 	// What has been dug before this machine came is in the first meshes already
@@ -1107,6 +1128,8 @@ void ADailyCave::ShowChanges()
 		const bool bIsThere = !Bit(State.Broken, i) && (!bLoose || Bit(State.Fallen, i));
 		if (bWasThere && !bIsThere)
 		{
+			HideCracks(i);
+			StoneMarks.Remove(i);
 			if (!bLoose)
 			{
 				// Where the stone was there is no soil left
@@ -1233,7 +1256,7 @@ FInventoryItemData ADailyCave::MakeStone(int32 Count) const
 {
 	FInventoryItemData Item;
 	Item.ItemId = FName(TEXT("Stone"));
-	Item.DisplayName = FText::FromString(TEXT("Tas"));
+	Item.DisplayName = FText::FromString(TEXT("Taş"));
 	Item.Category = EItemCategory::LegalQuota;
 	Item.BaseValue = 12;
 	Item.QuotaValue = 1;
@@ -1382,11 +1405,12 @@ void ADailyCave::OpenPlace(int32 Place, bool bNow)
 				++SoilGone;
 			}
 		}
+		bVeinsEverywhere = true;
 		if (GetWorld()->IsGameWorld())
 		{
-			TellCave(P.Corridor != INDEX_NONE ? TEXT("KAPALI KORIDOR BULUNDU! Icinden baska yerlere dogru kazabilirsin.")
-				: (Kind == ECaveRoom::Loot ? TEXT("GANIMET ODASI BULUNDU! Taslar yan yana dizilmis.")
-				: (Kind == ECaveRoom::Old ? TEXT("ESKI ODA BULUNDU! Sandigi ve vagonu karistir.") : TEXT("GAZ CEBI ACILDI! Gaz tunele doluyor!"))), IsGasRoom(Kind) ? ENotifySeverity::Danger : ENotifySeverity::Success);
+			TellCave(P.Corridor != INDEX_NONE ? TEXT("KAPALI KORİDOR BULUNDU! İçinden başka yerlere doğru kazabilirsin.")
+				: (Kind == ECaveRoom::Loot ? TEXT("GANİMET ODASI BULUNDU! Taşlar yan yana dizilmiş.")
+				: (Kind == ECaveRoom::Old ? TEXT("ESKİ ODA BULUNDU! Sandığı ve vagonu karıştır.") : TEXT("GAZ CEBİ AÇILDI! Gaz tünele doluyor!"))), IsGasRoom(Kind) ? ENotifySeverity::Danger : ENotifySeverity::Success);
 		}
 	}
 	if (URYTactileFX::ShowsCosmetics(this))
@@ -1665,13 +1689,13 @@ void ADailyCave::ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld)
 	};
 	if (Up > FDailyCaveLayout::DigHeight + 25.f)
 	{
-		Refuse(TEXT("Tavan kara kaya, kazilmaz. Kahverengi topragi yana dogru kaz!"));
+		Refuse(TEXT("Tavan kara kaya, kazılmaz. Kahverengi toprağı yana doğru kaz!"));
 		return;
 	}
 	const TArray<int32> Cells = BlowCells(Hit, Way, UCOMP_PrisonerTools::GetDigWider(Miner->GetToolLevel(0)));
 	if (Cells.Num() == 0)
 	{
-		Refuse(Up < 14.f ? TEXT("Zemin kara kaya, kazilmaz. Kahverengi duvari kaz!") : TEXT("Kara kaya kazilmaz. Kahverengi topragi kaz!"));
+		Refuse(Up < 14.f ? TEXT("Zemin kara kaya, kazılmaz. Kahverengi duvarı kaz!") : TEXT("Kara kaya kazılmaz. Kahverengi toprağı kaz!"));
 		return;
 	}
 	Multicast_Dig(HitWorld);
@@ -1700,6 +1724,25 @@ bool ADailyCave::ServerSuck(ACH_Prisoner* Miner, const UPrimitiveComponent* HitC
 	return true;
 }
 
+bool ADailyCave::IsDug(const FVector2D& At, float Radius) const
+{
+	const FIntPoint Grid = DigGrid();
+	const int32 Around = FMath::CeilToInt(Radius / DigCell);
+	const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
+	for (int32 Y = FMath::Max(0, C.Y - Around); Y <= FMath::Min(Grid.Y - 1, C.Y + Around); ++Y)
+	{
+		for (int32 X = FMath::Max(0, C.X - Around); X <= FMath::Min(Grid.X - 1, C.X + Around); ++X)
+		{
+			const int32 Index = Y * Grid.X + X;
+			if (State.Digs.IsValidIndex(Index / 32) && (State.Digs[Index / 32] & (1u << (Index % 32))) != 0 && FVector2D::DistSquared(DigPoint(Index), At) < FMath::Square(Radius))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 bool ADailyCave::IsSoil(const UPrimitiveComponent* HitComp, const FVector& HitWorldLoc, const FVector& Way) const
 {
 	if (!Layout || !Cast<UProceduralMeshComponent>(HitComp))
@@ -1713,8 +1756,6 @@ bool ADailyCave::IsSoil(const UPrimitiveComponent* HitComp, const FVector& HitWo
 	}
 	const FVector2D Ahead = FVector2D(GetActorTransform().InverseTransformVectorNoScale(Way)).GetSafeNormal();
 	const float Radius = TeamRow(State.Team).DigRadius;
-	const FIntPoint Grid = DigGrid();
-	const int32 Around = FMath::CeilToInt(Radius / DigCell);
 	for (const float Push : { 20.f, 45.f, 70.f }) // as far as BlowCells looks into the wall
 	{
 		const FVector2D At = FVector2D(P) + Ahead * Push;
@@ -1722,17 +1763,7 @@ bool ADailyCave::IsSoil(const UPrimitiveComponent* HitComp, const FVector& HitWo
 		{
 			continue;
 		}
-		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
-		bool bGone = false;
-		for (int32 Y = FMath::Max(0, C.Y - Around); Y <= FMath::Min(Grid.Y - 1, C.Y + Around) && !bGone; ++Y)
-		{
-			for (int32 X = FMath::Max(0, C.X - Around); X <= FMath::Min(Grid.X - 1, C.X + Around) && !bGone; ++X)
-			{
-				const int32 Index = Y * Grid.X + X;
-				bGone = State.Digs.IsValidIndex(Index / 32) && (State.Digs[Index / 32] & (1u << (Index % 32))) != 0 && FVector2D::DistSquared(DigPoint(Index), At) < FMath::Square(Radius);
-			}
-		}
-		if (!bGone)
+		if (!IsDug(At, Radius))
 		{
 			return true;
 		}
@@ -1760,6 +1791,7 @@ void ADailyCave::TakeOut(ACH_Prisoner* Miner, const TArray<int32>& Cells, const 
 		SoilIn(Places.Last(), TeamRow(State.Team).DigRadius, true);
 	}
 	Changed();
+	ServerVeins(Places, TeamRow(State.Team).DigRadius); // a stone may have come to light
 	ServerRewards(Miner, Places);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 	{
@@ -1807,7 +1839,7 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const TArray<FVector2D>& Pla
 				if (const ACaveOddity* Odd = ACaveOddity::Pop(GetWorld(), OddBag.Pop(), Dug, Toss))
 				{
 					Multicast_Prize(Dug, false);
-					TellCave(FString::Printf(TEXT("Topraktan %s cikti!"), *Odd->GetFindName().ToUpper()), ENotifySeverity::Success);
+					TellCave(FString::Printf(TEXT("Topraktan %s çıktı!"), *CaveCapitals(Odd->GetFindName())), ENotifySeverity::Success);
 				}
 			}
 		}
@@ -1815,7 +1847,7 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const TArray<FVector2D>& Pla
 
 	if (Before < Quota && State.Percent >= Quota)
 	{
-		TellCave(FString::Printf(TEXT("TOPRAGIN YARISI GITTI! Kota tasinin hepsi cikti, bundan sonra cevher sansi %.1f kat."), Set.BonusLuck), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("TOPRAĞIN YARISI GİTTİ! Kota taşının hepsi çıktı, bundan sonra cevher şansı %.1f kat."), Set.BonusLuck), ENotifySeverity::Success);
 	}
 	while (NextPrize <= 100 && State.Percent >= NextPrize)
 	{
@@ -1838,7 +1870,7 @@ void ADailyCave::GivePrize(ACH_Prisoner* Miner, int32 AtPercent)
 	Multicast_Prize(Where, AtPercent == 100);
 	if (const ACaveOddity* Odd = Row.IsNone() ? nullptr : ACaveOddity::Pop(GetWorld(), Row, Where, FVector(0.0, 0.0, 280.0) - Forward * 40.f))
 	{
-		TellCave(FString::Printf(TEXT("YUZDE %d ODULU: %s!"), AtPercent, *Odd->GetFindName().ToUpper()), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("YÜZDE %d ÖDÜLÜ: %s!"), AtPercent, *CaveCapitals(Odd->GetFindName())), ENotifySeverity::Success);
 		return;
 	}
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
@@ -1850,7 +1882,7 @@ void ADailyCave::GivePrize(ACH_Prisoner* Miner, int32 AtPercent)
 		{
 			DropFind(Miner, Where, 0, static_cast<uint8>(Luck), true);
 		}
-		TellCave(FString::Printf(TEXT("YUZDE %d ODULU: %d %s!"), AtPercent, FMath::Max(1, Set.PrizeFindCount), *Name.ToUpper()), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("YÜZDE %d ÖDÜLÜ: %d %s!"), AtPercent, FMath::Max(1, Set.PrizeFindCount), *CaveCapitals(Name)), ENotifySeverity::Success);
 	}
 }
 
@@ -1878,7 +1910,7 @@ void ADailyCave::SellOddity(ACaveOddity* What, ACH_Prisoner* Who)
 		GM->ContributeToSharedVault(Coins);
 	}
 	What->Destroy();
-	TellCave(FString::Printf(TEXT("KASAYA +%d! %s satildi."), Coins, *Name.ToUpper()), ENotifySeverity::Success);
+	TellCave(FString::Printf(TEXT("KASAYA +%d! %s satıldı."), Coins, *CaveCapitals(Name)), ENotifySeverity::Success);
 	Multicast_Paid(Coins);
 }
 
@@ -1919,20 +1951,80 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 	const int32 Full = Size == 0 ? Set.SmallHits : (Size == 1 ? Set.MediumHits : Set.LargeHits);
 	const int32 Players = GetWorld()->GetGameState() ? GetWorld()->GetGameState()->PlayerArray.Num() : 1;
 	const int32 Needed = FMath::Max(1, Players <= 2 ? FMath::RoundToInt(Full * Set.FewPlayersHitFactor) : Full);
-	int32& Taken = BlowsTaken.FindOrAdd(Rock);
-	Taken += 1;
+	// G-157. Who, how far, how often: the server's own trace from the miner's eyes after a swing it has allowed (UCOMP_PrisonerTools)
+	FStoneWork& Work = StoneWorks.FindOrAdd(Rock);
+	const FRockShape* Shape = ShapeOf(Rock);
+	const int32 Slot = VeinOf(Rock);
+	const bool bHasVein = Shape && Shape->HasSlot(Slot);
+	FVector Met = HitWorldLoc;
+	bool bVein = false;
+	bool bPair = false;
+	if (Shape)
+	{
+		// The trace ends at the hull; what the miner aims at is the drawn stone behind it
+		const FTransform Stone = RockTransform(Rock) * GetActorTransform();
+		Met = Stone.TransformPosition(Shape->Meet(Stone.InverseTransformPosition(HitWorldLoc), Stone.InverseTransformVectorNoScale(Miner->GetControlRotation().Vector())));
+		bVein = bHasVein && FVector::Dist(Met, Stone.TransformPosition(Shape->GetSlot(Slot).Spot)) <= Set.VeinReach;
+		const ACH_Prisoner* Other = Work.LastBy.Get();
+		bPair = Other && Other != Miner && GetWorld()->GetTimeSeconds() - Work.LastAt <= Set.PairSeconds;
+		Work.LastBy = Miner;
+		Work.LastAt = GetWorld()->GetTimeSeconds();
+		if (bPair)
+		{
+			for (const ACH_Prisoner* P : { Other, static_cast<const ACH_Prisoner*>(Miner) })
+			{
+				if (P->GetController() && !ToldPair.Contains(P->GetController()))
+				{
+					ToldPair.Add(P->GetController());
+					TellMiner(P, TEXT("Çift vuruş! Art arda vurursanız taş daha çabuk kırılır."), ENotifySeverity::Success);
+				}
+			}
+		}
+	}
+	const int32 Points = Shape ? FRockVein::Points(bVein, bPair, Set.VeinBlows) : 1;
+	Work.All += Points;
+	Work.FromVein += bVein ? Points : 0;
+	const int32 Taken = Work.All;
 	const int32 Left = FMath::Max(0, Needed - Taken);
-	Multicast_Blow(HitWorldLoc, static_cast<uint8>(FMath::Min(Left, 200)));
+	if (Shape && Left > 0 && State.Veins.IsValidIndex(Rock))
+	{
+		// Struck: it opens somewhere else. None yet, but he can reach the stone: whatever he sees of it
+		Work.Stage += bVein ? 1 : 0;
+		if (bVein || !bHasVein)
+		{
+			const int32 Next = FindVein(Rock, Work.Stage, Slot, Miner);
+			State.Veins[Rock] = static_cast<uint8>((Next != INDEX_NONE ? Next : Slot) + 1);
+		}
+		State.Cracks[Rock] = static_cast<uint8>(FMath::Min(Taken, 250));
+		ForceNetUpdate();
+	}
+	if (Shape)
+	{
+		const uint8 How = static_cast<uint8>((bVein ? EStoneBlow::OnVein : 0) | (bPair ? EStoneBlow::Pair : 0) | (Left == 1 ? EStoneBlow::OneLeft : 0));
+		Multicast_StoneBlow(Miner, Rock, Met, How, static_cast<uint8>((bHasVein ? Slot : VeinOf(Rock)) + 1));
+	}
+	else
+	{
+		Multicast_Blow(HitWorldLoc, static_cast<uint8>(FMath::Min(Left, 200)));
+	}
+	UCOMP_PrisonerWatch::MakeNoise(this, Miner, NoisePlace(Miner), bVein || !Shape ? ERYNoise::MineHit : ERYNoise::MineMiss);
 	if (Left > 0)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowWorkProgress(FText::FromString(Left == 1 ? FString(TEXT("SON VURUS!")) : FString::Printf(TEXT("KAYA %d / %d"), Taken, Needed)), static_cast<float>(Taken) / Needed);
+			PC->Client_ShowWorkProgress(FText::FromString(Left == 1 ? FString(TEXT("SON VURUŞ!")) : FString::Printf(TEXT("KAYA %d/%d"), Taken, Needed)), static_cast<float>(Taken) / Needed);
+			if (bHasVein && !bVein && !ToldVein.Contains(PC))
+			{
+				ToldVein.Add(PC);
+				TellMiner(Miner, FString::Printf(TEXT("Parlayan çatlağa vur: %d vuruş sayılır!"), Set.VeinBlows), ENotifySeverity::Info);
+			}
 		}
 		return;
 	}
 
-	BlowsTaken.Remove(Rock);
+	const EBreak How = !Shape ? EBreak::Plain : (FRockVein::IsClean(Work.FromVein, Work.All, Set.CleanShare) ? EBreak::Clean : EBreak::Rough);
+	StoneWorks.Remove(Rock);
+	UCOMP_PrisonerWatch::HonestWork(Miner);
 	bTouched = true;
 	SetBit(State.Broken, Rock);
 	const uint8 Luck = DrawLuck(Miner->GetController());
@@ -1942,17 +2034,19 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 		SoilIn(FVector2D(Layout->Rocks[Rock].At), Layout->Rocks[Rock].Radius() + 18.f, true);
 	}
 	Changed();
+	const FVector2D Hole(Layout->Rocks[Rock].At);
+	ServerVeins(MakeArrayView(&Hole, 1), Layout->Rocks[Rock].Radius() + 18.f); // its neighbour may lie open now
 
 	// The find is told when the rock has shown it
 	const int32 Stone = Size == 0 ? Set.SmallStone : (Size == 1 ? Set.MediumStone : Set.LargeStone);
 	StoneGiven += Stone; // on its way: the soil does not give it once more
 	FTimerHandle Handle;
 	const FVector Where = GetActorTransform().TransformPosition(Layout->Rocks[Rock].At + FVector(0.0, 0.0, 45.0));
-	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Who = TWeakObjectPtr<ACH_Prisoner>(Miner), Where, Stone, Luck, Seed = State.Seed]()
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Who = TWeakObjectPtr<ACH_Prisoner>(Miner), Where, Stone, Luck, How, Seed = State.Seed]()
 	{
 		if (State.Seed == Seed) // else a new day has begun and another rock may stand there
 		{
-			DropFind(Who, Where, Stone, Luck, false);
+			DropFind(Who, Where, Stone, Luck, false, How);
 		}
 	}), FMath::Max(0.05f, Set.RevealSeconds), false);
 	ServerRewards(Miner, { FVector2D(Layout->Rocks[Rock].At) });
@@ -1985,11 +2079,11 @@ uint8 ADailyCave::DrawLuck(AController* Who)
 
 ACaveHopper* ADailyCave::GetHopper() const { return MineCart ? MineCart->GetHopper() : nullptr; }
 
-void ADailyCave::DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck)
+ACaveOddity* ADailyCave::DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck)
 {
 	if (!HasAuthority())
 	{
-		return;
+		return nullptr;
 	}
 	const int32 Most = FMath::Clamp(Settings().PieceStone, 1, 250);
 	auto Spread = [&Toss]() { return Toss + FVector(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-30.f, 30.f)); };
@@ -1998,22 +2092,24 @@ void ADailyCave::DropPieces(const FVector& Where, const FVector& Toss, const FVe
 	{
 		ACaveOddity::PopLoot(GetWorld(), FMath::Min(Left, Most), NoFind, Where + FVector(0.0, 0.0, Up), Spread(), SafeSpot);
 	}
-	if (LuckRows().IsValidIndex(Luck))
-	{
-		ACaveOddity::PopLoot(GetWorld(), 0, Luck, Where + FVector(0.0, 0.0, Up), Spread(), SafeSpot);
-	}
+	return LuckRows().IsValidIndex(Luck) ? ACaveOddity::PopLoot(GetWorld(), 0, Luck, Where + FVector(0.0, 0.0, Up), Spread(), SafeSpot) : nullptr;
 }
 
-void ADailyCave::DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil)
+void ADailyCave::DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil, EBreak How)
 {
 	ACH_Prisoner* Who = Miner.Get();
 	const FVector Home = Who ? Who->GetActorLocation() : Where;
 	const FVector Toss = (Home - Where).GetSafeNormal2D() * 110.0 + FVector(0.0, 0.0, 190.0);
-	DropPieces(Where, Toss, Home, Stone, Luck);
+	ACaveOddity* Find = DropPieces(Where, Toss, Home, Stone, Luck);
+	// G-157: hammered open anywhere but on the veins: what was in it has a crack
+	if (Find && How == EBreak::Rough)
+	{
+		Find->SetWear(1);
+	}
 	FString Text;
 	if (Stone > 0)
 	{
-		Text = FString::Printf(TEXT("%s%d tas yere dustu"), bFromSoil ? TEXT("Topraktan ") : TEXT(""), Stone);
+		Text = FString::Printf(TEXT("%s%d taş yere düştü"), bFromSoil ? TEXT("Topraktan ") : TEXT(""), Stone);
 	}
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
 	if (!Rows.IsValidIndex(Luck))
@@ -2022,15 +2118,28 @@ void ADailyCave::DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int
 		return;
 	}
 	const FCaveLuckRow& Row = *Rows[Luck];
-	TellMiner(Who, FString::Printf(TEXT("%s%s%s %s cikti!"), *Text, Text.IsEmpty() ? TEXT("") : TEXT(" - "), bFromSoil ? TEXT("Topraktan") : TEXT("Kayadan"), *Row.DisplayName.ToUpper()), ENotifySeverity::Success);
+	const FString Name = CaveCapitals(Row.DisplayName);
+	if (How == EBreak::Clean)
+	{
+		Text = FString::Printf(TEXT("Temiz kırıldı! Kayadan %s çıktı!"), *Name);
+	}
+	else if (Find && Find->GetWear() > 0)
+	{
+		Text = FString::Printf(TEXT("Kayadan %s çıktı ama çatladı."), *Name);
+	}
+	else
+	{
+		Text += FString::Printf(TEXT("%s%s %s çıktı!"), Text.IsEmpty() ? TEXT("") : TEXT(" - "), bFromSoil ? TEXT("Topraktan") : TEXT("Kayadan"), *Name);
+	}
+	TellMiner(Who, Text, ENotifySeverity::Success);
 	if (Row.bTellEverybody)
 	{
-		const FString Name = Who && Who->GetPlayerState() ? Who->GetPlayerState()->GetPlayerName() : FString(TEXT("Biri"));
+		const FString Finder = Who && Who->GetPlayerState() ? Who->GetPlayerState()->GetPlayerName() : FString(TEXT("Biri"));
 		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 		{
 			if (*It != Who && IsInCave(It->GetActorLocation(), false))
 			{
-				TellMiner(*It, FString::Printf(TEXT("%s %s buldu!"), *Name, *Row.DisplayName.ToUpper()), ENotifySeverity::Warning);
+				TellMiner(*It, FString::Printf(TEXT("%s %s buldu!"), *Finder, *Name), ENotifySeverity::Warning);
 			}
 		}
 	}
@@ -2128,7 +2237,7 @@ void ADailyCave::ServerGas()
 		if (!Before || *Before != Gas->Kind)
 		{
 			InGas.Add(P, Gas->Kind);
-			TellMiner(P, bQuick ? TEXT("SARI GAZ! Sesin inceldi, elin ayagin hizlandi!") : TEXT("MOR GAZ! Sesin kalinlasti, elin ayagin agirlasti..."), ENotifySeverity::Warning);
+			TellMiner(P, bQuick ? TEXT("SARI GAZ! Sesin inceldi, elin ayağın hızlandı!") : TEXT("MOR GAZ! Sesin kalınlaştı, elin ayağın ağırlaştı..."), ENotifySeverity::Warning);
 		}
 	}
 }
@@ -2196,7 +2305,7 @@ void ADailyCave::ServerTremor(float Time)
 			if (Off.Size2D() < 78.0 && Off.Z > -40.0 && Off.Z < 260.0)
 			{
 				It->LaunchCharacter((Off.GetSafeNormal2D() + FVector(0.0, 0.0, 0.35)) * 320.f, true, true);
-				TellMiner(*It, TEXT("Kafana tas dustu! Kir, belki icinden bir sey cikar."), ENotifySeverity::Danger);
+				TellMiner(*It, TEXT("Kafana taş düştü! Kır, belki içinden bir şey çıkar."), ENotifySeverity::Danger);
 			}
 		}
 		Landing.RemoveAt(n);
@@ -2211,7 +2320,7 @@ void ADailyCave::PullLever(AController* Who)
 	}
 	if (!Works.bUp && MineCart && (MineCart->IsInDoor() || (MineCart->IsInCage() && !MineCart->IsStill())))
 	{
-		TellMiner(Who->GetPawn(), TEXT("Vagon kapida kalmis. Tam iceri it ya da disari al."), ENotifySeverity::Warning);
+		TellMiner(Who->GetPawn(), TEXT("Vagon kapıda kalmış. Tam içeri it ya da dışarı al."), ENotifySeverity::Warning);
 		return;
 	}
 	// What lies still in the cage rides along; it would stay hanging in the shaft
@@ -2250,13 +2359,14 @@ void ADailyCave::ServerLift()
 	}
 }
 
-void ADailyCave::LoadCart(int32 Stone, const TArray<uint8>& Finds)
+void ADailyCave::LoadCart(int32 Stone, const TArray<uint8>& Finds, const TArray<uint8>& Wear)
 {
 	SavedStone = Stone;
 	SavedFinds = Finds;
+	SavedWear = Wear;
 	if (ACaveHopper* Hopper = GetHopper())
 	{
-		Hopper->PutBack(SavedStone, SavedFinds);
+		Hopper->PutBack(SavedStone, SavedFinds, SavedWear);
 	}
 }
 
@@ -2271,7 +2381,7 @@ namespace
 
 	FString StoneRests(int32 Stone)
 	{
-		return FString::Printf(TEXT("Bugunun tas kotasi kapandi: %d tas haznede yarina kaliyor."), Stone);
+		return FString::Printf(TEXT("Bugünün taş kotası kapandı: %d taş haznede yarına kalıyor."), Stone);
 	}
 }
 
@@ -2283,7 +2393,7 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 	}
 	if (Hopper->LoadNow() == 0)
 	{
-		TellMiner(Who, TEXT("Hazne bos. Kaldirip vagona geri tak."), ENotifySeverity::Info);
+		TellMiner(Who, TEXT("Hazne boş. Kaldırıp vagona geri tak."), ENotifySeverity::Info);
 		return;
 	}
 	if (Hopper->Finds.Num() == 0 && StoneDue(GetWorld(), Hopper->Stone) == 0)
@@ -2308,19 +2418,14 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 			TellCave(StoneRests(Rest), ENotifySeverity::Info);
 			return;
 		}
-		int32 Worth = Counted * MakeStone(1).BaseValue;
-		for (const uint8 Luck : From->Finds)
-		{
-			FInventoryItemData Item;
-			Worth += MakeFind(Luck, Item) ? Item.BaseValue : 0;
-		}
+		const int32 Worth = Counted * MakeStone(1).BaseValue + From->FindsWorth(); // a cracked find is worth less (G-156)
 		const int32 Coins = FMath::RoundToInt(Worth * FMath::Max(1.f, Settings().CartValueFactor));
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
 			GM->ContributeToSharedVault(Coins);
 			GM->AddResourceToQuota(MakeStone(1).ItemId, Counted);
 		}
-		TellCave(FString::Printf(TEXT("KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, Counted, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("KASAYA +%d! %d taş, %d değerli parça (vagon primi yüzde %d)"), Coins, Counted, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
 		if (Rest > 0)
 		{
 			TellCave(StoneRests(Rest), ENotifySeverity::Info);
@@ -2355,16 +2460,16 @@ FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) c
 			return FText::GetEmpty();
 		}
 		const bool bHere = HitComp == LeverMeshes[0] || (HitComp == LeverMeshes[2]) == Works.bUp;
-		return FText::FromString(!bHere ? TEXT("[E] Asansoru Cagir") : (Works.bUp ? TEXT("[E] Asagi In") : TEXT("[E] Yukari Cik")));
+		return FText::FromString(!bHere ? TEXT("[E] Asansörü Çağır") : (Works.bUp ? TEXT("[E] Aşağı İn") : TEXT("[E] Yukarı Çık")));
 	}
 	if (HitComp && HitComp == CageMesh && bElevatorSkipsDay)
 	{
-		return FText::FromString(TEXT("[E] Sonraki Gunun Magarasi (deneme)"));
+		return FText::FromString(TEXT("[E] Sonraki Günün Mağarası (deneme)"));
 	}
 	const int32 Cart = CartMeshes.IndexOfByPredicate([HitComp](const TObjectPtr<UStaticMeshComponent>& C) { return HitComp && C.Get() == HitComp; });
 	if (Cart != INDEX_NONE && !(State.Searched & (1 << Cart)))
 	{
-		return FText::FromString(Layout && Layout->Carts.IsValidIndex(Cart) && Layout->Carts[Cart].bChest ? TEXT("[E] Sandigi Ac") : TEXT("[E] Vagonu Karistir"));
+		return FText::FromString(Layout && Layout->Carts.IsValidIndex(Cart) && Layout->Carts[Cart].bChest ? TEXT("[E] Sandığı Aç") : TEXT("[E] Vagonu Karıştır"));
 	}
 	return FText::GetEmpty();
 }
@@ -2429,14 +2534,14 @@ void ADailyCave::Interact_Implementation(AController* Interactor)
 	}
 	if (Time < NextSkipAt)
 	{
-		TellMiner(Interactor->GetPawn(), FString::Printf(TEXT("Asansor daha yeni geldi. %d sn bekle."), FMath::CeilToInt(NextSkipAt - Time)), ENotifySeverity::Info);
+		TellMiner(Interactor->GetPawn(), FString::Printf(TEXT("Asansör daha yeni geldi. %d sn bekle."), FMath::CeilToInt(NextSkipAt - Time)), ENotifySeverity::Info);
 		return;
 	}
 	if (ConfirmBy.Get() != Interactor || Time > ConfirmUntil)
 	{
 		ConfirmBy = Interactor;
 		ConfirmUntil = Time + 5.0;
-		TellMiner(Interactor->GetPawn(), TEXT("Magara bastan kurulur, herkes buraya gelir. Eminsen tekrar [E] bas."), ENotifySeverity::Warning);
+		TellMiner(Interactor->GetPawn(), TEXT("Mağara baştan kurulur, herkes buraya gelir. Eminsen tekrar [E] bas."), ENotifySeverity::Warning);
 		return;
 	}
 	ConfirmBy = nullptr;
@@ -2497,6 +2602,7 @@ void ADailyCave::Tick(float DeltaSeconds)
 		return;
 	}
 	TickTremor(Time);
+	TickCracks();
 	if (const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		SteadyEye->BlendWeight = FMath::FInterpConstantTo(SteadyEye->BlendWeight, IsInCave(Camera->GetCameraLocation(), false) ? 1.f : 0.f, DeltaSeconds, 1.5f);
@@ -2761,6 +2867,387 @@ void ADailyCave::Multicast_Bell_Implementation()
 }
 
 // =====================================================================================================================
+// G-157: veins
+// =====================================================================================================================
+
+const FRockShape* ADailyCave::ShapeOf(int32 Rock) const
+{
+	return Layout && Layout->Rocks.IsValidIndex(Rock) ? FRockShape::Of(Layout->Rocks[Rock].Size, Layout->Rocks[Rock].Variant) : nullptr;
+}
+
+int32 ADailyCave::VeinSeed(int32 Rock, int32 Slot) const
+{
+	return static_cast<int32>(HashCombine(GetTypeHash(State.Seed), GetTypeHash(Rock * 211 + Slot)) & 0xffff);
+}
+
+bool ADailyCave::GetVein(int32 Rock, FVector& OutSpot, FVector& OutWay) const
+{
+	const FRockShape* Shape = ShapeOf(Rock);
+	const int32 Slot = VeinOf(Rock);
+	if (!Shape || !Shape->HasSlot(Slot) || Bit(State.Broken, Rock))
+	{
+		return false;
+	}
+	const FTransform Stone = RockTransform(Rock) * GetActorTransform();
+	OutSpot = Stone.TransformPosition(Shape->GetSlot(Slot).Spot);
+	OutWay = Stone.TransformVectorNoScale(Shape->GetSlot(Slot).Normal).GetSafeNormal2D();
+	return true;
+}
+
+bool ADailyCave::IsOpenGround(const FVector2D& At, float Room) const
+{
+	if (Layout->OpenDistance(At, false) < -Room || IsDug(At, TeamRow(State.Team).DigRadius - Room))
+	{
+		return true;
+	}
+	for (int32 i = 0; i < Layout->Places.Num(); ++i)
+	{
+		if (IsOpen(i) && Layout->PlaceDistance(i, At) < -Room)
+		{
+			return true;
+		}
+	}
+	for (int32 i = 0; i < Layout->NumFixedRocks; ++i) // the hole a broken stone has left
+	{
+		if (Bit(State.Broken, i) && FVector2D::Distance(FVector2D(Layout->Rocks[i].At), At) < Layout->Rocks[i].Radius() + 18.f - Room)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 ADailyCave::FindVein(int32 Rock, int32 Stage, int32 Last, const ACH_Prisoner* Miner) const
+{
+	const FRockShape* Shape = ShapeOf(Rock);
+	if (!Shape)
+	{
+		return INDEX_NONE;
+	}
+	const FTransform Stone = RockTransform(Rock);
+	FRockVeinAsk Ask;
+	Ask.Seed = State.Seed;
+	Ask.Rock = Rock;
+	Ask.Stage = Stage;
+	Ask.Last = Last;
+	Ask.Move = Layout->Rocks[Rock].Size == 2 ? 65.f : 42.f; // always out of reach of the last place, so that one has to look
+	if (Miner)
+	{
+		Ask.bEye = true;
+		Ask.Eye = GetActorTransform().InverseTransformPosition(Miner->GetPawnViewLocation());
+	}
+	auto IsFree = [this, Rock](const FVector2D& At, float Room)
+	{
+		for (int32 i = 0; i < Layout->Rocks.Num(); ++i)
+		{
+			const FCaveRock& R = Layout->Rocks[i];
+			if (i != Rock && !Bit(State.Broken, i) && (!R.bLoose || Bit(State.Fallen, i)) && FVector2D::DistSquared(FVector2D(R.At), At) < FMath::Square(R.Radius() + Room))
+			{
+				return false;
+			}
+		}
+		return !Layout->Carts.ContainsByPredicate([&At, Room](const FCaveCart& C) { return FVector2D::DistSquared(FVector2D(C.At), At) < FMath::Square(60.f + Room); });
+	};
+	// Where one can stand before it; in a narrow tunnel a little nearer will do
+	for (const float Feet : { 75.f, 45.f })
+	{
+		const int32 Slot = FRockVein::Choose(*Shape, Stone, Ask, [&](const FVector& Spot, const FVector& Out)
+		{
+			const FVector2D Front(Spot + Out * 12.0);
+			const FVector2D Stand(Spot + Out * Feet);
+			return IsFree(Front, 4.f) && IsFree(Stand, 12.f) && IsOpenGround(Front, 6.f) && IsOpenGround(Stand, Feet > 60.f ? 22.f : 12.f);
+		});
+		if (Slot != INDEX_NONE)
+		{
+			return Slot;
+		}
+	}
+	if (!Miner)
+	{
+		return INDEX_NONE;
+	}
+	// Only a corner looks out of the soil, but he has struck it: whatever he sees of it from where he stands
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RockVeinSeen), false, Miner);
+	ACaveOddity::IgnoreLoot(GetWorld(), Params);
+	return FRockVein::Choose(*Shape, Stone, Ask, [&](const FVector& Spot, const FVector& Out)
+	{
+		const FVector To = Spot - Ask.Eye;
+		FHitResult Hit;
+		return To.Size() < 330.0 && FVector::DotProduct(To.GetSafeNormal2D(), Out) < -0.25
+			&& (!GetWorld()->LineTraceSingleByChannel(Hit, Miner->GetPawnViewLocation(), GetActorTransform().TransformPosition(Spot), ECC_Visibility, Params) || Hit.Distance > To.Size() - 25.0);
+	});
+}
+
+void ADailyCave::ServerVeins(TConstArrayView<FVector2D> Near, float Reach)
+{
+	if (!HasAuthority() || !Layout)
+	{
+		return;
+	}
+	const bool bAll = bVeinsEverywhere || Near.Num() == 0;
+	bVeinsEverywhere = false;
+	bool bNew = false;
+	for (int32 i = 0; i < Layout->NumFixedRocks && i < State.Veins.Num(); ++i)
+	{
+		const FCaveRock& R = Layout->Rocks[i];
+		if (State.Veins[i] != 0 || R.Size == 0 || Bit(State.Broken, i)
+			|| (!bAll && !Near.ContainsByPredicate([&R, Reach](const FVector2D& P) { return FVector2D::DistSquared(P, FVector2D(R.At)) < FMath::Square(R.Radius() + Reach + 30.f); })))
+		{
+			continue;
+		}
+		const FStoneWork* Begun = StoneWorks.Find(i);
+		State.Veins[i] = static_cast<uint8>(FindVein(i, Begun ? Begun->Stage : 0, INDEX_NONE, nullptr) + 1);
+		bNew |= State.Veins[i] != 0;
+	}
+	if (bNew)
+	{
+		ForceNetUpdate();
+	}
+}
+
+FVector ADailyCave::NoisePlace(const ACH_Prisoner* Miner) const
+{
+	const FVector2D At(GetActorTransform().InverseTransformPosition(Miner->GetActorLocation()));
+	return Layout->NearTrack(At, 120.f) ? Miner->GetActorLocation() : GetActorTransform().TransformPosition(Layout->NearestOnTrack(At) + FVector(0.0, 0.0, 96.0));
+}
+
+void ADailyCave::HideCracks(int32 Rock)
+{
+	const int32 i = CrackedStones.IndexOfByPredicate([Rock](const FCrackedStone& C) { return C.Rock == Rock; });
+	if (i != INDEX_NONE)
+	{
+		if (UProceduralMeshComponent* Mesh = CrackedStones[i].Mesh.Get())
+		{
+			Mesh->ClearAllMeshSections();
+			Mesh->SetVisibility(false);
+		}
+		CrackedStones.RemoveAtSwap(i);
+	}
+}
+
+void ADailyCave::HideAllCracks()
+{
+	while (CrackedStones.Num() > 0)
+	{
+		HideCracks(CrackedStones.Last().Rock);
+	}
+}
+
+void ADailyCave::TickCracks()
+{
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (Time >= NextCrackLook)
+	{
+		NextCrackLook = Time + 0.2;
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		if (Camera && IsInCave(Camera->GetCameraLocation(), false))
+		{
+			LookForCracks(GetActorTransform().InverseTransformPosition(Camera->GetCameraLocation()), 800.f);
+		}
+		else
+		{
+			HideAllCracks();
+		}
+	}
+	for (FCrackedStone& C : CrackedStones)
+	{
+		if (C.bDraw)
+		{
+			DrawCracks(C);
+		}
+	}
+}
+
+void ADailyCave::LookForCracks(const FVector& Eye, float Around)
+{
+	const double Time = GetWorld()->GetTimeSeconds();
+	for (int32 i = 0; i < Layout->NumFixedRocks; ++i)
+	{
+		const FRockShape* Shape = Layout->Rocks[i].Size > 0 ? ShapeOf(i) : nullptr;
+		if (!Shape)
+		{
+			continue;
+		}
+		FCrackedStone* Shown = CrackedStones.FindByPredicate([i](const FCrackedStone& C) { return C.Rock == i; });
+		const int32 Vein = VeinOf(i);
+		// A stone without a vein lies in the soil, or this machine does not know better yet
+		if (!Shape->HasSlot(Vein) || Bit(State.Broken, i) || FVector::Dist(Layout->Rocks[i].At + Shape->Middle, Eye) > (Shown ? Around + 150.f : Around))
+		{
+			if (Shown)
+			{
+				HideCracks(i);
+			}
+			continue;
+		}
+		if (!Shown)
+		{
+			if (!StoneMarks.Contains(i) && State.Cracks.IsValidIndex(i) && State.Cracks[i] > 0)
+			{
+				// Somebody has worked here before this machine came: a few cracks that run towards the vein
+				TArray<FRockMark>& Marks = StoneMarks.Add(i);
+				const FVector To = Shape->WayTo(Shape->GetSlot(Vein).Spot);
+				for (int32 k = 0; k < FMath::Clamp((State.Cracks[i] + 1) / 2, 1, 3); ++k)
+				{
+					FRandomStream Rand(VeinSeed(i, 1000 + k));
+					FRockMark& M = Marks.AddDefaulted_GetRef();
+					M.Seed = Rand.RandRange(0, 0xffff);
+					M.To = To;
+					M.From = To.RotateAngleAxis((k % 2 == 0 ? 1.f : -1.f) * Rand.FRandRange(28.f, 55.f), FVector::UpVector) + FVector(0.0, 0.0, Rand.FRandRange(-0.25f, 0.3f));
+				}
+			}
+			Shown = &CrackedStones.AddDefaulted_GetRef();
+			Shown->Rock = i;
+			Shown->Vein = Vein;
+			for (const TObjectPtr<UProceduralMeshComponent>& C : CrackMeshes)
+			{
+				if (C && !CrackedStones.ContainsByPredicate([&C](const FCrackedStone& S) { return S.Mesh.Get() == C.Get(); }))
+				{
+					Shown->Mesh = C.Get();
+					break;
+				}
+			}
+			if (!Shown->Mesh.IsValid())
+			{
+				UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this);
+				C->SetupAttachment(RootScene);
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				C->SetCastShadow(false);
+				C->SetCanEverAffectNavigation(false);
+				C->RegisterComponent();
+				CrackMeshes.Add(C);
+				Shown->Mesh = C;
+			}
+			Shown->Mesh->SetRelativeTransform(RockTransform(i));
+			Shown->Mesh->SetVisibility(true);
+			continue;
+		}
+		const int32 Glows = Vein == Shown->Struck && Time < Shown->StruckUntil ? INDEX_NONE : Vein;
+		if (Glows != Shown->Vein)
+		{
+			Shown->Vein = Glows;
+			Shown->VeinBorn = Time;
+			Shown->bDraw = true;
+		}
+	}
+}
+
+void ADailyCave::DrawCracks(FCrackedStone& Stone)
+{
+	Stone.bDraw = false;
+	const FRockShape* Shape = ShapeOf(Stone.Rock);
+	UProceduralMeshComponent* Mesh = Stone.Mesh.Get();
+	if (!Shape || !Mesh)
+	{
+		return;
+	}
+	const double Time = GetWorld()->GetTimeSeconds();
+	const float Vein = FMath::Clamp(static_cast<float>(Time - Stone.VeinBorn) / 0.35f, 0.f, 1.f);
+	const float Mark = FMath::Clamp(static_cast<float>(Time - Stone.MarkBorn) / 0.16f, 0.f, 1.f);
+	Stone.bDraw = Vein < 1.f || Mark < 1.f; // it still grows
+	UMaterialInterface* Look = CrackMaterial;
+	if (!Look)
+	{
+		// Without its own material only the vein shows, in the glow the lamps have
+		if (!CrackGlow && URYTactileFX::GlowMaterial())
+		{
+			CrackGlow = UMaterialInstanceDynamic::Create(URYTactileFX::GlowMaterial(), this);
+			CrackGlow->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.5f, 0.12f));
+			CrackGlow->SetScalarParameterValue(TEXT("Glow"), 5.f);
+		}
+		Look = CrackGlow;
+	}
+	const TArray<FRockMark>* Marks = CrackMaterial ? StoneMarks.Find(Stone.Rock) : nullptr;
+	FRockCracks Lines;
+	FRockVein::Draw(*Shape, Stone.Vein, VeinSeed(Stone.Rock, Stone.Vein), 0.25f + 0.75f * Vein, Marks ? TConstArrayView<FRockMark>(*Marks) : TConstArrayView<FRockMark>(), Mark, Lines);
+	Mesh->CreateMeshSection(0, Lines.Vertices, Lines.Triangles, Lines.Normals, Lines.UVs, Lines.Colors, TArray<FProcMeshTangent>(), false);
+	Mesh->SetMaterial(0, Look);
+}
+
+void ADailyCave::Multicast_StoneBlow_Implementation(ACH_Prisoner* Who, int32 Rock, FVector_NetQuantize Loc, uint8 How, uint8 Vein)
+{
+	const FRockShape* Shape = ShapeOf(Rock);
+	if (!Shape || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const bool bVein = (How & EStoneBlow::OnVein) != 0;
+	const int32 Slot = Vein - 1;
+	const FTransform Stone = RockTransform(Rock) * GetActorTransform();
+	const FVector Way = Shape->WayTo(Stone.InverseTransformPosition(Loc));
+	const FVector Out = Stone.TransformVectorNoScale(Shape->Normal(Way));
+	const double Time = GetWorld()->GetTimeSeconds();
+
+	float Beside = 1.f; // 0 = at the edge of the vein, 1 = far off
+	if (Shape->HasSlot(Slot))
+	{
+		const float Reach = FMath::Max(1.f, Settings().VeinReach);
+		Beside = FMath::Clamp((static_cast<float>(FVector::Dist(Loc, Stone.TransformPosition(Shape->GetSlot(Slot).Spot))) - Reach) / 110.f, 0.f, 1.f);
+		TArray<FRockMark>& Marks = StoneMarks.FindOrAdd(Rock);
+		if (Marks.Num() >= 8)
+		{
+			Marks.RemoveAt(0);
+		}
+		FRockMark& M = Marks.AddDefaulted_GetRef();
+		M.To = Shape->WayTo(Shape->GetSlot(Slot).Spot);
+		M.From = bVein ? M.To : Way;
+		M.bSpent = bVein;
+		M.Seed = bVein ? VeinSeed(Rock, Slot) : static_cast<int32>(GetTypeHash(FIntVector(FVector(Loc))) & 0xffff);
+		if (FCrackedStone* Shown = CrackedStones.FindByPredicate([Rock](const FCrackedStone& C) { return C.Rock == Rock; }))
+		{
+			Shown->bDraw = true;
+			if (bVein)
+			{
+				Shown->Struck = Slot;
+				Shown->StruckUntil = Time + 0.6;
+				NextCrackLook = 0.0; // the new one may be known already
+			}
+			else
+			{
+				Shown->MarkBorn = Time;
+			}
+		}
+	}
+
+	ARYRockChips::Spawn(this, Loc, RockMaterial, bVein ? 12 : 5);
+	if (bVein)
+	{
+		// Deep and heavy: the stone gives way
+		UGameplayStatics::PlaySoundAtLocation(this, PickSound, Loc, 1.f, FMath::FRandRange(0.58f, 0.66f));
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Loc, 0.9f, 0.7f);
+		URYTactileFX::Burst(this, Loc, Out, FRYBurstParams::Chips(FLinearColor(0.34f, 0.3f, 0.26f), 14));
+		URYTactileFX::Puff(this, Loc, Out, PaleDust, 1.1f);
+		URYTactileFX::HitStop(Who, 0.08f, 0.6f);
+	}
+	else
+	{
+		// It rings, and the nearer the vein the lower
+		UGameplayStatics::PlaySoundAtLocation(this, PickSound, Loc, 0.75f, FMath::Lerp(1.08f, 1.75f, Beside));
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Loc, 0.4f, FMath::Lerp(0.8f, 1.7f, Beside));
+		URYTactileFX::Puff(this, Loc, Out, PaleDust, 0.5f);
+	}
+	if (bVein || (How & EStoneBlow::Pair) != 0)
+	{
+		const bool bPair = (How & EStoneBlow::Pair) != 0;
+		FRYBurstParams Sparks = FRYBurstParams::Sparks(bPair ? 24 : 9);
+		Sparks.LightIntensity = 0.f;
+		if (bPair)
+		{
+			Sparks.Color = FLinearColor(1.f, 0.88f, 0.6f);
+			Sparks.Glow = 30.f;
+			Sparks.Speed = 700.f;
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Loc, 0.7f, 1.35f);
+		}
+		URYTactileFX::Burst(this, Loc, Out, Sparks);
+	}
+	if ((How & EStoneBlow::OneLeft) != 0)
+	{
+		// One more: something is about to show
+		URYTactileFX::Flash(this, Loc, FLinearColor(1.f, 0.85f, 0.5f), 700.f, 350.f, 0.7f, 0.5f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Loc, 1.f, 0.8f);
+	}
+}
+
+// =====================================================================================================================
 // Pictures
 // =====================================================================================================================
 
@@ -2777,8 +3264,57 @@ void ADailyCave::Debug_BuildForEditorPicture(int32 Day, int32 Seed, int32 Team)
 		State.Fallen.Init(0, (Layout->Rocks.Num() + 7) / 8);
 		const FIntPoint Grid = DigGrid();
 		State.Digs.Init(0, (Grid.X * Grid.Y + 31) / 32);
+		State.Cracks.Init(0, Layout->Rocks.Num());
+		State.Veins.Init(0, Layout->Rocks.Num());
+		StoneWorks.Reset();
+		ServerVeins({}, 0.f);
 		CountSoil();
 	}
+}
+
+TArray<FString> ADailyCave::Debug_ShowVeins(const FVector& Near, float Around, int32 Blows)
+{
+	TArray<FString> Out;
+	if (!GetWorld() || GetWorld()->IsGameWorld() || !Layout)
+	{
+		return Out;
+	}
+	HideAllCracks();
+	StoneMarks.Reset();
+	for (int32 i = 0; i < Layout->NumFixedRocks; ++i)
+	{
+		const FRockShape* Shape = ShapeOf(i);
+		if (!Shape || !Shape->HasSlot(VeinOf(i)) || FVector::Dist(Layout->Rocks[i].At + Shape->Middle, Near) > Around)
+		{
+			continue;
+		}
+		for (int32 n = 0; n < Blows; ++n)
+		{
+			// Beside the vein, further round the stone each time; the last one on it
+			const int32 Slot = VeinOf(i);
+			const FVector To = Shape->WayTo(Shape->GetSlot(Slot).Spot);
+			FRockMark& M = StoneMarks.FindOrAdd(i).AddDefaulted_GetRef();
+			M.To = To;
+			M.bSpent = n + 1 == Blows;
+			M.From = M.bSpent ? To : To.RotateAngleAxis((n % 2 == 0 ? 1.0 : -1.0) * (32.0 + 9.0 * n), FVector::UpVector);
+			M.Seed = M.bSpent ? VeinSeed(i, Slot) : 77 * n + i;
+			if (M.bSpent)
+			{
+				const int32 Next = FindVein(i, 1, Slot, nullptr);
+				State.Veins[i] = static_cast<uint8>((Next != INDEX_NONE ? Next : Slot) + 1);
+			}
+		}
+		FVector Spot;
+		FVector Way;
+		GetVein(i, Spot, Way);
+		Out.Add(FString::Printf(TEXT("%d %.1f %.1f %.1f %.3f %.3f"), Layout->Rocks[i].Size, Spot.X, Spot.Y, Spot.Z, Way.X, Way.Y));
+	}
+	LookForCracks(Near, Around);
+	for (FCrackedStone& C : CrackedStones)
+	{
+		DrawCracks(C);
+	}
+	return Out;
 }
 
 FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector& Way, float Length)

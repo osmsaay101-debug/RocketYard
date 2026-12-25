@@ -14,6 +14,7 @@
 #include "Core/RocketYardTypes.h"
 #include "ProceduralMeshComponent.h"
 #include "WorkStations/DailyCaveLayout.h"
+#include "WorkStations/RockVein.h"
 #include "DailyCave.generated.h"
 
 class ACaveHopper;
@@ -40,10 +41,17 @@ struct FDailyCaveRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** Pickaxe blows by size */
+	/** Pickaxe blows by size; G-157: for medium and large ones a blow on the vein counts several */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 SmallHits = 1;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 MediumHits = 4;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 LargeHits = 10;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 MediumHits = 5;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 LargeHits = 12;
+	/** G-157: so near its middle (cm) a blow is on the vein, and it counts so many */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float VeinReach = 22.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 VeinBlows = 3;
+	/** G-157: two prisoners at one stone: a blow so soon after the other's counts one more (seconds) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float PairSeconds = 1.2f;
+	/** G-157: with this part of the work done on veins the find comes out whole, else it has a crack */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float CleanShare = 0.6f;
 	/** One or two players need only this part of the blows */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float FewPlayersHitFactor = 0.7f;
 	/** Stone every rock gives, by size */
@@ -206,6 +214,10 @@ struct FDailyCaveState
 	UPROPERTY() TArray<uint8> Broken;
 	/** One bit per rock: loose stones that have come down */
 	UPROPERTY() TArray<uint8> Fallen;
+	/** G-157: one byte per rock: the blows it has taken */
+	UPROPERTY() TArray<uint8> Cracks;
+	/** G-157: one byte per rock: where its vein is (slot of FRockShape + 1); 0 = none, also while it is buried */
+	UPROPERTY() TArray<uint8> Veins;
 	/** One bit per cart: already searched */
 	UPROPERTY() uint8 Searched = 0;
 	/** Server time the last tremor began (0 = none yet) */
@@ -246,6 +258,9 @@ public:
 	/** Server: a pickaxe blow on some part of the cave (the tools component traced it) */
 	void HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent* HitComp, int32 HitItem, const FVector& HitWorldLoc);
 
+	/** G-157: where the vein of this stone is now and which way is straight out of it (level, world); false = small, broken or still in the soil */
+	bool GetVein(int32 Rock, FVector& OutSpot, FVector& OutWay) const;
+
 	/** Where somebody who fainted in the cave wakes up */
 	FVector GetHallWakeLocation() const;
 
@@ -273,11 +288,11 @@ public:
 	/** Server: the hopper lies on the scale; its load goes into the shared vault. G-80: of the stone only what the quota still asks for */
 	void TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who);
 	/** G-80, server: a saved game's load of the cart; may come before the cart is there */
-	void LoadCart(int32 Stone, const TArray<uint8>& Finds);
+	void LoadCart(int32 Stone, const TArray<uint8>& Finds, const TArray<uint8>& Wear = TArray<uint8>());
 	void TellCave(const FString& Text, ENotifySeverity Severity) const;
 	ACaveHopper* GetHopper() const;
-	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to */
-	void DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck);
+	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to. Returns the find */
+	ACaveOddity* DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck);
 	int32 NumFinds() const { return LuckRows().Num(); }
 	FInventoryItemData MakeStone(int32 Count) const;
 	bool MakeFind(uint8 Luck, FInventoryItemData& Out) const;
@@ -311,6 +326,8 @@ public:
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
+	/** G-157, editor picture: the cracks on every stone with a vein within Around of this place (the mine's own coordinates) after so many blows, the last one on the vein; "size x y z outx outy" per stone, the vein in the world */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") TArray<FString> Debug_ShowVeins(const FVector& Near, float Around, int32 Blows);
 	/** Editor picture: cage up or down, cart so far along the track, tipped to a side (-1, 0, 1), hopper place (EHopperPlace), load */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 Stone, int32 Finds);
 	/** G-75, tests: breaks the nearest rock with real blows; the pieces, the hopper's load and the bags as text; many pieces at once */
@@ -376,6 +393,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> WallMaterial;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> RockMaterial;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> FlameMaterial;
+	/** G-157: glows where the cracks' vertex colour is red */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> CrackMaterial;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> ShardsMesh;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> PickSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> BreakSound;
@@ -386,6 +405,8 @@ protected:
 
 	/** A blow on a rock; Left = blows it still takes (255 = not a rock) */
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Blow(FVector_NetQuantize Loc, uint8 Left);
+	/** G-157: a blow on a stone with a vein. Loc = on the drawn stone, How = EStoneBlow bits, Vein = the slot + 1 it was struck at or missed */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_StoneBlow(ACH_Prisoner* Who, int32 Rock, FVector_NetQuantize Loc, uint8 How, uint8 Vein);
 	/** G-52: a blow took soil away: clods, dust, and the hollow sound that every machine works out by itself */
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Dig(FVector_NetQuantize Loc);
 	/** A prize falls out of the soil */
@@ -420,6 +441,40 @@ private:
 		TWeakObjectPtr<UMaterialInstanceDynamic> Look;
 		TWeakObjectPtr<UPointLightComponent> Light;
 	};
+
+	// ---- G-157: veins ----
+	struct EStoneBlow { enum : uint8 { OnVein = 1, Pair = 2, OneLeft = 4 }; };
+	/** What a stone's breaking says about its find */
+	enum class EBreak : uint8 { Plain, Clean, Rough };
+	/** Null for small stones */
+	const FRockShape* ShapeOf(int32 Rock) const;
+	int32 VeinOf(int32 Rock) const { return State.Veins.IsValidIndex(Rock) ? State.Veins[Rock] - 1 : INDEX_NONE; }
+	int32 VeinSeed(int32 Rock, int32 Slot) const;
+	/** The cracks this screen shows on one stone near its player */
+	struct FCrackedStone
+	{
+		int32 Rock = INDEX_NONE;
+		int32 Vein = INDEX_NONE;
+		/** Just struck: it is dark until the server's next one arrives */
+		int32 Struck = INDEX_NONE;
+		double StruckUntil = 0.0;
+		double VeinBorn = -100.0;
+		double MarkBorn = -100.0;
+		bool bDraw = true;
+		TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+	};
+	TArray<FCrackedStone> CrackedStones;
+	/** Dark cracks by rock: what this machine has seen of the blows */
+	TMap<int32, TArray<FRockMark>> StoneMarks;
+	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> CrackMeshes;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CrackGlow;
+	double NextCrackLook = 0.0;
+	void TickCracks();
+	/** Which stones have cracks to show from here (the mine's own coordinates) */
+	void LookForCracks(const FVector& Eye, float Around);
+	void DrawCracks(FCrackedStone& Stone);
+	void HideCracks(int32 Rock);
+	void HideAllCracks();
 
 	// ---- tables ----
 	const FDailyCaveRow& Settings() const;
@@ -487,6 +542,16 @@ private:
 	/** Cells of the soil within a circle that are still there; bTake = they are gone now */
 	int32 SoilIn(const FVector2D& At, float Radius, bool bTake);
 	int32 SoilCount(const FVector2D& At, float Radius) const;
+	/** The pick has bitten within Radius of this place */
+	bool IsDug(const FVector2D& At, float Radius) const;
+	/** G-157: no rock and no soil there (any more), and Room cm to the next wall */
+	bool IsOpenGround(const FVector2D& At, float Room) const;
+	/** G-157: the slot a stone's vein opens at: one can stand before it and strike it. Last = where it was. INDEX_NONE = nowhere yet */
+	int32 FindVein(int32 Rock, int32 Stage, int32 Last, const ACH_Prisoner* Miner) const;
+	/** G-157: gives a vein to the stones that have come to light within Reach of these places (none = everywhere) */
+	void ServerVeins(TConstArrayView<FVector2D> Near, float Reach);
+	/** G-157: where a guard goes who hears this miner: he cannot walk into the side tunnels, so onto the track */
+	FVector NoisePlace(const ACH_Prisoner* Miner) const;
 	/** After every loss of soil: percent, stone for the quota, finds in the ground, prizes */
 	/** Cells one blow marks as dug: the place ahead of the pick and, with a wide pick, one on each side of it. Empty = nothing to dig there */
 	TArray<int32> BlowCells(const FVector2D& Hit, const FVector2D& Way, float Wider) const;
@@ -501,7 +566,7 @@ private:
 	void BringEverybodyToHall();
 	uint8 DrawLuck(AController* Who);
 	/** G-75: what came out falls to the floor at Where; nothing goes into the cart or a bag by itself */
-	void DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil);
+	void DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil, EBreak How = EBreak::Plain);
 	void SearchCart(int32 Cart, APC_PrisonerController* PC);
 	void Changed();
 	float Now() const;
@@ -550,7 +615,23 @@ private:
 	/** G-80: LoadCart() came before the cart */
 	int32 SavedStone = 0;
 	TArray<uint8> SavedFinds;
-	TMap<int32, int32> BlowsTaken;
+	TArray<uint8> SavedWear;
+	/** G-157: the stones somebody has begun */
+	struct FStoneWork
+	{
+		int32 All = 0;
+		int32 FromVein = 0;
+		/** Veins struck so far */
+		int32 Stage = 0;
+		double LastAt = -1000.0;
+		TWeakObjectPtr<ACH_Prisoner> LastBy;
+	};
+	TMap<int32, FStoneWork> StoneWorks;
+	/** A hidden place has opened: any stone may have come to light */
+	bool bVeinsEverywhere = false;
+	/** Who has read the two hints */
+	TSet<TWeakObjectPtr<AController>> ToldVein;
+	TSet<TWeakObjectPtr<AController>> ToldPair;
 	/** Something has been dug, broken or searched today: the mine keeps its size when somebody joins */
 	bool bTouched = false;
 	/** Soil that is still there, on the grid of the digs */

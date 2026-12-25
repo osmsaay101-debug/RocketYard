@@ -374,7 +374,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	ACaveOddity::LoadGoods(GetWorld(), PendingLoad->Goods);
 	if (ADailyCave* Cave = ADailyCave::Get(GetWorld()))
 	{
-		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds);
+		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds, PendingLoad->CartFindWear);
 	}
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);

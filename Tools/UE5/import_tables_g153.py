@@ -12,6 +12,7 @@ import unreal
 
 TABLES = {
     "DT_Watch": "WatchRulesRow",
+    "DT_DailyCave": "DailyCaveRow",
     "DT_CasinoRules": "CasinoRulesRow",
     "DT_WorkDrops": "WorkDropRow",        # names with Turkish letters
     "DT_LabyrinthLoot": "LabyrinthLootRow",
