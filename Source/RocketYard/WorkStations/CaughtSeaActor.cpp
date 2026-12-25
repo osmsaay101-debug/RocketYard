@@ -7,14 +7,28 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Environment/SeaWaterVolume.h"
 #include "GameFramework/PlayerState.h"
+
+namespace
+{
+	/** The fish are no ground: two that hop for the same water would climb on each other */
+	void IgnoreFish(const UWorld* World, FCollisionQueryParams& Params)
+	{
+		for (TActorIterator<ACaughtSeaActor> It(World); It; ++It)
+		{
+			Params.AddIgnoredActor(*It);
+		}
+	}
+}
 
 ACaughtSeaActor::ACaughtSeaActor()
 {
@@ -26,7 +40,17 @@ ACaughtSeaActor::ACaughtSeaActor()
 	CatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CatchMesh"));
 	SetRootComponent(CatchMesh);
 	CatchMesh->SetMobility(EComponentMobility::Movable);
-	CatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	GrabShape = CreateDefaultSubobject<USphereComponent>(TEXT("GrabShape"));
+	GrabShape->SetupAttachment(CatchMesh);
+	GrabShape->SetUsingAbsoluteScale(true);
+	GrabShape->InitSphereRadius(28.f);
+	GrabShape->SetCollisionResponseToAllChannels(ECR_Ignore);
+	GrabShape->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GrabShape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GrabShape->SetGenerateOverlapEvents(false);
+	GrabShape->SetCanEverAffectNavigation(false);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> CatchSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Catch.SFX_Fish_Catch"));
 	if (CatchSfx.Succeeded()) { CatchSound = CatchSfx.Object; }
@@ -80,6 +104,7 @@ FVector ACaughtSeaActor::ShoreSpot(const ACH_Prisoner& Angler, int32 Index, cons
 	const FVector Ahead = Angler.GetActorForwardVector().GetSafeNormal2D();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(ShoreSpot), false, &Angler);
 	Params.AddIgnoredActor(Ignore);
+	IgnoreFish(World, Params);
 	FHitResult Hit;
 
 	FVector First = Feet + Ahead * 85.f - FVector(0.f, 0.f, 75.f);
@@ -142,26 +167,25 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
-		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		CatchMesh->SetCastShadow(false);
 		// In the hand no fish is longer than two hands can hold before the eyes
 		const float Long = DesiredMesh ? DesiredMesh->GetBoundingBox().GetSize().X * DesiredScale.X : 50.f;
 		SetActorScale3D(DesiredScale * FMath::Min(1.f, 52.f / FMath::Max(1.f, Long)));
 	}
-	else if (CatchState == ECaughtSeaState::FlyingToShore)
-	{
-		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		CatchMesh->SetCastShadow(true);
-		SetActorScale3D(DesiredScale);
-	}
 	else
 	{
-		CatchMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		CatchMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
-		CatchMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 		CatchMesh->SetCastShadow(true);
 		SetActorScale3D(DesiredScale);
 	}
+
+	const bool bCanBeGrabbed = CatchState == ECaughtSeaState::FloppingOnGround || CatchState == ECaughtSeaState::RestingOnGround;
+	if (bCanBeGrabbed && DesiredMesh)
+	{
+		const FBox Box = DesiredMesh->GetBoundingBox();
+		GrabShape->SetRelativeLocation(Box.GetCenter());
+		GrabShape->SetSphereRadius(static_cast<float>(FMath::Clamp(Box.GetExtent().X * DesiredScale.X * 0.8, 28.0, 45.0)));
+	}
+	GrabShape->SetCollisionEnabled(bCanBeGrabbed ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 }
 
 void ACaughtSeaActor::Tick(float DeltaTime)
@@ -284,7 +308,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		{
 			FHitResult GroundHit;
 			FCollisionQueryParams Params;
-			Params.AddIgnoredActor(this);
+			IgnoreFish(GetWorld(), Params);
 			if (GetWorld()->LineTraceSingleByChannel(GroundHit, FVector(NextXY.X, NextXY.Y, CurLoc.Z + 90.f), FVector(NextXY.X, NextXY.Y, CurLoc.Z - 180.f), ECC_Visibility, Params))
 			{
 				SurfaceZ = GroundHit.ImpactPoint.Z;
@@ -434,6 +458,7 @@ void ACaughtSeaActor::DropByItself()
 	FVector At = GetActorLocation();
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(FishFalls), false, this);
+	IgnoreFish(GetWorld(), Params);
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	if (IsValid(HoldingPrisoner))
 	{

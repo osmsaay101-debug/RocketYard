@@ -3952,7 +3952,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Tartı ve tabela kıyıda duruyor, motor resminde görüldü (iskele girişinin yanı).
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir); neşter oyunu ve tartma hiç oynanmadı. Ada ekransız 30 saniye hatasız açıldı. Türler, kilolar ve oranlar `DT_SeaCatch` içinde; bir ad ya da kilo değişince levha `build_fish_station_g163.py -- sheet bake` ile yeniden çizilir.
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir); neşter oyunu ve tartma hiç oynanmadı. Ada ekransız 30 saniye hatasız açıldı. Türler, kilolar ve oranlar `DT_SeaCatch` içinde; bir ad ya da kilo değişince levha `build_fish_station_g163.py -- sheet bake` ile yeniden çizilir. İlk denemede (2026-12-25, kullanıcı) yere düşen balık `[E]` ile alınamıyordu: yeni modellerin çarpışması yoktu; balığa kendi tutma küresi eklendi, oyunda yeniden denenmedi.
 - [ ] **G-164** Oltaya köpekbalığı gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/SeaShark.*` (yeni), `Player/COMP_PrisonerInteraction.cpp`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "köpekbalığı da çıkabilir; karaya çıkarsa kuyruğunu sallayacak, kuyruğu çarparsa yere düşürecek, belli bir süre direndikten sonra denize geri kaçacak, o esnada köpekbalığını yumruklamamız gerekecek".
