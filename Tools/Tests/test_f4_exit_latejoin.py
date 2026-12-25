@@ -80,16 +80,21 @@ def s_work_while_away():
             for dy in (-40, 40):
                 g.debug_pickaxe_carve_at_local(me, V(dx, dy, z))
     S["ops1"] = g.get_carve_op_count()
-    # pick corn: stand next to each stalk, then interact
-    home = me.get_actor_location()
-    for c in S["corn"]:
-        me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
-        c.interact(T.pc(0))
-    me.set_actor_location(home, False, True)
-    T.log("server: tree %s, mine ops %d -> %d, corn ripe %s" % (t.get_editor_property("tree_state"), S["ops0"], S["ops1"],
-                                                             [c.get_editor_property("has_ripe_cob") for c in S["corn"]]))
+    S["home"] = me.get_actor_location()
+    T.log("server: tree %s, mine ops %d -> %d" % (t.get_editor_property("tree_state"), S["ops0"], S["ops1"]))
     T.check("server: tree felled", t.get_editor_property("tree_state") != ST.STANDING, str(t.get_editor_property("tree_state")))
     T.check("server: mine was dug while the client was away", S["ops1"] > S["ops0"], "%d -> %d" % (S["ops0"], S["ops1"]))
+
+
+def pick(i):
+    """Stand next to the stalk, then interact. G-145: a moment between two cobs, so each is a step of its own"""
+    c = S["corn"][i]
+    T.pawn(0).set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
+    c.interact(T.pc(0))
+
+
+def c_corn():
+    T.pawn(0).set_actor_location(S["home"], False, True)
     T.check("server: both corn cobs picked", not any(c.get_editor_property("has_ripe_cob") for c in S["corn"]))
 
 
@@ -115,6 +120,7 @@ def check_late_join():
     T.check("late joiner: the other ripe cobs are still ripe", ripe1 == S["corn_ripe_elsewhere"], "%d vs %d" % (ripe1, S["corn_ripe_elsewhere"]))
 
 
-steps = [(3.0, s_setup), (0.0, lambda: T.disconnect_client(1)), (2.0, s_work_while_away), (1.0, lambda: T.reconnect_client(1)),
+steps = [(3.0, s_setup), (0.0, lambda: T.disconnect_client(1)), (2.0, s_work_while_away),
+         (0.3, lambda: pick(0)), (0.8, lambda: pick(1)), (0.3, c_corn), (1.0, lambda: T.reconnect_client(1)),
          ("until", 60.0, lambda: T.client_joined(1), "client joined again"), (2.0, s_walk_to_field), (4.0, check_late_join)]
 T.run("f4_exit_latejoin", steps)

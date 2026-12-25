@@ -485,6 +485,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
 	float ArmReach = 340.f;
 
+	/** G-145: what one press costs him; more than comes back in PickSeconds */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
+	float PickEnergy = 8.f;
+
+	/** G-145: so long between two presses of the same prisoner (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
+	float PickSeconds = 0.4f;
+
 	/** F5-06 co-op: corn picked while another prisoner picks the same rows gives this much more */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	int32 CoopExtraCorn = 1;

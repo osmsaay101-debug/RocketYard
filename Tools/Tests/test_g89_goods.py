@@ -75,7 +75,7 @@ def s_stand():
     put(1, at(-95, -170, 100))
     put(0, at(-300, -170, 100))
     for k in (0, 1):
-        unreal.RYTestLibrary.call_later(T.pawn(k).get_component_by_class(unreal.COMP_PrisonerTools), "Server_EquipToolSlot 0", 0.0)  # everybody starts with the pickaxe in his hands
+        unreal.RYTestLibrary.call_later(T.pawn(k).get_component_by_class(unreal.COMP_PrisonerTools), "Server_EquipToolSlot 0", 0.0)  # ry_pie.give_tools put the pickaxe in his hands
 
 
 def s_give():

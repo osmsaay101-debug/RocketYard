@@ -1,2 +1,2 @@
 ---,MaxSpeed,ReverseSpeed,Acceleration,Braking,Drag,SteerSlow,SteerFast,FullLoadPace,Capacity,TipLimit,TipLimitFull,TipQuick,DeliverRange,Park,ParkYaw
-Default,900,280,380,1000,240,44,14,0.75,40,625,470,0.17,900,"(X=3400,Y=-13780,Z=400)",150
+Default,900,280,380,1000,240,44,14,0.75,40,625,1100,0.17,900,"(X=3400,Y=-13780,Z=400)",150

@@ -65,6 +65,14 @@ def actors(k, cls):
     return list(G.get_all_actors_of_class(world(k), cls))
 
 
+def give_tools(slot=1):
+    """Server: every prisoner has pick, axe, rod and headlamp, the pick in his hands (slot). A new game starts without any of
+    them (G-150: they are taken from their stands); the tests are about what comes after that."""
+    for p in actors(0, unreal.CH_Prisoner):
+        unreal.RYTestLibrary.give_tools_for_test(p)
+        p.get_component_by_class(unreal.COMP_PrisonerTools).server_equip_tool_slot(slot)
+
+
 # ---------------------------------------------------------------- HUD access
 
 def hud(k):
@@ -199,6 +207,8 @@ def _tick(dt):
                                     for w in ws) and all(hud(k) for k in range(len(ws))):
                 ST["phase"], ST["t"] = "run", 0.0
                 log("PIE ready: %d worlds" % len(ws))
+                if CTX["tools"]:
+                    give_tools()
             elif ST["t"] > 180.0:
                 ERRORS.append("PIE did not start %d worlds with a HUD in 180 s (worlds=%d)" % (max(2, PLAYERS), len(ws)))
                 ST["phase"] = "done"
@@ -246,8 +256,9 @@ def waited(label):
     return CTX.get("until", {}).get(label)
 
 
-def run(name, steps, map_path=MAP):
-    CTX["name"] = name
+def run(name, steps, map_path=MAP, tools=True):
+    """tools=False: the prisoners start as in a new game, without tools (see give_tools)"""
+    CTX["name"], CTX["tools"] = name, tools
     CTX["t0"] = time.time()
     stamp = time.strftime("%Y%m%d_%H%M%S")
     CTX["out"] = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()),

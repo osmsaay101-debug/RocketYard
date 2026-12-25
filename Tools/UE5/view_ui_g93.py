@@ -24,7 +24,7 @@ for _ in range(2):                                                          # th
     if "all" in ONLY:
         P.capture_all_game_u_is(world, OUT)
         P.capture_tactile_hud(world, OUT, "tactile.png")
-        P.capture_upgrade_screen(world, 0, 3, OUT, "upgrade.png")
+        P.capture_upgrade_screen(world, 0, [3, 1, 1, 1, 1], [], 1000, OUT, "upgrade.png")
     if "hud" in ONLY:
         shot("hud_card", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "TUKTUKU SUR", "KeycapE_Txt": "F", "Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])

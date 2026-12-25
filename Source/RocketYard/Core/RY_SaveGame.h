@@ -12,7 +12,7 @@ class ROCKETYARD_API URY_SaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 2;
+	static constexpr int32 CurrentVersion = 3;
 
 	/** Stays 1 here: values equal to the class default are not written, so a file without a version is version 1.
 	 *  WriteSave puts CurrentVersion in */

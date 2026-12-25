@@ -137,6 +137,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<int32>& Levels);
 
+	/** G-150: pick, axe, rod and headlamp are his, as if he had been at every stand; on the island a prisoner starts without them. Server */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void GiveToolsForTest(ACH_Prisoner* Prisoner);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

@@ -55,6 +55,17 @@ namespace GymStationLocal
 	};
 	#include "GymPaths.inl"
 
+	/** G-148, his own view: the arms begin this much further back and down than his shoulder joints are, right arm. There no view that LimitView allows
+	 *  finds the end of a sleeve, and the arms can stay where they are while he looks around */
+	const FVector SleeveEnd[3] = { FVector(-22.0, -6.0, -4.0), FVector(-14.0, -4.0, -2.0), FVector(-6.0, 0.0, -10.0) };
+
+	/** G-148: one repetition there and back is one movement: 0 at both ends, 1 at Turn, no corner and no stop on the way */
+	float RepCurve(float T, float Turn)
+	{
+		const float Warp = (0.5f - Turn) / (Turn * (1.f - Turn));
+		return FMath::Square(FMath::Sin(UE_PI * (T + Warp * T * (1.f - T))));
+	}
+
 	FVector Along(const FVector (&Path)[Marks], float Part)
 	{
 		const float At = FMath::Clamp(Part, 0.f, 1.f) * (Marks - 1);
@@ -284,17 +295,14 @@ void AGymStation::Refresh() const
 
 	const double Now = ServerNow();
 	float Wanted = 0.f;
-	const float Length = FMath::Max(0.3f, static_cast<float>(RepSeconds[Kind()]));
-	const float T = static_cast<float>(Now - Reps.Since) / Length;
+	const float Length = FMath::Max(0.3f, static_cast<float>(RepSeconds[Kind()] - Late));
+	const float T = static_cast<float>(Now - Reps.Since - Late) / Length;
 	if (Reps.Since > 0.0 && T > 0.f && T < 1.f)
 	{
-		// A pull-up starts with the hard half, a dip and a press with the easy one
-		const float Out = Type == EGymStationType::PullUp ? 0.42f : 0.46f;
-		const float Stays = 0.08f;
-		Wanted = T < Out ? FMath::SmoothStep(0.f, Out, T) : T < Out + Stays ? 1.f : 1.f - FMath::SmoothStep(Out + Stays, 1.f, T);
-		Wanted *= Reps.Reach / 255.f;
+		// He goes up to the bar a little faster than he comes down
+		Wanted = RepCurve(T, Type == EGymStationType::PullUp ? 0.46f : 0.5f) * Reps.Reach / 255.f;
 	}
-	// Never faster than an arm: news from the server may come late
+	// Never faster than an arm: somebody may come to see him in the middle of one
 	Part = HeldAt >= 0.f ? HeldAt : FMath::FInterpConstantTo(Part, Wanted, Dt, 3.6f);
 
 	if (Type != EGymStationType::Bench)
@@ -304,7 +312,7 @@ void AGymStation::Refresh() const
 	if (IsOccupied() || HeldAt >= 0.f)
 	{
 		const float Up = HeldAt >= 0.f ? 1.f : FMath::Clamp((static_cast<float>(Now - Reps.GotOn) - LiftFrom) / LiftSeconds, 0.f, 1.f);
-		BarNow = Up >= 1.f ? BarAt(Part) : FMath::Lerp(BarHooks, BarUp, static_cast<double>(FMath::SmoothStep(0.15f, 1.f, Up))) + FVector(0.0, 0.0, 7.0 * FMath::Sin(UE_PI * Up));
+		BarNow = Up >= 1.f ? BarAt(Part) : FMath::Lerp(BarHooks, BarUp, static_cast<double>(FMath::SmoothStep(0.15f, 1.f, Up))) + FVector(0.0, 0.0, 7.0 * FMath::Square(FMath::Sin(UE_PI * Up)));
 	}
 	else if (BarBack >= 0.f)
 	{
@@ -330,12 +338,9 @@ FVector AGymStation::BarAt(float At) const
 	return FMath::Lerp(BarUp, BarDown, static_cast<double>(At));
 }
 
-FVector AGymStation::GetSeatEye(float ViewPitch) const
+FVector AGymStation::GetSeatEye() const
 {
-	using namespace GymStationLocal;
-	const float At = Phase();
-	const double Down = Type == EGymStationType::PullUp ? FMath::SmoothStep(15.0, 50.0, -static_cast<double>(FRotator::NormalizeAxis(ViewPitch))) : 0.0;
-	return Along(Paths[Kind()].Eye, At) + FVector(16.0 * Down, 0.0, 0.0);
+	return GymStationLocal::Along(GymStationLocal::Paths[Kind()].Eye, Phase());
 }
 
 FRotator AGymStation::LimitView(const FRotator& View) const
@@ -366,11 +371,14 @@ bool AGymStation::FillGrips(const ACH_Prisoner* Prisoner, FRYSeatGrips& Out) con
 	Out = FRYSeatGrips();
 	Out.Seat = Seat->GetComponentTransform();
 	Out.bBody = true;
+	const FVector Eye = Along(Paths[Kind()].Eye, At);
 	const FVector Shoulder = Along(Paths[Kind()].Shoulder, At);
 	const FVector Elbow = Along(Paths[Kind()].Elbow, At);
+	const FVector ElbowHalfway = Along(Paths[Kind()].Elbow, 0.5f);
 	for (int32 H = 0; H < 2; ++H)
 	{
 		const double S = H == 0 ? -1.0 : 1.0;
+		auto Mirrored = [S](const FVector& Right) { return FVector(Right.X, S * Right.Y, Right.Z); };
 		FVector Hold = FVector::ZeroVector, Thumb = FVector(0.0, -S, 0.0); // towards each other
 		switch (Type)
 		{
@@ -381,11 +389,11 @@ bool AGymStation::FillGrips(const ACH_Prisoner* Prisoner, FRYSeatGrips& Out) con
 		Out.bOn[H] = true;
 		Out.At[H] = Out.Seat.TransformPosition(Hold);
 		Out.Thumb[H] = Out.Seat.TransformVectorNoScale(Thumb);
-		Out.Shoulder[H] = FVector(Shoulder.X, S * Shoulder.Y, Shoulder.Z);
-		const FVector Bend = FVector(Elbow.X, S * Elbow.Y, Elbow.Z) - (Out.Shoulder[H] + Hold) * 0.5;
+		Out.Shoulder[H] = Mirrored(Shoulder + SleeveEnd[Kind()]) - Eye;
+		const FVector Bend = Mirrored(Elbow) - (Mirrored(Shoulder) + Hold) * 0.5;
 		Out.Pole[H] = Bend.GetSafeNormal(UE_KINDA_SMALL_NUMBER, FVector(0.0, S, 0.0));
+		Out.Forearm[H] = Hold - (Type == EGymStationType::Bench ? BarNow - BarAt(0.5f) : FVector::ZeroVector) - Mirrored(ElbowHalfway);
 	}
-	Out.Slide = 1.5f;
 	return true;
 }
 
@@ -454,7 +462,12 @@ void AGymStation::OnRep_Occupant()
 void AGymStation::OnRep_Reps(const FRYGymReps& Old)
 {
 	SetActorTickEnabled(true);
-	if (Reps.Since > Old.Since && ServerNow() - Reps.Since < 0.6)
+	const double Behind = ServerNow() - Reps.Since;
+	if (Reps.Since != Old.Since)
+	{
+		Late = Behind > 0.0 && Behind < 0.4 ? Behind : 0.0;
+	}
+	if (Reps.Since > Old.Since && Behind < 0.6)
 	{
 		USoundBase* Sound = Type == EGymStationType::Bench ? (ClankSounds.Num() > 0 ? ClankSounds[Reps.Count % ClankSounds.Num()].Get() : nullptr)
 			: CreakSounds.Num() > 0 ? CreakSounds[Reps.Count % CreakSounds.Num()].Get() : nullptr;

@@ -3697,8 +3697,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Pim çizgide daha dar bir aralıkta titresin; her pim biraz farklı hızda kalksın.
     2. Zorlayınca en son oturan pim geri düşsün. Hak sayısı aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Titreme aralığı ±3,4° (önce 4,5), pimler 54–84 arası farklı hızda kalkıyor, zorlayınca en son oturan pim düşüyor. Hak sayısı aynı.
 
 - [ ] **G-145** Mısır toplamak enerji harcasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.*`
@@ -3706,8 +3707,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Her koparış enerji harcasın, yorgunken koparılamasın ve iki koparış arasında kısa bekleme olsun. Hepsine sunucu karar versin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Koparış başına 8 enerji, iki koparış arası 0,4 sn (`FarmCropPlot.h`). `test_f4_exit_quota` ve `test_f4_exit_latejoin` yeni kurala uyduruldu ama çalıştırılmadı.
 
 - [ ] **G-146** Tuktuk yüklendikçe yolu daha iyi tutsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`
@@ -3715,8 +3717,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Kasa doldukça devrilme sınırı artsın; sayı tabloda dursun. Dolu kasanın düşük hızı aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, tabloda dolu sınır boş sınırdan yüksek.
+    - [x] Derleme geçiyor, tabloda dolu sınır boş sınırdan yüksek.
     - [ ] Oyunda denendi (sürücü host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Devrilme sınırı boşta 625, tam doluyken 1100 (`DT_Tuktuk`); hesaba göre tam dolu kasa düz yolda devrilmiyor. `test_g90_tip` uyduruldu ama çalıştırılmadı.
 
 - [ ] **G-147** Pakette 4 sigara olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_Canteen`
@@ -3724,8 +3727,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Bütün paketler 4 sigaralık olsun; cep sınırı ve yazılar uysun.
   - **Bitti sayılır:**
-    - [ ] Tabloda bütün paketler 4.
+    - [x] Tabloda bütün paketler 4.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Fiyatlar ve cep sınırı aynı kaldı.
 
 - [ ] **G-148** Ağırlıkta kamera dönünce eller kaymasın, hareket tek animasyon olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/GymStation.*`, `Props/GymWeight.*`, `Player/RYFirstPersonHands.*`
@@ -3734,9 +3738,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Kamera dönerken eller tuttukları yerde sabit kalsın (barfiks, paralel bar, halter, dambıl).
     2. Bir tık bir tekrar olsun; baştan sona kesintisiz tek hareket görünsün, arada zıplamasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde farklı bakış açılarında eller bardan ve ağırlıktan ayrılmıyor.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde farklı bakış açılarında eller bardan ve ağırlıktan ayrılmıyor.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Ölçüm: bakış dönünce dirsek 19–37 cm oynuyordu, şimdi 0. Ağırlık elde 1,7 cm (direk önünde 16 cm) kayıyordu, şimdi 0. Resimler: `docs/test/g148`.
 
 - [ ] **G-149** Balık iskelesinin önü açılsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main`, `Tools/UE5/`
@@ -3744,8 +3749,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Olta takımı, kasalar ve kutular iskelenin girişinden yana alınsın; yürüme yolu boş kalsın.
   - **Bitti sayılır:**
-    - [ ] Motor resminde iskelenin girişi boş, eşyalar yanda ve yere oturuyor.
+    - [x] Motor resminde iskelenin girişi boş, eşyalar yanda ve yere oturuyor.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kasalar, oltalar, kurutma askısı, kulübe ve bir kaya yana alındı. Resimler: `docs/test/g149`.
 
 - [ ] **G-150** Oyuna aletsiz başlansın, aletler iş yerlerinden alınsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ToolStand.*`, `Core/GM_PrisonIsland.cpp`, `Core/RY_PersistTypes.h`, `Core/PS_Prisoner.cpp`, `UI/WBP_MainHUD_*`, `Content/Data/DT_ToolStands`, `Content/Art/Tools/Stands`
@@ -3756,10 +3762,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Kimin hangi aleti aldığına sunucu karar versin; kayda ve oyuna geri dönene yazılsın. Eski kayıtta aletler durur.
     4. Alınmamış alet geliştirme sayfasında satın alınamasın, nereden alınacağı yazsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, ada açılıyor ve sehpalar yerinde.
-    - [ ] Motor resminde sehpalar yere oturuyor, aletler havada durmuyor.
-    - [ ] Kaydedip açınca ve çıkıp dönünce alınan aletler duruyor (kodda ya da testte).
+    - [x] Derleme geçiyor, ada açılıyor ve sehpalar yerinde.
+    - [x] Motor resminde sehpalar yere oturuyor, aletler havada durmuyor.
+    - [x] Kaydedip açınca ve çıkıp dönünce alınan aletler duruyor (kodda ya da testte).
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kayıt ve dönüş kod okunarak doğrulandı. Sehpaların yeri `DT_ToolStands` tablosunda. Yönetici paneline "TUM ALETLER" düğmesi eklendi. Resimler: `docs/test/g150`.
 
 - [ ] **G-151** Halı saha: kale büyüsün, duvara girmesin; skorbord gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Props/SportsBall.*`, `Props/FootballScoreboard.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/DormIsland/SM_Dorm_Goal`, `Content/Art/DormIsland/Scoreboard`, `Content/Maps/Main/Map_Island_Main`
@@ -3769,9 +3776,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Top kaleye girince sunucu golü saysın; saha kenarındaki skorbord iki takımın sayısını göstersin. `[F]` ile sıfırlansın.
     3. Golde herkesin duyduğu kısa bir ses ve skorbordda küçük bir hareket olsun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, ada açılıyor.
-    - [ ] Motor resminde iki kale de duvarın dışında, skorbord okunuyor.
+    - [x] Derleme geçiyor, ada açılıyor.
+    - [x] Motor resminde iki kale de duvarın dışında, skorbord okunuyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kaleler 3,50 × 2,25 m; duvar kenarındakinin arkasında 35 cm boşluk var. Elle atılan gol sayılmaz, skor kayda yazılmaz. Köşe bayrakları da yeni çizgilere alındı. Resimler: `docs/test/g151`.
 
 - [ ] **G-152** Eşya geliştirme sayfası oyunun temasına uysun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_MainHUD_Upgrade.cpp`, `UI/ItemUpgradePreviewStage.*`, `Content/UI/`
@@ -3780,9 +3788,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Sayfa baştan düzenlensin: oyunun kendi tezgâhında duruyormuş gibi görünsün, sade ve okunaklı olsun. Şimdiki ve sonraki seviye, fark ve fiyat bir bakışta anlaşılsın.
     2. Satın alma kuralı ve sunucu kontrolü değişmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekran resminde sayfa 1920×1080 ve 1280×720'de taşmıyor, okunuyor.
+    - [x] Derleme geçiyor.
+    - [x] Ekran resminde sayfa 1920×1080 ve 1280×720'de taşmıyor, okunuyor.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Karakter sekmesi kaldırıldı; satın alma kuralı ve sunucu kontrolü aynı. Resimler: `docs/test/g152`.
 
 - [ ] **G-153** Mini oyunlarda hata temizliği: kumarhane, masalar, bilek güreşi, hücre — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/CasinoGame.*`, `Activities/BlackjackTable.*`, `Activities/RouletteTable.*`, `Activities/PrizeWheel.*`, `Activities/DiceDealer.*`, `Activities/SlotMachine.*`, `Activities/ArmWrestleTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/SolitaryCell.*`, `Tactile/RYTactileComponent.cpp`

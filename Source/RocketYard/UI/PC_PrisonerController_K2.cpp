@@ -169,6 +169,9 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	case EAdminAction::GiveCash:
 		Stash->AddPersonalCoins(500);
 		break;
+	case EAdminAction::GiveTools:
+		Prisoner->GetToolsComponent()->GiveTools(UCOMP_PrisonerTools::AllTools);
+		break;
 	case EAdminAction::NextPhase:
 		GM->AdvancePhase();
 		break;

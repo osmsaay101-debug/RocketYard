@@ -1,5 +1,6 @@
 #include "Core/RY_SaveGame.h"
 #include "Escape/RocketSiteBase.h"
+#include "Player/COMP_PrisonerTools.h"
 
 void URY_SaveGame::Upgrade()
 {
@@ -33,6 +34,14 @@ void URY_SaveGame::Upgrade()
 			Chair.Look = static_cast<uint8>(i);
 			Chair.Slot = i;
 			RocketChairs.Add(Chair);
+		}
+	}
+	if (SaveVersion < 3)
+	{
+		// G-150: until then everybody had all tools from the first minute; he keeps them
+		for (FRYPrisonerRecord& Player : Players)
+		{
+			Player.OwnedTools = UCOMP_PrisonerTools::AllTools;
 		}
 	}
 	SaveVersion = CurrentVersion;

@@ -78,6 +78,11 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<int32> ToolLevels;
 
+	/** G-150: the tools he took from a stand (a bit for each of UCOMP_PrisonerTools::Pick...). 0 = a new game, he has none yet; for a save from
+	 *  before (version 2 and older) URY_SaveGame::Upgrade puts all of them in */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	uint8 OwnedTools = 0;
+
 	/** G-126: cigarettes (older saves: none) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<FRYPocketPack> Cigarettes;

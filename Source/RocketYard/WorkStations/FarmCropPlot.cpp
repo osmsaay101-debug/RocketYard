@@ -4,7 +4,9 @@
 #include "Player/COMP_PrisonerTools.h"
 
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -1714,7 +1716,21 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// G-23: one [E] picks the cob; how often: a picked cob is gone until it regrows
+	// G-145, how often: one press per PickSeconds, and only with the energy for it
+	if (!Prisoner->GetInteractionComponent() || !Prisoner->GetInteractionComponent()->TakeWorkTurn(PickSeconds))
+	{
+		return;
+	}
+	if (UCOMP_Stamina* Energy = Prisoner->GetStaminaComponent(); Energy && !Energy->TryExert(PickEnergy))
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Cok yoruldun. Biraz dinlen, sonra kopar.")), ENotifySeverity::Warning);
+		}
+		return;
+	}
+
+	// G-23: one [E] picks the cob; a picked cob is gone until it regrows
 	PickCob();
 	int32 Cobs = 1;
 	if (Basket)

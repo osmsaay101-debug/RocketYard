@@ -424,7 +424,7 @@ void ASolitaryCell::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEve
 		++PinStrikes;
 		if (Event.B < RYLockPick::MaxMiss)
 		{
-			Tell(PC, TEXT("Zorluyorsun... maymuncuk egiliyor."), ENotifySeverity::Warning);
+			Tell(PC, TEXT("Zorladin! Maymuncuk egildi, son oturan pim dusuyor."), ENotifySeverity::Warning);
 		}
 		break;
 	case RYLockPick::EvBreak:

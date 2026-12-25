@@ -69,8 +69,13 @@ public:
 	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push = nullptr, const FRYSeatGrips* Seat = nullptr);
 
 	/** Something big is held between both hands: called every frame by the thing itself, ends when the calls end.
-	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. */
-	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize);
+	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. G-148: Size: the thing is drawn this small and as much nearer
+	 *  (close to a wall: the picture stays the same), InView and HalfSize are still those of the real one. */
+	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize, float Size = 1.f);
+
+	/** G-148: in the picture of the one who holds it, a thing goes before his hands, which close round where it is in this frame. Prisoner null: after the bodies,
+	 *  as always. BeforeHandsOf: kept by the thing, for this function only */
+	static void TickBeforeHandsOf(AActor& Thing, TWeakObjectPtr<ACH_Prisoner>& BeforeHandsOf, ACH_Prisoner* Prisoner);
 
 	/** G-08: a fan of cards in the left hand, the right one stays free. Called every frame by the table, ends when the calls end.
 	 *  Fan, relative to the eye: the point the cards turn about, x up along the middle card, z out of its face.
@@ -78,8 +83,9 @@ public:
 	void HoldCards(const FTransform& Fan, float Up, const FVector& Shoulder);
 
 	/** G-100, every frame while it is so, seated or not: the right fist closes round something of real size: a glass, notes. In the
-	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb */
-	void HoldInFist(const FTransform& InView);
+	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb.
+	 *  G-148: Size: the hands are drawn this small and as much nearer, see HoldBetweenHands. bSteady: the free hand does not trail behind a turning view */
+	void HoldInFist(const FTransform& InView, float Size = 1.f, bool bSteady = false);
 
 	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter.
 	 *  InView: +Z along it, +X its front; the hand turns with it */
@@ -204,6 +210,7 @@ private:
 		FVector Anchor = FVector::ZeroVector;
 		FVector Pole = FVector::ZeroVector; // where the elbow points; zero = ElbowPole
 		bool bAgain = false;                // the same mode, but the thing it holds has jumped
+		bool bRooted = false;               // G-148: the arm begins exactly at Anchor, wherever the view's lower edge is
 	};
 
 	struct FHand
@@ -229,6 +236,7 @@ private:
 		float GestureWeight = 0.f;
 		FVector GestureTarget = FVector::ZeroVector; // world
 		bool bFromHere = false;                      // a new gesture broke into an old one
+		bool bRooted = false;                        // FGoal::bRooted
 
 		// G-73, on a cart
 		FVector ArmAnchor = FVector::ZeroVector; // last frame; the way from the goal's dies away like OffPos
@@ -277,6 +285,8 @@ private:
 	uint64 CardsFrame = 0;
 	FTransform FistInView; // G-100
 	uint64 FistFrame = 0;
+	float FistSize = 1.f;
+	bool bFistSteady = false;
 	struct FSmall
 	{
 		FTransform InView;
@@ -306,6 +316,7 @@ private:
 	// HoldBetweenHands
 	FTransform HeldInView = FTransform::Identity;
 	FVector HeldHalf = FVector::ZeroVector;
+	float HeldSize = 1.f;
 	uint64 HeldFrame = 0;
 	// Size of an ordinary carried actor, measured once
 	TWeakObjectPtr<AActor> MeasuredActor;

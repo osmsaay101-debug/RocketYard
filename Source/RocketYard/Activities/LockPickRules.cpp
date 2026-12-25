@@ -20,6 +20,7 @@ void FLogic::OnStart()
 		P = FPin();
 		P.Len = Rng.Int(42, 70);
 		P.Ok = Rest - P.Len - Shear;
+		P.Pace = Rng.Range(SlowPin, FastPin);
 	}
 	Ten = TenV = 0;
 	bTension = bHold = bLock = false;
@@ -56,6 +57,7 @@ void FLogic::OnInput(const FRYTaskInput& In)
 		if (I < 0 || bLock || In.A != 0 || !IsNear(I)) { break; }
 		FPin& P = Pins[I];
 		P.bSet = true;
+		P.SetAt = StepIndex;
 		P.L = P.Ok;
 		P.V = 0;
 		const int N = NumSet();
@@ -79,6 +81,15 @@ void FLogic::Strike(int I)
 	bLock = true;
 	++Miss;
 	P.V = -160;
+	FPin* Last = nullptr;
+	for (FPin& Other : Pins)
+	{
+		Last = Other.bSet && (!Last || Other.SetAt > Last->SetAt) ? &Other : Last;
+	}
+	if (Last)
+	{
+		Last->bSet = false; // it drops, OnStep lets it fall
+	}
 	Event(EvStrike, I, Miss, P.L);
 	Freeze(0.06);
 	if (Miss >= MaxMiss)
@@ -100,9 +111,9 @@ void FLogic::OnStep()
 		if (P.bSet) { continue; }
 		if (IsPushed(I))
 		{
-			P.L += (IsNear(I) ? 13 : 62) * Dt;
+			P.L += (IsNear(I) ? NearPace : P.Pace) * Dt;
 			P.V = 0;
-			if ((Ten < 0.5 && P.L > 13) || P.L > P.Ok + 6) { Strike(I); }
+			if ((Ten < 0.5 && P.L > 13) || P.L > P.Ok + Near + Past) { Strike(I); }
 		}
 		else
 		{
