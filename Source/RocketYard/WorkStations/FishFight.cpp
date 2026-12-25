@@ -20,13 +20,13 @@ const FFishFightRow& FFishFightRow::Built(int32 Catch)
 		{
 			FFishFightRow& Snapper = Rows[1];
 			Snapper.Pull = 1.f;
-			Snapper.TireSeconds = 4.f;
+			Snapper.TireSeconds = 3.f;
 			Snapper.DeepShare = 0.45f;
-			Snapper.ReelSlack = 0.24f;
-			Snapper.BiteMin = 3.f;
-			Snapper.BiteMax = 6.f;
+			Snapper.ReelSlack = 0.28f;
+			Snapper.BiteMin = 2.3f;
+			Snapper.BiteMax = 4.5f;
 
-			// What does not live hardly fights, does not nibble, and is not lost at the edge
+			// What does not live does not fight (G-177: it is pulled straight in), does not nibble, and is not lost at the edge
 			for (int32 i = 2; i < 4; ++i)
 			{
 				FFishFightRow& Thing = Rows[i];
@@ -35,11 +35,14 @@ const FFishFightRow& FFishFightRow::Built(int32 Catch)
 				Thing.TireLeak = 0.5f;
 				Thing.DeepShare = i == 2 ? 0.7f : 0.3f; // a boot full of water sinks
 				Thing.WakeStrength = 0.3f;
-				Thing.ReelRest = 0.12f;
+				Thing.ReelRest = i == 2 ? 0.25f : 0.3f;
 				Thing.ReelRun = 0.08f;
+				Thing.ReelSlack = 0.3f;
 				Thing.RunOut = 0.02f;
 				Thing.ShoreSeconds = 0.f;
+				Thing.IdleSeconds = 180.f;
 				Thing.NibbleChance = 0.f;
+				Thing.bStraightReel = true;
 			}
 		}
 	};
@@ -165,7 +168,11 @@ void FFishFight::StepOnce(const FFishHands& Hands, int32 LagSteps)
 	SeenPast[Now % Kept] = { Phase, Run };
 	Pitches[Now % Kept] = Hands.Pitch;
 
-	if (Phase == EFishPhase::Shore)
+	if (Row.bStraightReel)
+	{
+		StepStraight(Hands);
+	}
+	else if (Phase == EFishPhase::Shore)
 	{
 		StepShore(Hands, LagSteps * StepSeconds);
 	}
@@ -225,6 +232,26 @@ void FFishFight::StepLine(const FFishHands& Hands, const FSeen& Judged)
 	True.Progress = FMath::Clamp(True.Progress, 0.f, 1.f);
 	Worst = FMath::Max(Worst, True.Tension);
 	Idle = Hands.bHeld ? 0.f : Idle + Dt;
+}
+
+void FFishFight::StepStraight(const FFishHands& Hands)
+{
+	Counter = 1.f;
+	True.Tension = 0.f;
+	True.Progress = FMath::Clamp(True.Progress + (Hands.bHeld ? StepSeconds * Row.ReelRest * FMath::Max(0.1f, Rod.Reel) : 0.f), 0.f, 1.f);
+	Idle = Hands.bHeld ? 0.f : Idle + StepSeconds;
+	if (!bLeads)
+	{
+		return; // a copy never says it is in: that is the server's word
+	}
+	if (True.Progress >= 1.f)
+	{
+		Finish(EFishEnd::Landed);
+	}
+	else if (Idle >= Row.IdleSeconds)
+	{
+		Finish(EFishEnd::GotOff);
+	}
 }
 
 void FFishFight::StepShore(const FFishHands& Hands, float LagSeconds)
@@ -346,7 +373,7 @@ void FFishFight::Finish(EFishEnd How)
 
 void FFishFight::Force(EFishRun InRun, float Seconds)
 {
-	if (bLeads && Phase != EFishPhase::Done && Phase != EFishPhase::Shore)
+	if (bLeads && !Row.bStraightReel && Phase != EFishPhase::Done && Phase != EFishPhase::Shore)
 	{
 		Enter(InRun == EFishRun::None ? EFishPhase::Rest : EFishPhase::Run, Seconds, InRun);
 	}

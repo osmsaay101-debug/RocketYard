@@ -68,7 +68,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIĞI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[Sol Tık] Balığı tokatla (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
