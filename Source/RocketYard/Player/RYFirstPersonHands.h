@@ -73,6 +73,10 @@ public:
 	 *  (close to a wall: the picture stays the same), InView and HalfSize are still those of the real one. */
 	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize, float Size = 1.f);
 
+	/** G-148: in the picture of the one who holds it, a thing goes before his hands, which close round where it is in this frame. Prisoner null: after the bodies,
+	 *  as always. BeforeHandsOf: kept by the thing, for this function only */
+	static void TickBeforeHandsOf(AActor& Thing, TWeakObjectPtr<ACH_Prisoner>& BeforeHandsOf, ACH_Prisoner* Prisoner);
+
 	/** G-08: a fan of cards in the left hand, the right one stays free. Called every frame by the table, ends when the calls end.
 	 *  Fan, relative to the eye: the point the cards turn about, x up along the middle card, z out of its face.
 	 *  Up: from there to where the fingers hold them. Shoulder: relative to the eye. Works on a seat too. */

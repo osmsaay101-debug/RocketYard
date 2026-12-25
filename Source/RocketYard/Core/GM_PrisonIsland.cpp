@@ -2,6 +2,7 @@
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h" // G-105
+#include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -39,6 +40,7 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
+#include "Props/FootballScoreboard.h" // G-151
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -480,6 +482,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
 	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
+	AFootballScoreboard::SpawnForPitch(World); // G-151
 	const FTransform Canteen = RYDormLayout::Place(TEXT("Canteen"), FTransform(FRotator(0.f, ADormCanteen::SpotYaw, 0.f), ADormCanteen::Spot));
 	SpawnAt<ADormCanteen>(World, Canteen.GetLocation(), Canteen.Rotator().Yaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
@@ -495,6 +498,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 		}
 	}
 	ATuktuk::SpawnParked(World); // G-79
+	AToolStand::SpawnAll(World); // G-150: before a save gives them back what they had
 	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();

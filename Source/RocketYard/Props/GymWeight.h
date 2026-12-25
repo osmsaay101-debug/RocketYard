@@ -149,8 +149,6 @@ private:
 	// Every other machine
 	void FollowServer(float DeltaSeconds);
 	void UpdateVisual();
-	/** G-148: in the picture of the one who holds it, it goes before his hands, which close round where it is in this frame. Null: after the bodies, as always */
-	void TickBeforeHandsOf(ACH_Prisoner* Prisoner);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> Iron;
@@ -170,6 +168,7 @@ private:
 	FVector HolderSpot = FVector::ZeroVector;
 	/** Own view: since when he curls it; below 0 = he does not */
 	double CurlStart = -1.0;
+	/** URYFirstPersonHands::TickBeforeHandsOf */
 	TWeakObjectPtr<ACH_Prisoner> BeforeHandsOf;
 
 	FVector NetLocation = FVector::ZeroVector;

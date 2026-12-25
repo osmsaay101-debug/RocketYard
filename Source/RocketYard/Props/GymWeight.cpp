@@ -664,28 +664,6 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float C
 	Visual->SetWorldTransform(FTransform(InView.GetRotation(), InView.GetLocation() * Size, FVector(Size)) * FTransform(Camera->GetComponentQuat(), Eye));
 }
 
-void AGymWeight::TickBeforeHandsOf(ACH_Prisoner* Prisoner)
-{
-	ACH_Prisoner* Old = BeforeHandsOf.Get();
-	const ETickingGroup Group = Prisoner ? TG_DuringPhysics : TG_PostPhysics; // UCOMP_PrisonerTools poses the hands in the first
-	if (Old == Prisoner && PrimaryActorTick.TickGroup == Group)
-	{
-		return;
-	}
-	if (Old)
-	{
-		Old->GetToolsComponent()->RemoveTickPrerequisiteActor(this);
-		RemoveTickPrerequisiteActor(Old);
-	}
-	if (Prisoner)
-	{
-		AddTickPrerequisiteActor(Prisoner);
-		Prisoner->GetToolsComponent()->AddTickPrerequisiteActor(this);
-	}
-	SetTickGroup(Group);
-	BeforeHandsOf = Prisoner;
-}
-
 float AGymWeight::Debug_TurnView(ACH_Prisoner* Holder, FRotator PerFrame, int32 Frames, int32 CurlFrames)
 {
 	URYFirstPersonHands* Hands = Holder ? Holder->GetFirstPersonHands() : nullptr;
@@ -720,7 +698,7 @@ void AGymWeight::UpdateVisual()
 {
 	ACH_Prisoner* Holder = GetHolder();
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
-	TickBeforeHandsOf(bOwnView ? Holder : nullptr);
+	URYFirstPersonHands::TickBeforeHandsOf(*this, BeforeHandsOf, bOwnView ? Holder : nullptr);
 	if (!Holder)
 	{
 		if (bWasHeld)

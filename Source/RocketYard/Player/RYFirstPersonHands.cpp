@@ -211,6 +211,28 @@ void URYFirstPersonHands::HoldBetweenHands(const FTransform& InView, const FVect
 	HeldFrame = GFrameCounter;
 }
 
+void URYFirstPersonHands::TickBeforeHandsOf(AActor& Thing, TWeakObjectPtr<ACH_Prisoner>& BeforeHandsOf, ACH_Prisoner* Prisoner)
+{
+	ACH_Prisoner* Old = BeforeHandsOf.Get();
+	const ETickingGroup Group = Prisoner ? TG_DuringPhysics : TG_PostPhysics; // UCOMP_PrisonerTools poses the hands in the first
+	if (Old == Prisoner && Thing.PrimaryActorTick.TickGroup == Group)
+	{
+		return;
+	}
+	if (Old)
+	{
+		Old->GetToolsComponent()->RemoveTickPrerequisiteActor(&Thing);
+		Thing.RemoveTickPrerequisiteActor(Old);
+	}
+	if (Prisoner)
+	{
+		Thing.AddTickPrerequisiteActor(Prisoner);
+		Prisoner->GetToolsComponent()->AddTickPrerequisiteActor(&Thing);
+	}
+	Thing.SetTickGroup(Group);
+	BeforeHandsOf = Prisoner;
+}
+
 void URYFirstPersonHands::HoldCards(const FTransform& Fan, float Up, const FVector& Shoulder)
 {
 	CardsFan = FTransform(Fan.GetRotation(), Fan.TransformPositionNoScale(FVector(Up, 0.0, 0.0)));
