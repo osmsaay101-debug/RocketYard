@@ -3940,6 +3940,43 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Unreal'i olmayan bir bilgisayarda açılıyor ve Steam'den odaya girilebiliyor.
   - ⚠️ Kısmen: Unreal'i olmayan bir bilgisayarda ve Steam odasıyla denenmedi; arkadaş denemesini bekliyor.
   - Not: Shipping yapılandırması ve kendi AppID'miz F8-04'te; bu paket yalnızca arkadaş denemesi için.
+- [ ] **G-163** Balık türleri, kilo, tartı ve neşterle açma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/SeaCatch.*` (yeni), `WorkStations/FishScale.*` (yeni), `WorkStations/FishSurgery.*` (yeni), `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishingNet.*`, `WorkStations/CaveOddityGoods.cpp`, `Content/Data/DT_SeaCatch`, `Content/Art/Fishing/`
+  - **Sorun:** (2026-12-25, kullanıcı) "Balıkçılıkta çeşit çeşit balık tutulacak, kenarda tartı olacak, balıkların ortalama kiloları belli olacak"; "balık türlerini ve nadirlik oranlarını da ayarla". Şimdi iki tür balık var, kiloları yok, altın kolye doğrudan oltaya takılıyor, balık tek tıkla açılıyor.
+  - **Yapılacak:**
+    1. Balık türleri ve nadirlik oranları tabloda dursun (`DT_SeaCatch`); her balığın kendi kilosu olsun, büyük balık büyük görünsün.
+    2. Kıyıda tartı ve türlerin ortalama kilolarını yazan tabela olsun.
+    3. Altın kolye oltadan kalksın. Mücevher yalnızca ortalamanın üstündeki balığın içinden çıkabilsin; balığın büyüklüğüne göre en fazla 3 parça.
+    4. Eldeki balık neşterle açılsın: karın çizgi boyunca kesilir, organların arasından mücevher ayıklanır. Açılan balık mundar olur, kotaya verilemez.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tartı ve tabela kıyıda duruyor, motor resminde görüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-164** Oltaya köpekbalığı gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/SeaShark.*` (yeni), `Player/COMP_PrisonerInteraction.cpp`, `Content/Art/Fishing/`
+  - **Sorun:** (2026-12-25, kullanıcı) "köpekbalığı da çıkabilir; karaya çıkarsa kuyruğunu sallayacak, kuyruğu çarparsa yere düşürecek, belli bir süre direndikten sonra denize geri kaçacak, o esnada köpekbalığını yumruklamamız gerekecek".
+  - **Yapılacak:**
+    1. Nadir av olarak oltaya gelsin, kıyıya çıkınca çırpınsın; kuyruğu çarpanı yere sersin.
+    2. Yeterince yumruk yerse bayılsın, yoksa süre dolunca denize kaçsın.
+    3. Bayılan köpekbalığı aynı neşter oyunuyla açılsın; normal balıktan fazla (4-8 parça) mücevher çıksın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-165** Oltaya takılan sekiz komik çöp — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_SeaJunk.*` (yeni), `WorkStations/CaveOddity.*`, `AI_And_Events/AI_GuardPatrol.*`, `Content/Data/DT_CaveOddities`, `Content/Art/Fishing/`
+  - **Sorun:** (2026-12-25, kullanıcı) "ekstra komik etkilere sahip çöpler koyabiliriz oltaya takılabilecek olarak"; önerilen listeye "Sekizi de olsun" dedi.
+  - **Yapılacak:** Hiçbiri can götürmez, para etmez.
+    1. Sabun: basan kayar, gardiyan da.
+    2. Paslı mayın: 6 saniye tik tak eder, patlayınca herkesi savurur ve yüzleri karartır.
+    3. Dev don: çekenin yüzüne yapışır, arkadaşı `[E]` ile alır, başkasının yüzüne atılabilir.
+    4. Kokmuş çorap: yaklaşan öksürür; 30 saniye gardiyanlar taşıyanın yanına gelmez.
+    5. Takma diş: yerde gezer, paça ısırır, silkeleyene kadar yavaşlatır.
+    6. Dalgıç başlığı: kafaya sıkışır, ses kalınlaşır, dar camdan bakılır; arkadaş çekerek çıkarır.
+    7. Can simidi: bele sıkışır, çarpılan herkes sekip gider.
+    8. Sarı çizme: teki topallatır, çifti hızlandırır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
