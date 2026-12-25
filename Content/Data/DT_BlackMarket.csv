@@ -1,5 +1,5 @@
 Name,ItemId,DisplayName,Category,CoinPrice,bRequiresSharedVault
-RocketChair,RocketChair,"Eski sandalye",RocketPart,75,True
+RocketChair,RocketChair,"Eski sandalye",RocketPart,150,True
 XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False
 OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False
 SoilVacuum,SoilVacuum,"Toprak Süpürgesi",IllegalGear,400,False

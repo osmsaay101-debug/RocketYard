@@ -50,7 +50,7 @@ public:
 
 	/** G-02: the black market's weight next to the DT_NightBoats SpawnWeights, on a night it is not forced */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
-	float BlackMarketSpawnWeight = 25.f;
+	float BlackMarketSpawnWeight = 100.f;
 
 	/** G-09: the casino ship's weight next to the DT_NightBoats SpawnWeights. It never comes with the black market (one boat
 	 *  a night always buys goods) or the club (both need the same side of the pier). */
