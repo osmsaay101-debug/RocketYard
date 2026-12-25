@@ -307,6 +307,17 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 }
 
+FReply UWBP_MainHUDBase::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// G-152: what no button of the page took ends here. In the game it would swing his tool, and take the keyboard away from the page
+	return bIsUpgradeOpen ? FReply::Handled() : Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UWBP_MainHUDBase::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	return bIsUpgradeOpen ? FReply::Handled() : Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+}
+
 FReply UWBP_MainHUDBase::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	if (bIsUpgradeOpen && bIsRotatingUpgrade3D && UpgradePreviewStage)

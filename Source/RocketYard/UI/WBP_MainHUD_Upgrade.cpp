@@ -115,6 +115,8 @@ namespace RYUpgrade
 			const bool bNext = bShowNext && i == Level;
 			Notches[i]->SetBrush(Build::MakeRoundedBrush(i < Level ? RYStyle::Warn : RYStyle::TrackFill, i < Level ? FLinearColor::Transparent : bNext ? RYStyle::Good : RYStyle::GlassRim,
 				Radius, i < Level ? 0.f : bNext ? 2.f : 1.f));
+			Notches[i]->SetRenderScale(FVector2D(1.f, 1.f)); // TickUpgrade may have left the last new one half way
+			Notches[i]->SetColorAndOpacity(FLinearColor::White);
 		}
 	}
 
@@ -261,6 +263,8 @@ struct FRYUpgradePage
 	/** The server has been asked, at most so long ago */
 	float Waiting = 0.f;
 	bool bHammerDue = false;
+	/** He stood at the bench when it opened: it closes when he is taken away from it */
+	bool bAtBench = false;
 };
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
@@ -504,6 +508,7 @@ void UWBP_MainHUDBase::OpenUpgradeMenu()
 		UpgradePage->SinceRise = 1000.f;
 		UpgradePage->Waiting = 0.f;
 		UpgradePage->bHammerDue = false;
+		UpgradePage->bAtBench = AToolBench::IsAtBench(GetOwningPlayerPawn());
 	}
 
 	EnsureUpgradePreviewStage();
@@ -584,8 +589,7 @@ void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
 	}
 	UpgradePage->Shown = ReadUpgradeState();
 	UpgradePage->SinceRise = 1000.f;
-	UpgradePage->Waiting = 0.f;
-	UpgradePage->bHammerDue = false;
+	UpgradePage->bHammerDue = false; // Waiting runs on: the answer to the last purchase is still on its way
 	if (UpgradePreviewStage)
 	{
 		UpgradePreviewStage->ShowTool(SelectedUpgradeTool, UpgradePage->Shown.Levels[SelectedUpgradeTool], UpgradePage->Shown.bOwned[SelectedUpgradeTool]);
@@ -708,6 +712,11 @@ void UWBP_MainHUDBase::TickUpgrade(float DeltaTime)
 		return;
 	}
 	FRYUpgradePage& Page = *UpgradePage;
+	if (Page.bAtBench && !AToolBench::IsAtBench(GetOwningPlayerPawn())) // shoved away, or taken to the cell
+	{
+		CloseUpgradeMenu();
+		return;
+	}
 	Page.Waiting -= DeltaTime;
 
 	// Levels, money and what he owns are the server's: the page shows whatever arrives

@@ -1,7 +1,7 @@
 # Rocket Yard - F2-01 HUD window test (listen server + 1 client, Play In Editor).
 #
 # Opens every HUD window on the server and on the client and records what is visible:
-#   inventory -> upgrade workbench (items tab, character tab, back, close) -> pause -> settings -> back
+#   inventory -> upgrade workbench (close) -> pause -> settings -> back
 #   -> resume, then the work progress ring, a Danger notification and OpenUpgradeMenu / CloseUpgradeMenu called directly.
 # Buttons are pressed by firing their OnClicked event, the same path a mouse click takes.
 # It also writes the full widget tree (name, class, visibility, slot layout, brush, text) of both HUDs.
@@ -241,23 +241,8 @@ def step_inv_check(k):
 def step_upg_check(k):
     hud = hk(k)
     check("%s: upgrade workbench takes the inventory's place" % side(k), shown(hud, "UpgradeWorkbenchRoot"))
-    check("%s: upgrade items tab shown first" % side(k), shown(hud, "Upg3Col") and not shown(hud, "UpgCharPhCard_Ov"))
     record(k, hud, "upgrade open")
-    press(hud, "Btn_UpgTabChar")
-
-
-def step_upg_char(k):
-    hud = hk(k)
-    check("%s: upgrade character tab" % side(k), shown(hud, "UpgCharPhCard_Ov") and not shown(hud, "Upg3Col"))
-    record(k, hud, "upgrade char tab")
-    press(hud, "Btn_UpgTabItems")
-
-
-def step_upg_items(k):
-    hud = hk(k)
-    check("%s: upgrade items tab again" % side(k), shown(hud, "Upg3Col") and not shown(hud, "UpgCharPhCard_Ov"))
-    record(k, hud, "upgrade items tab")
-    press(hud, "Btn_UpgClose")
+    press(hud, "Btn_UpgradeCloseX")
 
 
 def step_upg_closed(k):
@@ -332,7 +317,7 @@ def step_upg_direct_close(k):
     record(k, hud, "upgrade closed (direct)")
 
 
-SEQ = [step_tree, step_inv_open, step_inv_check, step_upg_check, step_upg_char, step_upg_items, step_upg_closed,
+SEQ = [step_tree, step_inv_open, step_inv_check, step_upg_check, step_upg_closed,
        step_inv_closed, step_pause, step_settings, step_settings_back, step_resume, step_toast_radial, step_toast_hazard, step_upg_direct,
        step_upg_direct_close]
 STEPS = [(2.0 if i == 0 else 0.6, fn, k) for k in (0, 1) for i, fn in enumerate(SEQ)]

@@ -103,9 +103,10 @@ def c_last():
 
 def c_window(k, afford):
     def f():
-        T.log("window %d: header %s, price %s, button %s" % (k, T.text(k, "Txt_UpgCostHdr"), T.text(k, "Txt_UpgCost_Cash"), T.widget(k, "Btn_UpgAction").get_is_enabled()))
-        T.check("window %d: only the price is shown" % k, T.widget(k, "UpgCostBox_Wood") is None and T.widget(k, "UpgCostBox_Metal") is None and T.widget(k, "UpgCostBox_Cash") is not None)
-        T.check("window %d: button %s" % (k, "on" if afford else "off"), T.widget(k, "Btn_UpgAction").get_is_enabled() == afford)
+        on = T.widget(k, "Btn_UpgradeBuy").get_visibility() == unreal.SlateVisibility.VISIBLE   # G-152: a button he cannot press lets the mouse through
+        T.log("window %d: price %s, button %s" % (k, T.text(k, "Txt_UpgradePrice"), on))
+        T.check("window %d: only the price is shown" % k, T.widget(k, "UpgCostBox_Wood") is None and T.widget(k, "UpgCostBox_Metal") is None and T.widget(k, "Txt_UpgradePrice") is not None)
+        T.check("window %d: button %s" % (k, "on" if afford else "off"), on == afford)
         T.shot(k, "upgrade_%d" % k)
     return f
 

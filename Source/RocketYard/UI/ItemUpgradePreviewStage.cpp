@@ -292,7 +292,14 @@ void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 	}
 	else
 	{
+		// What was moving is at rest when it opens again
 		SincePut = SinceStrike = 1000.f;
+		SparkLight->SetIntensity(0.f);
+		PoseHammer();
+		if (ShownLevel > 0)
+		{
+			PoseTool();
+		}
 		Camera->TextureTarget = LampEye->TextureTarget = nullptr;
 		RenderTarget = LampTarget = nullptr;
 		if (ShadowLook)

@@ -384,7 +384,11 @@ void AFootballScoreboard::WatchBalls(float DeltaSeconds)
 		{
 			Watch->bInGoal = false;
 		}
-		for (int32 Side = 0; Side < 2 && bWent && !Watch->bInGoal; ++Side)
+		if (!bFree)
+		{
+			Watch->BackAt = 0.0; // who has fetched it kicks off where he likes
+		}
+		for (int32 Side = 0; Side < 2 && bWent && !Watch->bInGoal && Watch->BackAt <= 0.0; ++Side) // the play stands still until it is back
 		{
 			if (!WentIn(Side, Watch->Last, Here, Ball->BallRadius))
 			{
@@ -411,12 +415,9 @@ void AFootballScoreboard::WatchBalls(float DeltaSeconds)
 		if (Watch->BackAt > 0.0 && Now >= Watch->BackAt)
 		{
 			Watch->BackAt = 0.0;
-			if (bFree) // who has fetched it kicks off where he likes
-			{
-				Ball->PutOnSpot(CentreSpot);
-				Watch->bKnown = false;
-				Watch->bInGoal = false;
-			}
+			Ball->PutOnSpot(CentreSpot);
+			Watch->bKnown = false;
+			Watch->bInGoal = false;
 		}
 	}
 }
