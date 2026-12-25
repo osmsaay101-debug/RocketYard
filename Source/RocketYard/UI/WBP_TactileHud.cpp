@@ -593,7 +593,7 @@ void UWBP_TactileHud::ApplyState()
 	if (!RawTitle.Equals(LastTitleRaw, ESearchCase::CaseSensitive))
 	{
 		LastTitleRaw = RawTitle;
-		TitleText->SetText(FText::FromString(RawTitle.ToUpper()));
+		TitleText->SetText(FText::FromString(RYScrap::Upper(RawTitle)));
 	}
 
 	SetTextIfChanged(SubtitleText, S.Subtitle);

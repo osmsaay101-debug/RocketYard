@@ -210,8 +210,8 @@ void ADormBridgeGate::SetGateLocked(bool bNewLocked)
 	if (UWorld* World = GetWorld())
 	{
 		const FText Msg = bIsLocked
-			? FText::FromString(TEXT("Gardiyanlar kopru kapisini kilitleyip zincirledi!"))
-			: FText::FromString(TEXT("Sabah oldu! Kopru kapisinin zincirleri acildi."));
+			? FText::FromString(TEXT("Gardiyanlar köprü kapısını kilitleyip zincirledi!"))
+			: FText::FromString(TEXT("Sabah oldu! Köprü kapısının zincirleri açıldı."));
 		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
 		{
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
@@ -314,14 +314,14 @@ void ADormBridgeGate::Interact_Implementation(AController* Interactor)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(
 			bIsLocked
-				? TEXT("Demir kapi gardiyanlar tarafindan zincirlenmis! Sabah acilacak.")
-				: TEXT("Kopru kapisi acik, gece olmadan iceri gec!")));
+				? TEXT("Demir kapı gardiyanlar tarafından zincirlenmiş! Sabah açılacak.")
+				: TEXT("Köprü kapısı açık, gece olmadan içeri geç!")));
 	}
 }
 
 FText ADormBridgeGate::GetInteractPrompt_Implementation() const
 {
 	return bIsLocked
-		? FText::FromString(TEXT("Kopru Kapisi (Kilitli)"))
-		: FText::FromString(TEXT("Kopru Kapisi (Acik)"));
+		? FText::FromString(TEXT("Köprü Kapısı (Kilitli)"))
+		: FText::FromString(TEXT("Köprü Kapısı (Açık)"));
 }

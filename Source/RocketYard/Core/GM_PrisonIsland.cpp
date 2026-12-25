@@ -258,7 +258,7 @@ void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
 				// a moment later: a joining client builds its HUD after the pawn arrives
-				const FText Msg = FText::FromString(FString::Printf(TEXT("Tekrar hos geldin #%d! Paran, zulan ve suphen yerinde."), PS->PrisonerNumber));
+				const FText Msg = FText::FromString(FString::Printf(TEXT("Tekrar hoş geldin #%d! Paran, zulan ve şüphen yerinde."), PS->PrisonerNumber));
 				FTimerHandle Handle;
 				GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(PC, [PC, Msg]()
 				{
@@ -299,6 +299,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	{
 		return false;
 	}
+	ACasinoGame::ServerRefundAll(GetWorld(), OfflineRecords); // G-153: no money may lie on a table or wait for a player who left
 	URY_SaveGame* Save = NewObject<URY_SaveGame>(this);
 	Save->SavedAt = FDateTime::Now();
 	Save->Day = GS->CurrentDay;
@@ -323,6 +324,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 			const ACH_Prisoner* Pawn = Cast<ACH_Prisoner>(PS->GetPawn());
 			FRYPrisonerRecord Rec = PS->BuildRecord(Pawn ? Pawn->GetStashComponent() : nullptr);
 			Rec.OfflineSince = 0.0;
+			Rec.Coins += AArmWrestleTable::StakeHeldFor(Pawn); // G-153
 			Save->Players.Add(Rec);
 		}
 	}
@@ -338,6 +340,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	{
 		Save->CartStone = Hopper->Stone;
 		Save->CartFinds = Hopper->Finds;
+		Save->CartFindWear = Hopper->FindWear;
 	}
 	const bool bOk = Saves->WriteSave(Save);
 	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
@@ -442,7 +445,7 @@ void AGM_PrisonIsland::CheckAllInSolitary()
 	}
 	if (Active >= Pen.AllInSolitaryLoseMinPlayers && Locked == Active)
 	{
-		EndMatchLost(FText::FromString(TEXT("Herkes ayni anda hucrede: kacis plani coktu. Mudur hepinizi ana cezaevine sevk etti.")));
+		EndMatchLost(FText::FromString(TEXT("Herkes aynı anda hücrede: kaçış planı çöktü. Müdür hepinizi ana cezaevine sevk etti.")));
 	}
 }
 
@@ -664,8 +667,8 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		}
 	}
 	TellEveryone(bComplete
-		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe. Bu gece kogusun kapisi acik, avlu serbest."), QuotaRewardCash)
-		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe. Eksik kalan yarina eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
+		? FString::Printf(TEXT("Günlük kota TAMAM! Herkese $%d ve -%%20 şüphe. Bu gece koğuşun kapısı açık, avlu serbest."), QuotaRewardCash)
+		: FString::Printf(TEXT("Kota tutmadı (%d/%d). Müdür kızgın: herkese +%%15 şüphe. Eksik kalan yarına eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 
 	if (!bComplete)
@@ -673,22 +676,22 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		const int32 Streak = IslandState->QuotaFailStreak;
 		if (Pen.LoseStreak > 0 && Streak >= Pen.LoseStreak)
 		{
-			EndMatchLost(FText::FromString(FString::Printf(TEXT("Kota %d gun ust uste tutmadi. Mudur adayi kapatti, hepiniz ana cezaevine sevk edildiniz."), Streak)));
+			EndMatchLost(FText::FromString(FString::Printf(TEXT("Kota %d gün üst üste tutmadı. Müdür adayı kapattı, hepiniz ana cezaevine sevk edildiniz."), Streak)));
 			return;
 		}
 		if (IslandState->NightBoatPayMultiplier < 1.f)
 		{
-			TellEveryone(FString::Printf(TEXT("Kota %d gundur tutmuyor: bu gece tekneler %%%d az odeyecek."), Streak,
+			TellEveryone(FString::Printf(TEXT("Kota %d gündür tutmuyor: bu gece tekneler %%%d az ödeyecek."), Streak,
 				FMath::RoundToInt((1.f - IslandState->NightBoatPayMultiplier) * 100.f)), ENotifySeverity::Warning);
 		}
 		if (Pen.EnergyCutStreak > 0 && Streak >= Pen.EnergyCutStreak)
 		{
-			TellEveryone(FString::Printf(TEXT("Yarin herkesin enerjisi %%%d dusuk olacak (kota %d gundur tutmuyor)."),
+			TellEveryone(FString::Printf(TEXT("Yarın herkesin enerjisi %%%d düşük olacak (kota %d gündür tutmuyor)."),
 				FMath::RoundToInt((1.f - Pen.EnergyCutMultiplier) * 100.f), Streak), ENotifySeverity::Warning);
 		}
 		if (Pen.LoseStreak > 0 && Streak == Pen.LoseStreak - 1)
 		{
-			TellEveryone(TEXT("SON UYARI: kota yarin da tutmazsa mudur adayi kapatacak!"), ENotifySeverity::Danger);
+			TellEveryone(TEXT("SON UYARI: kota yarın da tutmazsa müdür adayı kapatacak!"), ENotifySeverity::Danger);
 		}
 	}
 }
@@ -703,7 +706,7 @@ void AGM_PrisonIsland::RunNightRollCall()
 			Stash->AddSuspicion(30.f);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! (+%30 suphe) Gardiyanlar seni ariyor.")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! (+%30 şüphe) Gardiyanlar seni arıyor.")), ENotifySeverity::Danger);
 			}
 		}
 	}
@@ -959,7 +962,7 @@ void AGM_PrisonIsland::StartNewDay()
 	if (SolitaryCell)
 	{
 		SpawnWashedBarrel();
-		TellEveryone(TEXT("Yeni gun! Gece dalgalari kiyiya bir fici vurmus, bulan kapar."));
+		TellEveryone(TEXT("Yeni gün! Gece dalgaları kıyıya bir fıçı vurmuş, bulan kapar."));
 	}
 	if (CarriedDeficit.Num() > 0)
 	{
@@ -969,7 +972,7 @@ void AGM_PrisonIsland::StartNewDay()
 			const FResourceQuotaEntry* Entry = IslandState->DailyQuotas.FindByPredicate([&Pair](const FResourceQuotaEntry& E) { return E.ResourceId == Pair.Key; });
 			Parts += FString::Printf(TEXT("%s+%d %s"), Parts.IsEmpty() ? TEXT("") : TEXT(", "), Pair.Value, Entry ? *Entry->DisplayName.ToString() : *Pair.Key.ToString());
 		}
-		TellEveryone(FString::Printf(TEXT("Dunun acigi bugunun kotasina eklendi: %s."), *Parts), ENotifySeverity::Warning);
+		TellEveryone(FString::Printf(TEXT("Dünün açığı bugünün kotasına eklendi: %s."), *Parts), ENotifySeverity::Warning);
 	}
 	SaveIslandNow(); // F6-02: every morning
 }
@@ -1112,7 +1115,7 @@ void AGM_PrisonIsland::RecountQuota()
 
 	if (!bWasComplete && IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget)
 	{
-		TellEveryone(TEXT("Gunluk kota doldu! Odul gece yoklamasinda dagitilacak."), ENotifySeverity::Success);
+		TellEveryone(TEXT("Günlük kota doldu! Ödül gece yoklamasında dağıtılacak."), ENotifySeverity::Success);
 	}
 }
 

@@ -96,7 +96,7 @@ void ASlotMachine::BeginPlay()
 
 FText ASlotMachine::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(!IsOpen() ? TEXT("Slot Makinesi (Gece Açılır)") : Player ? TEXT("Makine Dolu") : TEXT("[E] Slot Oyna"));
+	return FText::FromString(!IsOpen() ? TEXT("Slot makinesi (gece açılır)") : Player ? TEXT("Makine dolu") : TEXT("[E] Slot oyna"));
 }
 
 double ASlotMachine::StopTime(const FSlotSpin& Of, int32 Reel)
@@ -116,11 +116,27 @@ void ASlotMachine::ServerUse(APC_PrisonerController* PC, ACH_Prisoner* Prisoner)
 	}
 	ServerPay();
 	Player = Prisoner;
+	LastAct = ServerNow();
 	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
 	{
 		Player = nullptr;
 	}
+	StartWatch();
 	ForceNetUpdate();
+}
+
+bool ASlotMachine::ServerWatch()
+{
+	if (Player && !IsAt(Player))
+	{
+		Player = nullptr;
+		ForceNetUpdate();
+	}
+	else if (Player && !bOpenSpin && ServerNow() - LastAct > Rules().IdleSeconds)
+	{
+		SendIdlerAway(Player);
+	}
+	return Player != nullptr;
 }
 
 void ASlotMachine::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
@@ -129,10 +145,11 @@ void ASlotMachine::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	const TArray<int32>& Stakes = Rules().SlotStakes;
 	const double Now = ServerNow();
 	// How often: one spin at a time, by the server's clock
-	if (!Prisoner || Prisoner != Player || !Stakes.IsValidIndex(Choice) || Owed > 0 || Now < Spin.At + StopTime(Spin, 2) + 0.15)
+	if (!Prisoner || Prisoner != Player || !Stakes.IsValidIndex(Choice) || bOpenSpin || Now < Spin.At + StopTime(Spin, 2) + 0.15)
 	{
 		return;
 	}
+	LastAct = Now;
 	if (!IsOpen())
 	{
 		Tell(PC, TEXT("Gemi kalkıyor, makineler kapandı."));
@@ -140,7 +157,12 @@ void ASlotMachine::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 		return;
 	}
 	const TArray<const FSlotPayRow*> Table = Pays();
-	if (Table.Num() == 0 || !TakeCoins(Prisoner, Stakes[Choice]))
+	if (Table.Num() == 0)
+	{
+		Tell(PC, TEXT("Bu makine bozuk."));
+		return;
+	}
+	if (!TakeCoins(Prisoner, Stakes[Choice]))
 	{
 		Tell(PC, TEXT("Paran yetmiyor."));
 		return;
@@ -150,8 +172,8 @@ void ASlotMachine::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	Spin.Stake = Stakes[Choice];
 	Spin.Won = Spin.Stake * RYCasino::SlotPays(Table, Spin.Stops);
 	Spin.At = Now;
-	Owed = Spin.Won;
-	OwedTo = Prisoner;
+	bOpenSpin = true;
+	Payee = FCasinoPayee(Prisoner);
 	OnRep_Spin();
 	ForceNetUpdate();
 	WakeUp();
@@ -159,16 +181,29 @@ void ASlotMachine::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 
 void ASlotMachine::ServerPay()
 {
-	if (Owed > 0)
+	if (bOpenSpin)
 	{
-		PayCoins(OwedTo.Get(), Owed);
-		Owed = 0;
+		bOpenSpin = false;
+		EndRound(GetWorld(), TEXT("slot"), Payee, Spin.Stake, Spin.Won);
+	}
+}
+
+void ASlotMachine::ServerCutShort()
+{
+	if (bOpenSpin)
+	{
+		bOpenSpin = false;
+		CutRound(GetWorld(), TEXT("slot"), Payee, Spin.Stake, Spin.Won);
 	}
 }
 
 void ASlotMachine::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
 {
-	ServerPay(); // stepped away before the reels stood still
+	if (bOpenSpin) // stepped away before the reels stood still
+	{
+		TellPrisoner(Payee.Body(), Spin.Won > 0 ? FString::Printf(TEXT("Slot: $%d aldın."), Spin.Won) : FString::Printf(TEXT("Slot: -$%d"), Spin.Stake));
+	}
+	ServerPay();
 	if (!IsAt(Player))
 	{
 		Player = nullptr;
@@ -217,13 +252,13 @@ bool ASlotMachine::TickGame(float DeltaSeconds)
 {
 	const double Age = ServerNow() - Spin.At;
 	const bool bDone = Age > StopTime(Spin, 2);
-	if (HasAuthority() && Owed > 0 && bDone)
+	if (HasAuthority() && bDone)
 	{
 		ServerPay();
 	}
 	if (GetNetMode() == NM_DedicatedServer)
 	{
-		return Owed > 0;
+		return bOpenSpin;
 	}
 
 	// The lever: down with the arm, back by its own spring
@@ -285,7 +320,7 @@ bool ASlotMachine::TickGame(float DeltaSeconds)
 	const double Cheering = Age - StopTime(Spin, 2);
 	const bool bLit = bCheered && Spin.Won > Spin.Stake && Cheering < (bJackpot ? RYSlot::CheerTime : 1.0) && FMath::Fmod(Cheering, 0.24) < 0.14;
 	Siren->SetVisibility(bLit);
-	return LocalPlayer.IsValid() || Owed > 0 || Age < StopTime(Spin, 2) + RYSlot::CheerTime + 0.2;
+	return LocalPlayer.IsValid() || bOpenSpin || Age < StopTime(Spin, 2) + RYSlot::CheerTime + 0.2;
 }
 
 // ---------------------------------------------------------------------------------------------------- the local player
@@ -338,8 +373,8 @@ bool ASlotMachine::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 	{
 		Out.Status = FText::FromString(Coins < Stake ? TEXT("Bu bahse paran yetmiyor") : TEXT("Şansını dene"));
 	}
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("Kolu Çek ($%d)"), Stake)), !bTurning && Coins >= Stake));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Bahsi Değiştir")));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("Kolu çek ($%d)"), Stake)), !bTurning && Coins >= Stake));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Bahsi değiştir")));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));
 	return true;
 }

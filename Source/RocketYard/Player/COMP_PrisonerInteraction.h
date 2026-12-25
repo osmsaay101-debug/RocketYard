@@ -35,13 +35,16 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayReachAnim(ERYHandGesture Gesture, bool bLow);
 
+	/** G-145, server: one piece of handwork per Seconds, whatever he does it on; false = too soon */
+	bool TakeWorkTurn(double Seconds);
+
 	/** The line the use key traces along (camera forward, InteractRange long). */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
 	void GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const;
 
 	// Input (owning client)
 	void HandleInteract();
-	/** G-45: lets go of the mine cart's brake */
+	/** G-45: lets go of the mine cart's brake; G-159: and of the cob he pulls */
 	void HandleInteractRelease();
 	/** G-94: gets on, off, holds, lets go; with nothing like that in front of him it is the shove */
 	void HandleHoldKey();
@@ -102,6 +105,17 @@ public:
 	/** G-56: uses the paper roll beside the dorm toilet. A sitting guest's view reaches the server only ten times a second (G-110), so the client says what he looks at */
 	UFUNCTION(Server, Reliable)
 	void Server_UseSeatPaper();
+
+	/** G-159: how far he has pulled the cob in his hand (255 = all the way), about eight times a second */
+	UFUNCTION(Server, Reliable)
+	void Server_CornPull(uint8 HowFar);
+
+	/** G-159: lets go of the cob */
+	UFUNCTION(Server, Reliable)
+	void Server_CornLetGo();
+
+	/** G-159 owning client: the server has his hand on a stalk his own machine did not foresee */
+	void CobGripped(class ACornStalkHarvestActor* Cob);
 
 	/** G-100: throws money at who dances on the club ship. The client says only that he throws, not where he looks */
 	UFUNCTION(Server, Reliable)
@@ -234,6 +248,7 @@ protected:
 private:
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
+	double NextWorkTurn = 0.0;
 	double NextReachTime = 0.0;
 	/** G-55 owning client: his own hand goes to what he looks at, at once and whatever the server says */
 	void ReachLocally();
@@ -259,4 +274,8 @@ private:
 	double GymPressTime = -1.0;
 	/** G-124 server: the next punch and the next throw */
 	double NextPunchTime = 0.0;
+	/** G-159: the stalk he pulls at, on the server and on his own machine */
+	TWeakObjectPtr<class ACornStalkHarvestActor> PulledCob;
+	/** G-159 owning client: the use key went down for a cob and is still down */
+	bool bCobKeyDown = false;
 };

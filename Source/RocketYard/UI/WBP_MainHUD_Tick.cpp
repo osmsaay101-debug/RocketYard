@@ -46,7 +46,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 		if (Txt_DayNumber)
 		{
-			HudTexts.Set(Txt_DayNumber, FString::Printf(TEXT("GUN %d"), IslandState->CurrentDay));
+			HudTexts.Set(Txt_DayNumber, FString::Printf(TEXT("GÜN %d"), IslandState->CurrentDay));
 		}
 	}
 
@@ -66,7 +66,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIĞI TOKATLA (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -214,7 +214,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								}
 								else if (MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
 								{
-									RawPrompt = FText::FromString(TEXT("ISKELET KUR"));
+									RawPrompt = FText::FromString(TEXT("İSKELET KUR"));
 									bShowPrompt = true;
 
 									int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
@@ -300,10 +300,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				const FString Key = RYUseKeys::TakeKeyOff(TitleStr);
 				if (Txt_InteractKeyLabel && InteractKeyBox)
 				{
-					HudTexts.Set(Txt_InteractKeyLabel, Key.ToUpper());
+					HudTexts.Set(Txt_InteractKeyLabel, RYScrap::Upper(Key));
 					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				}
-				HudTexts.Set(Txt_InteractPrompt, TitleStr.ToUpper());
+				HudTexts.Set(Txt_InteractPrompt, RYScrap::Upper(TitleStr));
 			}
 			if (InteractMatRow)
 			{
@@ -349,7 +349,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Txt_RingHealthPct)
 				{
 					const bool bOxy = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bIsUnderwater;
-					HudTexts.Set(Txt_RingHealthPct, bOxy ? FString::Printf(TEXT("OKSIJEN\n(%d%%)"), FMath::RoundToInt(LeftPct * 100.f)) : FString());
+					HudTexts.Set(Txt_RingHealthPct, bOxy ? FString::Printf(TEXT("OKSİJEN\n(%d%%)"), FMath::RoundToInt(LeftPct * 100.f)) : FString());
 				}
 				if (Txt_RingStaminaPct)
 				{
@@ -362,7 +362,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (Prisoner->IsTased())
 				{
-					HudTexts.Set(Txt_RingCenterAlert, TEXT("SOK!"));
+					HudTexts.Set(Txt_RingCenterAlert, TEXT("ŞOK!"));
 					Txt_RingCenterAlert->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 				}
 				else if (Prisoner->IsStaminaExhausted())
@@ -435,7 +435,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (Txt_PersonalCash)
 				{
-					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KISISEL: $%d"), Stash->PersonalBlackMarketCoins));
+					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KİŞİSEL: $%d"), Stash->PersonalBlackMarketCoins));
 				}
 
 				int32 TotalItems = 0;

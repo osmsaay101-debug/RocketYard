@@ -44,6 +44,18 @@ namespace
 
 namespace RYScrap
 {
+FString Upper(FString Line)
+{
+	static const FString Small = TEXT("iıöüşçğ");
+	static const FString Capital = TEXT("İIÖÜŞÇĞ");
+	for (TCHAR& C : Line)
+	{
+		int32 At = INDEX_NONE;
+		C = Small.FindChar(C, At) ? Capital[At] : FChar::ToUpper(C);
+	}
+	return Line;
+}
+
 	FLinearColor TonePaint(ERYTactileHudTone Tone)
 	{
 		switch (Tone)

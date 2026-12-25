@@ -52,7 +52,7 @@ def dump():
 
 G = unreal.GameplayStatics
 CHEAT = unreal.AdminCheat.INFINITE_ITEMS
-CHEAT_LABEL = "TUM ESYALAR SINIRSIZ"
+CHEAT_LABEL = "TÜM EŞYALAR SINIRSIZ"
 
 
 def spc(k):

@@ -1,13 +1,18 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/InteractableInterface.h"
+#include "Engine/NetSerialization.h"
 #include "GameFramework/Actor.h"
 #include "WorkStations/CaughtSeaActor.h"
+#include "WorkStations/FishFight.h"
 #include "FishingBobber.generated.h"
 
 class USceneComponent;
+class USphereComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class USoundBase;
 class ACH_Prisoner;
 class UNiagaraSystem;
@@ -19,19 +24,23 @@ enum class EFishingBobberState : uint8
 	Floating,
 	Biting,
 	Reeling,
-	LandedOnGround
+	LandedOnGround,
+	/** G-158: the fish thrashes at the edge */
+	AtShore
 };
 
 /**
- * Physical Hurda-Pop fishing bobber:
- * - Charge-cast arc into water
- * - Fish/boot/necklace hooks bobber -> enters Reeling tug-of-war minigame
- * - Hold/pulse [Left Click] to keep reel speed in the GREEN medium sweet spot (0.32..0.68, wider with a better rod: G-92)
- * - Too fast or too slow builds EscapeDanger until it snaps free; steady medium pulls catch to shore!
- * - Launches ACaughtSeaActor onto shore where fish flop back toward sea unless grabbed & double-slapped!
+ * The float, and the fish on it (G-158: a fight on the line, read from the world):
+ * - Charge-cast arc into the water; up to two nibbles, then the bite: strike at the deep dip, not at a nibble.
+ * - The fish runs left, right or deep and rests in between. Rod the other way while it runs, reel while it does not; worn out it
+ *   hangs on the line for a moment. FFishFight has the rules, DT_FishFight the numbers.
+ * - At the edge it is heaved out (a quick look up, or the button held); a friend beside it can grab it off the line.
+ * - ACaughtSeaActor then flops on the shore until somebody grabs and slaps it.
+ * The server runs the fight from the button and its own view of the aim. The angler's machine runs the same rules ahead of it and is
+ * put right little by little; the others run them along for the look.
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API AFishingBobber : public AActor
+class ROCKETYARD_API AFishingBobber : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -42,6 +51,12 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void PostNetReceiveLocationAndRotation() override;
+
+	/** G-158: a friend grabs the fish at the edge */
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Take; }
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<USceneComponent> BobberRoot;
@@ -62,6 +77,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<UStaticMeshComponent> HookedCatchMesh;
 
+	/** G-158: what a friend's look meets at the edge; off everywhere else */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<USphereComponent> ShoreTouch;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
 	TObjectPtr<UStaticMesh> Mesh_Mackerel;
 
@@ -78,7 +97,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float MoreBiteChance = 0.6f;
 
-	/** Surface of the water the bobber landed in (from the sea water volume it hit) */
+	/** Surface of the water the bobber landed in (from the sea water volume it hit); the server's */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float WaterSurfaceZ = 65.f;
 
@@ -86,25 +105,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float BiteWindowSeconds = 0.8f;
 
-	/** G-92: what a first-level rod does; what each level adds is in DT_ToolUpgrades. Half of the reel's green band (its middle is 0.5) */
+	/** G-92, G-158: the give of a first-level rod. What each level adds is in DT_ToolUpgrades (ReelBandMore): with twice as much give
+	 *  half the turn holds the fish, and the line takes more as well (RodAt) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float FirstBandHalf = 0.18f;
 	/** The chance that a bite is the gold necklace */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float FirstRareChance = 0.10f;
 
-	/** G-92: the rod's numbers at this level: the upgrade screen, the gauge, the bite and the reel all read them here */
+	/** G-92: the rod's numbers at this level: the upgrade screen, the bite and the fight all read them here */
 	static float GetBandHalfAt(int32 RodLevel);
 	static float GetRareChanceAt(int32 RodLevel);
+	/** G-158: what this rod does in the fight */
+	static FFishRod RodAt(int32 RodLevel);
 	/** What bites for this roll (0..1): the rare catch first, the other three share the rest as 42 : 32 : 16 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	static ESeaCatchType CatchForRoll(float Roll, int32 RodLevel);
-
-	/** The green part of the reel gauge with the caster's rod */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	float GetBandLow() const { return 0.5f - GetBandHalfAt(GetRodLevel()); }
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	float GetBandHigh() const { return 0.5f + GetBandHalfAt(GetRodLevel()); }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> SplashSound;
@@ -132,44 +148,47 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetHookCount() const;
 
-	/** Current reel speed gauge value [0..1]; the medium green zone is GetBandLow() .. GetBandHigh(). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	float ReelSpeed = 0.48f;
+	/** G-158: a small dip before the bite goes on right now (1, 2); 0 = none */
+	UPROPERTY(ReplicatedUsing = OnRep_Nibble, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	uint8 Nibble = 0;
 
-	/** Progress [0..1] pulling the hooked catch across the water to the rod/shore. */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	float ReelProgress = 0.f;
-
-	/** Accumulated escape danger [0..1] from reeling too fast or too slow; >= 1.0 escapes! */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	float EscapeDanger = 0.f;
-
+	/** The button as the server has it; the angler's own machine knows better (bLocalReelHeld) */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	bool bIsReelHeld = false;
 
-	// ------------------------------------------------------------ G-15: the fish fights back
+	// ------------------------------------------------------------ the fight as this machine shows it, copied from Fight every frame
 
-	/** Which way the hooked fish pulls, -1 (left of the line, seen from the angler) .. +1 (right). Server-simulated:
-	 *  surges of 1..1.8 s to one side, then short rests. Replicated to everyone (the line bows, the bobber is dragged). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	/** How fast the reel turns, 0..1 of the fastest */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float ReelSpeed = 0.f;
+
+	/** The way in, 0 (where it bit) .. 1 (at the edge) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float ReelProgress = 0.f;
+
+	/** At the edge: how much of the time is up before it gets off, 0..1 */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float EscapeDanger = 0.f;
+
+	/** Which way the hooked fish pulls, -1 (left, seen from the angler) .. +1 (right); 0 when it dives or rests */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float FishPull = 0.f;
 
-	/** How tight the line is, 0..1, judged on the server: reeling while the fish pulls and the angler does not look
-	 *  against the pull raises it; at 1 the line snaps and the fish is gone. Replicated to everyone (creak, rod bend). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	/** How tight the line is, 0..1; at 1 it tears */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float LineTension = 0.f;
 
-	/** Looking this many degrees off the line, against the pull, counters it fully */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
-	float PullCounterDegrees = 25.f;
+	/** What is left of the fish, 0..1; at 0 it hangs on the line for a moment */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float FishStrength = 1.f;
 
-	/** Tension gained per second while reeling against a full uncountered pull; lost per second otherwise */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
-	float TensionRisePerSec = 1.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
-	float TensionFallPerSec = 0.25f;
+	/** The fight's rules on this machine */
+	const FFishFight& GetFight() const { return Fight; }
 
-	/** Server (tests): how well the angler counters the pull right now, 0..1, by the server's own view of the aim */
+	/** Degrees per second the reel turns; below 0 the fish takes line out */
+	float GetReelTurn() const;
+
+	/** Server (tests): how well the angler holds the run right now, 0..1, by the server's own view of the aim */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float ServerCounter = 0.f;
 
@@ -185,7 +204,7 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float LocalLineBowCm = 0.f;
 
-	/** Test hook (server): the fish pulls this way (-1..1) for Seconds, no rests */
+	/** Test hook (server): the fish runs this way (-1..1; about 0 = it rests) for Seconds */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
 	void Debug_ForcePull(float Pull, float Seconds);
 
@@ -203,17 +222,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetShownMoreCatches() const;
 
-	/** The line's direction from the angler to the bobber (yaw, degrees) */
+	/** The line's direction from the angler (yaw, degrees): to the bobber, in the fight to where it bit, however far aside the fish swims */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	float GetLineYaw() const;
 
-	/** G-18: how well looking along ViewYaw counters the fish's pull right now, 0..1 (1 while it does not pull);
-	 *  the same rule the reel uses, for the angler's HUD */
+	/** G-18: how well looking along ViewYaw holds the fish right now, 0..1 (1 while it does not run); a dive is held by looking up */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	float GetCounterForViewYaw(float ViewYaw) const
-	{
-		return CounterFor(FishPull, FMath::FindDeltaAngleDegrees(GetLineYaw(), ViewYaw), PullCounterDegrees);
-	}
+	float GetCounterForViewYaw(float ViewYaw) const;
 
 	/** Art slots (all optional; code effects and procedural sounds stand in) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
@@ -229,7 +244,7 @@ public:
 	/** Server: Initialize launch velocity & caster reference */
 	void LaunchFromCaster(ACH_Prisoner* InCaster, const FVector& InitialVelocity);
 
-	/** Server: Cancel cast when not reeling, or engage reeling */
+	/** Server: the button went down before this player's screen showed a bite: takes the line in, strikes at the bite or at a nibble */
 	void HandleReelInput();
 
 	/** Server: Update Left-Click hold state while reeling a hooked catch */
@@ -238,11 +253,11 @@ public:
 	/** F4-06, the caster's own client: the left button went down or up. Reacts to the bite and drives the local reel. */
 	void LocalReelInput(bool bPressed);
 
-	/** True while this machine shows the reel gauge: the server is reeling, or the caster's client is already reeling ahead of it */
+	/** True while something hangs on the line here: the server's fight, or the caster's client is already ahead of it */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	bool IsReelingForDisplay() const { return BobberState == EFishingBobberState::Reeling || bPredictedReeling; }
+	bool IsReelingForDisplay() const { return BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::AtShore || bPredictedReeling; }
 
-	/** Server: reel reports from the caster's client that went past what is possible and were cut down */
+	/** Server: claims of Server_ReportReel that went past what the server has */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetClampedReelReports() const { return ClampedReelReports; }
 
@@ -250,75 +265,122 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_ReactToBite(float ClientReactionSeconds);
 
-	/** F4-06: the caster's client runs the reel itself (so the gauge answers its button at once) and reports it */
+	/** G-158: decides nothing any more (the server reels by itself) and no game client sends it. It counts what a changed client claims */
 	UFUNCTION(Server, Unreliable)
 	void Server_ReportReel(float InSpeed, float InProgress, float InDanger, bool bHeld);
 
+	/** 0 = splash, 1 = bite, 2 = catch, 3 = the line tore */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayFishingSFX(int32 SfxType, const FVector& Location);
 
 protected:
 	UFUNCTION()
 	void OnRep_BobberState();
+	UFUNCTION()
+	void OnRep_FightState();
+	UFUNCTION()
+	void OnRep_Nibble();
 
 private:
 	/** The caster's rod, as the server gave it to every machine (UCOMP_PrisonerTools::ToolLevels) */
 	int32 GetRodLevel() const;
-	/** What steady reeling brings in per second with a first-level rod: ~3.7 s to the shore */
-	static constexpr float ReelPerSecond = 0.27f;
-	/** The reel rules, the same on every machine: holding speeds the reel up, letting go slows it down */
-	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale, float BandHalf);
-	/** G-15: how well looking Offset degrees right of the line counters a pull (0..1) */
-	static float CounterFor(float Pull, float OffsetDeg, float FullDeg);
-	/** G-15: a fish pulling uncountered fights the reel: progress comes slower. G-92: a better rod reels faster */
-	float FightProgressScale(float Counter) const;
 	bool IsCasterLocalHere() const;
-	/** Server: extra time a remote caster gets for the round trip (0 for the host's own prisoner) */
+	bool IsLiving() const { return RolledCatchType == ESeaCatchType::Mackerel || RolledCatchType == ESeaCatchType::Snapper; }
+	/** The caster's connection: a round trip, 0 for the host's own prisoner */
+	float GetRoundTrip() const;
+	/** Server: extra time a remote caster gets for the strike */
 	float GetRemoteAllowance() const;
+	/** How old what a far angler answers is when it gets here (the server), or what the server says is (his own machine) */
+	float GetAnswerLag() const;
+
+	// ---- server
+	void TickServer(float DeltaTime);
+	void TickFlight(float DeltaTime);
+	void TickWait();
+	void TickFight(float DeltaTime);
+	/** A new wait: what will bite, when, and the nibbles before it */
+	void StartWait();
 	void ServerTryStartReeling(bool bFromRemote, float ClientReactionSeconds);
 	void ServerFishTookBait();
-	void BeginLocalReel();
-
-	double BiteStartTime = 0.0;
-	double ReelStartTime = 0.0;
-	double LastReelReportTime = 0.0;
-	double LocalBiteSeenTime = -1.0;
-	bool bPredictedReeling = false;
-	bool bLocalReelHeld = false;
-	float ReportClock = 0.f;
-	int32 ClampedReelReports = 0;
-
-	void UpdateFishingLineVisual();
-	void ServerStepPull(float Dt);
 	void ServerSnapLine();
+	void ServerGotOff();
+	void SpawnShoreCatchAndFinish();
+	/** What hangs on the hooks from the First on comes ashore round the angler */
+	void SpawnCatches(int32 First, bool bAnybodys);
+	/** The edge before the angler: as near as he can reach down to */
+	FVector FindShorePlace() const;
+	void Tell(ACH_Prisoner* Who, const FString& Message, bool bGood = false) const;
 	/** Server: the fish is landed, gone or the line snapped: let go of the caster now, vanish, and live a moment more so
 	 *  the last effect reaches every machine (a multicast sent from an actor destroyed that frame is often lost) */
 	void ServerFinishSoon();
 	bool bServerFinished = false;
-	// Server shadow of a remote caster's reel, run from its reliable held state: the server judges the escape itself
-	float ShadowSpeed = 0.48f;
-	float ShadowProgress = 0.f;
-	float ShadowDanger = 0.f;
-	bool bServerHeldIntent = false;
-	/** The best progress the server allows: ReelPerSecond times the rod's pace and the fight's slow-down, by the server's own counter */
-	float ServerBestProgress = 0.f;
-	float ReportBudget = 6.f;
-	double LastBudgetTime = 0.0;
-	float PullAt(double Time) const;
-	void UpdateFightFx(float Dt);
 
-	float PullTarget = 0.f;
-	float PullClock = 0.8f;
-	bool bSurging = false;
+	double BiteStartTime = 0.0;
+	double BiteLostTime = -10.0;
+	/** The last time he cast or struck */
+	double LastHandTime = 0.0;
+	double ShoreLookTime = 0.0;
+	EFishRun ForcedRun = EFishRun::None;
 	double ForcedPullUntil = 0.0;
-	TArray<FVector2D> PullHistory; // (time, pull) for the last second
-	float SplashClock = 0.f;
-	float CreakClock = 0.f;
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> LineSegs;
+	FFishBitePlan BitePlan;
+	ESeaCatchType NextCatch = ESeaCatchType::Mackerel;
+	FVector Velocity = FVector::ZeroVector;
+	float StateTimer = 0.f;
+	int32 ClampedReelReports = 0;
+	/** A line nobody touches for so long is taken in */
+	static constexpr float ForgottenSeconds = 180.f;
+	static constexpr float FarthestLine = 3000.f;
+
+	// ---- the fight, on every machine
+	FFishFight Fight;
+	bool bFightOn = false;
+	/** The server's fight for the others: a state, not events, so a late joiner sees it too */
+	UPROPERTY(ReplicatedUsing = OnRep_FightState)
+	FFishFightState FightState;
+	/** Where it bit, and the edge it is reeled to */
+	UPROPERTY(Replicated)
+	FVector_NetQuantize10 HookSpot = FVector::ZeroVector;
+	UPROPERTY(Replicated)
+	FVector_NetQuantize10 ShorePlace = FVector::ZeroVector;
+	void BeginCopy();
+	void TickCopy(float DeltaTime);
+	FFishHands HandsNow() const;
+	void ShowFight();
+	/** Where the fight has the bobber now */
+	FVector SwimSpot() const;
+	/** 0 = in the water, 1 = clear of it */
+	float GetLiftOut() const;
+	void RefreshShoreTouch();
+
+	// ---- the caster's own machine
+	double LocalBiteSeenTime = -1.0;
+	bool bPredictedReeling = false;
+	bool bLocalReelHeld = false;
+
+	// ---- looks
+	void TickLooks(float DeltaTime);
+	void UpdateFloat(float DeltaTime);
+	void UpdateFish(float DeltaTime);
+	void UpdateFishingLineVisual(float DeltaTime);
+	void UpdateFightFx(float DeltaTime);
 	void RefreshHookedCatchVisual();
 	/** What a catch looks like on a hook */
 	UStaticMesh* MeshFor(ESeaCatchType Type, FVector& OutScale) const;
+	float WaveClock = 0.f;
+	float SplashRingAlpha = 0.f;
+	float SplashClock = 0.f;
+	float CreakClock = 0.f;
+	float TickClock = 0.f;
+	float Taut = 0.f;
+	float Redness = -1.f;
+	float FishRoll = 0.f;
+	uint8 LookSerial = 0;
+	bool bWarned = false;
+	bool bJumping = false;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LineInk;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> LineSegs;
 
 	// ---- G-86: the other hooks
 	/** Server: at which reel progress each of them takes a fish, the soonest first */
@@ -334,13 +396,4 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> MoreCatchMeshes;
 	static constexpr float HookSpacing = 27.f;
-
-	void SpawnShoreCatchAndFinish();
-
-	FVector Velocity = FVector::ZeroVector;
-	FVector WaterHookLoc = FVector::ZeroVector;
-	float StateTimer = 0.f;
-	float BiteWaitDuration = 4.f;
-	float SplashRingAlpha = 0.f;
-	float WaveClock = 0.f;
 };

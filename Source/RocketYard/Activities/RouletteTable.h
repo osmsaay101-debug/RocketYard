@@ -26,6 +26,9 @@ struct FRouletteBet
 	/** RYCasino: 0..36 the numbers, then rows, dozens and even chances */
 	UPROPERTY() uint8 Field = 0;
 	UPROPERTY() int32 Amount = 0;
+
+	/** G-153, server only: whose chips these are, also when his body is gone */
+	FCasinoPayee Payee;
 };
 
 USTRUCT()
@@ -75,6 +78,7 @@ public:
 protected:
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
+	virtual void ServerCutShort() override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
 	FRouletteShown Shown;
@@ -91,8 +95,17 @@ private:
 	void ServerTick();
 	void ServerSpin();
 	void ServerSettle();
-	/** The ship casts off or the night is over: chips that still lie there go back */
-	void ServerClose();
+	/** The ship casts off or the night is over: chips that still lie there go back. Why: the first words of what is told */
+	void ServerClose(const TCHAR* Why);
+	struct FAccount
+	{
+		FCasinoPayee Payee;
+		int32 Staked = 0;
+		/** With Shown.Number */
+		int32 Back = 0;
+	};
+	/** All chips of one player together */
+	TArray<FAccount> Accounts() const;
 	void Publish();
 	int32 StakeOf(const ACH_Prisoner* Prisoner, int32 Field) const;
 	TArray<TWeakObjectPtr<ACH_Prisoner>> Ready;
@@ -100,6 +113,8 @@ private:
 	// ---- every machine
 	void PlaceWheel(double Now);
 	void DrawTable(double Now);
+	/** The croupier pays: chips jump up at the number, and whoever has won hears it */
+	void Cheer() const;
 	/** How the wheel stood when this round began */
 	static float WheelStart(int32 Round);
 	FVector OwnerSide(const ACH_Prisoner* Who) const;

@@ -12,6 +12,15 @@ import unreal
 
 TABLES = {
     "DT_Watch": "WatchRulesRow",
+    "DT_CasinoRules": "CasinoRulesRow",
+    "DT_WorkDrops": "WorkDropRow",        # names with Turkish letters
+    "DT_LabyrinthLoot": "LabyrinthLootRow",
+    "DT_CaveLuck": "CaveLuckRow",
+    "DT_CaveDays": "CaveDayRow",
+    "DT_CaveOddities": "CaveOddityRow",
+    "DT_CornPull": "CornPullRow",
+    "DT_FishFight": "FishFightRow",
+    "DT_RocketCrew": "RocketCrewRow",
 }
 DATA = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "Data")
 EAL, F = unreal.EditorAssetLibrary, unreal.DataTableFunctionLibrary

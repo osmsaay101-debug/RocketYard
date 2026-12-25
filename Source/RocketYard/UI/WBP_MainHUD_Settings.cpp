@@ -5,14 +5,14 @@
 
 void UWBP_MainHUDBase::RefreshSettingsMenuLabels()
 {
-	static const TCHAR* QualNames[4] = { TEXT("DUSUK"), TEXT("ORTA"), TEXT("YUKSEK"), TEXT("EPIK") };
-	static const TCHAR* WinNames[3]  = { TEXT("TAM EKRAN"), TEXT("CERCEVESIZ"), TEXT("PENCERELI") };
+	static const TCHAR* QualNames[4] = { TEXT("DÜŞÜK"), TEXT("ORTA"), TEXT("YÜKSEK"), TEXT("EPİK") };
+	static const TCHAR* WinNames[3]  = { TEXT("TAM EKRAN"), TEXT("ÇERÇEVESİZ"), TEXT("PENCERELİ") };
 	static const TCHAR* ResNames[4]  = { TEXT("1280x720"), TEXT("1600x900"), TEXT("1920x1080"), TEXT("2560x1440") };
 
 	if (Txt_SettingsQuality)     Txt_SettingsQuality->SetText(FText::FromString(QualNames[FMath::Clamp(PendingQualityLevel, 0, 3)]));
 	if (Txt_SettingsWindowMode)  Txt_SettingsWindowMode->SetText(FText::FromString(WinNames[FMath::Clamp(PendingWindowModeIdx, 0, 2)]));
 	if (Txt_SettingsResolution)  Txt_SettingsResolution->SetText(FText::FromString(ResNames[FMath::Clamp(PendingResolutionIdx, 0, 3)]));
-	if (Txt_SettingsVSync)       Txt_SettingsVSync->SetText(FText::FromString(bPendingVSync ? TEXT("ACIK") : TEXT("KAPALI")));
+	if (Txt_SettingsVSync)       Txt_SettingsVSync->SetText(FText::FromString(bPendingVSync ? TEXT("AÇIK") : TEXT("KAPALI")));
 	if (Txt_SettingsSensitivity) Txt_SettingsSensitivity->SetText(FText::FromString(FString::Printf(TEXT("Fare Hassasiyeti: %.2fx"), PendingSensitivity)));
 	if (Txt_SettingsVolume)      Txt_SettingsVolume->SetText(FText::FromString(FString::Printf(TEXT("Ana Ses Seviyesi: %%%d"), FMath::RoundToInt(PendingMasterVolume * 100.f))));
 }
@@ -91,7 +91,7 @@ void UWBP_MainHUDBase::HandleSettingsApplyClicked()
 		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), PendingMasterVolume, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
-	ShowNotification(FText::FromString(TEXT("Ayarlar uygulandi ve kaydedildi!")), ENotifySeverity::Success, 2.5f);
+	ShowNotification(FText::FromString(TEXT("Ayarlar uygulandı ve kaydedildi!")), ENotifySeverity::Success, 2.5f);
 	HandleSettingsBackClicked();
 }
 

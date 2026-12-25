@@ -13,6 +13,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
+#include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
 
@@ -123,10 +124,16 @@ float ABlackjackTable::TurnSeconds() const
 	return FMath::Min(Law.BlackjackTurnSeconds, Law.BlackjackRoundSeconds / FMath::Max(1, NumStakes()));
 }
 
+float ABlackjackTable::RoundSeconds(int32 Hands)
+{
+	const FCasinoRulesRow& Law = Rules();
+	return FMath::Min(Law.BlackjackTurnSeconds * FMath::Max(1, Hands), Law.BlackjackRoundSeconds) + 10.f; // and the croupier's own cards
+}
+
 FText ABlackjackTable::GetInteractPrompt_Implementation() const
 {
-	const bool bFree = Shown.Places.ContainsByPredicate([](const FBlackjackPlace& P) { return P.Who == nullptr; });
-	return FText::FromString(!IsOpen() ? TEXT("Blackjack (Gece Açılır)") : bFree ? TEXT("[E] Blackjack Oyna") : TEXT("Masa Dolu"));
+	const bool bFree = Shown.Places.ContainsByPredicate([](const FBlackjackPlace& P) { return P.IsFree(); });
+	return FText::FromString(!IsOpen() ? TEXT("Blackjack (gece açılır)") : bFree ? TEXT("[E] Blackjack oyna") : TEXT("Masa dolu"));
 }
 
 // ------------------------------------------------------------------------------------------------------------- server
@@ -134,7 +141,13 @@ FText ABlackjackTable::GetInteractPrompt_Implementation() const
 void ABlackjackTable::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner)
 {
 	ServerFreePlaces(false);
+	const FCasinoPayee Payee(Prisoner);
 	int32 Place = PlaceOf(Prisoner); // came back while his hand is still played
+	if (Place == INDEX_NONE && !Payee.Key.IsEmpty())
+	{
+		// G-153: the same with a new body
+		Place = Shown.Places.IndexOfByPredicate([&Payee](const FBlackjackPlace& P) { return P.Bet > 0 && !IsValid(P.Who) && P.Payee.Key == Payee.Key; });
+	}
 	if (Place == INDEX_NONE)
 	{
 		const FVector At = GetActorTransform().InverseTransformPosition(Prisoner->GetActorLocation());
@@ -142,7 +155,7 @@ void ABlackjackTable::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Pr
 		for (int32 i = 0; i < NumPlaces; ++i)
 		{
 			const double Away = FVector::DistSquared2D(At, StakePlace(i));
-			if (!Shown.Places[i].Who && Away < Nearest)
+			if (Shown.Places[i].IsFree() && Away < Nearest)
 			{
 				Nearest = Away;
 				Place = i;
@@ -156,6 +169,8 @@ void ABlackjackTable::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Pr
 	}
 	const bool bNew = Shown.Places[Place].Who != Prisoner;
 	Shown.Places[Place].Who = Prisoner;
+	Shown.Places[Place].Payee = Payee;
+	Shown.Places[Place].Idle = 0.f;
 	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
 	{
 		if (bNew)
@@ -166,12 +181,32 @@ void ABlackjackTable::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Pr
 	}
 	if (Shown.Phase == EBlackjackPhase::Bets)
 	{
-		Shown.PhaseEnd = FMath::Max(Shown.PhaseEnd, ServerNow() + 6.0); // he may want to join in
+		Shown.PhaseEnd = FMath::Min(LatestDeal, FMath::Max(Shown.PhaseEnd, ServerNow() + 6.0)); // he may want to join in
 	}
+	StartWatch();
 	Publish();
 }
 
-void ABlackjackTable::ServerFreePlaces(bool bAll)
+bool ABlackjackTable::ServerWatch()
+{
+	ServerFreePlaces(false);
+	bool bAnybody = false;
+	for (FBlackjackPlace& Place : Shown.Places)
+	{
+		if (IsAt(Place.Who))
+		{
+			bAnybody = true;
+			Place.Idle = Place.Bet > 0 ? 0.f : Place.Idle + 1.f;
+			if (Shown.Phase <= EBlackjackPhase::Bets && Place.Idle > Rules().IdleSeconds)
+			{
+				SendIdlerAway(Place.Who);
+			}
+		}
+	}
+	return bAnybody;
+}
+
+void ABlackjackTable::ServerFreePlaces(bool bAll, const TCHAR* Why)
 {
 	if (Shown.Phase > EBlackjackPhase::Bets)
 	{
@@ -182,7 +217,7 @@ void ABlackjackTable::ServerFreePlaces(bool bAll)
 	{
 		if ((bAll || !IsAt(Place.Who)) && (Place.Who || Place.Bet > 0))
 		{
-			PayCoins(Place.Who, Place.Bet);
+			GiveBack(GetWorld(), TEXT("blackjack"), Place.Payee, Place.Bet, Why);
 			ACH_Prisoner* Stays = bAll && IsAt(Place.Who) ? Place.Who.Get() : nullptr;
 			Place = FBlackjackPlace();
 			Place.Who = Stays;
@@ -212,8 +247,12 @@ void ABlackjackTable::ServerStakesChanged(bool bFirst)
 		bAny |= Place.Bet > 0;
 	}
 	const double Now = ServerNow();
+	if (bFirst)
+	{
+		LatestDeal = Now + Rules().BlackjackMaxWaitSeconds;
+	}
 	Shown.Phase = bAny ? EBlackjackPhase::Bets : EBlackjackPhase::Open;
-	Shown.PhaseEnd = bAll ? Now + 3.0 : bFirst ? Now + Rules().BlackjackBetSeconds : FMath::Max(Shown.PhaseEnd, Now + 3.0);
+	Shown.PhaseEnd = FMath::Min(LatestDeal, bAll ? Now + 3.0 : bFirst ? Now + Rules().BlackjackBetSeconds : FMath::Max(Shown.PhaseEnd, Now + 3.0));
 	Publish();
 }
 
@@ -235,9 +274,10 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 		return;
 	}
 	FBlackjackPlace& Place = Shown.Places[Mine];
+	Place.Idle = 0.f;
 	if (Shown.Phase <= EBlackjackPhase::Bets)
 	{
-		if (!IsOpen() || Choice < 0 || Choice > Law.BlackjackChips.Num())
+		if (Choice < 0 || Choice > Law.BlackjackChips.Num())
 		{
 			return;
 		}
@@ -245,16 +285,26 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 		{
 			if (Place.Bet > 0)
 			{
-				PayCoins(Prisoner, Place.Bet);
+				PayPlayer(GetWorld(), Place.Payee, Place.Bet);
 				Place.Bet = 0;
 				ServerStakesChanged(false);
 			}
 			return;
 		}
+		if (!IsOpen())
+		{
+			Tell(PC, TEXT("Gemi kalkıyor, masa kapandı."));
+			return;
+		}
+		if (SecondsToCastOff() < RoundSeconds(NumStakes() + (Place.Bet > 0 ? 0 : 1)))
+		{
+			Tell(PC, TEXT("Krupiye: gemi kalkmadan yeni el yetişmez."));
+			return;
+		}
 		const int32 Value = Law.BlackjackChips[Choice];
 		if (Place.Bet + Value > Law.BlackjackMaxStake)
 		{
-			Tell(PC, FString::Printf(TEXT("Krupiye: En çok $%d."), Law.BlackjackMaxStake));
+			Tell(PC, FString::Printf(TEXT("Krupiye: en çok $%d."), Law.BlackjackMaxStake));
 		}
 		else if (!TakeCoins(Prisoner, Value))
 		{
@@ -263,6 +313,7 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 		else
 		{
 			Place.Bet += Value;
+			Place.Payee = FCasinoPayee(Prisoner);
 			ServerStakesChanged(Shown.Phase == EBlackjackPhase::Open);
 		}
 		return;
@@ -300,6 +351,11 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 
 void ABlackjackTable::ServerStart()
 {
+	if (SecondsToCastOff() < RoundSeconds(NumStakes()))
+	{
+		ServerFreePlaces(true, TEXT("Gemi kalkmadan bu el yetişmez,"));
+		return;
+	}
 	int32 Bets[NumPlaces];
 	for (int32 i = 0; i < NumPlaces; ++i)
 	{
@@ -319,20 +375,59 @@ void ABlackjackTable::ServerStart()
 	Publish();
 }
 
-void ABlackjackTable::ServerSettle()
+void ABlackjackTable::ServerCutShort()
+{
+	using EStage = FRYBlackjack::EStage;
+	if (Shown.Phase <= EBlackjackPhase::Bets)
+	{
+		ServerFreePlaces(true, TEXT("Masa kapandı,"));
+		return;
+	}
+	if (Shown.Phase != EBlackjackPhase::Play)
+	{
+		return; // everybody has his money
+	}
+	// Whoever could still have played on gets his stake back; for the others the croupier plays the round to its end at once
+	uint32 CutHands = 0;
+	for (int32 i = 0; i < NumPlaces; ++i)
+	{
+		const bool bOpen = Game.GetStage() == EStage::Dealing || (Game.GetStage() == EStage::Players && Game.GetState(i) == ERYBlackjackHand::Playing);
+		CutHands |= bOpen && Game.GetBet(i) > 0 ? 1u << i : 0u;
+	}
+	for (int32 Guard = 0; Guard < 200 && Game.GetStage() != EStage::Done; ++Guard)
+	{
+		if (Game.GetStage() == EStage::Players)
+		{
+			Game.Stand(Game.GetTurn());
+		}
+		else
+		{
+			Game.Step();
+		}
+	}
+	ServerSettle(CutHands);
+}
+
+void ABlackjackTable::ServerSettle(uint32 CutHands)
 {
 	Shown.Phase = EBlackjackPhase::Result;
 	Shown.PhaseEnd = ServerNow() + RYBlackjack::ResultTime;
 	for (int32 i = 0; i < NumPlaces; ++i)
 	{
 		FBlackjackPlace& Place = Shown.Places[i];
-		if (Game.GetBet(i) > 0)
+		const int32 Bet = Game.GetBet(i);
+		if (Bet > 0 && (CutHands & (1u << i)) != 0)
+		{
+			Place.Back = Bet;
+			GiveBack(GetWorld(), TEXT("blackjack"), Place.Payee, Bet, TEXT("Oyun yarıda kaldı,"));
+		}
+		else if (Bet > 0)
 		{
 			Place.Back = Game.GetReturn(i);
-			PayCoins(Place.Who, Place.Back);
+			EndRound(GetWorld(), TEXT("blackjack"), Place.Payee, Bet, Place.Back);
 			if (!IsAt(Place.Who)) // the others read it on the panel
 			{
-				TellPrisoner(Place.Who, Place.Back > 0 ? FString::Printf(TEXT("Blackjack: $%d aldın."), Place.Back) : FString::Printf(TEXT("Blackjack: -$%d"), Place.Bet));
+				TellPrisoner(Place.Payee.Body(), Place.Back > 0 ? FString::Printf(TEXT("Blackjack: $%d aldın."), Place.Back) : FString::Printf(TEXT("Blackjack: -$%d"), Bet));
 			}
 		}
 	}
@@ -369,7 +464,7 @@ void ABlackjackTable::ServerTick()
 	case EBlackjackPhase::Bets:
 		if (!IsOpen())
 		{
-			ServerFreePlaces(true);
+			ServerFreePlaces(true, TEXT("Gemi kalkıyor,"));
 		}
 		else if (Now >= Shown.PhaseEnd)
 		{
@@ -378,6 +473,11 @@ void ABlackjackTable::ServerTick()
 		break;
 	case EBlackjackPhase::Play:
 	{
+		if (!IsOpen() && Game.GetStage() < EStage::House)
+		{
+			ServerCutShort(); // the ship leaves: nobody can decide any more
+			break;
+		}
 		if (Now < NextStep)
 		{
 			break;
@@ -413,8 +513,10 @@ void ABlackjackTable::ServerTick()
 			for (FBlackjackPlace& Place : Shown.Places)
 			{
 				ACH_Prisoner* Who = IsAt(Place.Who) ? Place.Who.Get() : nullptr;
+				const float Idle = Place.Bet > 0 ? 0.f : FMath::Clamp(Place.Idle, 0.f, FMath::Max(0.f, Rules().IdleSeconds - 20.f)); // the round took his time
 				Place = FBlackjackPlace();
 				Place.Who = Who;
+				Place.Idle = Idle;
 			}
 			Publish();
 		}
@@ -592,6 +694,7 @@ void ABlackjackTable::DrawChips(double Now)
 {
 	const bool bResult = Shown.Phase == EBlackjackPhase::Result;
 	const double Age = bResult ? Now - (Shown.PhaseEnd - RYBlackjack::ResultTime) : 0.0;
+	const bool bPaysNow = bResult && SoundStep == 0 && Age > RYBlackjack::PayStart;
 	bool bWon = false;
 	for (int32 i = 0; i < NumPlaces; ++i)
 	{
@@ -618,6 +721,10 @@ void ABlackjackTable::DrawChips(double Now)
 			continue;
 		}
 		bWon |= Place.Back > Place.Bet;
+		if (bPaysNow && Place.Back > Place.Bet)
+		{
+			WinBurst(At + FVector(0.f, 0.f, 2.f), static_cast<ERYBlackjackHand>(Place.State) == ERYBlackjackHand::Blackjack ? 16 : 8);
+		}
 		const float Way = RYBlackjack::Ease(Age, RYBlackjack::HomeStart, RYBlackjack::HomeEnd);
 		if (Way < 1.f)
 		{
@@ -628,7 +735,7 @@ void ABlackjackTable::DrawChips(double Now)
 			}
 		}
 	}
-	if (bResult && ((SoundStep == 0 && Age > RYBlackjack::PayStart) || (SoundStep == 1 && Age > RYBlackjack::HomeStart)))
+	if (bPaysNow || (bResult && SoundStep == 1 && Age > RYBlackjack::HomeStart))
 	{
 		if (SoundStep == 0 || bWon)
 		{
@@ -751,7 +858,8 @@ bool ABlackjackTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 	const bool bMyTurn = Shown.Phase == EBlackjackPhase::Play && Shown.Turn == Mine;
 	if (bBetting)
 	{
-		Out.Status = FText::FromString(!IsOpen() ? TEXT("Gemi kalkıyor, masa kapandı") : Place.Bet > 0 ? TEXT("Kartlar geliyor") : TEXT("Bahsini koy"));
+		Out.Status = FText::FromString(!IsOpen() ? TEXT("Gemi kalkıyor, masa kapandı") : Place.Bet > 0 ? TEXT("Kartlar geliyor")
+			: SecondsToCastOff() < RoundSeconds(NumStakes() + 1) ? TEXT("Gemi kalkmadan yeni el yetişmez") : TEXT("Bahsini koy"));
 		if (Shown.Phase == EBlackjackPhase::Bets)
 		{
 			AddClock(Rules().BlackjackBetSeconds);
@@ -779,17 +887,19 @@ bool ABlackjackTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 	if (bBetting)
 	{
 		const bool bTake = !Values.IsValidIndex(ChipChoice);
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(bTake ? FString(TEXT("Bahsini Geri Al")) : FString::Printf(TEXT("%s Koy"), *ChipText(Values, ChipChoice))), Place.Bet == 0));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(bTake ? FString(TEXT("Bahsini geri al")) : FString::Printf(TEXT("%s koy"), *ChipText(Values, ChipChoice))), Place.Bet == 0));
 		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Fiş: %s"), *ChipText(Values, ChipChoice)))));
 	}
 	else if (bMyTurn)
 	{
-		const bool bCanDouble = Place.Cards.Num() == 2 && CoinsOf(Local) >= Place.Bet;
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), bCanDouble && bOnStake ? INVTEXT("Katla") : INVTEXT("Kart Çek"), true));
+		// G-153: the same question as in TactileLocalInput: a click on his chips never draws a card, also when he cannot pay the double
+		const bool bPair = Place.Cards.Num() == 2, bCanPay = CoinsOf(Local) >= Place.Bet;
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), !bPair || !bOnStake ? INVTEXT("Kart çek") : bCanPay ? FText::FromString(FString::Printf(TEXT("Katla (+$%d)"), Place.Bet))
+			: INVTEXT("Katlamaya paran yetmiyor"), !bPair || !bOnStake || bCanPay));
 		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Kal"), true));
-		if (bCanDouble && !bOnStake)
+		if (bPair && bCanPay && !bOnStake)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Fişine Bak"), INVTEXT("Katla")));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Fişine bak"), INVTEXT("Katla")));
 		}
 	}
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));

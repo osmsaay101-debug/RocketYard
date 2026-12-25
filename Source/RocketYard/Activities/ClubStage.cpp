@@ -563,7 +563,7 @@ void AClubStage::ServerWatch(float Seconds)
 	Unpaid += Seconds;
 	if (Unpaid >= PatienceSeconds)
 	{
-		TellAboard(TEXT("Para atan yok! Dansoz kustu, sahneye Dayi cikiyor."));
+		TellAboard(TEXT("Para atan yok! Dansöz küstü, sahneye Dayı çıkıyor."));
 		StartAct(EClubPerformer::Dayi, true);
 		return;
 	}
@@ -571,7 +571,7 @@ void AClubStage::ServerWatch(float Seconds)
 	{
 		Act.bBored = true;
 		ForceNetUpdate();
-		TellAboard(TEXT("Dansoz sikildi, para atan yok..."));
+		TellAboard(TEXT("Dansöz sıkıldı, para atan yok..."));
 	}
 }
 
@@ -620,7 +620,7 @@ void AClubStage::ServerToss(ACH_Prisoner* Prisoner)
 	}
 	if (!Prisoner->GetStashComponent()->SpendPersonalCoins(TossCost))
 	{
-		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Atacak paran yok, %d lazim."), TossCost), ENotifySeverity::Warning);
+		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Atacak paran yok, %d lazım."), TossCost), ENotifySeverity::Warning);
 		return;
 	}
 	const int32 First = BillsThrown;
@@ -635,7 +635,7 @@ void AClubStage::ServerToss(ACH_Prisoner* Prisoner)
 		PaidForReturn += TossCost;
 		if (PaidForReturn >= ReturnCost)
 		{
-			TellAboard(TEXT("Dayi parasini aldi, dansoz geri donuyor!"));
+			TellAboard(TEXT("Dayı parasını aldı, dansöz geri dönüyor!"));
 			StartAct(EClubPerformer::Dancer, true);
 		}
 	}
@@ -659,12 +659,12 @@ void AClubStage::ServerBuy(ACH_Prisoner* Prisoner, int32 Kind)
 	}
 	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
-		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
+		ClubLocal::Tell(Prisoner, TEXT("Önce elindekini bitir."));
 		return;
 	}
 	if (Drink->Price > 0 && !Prisoner->GetStashComponent()->SpendPersonalCoins(Drink->Price))
 	{
-		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, %d lazim."), Drink->Price), ENotifySeverity::Warning);
+		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, %d lazım."), Drink->Price), ENotifySeverity::Warning);
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -755,7 +755,7 @@ void AClubStage::ServerTake(ACH_Prisoner* Prisoner, AClubGlass* Glass)
 	}
 	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
-		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
+		ClubLocal::Tell(Prisoner, TEXT("Önce elindekini bitir."));
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -784,7 +784,7 @@ void AClubStage::SitDown(ACH_Prisoner* Prisoner, int32 Seat)
 	}
 	if (const ACH_Prisoner* Other = SeatedIn(Seat); Other && Other != Prisoner)
 	{
-		ClubLocal::Tell(Prisoner, TEXT("Burasi dolu."));
+		ClubLocal::Tell(Prisoner, TEXT("Burası dolu."));
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -1026,7 +1026,7 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 		return FText::GetEmpty();
 	}
 	const FString Use = RYUseKeys::Tag(ERYUse::Use), Ride = RYUseKeys::Tag(ERYUse::Ride);
-	const FString More = Mine ? FString(TEXT("   -   [Sol Tik] Ic")) : bSeated ? TEXT("   -   ") + Ride + TEXT(" Kalk") : FString();
+	const FString More = Mine ? FString(TEXT("   -   [Sol Tık] İç")) : bSeated ? TEXT("   -   ") + Ride + TEXT(" Kalk") : FString();
 	const int32 Coins = Prisoner->GetStashComponent()->PersonalBlackMarketCoins;
 	const FLook Look = Stage->IsOpen() ? Stage->FindLook(Prisoner) : FLook();
 	switch (Look.What)
@@ -1035,29 +1035,29 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 	{
 		if (Coins < Stage->TossCost)
 		{
-			return FText::FromString(FString::Printf(TEXT("Atacak paran yok (%d lazim)"), Stage->TossCost) + More);
+			return FText::FromString(FString::Printf(TEXT("Atacak paran yok (%d lazım)"), Stage->TossCost) + More);
 		}
 		FString Line = FString::Printf(TEXT("%s Para At (%d)"), *Use, Stage->TossCost);
 		if (!ClubLocal::IsDancer(Stage->Act.Who))
 		{
 			OutProgress = FMath::Clamp(static_cast<float>(Stage->PaidForReturn) / Stage->ReturnCost, 0.02f, 1.f);
-			Line += FString::Printf(TEXT("   -   Dansoz icin %d/%d"), Stage->PaidForReturn, Stage->ReturnCost);
+			Line += FString::Printf(TEXT("   -   Dansöz için %d/%d"), Stage->PaidForReturn, Stage->ReturnCost);
 		}
 		else if (Stage->Act.bBored)
 		{
-			Line += TEXT("   -   Sikildi, gidecek!");
+			Line += TEXT("   -   Sıkıldı, gidecek!");
 		}
 		return FText::FromString(Line + More);
 	}
 	case ELook::Drink:
 		if (const FRYClubDrinkRow* Drink = Stage->DrinkRow(Look.Index); Drink && !Mine)
 		{
-			return FText::FromString(Coins < Drink->Price ? FString::Printf(TEXT("%s: %d lazim"), *Drink->DisplayName.ToString(), Drink->Price)
+			return FText::FromString(Coins < Drink->Price ? FString::Printf(TEXT("%s: %d lazım"), *Drink->DisplayName.ToString(), Drink->Price)
 				: FString::Printf(TEXT("%s %s Al (%d)"), *Use, *Drink->DisplayName.ToString(), Drink->Price));
 		}
 		break;
 	case ELook::Seat:
-		return FText::FromString(Stage->SeatedIn(Look.Index) ? FString(TEXT("Burasi Dolu")) : Ride + TEXT(" Otur"));
+		return FText::FromString(Stage->SeatedIn(Look.Index) ? FString(TEXT("Burası Dolu")) : Ride + TEXT(" Otur"));
 	case ELook::Other:
 		if (!bSeated)
 		{
@@ -1069,8 +1069,8 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 	}
 	if (const FRYClubDrinkRow* Drink = Mine ? Stage->DrinkRow(Mine->Kind) : nullptr)
 	{
-		return FText::FromString(FString::Printf(TEXT("[Sol Tik] %s Ic (%d/%d)   -   %s"), *Drink->DisplayName.ToString(), Mine->SipsLeft, Drink->Sips,
-			bSeated ? *(Ride + TEXT(" Kalk")) : *(Use + TEXT(" Birak"))));
+		return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s İç (%d/%d)   -   %s"), *Drink->DisplayName.ToString(), Mine->SipsLeft, Drink->Sips,
+			bSeated ? *(Ride + TEXT(" Kalk")) : *(Use + TEXT(" Bırak"))));
 	}
 	return bSeated ? FText::FromString(Ride + TEXT(" Kalk")) : FText::GetEmpty();
 }

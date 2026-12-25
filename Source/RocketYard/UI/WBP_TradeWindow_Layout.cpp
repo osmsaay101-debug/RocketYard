@@ -1,4 +1,5 @@
 #include "UI/WBP_TradeWindow.h"
+#include "UI/RYScrapStyle.h"
 #include "AI_And_Events/COMP_Trader.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -86,13 +87,7 @@ namespace
 	/** FString::ToUpper knows only A..Z */
 	FString Capitals(FString Text)
 	{
-		static const TPair<const TCHAR*, const TCHAR*> Letters[] = { { TEXT("i"), TEXT("İ") }, { TEXT("ı"), TEXT("I") }, { TEXT("ö"), TEXT("Ö") },
-			{ TEXT("ü"), TEXT("Ü") }, { TEXT("ş"), TEXT("Ş") }, { TEXT("ç"), TEXT("Ç") }, { TEXT("ğ"), TEXT("Ğ") } };
-		for (const TPair<const TCHAR*, const TCHAR*>& Letter : Letters)
-		{
-			Text.ReplaceInline(Letter.Key, Letter.Value, ESearchCase::CaseSensitive);
-		}
-		return Text.ToUpper();
+		return RYScrap::Upper(Text);
 	}
 
 	/** Long names get smaller instead of running out of the card */

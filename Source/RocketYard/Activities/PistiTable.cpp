@@ -62,6 +62,9 @@ namespace RYCardTable
 		static const TCHAR* Names[] = { TEXT("Maça"), TEXT("Kupa"), TEXT("Karo"), TEXT("Sinek") };
 		return Suit >= 0 && Suit < 4 ? Names[Suit] : TEXT("");
 	}
+
+	/** In a sentence; the panel's titles are written in capitals */
+	const TCHAR* const KindNames[APistiTable::NumKinds] = { TEXT("Pişti"), TEXT("Batak"), TEXT("Eşli batak"), TEXT("Gömmeli batak"), TEXT("Eşli gömmeli batak") };
 }
 using namespace RYCardTable;
 
@@ -91,6 +94,7 @@ APistiTable::APistiTable()
 	AddSound(BurySounds, TEXT("/Game/Audio/Cards/SFX_Card_Bury_01.SFX_Card_Bury_01"));
 	AddSound(BurySounds, TEXT("/Game/Audio/Cards/SFX_Card_Bury_02.SFX_Card_Bury_02"));
 	BuryDoneSound = LoadQuiet<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Bury_Done.SFX_Card_Bury_Done"));
+	MatchWonSound = LoadQuiet<USoundBase>(TEXT("/Game/Audio/Okey/SFX_Okey_Win.SFX_Okey_Win"));
 	PlayAnim = LoadQuiet<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Sit_Cards_Play.Anim_Prisoner_V3_Sit_Cards_Play"));
 }
 
@@ -128,34 +132,68 @@ bool APistiTable::SeesOwnFan(int32 Seat) const
 
 void APistiTable::ClearTotals()
 {
-	for (int16& Sum : Shown.Total)
+	Counts.Reset();
+	HandsPlayed = 0;
+	Shown.Champion = 0;
+	for (int32 i = 0; i < NumSeats; ++i)
 	{
-		Sum = 0;
+		Shown.Total[i] = static_cast<int16>(Sitters[i] ? JoinCount(i, 0, 0) : 0);
 	}
 }
 
 void APistiTable::SeatTaken(int32 Seat)
 {
-	// Other players round the table: their count starts again, and the last result goes away
-	ClearTotals();
-	if (Shown.Phase == EPistiPhase::Result)
+	// G-153: the others keep what they have, and he has what he had when he got up
+	Shown.Total[Seat] = static_cast<int16>(JoinCount(Seat, 0, 0));
+	if (IsInHand(Seat))
 	{
-		EndDeck();
+		// He is back in the same deck: his hand, and the whole time if it is his turn
+		Shown.TurnEnd = Shown.Turn == Seat ? 0.f : Shown.TurnEnd;
+		Publish(Shown.Turn != Seat);
+	}
+	else if (Shown.Phase == EPistiPhase::Result)
+	{
+		Shown.Joined |= 1 << Seat;
 	}
 }
 
 void APistiTable::SeatLeft(int32 Seat, const FString& Name)
 {
-	const bool bPlayed = Shown.Phase == EPistiPhase::Play && (Shown.Seats & (1 << Seat));
+	Shown.Total[Seat] = 0;
+	if (IsInHand(Seat))
+	{
+		int32 Left = 0;
+		for (const int32 Other : Order)
+		{
+			Left += Sitters[Other] != nullptr;
+		}
+		if (Left >= 2)
+		{
+			TellAll(FString::Printf(TEXT("%s masadan kalktı, elini masa oynuyor."), *Name));
+			Publish(Shown.Turn != Seat);
+		}
+		else
+		{
+			TellAll(FString::Printf(TEXT("%s masadan kalktı, el puansız bitti."), *Name));
+			EndDeck();
+		}
+	}
+	else if (Shown.Phase == EPistiPhase::Result && NumSeated() == 0)
+	{
+		EndDeck(); // nobody reads it any more
+	}
+}
+
+const TCHAR* APistiTable::GameKindName(int32 Kind) const
+{
+	return KindNames[FMath::Clamp(Kind, 0, NumKinds - 1)];
+}
+
+void APistiTable::ChangeGameKind(int32 Kind)
+{
+	Shown.Kind = static_cast<ERYCardGame>(FMath::Clamp(Kind, 0, NumKinds - 1));
 	ClearTotals();
-	if (bPlayed || Shown.Phase == EPistiPhase::Result)
-	{
-		EndDeck();
-	}
-	if (bPlayed)
-	{
-		TellAll(FString::Printf(TEXT("%s masadan kalktı, el bozuldu."), *Name));
-	}
+	EndDeck();
 }
 
 void APistiTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
@@ -168,16 +206,14 @@ void APistiTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	}
 	if (Shown.Phase != EPistiPhase::Play)
 	{
-		// Whoever sits here may deal or change the game; between two decks nobody loses anything by it
-		if (Choice == DealChoice)
+		// Whoever sits here may deal; another game takes everybody's count away, so the others are asked (G-153)
+		if (Choice != DealChoice)
+		{
+			HandleAsk(Seat, Choice);
+		}
+		else if (!Ask.IsOpen())
 		{
 			Deal(Seat);
-		}
-		else if (Choice >= KindChoice && Choice < KindChoice + NumKinds && Choice != KindChoice + static_cast<int32>(Shown.Kind))
-		{
-			Shown.Kind = static_cast<ERYCardGame>(Choice - KindChoice);
-			ClearTotals();
-			EndDeck();
 		}
 	}
 	else if (Seat == Shown.Turn)
@@ -262,7 +298,12 @@ bool APistiTable::Deal(int32 Seat)
 	{
 		return false;
 	}
+	if (Shown.Champion != 0)
+	{
+		ClearTotals(); // that match is won
+	}
 	Order = Now;
+	Shown.Joined = 0;
 	Shown.Phase = EPistiPhase::Play;
 	Shown.Seats = Mask;
 	Shown.Dealer = static_cast<uint8>(Now[Dealer]);
@@ -299,21 +340,52 @@ void APistiTable::PlayCard(int32 Seat, uint8 Card, bool bByServer)
 		Did = static_cast<uint8>(Take);
 		Rules.DealIfNeeded();
 	}
-	bAway[Seat] = bByServer;
+	MarkMove(Seat, bByServer);
 	++Shown.Move;
 	Shown.MoveSeat = static_cast<uint8>(Seat);
 	Shown.MoveCard = Card;
 	Shown.MoveTake = Did;
 	if (Shown.IsBatak() ? Batak.IsOver() : Rules.IsOver())
 	{
-		Shown.Phase = EPistiPhase::Result;
-		for (int32 Side = 0; Side < NumSides(); ++Side)
-		{
-			Shown.Points[Side] = static_cast<int16>(Shown.IsBatak() ? Batak.GetPoints(Side) : Rules.GetPoints(Side));
-			Shown.Total[Side] += Shown.Points[Side];
-		}
+		FinishDeck();
 	}
 	Publish();
+	if (Shown.Champion != 0)
+	{
+		Announce(FString::Printf(TEXT("%s: %s maçı kazandı, %d puan."), GameKindName(GetGameKind()), *ChampionNames(INDEX_NONE), SideTotal(SideOf(FMath::CountTrailingZeros(static_cast<uint32>(Shown.Champion))))),
+			Shown.LandedAt - ServerNow());
+	}
+}
+
+void APistiTable::FinishDeck()
+{
+	Shown.Phase = EPistiPhase::Result;
+	Shown.Joined = 0;
+	++HandsPlayed;
+	for (int32 Side = 0; Side < NumSides(); ++Side)
+	{
+		Shown.Points[Side] = static_cast<int16>(Shown.IsBatak() ? Batak.GetPoints(Side) : Rules.GetPoints(Side));
+	}
+	for (const int32 Seat : Order)
+	{
+		Shown.Total[Seat] = static_cast<int16>(AddToCount(Seat, Shown.Points[SideOf(Seat)]));
+	}
+	// The match is won by whoever has the most, once that is enough; with the same number at the top another deck decides
+	int32 Best = INDEX_NONE;
+	bool bAlone = false;
+	for (int32 Side = 0; Side < NumSides(); ++Side)
+	{
+		const int32 Sum = SideTotal(Side), Most = Best == INDEX_NONE ? MIN_int32 : SideTotal(Best);
+		bAlone = Sum > Most || (bAlone && Sum < Most);
+		Best = Sum > Most ? Side : Best;
+	}
+	if (bAlone && SideTotal(Best) >= Target())
+	{
+		for (const int32 Seat : Order)
+		{
+			Shown.Champion |= Sitters[Seat] && SideOf(Seat) == Best ? 1 << Seat : 0;
+		}
+	}
 }
 
 void APistiTable::Speak(int32 Seat, int32 Number, bool bByServer)
@@ -321,7 +393,7 @@ void APistiTable::Speak(int32 Seat, int32 Number, bool bByServer)
 	const int32 Player = PlayerOfSeat(Seat);
 	if (Batak.GetStage() == ERYBatakStage::Bid ? Batak.Bid(Player, Number) : Batak.NameTrump(Player, Number))
 	{
-		bAway[Seat] = bByServer;
+		MarkMove(Seat, bByServer);
 		Publish();
 	}
 }
@@ -331,7 +403,7 @@ void APistiTable::BuryCard(int32 Seat, uint8 Card)
 	if (Batak.Bury(PlayerOfSeat(Seat), Card))
 	{
 		Shown.TurnEnd = bAway[Seat] ? 0.f : Shown.TurnEnd; // he is back: the whole time for him, once
-		bAway[Seat] = false;
+		MarkMove(Seat, false);
 		Publish();
 	}
 }
@@ -340,7 +412,7 @@ void APistiTable::TakeBack(int32 Seat)
 {
 	if (Batak.TakeBack(PlayerOfSeat(Seat)))
 	{
-		bAway[Seat] = false;
+		MarkMove(Seat, false);
 		Publish();
 	}
 }
@@ -349,33 +421,40 @@ void APistiTable::OnTurnTimeout()
 {
 	// Nobody can hold the table up: the server plays for whoever does not
 	VacateLost();
-	if (Shown.Phase != EPistiPhase::Play || !Order.IsValidIndex(PlayerOfSeat(Shown.Turn)))
+	const int32 Seat = Shown.Turn;
+	if (Shown.Phase != EPistiPhase::Play || !Order.IsValidIndex(PlayerOfSeat(Seat)))
 	{
 		return;
 	}
 	if (!Shown.IsBatak())
 	{
-		PlayCard(Shown.Turn, Rules.PickFor(Rules.GetTurn()), true);
+		PlayCard(Seat, Rules.PickFor(Rules.GetTurn()), true);
 	}
 	else if (Batak.GetStage() == ERYBatakStage::Cards)
 	{
-		PlayCard(Shown.Turn, Batak.PickCard(Batak.GetTurn()), true);
+		PlayCard(Seat, Batak.PickCard(Batak.GetTurn()), true);
 	}
 	else if (Batak.GetStage() == ERYBatakStage::Bury)
 	{
 		const int32 Player = Batak.GetTurn();
 		while (Batak.GetStage() == ERYBatakStage::Bury && Batak.Bury(Player, Batak.PickBury(Player))) {}
-		bAway[Shown.Turn] = true;
+		MarkMove(Seat, true);
 		Publish();
 	}
 	else
 	{
-		Speak(Shown.Turn, Batak.GetStage() == ERYBatakStage::Bid ? 0 : Batak.PickTrump(Batak.GetTurn()), true);
+		Speak(Seat, Batak.GetStage() == ERYBatakStage::Bid ? 0 : Batak.PickTrump(Batak.GetTurn()), true);
 	}
+	CountAutoMove(Seat); // last: it may take him off his stool, and end the deck with him
 }
 
 void APistiTable::EndDeck()
 {
+	if (Shown.Champion != 0)
+	{
+		ClearTotals();
+	}
+	Shown.Joined = 0;
 	Rules = FRYPistiGame();
 	Batak = FRYBatakGame();
 	Order.Reset();
@@ -389,7 +468,7 @@ void APistiTable::EndDeck()
 	Publish();
 }
 
-void APistiTable::Publish()
+void APistiTable::Publish(bool bSameClock)
 {
 	FTimerManager& Timers = GetWorldTimerManager();
 	Timers.ClearTimer(TurnTimer);
@@ -397,7 +476,7 @@ void APistiTable::Publish()
 	const bool bDeck = bBatak || Rules.GetPlayers() > 0;
 	const bool bBuries = bBatak && Batak.GetStage() == ERYBatakStage::Bury;
 	const bool bStillBuries = bBuries && IsStage(ERYBatakStage::Bury) && Shown.TurnEnd > 0.f; // what was shown until now
-	const float BuryEnd = Shown.TurnEnd;
+	const float OldEnd = Shown.TurnEnd;
 	Shown.Buried = static_cast<uint8>(Batak.GetBuried());
 	Shown.Stock = static_cast<uint8>(bBatak ? Batak.GetOut() + (bBuries ? Batak.GetBuried() : 0) : bDeck ? Rules.GetStock() : RYPisti::NumCards);
 	Shown.Deals = static_cast<uint8>(bBatak ? 1 : Rules.GetDeals());
@@ -437,13 +516,14 @@ void APistiTable::Publish()
 	// The steps the cards take on the screens also say how long the table is busy with them
 	OnRep_Shown();
 	const float Busy = static_cast<float>(FMath::Max(0.0, StepsEnd - GetWorld()->GetTimeSeconds()));
-	Shown.ReadyAt = ServerNow() + Busy;
+	Shown.LandedAt = ServerNow() + Busy;
+	Shown.ReadyAt = Shown.LandedAt + (Shown.Phase == EPistiPhase::Result ? ResultSeconds : 0.f); // everybody still has his finger on the button
 	Shown.TurnEnd = 0.f;
 	if (Shown.Phase == EPistiPhase::Play)
 	{
-		const float Time = bAway[Shown.Turn] ? AwayTurnSeconds : bBuries ? BurySeconds : TurnSeconds;
+		const float Time = TurnTimeOf(Shown.Turn, bBuries ? BurySeconds : TurnSeconds);
 		// One clock for all four cards: burying and taking back must not hold the table up for ever
-		Shown.TurnEnd = bStillBuries ? BuryEnd : Shown.ReadyAt + Time;
+		Shown.TurnEnd = OldEnd > 0.f && (bSameClock || (bStillBuries && Sitters[Shown.Turn])) ? OldEnd : Shown.ReadyAt + Time;
 		Timers.SetTimer(TurnTimer, this, &APistiTable::OnTurnTimeout, FMath::Max(0.05f, Shown.TurnEnd - ServerNow() + 0.4f), false);
 	}
 	ForceNetUpdate();
@@ -585,6 +665,10 @@ void APistiTable::QueueSteps(const FPistiShown& Old)
 			At += LookTime;
 			Add(EStep::Sweep);
 			At += TakeTime;
+		}
+		if (Shown.Champion != 0 && Old.Champion == 0)
+		{
+			Add(EStep::MatchWon);
 		}
 	}
 	Add(EStep::Done);
@@ -790,6 +874,9 @@ void APistiTable::DoStep(const FStep& Step)
 		PlaySoundAt(BuryDoneSound ? BuryDoneSound.Get() : TakeSound.Get(), Middle, 0.9f);
 		break;
 	}
+	case EStep::MatchWon:
+		PlaySoundAt(MatchWonSound, Middle, 1.f);
+		break;
 	case EStep::Done:
 		if (Steps.Num() == 0 && !CardsMatch()) // the state may be further already, and its own steps still to come
 		{
@@ -915,6 +1002,32 @@ int32 APistiTable::SideOf(int32 Seat) const
 	return IsInTeams() ? Player % 2 : Player;
 }
 
+int32 APistiTable::SideTotal(int32 Side) const
+{
+	int32 Most = MIN_int16;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		if (HasPlayed(i) && Sitters[i] && SideOf(i) == Side)
+		{
+			Most = FMath::Max<int32>(Most, Shown.Total[i]);
+		}
+	}
+	return Most;
+}
+
+FString APistiTable::ChampionNames(int32 Me) const
+{
+	TArray<FString> Names;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		if (Shown.Champion & (1 << i))
+		{
+			Names.Add(HasPlayed(i) ? NameFor(i, Me) : FString(TEXT("Kalkan oyuncu")));
+		}
+	}
+	return FString::Join(Names, TEXT(" ve "));
+}
+
 int32 APistiTable::SeatAfter(int32 Seat, int32 Places) const
 {
 	for (int32 i = 0; Places > 0 && i < NumSeats * NumSeats; ++i)
@@ -1008,6 +1121,12 @@ FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) con
 	case EZone::Hand:
 	{
 		const bool bOwn = SeesOwnFan(Card.Whose);
+		if (!Sitters[Card.Whose & 3] && !bForPicture)
+		{
+			// He got up: his cards lie before his stool, closed, and the server plays them
+			const FVector Before(-30.f, (Place - (Count - 1) * 0.5f) * FMath::Min(2.4f, 18.f / FMath::Max(1, Count)), TableTop + 0.03f + CardThick + Place * CardStep);
+			return FTransform(FaceDown, Before) * SeatFrame(Card.Whose);
+		}
 		const bool bPointed = bOwn && Pointed != INDEX_NONE && &Card == &Cards[Pointed];
 		// Batak, his turn: the cards he may not play go down a little
 		const bool bNot = bOwn && Playable.Num() > 0 && Card.Id != RYPisti::Closed && !Playable.Contains(Card.Id);
@@ -1154,9 +1273,9 @@ void APistiTable::Tick(float DeltaSeconds)
 
 	// Still: nothing on its way and nobody of this machine sits here
 	const bool bBusy = bStools || Steps.Num() > 0 || LocalPlayer() || Now < SettledAt;
-	if (Steps.Num() > 0)
+	if (Steps.Num() > 0 || bStools)
 	{
-		SettledAt = Now + 1.0; // the hands close their gaps after the last step
+		SettledAt = Now + 1.0; // the hands close their gaps after the last step; whoever got up has put his cards down
 	}
 	SetActorTickEnabled(bBusy);
 }
@@ -1302,7 +1421,12 @@ void APistiTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Act
 	const bool bAlt = Action == ERYTactileAction::AltPress;
 	if (Shown.Phase != EPistiPhase::Play)
 	{
-		Tactile->LocalSendChoice(this, bAlt ? KindChoice + (static_cast<int32>(Shown.Kind) + 1) % NumKinds : DealChoice);
+		if (ServerNow() < Shown.ReadyAt)
+		{
+			return; // that click was still meant for a card
+		}
+		const int32 Asked = AskChoice(LocalSeat, bAlt);
+		Tactile->LocalSendChoice(this, Asked != INDEX_NONE ? Asked : DealChoice);
 	}
 	else if (IsStage(ERYBatakStage::Bid))
 	{
@@ -1421,14 +1545,15 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 	const bool bTeams = IsInTeams();
 	const int32 Mine = SideOf(Me);
 	const float Now = ServerNow();
-	const bool bResult = Shown.Phase == EPistiPhase::Result && Now >= Shown.ReadyAt;
+	const bool bResult = Shown.Phase == EPistiPhase::Result && Now >= Shown.LandedAt;
 	const auto SideName = [&](int32 Side) -> FString
 	{
 		if (bTeams)
 		{
 			return Side == Mine ? TEXT("Siz") : TEXT("Rakip");
 		}
-		return NameFor(TakenCorner(Side), Me);
+		const int32 Seat = TakenCorner(Side);
+		return Shown.Joined & (1 << Seat) ? FString(TEXT("Kalkan oyuncu")) : NameFor(Seat, Me);
 	};
 
 	// What was said, the trump and who has how many tricks
@@ -1447,23 +1572,20 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 	else
 	{
 		Lines.Add(FString::Printf(TEXT("İhale: %s %d%s%s"), *NameFor(Shown.Bidder, Me), Shown.Bid, Shown.Trump < 4 ? TEXT(", Koz: ") : TEXT(""), SuitName(Shown.Trump)));
-		FString Counts;
+		FString Tricks;
 		for (int32 Side = 0; Side < NumSides(); ++Side)
 		{
 			const int32 S = (Mine + Side) % NumSides();
 			if (bResult)
 			{
-				Lines.Add(FString::Printf(TEXT("%s: %d el, %+d puan, toplam %d"), *SideName(S), Shown.Tricks[S], Shown.Points[S], Shown.Total[S]));
+				Lines.Add(FString::Printf(TEXT("%s: %d el, %+d puan, toplam %d"), *SideName(S), Shown.Tricks[S], Shown.Points[S], SideTotal(S) == MIN_int16 ? 0 : SideTotal(S)));
 			}
 			else
 			{
-				Counts += FString::Printf(TEXT("%s%s %d"), Side > 0 ? TEXT(", ") : TEXT(""), *SideName(S), Shown.Tricks[S]);
+				Tricks += FString::Printf(TEXT("%s%s %d"), Side > 0 ? TEXT(", ") : TEXT(""), *SideName(S), Shown.Tricks[S]);
 			}
 		}
-		if (!bResult)
-		{
-			Lines.Add(TEXT("El: ") + Counts);
-		}
+		Lines.Add(bResult ? FString::Printf(TEXT("Hedef %d"), BatakTarget) : TEXT("El: ") + Tricks);
 	}
 	Out.Subtitle = FText::FromString(FString::Join(Lines, TEXT("\n")));
 
@@ -1478,7 +1600,7 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 	else if (Shown.Phase == EPistiPhase::Play && Now >= Shown.ReadyAt)
 	{
 		const bool bMine = Shown.Turn == Me;
-		const FString Name = SitterName(Sitters[Shown.Turn & 3]);
+		const FString Name = NameFor(Shown.Turn & 3, Me);
 		if (Shown.Stage == static_cast<uint8>(ERYBatakStage::Bid))
 		{
 			Out.Status = FText::FromString(!bMine ? FString::Printf(TEXT("İhale: %s konuşuyor"), *Name)
@@ -1492,7 +1614,9 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 		}
 		else if (Shown.Stage == static_cast<uint8>(ERYBatakStage::Bury))
 		{
-			Out.Status = FText::FromString(FString::Printf(TEXT("%s (%d/%d)"), bMine ? TEXT("Gömeceğin kartı seç") : *FString::Printf(TEXT("%s kart gömüyor"), *Name), Shown.Buried, FRYBatakGame::NumBuried));
+			Out.Status = bMine ? INVTEXT("Gömeceğin kartı seç") : FText::FromString(FString::Printf(TEXT("%s kart gömüyor"), *Name));
+			Out.TallyDone = Shown.Buried;
+			Out.TallyOf = FRYBatakGame::NumBuried;
 		}
 		else
 		{
@@ -1522,11 +1646,13 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 	const bool bCanDeal = CanPlay(Shown.Kind, Seated);
 	const bool bEach = Shown.Kind == ERYCardGame::Batak || Shown.Kind == ERYCardGame::BatakBury;
 
-	if (Shown.Phase == EPistiPhase::Open)
+	// Whoever sat down after the deck has nothing to do with its result: he sees what he waits for
+	if (Shown.Phase == EPistiPhase::Open || (Shown.Phase == EPistiPhase::Result && !HasPlayed(Me)))
 	{
 		static const FText Who[NumKinds] = { INVTEXT("2 ya da 4 kişi oynanır"), INVTEXT("2, 3 ya da 4 kişi, herkes tek"), INVTEXT("4 kişi, karşındaki eşin"),
 			INVTEXT("3 ya da 4 kişi, herkes tek\nİhaleyi alan ortadaki 4 kartı alır, 4 kart gömer"), INVTEXT("4 kişi, karşındaki eşin\nİhaleyi alan ortadaki 4 kartı alır, 4 kart gömer") };
-		Out.Subtitle = Who[Kind];
+		const FString Scores = ScoresOf(Shown.Total, 0, Me);
+		Out.Subtitle = Scores.IsEmpty() ? Who[Kind] : FText::FromString(FString::Printf(TEXT("%s\nHedef %d"), *Scores, Target()));
 		Out.Status = !bCanDeal ? (Seated >= 2 ? FText::FromString(FString::Printf(TEXT("%d kişi daha gerekiyor"), (bEach ? 3 : 4) - Seated)) : INVTEXT("Rakip bekleniyor"))
 			: Seated == 4 && !bEach ? INVTEXT("4 kişi hazır, karşındaki eşin") : FText::FromString(FString::Printf(TEXT("%d kişi hazır"), Seated));
 		Out.StatusTone = bCanDeal ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
@@ -1537,9 +1663,9 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 	}
 	else
 	{
-		const bool bResult = Shown.Phase == EPistiPhase::Result && Now >= Shown.ReadyAt;
+		const bool bResult = Shown.Phase == EPistiPhase::Result && Now >= Shown.LandedAt;
 		Out.Subtitle = FText::FromString(bResult
-			? FString::Printf(TEXT("Toplam: %s %d, Rakip %d"), Us, Shown.Total[Mine], Shown.Total[1 - Mine])
+			? FString::Printf(TEXT("Toplam: %s %d, Rakip %d\nHedef %d"), Us, FMath::Max(0, SideTotal(Mine)), FMath::Max(0, SideTotal(1 - Mine)), PistiTarget)
 			: FString::Printf(TEXT("%s: %d kart, %d pişti\nRakip: %d kart, %d pişti"), Us, Shown.Taken[Mine], Shown.Pistis[Mine], Shown.Taken[1 - Mine], Shown.Pistis[1 - Mine]));
 		if (bResult)
 		{
@@ -1556,9 +1682,15 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		else if (Shown.Phase == EPistiPhase::Play && Now >= Shown.ReadyAt)
 		{
 			const bool bMine = Shown.Turn == Me;
-			Out.Status = bMine ? INVTEXT("Sıra sende") : FText::FromString(FString::Printf(TEXT("Sıra: %s"), *SitterName(Sitters[Shown.Turn & 3])));
+			Out.Status = bMine ? INVTEXT("Sıra sende") : FText::FromString(FString::Printf(TEXT("Sıra: %s"), *NameFor(Shown.Turn & 3, Me)));
 			Out.StatusTone = bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 		}
+	}
+	if (Shown.Phase == EPistiPhase::Result && Shown.Champion != 0 && HasPlayed(Me) && Now >= Shown.LandedAt)
+	{
+		const bool bWon = (Shown.Champion & (1 << Me)) != 0;
+		Out.Status = bWon ? (IsInTeams() ? INVTEXT("Maçı kazandınız!") : INVTEXT("Maçı kazandın!")) : FText::FromString(FString::Printf(TEXT("Maçı %s kazandı"), *ChampionNames(Me)));
+		Out.StatusTone = bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
 	}
 	if (Shown.Phase == EPistiPhase::Play && Now >= Shown.ReadyAt)
 	{
@@ -1569,34 +1701,48 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		}
 	}
 
+	// Never more than three: what the hand can do now, and how he gets up as long as there is room for it
 	if (Shown.Phase != EPistiPhase::Play)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Kartları Dağıt"), bCanDeal && Now >= Shown.ReadyAt));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::Format(INVTEXT("Oyunu Değiştir: {0}"), Titles[(Kind + 1) % NumKinds])));
+		if (AskHud(Me, Out))
+		{
+			return true;
+		}
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), Shown.Champion != 0 ? INVTEXT("Yeni maç") : INVTEXT("Kartları dağıt"), bCanDeal && Now >= Shown.ReadyAt));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Oyunu değiştir: %s"), GameKindName((Kind + 1) % NumKinds)))));
 	}
 	else if (IsStage(ERYBatakStage::Bid))
 	{
-		const bool bCan = BidPick >= Shown.LowestBid;
 		if (Shown.Turn == Me)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Mouse"), INVTEXT("Sağa Götür ya da Tekerlek: Artır")));
+			const bool bCan = BidPick >= Shown.LowestBid;
+			if (bCan)
+			{
+				Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("%d de"), BidPick)), IsMyTurn()));
+				Out.Controls.Add(FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Artır, azalt")));
+			}
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Pas"), IsMyTurn()));
 		}
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), Shown.Turn == Me && bCan ? FText::FromString(FString::Printf(TEXT("%d De"), BidPick)) : INVTEXT("İhaleye Gir"), IsMyTurn() && bCan));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Pas"), IsMyTurn()));
 	}
-	else if (IsStage(ERYBatakStage::Bury))
+	else if (IsStage(ERYBatakStage::Bury) && Shown.Turn == Me)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Seçtiğin Kartı Göm"), IsMyTurn()));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Son Gömdüğünü Geri Al"), IsMyTurn() && Shown.Buried > 0));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Seçtiğin kartı göm"), IsMyTurn()));
+		if (Shown.Buried > 0)
+		{
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Son gömdüğünü geri al"), IsMyTurn()));
+		}
 	}
-	else
+	else if (Shown.Turn == Me)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), IsStage(ERYBatakStage::Trump) ? INVTEXT("Seçtiğin Kartın Rengi Koz Olsun") : INVTEXT("Seçtiğin Kartı Oyna"), IsMyTurn()));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), IsStage(ERYBatakStage::Trump) ? INVTEXT("Seçtiğin kartın rengi koz olsun") : INVTEXT("Seçtiğin kartı oyna"), IsMyTurn()));
 	}
-	if (Shown.Phase == EPistiPhase::Play && !IsStage(ERYBatakStage::Bid) && Shown.InHand[Me] > 1)
+	if (Shown.Phase == EPistiPhase::Play && !IsStage(ERYBatakStage::Bid) && Shown.InHand[Me] > 1 && Out.Controls.Num() < 2)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Kart Değiştir")));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Kart seç")));
 	}
-	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(ERYUse::Ride).GetFName().ToString()), INVTEXT("Kalk")));
+	if (Out.Controls.Num() < 3)
+	{
+		Out.Controls.Add(UpControl());
+	}
 	return true;
 }

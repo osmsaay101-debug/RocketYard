@@ -1,6 +1,6 @@
 # Rocket Yard - G-04: the solitary cell lock. 2 player PIE (listen server + 1 client).
 # - Door open (nobody inside): the lock box has no collision, nobody sees a prompt, E does nothing (no window, no message).
-# - Client locked up: the lock box is back; only the prisoner inside sees "[E] Hucre Kilidini Kurcala" and can pick
+# - Client locked up: the lock box is back; only the prisoner inside sees "[E] Hücre Kilidini Kurcala" and can pick
 #   the lock (G-120: cut open on the door, in his own view). The host outside sees no prompt and gets nothing.
 # - The 60 s sentence runs out while the client picks the lock: the door opens, the lock session ends at once and
 #   his view comes back.
@@ -126,13 +126,13 @@ def s_start():
 def c_open_door():
     T.check("door open: the lock box has no collision (server and client)", not box_on(0) and not box_on(1),
             "server %s client %s" % (box_on(0), box_on(1)))
-    T.check("door open: the client looking at the door sees no prompt", "HUCRE" not in prompt(1).upper(), repr(prompt(1)))
+    T.check("door open: the client looking at the door sees no prompt", "HÜCRE" not in prompt(1).upper(), repr(prompt(1)))
     interact(1)
 
 
 def c_open_door_e():
     T.check("door open: E opens no screen", window(1) is None)
-    T.check("door open: E gives no message", not any("acik" in t.lower() or "hucre" in t.lower() for t in notice_texts(1)),
+    T.check("door open: E gives no message", not any("açı" in t.lower() or "hücre" in t.lower() for t in notice_texts(1)),
             repr(notice_texts(1)))
 
 
@@ -163,7 +163,7 @@ def c_locked():
     T.check("client is in the cell", in_cell(1))
     T.check("door locked: the lock box is back (server and client)", box_on(0) and box_on(1))
     T.check("the prisoner inside sees the lock prompt", "KILIDINI" in prompt(1).upper(), repr(prompt(1)))
-    T.check("the host outside sees no prompt", "HUCRE" not in prompt(0).upper(), repr(prompt(0)))
+    T.check("the host outside sees no prompt", "HÜCRE" not in prompt(0).upper(), repr(prompt(0)))
     interact(0)
     interact(1)
 
@@ -180,7 +180,7 @@ def c_after_time_up():
     T.check("sentence over: client is out of the cell", not in_cell(1))
     T.check("sentence over: the client's view is back", not at_lock(1))
     T.check("sentence over: the lock box is gone again (server and client)", not box_on(0) and not box_on(1))
-    T.check("sentence over: the client sees no prompt", "HUCRE" not in prompt(1).upper(), repr(prompt(1)))
+    T.check("sentence over: the client sees no prompt", "HÜCRE" not in prompt(1).upper(), repr(prompt(1)))
     interact(1)
 
 

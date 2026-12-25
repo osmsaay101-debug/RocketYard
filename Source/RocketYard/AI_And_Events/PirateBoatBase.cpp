@@ -40,7 +40,7 @@ namespace
 	const FBoatSpot BoatSpots[APirateBoatBase::NumBoatSpots] = {
 		{ TEXT("Mafia"),    TEXT("Mafya Teknesi"),    FVector(17500.f, -14765.f, 155.f), -90.f, 0, false, 680.f,
 			TEXT("Rich"), TEXT("Mafia"), TEXT("Mafia"), FVector(232.38f, 0.f, 135.f), -90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
-		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f, // the gangplank is on one side only
+		{ TEXT("Dancer"),   TEXT("Dansöz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f, // the gangplank is on one side only
 			nullptr, nullptr, TEXT("Club"), FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
 		{ TEXT("Stoner"),   TEXT("Hippi Teknesi"),    FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
 			TEXT("Weed"), TEXT("Stoner"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
@@ -383,12 +383,12 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 
 	if (!bIsPresent && Voyage->GetVoyageState() == EBoatVoyageState::Arriving)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne iskeleye yanasiyor. Demirleyince ticaret acilir.")), ENotifySeverity::Info);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne iskeleye yanaşıyor. Demirleyince ticaret açılır.")), ENotifySeverity::Info);
 		return;
 	}
 	if (!bIsPresent && Voyage->GetVoyageState() == EBoatVoyageState::Leaving)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne halati cozdu, bu gecelik ticaret bitti.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne halatı çözdü, bu gecelik ticaret bitti.")), ENotifySeverity::Warning);
 		return;
 	}
 	if (!bIsPresent)
@@ -396,20 +396,20 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
 		const bool bNight = IslandState && IslandState->CurrentPhase == EDayPhase::Night;
 		PC->Client_ShowStatusMessage(FText::FromString(bNight
-			? FString::Printf(TEXT("Bu tekne bu gece mal almiyor. Bu gece gelen: %s"), *IslandState->ActiveNightBoatName.ToString())
-			: FString(TEXT("Teknede kimse yok. Tekneler gece yanasir."))), ENotifySeverity::Warning);
+			? FString::Printf(TEXT("Bu tekne bu gece mal almıyor. Bu gece gelen: %s"), *IslandState->ActiveNightBoatName.ToString())
+			: FString(TEXT("Teknede kimse yok. Tekneler gece yanaşır."))), ENotifySeverity::Warning);
 		return;
 	}
 
 	if (!Voyage->IsAboard(PC->GetPawn()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Alisveris teknede: rampadan tekneye bin.")), ENotifySeverity::Info);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Alışveriş teknede: rampadan tekneye bin.")), ENotifySeverity::Info);
 		return;
 	}
 
 	if (Trader->GetPatience(PC->PlayerState) <= 0.f)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan seninle pazarliktan bikti, bu gece senden mal almiyor!")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan seninle pazarlıktan bıktı, bu gece senden mal almıyor!")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -420,7 +420,7 @@ FText APirateBoatBase::GetInteractPrompt_Implementation() const
 {
 	const FString Label = (BoatIndex >= 0 && BoatIndex < NumBoatSpots) ? BoatSpots[BoatIndex].Label : TEXT("Gece Teknesi");
 	return FText::FromString(bIsPresent
-		? FString::Printf(TEXT("[E] %s ile Pazarlik Yap"), *Label)
-		: FString::Printf(TEXT("[E] %s (Kapali)"), *Label));
+		? FString::Printf(TEXT("[E] %s ile Pazarlık Yap"), *Label)
+		: FString::Printf(TEXT("[E] %s (Kapalı)"), *Label));
 }
 

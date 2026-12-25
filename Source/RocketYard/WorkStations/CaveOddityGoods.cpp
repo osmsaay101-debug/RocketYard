@@ -9,6 +9,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
 #include "Core/RY_PersistTypes.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Player/CH_Prisoner.h"
@@ -18,6 +19,8 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "UI/ItemUpgradePreviewStage.h"
+#include "WorkStations/BrakeCart.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CornBasketCobs.h"
 #include "WorkStations/DailyCave.h"
@@ -398,7 +401,7 @@ ACaveOddity* ACaveOddity::PopEmptyBasket(UWorld* World, FName For, const FVector
 		Basket->ApplyRow(); // its size must be known, begun play or not
 		Basket->Goods = FInventoryItemData();
 		Basket->Goods.ItemId = For;
-		Basket->Goods.DisplayName = FText::FromString(For == FishId ? TEXT("Balik") : TEXT("Misir"));
+		Basket->Goods.DisplayName = FText::FromString(For == FishId ? TEXT("Balık") : TEXT("Mısır"));
 		Basket->Goods.QuotaValue = 1;
 		Basket->Goods.Quantity = 0;
 		Basket->RaiseBasket(Level);
@@ -512,6 +515,48 @@ int32 ACaveOddity::GiveToBaskets(ACH_Prisoner* To, const FInventoryItemData& Ite
 		}
 	}
 	return In;
+}
+
+bool ACaveOddity::LandIn(const FVector& From, const FVector& To)
+{
+	// Generous: the edge of the box is wider by half the piece and a hand's breadth, and higher still, so that a good throw counts
+	const double Slack = HalfSize().GetMin() * 0.5 + 8.0;
+	const ACH_Prisoner* By = Thrower.Get();
+	FInventoryItemData Item;
+	if (AsGoods(Item))
+	{
+		ACaveOddity* Basket = nullptr;
+		EachPiece(GetWorld(), [&](ACaveOddity* O)
+		{
+			if (Basket || O == this || !O->TakesIn(Item) || O->GetBasketRoom() <= 0)
+			{
+				return;
+			}
+			// It stands on the ground or on a bed, or a friend holds it out
+			const ACH_Prisoner* Holder = O->GetHolder();
+			const FTransform At = Holder ? FTransform(FRotator(0.f, Holder->GetActorRotation().Yaw, 0.f), O->Centre()) : FTransform(O->GetActorQuat(), O->GetActorLocation());
+			const FVector A = At.InverseTransformPosition(From), B = At.InverseTransformPosition(To);
+			const FVector Half = O->HalfSize() + FVector(Slack);
+			const FBox Box(-Half, Half + FVector(0.0, 0.0, 10.0));
+			Basket = Box.IsInside(B) || FMath::LineBoxIntersection(Box, A, B, B - A) ? O : nullptr;
+		});
+		if (Basket)
+		{
+			OddLocal::Tell(By, Basket->IsCornBasket() ? TEXT("Basket! Mısır sepette.") : TEXT("Basket! Balık sepette."), ENotifySeverity::Success);
+			TakeGoods(Basket->PutIn(Item)); // can destroy this
+			return IsActorBeingDestroyed();
+		}
+	}
+	if (IsLoot() || Goods.ItemId == FName(TEXT("Stone")))
+	{
+		const ADailyCave* Cave = ADailyCave::Get(GetWorld());
+		ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr;
+		if (Hopper && Hopper->IsOpen() && Hopper->IsHitBy(From, To, Slack * 0.5) && GoInto(Hopper, const_cast<ACH_Prisoner*>(By))) // can destroy this
+		{
+			return IsActorBeingDestroyed();
+		}
+	}
+	return false;
 }
 
 int32 ACaveOddity::GetHeapShown() const
@@ -830,7 +875,7 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 			return EGoal::Rack;
 		}
 	}
-	if (At && (At->IsA<AFarmMole>() || At->IsA<AContrabandWeedPickup>()))
+	if (At && (At->IsA<AFarmMole>() || At->IsA<AContrabandWeedPickup>() || (Info.BasketFor == FishId && At->IsA<AFishingBobber>()))) // G-158: a fish on a friend's line
 	{
 		return EGoal::Station; // the thief is caught and the weed picked without putting anything down
 	}
@@ -861,7 +906,7 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 {
 	AActor* Goal = nullptr;
-	const FString Name = GetFindName().ToUpper();
+	const FString Name = Upper(GetFindName());
 	switch (GoalOf(Holder, Goal))
 	{
 	case EGoal::Station:
@@ -871,23 +916,23 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 		const ACaveOddity* Basket = IsBasket() ? this : CastChecked<ACaveOddity>(Goal);
 		if (Basket->GetBasketRoom() == 0)
 		{
-			return FText::FromString(FString::Printf(TEXT("SEPET DOLU (%d/%d): KOTA KUTUSUNA GOTUR"), Basket->GetInside(), Basket->GetBasketMost()));
+			return FText::FromString(FString::Printf(TEXT("SEPET DOLU (%d/%d): KOTA KUTUSUNA GÖTÜR"), Basket->GetInside(), Basket->GetBasketMost()));
 		}
-		const TCHAR* What = Goal->IsA<ACornStalkHarvestActor>() ? TEXT("[E] MISIRI KOPAR") : Basket->IsCornBasket() ? TEXT("[E] MISIRI SEPETE KOY") : TEXT("[E] BALIGI SEPETE KOY");
+		const TCHAR* What = Goal->IsA<ACornStalkHarvestActor>() ? TEXT("[E] TUT VE ÇEK") : Basket->IsCornBasket() ? TEXT("[E] MISIRI SEPETE KOY") : TEXT("[E] BALIĞI SEPETE KOY");
 		return FText::FromString(FString::Printf(TEXT("%s   SEPET (%d/%d)"), What, Basket->GetInside(), Basket->GetBasketMost()));
 	}
 	case EGoal::Rack:
-		return RYUseKeys::Line(ERYUse::Hold, TEXT("BOS SEPETI YERINE KOY"));
+		return RYUseKeys::Line(ERYUse::Hold, TEXT("BOŞ SEPETİ YERİNE KOY"));
 	case EGoal::QuotaBox:
-		return FText::FromString(IsBasket() && GetInside() == 0 ? FString(TEXT("[E] GUNLUK KOTAYI TESLIM ET")) : FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
+		return FText::FromString(IsBasket() && GetInside() == 0 ? FString(TEXT("[E] GÜNLÜK KOTAYI TESLİM ET")) : FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
 	case EGoal::Bed:
 	{
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
 		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
 	}
 	default:
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA")
-			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GOTUR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BIR BALIK CIKAR") : TEXT("")));
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI AYIKLA")
+			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GÖTÜR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BİR BALIK ÇIKAR") : TEXT("")));
 	}
 }
 
@@ -902,7 +947,7 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 	case EGoal::Fill:
 		if (IsBasket() && GetBasketRoom() == 0)
 		{
-			OddLocal::Tell(Holder, TEXT("Sepet dolu! Once kota kutusunda bosalt."), ENotifySeverity::Warning);
+			OddLocal::Tell(Holder, TEXT("Sepet dolu! Önce kota kutusunda boşalt."), ENotifySeverity::Warning);
 			return true;
 		}
 		if (ACaveOddity* Other = Cast<ACaveOddity>(Goal))
@@ -923,7 +968,7 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 		ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
 		if (!Tuktuk->HasRoom())
 		{
-			OddLocal::Tell(Holder, TEXT("Kasa dolu! Yuku kota kutusuna gotur."), ENotifySeverity::Warning);
+			OddLocal::Tell(Holder, TEXT("Kasa dolu! Yükü kota kutusuna götür."), ENotifySeverity::Warning);
 			return true;
 		}
 		if (Tuktuk->Stow(this, Tuktuk->IsInside(Point) ? &Point : nullptr)) // as near as it is tidy to where he aims; at the boards: from the front on

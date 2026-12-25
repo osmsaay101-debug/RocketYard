@@ -23,6 +23,7 @@
 #include "Props/SportsBall.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
@@ -121,7 +122,19 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_TakeBall(); // G-95
 		return;
 	}
-	if (!RYUseKeys::IsHoldKey(Use))
+	// G-159: a cob is taken hold of, the mouse then pulls it off
+	if (ACornStalkHarvestActor* Cob = Use == ERYUse::Use ? ACornStalkHarvestActor::BeforeHim(Prisoner()) : nullptr)
+	{
+		if (IsWindowOpen())
+		{
+			return; // the mouse belongs to the window
+		}
+		HandleInteractRelease();
+		bCobKeyDown = true;
+		PulledCob = Cob;
+		Cob->LocalGrip(Prisoner());
+	}
+	else if (!RYUseKeys::IsHoldKey(Use))
 	{
 		ReachLocally();
 	}
@@ -186,6 +199,45 @@ void UCOMP_PrisonerInteraction::HandleInteractRelease()
 	if (ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Server_CartKey(false);
+	}
+	bCobKeyDown = false;
+	if (ACornStalkHarvestActor* Cob = PulledCob.Get(); Cob && !Cob->LocalLetGo() && Cob->GetPuller() == Prisoner())
+	{
+		Server_CornLetGo(); // G-159: only the server thinks he holds it
+	}
+}
+
+void UCOMP_PrisonerInteraction::CobGripped(ACornStalkHarvestActor* Cob)
+{
+	if (!bCobKeyDown)
+	{
+		Server_CornLetGo(); // he has let go in the meantime
+		return;
+	}
+	if (ACornStalkHarvestActor* Foreseen = PulledCob.Get(); Foreseen && Foreseen != Cob)
+	{
+		Foreseen->LocalForget();
+	}
+	PulledCob = Cob;
+	Cob->LocalGrip(Prisoner());
+}
+
+void UCOMP_PrisonerInteraction::Server_CornPull_Implementation(uint8 HowFar)
+{
+	// Who and where: only the stalk the server itself put his hand on, and it measures his distance every frame (TickPull). How often: a
+	// call only raises one number; what the others see of it goes out on the stalk's own clock.
+	if (ACornStalkHarvestActor* Cob = PulledCob.Get())
+	{
+		Cob->ServerPull(Prisoner(), HowFar);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_CornLetGo_Implementation()
+{
+	// Who and where: as above. How often: letting go ends it, a second call finds nothing
+	if (ACornStalkHarvestActor* Cob = PulledCob.Get())
+	{
+		Cob->ServerLetGo(Prisoner());
 	}
 }
 
@@ -477,12 +529,12 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	}
 	if (GetHeldBall())
 	{
-		return FText::FromString(BallChargeStart >= 0.0 ? FString(TEXT("[Sol Tik] Birak ve At"))
-			: TEXT("[Sol Tik] Basili Tut: At   -   ") + RYUseKeys::Tag(ERYUse::Take) + TEXT(" Birak"));
+		return FText::FromString(BallChargeStart >= 0.0 ? FString(TEXT("[Sol Tık] Bırak ve At"))
+			: TEXT("[Sol Tık] Basılı Tut: At   -   ") + RYUseKeys::Tag(ERYUse::Take) + TEXT(" Bırak"));
 	}
 	if (const ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : FindBallForKey())
 	{
-		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tik] Guclu Vur") : TEXT("Topu Al"));
+		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tık] Güçlü Vur") : TEXT("Topu Al"));
 	}
 	return FText::GetEmpty();
 }
@@ -562,8 +614,8 @@ FText UCOMP_PrisonerInteraction::GetGymPrompt() const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(GetGymCharge() > 0.f ? TEXT("[Sol Tik] Birak ve At")
-		: Weight->IsDumbbell() ? TEXT("[Sol Tik] Dambil Kaldir   -   Basili Tut: At") : TEXT("[Sol Tik] Basili Tut: At"));
+	return FText::FromString(GetGymCharge() > 0.f ? TEXT("[Sol Tık] Bırak ve At")
+		: Weight->IsDumbbell() ? TEXT("[Sol Tık] Dambıl Kaldır   -   Basılı Tut: At") : TEXT("[Sol Tık] Basılı Tut: At"));
 }
 
 void UCOMP_PrisonerInteraction::Server_GymPunch_Implementation(bool bLeft)
@@ -819,6 +871,23 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 		return; // G-53: a rocket chair in the hands or under him
 	}
 
+	if (ACornStalkHarvestActor* Cob = ACornStalkHarvestActor::BeforeHim(Prisoner()))
+	{
+		// G-159: the key only takes hold; the cob comes off when the server has seen him pull (ACornStalkHarvestActor::TickPull)
+		if (ACornStalkHarvestActor* Old = PulledCob.Get(); Old && Old != Cob)
+		{
+			Old->ServerLetGo(Prisoner());
+		}
+		PulledCob = Cob;
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Cob->Grip(Prisoner()) && Now >= NextReachTime && !Prisoner()->GetCarriedActor())
+		{
+			NextReachTime = Now + ReachAnimInterval;
+			Multicast_PlayReachAnim(ERYHandGesture::Pull, false);
+		}
+		return;
+	}
+
 	if (ACaveOddity::HandleInteract(Prisoner()))
 	{
 		return; // G-52: a find in the hands, its other side, or the golden toilet
@@ -883,6 +952,17 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	}
 }
 
+bool UCOMP_PrisonerInteraction::TakeWorkTurn(double Seconds)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextWorkTurn)
+	{
+		return false;
+	}
+	NextWorkTurn = Now + Seconds;
+	return true;
+}
+
 void UCOMP_PrisonerInteraction::Multicast_PlayReachAnim_Implementation(ERYHandGesture Gesture, bool bLow)
 {
 	if (GetNetMode() == NM_DedicatedServer)
@@ -942,6 +1022,7 @@ void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 				return;
 			}
 			TargetPrisoner->LaunchCharacter(Prisoner()->GetActorForwardVector() * 520.f + FVector(0.f, 0.f, 190.f), true, true);
+			ACaveOddity::KnockFrom(TargetPrisoner); // G-156: a dear find flies out of his arms
 			if (UCOMP_PrisonerStash* TargetStash = TargetPrisoner->GetStashComponent())
 			{
 				const FVector DropLoc = TargetPrisoner->GetActorLocation() + TargetPrisoner->GetActorForwardVector() * 60.f;

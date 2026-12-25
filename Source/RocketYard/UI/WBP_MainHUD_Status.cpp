@@ -83,7 +83,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 		TCS->SetAlignment(FVector2D(0.5f, 0.f));
 		TCS->SetAutoSize(true);
 	}
-	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 16, RYStyle::TextMain);
+	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GÜN 1"), 16, RYStyle::TextMain);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_DayNumber))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -100,7 +100,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	}
 	// F2-02: phase name between the day and the timer ("GUN 1 | GUNDUZ | 11:32")
 	UnifiedTopRow->RemoveChild(Txt_PhaseTimer);
-	Txt_PhaseName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseName"), TEXT("GUNDUZ"), 16, Col_MustardGold);
+	Txt_PhaseName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseName"), TEXT("GÜNDÜZ"), 16, Col_MustardGold);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseName))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -381,10 +381,10 @@ void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 	switch (NewPhase)
 	{
 	case EDayPhase::Day:
-		PhaseLabel = TEXT("GUNDUZ");
+		PhaseLabel = TEXT("GÜNDÜZ");
 		break;
 	case EDayPhase::EveningBridgeCheck:
-		PhaseLabel = TEXT("AKSAM KONTROLU");
+		PhaseLabel = TEXT("AKŞAM KONTROLÜ");
 		PhaseColor = Col_ScrapOrange;
 		break;
 	case EDayPhase::Night:
@@ -532,11 +532,11 @@ void UWBP_MainHUDBase::RefreshNightBoatLine()
 	FString Line;
 	if (LastNightBoatName.IsEmpty())
 	{
-		Line = bNight ? TEXT("ISKELEDE: tekne yok") : TEXT("GECE TEKNESI: gece belli olur");
+		Line = bNight ? TEXT("İSKELEDE: tekne yok") : TEXT("GECE TEKNESİ: gece belli olur");
 	}
 	else
 	{
-		Line = FString::Printf(TEXT("%s %s"), bNight ? TEXT("ISKELEDE:") : TEXT("BU GECE:"), *LastNightBoatName.ToString());
+		Line = FString::Printf(TEXT("%s %s"), bNight ? TEXT("İSKELEDE:") : TEXT("BU GECE:"), *LastNightBoatName.ToString());
 	}
 	Txt_ActiveNightBoat->SetText(FText::FromString(Line));
 	Txt_ActiveNightBoat->SetColorAndOpacity(FSlateColor(bNight ? RYStyle::Air : Col_SoftSilver));
@@ -560,7 +560,7 @@ void UWBP_MainHUDBase::HandleRocketProgressUpdated(int32 PartsBuilt, float NewPe
 		const FName Next = ARocketSiteBase::GetPartAt(PartsBuilt + 1);
 		Txt_RocketNext->SetText(FText::FromString(PartsBuilt >= Count
 			? FString(TEXT("ROKET HAZIR: rokete binin"))
-			: FString::Printf(TEXT("SONRAKI PARCA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
+			: FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
 		Txt_RocketNext->SetColorAndOpacity(FSlateColor(PartsBuilt >= Count ? Col_CashGreen : Col_SoftSilver));
 	}
 }

@@ -173,23 +173,23 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	}
 	if (Prisoner->IsTased())
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken sigortayi indiremezsin.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Şok halindeyken sigortayı indiremezsin.")), ENotifySeverity::Warning);
 		return;
 	}
 	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 350.f)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sigorta kutusuna cok uzaksin.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sigorta kutusuna çok uzaksın.")), ENotifySeverity::Warning);
 		return;
 	}
 
 	if (bIsSabotaged)
 	{
-		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapali. Kapiya bakan gardiyana dikkat!"))); }
+		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapalı. Kapıya bakan gardiyana dikkat!"))); }
 		return;
 	}
 	if (IsShutForToday())
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyanlar sigorta kutusunu kilitlemis. Yarina kadar acilmaz.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyanlar sigorta kutusunu kilitlemiş. Yarına kadar açılmaz.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -233,9 +233,9 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali. Gardiyan kapiya kosuyor, geceni elle arayacak!"), PowerDisableDuration)), ENotifySeverity::Success);
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Supheyi cektin: +%.0f%s"), Suspicion,
-			bSeen ? TEXT(" (gardiyan seni gordu!)") : (bGuardNear ? TEXT(" (yakinda gardiyan vardi)") : TEXT("")))),
+			TEXT("SİGORTA İNDİRİLDİ! X-Ray %.0f sn kapalı. Gardiyan kapıya koşuyor, geceni elle arayacak!"), PowerDisableDuration)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Şüpheyi çektin: +%.0f%s"), Suspicion,
+			bSeen ? TEXT(" (gardiyan seni gördü!)") : (bGuardNear ? TEXT(" (yakında gardiyan vardı)") : TEXT("")))),
 			bGuardNear ? ENotifySeverity::Danger : ENotifySeverity::Warning);
 	}
 }
@@ -263,16 +263,16 @@ FText AXRayFuseBox::GetInteractPrompt_Implementation() const
 {
 	if (bIsSabotaged)
 	{
-		return FText::FromString(TEXT("X-Ray Kapali"));
+		return FText::FromString(TEXT("X-Ray Kapalı"));
 	}
 	if (IsShutForToday())
 	{
-		return FText::FromString(TEXT("Sigorta Kutusu Kilitli (yarina kadar)"));
+		return FText::FromString(TEXT("Sigorta Kutusu Kilitli (yarına kadar)"));
 	}
 	const float RemainingCooldown = GetCooldownRemaining();
 	if (RemainingCooldown > 0.f)
 	{
-		return FText::FromString(FString::Printf(TEXT("Sigorta Hazirlaniyor (%dsn)"), FMath::CeilToInt(RemainingCooldown)));
+		return FText::FromString(FString::Printf(TEXT("Sigorta Hazırlanıyor (%dsn)"), FMath::CeilToInt(RemainingCooldown)));
 	}
-	return FText::FromString(TEXT("[E] Sigortayi Indir (X-Ray Kapat)"));
+	return FText::FromString(TEXT("[E] Sigortayı İndir (X-Ray Kapat)"));
 }

@@ -34,8 +34,8 @@ FText AWorkNode_K2::GetInteractPrompt_Implementation() const
 	case EWorkJobType::Farming:
 		return FText::FromString(TEXT("[E] Tarla Bic"));
 	case EWorkJobType::Fishing:
-		return FText::FromString(TEXT("[E] Balik Tut"));
+		return FText::FromString(TEXT("[E] Balık Tut"));
 	default:
-		return FText::FromString(TEXT("[E] Calis"));
+		return FText::FromString(TEXT("[E] Çalış"));
 	}
 }

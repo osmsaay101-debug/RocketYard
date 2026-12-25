@@ -220,7 +220,7 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 	{
 		if (bIsDocked && !Voyage->IsAboard(PC->GetPawn()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Alisveris gemide: rampadan gemiye bin.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Alışveriş gemide: rampadan gemiye bin.")), ENotifySeverity::Info);
 		}
 		else if (bIsDocked)
 		{
@@ -228,22 +228,22 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 		}
 		else if (Voyage->GetVoyageState() == EBoatVoyageState::Arriving)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi yanasiyor, birazdan acilir.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi yanaşıyor, birazdan açılır.")), ENotifySeverity::Info);
 		}
 		else if (Voyage->GetVoyageState() == EBoatVoyageState::Leaving)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi kalkti, Kara Borsa kapandi.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi kalktı, Kara Borsa kapandı.")), ENotifySeverity::Info);
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa bu gece gelmedi. En gec iki gecede bir gelir.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa bu gece gelmedi. En geç iki gecede bir gelir.")));
 		}
 	}
 }
 
 FText ABlackMarketShipBase::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(bIsDocked ? TEXT("[E] Kara Borsa") : TEXT("[E] Kara Borsa (Kapali)"));
+	return FText::FromString(bIsDocked ? TEXT("[E] Kara Borsa") : TEXT("[E] Kara Borsa (Kapalı)"));
 }
 
 TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const

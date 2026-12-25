@@ -41,6 +41,7 @@ public:
 protected:
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
+	virtual void ServerCutShort() override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Spin)
 	FWheelSpin Spin;
@@ -58,7 +59,10 @@ private:
 	float RestRoll() const;
 	void SetRoll(float Roll);
 
+	/** Server: a turn is paid for and not settled yet, by whom and for how much */
 	bool bOwes = false;
+	FCasinoPayee Payee;
+	int32 Paid = 0;
 	uint8 SeenCount = 0;
 	bool bCheered = true;
 	float FromRoll = 0.f;

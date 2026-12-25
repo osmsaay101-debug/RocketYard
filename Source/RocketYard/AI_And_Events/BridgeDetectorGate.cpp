@@ -220,10 +220,10 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 			const float Cost = FGuardRulesRow::Get().UnsearchedPass;
 			Stash->AddSuspicion(Cost);
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("X-Ray kapali, arayan olmadi: kacakla gectin! (+%%%.0f suphe)"), Cost)), ENotifySeverity::Warning);
+				TEXT("X-Ray kapalı, arayan olmadı: kaçakla geçtin! (+%%%.0f şüphe)"), Cost)), ENotifySeverity::Warning);
 			return;
 		}
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray kapali, arayan yok.")), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray kapalı, arayan yok.")), ENotifySeverity::Success);
 		return;
 	}
 
@@ -243,8 +243,8 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		}
 
 		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
-			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Kutuya teslim etsen suphen duserdi.)"), Confiscated)
-			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)), ENotifySeverity::Danger);
+			? FString::Printf(TEXT("X-RAY ALARMI! %d açık kaçak eşyaya el konuldu! (Kutuya teslim etsen şüphen düşerdi.)"), Confiscated)
+			: FString::Printf(TEXT("X-RAY ALARMI! %d kaçak eşyaya el konuldu (+25%% Şüphe)!"), Confiscated)), ENotifySeverity::Danger);
 		return;
 	}
 
@@ -253,6 +253,6 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 	Multicast_PlayGateFeedback(false);
 	PC->Client_ShowStatusMessage(FText::FromString(
 		Stash->bHasXRayProofBag
-			? TEXT("X-Ray korumali canta devrede — dedektorden temiz gectin.")
-			: TEXT("X-Ray temiz! Kogus adasina gecebilirsin.")), ENotifySeverity::Success);
+			? TEXT("X-Ray korumalı çanta devrede — dedektorden temiz geçtin.")
+			: TEXT("X-Ray temiz! Koğuş adasına geçebilirsin.")), ENotifySeverity::Success);
 }

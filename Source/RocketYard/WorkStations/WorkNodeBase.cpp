@@ -31,7 +31,7 @@ int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
 	if (!Prisoner || Prisoner->IsTased())
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken calisamazsin.")), ENotifySeverity::Warning);
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Şok halindeyken çalışamazsın.")), ENotifySeverity::Warning);
 		return 0;
 	}
 	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 420.f)
@@ -47,7 +47,7 @@ int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 	{
 		if (Now < *CooldownUntil)
 		{
-			Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Biraz bekle, yeni ise hemen baslanamaz.")), ENotifySeverity::Warning);
+			Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Biraz bekle, yeni işe hemen başlanamaz.")), ENotifySeverity::Warning);
 			return 0;
 		}
 	}
@@ -74,7 +74,7 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
 	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->IsTased())
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Su an bu isi tamamlayamazsin.")), ENotifySeverity::Warning);
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Şu an bu işi tamamlayamazsın.")), ENotifySeverity::Warning);
 		return false;
 	}
 
@@ -94,7 +94,7 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	RocketYardSessions::FWorkNodeSession Consumed;
 	if (!ActiveWorkSessions.Consume(SessionId, Consumed))
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Oturum zaten tamamlandi.")), ENotifySeverity::Warning);
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Oturum zaten tamamlandı.")), ENotifySeverity::Warning);
 		return false;
 	}
 
@@ -123,12 +123,12 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 			break;
 		case EWorkJobType::Farming:
 			Drop.ItemId = FName(TEXT("Crop"));
-			Drop.DisplayName = FText::FromString(TEXT("Tarla Mahsulu"));
+			Drop.DisplayName = FText::FromString(TEXT("Tarla Mahsulü"));
 			break;
 		case EWorkJobType::Fishing:
 		default:
 			Drop.ItemId = FName(TEXT("Fish"));
-			Drop.DisplayName = FText::FromString(TEXT("Balik"));
+			Drop.DisplayName = FText::FromString(TEXT("Balık"));
 			break;
 		}
 		Drop.Quantity = 1;
@@ -145,6 +145,6 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	const FString ItemLabel = Drop.DisplayName.IsEmpty() ? Drop.ItemId.ToString() : Drop.DisplayName.ToString();
 	const FString CoopSuffix = bIsCoopAssisted ? TEXT(" [CO-OP BONUSU!]") : TEXT("");
 	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-		TEXT("+%d %s toplandi!%s"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix)), ENotifySeverity::Success);
+		TEXT("+%d %s toplandı!%s"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix)), ENotifySeverity::Success);
 	return true;
 }

@@ -20,6 +20,26 @@ class UStaticMesh;
 class UStaticMeshComponent;
 enum class ERYSeatPose : uint8;
 
+/** G-153: somebody at the table wants to play another game */
+USTRUCT()
+struct FRYTableAsk
+{
+	GENERATED_BODY()
+
+	/** Which one (255: nobody asks) */
+	UPROPERTY() uint8 Kind = 255;
+	/** The stool that asks */
+	UPROPERTY() uint8 Seat = 0;
+	/** Bit per stool: who wants it too */
+	UPROPERTY() uint8 Yes = 0;
+	/** He was the first at the table: it is changed unless somebody says no in time. Anybody else needs a yes from everybody */
+	UPROPERTY() bool bFirst = false;
+	/** Server time */
+	UPROPERTY() float Until = 0.f;
+
+	bool IsOpen() const { return Kind != 255; }
+};
+
 UCLASS(Abstract)
 class ROCKETYARD_API ASeatedGameTable : public AActor, public IInteractableInterface, public IRYTactileStation
 {
@@ -29,6 +49,9 @@ public:
 	ASeatedGameTable();
 
 	static constexpr int32 NumSeats = 4;
+	/** TactileServerChoice between two hands. KindChoice + game: he wants that one, or says yes to it; NoChoice: he does not, or no longer */
+	static constexpr int32 KindChoice = 1010;
+	static constexpr int32 NoChoice = 1030;
 
 	/** The table whose stool the prisoner sits on (null: none) */
 	static ASeatedGameTable* SatOn(const ACH_Prisoner* Prisoner);
@@ -68,6 +91,21 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "1.0"))
 	float AwayTurnSeconds = 5.f;
 
+	/** G-153: somebody got up in the middle of a hand: the server plays his place to the end, this quickly */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
+	float GoneTurnSeconds = 1.2f;
+
+	/** G-153: after so many moves in a row that the server had to make for him he is taken off his stool */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "1"))
+	int32 MaxAutoMoves = 3;
+
+	/** G-153: how long a wish for another game stands, and how long whoever got a no has to wait before he asks again */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "1.0"))
+	float AskSeconds = 5.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.0"))
+	float AskPause = 8.f;
+
 	/** G-139: how fast the pointer is, as degrees of view for one unit of the mouse (the view itself turns 2.5). 1.0 is about the pointer of Windows;
 	 *  the player's own mouse setting comes on top */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
@@ -101,6 +139,9 @@ protected:
 
 	UFUNCTION() void OnRep_Sitters();
 
+	UPROPERTY(Replicated)
+	FRYTableAsk Ask;
+
 	// ---- the measures of SM_Yard_Table; a table with others sets them in its constructor
 	/** The cloth */
 	static constexpr float ClothHeight = 58.f;
@@ -128,13 +169,23 @@ protected:
 	// ---- what the game says and hears (server)
 	/** A game is running: nobody can sit down */
 	virtual bool IsGameOn() const { return false; }
-	/** Somebody has sat down: other players round the table */
+	/** This stool plays the hand that runs, whether somebody still sits there or not */
+	virtual bool IsInHand(int32 Seat) const { return false; }
+	/** Somebody has sat down, between two hands or back on the stool he left in this one */
 	virtual void SeatTaken(int32 Seat) {}
-	/** Somebody is gone (already out of Sitters). Without him the game that he was in cannot go on. */
+	/** Somebody is gone (already out of Sitters). Two that are left play the hand to its end. */
 	virtual void SeatLeft(int32 Seat, const FString& Name) {}
+	/** The games that can be played here, which one it is now, and another one (nobody plays) */
+	virtual int32 NumGameKinds() const { return 1; }
+	virtual int32 GetGameKind() const { return 0; }
+	virtual const TCHAR* GameKindName(int32 Kind) const { return TEXT(""); }
+	virtual void ChangeGameKind(int32 Kind) {}
+	/** "Ali 23, Veli 41": for whoever stands at the table and looks at it (empty: nothing to tell yet) */
+	virtual FString ScoreLine() const { return FString(); }
 
 	// ---- server
-	bool SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player);
+	/** Only: that stool or none (INDEX_NONE: the nearest free one) */
+	bool SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player, int32 Only = INDEX_NONE);
 	/** Frees the stool */
 	void Leave(int32 Seat);
 	void StandUp(ACH_Prisoner* Prisoner, int32 Seat) const;
@@ -144,6 +195,39 @@ protected:
 	void TellAll(const FString& Message) const;
 	/** The seat of a player who may speak for himself here (none: INDEX_NONE) */
 	int32 SeatOfPlayer(const APC_PrisonerController* PC) const;
+	/** After every move: he made it himself, or the server did */
+	void MarkMove(int32 Seat, bool bByServer);
+	/** The server has played a whole turn for him: once too often, and he gets up */
+	void CountAutoMove(int32 Seat);
+	/** How long whoever has the turn gets, by who sits there */
+	float TurnTimeOf(int32 Seat, float Whole) const;
+	/** A choice about another game (true: it was one). Between two hands only */
+	bool HandleAsk(int32 Seat, int32 Choice);
+	void CloseAsk();
+	/** Everybody wants it: done */
+	void CheckAsk();
+	void AskRanOut();
+	/** To everybody who sits here or stands near, after so many seconds (the last card has landed) */
+	void Announce(const FString& Message, float In);
+
+	// ---- G-153, server: what somebody has collected here is his as long as he is on the server. Whoever sits down or gets up leaves the others' alone.
+	struct FCount
+	{
+		int32 Points = 0;
+		/** How many hands of this match he has finished */
+		int32 Hands = 0;
+	};
+	/** By player state (by controller where there is none) */
+	TMap<TWeakObjectPtr<const UObject>, FCount> Counts;
+	/** Hands finished in this match */
+	int32 HandsPlayed = 0;
+	static const UObject* KeyOf(const APC_PrisonerController* PC);
+	/** What whoever sat down there has. Worse: whoever missed a hand of this match gets the worst count of those who did not (-1 the fewest points, +1 the
+	 *  most); 0: he keeps his own, or starts at Start */
+	int32 JoinCount(int32 Seat, int32 Start, int32 Worse);
+	/** A finished hand: points for whoever sits there; what he has now */
+	int32 AddToCount(int32 Seat, int32 Points);
+
 	/** Sends one player what only he may know */
 	void SendPrivate(int32 Seat, const TArray<uint8>& Private) const;
 	/** Real random bits: from a seeded stream a cheater could work out everything from what he holds himself */
@@ -155,6 +239,14 @@ protected:
 	static FString SitterName(const ACH_Prisoner* Prisoner);
 	/** What the local player's panel calls somebody */
 	FString NameFor(int32 Seat, int32 Me) const;
+	/** "Sen 23, Veli 41" of whoever sits here, from Me on (empty: everybody still has Start) */
+	FString ScoresOf(const int16* Totals, int32 Start, int32 Me) const;
+	/** The panel while somebody wants another game: the question and the buttons (false: nobody asks) */
+	bool AskHud(int32 Me, FRYTactileHudState& Out) const;
+	/** What the right button (bAlt) or the left one says about another game (INDEX_NONE: nothing) */
+	int32 AskChoice(int32 Me, bool bAlt) const;
+	/** "Kalk", the last control of every panel here */
+	static FRYTactileHudControl UpControl();
 	/** True while one still moves */
 	bool UpdateStools(float DeltaSeconds, bool bAtOnce);
 	void WakeUp();
@@ -177,8 +269,19 @@ protected:
 
 	TWeakObjectPtr<APC_PrisonerController> SeatPlayer[NumSeats];
 	bool bAway[NumSeats] = { false, false, false, false };
+	/** Moves in a row that the server made for him */
+	int32 AutoMoves[NumSeats] = { 0, 0, 0, 0 };
+	/** Who came when: the first one still here may change the game when nobody minds */
+	uint32 SatAs[NumSeats] = { 0, 0, 0, 0 };
+	uint32 SatLast = 0;
+	/** Who got up in the middle of the hand: he may have his stool back until it ends */
+	TWeakObjectPtr<const UObject> KeptFor[NumSeats];
+	/** Server time: not before that may he ask for another game again */
+	float AskAgainAt[NumSeats] = { 0.f, 0.f, 0.f, 0.f };
 	FTimerHandle TurnTimer;
 	FTimerHandle WatchTimer;
+	FTimerHandle AskTimer;
+	FTimerHandle AnnounceTimer;
 
 	// ---- the local player's own view
 	TWeakObjectPtr<ACH_Prisoner> LocalSitter;

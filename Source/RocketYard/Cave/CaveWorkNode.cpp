@@ -28,14 +28,14 @@ ACaveWorkNode::ACaveWorkNode()
 	}
 	JobType = EWorkJobType::Mining;
 	NormalDrop.ItemId = FName(TEXT("Stone"));
-	NormalDrop.DisplayName = FText::FromString(TEXT("Tas"));
+	NormalDrop.DisplayName = FText::FromString(TEXT("Taş"));
 	NormalDrop.Category = EItemCategory::LegalQuota;
 	NormalDrop.QuotaValue = 2;
 	NormalDrop.Quantity = 1;
 
 	FInventoryItemData Diamond;
 	Diamond.ItemId = FName(TEXT("Diamond"));
-	Diamond.DisplayName = FText::FromString(TEXT("Kacak Elmas"));
+	Diamond.DisplayName = FText::FromString(TEXT("Kaçak Elmas"));
 	Diamond.Category = EItemCategory::Contraband;
 	Diamond.BaseValue = 500;
 	Diamond.QuotaValue = 5;
@@ -129,7 +129,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	if (bIsDepleted && Now < CooldownEndServerTime)
 	{
 		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(static_cast<float>(CooldownEndServerTime - Now)));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tukendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tükendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -143,7 +143,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	if (IsDiamond())
 	{
 		// G-25: no dig to start here; only the pickaxe's own blows count (ApplyPickaxeHit)
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elmasi cikarmak icin kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elması çıkarmak için kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
 		return;
 	}
 
@@ -153,7 +153,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	}
 	if (bIsBeingMined && ActiveMiner.Get() != Interactor)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baska bir mahkum su an bu damari kaziyor!")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Başka bir mahkûm şu an bu damarı kazıyor!")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -360,7 +360,7 @@ void ACaveWorkNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocat
 	if (bIsDepleted)
 	{
 		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(static_cast<float>(CooldownEndServerTime - GetCurrentWorldTime())));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tukendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tükendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -389,7 +389,7 @@ void ACaveWorkNode::GiveDiamond(APC_PrisonerController* Miner)
 {
 	FinishMiningSession(Miner, true);
 	ForceNetUpdate();
-	Miner->Client_ShowStatusMessage(FText::FromString(TEXT("Saf Kacak Elmas cikti!")), ENotifySeverity::Success);
+	Miner->Client_ShowStatusMessage(FText::FromString(TEXT("Saf Kaçak Elmas çıktı!")), ENotifySeverity::Success);
 	if (ContrabandDrops.Num() > 0)
 	{
 		Miner->OfferContrabandFind(ContrabandDrops[0], this);
@@ -407,12 +407,12 @@ FText ACaveWorkNode::GetInteractPrompt_Implementation() const
 
 	if (bIsBeingMined)
 	{
-		return FText::FromString(TEXT("Baska bir mahkum kaziyor..."));
+		return FText::FromString(TEXT("Başka bir mahkûm kazıyor..."));
 	}
 
 	return IsDiamond()
-		? FText::FromString(TEXT("[SOL TIK] Elmas Damarini Kazmayla Kir"))
-		: FText::FromString(TEXT("[E] Catlak Damari Kaz"));
+		? FText::FromString(TEXT("[SOL TIK] Elmas Damarını Kazmayla Kır"))
+		: FText::FromString(TEXT("[E] Çatlak Damarı Kaz"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -592,7 +592,7 @@ void ACaveWorkNode::SyncDigState(bool bForce)
 
 FText ACaveWorkNode::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tik] Kazmayla parlayan catlaga vur, sonmeden!   [E] Birak"));
+	return FText::FromString(TEXT("[Sol Tık] Kazmayla parlayan çatlağa vur, sönmeden!   [E] Bırak"));
 }
 
 bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
@@ -643,36 +643,36 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	const bool bWaiting = Now < DigState.SpotStartServerTime;
 	const float Elapsed = static_cast<float>(Now - DigState.SpotStartServerTime);
 	const float Left = bWaiting ? 1.f : (DigState.SpotTimeLimit > 0.f ? FMath::Clamp(1.f - Elapsed / DigState.SpotTimeLimit, 0.f, 1.f) : 1.f);
-	Out.Title = INVTEXT("MAGARA - ZAYIF NOKTA");
-	Out.Subtitle = INVTEXT("Catlak sonmeden kazmayla vur");
+	Out.Title = INVTEXT("MAĞARA - ZAYİF NOKTA");
+	Out.Subtitle = INVTEXT("Çatlak sönmeden kazmayla vur");
 	Out.Progress = static_cast<float>(Hits) / Need;
 	Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d isabet"), Hits, Need));
-	AddMeter(INVTEXT("CATLAK"), Left, Left > 0.5f ? ERYTactileHudTone::Good : (Left > 0.25f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Bad), -1.f, -1.f,
+	AddMeter(INVTEXT("ÇATLAK"), Left, Left > 0.5f ? ERYTactileHudTone::Good : (Left > 0.25f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Bad), -1.f, -1.f,
 		FString::Printf(TEXT("%.1f sn"), FMath::Max(0.f, DigState.SpotTimeLimit * Left)));
 	AddMeter(INVTEXT("ISKA"), static_cast<float>(Misses) / MaxMiss, MissTone(Misses, MaxMiss), -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Misses, MaxMiss));
 	if (bWaiting)
 	{
-		SetStatus(INVTEXT("Kayaya bak, hazirlan..."), ERYTactileHudTone::Neutral);
+		SetStatus(INVTEXT("Kayaya bak, hazırlan..."), ERYTactileHudTone::Neutral);
 	}
 	else if (bJustMissed)
 	{
-		SetStatus(INVTEXT("Iska! Catlak kacti"), ERYTactileHudTone::Bad);
+		SetStatus(INVTEXT("Iska! Çatlak kaçtı"), ERYTactileHudTone::Bad);
 	}
 	else if (bJustHit)
 	{
-		SetStatus(Hits >= Need ? INVTEXT("Damar acildi!") : INVTEXT("Tam isabet!"), ERYTactileHudTone::Good);
+		SetStatus(Hits >= Need ? INVTEXT("Damar açıldı!") : INVTEXT("Tam isabet!"), ERYTactileHudTone::Good);
 	}
 	else if (Left < 0.3f)
 	{
-		SetStatus(INVTEXT("Catlak sonuyor! Vur!"), ERYTactileHudTone::Warn);
+		SetStatus(INVTEXT("Çatlak sönüyor! Vur!"), ERYTactileHudTone::Warn);
 	}
 	else
 	{
-		SetStatus(INVTEXT("Parlayan catlaga vur"), ERYTactileHudTone::Neutral);
+		SetStatus(INVTEXT("Parlayan çatlağa vur"), ERYTactileHudTone::Neutral);
 	}
 	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), !bWaiting);
-	Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Catlaga nisan al"), false);
-	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
+	Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Çatlağa nişan al"), false);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"), false);
 	return true;
 }
 
@@ -811,7 +811,7 @@ void ACaveWorkNode::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEnd
 	CancelMiningSession(PC);
 	if (PC && Reason == ERYTactileEndReason::TooFar)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Damardan çok uzaklaştın, kazı iptal edildi.")), ENotifySeverity::Warning);
 	}
 }
 
@@ -837,7 +837,7 @@ void ACaveWorkNode::Tick(float DeltaSeconds)
 			EndTactileDig(Idle, false);
 			if (Idle)
 			{
-				Idle->Client_ShowStatusMessage(FText::FromString(TEXT("Kazi cok uzun surdu, damari biraktin.")), ENotifySeverity::Warning);
+				Idle->Client_ShowStatusMessage(FText::FromString(TEXT("Kazı çok uzun sürdü, damarı bıraktın.")), ENotifySeverity::Warning);
 			}
 			return;
 		}

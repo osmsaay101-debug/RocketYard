@@ -113,7 +113,7 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Se
 
 	if (Severity == ENotifySeverity::Danger && HazardStampRoot && Txt_HazardStamp)
 	{
-		FString Stamp = Message.ToString().ToUpper();
+		FString Stamp = RYScrap::Upper(Message.ToString());
 		if (Stamp.Len() > 42)
 		{
 			Stamp = Stamp.Left(40) + TEXT("..");

@@ -75,7 +75,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(Card, 0.20f, 0.05f, 0.80f, 0.95f, 2);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_Title"), TEXT("CO-OP LOBI  //  YARD RUN"), 20, RYStyle::TextMain), 0.22f, 0.08f, 0.50f, 0.14f, 10);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESI"), 11, RYStyle::TextMain), 0.52f, 0.08f, 0.78f, 0.13f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESİ"), 11, RYStyle::TextMain), 0.52f, 0.08f, 0.78f, 0.13f, 10);
 
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), RYStyle::BtnFill), 0.22f, 0.20f, 0.46f, 0.27f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LoadSave"), TEXT("KAYDI YÜKLE"), RYStyle::BtnFill), 0.22f, 0.28f, 0.46f, 0.34f, 12);
@@ -86,20 +86,20 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), RYStyle::BtnFill), 0.22f, 0.63f, 0.46f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), RYStyle::BadFill), 0.22f, 0.81f, 0.46f, 0.89f, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, RYStyle::TextMain), 0.49f, 0.20f, 0.78f, 0.25f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKİ MAHKÛMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, RYStyle::TextMain), 0.49f, 0.20f, 0.78f, 0.25f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayerList"), TEXT("Oyuncular: -"), 12, RYStyle::TextMain), 0.49f, 0.26f, 0.78f, 0.39f, 10);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUS [V] (16m)"), 11, RYStyle::Warn), 0.49f, 0.43f, 0.68f, 0.51f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ToggleVoiceMode"), TEXT("DEGISTIR"), RYStyle::BtnFill), 0.69f, 0.43f, 0.78f, 0.51f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUŞ [V] (16m)"), 11, RYStyle::Warn), 0.49f, 0.43f, 0.68f, 0.51f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ToggleVoiceMode"), TEXT("DEĞİŞTİR"), RYStyle::BtnFill), 0.69f, 0.43f, 0.78f, 0.51f, 12);
 
 	UEditableTextBox* IpBox = WT->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Edit_DirectIP"));
 	IpBox->SetHintText(FText::FromString(TEXT("127.0.0.1")));
 	Place(IpBox, 0.49f, 0.55f, 0.68f, 0.62f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinByIP"), TEXT("IP BAGLAN"), RYStyle::BtnFill), 0.69f, 0.55f, 0.78f, 0.62f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinByIP"), TEXT("IP BAĞLAN"), RYStyle::BtnFill), 0.69f, 0.55f, 0.78f, 0.62f, 12);
 
 	Place(FRocketYardUIBuilder::MakeCheckBox(WT, TEXT("Chk_LANMode"), false), 0.49f, 0.64f, 0.52f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LANLabel"), TEXT("LAN Modu (Yerel Test)"), 11, RYStyle::TextDim), 0.52f, 0.64f, 0.78f, 0.69f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SaveSummary"), TEXT("Kayıtlı oyun yok."), 11, RYStyle::TextDim), 0.49f, 0.70f, 0.78f, 0.75f, 10);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazir."), 11, RYStyle::TextMain), 0.49f, 0.76f, 0.78f, 0.89f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazır."), 11, RYStyle::TextMain), 0.49f, 0.76f, 0.78f, 0.89f, 10);
 
 	UBorder* PrevBorder = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
 	PrevBorder->SetBrushColor(FLinearColor(0.05f, 0.07f, 0.10f, 0.95f));
@@ -108,12 +108,12 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 	UVerticalBox* PrevVBox = WT->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
 	PrevBorder->AddChild(PrevVBox);
-	FRocketYardUIBuilder::AddToVBox(PrevVBox, FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PreviewAnimName"), TEXT("MAHKUM ONIZLEME [IDLE]"), 15, RYStyle::TextMain), 6.f);
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PreviewAnimName"), TEXT("MAHKÛM ÖNİZLEME [IDLE]"), 15, RYStyle::TextMain), 6.f);
 	UImage* PrevImg = WT->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_CharacterPreview"));
 	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevImg, 8.f, HAlign_Center);
 	UHorizontalBox* PrevRow = WT->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
 	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevRow, 4.f, HAlign_Center);
-	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CyclePreviewAnim"), TEXT("ANIMASYON DEGISTIR"), RYStyle::BtnFill));
+	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CyclePreviewAnim"), TEXT("ANİMASYON DEĞİŞTİR"), RYStyle::BtnFill));
 	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ClosePreview"), TEXT("KAPAT"), RYStyle::BadFill));
 
 	WidgetBlueprintObj->MarkPackageDirty();
@@ -295,7 +295,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
-	Txt_PlayersHdr = FRocketYardUIBuilder::AddSectionTitle(WidgetTree, RightCol, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers));
+	Txt_PlayersHdr = FRocketYardUIBuilder::AddSectionTitle(WidgetTree, RightCol, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKİ MAHKÛMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers));
 	if (UVerticalBoxSlot* S = Cast<UVerticalBoxSlot>(Txt_PlayersHdr->Slot))
 	{
 		S->SetPadding(FMargin(4.f, 0.f, 0.f, 6.f));
@@ -329,15 +329,15 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		return Btn;
 	};
 	UHorizontalBox* VoiceRow = FRocketYardUIBuilder::AddRow(WidgetTree, RightCol, TEXT("LobbyRow_Voice"), TEXT("Sesli Sohbet"), 310.f);
-	Txt_VoiceModeStatus = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_VoiceModeStatus"), TEXT("BAS-KONUS"), 15, RYStyle::Warn);
+	Txt_VoiceModeStatus = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_VoiceModeStatus"), TEXT("BAS-KONUŞ"), 15, RYStyle::Warn);
 	Txt_VoiceModeStatus->SetJustification(ETextJustify::Center);
 	Fill(VoiceRow, Txt_VoiceModeStatus, 8.f);
-	Btn_ToggleVoiceMode = AddRowBtn(VoiceRow, TEXT("Btn_ToggleVoiceMode"), TEXT("DEGISTIR"));
+	Btn_ToggleVoiceMode = AddRowBtn(VoiceRow, TEXT("Btn_ToggleVoiceMode"), TEXT("DEĞİŞTİR"));
 
 	UHorizontalBox* IpRow = FRocketYardUIBuilder::AddRow(WidgetTree, RightCol, TEXT("LobbyRow_IP"), TEXT("Direkt IP"), 350.f);
 	Edit_DirectIP = FRocketYardUIBuilder::MakeEditBox(WidgetTree, TEXT("Edit_DirectIP"), TEXT("127.0.0.1 veya Host IP"), 12);
 	Fill(IpRow, Edit_DirectIP, 8.f);
-	Btn_JoinByIP = AddRowBtn(IpRow, TEXT("Btn_JoinByIP"), TEXT("IP BAGLAN"));
+	Btn_JoinByIP = AddRowBtn(IpRow, TEXT("Btn_JoinByIP"), TEXT("IP BAĞLAN"));
 
 	UHorizontalBox* LanRow = FRocketYardUIBuilder::AddRow(WidgetTree, RightCol, TEXT("LobbyRow_LAN"), TEXT("LAN Modu (Steam olmadan yerel test)"), 40.f);
 	Chk_LANMode = FRocketYardUIBuilder::MakeCheckBox(WidgetTree, TEXT("Chk_LANMode"), false);
@@ -350,7 +350,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 
 	// --- bottom: what the lobby is doing ---
 	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Lobby.Main, TEXT("LobbyFooter"));
-	Txt_LobbyStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LobbyStatus"), TEXT("Hazir. Steam uzerinden Oda Kur veya Arkadas Davet Et."), 13, RYStyle::TextMain);
+	Txt_LobbyStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LobbyStatus"), TEXT("Hazır. Steam üzerinden Oda Kur veya Arkadaş Davet Et."), 13, RYStyle::TextMain);
 	Fill(Footer, Txt_LobbyStatus, 20.f);
 	Btn_CloseLobby = FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, TEXT("Btn_CloseLobby"), TEXT("GERI"), RYStyle::BadFill);
 	SetLobbyModalVisible(false);
@@ -371,7 +371,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	UVerticalBox* PrevVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
 	Border_CharacterPreview->AddChild(PrevVBox);
 
-	Txt_PreviewAnimName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PreviewAnimName"), TEXT("MAHKUM ONIZLEME [IDLE]"), 15, RYStyle::TextMain);
+	Txt_PreviewAnimName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PreviewAnimName"), TEXT("MAHKÛM ÖNİZLEME [IDLE]"), 15, RYStyle::TextMain);
 	FRocketYardUIBuilder::AddToVBox(PrevVBox, Txt_PreviewAnimName, 6.f, HAlign_Center);
 
 	USizeBox* ImgSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PreviewImgSize"));
@@ -385,7 +385,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	UHorizontalBox* PrevBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
 	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevBtnRow, 4.f, HAlign_Center);
 
-	Btn_CyclePreviewAnim = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_CyclePreviewAnim"), TEXT("ANIMASYON DEGISTIR"), RYStyle::Warn);
+	Btn_CyclePreviewAnim = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_CyclePreviewAnim"), TEXT("ANİMASYON DEĞİŞTİR"), RYStyle::Warn);
 	if (UHorizontalBoxSlot* S = PrevBtnRow->AddChildToHorizontalBox(Btn_CyclePreviewAnim))
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
@@ -572,7 +572,7 @@ void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
 		}
 		else if (bIsClient)
 		{
-			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODAYA BAGLI (OYUNCU)  •  %s"), *NetTag)));
+			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODAYA BAĞLI (OYUNCU)  •  %s"), *NetTag)));
 			Txt_OnlineModeBadge->SetColorAndOpacity(FSlateColor(RYStyle::Warn));
 		}
 		else
@@ -597,23 +597,23 @@ void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
 		{
 			if (bHasSession)
 			{
-				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULDU VE ACIK!  'Arkadas Davet Et' ile Steam'den arkadaslarini cagirabilirsin.")));
+				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULDU VE AÇIK!  'Arkadaş Davet Et' ile Steam'den arkadaşlarını çağırabilirsin.")));
 				Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(RYStyle::Good));
 			}
 			else
 			{
-				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULUYOR...  Steam lobisi hazirlaniyor (1-2 saniye).")));
+				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULUYOR...  Steam lobisi hazırlanıyor (1-2 saniye).")));
 				Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(RYStyle::TextMain));
 			}
 		}
 		else if (bIsClient)
 		{
-			Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODAYA BAGLANDIN!  Sunucudasin, [ESC] ile oyuna donebilirsin.")));
+			Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODAYA BAĞLANDIN!  Sunucudasın, [ESC] ile oyuna dönebilirsin.")));
 			Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(RYStyle::Warn));
 		}
 		else
 		{
-			Txt_LobbyStatus->SetText(FText::FromString(TEXT("Oda su an KAPALI. 'Oda Kur' ile yeni oda ac veya 'Odaya Katil' ile baglan.")));
+			Txt_LobbyStatus->SetText(FText::FromString(TEXT("Oda şu an KAPALI. 'Oda Kur' ile yeni oda aç veya 'Odaya Katıl' ile bağlan.")));
 			Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(RYStyle::TextMain));
 		}
 	}
@@ -634,9 +634,9 @@ void UWBP_MainMenuBase::RefreshLobbyPlayerList()
 	{
 		if (Txt_PlayersHdr)
 		{
-			Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (ODA KAPALI)"))));
+			Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKİ MAHKÛMLAR  (ODA KAPALI)"))));
 		}
-		Txt_PlayerList->SetText(FText::FromString(TEXT("• Oda acik degil — 'Oda Kur' veya 'Odaya Katil' secin.")));
+		Txt_PlayerList->SetText(FText::FromString(TEXT("• Oda açık değil — 'Oda Kur' veya 'Odaya Katıl' seçin.")));
 		return;
 	}
 
@@ -654,7 +654,7 @@ void UWBP_MainMenuBase::RefreshLobbyPlayerList()
 
 	if (Txt_PlayersHdr)
 	{
-		Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (%d / %d)"), PlayerCount, FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers))));
+		Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKİ MAHKÛMLAR  (%d / %d)"), PlayerCount, FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers))));
 	}
 
 	const FString Combined = Names.Num() > 0 ? FString::Join(Names, TEXT("\n")) : TEXT("Henuz oyuncu yok");
@@ -675,7 +675,7 @@ void UWBP_MainMenuBase::RefreshVoiceModeLabel()
 			bOpenMic = Prisoner->IsOpenMicEnabled();
 		}
 	}
-	Txt_VoiceModeStatus->SetText(FText::FromString(bOpenMic ? TEXT("ACIK MIKROFON") : TEXT("BAS-KONUS")));
+	Txt_VoiceModeStatus->SetText(FText::FromString(bOpenMic ? TEXT("AÇIK MİKROFON") : TEXT("BAS-KONUŞ")));
 }
 
 void UWBP_MainMenuBase::ReadSaves()
@@ -798,7 +798,7 @@ void UWBP_MainMenuBase::HandleLeaveClicked()
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
 		LobbySub->DestroyCurrentLobby();
-		SetStatusText(FText::FromString(TEXT("Oda kapatildi / lobiden ayrildin.")));
+		SetStatusText(FText::FromString(TEXT("Oda kapatıldı / lobiden ayrıldın.")));
 	}
 	RefreshLobbyStateUI(false);
 	RefreshLobbyPlayerList();
@@ -987,7 +987,7 @@ void UWBP_MainMenuBase::HandleCyclePreviewAnimClicked()
 	if (PreviewStage && Txt_PreviewAnimName)
 	{
 		const FString Label = PreviewStage->CycleAnimation();
-		Txt_PreviewAnimName->SetText(FText::FromString(FString::Printf(TEXT("MAHKUM ONIZLEME [%s]"), *Label)));
+		Txt_PreviewAnimName->SetText(FText::FromString(FString::Printf(TEXT("MAHKÛM ÖNİZLEME [%s]"), *Label)));
 	}
 }
 
@@ -1009,7 +1009,7 @@ void UWBP_MainMenuBase::HandleLobbyCreateComplete(bool bSuccess)
 	RefreshLobbyPlayerList();
 	if (!bSuccess)
 	{
-		SetStatusText(FText::FromString(TEXT("Oda kurulamadi (Steam acik degilse LAN Modunu isaretle).")));
+		SetStatusText(FText::FromString(TEXT("Oda kurulamadı (Steam açık değilse LAN Modunu işaretle).")));
 		SetLobbyModalVisible(true); // G-96: a game started from the main menu says why it did not start
 	}
 }

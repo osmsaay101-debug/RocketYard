@@ -551,7 +551,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		auto Band = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Level)); };
 		auto Rare = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Level)); };
 		auto Pace = [](int32 Level) { return FMath::RoundToInt(100.f * UCOMP_PrisonerTools::GetReelPace(Level)); };
-		Fill(Rows[0], TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), Band);
+		Fill(Rows[0], TEXT("Olta Esnekliği"), TEXT("+/-"), TEXT("%"), Band);
 		Fill(Rows[1], TEXT("Nadir Sans"), TEXT("%"), TEXT(""), Rare);
 		Fill(Rows[2], TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), Pace);
 		Fill(Rows[3], TEXT("Kanca"), TEXT(""), TEXT(""), &UCOMP_PrisonerTools::GetHooks); // G-86

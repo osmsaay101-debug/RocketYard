@@ -12,6 +12,7 @@ class ACH_Prisoner;
 class ACaughtSeaActor;
 class AFishingBobber;
 class UAnimSequence;
+class URYBentRod;
 class USkeletalMesh;
 class UStaticMesh;
 
@@ -30,7 +31,7 @@ struct FToolUpgradeRow : public FTableRowBase
 	/** G-116, G-118: so many cobs, so many fish a basket of this level holds */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketCorn = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketFish = 0;
-	/** G-92, the rod: how much wider than at the first level the reel's green band is at this level, to each side (share of the whole gauge) */
+	/** G-92, G-158, the rod: how much more it gives than at the first level: a smaller turn holds the fish, the line takes more (AFishingBobber::RodAt) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelBandMore = 0.f;
 	/** G-92, the rod: how much likelier than at the first level a rare catch is at this level (0..1) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float RareMore = 0.f;
@@ -327,6 +328,10 @@ private:
 	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
+	/** G-158: the rod gives under the line; made when the first line goes out. Every machine for itself */
+	void UpdateRodBend(float DeltaSeconds);
+	UPROPERTY(Transient)
+	TObjectPtr<URYBentRod> BentRod;
 
 	// ---- G-73: pushing the mine cart. Looks only, worked out on every machine for itself
 	/** Is he pushing, and where are his hands; shows or hides the tool when that changes */

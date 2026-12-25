@@ -9,7 +9,7 @@ import ry_pie as T
 G = unreal.GameplayStatics
 MODE = os.environ.get("F6_LOSE", "quota")
 S = {"seen": {0: [], 1: []}}
-REASON = {"quota": "ust uste tutmadi", "solitary": "ayni anda hucrede"}[MODE]
+REASON = {"quota": "üst üste tutmadı", "solitary": "aynı anda hücrede"}[MODE]
 
 
 def later(obj, cmd, delay=0.0):

@@ -10,6 +10,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
@@ -126,6 +127,7 @@ void ASeatedGameTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASeatedGameTable, Sitters);
+	DOREPLIFETIME(ASeatedGameTable, Ask);
 }
 
 void ASeatedGameTable::BeginPlay()
@@ -189,11 +191,14 @@ float ASeatedGameTable::Messy(int32 Seed, int32 Salt)
 
 FText ASeatedGameTable::GetInteractPrompt_Implementation() const
 {
-	if (IsGameOn())
+	// Whoever only watches reads here how it stands
+	const FString Score = ScoreLine();
+	if (IsGameOn() || NumSeated() >= NumSeats)
 	{
-		return FText::FromString(TEXT("Oyun Sürüyor"));
+		const TCHAR* Words = IsGameOn() ? TEXT("Oyun Sürüyor") : TEXT("Masa Dolu");
+		return FText::FromString(Score.IsEmpty() ? FString(Words) : FString::Printf(TEXT("%s: %s"), Words, *Score));
 	}
-	return NumSeated() >= NumSeats ? FText::FromString(TEXT("Masa Dolu")) : RYUseKeys::Line(ERYUse::Ride, SitWords);
+	return RYUseKeys::Line(ERYUse::Ride, Score.IsEmpty() ? FString(SitWords) : FString::Printf(TEXT("%s (%s)"), SitWords, *Score));
 }
 
 int32 ASeatedGameTable::NumSeated() const
@@ -260,18 +265,27 @@ void ASeatedGameTable::Interact_Implementation(AController* Interactor)
 		return;
 	}
 	VacateLost();
+	int32 Kept = INDEX_NONE;
 	if (IsGameOn())
 	{
-		Say(TEXT("Oyun sürüyor. El bitince oturabilirsin."));
-		return;
+		// Only whoever got up in this hand may come back to his place in it; anybody else joins with the next one
+		for (int32 i = 0; i < NumSeats; ++i)
+		{
+			Kept = !Sitters[i] && IsInHand(i) && KeptFor[i].IsValid() && KeptFor[i].Get() == KeyOf(Player) ? i : Kept;
+		}
+		if (Kept == INDEX_NONE)
+		{
+			Say(TEXT("Oyun sürüyor. El bitince oturabilirsin."));
+			return;
+		}
 	}
-	if (!SitDown(Prisoner, Player))
+	if (!SitDown(Prisoner, Player, Kept))
 	{
 		Say(NumSeated() >= NumSeats ? TEXT("Masa dolu.") : TEXT("Taburenin yerinde biri duruyor."));
 	}
 }
 
-bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player)
+bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player, int32 Only)
 {
 	// The free stool nearest to him, unless another body stands there
 	const FVector At = Prisoner->GetActorLocation();
@@ -293,7 +307,7 @@ bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* P
 	{
 		const FVector Place = SeatPoints[i]->GetComponentLocation();
 		const double Away = FVector::DistSquared2D(At, Place);
-		if (!Sitters[i] && Away < Nearest && !IsTaken(Place))
+		if (!Sitters[i] && (Only == INDEX_NONE || Only == i) && Away < Nearest && !IsTaken(Place))
 		{
 			Seat = i;
 			Nearest = Away;
@@ -315,12 +329,15 @@ bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* P
 	Sitters[Seat] = Prisoner;
 	SeatPlayer[Seat] = Player;
 	bAway[Seat] = false;
-	SeatTaken(Seat);
+	AutoMoves[Seat] = 0;
+	AskAgainAt[Seat] = 0.f;
+	SatAs[Seat] = ++SatLast;
 	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
 	{
 		Leave(Seat);
 		return false;
 	}
+	SeatTaken(Seat); // after the session has begun: his hand goes to him through it
 	if (!GetWorldTimerManager().IsTimerActive(WatchTimer))
 	{
 		GetWorldTimerManager().SetTimer(WatchTimer, this, &ASeatedGameTable::VacateLost, 0.5f, true);
@@ -337,12 +354,31 @@ void ASeatedGameTable::Leave(int32 Seat)
 		return;
 	}
 	ACH_Prisoner* Prisoner = Sitters[Seat];
+	APC_PrisonerController* Player = SeatPlayer[Seat].Get();
 	const FString Name = SitterName(Prisoner);
+	KeptFor[Seat] = IsInHand(Seat) ? KeyOf(Player) : nullptr;
 	// Out of the books first: ending the session below comes back here
 	Sitters[Seat] = nullptr;
 	SeatPlayer[Seat].Reset();
 	bAway[Seat] = false;
+	AutoMoves[Seat] = 0;
 	SeatLeft(Seat, Name);
+	if (Player && IsInHand(Seat))
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(TEXT("El bitene kadar yerin duruyor, geri oturabilirsin.")), ENotifySeverity::Info);
+	}
+	if (Ask.IsOpen())
+	{
+		if (Ask.Seat == Seat)
+		{
+			CloseAsk();
+		}
+		else
+		{
+			Ask.Yes &= ~(1 << Seat);
+			CheckAsk(); // perhaps he was the only one who had not said yes
+		}
+	}
 	if (IsValid(Prisoner))
 	{
 		if (URYTactileComponent* Tactile = Prisoner->GetTactileComponent(); Tactile && Tactile->GetActiveStation() == this)
@@ -439,6 +475,195 @@ void ASeatedGameTable::StandUp(ACH_Prisoner* Prisoner, int32 Seat) const
 		PC->ClientSetRotation(Face, true);
 	}
 	Prisoner->ForceNetUpdate();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Server: who is away, another game, what everybody has collected (G-153)
+
+void ASeatedGameTable::MarkMove(int32 Seat, bool bByServer)
+{
+	bAway[Seat] = bByServer;
+	AutoMoves[Seat] = bByServer ? AutoMoves[Seat] : 0;
+}
+
+void ASeatedGameTable::CountAutoMove(int32 Seat)
+{
+	if (IsValid(Sitters[Seat]) && ++AutoMoves[Seat] >= MaxAutoMoves)
+	{
+		Tell(Seat, TEXT("Bir süredir oynamıyorsun, yerini boşalttık. İstediğinde yine otur."));
+		Leave(Seat);
+	}
+}
+
+float ASeatedGameTable::TurnTimeOf(int32 Seat, float Whole) const
+{
+	return !Sitters[Seat] ? GoneTurnSeconds : bAway[Seat] ? AwayTurnSeconds : Whole;
+}
+
+bool ASeatedGameTable::HandleAsk(int32 Seat, int32 Choice)
+{
+	if (Choice == NoChoice)
+	{
+		if (Ask.IsOpen())
+		{
+			const int32 Asked = Ask.Seat;
+			CloseAsk();
+			if (Seat != Asked)
+			{
+				AskAgainAt[Asked] = ServerNow() + AskPause;
+				TellAll(FString::Printf(TEXT("%s istemedi, oyun aynı kalıyor."), *SitterName(Sitters[Seat])));
+			}
+		}
+		return true;
+	}
+	const int32 Kind = Choice - KindChoice;
+	if (Kind < 0 || Kind >= NumGameKinds())
+	{
+		return false;
+	}
+	if (Ask.IsOpen() && Ask.Seat != Seat)
+	{
+		if (Kind == Ask.Kind) // otherwise he answers a question that has changed in the meantime
+		{
+			Ask.Yes |= 1 << Seat;
+			CheckAsk();
+			ForceNetUpdate();
+		}
+		return true;
+	}
+	if (Kind == GetGameKind() || Kind == Ask.Kind || (!Ask.IsOpen() && ServerNow() < AskAgainAt[Seat]))
+	{
+		return true;
+	}
+	Ask.Kind = static_cast<uint8>(Kind);
+	Ask.Seat = static_cast<uint8>(Seat);
+	Ask.Yes = static_cast<uint8>(1 << Seat);
+	Ask.bFirst = true;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		Ask.bFirst &= !Sitters[i] || SatAs[i] >= SatAs[Seat];
+	}
+	Ask.Until = ServerNow() + AskSeconds;
+	GetWorldTimerManager().SetTimer(AskTimer, this, &ASeatedGameTable::AskRanOut, AskSeconds, false);
+	CheckAsk();
+	ForceNetUpdate();
+	return true;
+}
+
+void ASeatedGameTable::CloseAsk()
+{
+	Ask = FRYTableAsk();
+	GetWorldTimerManager().ClearTimer(AskTimer);
+	ForceNetUpdate();
+}
+
+void ASeatedGameTable::CheckAsk()
+{
+	bool bAll = Ask.IsOpen() && !IsGameOn() && NumSeated() > 0;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		bAll &= !Sitters[i] || (Ask.Yes & (1 << i));
+	}
+	if (bAll)
+	{
+		const int32 Kind = Ask.Kind;
+		CloseAsk();
+		ChangeGameKind(Kind);
+	}
+}
+
+void ASeatedGameTable::AskRanOut()
+{
+	const FRYTableAsk Asked = Ask;
+	CloseAsk();
+	if (!Asked.IsOpen() || IsGameOn())
+	{
+		return;
+	}
+	if (Asked.bFirst)
+	{
+		ChangeGameKind(Asked.Kind);
+		return;
+	}
+	AskAgainAt[Asked.Seat & 3] = ServerNow() + AskPause;
+	TellAll(TEXT("Herkes onaylamadı, oyun aynı kalıyor."));
+}
+
+void ASeatedGameTable::Announce(const FString& Message, float In)
+{
+	GetWorldTimerManager().SetTimer(AnnounceTimer, FTimerDelegate::CreateWeakLambda(this, [this, Message]()
+	{
+		constexpr double Near = 700.0;
+		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+		{
+			APC_PrisonerController* Player = Cast<APC_PrisonerController>(It->GetController());
+			if (Player && FVector::DistSquared(It->GetActorLocation(), GetActorLocation()) < FMath::Square(Near))
+			{
+				Player->Client_ShowStatusMessage(FText::FromString(Message), ENotifySeverity::Success);
+			}
+		}
+	}), FMath::Max(0.05f, In), false);
+}
+
+const UObject* ASeatedGameTable::KeyOf(const APC_PrisonerController* PC)
+{
+	const UObject* State = PC ? PC->GetPlayerState<APlayerState>() : nullptr;
+	return State ? State : PC;
+}
+
+int32 ASeatedGameTable::JoinCount(int32 Seat, int32 Start, int32 Worse)
+{
+	for (auto It = Counts.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent(); // left the server
+		}
+	}
+	const UObject* Key = KeyOf(SeatPlayer[Seat].Get());
+	if (!Key)
+	{
+		return Start;
+	}
+	const FCount* Own = Counts.Find(Key);
+	if (Own && (Worse == 0 || Own->Hands == HandsPlayed))
+	{
+		return Own->Points;
+	}
+	FCount New;
+	New.Points = Own ? Own->Points : Start;
+	bool bAny = false;
+	for (const TPair<TWeakObjectPtr<const UObject>, FCount>& Other : Counts)
+	{
+		if (Worse != 0 && Other.Value.Hands == HandsPlayed)
+		{
+			New.Points = Worse < 0 ? FMath::Min(New.Points, Other.Value.Points) : FMath::Max(New.Points, Other.Value.Points);
+			bAny = true;
+		}
+	}
+	if (Worse != 0 && !bAny)
+	{
+		// Nobody is left who played this match from the start: it begins again
+		Counts.Reset();
+		HandsPlayed = 0;
+		New.Points = Start;
+	}
+	New.Hands = HandsPlayed;
+	Counts.Add(Key, New);
+	return New.Points;
+}
+
+int32 ASeatedGameTable::AddToCount(int32 Seat, int32 Points)
+{
+	const UObject* Key = Sitters[Seat] ? KeyOf(SeatPlayer[Seat].Get()) : nullptr;
+	if (!Key)
+	{
+		return 0; // the server played for an empty stool
+	}
+	FCount& Count = Counts.FindOrAdd(Key);
+	Count.Points += Points;
+	++Count.Hands;
+	return Count.Points;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -559,7 +784,96 @@ FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)
 
 FString ASeatedGameTable::NameFor(int32 Seat, int32 Me) const
 {
-	return Seat == Me ? FString(TEXT("Sen")) : SitterName(Seat >= 0 && Seat < NumSeats ? Sitters[Seat].Get() : nullptr);
+	if (Seat < 0 || Seat >= NumSeats)
+	{
+		return FString(TEXT("Rakip"));
+	}
+	return Seat == Me ? FString(TEXT("Sen")) : Sitters[Seat] ? SitterName(Sitters[Seat]) : FString(TEXT("Boş tabure"));
+}
+
+FString ASeatedGameTable::ScoresOf(const int16* Totals, int32 Start, int32 Me) const
+{
+	TArray<FString> Parts;
+	bool bAny = false;
+	for (int32 k = 0; k < NumSeats; ++k)
+	{
+		const int32 Seat = (FMath::Max(0, Me) + k) % NumSeats;
+		if (Sitters[Seat])
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *NameFor(Seat, Me).Left(12), Totals[Seat]));
+			bAny |= Totals[Seat] != Start;
+		}
+	}
+	return bAny ? FString::Join(Parts, TEXT(", ")) : FString();
+}
+
+FRYTactileHudControl ASeatedGameTable::UpControl()
+{
+	return FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(ERYUse::Ride).GetFName().ToString()), INVTEXT("Kalk"));
+}
+
+int32 ASeatedGameTable::AskChoice(int32 Me, bool bAlt) const
+{
+	if (Me == INDEX_NONE || IsGameOn())
+	{
+		return INDEX_NONE;
+	}
+	if (Ask.IsOpen())
+	{
+		if (!bAlt)
+		{
+			return NoChoice;
+		}
+		if (Ask.Seat != Me)
+		{
+			return KindChoice + Ask.Kind;
+		}
+	}
+	else if (!bAlt)
+	{
+		return INDEX_NONE;
+	}
+	// The next game; whoever asks already goes on from the one he asked for
+	int32 Kind = ((Ask.IsOpen() ? static_cast<int32>(Ask.Kind) : GetGameKind()) + 1) % NumGameKinds();
+	Kind = Kind == GetGameKind() ? (Kind + 1) % NumGameKinds() : Kind;
+	return KindChoice + Kind;
+}
+
+bool ASeatedGameTable::AskHud(int32 Me, FRYTactileHudState& Out) const
+{
+	if (!Ask.IsOpen() || IsGameOn())
+	{
+		return false;
+	}
+	const TCHAR* What = GameKindName(Ask.Kind);
+	const int32 Left = FMath::Max(0, FMath::CeilToInt(Ask.Until - ServerNow()));
+	const bool bMine = Ask.Seat == Me;
+	const bool bYes = (Ask.Yes & (1 << Me)) != 0;
+	FString Line;
+	if (!bYes)
+	{
+		Line = Ask.bFirst ? FString::Printf(TEXT("%s %s istiyor, %d sn sonra değişir"), *NameFor(Ask.Seat, Me), What, Left)
+			: FString::Printf(TEXT("%s %s istiyor, uyar mı? (%d)"), *NameFor(Ask.Seat, Me), What, Left);
+	}
+	else
+	{
+		Line = Ask.bFirst ? FString::Printf(TEXT("%s: itiraz yoksa %d sn sonra"), What, Left)
+			: FString::Printf(TEXT("%s: onay %d/%d (%d)"), What, FMath::CountBits64(Ask.Yes), NumSeated(), Left);
+	}
+	Out.Status = FText::FromString(Line);
+	Out.StatusTone = ERYTactileHudTone::Warn;
+	Out.Controls.Reset();
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), bMine ? INVTEXT("Vazgeç") : INVTEXT("Olmaz"), !bYes));
+	if (!bYes)
+	{
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Olur"), true));
+	}
+	else if (bMine && NumGameKinds() > 2)
+	{
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Başka oyun")));
+	}
+	Out.Controls.Add(UpControl());
+	return true;
 }
 
 bool ASeatedGameTable::UpdateStools(float DeltaSeconds, bool bAtOnce)

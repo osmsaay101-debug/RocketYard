@@ -1,15 +1,15 @@
 Name,ItemId,DisplayName,LootKind,AbsurdPropType,BaseValue,Weight,MinDepth
 SnareDrum,SnareDrum,"Trampet (Ba-Dum-Tiss!)",AbsurdProp,SnareDrum,0,2.2,1
-RustyAirhorn,RustyAirhorn,"Pasli Havali Korna",AbsurdProp,RustyAirhorn,0,1.4,1
+RustyAirhorn,RustyAirhorn,"Paslı Havalı Korna",AbsurdProp,RustyAirhorn,0,1.4,1
 OldPrisonRadio,OldPrisonRadio,"Eski Hapishane Radyosu",AbsurdProp,OldPrisonRadio,0,1.3,1
-SlipperyOilCan,SlipperyOilCan,"Kaygan Yag Tenekesi",AbsurdProp,SlipperyOilCan,0,1.2,2
-SF6Canister,SF6Canister,"SF6 Agir Gaz Tupu",AbsurdProp,SF6Canister,0,1.1,2
-GoldenTooth,GoldenTooth,"Antika Altin Dis",Contraband,SnareDrum,160,1.6,1
+SlipperyOilCan,SlipperyOilCan,"Kaygan Yağ Tenekesi",AbsurdProp,SlipperyOilCan,0,1.2,2
+SF6Canister,SF6Canister,"SF6 Ağır Gaz Tüpü",AbsurdProp,SF6Canister,0,1.1,2
+GoldenTooth,GoldenTooth,"Antika Altın Diş",Contraband,SnareDrum,160,1.6,1
 PirateCoin,PirateCoin,"Eski Korsan Sikkesi",Contraband,SnareDrum,140,1.5,1
-GoldWatch,GoldWatch,"Kacak Altin Saat",Contraband,SnareDrum,180,1.4,2
-GoldNecklace,GoldNecklace,"Altin Kolye",Contraband,SnareDrum,220,1.1,3
-WardenMiniStatue,WardenMiniStatue,"Mudurun Kayip Altin Heykeli",Contraband,SnareDrum,350,0.7,4
+GoldWatch,GoldWatch,"Kaçak Altın Saat",Contraband,SnareDrum,180,1.4,2
+GoldNecklace,GoldNecklace,"Altın Kolye",Contraband,SnareDrum,220,1.1,3
+WardenMiniStatue,WardenMiniStatue,"Müdürün Kayıp Altın Heykeli",Contraband,SnareDrum,350,0.7,4
 FoolsDiamond,FoolsDiamond,"Sahte Elmas ($1)",AbsurdItem,SnareDrum,1,1.8,1
-PetrifiedSandwich,PetrifiedSandwich,"Taslasmis Sandvic",AbsurdItem,SnareDrum,15,1.6,1
+PetrifiedSandwich,PetrifiedSandwich,"Taşlaşmış Sandviç",AbsurdItem,SnareDrum,15,1.6,1
 SingleGuardBoot,SingleGuardBoot,"Tek Gardiyan Botu",AbsurdItem,SnareDrum,20,1.5,1
-BentSpoon,BentSpoon,"Yamuk Hapishane Kasigi",AbsurdItem,SnareDrum,25,1.4,1
+BentSpoon,BentSpoon,"Yamuk Hapishane Kaşığı",AbsurdItem,SnareDrum,25,1.4,1

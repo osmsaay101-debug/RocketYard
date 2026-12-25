@@ -1,14 +1,14 @@
 Name,WorkType,ItemId,DisplayName,Category,BaseValue,QuotaValue,Quantity,DropChance
 WoodLog,Wood,Wood,"Odun",LegalQuota,10,1,1,1.0
-WoodGoldWatch,Wood,GoldWatch,"Kacak Altin Saat",Contraband,180,1,1,0.18
-MineStone,Stone,Stone,"Tas",LegalQuota,12,1,4,1.0
+WoodGoldWatch,Wood,GoldWatch,"Kaçak Altın Saat",Contraband,180,1,1,0.18
+MineStone,Stone,Stone,"Taş",LegalQuota,12,1,4,1.0
 MineLayer1Iron,MineLayer1,IronOre,"Demir Cevheri",LegalQuota,35,1,3,1.0
 MineLayer2Ruby,MineLayer2,MineRuby,"Maden Yakutu Cevheri",Contraband,210,0,1,1.0
-MineLayer3Diamond,MineLayer3,VolcanoDiamond,"Volkan Elmasi Cevheri",Contraband,400,0,1,1.0
-FarmCorn,Hay,Hay,"Misir",LegalQuota,12,1,1,1.0
-FarmWeedGreen,Hay,Weed_Green,"Ada Yesili",Contraband,85,0,1,0.55
+MineLayer3Diamond,MineLayer3,VolcanoDiamond,"Volkan Elması Cevheri",Contraband,400,0,1,1.0
+FarmCorn,Hay,Hay,"Mısır",LegalQuota,12,1,1,1.0
+FarmWeedGreen,Hay,Weed_Green,"Ada Yeşili",Contraband,85,0,1,0.55
 FarmWeedPurple,Hay,Weed_Purple,"Mor Sis",Contraband,190,0,1,0.32
-FarmWeedGold,Hay,Weed_Gold,"Altin Recine",Contraband,380,0,1,0.13
+FarmWeedGold,Hay,Weed_Gold,"Altın Reçine",Contraband,380,0,1,0.13
 FishMackerel,Fish,Fish,"Uskumru",LegalQuota,18,1,1,0.70
-FishGoldNecklace,Fish,GoldNecklace,"Altin Kolye",Contraband,220,0,1,0.15
-FishRarePearl,Fish,RarePearl,"Nadir Inci",Contraband,320,0,1,0.10
+FishGoldNecklace,Fish,GoldNecklace,"Altın Kolye",Contraband,220,0,1,0.15
+FishRarePearl,Fish,RarePearl,"Nadir İnci",Contraband,320,0,1,0.10

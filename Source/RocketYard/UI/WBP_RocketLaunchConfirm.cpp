@@ -26,7 +26,7 @@ void UWBP_RocketLaunchConfirm::BuildLayout()
 	{
 		return;
 	}
-	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), TEXT("ROKET KALKISI"), 20, RYStyle::TextMain);
+	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), TEXT("ROKET KALKIŞI"), 20, RYStyle::TextMain);
 	Header->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Header, 3.f);
 
@@ -35,14 +35,14 @@ void UWBP_RocketLaunchConfirm::BuildLayout()
 	FRocketYardUIBuilder::AddToVBox(Box, Question, 4.f);
 
 	UTextBlock* Warning = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Warning"),
-		TEXT("Roket birazdan kalkar. Sandalyesinde oturmayan herkes adada kalir."), 13, RYStyle::TextDim);
+		TEXT("Roket birazdan kalkar. Sandalyesinde oturmayan herkes adada kalır."), 13, RYStyle::TextDim);
 	Warning->SetJustification(ETextJustify::Center);
 	Warning->SetAutoWrapText(true);
 	FRocketYardUIBuilder::AddToVBox(Box, Warning, 10.f);
 
-	Btn_Yes = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIS!"), RYStyle::Accent);
+	Btn_Yes = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIŞ!"), RYStyle::Accent);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Yes, 5.f);
-	Btn_No = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEC"));
+	Btn_No = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEÇ"));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_No, 4.f);
 }
 

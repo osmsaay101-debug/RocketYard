@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
@@ -20,7 +21,7 @@
 namespace
 {
 	constexpr float HandSendSeconds = 0.05f; // a hand game's inputs go to the server this often
-	constexpr float HandStuckSeconds = 6.f;  // his copy ended but the server says nothing: step back
+	constexpr float HandStuckSeconds = 4.f;  // his copy ended but the server says nothing (it waits TaskLateSteps, then the way back): step back
 
 	/** The clock of the hand games. Not the world's time: that one is cut short in a long hitch while the player's
 	 *  copy runs on, and every later input would be judged too early */
@@ -192,6 +193,13 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 	{
 		ServerEndSession(ERYTactileEndReason::Interrupted);
 	}
+	if (ActiveStation != InStation)
+	{
+		SessionStation = InStation->GetClass()->GetFName();
+		SessionStart = TaskClock();
+		SessionDroppedBefore = DroppedInputs;
+	}
+	SessionOutcome = 0;
 	ActiveStation = InStation;
 	StationFeel = StationProgress = 0;
 	StationPrivate.Reset();
@@ -218,6 +226,7 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	AActor* Old = ActiveStation;
 	IRYTactileStation* OldStation = Cast<IRYTactileStation>(Old);
 	APC_PrisonerController* Who = ServerController();
+	LogSession(Who, StaticEnum<ERYTactileEndReason>()->GetNameStringByValue(static_cast<int64>(Reason)));
 	ActiveStation = nullptr;
 	SessionController.Reset(); // (the station may begin another session from the calls below)
 	ServerDropTask();
@@ -232,6 +241,15 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	{
 		OldStation->TactileServerEnded(Who, Reason);
 	}
+}
+
+void URYTactileComponent::LogSession(const APC_PrisonerController* Who, const FString& Reason) const
+{
+	const FString Player = Who && Who->PlayerState ? Who->PlayerState->GetPlayerName() : GetNameSafe(GetOwner());
+	// a hand game given up while its outcome is open and the last move is seconds old: the two copies of the rules drifted apart
+	const FString Game = ServerTask ? FString::Printf(TEXT(", rules at step %d, last move %.1f s ago"), ServerTask->StepIndex, TaskClock() - TaskLastInputTime) : FString();
+	UE_LOG(LogTemp, Log, TEXT("RY session: %s, player %s, %.1f s, %s, outcome %d, dropped inputs %d%s"), *SessionStation.ToString(), *Player,
+		TaskClock() - SessionStart, *Reason, SessionOutcome, DroppedInputs - SessionDroppedBefore, *Game);
 }
 
 bool URYTactileComponent::ServerAcceptInput(AActor* InStation, ERYTactileAction Action)
@@ -373,6 +391,7 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			RangeCheckTimer = 0.2f;
 			if (!IsValid(ActiveStation) || !Station())
 			{
+				LogSession(ServerController(), TEXT("StationGone"));
 				ActiveStation = nullptr;
 				ServerDropTask();
 				bServerPrimaryHeld = bServerAltHeld = false;
@@ -739,7 +758,7 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 			const int32 Outcome = Task->Outcome;
 			const int32 Grade = Task->Grade;
 			FString Reward;
-			LastTaskOutcome = Outcome;
+			LastTaskOutcome = SessionOutcome = Outcome;
 			LastTaskGrade = Grade;
 			if (IRYTactileStation* S = Station())
 			{
@@ -766,6 +785,10 @@ void URYTactileComponent::ServerRunTask()
 	ServerAdvanceTask(Elapsed - TaskLateSteps);
 	if (ServerTask && TaskClock() - TaskLastInputTime > TaskIdleSeconds)
 	{
+		if (APC_PrisonerController* PC = ServerController())
+		{
+			PC->Client_ShowStatusMessage(INVTEXT("Uzun süre bir şey yapmadın, yerin boşaldı."), ENotifySeverity::Info);
+		}
 		ServerEndSession(ERYTactileEndReason::Cancelled);
 	}
 }
@@ -961,8 +984,19 @@ void URYTactileComponent::LocalRunTask(float DeltaTime)
 		LocalTaskEndSeconds += DeltaTime;
 		if (LocalTaskEndSeconds > HandStuckSeconds && ActiveStation && ActiveStation == LocalTaskStation.Get())
 		{
-			LocalTaskEndSeconds = 0.f;
+			// G-153: not without a word: he did it right on his screen and gets nothing for it
+			UE_LOG(LogTemp, Warning, TEXT("RY session: the player's copy ended (outcome %d at step %d), the server's did not"), LocalTask->Outcome, LocalTask->StepIndex);
+			const ACH_Prisoner* P = Prisoner();
+			if (APC_PrisonerController* PC = P ? Cast<APC_PrisonerController>(P->GetController()) : nullptr)
+			{
+				PC->Client_ShowStatusMessage(INVTEXT("Bağlantı takıldı, tekrar dene."), ENotifySeverity::Warning);
+			}
+			const TSharedPtr<FRYTaskLogic> Stuck = LocalTask;
 			LocalRequestEnd();
+			if (LocalTask == Stuck) // (on the host the session has ended by now and the station may have begun another)
+			{
+				LocalDropTask(); // his result does not count: its ending is not shown again
+			}
 		}
 	}
 }

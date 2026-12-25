@@ -502,9 +502,9 @@ FText AGymStation::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty();
 	}
-	const TCHAR* What = Station->Type == EGymStationType::PullUp ? TEXT("Barfiks Cek") : Station->Type == EGymStationType::Dips ? TEXT("Alcal ve Kalk") : TEXT("Halteri Kaldir");
+	const TCHAR* What = Station->Type == EGymStationType::PullUp ? TEXT("Barfiks Çek") : Station->Type == EGymStationType::Dips ? TEXT("Alçal ve Kalk") : TEXT("Halteri Kaldır");
 	const FString Count = Station->Reps.Count > 0 ? FString::Printf(TEXT(" (%d)"), Station->Reps.Count) : FString();
-	return FText::FromString(FString::Printf(TEXT("[Sol Tik] %s%s   -   %s %s"), What, *Count, *RYUseKeys::Tag(ERYUse::Ride), Station->Type == EGymStationType::Bench ? TEXT("Kalk") : TEXT("In")));
+	return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s%s   -   %s %s"), What, *Count, *RYUseKeys::Tag(ERYUse::Ride), Station->Type == EGymStationType::Bench ? TEXT("Kalk") : TEXT("In")));
 }
 
 void AGymStation::ServerRep(ACH_Prisoner* Prisoner)
@@ -539,7 +539,7 @@ void AGymStation::StartRep()
 	}
 	else
 	{
-		Tell(Occupant, TEXT("Gucun kalmadi. Biraz dinlen."));
+		Tell(Occupant, TEXT("Gücün kalmadı. Biraz dinlen."));
 	}
 	OnRep_Reps(Old);
 	ForceNetUpdate();
@@ -577,17 +577,17 @@ void AGymStation::GetOn(ACH_Prisoner* Prisoner)
 {
 	if (IsOccupied() && Occupant != Prisoner)
 	{
-		Tell(Prisoner, TEXT("Dolu! Sirani bekle."));
+		Tell(Prisoner, TEXT("Dolu! Sıranı bekle."));
 		return;
 	}
 	if (Prisoner->IsSeated())
 	{
-		Tell(Prisoner, TEXT("Once oturdugun yerden kalk."));
+		Tell(Prisoner, TEXT("Önce oturduğun yerden kalk."));
 		return;
 	}
 	if (const ERYInHands InHands = Prisoner->GetCarryComponent()->WhatIsInHands(); InHands != ERYInHands::Nothing && InHands != ERYInHands::Tool)
 	{
-		Tell(Prisoner, TEXT("Once elindekini birak."));
+		Tell(Prisoner, TEXT("Önce elindekini bırak."));
 		return;
 	}
 	if (const URYTactileComponent* Tactile = Prisoner->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
@@ -697,7 +697,7 @@ FText AGymStation::GetInteractPrompt_Implementation() const
 	{
 		return Occupant->IsLocallyControlled() ? HandsPrompt(Occupant) : FText::FromString(Type == EGymStationType::Bench ? TEXT("Sehpa Dolu") : TEXT("Bar Dolu"));
 	}
-	return RYUseKeys::Line(ERYUse::Ride, Type == EGymStationType::PullUp ? TEXT("Bara Asil") : Type == EGymStationType::Dips ? TEXT("Paralel Bara Cik") : TEXT("Sehpaya Uzan"));
+	return RYUseKeys::Line(ERYUse::Ride, Type == EGymStationType::PullUp ? TEXT("Bara Asıl") : Type == EGymStationType::Dips ? TEXT("Paralel Bara Çık") : TEXT("Sehpaya Uzan"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -106,7 +106,7 @@ def c_back():
     card = [c for c in T.pawn(1).get_components_by_class(unreal.TextRenderComponent)]
     T.log("client chest card texts: %s" % [str(c.get_editor_property("text")) for c in card])
     T.check("client: the chest card shows the same number", any(str(S["before"]["number"]) in str(c.get_editor_property("text")) for c in card))
-    T.check("the client got a welcome-back notice", any("Tekrar hos geldin" in t for t in notices(1)), repr(notices(1)[-4:]))
+    T.check("the client got a welcome-back notice", any("Tekrar hoş geldin" in t for t in notices(1)), repr(notices(1)[-4:]))
     T.check("the offline list is empty again", len(list(T.gm().get_offline_records())) == 0)
     T.check("the host is still untouched", snap(T.pawn(0)) == S["host"])
     T.shot(0, "rejoin_host_view")
@@ -115,5 +115,5 @@ def c_back():
 steps = [(3.0, s_give), (1.5, c_given),
          (0.2, lambda: T.disconnect_client(1)), ("until", 15.0, gone, "the server sees the client leave"), (1.0, c_kept),
          (AWAY, lambda: T.reconnect_client(1)), ("until", 40.0, lambda: T.client_joined(1), "the client is back with a pawn and HUD"),
-         ("until", 8.0, lambda: any("Tekrar hos geldin" in t for t in notices(1)), "the welcome-back notice"), (0.5, c_back)]
+         ("until", 8.0, lambda: any("Tekrar hoş geldin" in t for t in notices(1)), "the welcome-back notice"), (0.5, c_back)]
 T.run("f6_01_rejoin", steps)

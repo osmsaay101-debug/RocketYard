@@ -2,9 +2,17 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/CaveOddity.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_PrisonerWatch.h"
+#include "Player/RYFirstPersonHands.h"
+#include "Player/RYHandPoses.h"
+#include "Player/RYHandRig.h"
+#include "AI_And_Events/WatchRules.h"
+#include "Core/GS_IslandState.h"
 
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -30,6 +38,7 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
 #include "Engine/Engine.h"
+#include "TimerManager.h"
 
 // ============================================================================
 // AHarvestBundlePickup
@@ -208,9 +217,9 @@ FText AHarvestBundlePickup::GetInteractPrompt_Implementation() const
 		const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
 			? CustomDroppedItem.ItemId.ToString()
 			: CustomDroppedItem.DisplayName.ToString();
-		return FText::FromString(FString::Printf(TEXT("[E] Calinan Esyayi Geri Al (%s)"), *Label));
+		return FText::FromString(FString::Printf(TEXT("[E] Çalınan eşyayı geri al (%s)"), *Label));
 	}
-	return FText::FromString(TEXT("[E] Misiri Al (+1 Misir)"));
+	return FText::FromString(TEXT("[E] Mısırı al (+1)"));
 }
 
 void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
@@ -243,7 +252,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 			const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
 				? CustomDroppedItem.ItemId.ToString()
 				: CustomDroppedItem.DisplayName.ToString();
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri alindi: %s!"), *Label)), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri alındı: %s!"), *Label)), ENotifySeverity::Success);
 		}
 		Destroy();
 		return;
@@ -251,7 +260,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	FInventoryItemData CornItem;
 	CornItem.ItemId = FName(TEXT("Hay"));
-	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
+	CornItem.DisplayName = FText::FromString(TEXT("Mısır"));
 	CornItem.Category = EItemCategory::LegalQuota;
 	CornItem.Quantity = FMath::Max(1, HayAmount);
 	CornItem.QuotaValue = 1;
@@ -259,7 +268,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi!"), CornItem.Quantity)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Mısır toplandı!"), CornItem.Quantity)), ENotifySeverity::Success);
 	}
 
 	Destroy();
@@ -610,7 +619,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 			}
 			FInventoryItemData Corn;
 			Corn.ItemId = FName(TEXT("Hay"));
-			Corn.DisplayName = FText::FromString(TEXT("Misir"));
+			Corn.DisplayName = FText::FromString(TEXT("Mısır"));
 			Corn.QuotaValue = 1;
 			StolenItems.Add(Corn);
 			StolenFromSecret.Add(false);
@@ -643,7 +652,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 
 	if (bHasStolenLoot)
 	{
-		Tell(Victim, FString::Printf(TEXT("KOSTEBEK [%s] caldi! %.0f saniye icinde yakala: [E]"), *ServerLootText(), CatchSeconds), ENotifySeverity::Warning);
+		Tell(Victim, FString::Printf(TEXT("KÖSTEBEK [%s] çaldı! %.0f saniye içinde yakala: [E]"), *ServerLootText(), CatchSeconds), ENotifySeverity::Warning);
 	}
 }
 
@@ -981,7 +990,7 @@ void AFarmMole::ServerDive()
 	ServerSetCatchable(false);
 	if (StolenItems.Num() > 0)
 	{
-		Tell(VictimPrisoner.Get(), FString::Printf(TEXT("Kostebek deligine daldi! Caldigi [%s] gitti."), *ServerLootText()), ENotifySeverity::Warning);
+		Tell(VictimPrisoner.Get(), FString::Printf(TEXT("Köstebek deliğine daldı! Çaldığı [%s] gitti."), *ServerLootText()), ENotifySeverity::Warning);
 	}
 	EnterState(EFarmMoleState::Gone, DiveSeconds);
 	SetLifeSpan(DiveSeconds + 0.8f);
@@ -1029,22 +1038,22 @@ void AFarmMole::Interact_Implementation(AController* Interactor)
 
 	if (Catcher == Victim)
 	{
-		Tell(Victim, FString::Printf(TEXT("KOSTEBEGI YAKALADIN! Geri aldin: [%s]"), *Loot), ENotifySeverity::Success);
+		Tell(Victim, FString::Printf(TEXT("KÖSTEBEĞİ YAKALADIN! Geri aldın: [%s]"), *Loot), ENotifySeverity::Success);
 		return;
 	}
 	auto NameOf = [](const ACH_Prisoner* P)
 	{
 		const APlayerState* PS = P->GetPlayerState();
 		const FString Name = PS ? PS->GetPlayerName() : FString();
-		return Name.IsEmpty() ? FString(TEXT("Bir mahkum")) : Name;
+		return Name.IsEmpty() ? FString(TEXT("Bir mahkûm")) : Name;
 	};
-	Tell(Victim, FString::Printf(TEXT("%s KOSTEBEGI YAKALADI! Geri aldin: [%s]"), *NameOf(Catcher), *Loot), ENotifySeverity::Success);
-	Tell(Catcher, FString::Printf(TEXT("KOSTEBEGI YAKALADIN! [%s] sahibine dondu: %s"), *Loot, *NameOf(Victim)), ENotifySeverity::Success);
+	Tell(Victim, FString::Printf(TEXT("%s KÖSTEBEĞİ YAKALADI! Geri aldın: [%s]"), *NameOf(Catcher), *Loot), ENotifySeverity::Success);
+	Tell(Catcher, FString::Printf(TEXT("KÖSTEBEĞİ YAKALADIN! [%s] sahibine döndü: %s"), *Loot, *NameOf(Victim)), ENotifySeverity::Success);
 }
 
 FText AFarmMole::GetInteractPrompt_Implementation() const
 {
-	return CanBeCaught() ? FText::FromString(TEXT("[E] Kostebegi Yakala")) : FText::GetEmpty();
+	return CanBeCaught() ? FText::FromString(TEXT("[E] Köstebeği yakala")) : FText::GetEmpty();
 }
 
 void AFarmMole::Tick(float DeltaTime)
@@ -1568,6 +1577,23 @@ void AFarmCropPlot::Tick(float DeltaTime)
 // ACornStalkHarvestActor (Dense 2.55m Corn Stalk + Drooping Golden Corn Cob)
 // ============================================================================
 
+namespace
+{
+	const FVector CornCobHangs(18.f, 0.f, 152.f);
+	const FVector CornCobBall(24.f, 0.f, 146.f);
+	/** G-159: the golden cob hangs so much higher (cm), at the tips of the corn around it: it is seen across the field */
+	constexpr float CornGoldLift = 55.f;
+	/** G-159: seconds between two words about a pull, up to the server and out to the others */
+	constexpr float CornWordEvery = 0.125f;
+
+	/** The corn basket in his hands, or null */
+	const ACaveOddity* CornBasketOf(const ACH_Prisoner* Prisoner)
+	{
+		const ACaveOddity* InHands = ACaveOddity::CarriedBy(Prisoner);
+		return InHands && InHands->GetBasketFor() == FName(TEXT("Hay")) ? InHands : nullptr;
+	}
+}
+
 ACornStalkHarvestActor::ACornStalkHarvestActor()
 {
 	bReplicates = true;
@@ -1582,13 +1608,13 @@ ACornStalkHarvestActor::ACornStalkHarvestActor()
 
 	DroopingCobMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroopingCobMesh"));
 	DroopingCobMesh->SetupAttachment(RootComp);
-	DroopingCobMesh->SetRelativeLocation(FVector(18.f, 0.f, 152.f));
+	DroopingCobMesh->SetRelativeLocation(CornCobHangs);
 	DroopingCobMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	CobInteractSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CobInteractSphere"));
 	CobInteractSphere->SetupAttachment(RootComp);
 	CobInteractSphere->InitSphereRadius(58.f);
-	CobInteractSphere->SetRelativeLocation(FVector(24.f, 0.f, 146.f));
+	CobInteractSphere->SetRelativeLocation(CornCobBall);
 	CobInteractSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	CobInteractSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CobInteractSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -1622,12 +1648,20 @@ void ACornStalkHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACornStalkHarvestActor, bHasRipeCob);
+	DOREPLIFETIME(ACornStalkHarvestActor, Puller);
+	DOREPLIFETIME(ACornStalkHarvestActor, Bend);
+	DOREPLIFETIME(ACornStalkHarvestActor, bYanked);
+	DOREPLIFETIME(ACornStalkHarvestActor, bGolden);
 }
 
 void ACornStalkHarvestActor::BeginPlay()
 {
 	Super::BeginPlay();
 	RefreshCobVisual();
+	if (bGolden)
+	{
+		OnRep_Golden(); // joined while it hangs there
+	}
 }
 
 void ACornStalkHarvestActor::OnRep_RipeState()
@@ -1654,11 +1688,25 @@ void ACornStalkHarvestActor::RefreshCobVisual()
 		}
 		if (URYTactileFX::ShowsCosmetics(this))
 		{
-			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(), 0.8f, 1.1f);
+			// G-159: torn off it cracks and leaves fly, pulled off it only snaps; then the stalk whips back
+			const FVector At = CobInteractSphere->GetComponentLocation();
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, At, bYanked ? 1.f : 0.45f, bYanked ? 0.9f : 1.15f);
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, At, bYanked ? 1.f : 0.28f, bYanked ? 1.2f : 1.6f);
+			if (bYanked)
+			{
+				URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Chips(FLinearColor(0.30f, 0.42f, 0.10f), 9));
+			}
+			Lean.Kick(bYanked ? -5.f : Lean.Value < 0.1f ? 2.5f : 0.f); // one the basket took along only shakes
+			bLeaning = true;
 		}
 	}
 	bShownRipe = bHasRipeCob;
-	SetActorTickEnabled(HasAuthority() && !bHasRipeCob);
+	RefreshTick();
+}
+
+void ACornStalkHarvestActor::RefreshTick()
+{
+	SetActorTickEnabled((HasAuthority() && (!bHasRipeCob || bGripped)) || bLeaning || !LocalPuller.IsExplicitlyNull());
 }
 
 void ACornStalkHarvestActor::Tick(float DeltaTime)
@@ -1672,8 +1720,21 @@ void ACornStalkHarvestActor::Tick(float DeltaTime)
 		{
 			RegrowTimer = 0.f;
 			bHasRipeCob = true;
+			bYanked = false;
 			RefreshCobVisual();
 		}
+	}
+	else if (HasAuthority() && bGripped)
+	{
+		TickPull(DeltaTime);
+	}
+	if (!LocalPuller.IsExplicitlyNull())
+	{
+		TickLocalPull(DeltaTime);
+	}
+	if (bLeaning)
+	{
+		TickLean(DeltaTime);
 	}
 }
 
@@ -1681,8 +1742,394 @@ void ACornStalkHarvestActor::PickCob()
 {
 	bHasRipeCob = false;
 	RegrowTimer = 0.f;
+	Puller = nullptr;
+	bGripped = false;
+	Bend = 0;
+	SetGolden(false);
 	RefreshCobVisual();
 	ForceNetUpdate();
+}
+
+// G-159: the pull, server ---------------------------------------------------------------------------------------------
+
+ACornStalkHarvestActor* ACornStalkHarvestActor::BeforeHim(const ACH_Prisoner* Prisoner)
+{
+	if (!Prisoner || Prisoner->IsSeated())
+	{
+		return nullptr;
+	}
+	ERYUse Use;
+	if (ACaveOddity::CarriedBy(Prisoner) ? !CornBasketOf(Prisoner) : ACaveOddity::FindHandsUse(Prisoner, Use))
+	{
+		return nullptr; // the key belongs to what he carries, or to the heavy find he can help with
+	}
+	FVector Eye, End;
+	Prisoner->GetInteractionTrace(Eye, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CornGrip), false, Prisoner);
+	Params.AddIgnoredActor(CornBasketOf(Prisoner));
+	FHitResult Hit;
+	Prisoner->GetWorld()->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Params);
+	ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(Hit.GetActor());
+	return Stalk && Stalk->bHasRipeCob ? Stalk : nullptr;
+}
+
+bool ACornStalkHarvestActor::MayPick(const ACH_Prisoner* Prisoner, bool bTell) const
+{
+	if (!bHasRipeCob || !IsValid(Prisoner) || !Prisoner->GetStashComponent() || Prisoner->IsTased()
+		|| FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > ArmReach)
+	{
+		return false;
+	}
+	const TCHAR* Why = nullptr;
+	const ACaveOddity* Basket = CornBasketOf(Prisoner);
+	const UCOMP_Stamina* Energy = Prisoner->GetStaminaComponent();
+	if (Basket && Basket->GetBasketRoom() <= 0)
+	{
+		Why = TEXT("Sepet dolu! Önce kota kutusunda boşalt.");
+	}
+	else if (Energy && !Energy->CanSwing())
+	{
+		Why = TEXT("Çok yoruldun. Biraz dinlen, sonra kopar.");
+	}
+	if (APC_PrisonerController* PC = Why && bTell ? Cast<APC_PrisonerController>(Prisoner->GetController()) : nullptr)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(Why), ENotifySeverity::Warning);
+	}
+	return !Why;
+}
+
+int32 ACornStalkHarvestActor::GetWorth() const
+{
+	return bGolden ? FMath::Max(1, FCornPullRow::Get().GoldWorth) : 1;
+}
+
+bool ACornStalkHarvestActor::Grip(ACH_Prisoner* Prisoner)
+{
+	// Who: the prisoner whose key it was, and nobody else's hand is on it. How far: BeforeHim traced from his eyes, MayPick measures the
+	// arm. How often: one stalk at a time (UCOMP_PrisonerInteraction), and a cob comes off at most every PickSeconds.
+	if (!HasAuthority() || bGripped || !Prisoner || Prisoner->IsGettingUp() || !MayPick(Prisoner, true))
+	{
+		return false;
+	}
+	Pull.Begin(Prisoner->IsLocallyControlled() ? 0.f : 0.05f);
+	GripLoad = Prisoner->GetCarriedActor();
+	BendWait = SnapWait = 0.f;
+	Bend = 0;
+	bYanked = false;
+	bGripped = true;
+	Puller = Prisoner;
+	OnRep_Puller();
+	ForceNetUpdate();
+	return true;
+}
+
+void ACornStalkHarvestActor::ServerPull(const ACH_Prisoner* From, uint8 HowFar)
+{
+	if (HasAuthority() && bGripped && From && From == Puller)
+	{
+		Pull.Tug(HowFar / 255.f);
+	}
+}
+
+void ACornStalkHarvestActor::ServerLetGo(const ACH_Prisoner* From)
+{
+	if (HasAuthority() && bGripped && From && From == Puller)
+	{
+		Pull.LetGo();
+	}
+}
+
+void ACornStalkHarvestActor::Release()
+{
+	Puller = nullptr;
+	bGripped = false;
+	bYanked = false;
+	Bend = 0;
+	OnRep_Puller();
+	ForceNetUpdate();
+}
+
+void ACornStalkHarvestActor::TickPull(float DeltaTime)
+{
+	ACH_Prisoner* Who = Puller;
+	if (!IsValid(Who) || !Who->GetController() || Who->IsTased() || Who->IsGettingUp() || Who->IsSeated() || Who->GetCarriedActor() != GripLoad.Get()
+		|| FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > ArmReach)
+	{
+		Release();
+		return;
+	}
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	const ERYCobPull How = Pull.Step(Rules, DeltaTime);
+	if (How == ERYCobPull::LetGo)
+	{
+		Release();
+		return;
+	}
+	if (How == ERYCobPull::Holding)
+	{
+		BendWait -= DeltaTime;
+		if (const uint8 Now = static_cast<uint8>(FMath::RoundToInt32(255.f * Pull.GetLean(Rules))); Now != Bend && BendWait <= 0.f)
+		{
+			Bend = Now;
+			BendWait = CornWordEvery;
+		}
+		return;
+	}
+	if (!MayPick(Who, true))
+	{
+		Release(); // his strength went, or somebody filled the basket
+		return;
+	}
+	bYanked = How == ERYCobPull::Yanked;
+	IInteractableInterface::Execute_Interact(this, Who->GetController());
+	if (bHasRipeCob && (SnapWait += DeltaTime) > 1.f)
+	{
+		Release(); // his last piece of work is only a moment ago: every frame tries again, but not for ever
+	}
+}
+
+void ACornStalkHarvestActor::OnRep_Puller()
+{
+	if (Puller && URYTactileFX::ShowsCosmetics(this))
+	{
+		bLeaning = true;
+		URYTactileFX::SoundThrottled(this, LeanSound, 0.25f, nullptr, ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(), 0.3f, 1.25f);
+	}
+	if (Puller && Puller != LocalPuller.Get() && Puller->IsLocallyControlled() && Puller->GetInteractionComponent())
+	{
+		Puller->GetInteractionComponent()->CobGripped(this); // the server found another stalk in his line than his own machine
+	}
+	RefreshTick();
+}
+
+// G-159: the pull, his own machine ------------------------------------------------------------------------------------
+
+void ACornStalkHarvestActor::LocalGrip(ACH_Prisoner* Me)
+{
+	APlayerController* PC = Me ? Cast<APlayerController>(Me->GetController()) : nullptr;
+	if (!PC || !PC->IsLocalController() || (Puller && Puller != Me) || !MayPick(Me, false))
+	{
+		return; // the server says why
+	}
+	LocalPuller = Me;
+	LocalPull.Begin();
+	ViewStart = ViewShown = PC->GetControlRotation();
+	Dragged = FVector2D::ZeroVector;
+	LocalFar = SendWait = 0.f;
+	LocalWait = 1.5f;
+	SentFar = 0;
+	bServerSaysSo = false;
+	bLeaning = true;
+	AddTickPrerequisiteActor(PC); // the mouse has turned the view before this looks at it
+	RefreshTick();
+}
+
+bool ACornStalkHarvestActor::LocalLetGo()
+{
+	if (LocalPuller.IsExplicitlyNull())
+	{
+		return false;
+	}
+	EndLocalPull(true);
+	return true;
+}
+
+void ACornStalkHarvestActor::EndLocalPull(bool bTell)
+{
+	ACH_Prisoner* Me = LocalPuller.Get();
+	LocalPuller.Reset();
+	if (Me && Me->GetController())
+	{
+		RemoveTickPrerequisiteActor(Me->GetController());
+	}
+	if (bTell && Me && Me->GetController() && Me->GetInteractionComponent())
+	{
+		Me->GetInteractionComponent()->Server_CornLetGo();
+	}
+	RefreshTick();
+}
+
+void ACornStalkHarvestActor::TickLocalPull(float DeltaTime)
+{
+	ACH_Prisoner* Me = LocalPuller.Get();
+	APlayerController* PC = Me ? Cast<APlayerController>(Me->GetController()) : nullptr;
+	if (!bHasRipeCob)
+	{
+		if (PC && bServerSaysSo)
+		{
+			URYTactileFX::CameraKick(Me, FVector(bYanked ? -4.f : -1.2f, 0.f, 0.f), FRotator(bYanked ? -2.2f : -0.6f, 0.f, 0.f));
+		}
+		EndLocalPull(false);
+		return;
+	}
+	bServerSaysSo |= Me && Puller == Me;
+	LocalWait -= DeltaTime;
+	// Whatever ends it, from the next frame on nothing holds the view: it is only ever turned back here
+	if (!PC || PC->bShowMouseCursor || Me->IsTased() || Me->IsGettingUp() || Me->IsSeated()
+		|| FVector::Dist(Me->GetActorLocation(), GetActorLocation()) > ArmReach + 30.f
+		|| (bServerSaysSo ? Puller != Me : Puller || LocalWait <= 0.f))
+	{
+		EndLocalPull(true);
+		return;
+	}
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	if (LocalFar < 1.f)
+	{
+		const FRotator Now = PC->GetControlRotation();
+		const float Up = static_cast<float>(FRotator::NormalizeAxis(Now.Pitch - ViewShown.Pitch));
+		const float Side = static_cast<float>(FRotator::NormalizeAxis(Now.Yaw - ViewShown.Yaw));
+		LocalFar = FMath::Min(1.f, LocalFar + FRYCobPull::Effort(Rules, Me->GetInvertMouseY() ? Up : -Up, Side));
+		Dragged += FVector2D(Up, Side);
+		const float Give = Rules.ViewGive / FMath::Max(1.f, Rules.PullDegrees);
+		ViewShown = FRotator(FMath::ClampAngle(ViewStart.Pitch + FMath::Clamp(Dragged.X * Give, -Rules.ViewGive, Rules.ViewGive), -89.0, 89.0),
+			ViewStart.Yaw + FMath::Clamp(Dragged.Y * Give, -Rules.ViewGive, Rules.ViewGive), ViewStart.Roll);
+		PC->SetControlRotation(ViewShown);
+		Me->FaceRotation(ViewShown, DeltaTime);
+		LocalPull.Tug(LocalFar);
+
+		SendWait -= DeltaTime;
+		const uint8 Far = LocalFar >= 1.f ? 255 : static_cast<uint8>(FMath::Min(254, FMath::RoundToInt32(255.f * LocalFar)));
+		if (Far != SentFar && (Far == 255 || SendWait <= 0.f) && Me->GetInteractionComponent())
+		{
+			SentFar = Far;
+			SendWait = CornWordEvery;
+			Me->GetInteractionComponent()->Server_CornPull(Far);
+			if (LocalPuller.IsExplicitlyNull())
+			{
+				return;
+			}
+		}
+	}
+	LocalPull.Step(Rules, DeltaTime); // only for how far it leans: the server has the word
+	ShowHand();
+}
+
+void ACornStalkHarvestActor::ShowHand() const
+{
+	const ACH_Prisoner* Me = LocalPuller.Get();
+	URYFirstPersonHands* Hands = Me ? Me->GetFirstPersonHands() : nullptr;
+	if (!Hands || Me->GetCarriedActor())
+	{
+		return;
+	}
+	FVector Eye, End;
+	Me->GetInteractionTrace(Eye, End);
+	const FTransform View((End - Eye).Rotation(), Eye);
+	// On the cob as far as the arm goes, and drawn in with it
+	const FVector To = View.InverseTransformPosition(DroopingCobMesh->Bounds.Origin);
+	const FVector At = To.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector) * FMath::Clamp(To.Size(), 30.0, FMath::Lerp(62.0, 42.0, static_cast<double>(FMath::Clamp(Lean.Value, 0.f, 1.f))));
+	const int32 Hand = Me->GetEquippedToolSlot() == 0 ? FRYHandRig::Right : FRYHandRig::Left;
+	const FVector Palm(0.0, Hand == FRYHandRig::Right ? -1.0 : 1.0, 0.0);
+	Hands->HoldSmall(Hand, ERYHandPose::Grip, FTransform(FRotationMatrix::MakeFromZX(FVector(0.25, 0.0, 0.97), Palm).ToQuat(), At));
+}
+
+// G-159: what everybody sees ------------------------------------------------------------------------------------------
+
+void ACornStalkHarvestActor::TickLean(float DeltaTime)
+{
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	const ACH_Prisoner* Me = LocalPuller.Get();
+	const ACH_Prisoner* By = !bHasRipeCob ? nullptr : Me ? Me : IsValid(Puller) ? Puller.Get() : nullptr;
+	if (By)
+	{
+		if (const FVector To = (By->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(); !To.IsNearlyZero())
+		{
+			LeanTo = To;
+		}
+		const float Goal = FMath::Max(Bend / 255.f, Me ? LocalPull.GetLean(Rules) : 0.f);
+		if (Goal - Lean.Value > 0.05f)
+		{
+			URYTactileFX::SoundThrottled(this, LeanSound, 0.3f, nullptr, Goal > 0.6f ? ERYProcSfx::Strain : ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(),
+				0.2f + 0.2f * Goal, 1.1f + 0.3f * Goal);
+		}
+		Lean.Update(Goal, DeltaTime, 6.f, 1.f);
+	}
+	else
+	{
+		Lean.Update(0.f, DeltaTime, 2.3f, 0.2f); // let go: it whips back and swings out
+		if (FMath::Abs(Lean.Value) < 0.005f && FMath::Abs(Lean.Velocity) < 0.05f)
+		{
+			Lean.Snap(0.f);
+			bLeaning = false;
+			RefreshTick();
+		}
+	}
+	const FVector Axis = GetActorTransform().InverseTransformVectorNoScale(FVector::UpVector ^ LeanTo).GetSafeNormal();
+	LeanTurn = FQuat(Axis, FMath::DegreesToRadians(Lean.Value * Rules.LeanDegrees));
+	PlaceCob(0.f);
+}
+
+void ACornStalkHarvestActor::PlaceCob(float Sway)
+{
+	StalkClusterMesh->SetRelativeRotation(LeanTurn);
+	const FVector Hangs = CornCobHangs + FVector(0.f, 0.f, IsGolden() ? CornGoldLift : 0.f);
+	DroopingCobMesh->SetRelativeLocationAndRotation(LeanTurn.RotateVector(Hangs), LeanTurn * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Sway)));
+}
+
+void ACornStalkHarvestActor::SetGolden(bool bNow)
+{
+	if (HasAuthority() && bGolden != bNow)
+	{
+		bGolden = bNow;
+		OnRep_Golden();
+		ForceNetUpdate();
+	}
+}
+
+void ACornStalkHarvestActor::OnRep_Golden()
+{
+	const bool bNow = IsGolden();
+	CobInteractSphere->SetRelativeLocation(CornCobBall + FVector(0.f, 0.f, bNow ? CornGoldLift : 0.f));
+	if (ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld()))
+	{
+		Field->NoteGold(this, bNow);
+	}
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	PlaceCob(0.f);
+	DroopingCobMesh->SetRelativeScale3D(FVector(bNow ? 1.3f : 1.f));
+	// Both parts shine by themselves (no light): the corn's own material has nothing that glows. It does not know the wind either, ShowGold sways it
+	const ACornStalkHarvestActor* Usual = GetClass()->GetDefaultObject<ACornStalkHarvestActor>();
+	UMaterialInterface* Shine = bNow ? URYTactileFX::GlowMaterial() : nullptr;
+	for (int32 Slot = 0; Slot < DroopingCobMesh->GetNumMaterials(); ++Slot)
+	{
+		UMaterialInstanceDynamic* Gold = Shine ? UMaterialInstanceDynamic::Create(Shine, this) : nullptr;
+		if (Gold)
+		{
+			Gold->SetVectorParameterValue(TEXT("Color"), Slot == 0 ? FLinearColor(0.72f, 0.55f, 0.12f) : FLinearColor(1.f, 0.62f, 0.05f));
+			Gold->SetScalarParameterValue(TEXT("Glow"), Slot == 0 ? 0.5f : 3.f);
+		}
+		DroopingCobMesh->SetMaterial(Slot, Gold ? Gold : Usual->DroopingCobMesh->GetMaterial(Slot));
+	}
+}
+
+void ACornStalkHarvestActor::ShowGold()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const double Away = PC && PC->PlayerCameraManager ? FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetActorLocation()) : 0.0;
+	if (Away > 4000.0)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	PlaceCob(7.f * static_cast<float>(FMath::Sin(Now * 2.2)));
+	if (Now >= NextSparkle)
+	{
+		NextSparkle = Now + FMath::FRandRange(0.45, 0.8);
+		FRYBurstParams Sparkle;
+		Sparkle.Count = 3;
+		Sparkle.Color = FLinearColor(1.f, 0.72f, 0.18f);
+		Sparkle.Glow = 5.f;
+		Sparkle.bSpheres = true;
+		Sparkle.Speed = 55.f;
+		Sparkle.ConeDegrees = 40.f;
+		Sparkle.Gravity = -15.f; // they rise out of the corn
+		Sparkle.Life = 1.2f;
+		Sparkle.SizeCm = 3.f;
+		URYTactileFX::Burst(this, DroopingCobMesh->GetComponentLocation() + FVector(0.f, 0.f, 25.f), FVector::UpVector, Sparkle);
+	}
 }
 
 void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
@@ -1691,6 +2138,11 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
+
+	// G-159: the harvest itself, once the cob is off its stalk. No key reaches it directly any more: TickPull has asked MayPick first,
+	// which also says it if he may not
+	const bool bWasGold = bGolden;
+	const int32 Worth = GetWorth();
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
 	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->IsTased())
@@ -1709,23 +2161,37 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Once kota kutusunda bosalt.")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Önce kota kutusunda boşalt.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
 
-	// G-23: one [E] picks the cob; how often: a picked cob is gone until it regrows
+	// G-145, how often: one press per PickSeconds, and only with the energy for it
+	if (!Prisoner->GetInteractionComponent() || !Prisoner->GetInteractionComponent()->TakeWorkTurn(PickSeconds))
+	{
+		return;
+	}
+	if (UCOMP_Stamina* Energy = Prisoner->GetStaminaComponent(); Energy && !Energy->TryExert(PickEnergy))
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Çok yoruldun. Biraz dinlen, sonra kopar.")), ENotifySeverity::Warning);
+		}
+		return;
+	}
+
+	// G-23: one [E] picks the cob; a picked cob is gone until it regrows
 	PickCob();
-	int32 Cobs = 1;
+	int32 Cobs = Worth;
 	if (Basket)
 	{
 		// G-116: and with the basket everything his arms reach from here
 		for (TActorIterator<ACornStalkHarvestActor> It(GetWorld()); It && Cobs < Room; ++It)
 		{
-			if (It->bHasRipeCob && FVector::Dist(Prisoner->GetActorLocation(), It->GetActorLocation()) <= ArmReach)
+			if (It->bHasRipeCob && !It->bGripped && FVector::Dist(Prisoner->GetActorLocation(), It->GetActorLocation()) <= ArmReach)
 			{
+				Cobs += It->GetWorth();
 				It->PickCob();
-				++Cobs;
 			}
 		}
 	}
@@ -1739,28 +2205,40 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 
 	FInventoryItemData CornItem;
 	CornItem.ItemId = FName(TEXT("Hay")); // Keeps existing Hay quota slot wired across GS_IslandState & QuotaDropoff!
-	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
+	CornItem.DisplayName = FText::FromString(TEXT("Mısır"));
 	CornItem.Category = EItemCategory::LegalQuota;
-	CornItem.Quantity = FMath::Min(Room, Cobs + (bCoop ? FMath::Max(0, CoopExtraCorn) : 0));
+	// G-159: what is left of a golden cob when the basket is full lands at his feet (GiveGoods)
+	CornItem.Quantity = FMath::Max(Cobs, FMath::Min(Room, Cobs + (bCoop ? FMath::Max(0, CoopExtraCorn) : 0)));
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
 	LastHarvestYield = CornItem.Quantity;
 
 	if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi!"), CornItem.Quantity)
+		PC->Client_ShowStatusMessage(FText::FromString((bWasGold ? FString(TEXT("Altın koçan! ")) : FString()) + FString::Printf(TEXT("+%d Olgun Mısır koparıldı!"), CornItem.Quantity)
 			+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraCorn, Partner) : FString())), ENotifySeverity::Success);
 	}
 
-	// 20% chance a Thief Mole bursts out at your feet!
-	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
+	// G-159: torn off, a guard hears it, and the moles feel it
+	if (bYanked)
+	{
+		UCOMP_PrisonerWatch::MakeNoise(this, Prisoner, GetActorLocation(), ERYNoise::CornYank);
+	}
+	UCOMP_PrisonerWatch::HonestWork(Prisoner);
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, bYanked ? FCornPullRow::Get().MoleYank : FCornPullRow::Get().MoleQuiet);
 }
 
 FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
 {
-	return bHasRipeCob
-		? FText::FromString(TEXT("[E] Olgun Misiri Kopar"))
-		: FText::GetEmpty();
+	if (LocalPuller.IsValid())
+	{
+		return FText::FromString(TEXT("Kendine çek"));
+	}
+	if (!bHasRipeCob || Puller)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(bGolden ? TEXT("[E] Altın koçan: tut ve çek") : TEXT("[E] Tut ve çek"));
 }
 
 // ============================================================================
@@ -1847,7 +2325,7 @@ FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strai
 	{
 	case EWeedStrainType::GreenBud:
 		Item.ItemId = FName(TEXT("Weed_Green"));
-		Item.DisplayName = FText::FromString(TEXT("Yesil Tomurcuk"));
+		Item.DisplayName = FText::FromString(TEXT("Yeşil Tomurcuk"));
 		Item.BaseValue = 35;
 		break;
 	case EWeedStrainType::PurpleBud:
@@ -1857,7 +2335,7 @@ FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strai
 		break;
 	case EWeedStrainType::GoldenBud:
 		Item.ItemId = FName(TEXT("Weed_Gold"));
-		Item.DisplayName = FText::FromString(TEXT("Sari Tomurcuk"));
+		Item.DisplayName = FText::FromString(TEXT("Sarı Tomurcuk"));
 		Item.BaseValue = 240;
 		break;
 	}
@@ -1938,7 +2416,7 @@ FText AContrabandWeedPickup::GetInteractPrompt_Implementation() const
 		return FText::GetEmpty();
 	}
 	const FInventoryItemData Info = MakeWeedItemData(StrainType);
-	return FText::FromString(FString::Printf(TEXT("[E] %s Topla (Kacak ~$%d)"), *Info.DisplayName.ToString(), Info.BaseValue));
+	return FText::FromString(FString::Printf(TEXT("[E] %s topla (kaçak ~$%d)"), *Info.DisplayName.ToString(), Info.BaseValue));
 }
 
 // ============================================================================
@@ -2019,6 +2497,8 @@ void ADenseCornfieldManager::BeginPlay()
 		FieldSeed = FMath::RandRange(10000, 9999999);
 		BuildCornfieldInstances();
 		SpawnInteractiveFieldActorsServer();
+		NextGold = GetWorld()->GetTimeSeconds() + FMath::FRandRange(FCornPullRow::Get().GoldWaitMin, FCornPullRow::Get().GoldWaitMax);
+		GetWorldTimerManager().SetTimer(GoldTimer, this, &ADenseCornfieldManager::StepGold, 1.f, true); // G-159: a dedicated server does not tick this
 	}
 	else if (bSeedReceived && !bBuiltInstances)
 	{
@@ -2073,6 +2553,10 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 
 	UWorld* World = GetWorld();
 	UpdateTrailMounds();
+	if (ACornStalkHarvestActor* Gold = GoldCob.Get())
+	{
+		Gold->ShowGold(); // G-159
+	}
 	UMaterialParameterCollectionInstance* Params = (World && FarmParams) ? World->GetParameterCollectionInstance(FarmParams) : nullptr;
 	if (!Params)
 	{
@@ -2085,6 +2569,7 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 	{
 		const FVector P = It->GetActorLocation();
 		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(P.X, P.Y, P.Z, 1.f));
+		RustleFor(*It, Slot);
 		++Slot;
 	}
 	for (; Slot < MaxPushers; ++Slot)
@@ -2092,6 +2577,96 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(0.f, 0.f, -100000.f, 0.f));
 	}
 	Params->SetScalarParameterValue(TEXT("FarmTime"), World->GetTimeSeconds());
+}
+
+bool ADenseCornfieldManager::IsSeeThrough(const AActor* Actor)
+{
+	return Actor && (Actor->IsA<ACornStalkHarvestActor>() || Actor->IsA<AContrabandWeedPickup>());
+}
+
+void ADenseCornfieldManager::RustleFor(const ACH_Prisoner* Prisoner, int32 Slot)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double Speed = Prisoner->GetVelocity().Size2D();
+	const FVector P = Prisoner->GetActorLocation();
+	if (Now < NextRustle[Slot] || Speed < 60.0 || Prisoner->IsSeated() || !IsInsideField(P.X, P.Y) || IsInsideAvoidZone(P.X, P.Y))
+	{
+		return;
+	}
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	const bool bRun = Speed > FWatchRulesRow::Get().HideSpeed; // the pace at which the corn gives him away to the guards too
+	const bool bCreep = !bRun && Prisoner->bIsCrouched;
+	NextRustle[Slot] = Now + (bRun ? 0.32 : bCreep ? 0.75 : 0.5) * FMath::FRandRange(0.9, 1.1);
+	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, P, bRun ? Rules.RustleRun : bCreep ? Rules.RustleCrouch : Rules.RustleWalk, FMath::FRandRange(0.85f, 1.15f));
+	if (bRun && !Prisoner->IsLocallyControlled() && Now >= NextShake)
+	{
+		NextShake = Now + 0.6;
+		NotifyHarvestPulse(P); // the others see the corn shake where he runs; round his own eyes it would only be in the way
+	}
+}
+
+void ADenseCornfieldManager::NoteGold(ACornStalkHarvestActor* Cob, bool bNow)
+{
+	if (bNow)
+	{
+		GoldCob = Cob;
+	}
+	else if (GoldCob == Cob)
+	{
+		GoldCob = nullptr;
+		NextGold = GetWorld()->GetTimeSeconds() + FMath::FRandRange(FCornPullRow::Get().GoldWaitMin, FCornPullRow::Get().GoldWaitMax);
+	}
+}
+
+void ADenseCornfieldManager::StepGold()
+{
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+	const bool bDay = !Island || Island->CurrentPhase == EDayPhase::Day;
+	if (ACornStalkHarvestActor* Cob = GoldCob.Get())
+	{
+		if (!Cob->GetPuller() && (!bDay || Now >= GoldUntil))
+		{
+			Cob->SetGolden(false); // not out of somebody's hand
+		}
+		return;
+	}
+	if (!bDay)
+	{
+		NextGold = FMath::Max(NextGold, Now + Rules.GoldWaitMin);
+	}
+	if (Now < NextGold)
+	{
+		return;
+	}
+	TArray<ACornStalkHarvestActor*> Free;
+	for (TActorIterator<ACornStalkHarvestActor> It(GetWorld()); It; ++It)
+	{
+		bool bFree = It->bHasRipeCob && !It->GetPuller();
+		for (TActorIterator<ACH_Prisoner> Who(GetWorld()); Who && bFree; ++Who)
+		{
+			bFree = FVector::Dist2D(Who->GetActorLocation(), It->GetActorLocation()) > Rules.GoldClear;
+		}
+		if (bFree)
+		{
+			Free.Add(*It);
+		}
+	}
+	if (Free.Num() == 0)
+	{
+		return;
+	}
+	GoldUntil = Now + Rules.GoldStays;
+	Free[FMath::RandHelper(Free.Num())]->SetGolden(true);
+	for (TActorIterator<ACH_Prisoner> Who(GetWorld()); Who; ++Who)
+	{
+		const FVector P = Who->GetActorLocation();
+		if (APC_PrisonerController* PC = IsInsideField(P.X, P.Y) ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tarlada altın bir koçan parlıyor!")), ENotifySeverity::Info);
+		}
+	}
 }
 
 void ADenseCornfieldManager::UpdateMoleParams(UMaterialParameterCollectionInstance* Params)

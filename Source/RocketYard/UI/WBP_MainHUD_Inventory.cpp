@@ -40,11 +40,11 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	FRocketYardUIBuilder::AddToVBox(InvOuterStack, InvPaintedCard, 0.f, HAlign_Center);
 
 	// Top Header (centered)
-	UTextBlock* InvTitleTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("InvTitleTxt"), TEXT("BEL CANTASI"), 22, Col_WarmCream);
+	UTextBlock* InvTitleTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("InvTitleTxt"), TEXT("BEL ÇANTASI"), 22, Col_WarmCream);
 	InvTitleTxt->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvTitleTxt, 8.f, HAlign_Center);
 
-	// --- KACAK ZULA: a header and one row of slots ---
+	// --- KAÇAK ZULA: a header and one row of slots ---
 	UOverlay* SecretHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SecretHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, SecretHdrOv, 6.f);
 	UImage* SecretHdrBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("SecretHdrBg"));
@@ -54,7 +54,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetHorizontalAlignment(HAlign_Fill);
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
-	Txt_ContrabandHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ContrabandHeaderCount"), TEXT("KACAK ZULA"), 15, Col_WarmCream);
+	Txt_ContrabandHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ContrabandHeaderCount"), TEXT("KAÇAK ZULA"), 15, Col_WarmCream);
 	Txt_ContrabandHeaderCount->SetJustification(ETextJustify::Center);
 	Txt_ContrabandHeaderCount->SetAutoWrapText(false);
 	if (UOverlaySlot* S = SecretHdrOv->AddChildToOverlay(Txt_ContrabandHeaderCount))
@@ -136,7 +136,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 	}
-	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("KISISEL: $0"), 13, Col_MustardGold);
+	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("KİŞİSEL: $0"), 13, Col_MustardGold);
 	Txt_PersonalCash->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = CashContent->AddChildToHorizontalBox(Txt_PersonalCash))
 	{
@@ -529,6 +529,6 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 
 	if (Txt_ContrabandHeaderCount)
 	{
-		Txt_ContrabandHeaderCount->SetText(FText::FromString(FString::Printf(TEXT("KACAK ZULA  (%d/%d)"), Stash->SecretStash.Num(), UCOMP_PrisonerStash::MaxContrabandSlots)));
+		Txt_ContrabandHeaderCount->SetText(FText::FromString(FString::Printf(TEXT("KAÇAK ZULA  (%d/%d)"), Stash->SecretStash.Num(), UCOMP_PrisonerStash::MaxContrabandSlots)));
 	}
 }

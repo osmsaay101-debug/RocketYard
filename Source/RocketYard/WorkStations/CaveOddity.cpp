@@ -1,9 +1,11 @@
 #include "WorkStations/CaveOddity.h"
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "Animation/RYCharacterAnimInstance.h"
 #include "Animation/RYRagdoll.h"
 #include "Camera/CameraComponent.h"
+#include "Chaos/TriangleMeshImplicitObject.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -20,19 +22,24 @@
 #include "Environment/SeaWaterVolume.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Player/COMP_ProximityVoice.h"
+#include "ProceduralMeshComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/Package.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/OddityLocal.h"
@@ -53,6 +60,12 @@ namespace OddLocal
 	constexpr float FullPiece = 4.f;
 	constexpr float LootDrawDistance = 4500.f;
 	constexpr float GoodsDrawDistance = 9000.f; // G-89: out on the island
+	/** G-156: one crack in this time (s); what is slower than this (cm/s) does not fly; how far his arms reach for it from the chest (cm);
+	 *  how long his own throw is out of his reach (s) */
+	constexpr double CrackEvery = 0.6;
+	constexpr double FlyingSpeed = 220.0;
+	constexpr double CatchReach = 260.0;
+	constexpr double OwnThrowWait = 0.5;
 	constexpr int32 NumLights = 6;
 	const FLinearColor LightColors[NumLights] = {
 		FLinearColor(1.f, 0.08f, 0.12f), FLinearColor(0.1f, 0.45f, 1.f), FLinearColor(0.15f, 1.f, 0.2f),
@@ -83,6 +96,13 @@ namespace OddLocal
 	FRotator Aim(const ACH_Prisoner* Who)
 	{
 		return Who->GetController() ? Who->GetControlRotation() : Who->GetBaseAimRotation();
+	}
+
+	/** G-156: a cracked ore shines less */
+	FLinearColor Worn(const FLinearColor& Color, int32 Wear)
+	{
+		const float Left = 1.f - 0.15f * Wear;
+		return FLinearColor(Color.R * Left, Color.G * Left, Color.B * Left, Color.A);
 	}
 
 	// Sounds no asset exists for, made once
@@ -236,6 +256,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, Goods);
 	DOREPLIFETIME(ACaveOddity, Inside);
 	DOREPLIFETIME(ACaveOddity, BasketLevel);
+	DOREPLIFETIME(ACaveOddity, Wear);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
 	DOREPLIFETIME(ACaveOddity, bLit);
@@ -303,6 +324,25 @@ void ACaveOddity::IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params)
 	}
 }
 
+FString ACaveOddity::Upper(const FString& Text)
+{
+	static const FString Small(TEXT("çğıöşüiâîû")), Big(TEXT("ÇĞIÖŞÜİÂÎÛ"));
+	FString Out = Text;
+	for (TCHAR& Letter : Out)
+	{
+		int32 At = INDEX_NONE;
+		Letter = Small.FindChar(Letter, At) ? Big[At] : FChar::ToUpper(Letter);
+	}
+	return Out;
+}
+
+int32 ACaveOddity::GetValue() const
+{
+	FInventoryItemData Item;
+	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+	return WornValue(Cave && Cave->MakeFind(LootLuck, Item) ? Item.BaseValue : Info.Value, Wear);
+}
+
 FString ACaveOddity::GetFindName() const
 {
 	if (LootStone > 0)
@@ -320,7 +360,7 @@ FString ACaveOddity::GetFindName() const
 	}
 	FInventoryItemData Item;
 	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
-	return Cave && Cave->MakeFind(LootLuck, Item) ? Item.DisplayName.ToString() : Info.DisplayName;
+	return (Cave && Cave->MakeFind(LootLuck, Item) ? Item.DisplayName.ToString() : Info.DisplayName) + WearWords(Wear);
 }
 
 void ACaveOddity::AllRows(const UObject* Context, TArray<FName>& OutRows)
@@ -388,6 +428,8 @@ void ACaveOddity::OnRep_Row()
 
 void ACaveOddity::OnRep_Wake() { Wake(); }
 
+void ACaveOddity::OnRep_Wear() { ShowWear(); }
+
 float ACaveOddity::SizeOfStone(int32 Stone) { return FMath::Clamp(FMath::Pow(Stone / OddLocal::FullPiece, 1.f / 3.f), 0.55f, 1.5f); }
 
 void ACaveOddity::ApplyRow()
@@ -411,6 +453,7 @@ void ACaveOddity::ApplyRow()
 		Info.Size *= SizeOfStone(LootStone);
 		Info.MassKg *= FMath::Clamp(Part, 0.25f, 3.f);
 		Info.Pace = FMath::Lerp(1.f, Info.Pace, FMath::Clamp(Part, 0.25f, 1.5f));
+		Info.ThrowSpeed /= FMath::Sqrt(FMath::Clamp(Part, 0.6f, 3.f)); // G-156
 	}
 	else if (UStaticMesh* Ore = LootLuck != NoLuck ? ADailyCave::GetFindMesh(LootLuck) : nullptr)
 	{
@@ -498,9 +541,128 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 		const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
 		if (UMaterialInstanceDynamic* Look = Cave ? Visual->CreateDynamicMaterialInstance(0) : nullptr)
 		{
-			Look->SetVectorParameterValue(TEXT("Color"), Cave->GetFindColor(LootLuck));
+			Look->SetVectorParameterValue(TEXT("Color"), OddLocal::Worn(Cave->GetFindColor(LootLuck), Wear));
 		}
 	}
+	ShowWear();
+}
+
+void ACaveOddity::ShowWear()
+{
+	UStaticMesh* Mesh = Visual->GetStaticMesh();
+	const int32 Lines = FMath::Min<int32>(Wear, MaxWear);
+	if (!Mesh || !URYTactileFX::ShowsCosmetics(this) || (Lines == ShownWear && ShownWearOn == Mesh))
+	{
+		return;
+	}
+	ShownWear = Lines;
+	ShownWearOn = Mesh;
+	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+	if (UMaterialInstanceDynamic* Look = Cave ? Cast<UMaterialInstanceDynamic>(Visual->GetMaterial(0)) : nullptr)
+	{
+		Look->SetVectorParameterValue(TEXT("Color"), OddLocal::Worn(Cave->GetFindColor(LootLuck), Wear));
+	}
+	if (Lines == 0)
+	{
+		if (CrackLines)
+		{
+			CrackLines->ClearAllMeshSections();
+		}
+		return;
+	}
+
+	// The model's own triangles say where its surface is; the numbers of the row and the crack make it the same on every machine
+	UBodySetup* Setup = Mesh->GetBodySetup();
+	if (Setup)
+	{
+		Setup->CreatePhysicsMeshes(); // there already, but for a model nobody has touched yet
+	}
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Mid = Box.GetCenter();
+	const FVector Half = Box.GetExtent().ComponentMax(FVector(0.1));
+	const double Far = Half.Size() * 1.2;
+	auto Surface = [&](const FVector& Dir, FVector& OutAt, FVector& OutUp)
+	{
+		const FVector Out = (Dir * Half).GetSafeNormal(); // spread over a long model as over a round one
+		if (!Setup || Setup->TriMeshGeometries.Num() == 0)
+		{
+			const FVector Part = Out.GetAbs() / Half;
+			OutAt = Mid + Out * (0.93 / FMath::Max(0.001, Part.GetMax()));
+			OutUp = Out;
+			return true;
+		}
+		double Nearest = Far;
+		for (const Chaos::FTriangleMeshImplicitObjectPtr& Shape : Setup->TriMeshGeometries)
+		{
+			Chaos::FReal Way = 0.0;
+			Chaos::FVec3 At, Up;
+			int32 Face = INDEX_NONE;
+			if (Shape && Shape->Raycast(Mid + Out * Far, -Out, Far, 0.0, Way, At, Up, Face) && Way < Nearest)
+			{
+				Nearest = Way;
+				OutAt = At;
+				OutUp = FVector(Up) * (FVector::DotProduct(FVector(Up), Out) < 0.0 ? -1.0 : 1.0);
+			}
+		}
+		return Nearest < Far;
+	};
+
+	const double Unit = 1.0 / FMath::Max(0.001, VisualRest.GetScale3D().GetAbsMax()); // one centimetre in the model's own measure
+	const double Wide = Unit * FMath::Clamp(Info.Size.GetMax() * 0.012, 0.2, 0.45);
+	TArray<FVector> Points, Ups;
+	TArray<int32> Corners;
+	for (int32 Line = 0; Line < Lines; ++Line)
+	{
+		constexpr int32 Steps = 10;
+		FRandomStream Rand(static_cast<int32>(FCrc::StrCrc32(*RowName.ToString())) + LootLuck * 31 + Line * 977);
+		const float Turn = Line * 137.f + Rand.FRandRange(-25.f, 25.f);
+		FVector Before = FVector::ZeroVector, BeforeUp = FVector::UpVector;
+		bool bBefore = false;
+		for (int32 Step = 0; Step <= Steps; ++Step)
+		{
+			const float Way = static_cast<float>(Step) / Steps;
+			const float Zag = (Step % 2 ? 1.f : -1.f) * Rand.FRandRange(4.f, 11.f);
+			// Two run down from the top, the third goes across them
+			const FRotator Look = Line < 2 ? FRotator(FMath::Lerp(72.f, -20.f, Way), Turn + Zag, 0.f) : FRotator(18.f + Zag, Turn + 120.f * Way, 0.f);
+			FVector At, Up;
+			const bool bFound = Surface(Look.Vector(), At, Up);
+			const FVector Along = At - Before;
+			if (bFound && bBefore && Along.Size() < Half.GetMax() * 0.7) // else it would span a gap in the model
+			{
+				const FVector Aside = FVector::CrossProduct(Along, Up + BeforeUp).GetSafeNormal();
+				const FVector On = Along.GetSafeNormal() * (Wide * 0.5);
+				const double Thick = Wide * (1.0 - 0.8 * (Way - 1.0 / Steps)), Thin = Wide * (1.0 - 0.8 * Way);
+				const int32 First = Points.Num();
+				Points.Append({ Before - On - Aside * Thick, Before - On + Aside * Thick, At + On - Aside * Thin, At + On + Aside * Thin });
+				Ups.Append({ BeforeUp, BeforeUp, Up, Up });
+				Corners.Append({ First, First + 1, First + 2, First + 2, First + 1, First + 3, First, First + 2, First + 1, First + 2, First + 3, First + 1 }); // seen from both sides
+			}
+			Before = At;
+			BeforeUp = Up;
+			bBefore = bFound;
+		}
+	}
+	for (int32 i = 0; i < Points.Num(); ++i)
+	{
+		Points[i] += Ups[i] * (Unit * 0.12); // just over the surface
+	}
+	if (!CrackLines)
+	{
+		CrackLines = NewObject<UProceduralMeshComponent>(this, NAME_None, RF_Transient);
+		CrackLines->SetMobility(EComponentMobility::Movable);
+		CrackLines->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CrackLines->SetCanEverAffectNavigation(false);
+		CrackLines->SetCastShadow(false);
+		CrackLines->SetCullDistance(2500.f);
+		CrackLines->SetupAttachment(Visual); // goes with the model, in the hands too
+		CrackLines->RegisterComponent();
+		if (UMaterialInstanceDynamic* Dark = URYTactileFX::PaintMaterial() ? UMaterialInstanceDynamic::Create(URYTactileFX::PaintMaterial(), this) : nullptr)
+		{
+			Dark->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.009f, 0.007f));
+			CrackLines->SetMaterial(0, Dark);
+		}
+	}
+	CrackLines->CreateMeshSection_LinearColor(0, Points, Corners, Ups, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
 }
 
 // =====================================================================================================================
@@ -634,6 +796,10 @@ void ACaveOddity::Tick(float DeltaSeconds)
 	if (HasAuthority())
 	{
 		ServerTick(DeltaSeconds, GetHolder());
+		if (IsActorBeingDestroyed())
+		{
+			return; // G-156: it flew into a basket or the cart
+		}
 	}
 	else if (GetAttachParentActor())
 	{
@@ -807,7 +973,8 @@ FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 	Holder->GetInteractionTrace(Eye, Unused);
 	const FTransform View(OddLocal::Aim(Holder), Eye);
 	const float Charge = Holder->GetInteractionComponent() ? Holder->GetInteractionComponent()->GetOddityCharge() : 0.f;
-	FVector At = View.TransformPosition(Info.HoldOffset + FVector(-10.0, 0.0, -7.0) * Charge);
+	const float Swing = Holder->GetCarryComponent()->GetThrowCharge(); // G-156: back over the shoulder; only his own machine knows of it
+	FVector At = View.TransformPosition(Info.HoldOffset + FVector(-10.0, 0.0, -7.0) * Charge + FVector(-13.0, 5.0, 9.0) * Swing);
 	FHitResult Wall;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddHeld), false, Holder);
 	Params.AddIgnoredActor(this);
@@ -816,7 +983,7 @@ FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 	{
 		At = FMath::Lerp(Eye, At, FMath::Max(Wall.Time, 0.6f)); // close to a wall it is held nearer, not inside the wall
 	}
-	return FTransform(View.GetRotation(), At);
+	return FTransform(View.GetRotation() * FRotator(16.f * Swing, 0.f, 0.f).Quaternion(), At);
 }
 
 FVector ACaveOddity::Centre() const
@@ -1064,6 +1231,21 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 	case ECaveOddityFx::Sit:
 		Loud(PlopSound, 0.8f, 1.f);
 		break;
+	case ECaveOddityFx::Crack:
+	{
+		const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, At, 1.f, FMath::GetMappedRangeValueClamped(FVector2D(1.f, 12.f), FVector2D(1.5f, 0.95f), Info.MassKg));
+		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Chips(Cave ? Cave->GetFindColor(LootLuck) : FLinearColor(0.7f, 0.62f, 0.5f), 9));
+		break;
+	}
+	case ECaveOddityFx::Swing:
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Pump, At, 0.5f, 1.7f);
+		break;
+	case ECaveOddityFx::Catch:
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, At, 0.45f, 1.7f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, At, 0.8f, 1.2f);
+		Squash.Kick(-4.f);
+		break;
 	}
 }
 
@@ -1095,7 +1277,7 @@ bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
 		return true;
 	}
 	OutUse = SatOn(Prisoner) ? ERYUse::Ride : ERYUse::Take;
-	return HelpedBy(Prisoner) || SatOn(Prisoner) || HelpInReach(Prisoner);
+	return HelpedBy(Prisoner) || SatOn(Prisoner) || CatchInReach(Prisoner) || HelpInReach(Prisoner);
 }
 
 FText ACaveOddity::GetInteractPrompt_Implementation() const
@@ -1106,7 +1288,7 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 	{
 		return FText::GetEmpty();
 	}
-	const FString Name = GetFindName().ToUpper();
+	const FString Name = Upper(GetFindName());
 	if (IsTool() && OwnsTool(Me, Info.ToolSlot))
 	{
 		return FText::FromString(FString::Printf(TEXT("SENDE VAR: %s"), *Name));
@@ -1119,7 +1301,7 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(FString::Printf(TEXT("%s DOLU"), *Name));
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] KALDIR: %s   %s"), *Name, Me->GetEquippedToolSlot() == 0 ? TEXT("[SOL TIK] OTUR") : TEXT("(ELIN BOSKEN [SOL TIK]: OTUR)")));
+	return FText::FromString(FString::Printf(TEXT("[E] KALDIR: %s   %s"), *Name, Me->GetEquippedToolSlot() == 0 ? TEXT("[SOL TIK] OTUR") : TEXT("(ELİN BOŞKEN [SOL TIK]: OTUR)")));
 }
 
 FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -1132,7 +1314,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		if (const ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr; Into && Into->Room() > 0)
 		{
-			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s   (%d/%d)"), *O->GetFindName().ToUpper(), Into->LoadNow(), Into->LoadNow() + Into->Room()));
+			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s   (%d/%d)"), *Upper(O->GetFindName()), Into->LoadNow(), Into->LoadNow() + Into->Room()));
 		}
 		return O->GoodsPrompt(Prisoner);
 	}
@@ -1149,27 +1331,27 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		}
 		if (O->LootLuck != NoLuck && Cave && Cave->MakeFind(O->LootLuck, Item) && !IsGoods(Item))
 		{
-			Pocket = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SOL TIK] CEBE AT") : TEXT("   CEBIN DOLU");
+			Pocket = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SOL TIK] CEBE AT") : TEXT("   CEBİN DOLU");
 		}
-		return FText::FromString((Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *O->GetFindName().ToUpper(), *Load)
-			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *O->GetFindName().ToUpper(), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT(""))) + Pocket);
+		return FText::FromString((Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *Upper(O->GetFindName()), *Load)
+			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *Upper(O->GetFindName()), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT(""))) + Pocket);
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
 		if (Cave && Cave->IsAtScale(Prisoner))
 		{
-			return FText::FromString(FString::Printf(TEXT("[E] SAT: %s (+$%d)"), *O->GetFindName().ToUpper(), O->GetValue()));
+			return FText::FromString(FString::Printf(TEXT("[E] SAT: %s (+$%d)"), *Upper(O->GetFindName()), O->GetValue()));
 		}
 		const TCHAR* More = TEXT("");
 		switch (O->Info.Kind)
 		{
-		case ECaveOddity::Drum:       More = TEXT("   [SOL TIK] CAL"); break;
-		case ECaveOddity::Horn:       More = TEXT("   [SOL TIK] UFLE"); break;
-		case ECaveOddity::Megaphone:  More = TEXT("   [SOL TIK] CIZIRDAT   (SESIN TUM ADADA)"); break;
+		case ECaveOddity::Drum:       More = TEXT("   [SOL TIK] ÇAL"); break;
+		case ECaveOddity::Horn:       More = TEXT("   [SOL TIK] ÜFLE"); break;
+		case ECaveOddity::Megaphone:  More = TEXT("   [SOL TIK] CIZIRDAT   (SESİN TÜM ADADA)"); break;
 		case ECaveOddity::Duck:       More = TEXT("   [SOL TIK] SIK"); break;
 		case ECaveOddity::Bowling:    More = Prisoner->GetInteractionComponent()->GetOddityCharge() > 0.f ? TEXT("   [SOL TIK] BIRAK VE YUVARLA") : TEXT("   [SOL TIK] BASILI TUT: YUVARLA"); break;
-		case ECaveOddity::GoldToilet: More = IsValid(O->Helper) ? TEXT("") : TEXT("   (COK AGIR: BIRI DIGER UCUNDAN TUTSUN)"); break;
+		case ECaveOddity::GoldToilet: More = IsValid(O->Helper) ? TEXT("") : TEXT("   (ÇOK AĞIR: BİRİ DİĞER UCUNDAN TUTSUN)"); break;
 		default: break;
 		}
 		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s"), More));
@@ -1180,11 +1362,15 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	if (SatOn(Prisoner))
 	{
-		return RYUseKeys::Line(ERYUse::Ride, TEXT("KALK   [SOL TIK] SIFONU CEK"));
+		return RYUseKeys::Line(ERYUse::Ride, TEXT("KALK   [SOL TIK] SİFONU ÇEK"));
+	}
+	if (const ACaveOddity* O = CatchInReach(Prisoner))
+	{
+		return RYUseKeys::Line(ERYUse::Take, TEXT("YAKALA: ") + Upper(O->GetFindName())); // G-156
 	}
 	if (const ACaveOddity* O = HelpInReach(Prisoner))
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] DIGER UCUNDAN TUT: %s"), *O->GetFindName().ToUpper()));
+		return FText::FromString(FString::Printf(TEXT("[E] DİĞER UCUNDAN TUT: %s"), *Upper(O->GetFindName())));
 	}
 	return FText::GetEmpty();
 }
@@ -1207,7 +1393,7 @@ void ACaveOddity::Interact_Implementation(AController* Interactor)
 	NextInteract = Now + 0.35;
 	if (IsValid(Sitter))
 	{
-		OddLocal::Tell(Who, TEXT("Dolu! Once kalkmasi lazim."), ENotifySeverity::Warning);
+		OddLocal::Tell(Who, TEXT("Dolu! Önce kalkması lazım."), ENotifySeverity::Warning);
 		return;
 	}
 	if (IsTool())
@@ -1246,11 +1432,8 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		if (!TooSoon(O))
 		{
 			ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr;
-			const int32 Have = FMath::Max(1, O->Goods.Quantity);
-			int32 Stone = Have;
-			if (Into && Into->TakePiece(Prisoner, Stone, NoLuck))
+			if (Into && O->GoInto(Into, Prisoner)) // a stone that has been outside goes back into the cart like the others
 			{
-				O->TakeGoods(Have - Stone); // a stone that has been outside goes back into the cart like the others
 				return true;
 			}
 			O->UseGoods(Prisoner); // can destroy it. Nothing of O after this
@@ -1269,25 +1452,18 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 				{
 					return false; // ore into the furnace
 				}
-				int32 Stone = O->LootStone;
-				if (!Into || !Into->TakePiece(Prisoner, Stone, O->LootLuck))
+				if (!Into || !O->GoInto(Into, Prisoner))
 				{
 					O->UseGoods(Prisoner); // into the quota box, or down. Can destroy it
-				}
-				else if (Stone > 0)
-				{
-					O->LootStone = static_cast<uint8>(Stone); // the rest found no room and stays in his hands
-					O->ApplyRow();
-					O->ForceNetUpdate();
-				}
-				else
-				{
-					O->Destroy(); // EndPlay frees the hands. Nothing of O after this
 				}
 			}
 			else if (Cave && Cave->IsAtScale(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
+				if (!IsValid(O))
+				{
+					UCOMP_PrisonerWatch::HonestWork(Prisoner); // G-156: he gives it to the camp and does not pocket it
+				}
 			}
 			else
 			{
@@ -1313,6 +1489,14 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		}
 		return true;
 	}
+	if (ACaveOddity* O = CatchInReach(Prisoner)) // G-156: measured on the server's own flying piece
+	{
+		if (!TooSoon(O))
+		{
+			O->CatchBy(Prisoner);
+		}
+		return true;
+	}
 	if (ACaveOddity* O = HelpInReach(Prisoner))
 	{
 		if (!TooSoon(O))
@@ -1328,8 +1512,7 @@ ACaveHopper* ACaveOddity::HopperInReach(const ACH_Prisoner* Prisoner)
 {
 	const ADailyCave* Cave = Prisoner ? ADailyCave::Get(Prisoner->GetWorld()) : nullptr;
 	ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr;
-	if (!Hopper || Hopper->Where() == EHopperPlace::Carried || (Hopper->Where() == EHopperPlace::OnCart && Hopper->Cart && Hopper->Cart->IsTipped())
-		|| (Hopper->Where() == EHopperPlace::OnChute && Cave->IsChuteTipping()))
+	if (!Hopper || !Hopper->IsOpen())
 	{
 		return nullptr;
 	}
@@ -1361,6 +1544,9 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	RaiseBasket(Prisoner->GetToolLevel(UCOMP_PrisonerTools::Basket));
 	Helper = nullptr;
 	HeldSince = GetWorld()->GetTimeSeconds();
+	bHandled = true;
+	bThrown = false;
+	LastHands = Prisoner;
 	HolderSpot = Prisoner->GetActorLocation();
 	HolderYaw = static_cast<float>(Prisoner->GetActorRotation().Yaw);
 	NoteHolder(Prisoner);
@@ -1369,9 +1555,9 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	ForceNetUpdate();
 	switch (Info.Kind)
 	{
-	case ECaveOddity::Megaphone:  OddLocal::Tell(Prisoner, TEXT("Megafon elinde: konusursan seni tum ada duyar!"), ENotifySeverity::Warning); break;
-	case ECaveOddity::Drum:       OddLocal::Tell(Prisoner, TEXT("Her adimda calar... gardiyanlar da duyar!"), ENotifySeverity::Warning); break;
-	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altin klozet cok agir! Biri diger ucundan tutsun.")); break;
+	case ECaveOddity::Megaphone:  OddLocal::Tell(Prisoner, TEXT("Megafon elinde: konuşursan seni tüm ada duyar!"), ENotifySeverity::Warning); break;
+	case ECaveOddity::Drum:       OddLocal::Tell(Prisoner, TEXT("Her adımda çalar... gardiyanlar da duyar!"), ENotifySeverity::Warning); break;
+	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Biri diğer ucundan tutsun.")); break;
 	default: break;
 	}
 }
@@ -1385,8 +1571,8 @@ void ACaveOddity::TakeOtherSide(ACH_Prisoner* Prisoner)
 	Helper = Prisoner;
 	Wake();
 	ForceNetUpdate();
-	OddLocal::Tell(Prisoner, TEXT("Tuttun! Birbirinizden uzaklasmayin."), ENotifySeverity::Success);
-	OddLocal::Tell(GetHolder(), TEXT("Biri diger ucundan tuttu, simdi daha hafif!"), ENotifySeverity::Success);
+	OddLocal::Tell(Prisoner, TEXT("Tuttun! Birbirinizden uzaklaşmayın."), ENotifySeverity::Success);
+	OddLocal::Tell(GetHolder(), TEXT("Biri diğer ucundan tuttu, şimdi daha hafif!"), ENotifySeverity::Success);
 }
 
 void ACaveOddity::Release()
@@ -1497,6 +1683,7 @@ void ACaveOddity::Loosen(const FVector& Velocity)
 		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	}
 	Place = EPlace::Loose;
+	bThrown = false;
 	LooseSince = GetWorld()->GetTimeSeconds();
 	StillFor = 0.f;
 	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -1512,6 +1699,7 @@ void ACaveOddity::Loosen(const FVector& Velocity)
 void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 {
 	Place = EPlace::Resting;
+	bThrown = false;
 	StillFor = 0.f;
 	FloorMissing = 0;
 	NextFloorCheck = GetWorld()->GetTimeSeconds() + OddLocal::FloorEvery;
@@ -1576,7 +1764,14 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 		HolderYaw = static_cast<float>(Holder->GetActorRotation().Yaw);
 		if (Holder->GetCarriedActor() != this || !OddLocal::CanHold(Holder))
 		{
-			PutDown();
+			if (Holder->GetCarriedActor() == this && (Holder->IsTased() || Holder->IsGettingUp()) && CanWear())
+			{
+				LetFall(Holder, Holder->GetVelocity() * 0.5); // G-156: nobody lays anything down with a shock in his arms
+			}
+			else
+			{
+				PutDown();
+			}
 			return;
 		}
 		if (Helper)
@@ -1588,8 +1783,8 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 			}
 			else if (FVector::Dist2D(Helper->GetActorLocation(), HolderSpot) > Info.LetGoDistance || FMath::Abs(Helper->GetActorLocation().Z - HolderSpot.Z) > 150.0)
 			{
-				OddLocal::Tell(Helper, TEXT("Cok uzaklastiniz, elinizden kaydi!"), ENotifySeverity::Warning);
-				OddLocal::Tell(Holder, TEXT("Cok uzaklastiniz, elinizden kaydi!"), ENotifySeverity::Warning);
+				OddLocal::Tell(Helper, TEXT("Çok uzaklaştınız, elinizden kaydı!"), ENotifySeverity::Warning);
+				OddLocal::Tell(Holder, TEXT("Çok uzaklaştınız, elinizden kaydı!"), ENotifySeverity::Warning);
 				PutDown();
 				return;
 			}
@@ -1621,6 +1816,15 @@ void ACaveOddity::NewSafeSpot(const FVector& Where, bool bGoThere)
 void ACaveOddity::TickLoose(float DeltaSeconds)
 {
 	const FVector At = GetActorLocation();
+	if (bThrown)
+	{
+		const FVector From = FlewFrom;
+		FlewFrom = At;
+		if (LandIn(From, At))
+		{
+			return; // it is gone
+		}
+	}
 	if (At.Z < SafeSpot.Z - OddLocal::LostDepth)
 	{
 		SetActorLocationAndRotation(SafeSpot + FVector(0.0, 0.0, 10.0), FRotator(0.f, GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
@@ -1853,6 +2057,7 @@ void ACaveOddity::TickBowling()
 		Last = Now;
 		const double Side = FVector::DotProduct(Off, Across) < 0.0 ? -1.0 : 1.0;
 		It->LaunchCharacter(Way * Speed * 0.45 + Across * Side * 170.0 + FVector(0.0, 0.0, Info.Lift), true, true);
+		KnockFrom(*It);
 		OddLocal::Tell(*It, TEXT("STRIKE! Bowling topu seni devirdi."), ENotifySeverity::Danger);
 		if (Thrower.IsValid() && Thrower.Get() != *It)
 		{
@@ -1871,6 +2076,10 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 		return; // what lies still has no mass to ask for
 	}
 	const double Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s
+	if (bHandled && Wear < MaxWear && Info.BreakSpeed > 0.f && Change > Info.BreakSpeed && Now >= NextCrack && CanWear())
+	{
+		CrackOnce(Hit.ImpactPoint); // G-156
+	}
 	if (Change < 110.0 || Now < NextThud)
 	{
 		return;
@@ -1963,9 +2172,10 @@ void ACaveOddity::Pocket(ACH_Prisoner* Prisoner)
 		OddLocal::Tell(Prisoner, TEXT("Cebinde yer yok."), ENotifySeverity::Warning);
 		return;
 	}
+	OddLocal::GiveWear(Item, Wear);
 	Stash->AddContrabandItem(Item);
-	OddLocal::Tell(Prisoner, FString::Printf(TEXT("%s artik senin cebinde."), *Item.DisplayName.ToString()), ENotifySeverity::Success);
 	Destroy(); // EndPlay frees the hands
+	URYGuardDirectorSubsystem::EvaluateContrabandPocket(Prisoner->GetWorld(), Prisoner, Item); // G-156: tells him how it went, and a guard who saw it reacts
 }
 
 void ACaveOddity::Blow(ACH_Prisoner* Prisoner)
@@ -1998,7 +2208,8 @@ void ACaveOddity::Blow(ACH_Prisoner* Prisoner)
 		}
 		const double Part = 1.0 - 0.5 * Far / FMath::Max(1.f, Info.Range);
 		Person->LaunchCharacter(To.GetSafeNormal2D() * Info.Force * Part + FVector(0.0, 0.0, Info.Lift * Part), true, true);
-		OddLocal::Tell(Mate, TEXT("DAAAT! Trompet seni ucurdu."), ENotifySeverity::Warning);
+		OddLocal::Tell(Mate, TEXT("DAAAT! Trompet seni uçurdu."), ENotifySeverity::Warning);
+		KnockFrom(Mate);
 	}
 }
 
@@ -2034,6 +2245,233 @@ void ACaveOddity::Roll(ACH_Prisoner* Prisoner, float Charge)
 }
 
 // =====================================================================================================================
+// G-156: cracks, throwing and catching
+// =====================================================================================================================
+
+int32 ACaveOddity::WornValue(int32 Value, int32 InWear) { return FMath::RoundToInt(Value * (1.0 - 0.25 * FMath::Clamp(InWear, 0, MaxWear))); }
+
+const TCHAR* ACaveOddity::WearWords(int32 InWear)
+{
+	return InWear <= 0 ? TEXT("") : InWear == 1 ? TEXT(", çatlak") : InWear == 2 ? TEXT(", çok çatlak") : TEXT(", kırık dökük");
+}
+
+bool ACaveOddity::CanWear() const
+{
+	FInventoryItemData Item;
+	return Info.BreakSpeed > 0.f && !IsBasket() && !IsTool() && !AsGoods(Item);
+}
+
+void ACaveOddity::SetWear(int32 NewWear)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	ApplyRow(); // what it is must be known, begun play or not
+	const uint8 Now = static_cast<uint8>(CanWear() ? FMath::Clamp(NewWear, 0, MaxWear) : 0);
+	if (Now != Wear)
+	{
+		Wear = Now;
+		ShowWear();
+		ForceNetUpdate();
+	}
+}
+
+void ACaveOddity::CrackOnce(const FVector& At)
+{
+	NextCrack = GetWorld()->GetTimeSeconds() + OddLocal::CrackEvery;
+	SetWear(Wear + 1);
+	Multicast_Fx(ECaveOddityFx::Crack, At, 1.f);
+	ACH_Prisoner* Who = IsValid(LastHands.Get()) ? LastHands.Get() : nullptr;
+	UCOMP_PrisonerWatch::MakeNoise(this, Who, At, ERYNoise::GoodsBreak);
+	OddLocal::Tell(Who, FString::Printf(TEXT("%s: değeri artık %%%d."), *GetFindName(), WornValue(100, Wear)), ENotifySeverity::Warning);
+}
+
+FVector ACaveOddity::ClearWay(const ACH_Prisoner* Who, const FVector& From, const FVector& To) const
+{
+	FHitResult Wall;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddWay), false, this);
+	Params.AddIgnoredActor(Who);
+	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	const FCollisionShape Ball = FCollisionShape::MakeSphere(static_cast<float>(FMath::Clamp(HalfSize().GetMin(), 4.0, 16.0)));
+	if (!GetWorld()->SweepSingleByObjectType(Wall, From, To, FQuat::Identity, Solid, Ball, Params))
+	{
+		return To;
+	}
+	return Wall.bStartPenetrating ? From : FVector(Wall.Location);
+}
+
+void ACaveOddity::LetFall(const ACH_Prisoner* From, const FVector& Velocity)
+{
+	const FRotator Facing(0.f, From->GetActorRotation().Yaw, 0.f);
+	const FVector Middle = From->GetActorLocation();
+	Release();
+	SetActorLocationAndRotation(ClearWay(From, Middle, Middle + Facing.Vector() * (30.0 + HalfSize().X) + FVector(0.0, 0.0, 25.0)), Facing, false, nullptr, ETeleportType::TeleportPhysics);
+	Loosen(Velocity);
+}
+
+void ACaveOddity::KnockFrom(ACH_Prisoner* Who)
+{
+	ACaveOddity* O = Who && Who->HasAuthority() ? CarriedBy(Who) : nullptr;
+	if (O && O->CanWear())
+	{
+		O->LetFall(Who, Who->GetVelocity() * 0.5 + FVector(0.0, 0.0, 60.0));
+		OddLocal::Tell(Who, TEXT("Elinden fırladı!"), ENotifySeverity::Warning);
+	}
+}
+
+bool ACaveOddity::CanBeThrown() const { return Info.ThrowSpeed > 0.f && Info.PaceOfTwo <= 0.f && !IsBasket() && !IsTool(); }
+
+bool ACaveOddity::HandleThrow(ACH_Prisoner* Prisoner, float HoldSeconds)
+{
+	// Who, how often: UCOMP_PrisonerCarry::Server_ThrowHeld; only what is in his own hands. How far: from there, the way the server sees him look
+	ACaveOddity* O = Prisoner && Prisoner->HasAuthority() ? CarriedBy(Prisoner) : nullptr;
+	if (!O || !O->CanBeThrown() || !OddLocal::CanHold(Prisoner))
+	{
+		return false;
+	}
+	// The client measured the hold; it cannot be longer than the piece has been in the hands
+	const float Most = static_cast<float>(O->GetWorld()->GetTimeSeconds() - O->HeldSince) + 0.1f;
+	return O->Throw(Prisoner, FMath::GetMappedRangeValueClamped(FVector2f(ThrowHoldLeast, ThrowHoldFull), FVector2f(0.f, 1.f), FMath::Min(HoldSeconds, Most)));
+}
+
+bool ACaveOddity::Throw(ACH_Prisoner* Prisoner, float Power)
+{
+	const FRotator Aim = OddLocal::Aim(Prisoner);
+	const FQuat Facing = FRotator(0.f, Aim.Yaw, 0.f).Quaternion();
+	const FVector Eye = Prisoner->GetPawnViewLocation();
+	const FVector From = ClearWay(Prisoner, Eye, Eye + Aim.RotateVector(Info.HoldOffset));
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddThrow), false, this);
+	Params.AddIgnoredActor(Prisoner);
+	if (GetWorld()->OverlapBlockingTestByChannel(From, Facing, ECC_WorldStatic, FCollisionShape::MakeBox(HalfSize() * 0.85), Params))
+	{
+		return false; // a long log right before a wall: it would start inside it
+	}
+	Release();
+	SetActorLocationAndRotation(From, Facing, false, nullptr, ETeleportType::TeleportPhysics);
+	const UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement();
+	const FVector Feet = Prisoner->GetActorLocation() - FVector(0.0, 0.0, Prisoner->GetSimpleCollisionHalfHeight() - 4.0);
+	if (Move && Move->IsMovingOnGround() && !USeaWaterLibrary::IsPointInWater(this, Feet))
+	{
+		SafeSpot = Prisoner->GetActorLocation(); // thrown into the sea it is back where he stood
+	}
+	const FVector Way = (Aim.Vector() + FVector(0.0, 0.0, 0.1)).GetSafeNormal(); // a hand's breadth over where he looks: it falls on the way
+	const FVector Run(Prisoner->GetVelocity().X, Prisoner->GetVelocity().Y, 0.0);
+	Loosen(Way * Info.ThrowSpeed * FMath::Lerp(0.45f, 1.f, Power) + Run * 0.5);
+	if (!Info.bUpright)
+	{
+		Body->SetPhysicsAngularVelocityInDegrees(Facing.GetRightVector() * 160.0);
+	}
+	bThrown = true;
+	FlewFrom = From;
+	NextInteract = 0.0; // a friend may take it out of the air at once
+	NoteThrown(Prisoner);
+	Multicast_Fx(ECaveOddityFx::Swing, From, 1.f);
+	return true;
+}
+
+void ACaveOddity::NoteThrown(const ACH_Prisoner* By)
+{
+	Thrower = By;
+	ThrownAt = GetWorld()->GetTimeSeconds();
+}
+
+bool ACaveOddity::IsFlying(FVector& OutVelocity) const
+{
+	if (HasAuthority())
+	{
+		OutVelocity = Place == EPlace::Loose && Body->IsSimulatingPhysics() ? Body->GetPhysicsLinearVelocity() : FVector::ZeroVector;
+	}
+	else
+	{
+		OutVelocity = NetTime >= 0.0 && !GetAttachParentActor() && GetWorld()->GetTimeSeconds() - NetTime < 0.4 ? NetVelocity : FVector::ZeroVector;
+	}
+	return OutVelocity.SizeSquared() > FMath::Square(OddLocal::FlyingSpeed);
+}
+
+ACaveOddity* ACaveOddity::CatchInReach(const ACH_Prisoner* Prisoner)
+{
+	// With a tool in the hand nobody catches: the pieces that jump out of the rock would be in the miner's way
+	if (OddLocal::All.Num() == 0 || !OddLocal::HandsFree(Prisoner) || Prisoner->GetEquippedToolSlot() != 0)
+	{
+		return nullptr;
+	}
+	const UWorld* World = Prisoner->GetWorld();
+	const FVector Chest = Prisoner->GetActorLocation() + FVector(0.0, 0.0, 30.0);
+	const FVector Ahead = FRotator(0.f, OddLocal::Aim(Prisoner).Yaw, 0.f).Vector();
+	ACaveOddity* Found = nullptr;
+	double Best = OddLocal::CatchReach;
+	for (const TWeakObjectPtr<ACaveOddity>& Weak : OddLocal::All)
+	{
+		ACaveOddity* O = Weak.Get();
+		FVector Velocity;
+		if (!O || O->GetWorld() != World || !O->CanBeThrown() || !O->IsFlying(Velocity)
+			|| (O->Thrower == Prisoner && World->GetTimeSeconds() - O->ThrownAt < OddLocal::OwnThrowWait))
+		{
+			continue;
+		}
+		// The key takes a moment to get to the server: what was in reach a tenth of a second ago still is
+		const FVector At = O->GetActorLocation();
+		const FVector To = FMath::ClosestPointOnSegment(Chest, At - Velocity * 0.12, At + Velocity * 0.04) - Chest;
+		const double Far = To.Size();
+		if (Far > Best || (To.Size2D() > 60.0 && FVector::DotProduct(To.GetSafeNormal2D(), Ahead) < 0.25))
+		{
+			continue;
+		}
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(OddCatch), false, Prisoner);
+		Params.AddIgnoredActor(O);
+		if (!World->LineTraceTestByObjectType(Chest, Chest + To, FCollisionObjectQueryParams(ECC_WorldStatic), Params)) // not through a wall
+		{
+			Best = Far;
+			Found = O;
+		}
+	}
+	return Found && !HelpedBy(Prisoner) ? Found : nullptr;
+}
+
+void ACaveOddity::CatchBy(ACH_Prisoner* Prisoner)
+{
+	const ACH_Prisoner* From = bThrown ? Thrower.Get() : nullptr;
+	Thrower.Reset();
+	PickUp(Prisoner);
+	if (GetHolder() != Prisoner)
+	{
+		return;
+	}
+	Multicast_Fx(ECaveOddityFx::Catch, Centre(), 1.f);
+	OddLocal::Tell(Prisoner, TEXT("Yakaladın: ") + GetFindName(), ENotifySeverity::Success);
+	if (IsValid(From) && From != Prisoner)
+	{
+		OddLocal::Tell(From, TEXT("Arkadaşın havada yakaladı!"), ENotifySeverity::Success);
+	}
+}
+
+bool ACaveOddity::GoInto(ACaveHopper* Into, ACH_Prisoner* Who)
+{
+	const int32 Have = IsGoodsPiece() ? FMath::Max(1, Goods.Quantity) : LootStone;
+	int32 Left = Have;
+	if (!Into->TakePiece(Who, Left, LootLuck, Wear))
+	{
+		return false;
+	}
+	if (IsGoodsPiece())
+	{
+		TakeGoods(Have - Left); // can destroy it
+	}
+	else if (Left > 0)
+	{
+		LootStone = static_cast<uint8>(Left); // the rest found no room
+		ApplyRow();
+		ForceNetUpdate();
+	}
+	else
+	{
+		Destroy(); // EndPlay frees the hands
+	}
+	return true;
+}
+
+// =====================================================================================================================
 // Server: the golden seat
 // =====================================================================================================================
 
@@ -2045,7 +2483,7 @@ void ACaveOddity::SitDown(ACH_Prisoner* Prisoner)
 	}
 	if (IsValid(Sitter) && Sitter->GetSeat() == SeatPoint)
 	{
-		OddLocal::Tell(Prisoner, TEXT("Dolu! Sirani bekle."), ENotifySeverity::Warning);
+		OddLocal::Tell(Prisoner, TEXT("Dolu! Sıranı bekle."), ENotifySeverity::Warning);
 		return;
 	}
 	Prisoner->SitInSeat(SeatPoint, ERYSeatPose::Toilet);
@@ -2057,7 +2495,7 @@ void ACaveOddity::SitDown(ACH_Prisoner* Prisoner)
 	Wake();
 	ForceNetUpdate();
 	Multicast_Fx(ECaveOddityFx::Sit, GetActorLocation(), 1.f);
-	OddLocal::Tell(Prisoner, TEXT("Saf altin... biraz soguk ama krallar gibi."));
+	OddLocal::Tell(Prisoner, TEXT("Saf altın... biraz soğuk ama krallar gibi."));
 }
 
 void ACaveOddity::StandUp(ACH_Prisoner* Prisoner)

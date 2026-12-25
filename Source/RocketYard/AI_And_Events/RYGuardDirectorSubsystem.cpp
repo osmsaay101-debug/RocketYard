@@ -125,7 +125,7 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(
-				FText::FromString(TEXT("SUCUSTU! Gardiyan mali cebine atarken seni gordu!")),
+				FText::FromString(TEXT("SUÇÜSTÜ! Gardiyan malı cebine atarken seni gördü!")),
 				ENotifySeverity::Danger);
 		}
 	}
@@ -140,14 +140,14 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(
-				FText::FromString(TEXT("Yakininda gardiyan var! Bir hisirti duydu, ustunu aramaya geliyor!")),
+				FText::FromString(TEXT("Yakınında gardiyan var! Bir hışırtı duydu, üstünü aramaya geliyor!")),
 				ENotifySeverity::Warning);
 		}
 	}
 	else if (PC)
 	{
 		PC->Client_ShowStatusMessage(
-			FText::FromString(TEXT("Kacak esya sessizce bel cantana girdi.")),
+			FText::FromString(TEXT("Kaçak eşya sessizce bel çantana girdi.")),
 			ENotifySeverity::Success);
 	}
 
@@ -291,7 +291,7 @@ void URYGuardDirectorSubsystem::TickFollowers()
 			It.Value() = true;
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Suphen tavan yapti, gardiyan pesine takildi! Ustunu aramadan kacagi teslim et ya da rusvet ver.")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Şüphen tavan yaptı, gardiyan peşine takıldı! Üstünü aramadan kaçağı teslim et ya da rüşvet ver.")), ENotifySeverity::Danger);
 			}
 		}
 	}

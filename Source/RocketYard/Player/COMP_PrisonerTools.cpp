@@ -50,6 +50,7 @@
 #include "Tactile/RYTactileComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Player/RYBentRod.h"
 #include "Player/RYImpactCameraShake.h"
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_FishingNet.h"
@@ -224,20 +225,13 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		Out.Controls.Emplace(Key, Action, bHighlight);
 	};
 
-	// ---- a fish in the hand: slap it still
+	// ---- a fish in the hand: the interaction card says what to do with it (G-158: once is enough)
 	if (const ACaughtSeaActor* Fish = HeldFloppingFish.Get(); IsValid(Fish) && Fish->IsLivingFish())
 	{
-		const int32 Left = FMath::Max(0, Fish->GetSlapsRemaining());
-		Out.Title = INVTEXT("BALIK - SERSEMLET");
-		Out.Subtitle = INVTEXT("Cirpiniyor, elinden kacmasin");
-		Out.Progress = FMath::Clamp(1.f - Left / 2.f, 0.f, 1.f);
-		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d vurus kaldi"), Left));
-		SetStatus(INVTEXT("Cirpiniyor! Vur!"), ERYTactileHudTone::Warn);
-		AddControl(INVTEXT("LMB"), INVTEXT("Tokatla"), true);
-		return true;
+		return false;
 	}
 
-	// ---- fishing: the cast, the wait, the bite and the fight
+	// ---- fishing. G-158: the line, the rod and the water show how it stands; here is only what to do now
 	if (EquippedToolSlot == 3)
 	{
 		// a bobber that is going (landed, snapped: hidden for its last moment) shows nothing more
@@ -246,90 +240,66 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		{
 			Bobber = nullptr;
 		}
+		Out.bThin = true;
 		if (!Bobber)
 		{
 			if (!bChargingCast)
 			{
 				return false;
 			}
-			const float Charge = FMath::Clamp(CastChargeAlpha, 0.f, 1.f);
-			Out.Title = INVTEXT("OLTA - ATIS");
-			Out.Subtitle = INVTEXT("Ne kadar beklersen o kadar uzaga");
-			AddMeter(INVTEXT("ATIS GUCU"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f,
-				FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
-			SetStatus(Charge >= 0.95f ? INVTEXT("Tam guc! Birak!") : INVTEXT("Gucleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Basili tut, birakinca at"), true);
+			const bool bFull = CastChargeAlpha >= 0.95f;
+			SetStatus(bFull ? INVTEXT("Tam güç, bırak!") : INVTEXT("Güçleniyor..."), bFull ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
 			return true;
 		}
 		if (Bobber->IsReelingForDisplay())
 		{
-			const float Speed = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);
-			const float Tension = FMath::Clamp(Bobber->LineTension, 0.f, 1.f);
-			const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
-			const float Pull = Bobber->FishPull;
-			const float Counter = Bobber->GetCounterForViewYaw(Me->GetControlRotation().Yaw);
-			const bool bSlow = Speed < Bobber->GetBandLow();
-			const bool bFast = Speed > Bobber->GetBandHigh();
-			Out.Title = INVTEXT("OLTA - CEKISME");
-			Out.Subtitle = Bobber->GetCatchCount() > 1 ? FText::FromString(FString::Printf(TEXT("%d av oltada!"), Bobber->GetCatchCount()))
-				: Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
-				: (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace ? INVTEXT("Parlak bir sey takildi!") : INVTEXT("Balik oltada!"));
-			Out.Progress = FMath::Clamp(Bobber->ReelProgress, 0.f, 1.f);
-			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
-			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, Bobber->GetBandLow(), Bobber->GetBandHigh(),
-				bSlow ? FString(TEXT("YAVAS")) : (bFast ? FString(TEXT("HIZLI")) : FString(TEXT("DENGE"))));
-			AddMeter(INVTEXT("MISINA GERGINLIGI"), Tension, Tension > 0.8f ? ERYTactileHudTone::Bad : (Tension > 0.55f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good),
-				0.f, 0.55f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Tension * 100.f)));
-			AddMeter(INVTEXT("KACMA"), Danger, Danger > 0.7f ? ERYTactileHudTone::Bad : (Danger > 0.35f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral),
-				-1.f, -1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Danger * 100.f)));
-			const bool bPulling = FMath::Abs(Pull) >= 0.15f;
-			if (Tension > 0.8f)
+			const FFishFight& Fight = Bobber->GetFight();
+			const EFishPhase Phase = Fight.GetPhase();
+			if (Phase == EFishPhase::Shore)
 			{
-				SetStatus(INVTEXT("Dikkat: misina kopacak!"), ERYTactileHudTone::Bad);
+				SetStatus(INVTEXT("Kıyıda! Fareyi hızla yukarı çek"), ERYTactileHudTone::Good);
+				AddControl(INVTEXT("Mouse"), INVTEXT("Yukarı savur"), true);
+				AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: kaldır"), false);
+				return true;
 			}
-			else if (Danger > 0.7f)
+			const bool bRuns = Phase == EFishPhase::Tell || Phase == EFishPhase::Run;
+			const bool bHolds = Phase == EFishPhase::Run && Fight.GetCounter() >= 0.5f;
+			const bool bReels = Bobber->ReelSpeed > 0.02f;
+			if (bReels && (Bobber->LineTension > 0.75f || (Phase == EFishPhase::Run && Bobber->LineTension > 0.45f)))
 			{
-				SetStatus(INVTEXT("Balik kacmak uzere!"), ERYTactileHudTone::Bad);
+				SetStatus(INVTEXT("Misina geriliyor, bırak!"), ERYTactileHudTone::Bad);
 			}
-			else if (bPulling && Counter < 0.5f)
+			else if (bRuns)
 			{
-				// the fish pulling right (+) is countered by looking left of the line
-				SetStatus(Pull > 0.f ? INVTEXT("Balik saga cekiyor - sola bak!") : INVTEXT("Balik sola cekiyor - saga bak!"), ERYTactileHudTone::Warn);
+				SetStatus(Fight.GetRun() == EFishRun::Deep ? INVTEXT("Derine dalıyor, yukarı bak") : Fight.GetRun() == EFishRun::Right ? INVTEXT("Sağa kaçıyor, sola yatır")
+					: INVTEXT("Sola kaçıyor, sağa yatır"), bHolds ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
 			}
-			else if (bSlow)
+			else if (Phase == EFishPhase::Slack)
 			{
-				SetStatus(INVTEXT("Cok yavas! Sar!"), ERYTactileHudTone::Warn);
-			}
-			else if (bFast)
-			{
-				SetStatus(INVTEXT("Cok hizli! Gevset!"), ERYTactileHudTone::Warn);
+				SetStatus(INVTEXT("Yoruldu, sar!"), ERYTactileHudTone::Good);
 			}
 			else
 			{
-				SetStatus(bPulling ? INVTEXT("Karsi koyuyorsun, sar!") : INVTEXT("Dengede, sar!"), ERYTactileHudTone::Good);
+				SetStatus(INVTEXT("Dinleniyor, sar"), ERYTactileHudTone::Neutral);
 			}
-			AddControl(INVTEXT("LMB"), bFast ? INVTEXT("Birak: makara yavaslar") : INVTEXT("Basili tut: sar"), bSlow);
-			AddControl(INVTEXT("Mouse"), INVTEXT("Cekisin tersine bak"), bPulling && Counter < 0.5f);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: sar"), !bRuns);
+			AddControl(INVTEXT("Mouse"), INVTEXT("Oltayı ters yana yatır"), bRuns && !bHolds);
 			return true;
 		}
 		switch (Bobber->BobberState)
 		{
 		case EFishingBobberState::Flying:
-			Out.Title = INVTEXT("OLTA");
-			SetStatus(INVTEXT("Olta havada..."), ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Misinayi geri sar"), false);
+			SetStatus(INVTEXT("Olta havada"), ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Geri sar"), false);
 			return true;
 		case EFishingBobberState::Floating:
-			Out.Title = INVTEXT("OLTA");
-			Out.Subtitle = INVTEXT("Mantar batinca hemen tikla");
-			SetStatus(INVTEXT("Bekle... sabir"), ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Misinayi geri sar"), false);
+			SetStatus(Bobber->Nibble > 0 ? INVTEXT("Kokluyor, bekle...") : INVTEXT("Mantar derine batınca çek"), Bobber->Nibble > 0 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Geri sar"), false);
 			return true;
 		case EFishingBobberState::Biting:
-			Out.Title = INVTEXT("OLTA");
-			Out.Subtitle = INVTEXT("Mantar batti!");
-			SetStatus(INVTEXT("ISIRDI! Hemen tikla!"), ERYTactileHudTone::Good);
-			AddControl(INVTEXT("LMB"), INVTEXT("Tak ve sar"), true);
+			SetStatus(INVTEXT("Isırdı, şimdi!"), ERYTactileHudTone::Good);
+			AddControl(INVTEXT("LMB"), INVTEXT("Çek"), true);
 			return true;
 		default:
 			return false;
@@ -404,29 +374,29 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		Out.Progress = Ore->bIsDepleted ? 1.f : 1.f - Health;
 		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d"), MaxHits - Left, MaxHits));
 		AddMeter(INVTEXT("CEVHER"), Ore->bIsDepleted ? 0.f : Health, Health <= 0.4f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, -1.f, -1.f,
-			FString::Printf(TEXT("%d vurus"), Left));
+			FString::Printf(TEXT("%d vuruş"), Left));
 		if (HudToolHitKind == 1 && HudToolHitStreak > 1)
 		{
 			AddMeter(INVTEXT("SERI"), FMath::Min(1.f, HudToolHitStreak / 5.f), ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("x%d"), HudToolHitStreak));
 		}
 		if (Ore->bIsDepleted || HudToolHitKind == 2)
 		{
-			SetStatus(INVTEXT("Parcalandi! Cevheri topla"), ERYTactileHudTone::Good);
+			SetStatus(INVTEXT("Parçalandı! Cevheri topla"), ERYTactileHudTone::Good);
 		}
 		else if (bFresh && HudToolHitKind == 1)
 		{
-			SetStatus(HudToolHitStreak > 1 ? INVTEXT("Guclu vurus! Seri!") : INVTEXT("Guclu vurus!"), ERYTactileHudTone::Good);
+			SetStatus(HudToolHitStreak > 1 ? INVTEXT("Güçlü vuruş! Seri!") : INVTEXT("Güçlü vuruş!"), ERYTactileHudTone::Good);
 		}
 		else if (bFresh)
 		{
-			SetStatus(INVTEXT("Siradan vurus - damara nisan al"), ERYTactileHudTone::Warn);
+			SetStatus(INVTEXT("Sıradan vuruş - damara nişan al"), ERYTactileHudTone::Warn);
 		}
 		else
 		{
-			SetStatus(INVTEXT("Parlayan damari bul"), ERYTactileHudTone::Neutral);
+			SetStatus(INVTEXT("Parlayan damarı bul"), ERYTactileHudTone::Neutral);
 		}
 		AddControl(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), true);
-		AddControl(INVTEXT("Mouse"), INVTEXT("Parlayan damara nisan al"), false);
+		AddControl(INVTEXT("Mouse"), INVTEXT("Parlayan damara nişan al"), false);
 		return true;
 	}
 
@@ -467,6 +437,7 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	UpdatePush(DeltaTime);
 	UpdateToolSwing(DeltaTime);
 	StowTool(DeltaTime);
+	UpdateRodBend(DeltaTime);
 	UpdateFirstPersonArm(DeltaTime);
 
 	// F3-10: accepted swings land when the body clip lands the blow (its ToolContact notify), not when the request arrived
@@ -888,7 +859,7 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balikcilik sadece balikcilik iskelesi cevresinde yapilabilir!")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balık yalnızca balıkçı iskelesinin çevresinde tutulur!")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1015,7 +986,8 @@ FVector UCOMP_PrisonerTools::GetFishingRodTipWorldLocation() const
 {
 	if (Prisoner()->EquippedToolMesh && Prisoner()->EquippedToolMesh->IsVisible())
 	{
-		return Prisoner()->EquippedToolMesh->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 160.f)); // the middle of the tip ring, at every level
+		// the middle of the tip ring, at every level; G-158: where the bend takes it
+		return Prisoner()->EquippedToolMesh->GetComponentTransform().TransformPosition(BentRod && BentRod->IsBent() ? BentRod->GetTip() : FVector(0.f, 0.f, 160.f));
 	}
 	if (Prisoner()->FirstPersonCamera)
 	{
@@ -1081,7 +1053,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			Guard->ProvokeByPrisoner(Prisoner());
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SİNİRLENDİ, KAÇ!!")), ENotifySeverity::Danger);
 			}
 			return;
 		}
@@ -1102,7 +1074,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			Guard->ProvokeByPrisoner(Prisoner());
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SİNİRLENDİ, KAÇ!!")), ENotifySeverity::Danger);
 			}
 			return;
 		}
@@ -1125,7 +1097,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		{
 			if (bPick)
 			{
-				Say(TEXT("Kazma agac kesmez! [2] BALTA kullan."));
+				Say(TEXT("Kazma ağaç kesmez! [2] BALTA kullan."));
 			}
 			else
 			{
@@ -1141,7 +1113,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			if (Diamond || Cast<ADailyCave>(HitActor) || Cast<AVoxelMineGrid>(HitActor) || Cast<ATunnelMine>(HitActor) || Cast<ADailyLabyrinthMine>(HitActor)
 				|| Cast<ACaveCarvableWall>(HitActor) || Cast<ACaveDiggableGrid>(HitActor) || Cast<AMineOreNode>(HitActor) || Cast<AMineShaftRockLayer>(HitActor))
 			{
-				Say(TEXT("Balta kaya kirmaz! [1] KAZMA kullan."));
+				Say(TEXT("Balta kaya kırmaz! [1] KAZMA kullan."));
 			}
 		}
 		else if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
@@ -1778,6 +1750,23 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 	return Out + FString::Printf(TEXT("steer %.2f head bone %s, %.4f ms a frame"), Grips.Steer, *Top.ToCompactString(), 1000.0 * Cost / FMath::Max(1, Frames));
 }
 
+void UCOMP_PrisonerTools::UpdateRodBend(float DeltaSeconds)
+{
+	const bool bRod = EquippedToolSlot == Rod + 1;
+	if ((!BentRod && !(bRod && ActiveFishingBobber)) || !URYTactileFX::ShowsCosmetics(this) || !Prisoner()->EquippedToolMesh)
+	{
+		return;
+	}
+	if (!BentRod)
+	{
+		BentRod = NewObject<URYBentRod>(GetOwner(), NAME_None, RF_Transient);
+		BentRod->SetupAttachment(Prisoner()->EquippedToolMesh);
+		BentRod->SetVisibility(false);
+		BentRod->RegisterComponent();
+	}
+	BentRod->UpdateRod(DeltaSeconds, Prisoner()->EquippedToolMesh, bRod ? GetToolMesh(Rod, GetToolLevel(Rod)) : nullptr, bRod ? ActiveFishingBobber.Get() : nullptr, bToolOnBody);
+}
+
 void UCOMP_PrisonerTools::TriggerToolSwing()
 {
 	// The first-person swing peaks when the body clip lands the blow, then settles back
@@ -1806,19 +1795,8 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		}
 		else if (ActiveFishingBobber)
 		{
-			switch (ActiveFishingBobber->BobberState)
-			{
-			case EFishingBobberState::Flying:
-				SpinRateDegPerSec = -1140.f;
-				break;
-			case EFishingBobberState::Reeling:
-				SpinRateDegPerSec = ActiveFishingBobber->bIsReelHeld
-					? (280.f + ActiveFishingBobber->ReelSpeed * 980.f)
-					: (ActiveFishingBobber->ReelSpeed * 420.f);
-				break;
-			default:
-				break;
-			}
+			// G-158: in the fight the bobber knows; backwards when the fish takes line out
+			SpinRateDegPerSec = ActiveFishingBobber->BobberState == EFishingBobberState::Flying ? -1140.f : ActiveFishingBobber->GetReelTurn();
 		}
 
 		if (!FMath::IsNearlyZero(SpinRateDegPerSec))
@@ -1859,21 +1837,33 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 			Prisoner()->EquippedToolMesh->SetRelativeTransform(Power->GetViewPose(BaseToolRelLoc, BaseToolRelRot, HeldToolSetups[EquippedToolSlot - 1].ViewScale));
 			return;
 		}
-		// Gentle rod pull wobble while reeling a hooked catch in first-person
-		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->BobberState == EFishingBobberState::Reeling)
+		// The rod in a fight, first-person
+		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->IsReelingForDisplay())
 		{
 			const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			// G-15: the rod bends with the line's tension and is dragged to the side the fish pulls
-			const float Tension = FMath::Max(ActiveFishingBobber->ReelSpeed * 0.6f, ActiveFishingBobber->LineTension);
+			// G-15: it trembles with the line's tension and is dragged to the side the fish pulls. G-158: down when it dives, up in the heave;
+			// the bend itself is URYBentRod's, a model that cannot bend leans more instead
+			const FFishFight& Fight = ActiveFishingBobber->GetFight();
+			const float Tension = ActiveFishingBobber->LineTension;
 			const float Pull = ActiveFishingBobber->FishPull;
+			const float Stiff = BentRod && BentRod->IsBent() ? 0.35f : 1.f;
 			const float TugFreq = 12.f + Tension * 10.f;
+			const float Tug = Fight.GetPhase() == EFishPhase::Slack ? 0.3f : 1.f;
 			FRotator ReelRot = BaseToolRelRot;
-			ReelRot.Pitch += -4.f + Tension * 10.f + FMath::Sin(T * TugFreq) * (1.2f + Tension * 2.8f);
-			ReelRot.Roll += FMath::Cos(T * (TugFreq * 0.7f)) * (1.0f + Tension * 2.0f);
+			ReelRot.Pitch += -4.f + Tension * 10.f * Stiff - Fight.GetDepth() * 9.f + Fight.GetLift() * 16.f + FMath::Sin(T * TugFreq) * (0.8f + Tension * 2.4f) * Tug;
+			ReelRot.Roll += FMath::Cos(T * (TugFreq * 0.7f)) * (0.7f + Tension * 1.8f) * Tug;
 			ReelRot.Yaw += Pull * (6.f + 8.f * Tension);
 			ReelRot.Roll += Pull * 9.f;
-			Prisoner()->EquippedToolMesh->SetRelativeRotation(ReelRot);
-			Prisoner()->EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc + FVector(-Tension * 3.5f, 0.f, Tension * 2.0f));
+			const float Follow = FMath::Min(1.f, DeltaSeconds * 16.f);
+			Prisoner()->EquippedToolMesh->SetRelativeRotation(FMath::Lerp(Prisoner()->EquippedToolMesh->GetRelativeRotation(), ReelRot, Follow));
+			Prisoner()->EquippedToolMesh->SetRelativeLocation(FMath::Lerp(Prisoner()->EquippedToolMesh->GetRelativeLocation(), BaseToolRelLoc + FVector(-Tension * 3.5f, 0.f, Tension * 2.0f), Follow));
+		}
+		else if (EquippedToolSlot == 3 && !Prisoner()->EquippedToolMesh->GetRelativeRotation().Equals(BaseToolRelRot, 0.1f))
+		{
+			// G-158: back to rest after the fight, not stuck where the fish left it
+			const float Back = FMath::Min(1.f, DeltaSeconds * 9.f);
+			Prisoner()->EquippedToolMesh->SetRelativeRotation(FMath::Lerp(Prisoner()->EquippedToolMesh->GetRelativeRotation(), BaseToolRelRot, Back));
+			Prisoner()->EquippedToolMesh->SetRelativeLocation(FMath::Lerp(Prisoner()->EquippedToolMesh->GetRelativeLocation(), BaseToolRelLoc, Back));
 		}
 		return;
 	}

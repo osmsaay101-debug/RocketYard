@@ -56,6 +56,9 @@ namespace RYScrap
 	inline const FLinearColor Green     = FromHex(0x2F6B38);
 	inline const FLinearColor Red       = FromHex(0xAE2C20);
 
+	/** Capital letters, the Turkish ones too (FString::ToUpper knows only a to z, and makes I of i) */
+	ROCKETYARD_API FString Upper(FString Line);
+
 	/** The paint under a line of this tone, and the letters on it */
 	ROCKETYARD_API FLinearColor TonePaint(ERYTactileHudTone Tone);
 	ROCKETYARD_API FLinearColor ToneLetters(ERYTactileHudTone Tone);

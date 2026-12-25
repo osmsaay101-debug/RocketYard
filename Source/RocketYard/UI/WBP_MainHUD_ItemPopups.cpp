@@ -23,7 +23,7 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	UVerticalBox* SplitVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SplitPopupVBox"));
 	SplitPopupRoot->AddChild(SplitVBox);
 
-	Txt_SplitTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SplitTitle"), TEXT("ADET SEC"), 15, Col_WarmCream);
+	Txt_SplitTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SplitTitle"), TEXT("ADET SEÇ"), 15, Col_WarmCream);
 	Txt_SplitTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(SplitVBox, Txt_SplitTitle, 4.f);
 
@@ -93,7 +93,7 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 	}
 
-	UButton* CancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitCancel"), TEXT("IPTAL"), Col_SteelRim);
+	UButton* CancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitCancel"), TEXT("İPTAL"), Col_SteelRim);
 	CancelBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitCancelClicked);
 	ActionRow->AddChildToHorizontalBox(CancelBtn);
 }
@@ -141,7 +141,7 @@ void UWBP_MainHUDBase::UpdateSplitPopupLabels()
 		const FString Label = SplitSourceItemData.DisplayName.IsEmpty()
 			? SplitSourceItemData.ItemId.ToString()
 			: SplitSourceItemData.DisplayName.ToString();
-		Txt_SplitTitle->SetText(FText::FromString(FString::Printf(TEXT("ADET SEC: %s"), *Label)));
+		Txt_SplitTitle->SetText(FText::FromString(FString::Printf(TEXT("ADET SEÇ: %s"), *Label)));
 	}
 	if (Txt_SplitAmount)
 	{

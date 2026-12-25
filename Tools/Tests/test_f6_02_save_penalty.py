@@ -210,9 +210,9 @@ def c_day5():
     T.log("expected after loading: %s" % exp)
 
 
-steps = [(3.0, s_start)] + to_night() + [wait_both("Eksik kalan yarina", "the missed-quota notice"), (0.3, c_day1_missed)] + \
-        to_morning(2) + [wait_both("Dunun acigi", "the carried amount"), (0.5, c_day2_targets)] + \
-        to_night() + [wait_both("az odeyecek", "the reward cut"), (0.3, c_day2_missed)] + \
+steps = [(3.0, s_start)] + to_night() + [wait_both("Eksik kalan yarına", "the missed-quota notice"), (0.3, c_day1_missed)] + \
+        to_morning(2) + [wait_both("Dünün açığı", "the carried amount"), (0.5, c_day2_targets)] + \
+        to_night() + [wait_both("az ödeyecek", "the reward cut"), (0.3, c_day2_missed)] + \
         to_morning(3) + [(0.3, c_day3_morning)] + to_night() + [wait_both("enerjisi", "the energy cut warning"), (0.3, c_day3_missed)] + \
         to_morning(4) + [(1.0, c_day4_energy), (0.3, s_fill_day4)] + to_night() + [(0.3, c_day4_done), (0.2, s_before_day5_save)] + \
         to_morning(5) + [(1.0, c_day5)]

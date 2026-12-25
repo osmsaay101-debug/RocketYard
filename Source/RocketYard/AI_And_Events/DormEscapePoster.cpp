@@ -177,7 +177,7 @@ void ADormEscapePoster::Interact_Implementation(AController* Interactor)
 
 FText ADormEscapePoster::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(bCovered ? TEXT("[E] Posteri Kaldir") : TEXT("[E] Deligi Posterle Kapat"));
+	return FText::FromString(bCovered ? TEXT("[E] Posteri Kaldır") : TEXT("[E] Deliği Posterle Kapat"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -222,10 +222,10 @@ void ADormWallSheet::ShowRoll(float InRoll)
 
 FText ADormWallSheet::GetBusyMessage() const
 {
-	return FText::FromString(TEXT("Delikte biri var, sac kapanmiyor."));
+	return FText::FromString(TEXT("Delikte biri var, sac kapanmıyor."));
 }
 
 FText ADormWallSheet::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(IsCovered() ? TEXT("[E] Saci Kenara Cek") : TEXT("[E] Deligi Sacla Kapat"));
+	return FText::FromString(IsCovered() ? TEXT("[E] Sacı Kenara Çek") : TEXT("[E] Deliği Sacla Kapat"));
 }

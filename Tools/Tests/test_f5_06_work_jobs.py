@@ -239,10 +239,10 @@ steps += [(0.8, fell("H", "treeB")), (2.2, w_logs("treeB", 4, "a tree felled tog
 steps += [(0.0, c_go(0)), (0.6, c_start(0)),
           (0.8, lambda: T.check("farm: one key picked cob 0: yield %d, ripe %s" % (cob(0).get_editor_property("last_harvest_yield"), cob(0).get_editor_property("has_ripe_cob")),
                                 cob(0).get_editor_property("last_harvest_yield") == 1 and not cob(0).get_editor_property("has_ripe_cob"))),
-          wait_seen(1, "+1 Olgun Misir", "+1 corn")]
+          wait_seen(1, "+1 Olgun Mısır", "+1 corn")]
 steps += [(0.3, h_farm), (0.2, c_go(4)), (0.6, c_start(4)),
           (0.8, lambda: T.check("farm: picking next to the host gives one more corn: yield %d" % cob(4).get_editor_property("last_harvest_yield"), cob(4).get_editor_property("last_harvest_yield") == 2)),
-          wait_seen(1, "+2 Olgun Misir", "co-op corn bonus")]
+          wait_seen(1, "+2 Olgun Mısır", "co-op corn bonus")]
 # mine
 steps += [(0.3, m_solo), (0.3, m_partner), (0.5, m_coop), wait_seen(0, "x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1", "co-op ore bonus")]
 # fish: alone first, then with the host fishing a few metres away

@@ -51,7 +51,7 @@ void AWashedBarrel::Interact_Implementation(AController* Interactor)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	FInventoryItemData Rum;
 	Rum.ItemId = FName(TEXT("ContrabandRum"));
-	Rum.DisplayName = FText::FromString(TEXT("Kacak Rom"));
+	Rum.DisplayName = FText::FromString(TEXT("Kaçak Rom"));
 	Rum.Category = EItemCategory::Contraband;
 	Rum.BaseValue = 90;
 	Rum.QuotaValue = 2;
@@ -59,11 +59,11 @@ void AWashedBarrel::Interact_Implementation(AController* Interactor)
 
 	const int32 Cash = FMath::RandRange(3, 8) * 10;
 	Stash->AddPersonalCoins(Cash);
-	Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ficidan kacak rom ve islak $%d cikti! Gardiyana gosterme."), Cash)), ENotifySeverity::Success);
+	Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Fıçıdan kaçak rom ve ıslak $%d çıktı! Gardiyana gösterme."), Cash)), ENotifySeverity::Success);
 	Destroy();
 }
 
 FText AWashedBarrel::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Kiyiya Vuran Ficiyi Ac"));
+	return FText::FromString(TEXT("[E] Kıyıya Vuran Fıçıyı Aç"));
 }

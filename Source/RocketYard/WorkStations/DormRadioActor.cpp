@@ -146,11 +146,11 @@ void ADormRadioActor::Interact_Implementation(AController* Interactor)
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(
-			bIsPlaying ? TEXT("Hucre 1 Radyosu acildi! Muzik caliyor...") : TEXT("Radyo kapatildi.")));
+			bIsPlaying ? TEXT("Hücre 1 Radyosu açıldı! Müzik çalıyor...") : TEXT("Radyo kapatıldı.")));
 	}
 }
 
 FText ADormRadioActor::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(bIsPlaying ? TEXT("[E] Radyoyu Kapat") : TEXT("[E] Radyoyu Ac"));
+	return FText::FromString(bIsPlaying ? TEXT("[E] Radyoyu Kapat") : TEXT("[E] Radyoyu Aç"));
 }

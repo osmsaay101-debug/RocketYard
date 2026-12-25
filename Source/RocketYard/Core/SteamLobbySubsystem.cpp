@@ -102,7 +102,7 @@ FString USteamLobbySubsystem::GetOnlineStatusLabel() const
 	}
 	return bLobbyOpen
 		? TEXT("YEREL LAN MODU  •  ODA ACIK (HOST)")
-		: TEXT("YEREL LAN MODU (Steam Kapali)");
+		: TEXT("YEREL LAN MODU (Steam Kapalı)");
 }
 
 void USteamLobbySubsystem::ClearPendingDisconnectError()

@@ -8,11 +8,18 @@
 #include "Activities/CasinoRules.h"
 #include "Activities/PistiRules.h"
 #include "Activities/SlotMachine.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
+#include "Core/TestIsland.h"
 #include "Math/RandomStream.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoRouletteTest, "RocketYard.Casino.Roulette", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoSlotTest, "RocketYard.Casino.Slot", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoBlackjackTest, "RocketYard.Casino.Blackjack", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoMoneyTest, "RocketYard.Casino.Money", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FRYCasinoRouletteTest::RunTest(const FString& Parameters)
 {
@@ -177,6 +184,57 @@ bool FRYCasinoBlackjackTest::RunTest(const FString& Parameters)
 		FewestLeft >= FRYBlackjack::MinShoe - 76 && MostCards <= 76 && Shuffles > 2000 && Shuffles < 20000);
 	const float Back = static_cast<float>(Out) / In;
 	TestTrue(FString::Printf(TEXT("%.1f %% of the stakes come back to a plain player"), Back * 100.f), Back > 0.90f && Back < 0.98f);
+	return true;
+}
+
+// G-153: a payout finds its player with a body, without one, and after he has left; and it is paid once
+bool FRYCasinoMoneyTest::RunTest(const FString& Parameters)
+{
+	const FCasinoRulesRow Law;
+	TestTrue(TEXT("told to everybody: ten times the stake, or a thousand more"), ACasinoGame::IsBigWin(Law, 10, 100) && ACasinoGame::IsBigWin(Law, 500, 1500));
+	TestFalse(TEXT("not told: a plain win"), ACasinoGame::IsBigWin(Law, 10, 90) || ACasinoGame::IsBigWin(Law, 500, 1490));
+	TestFalse(TEXT("not told: a loss, a stake that came back"), ACasinoGame::IsBigWin(Law, 2000, 0) || ACasinoGame::IsBigWin(Law, 2000, 2000));
+	TestTrue(TEXT("the deal waits at least as long as the first stake promises"), Law.BlackjackMaxWaitSeconds >= Law.BlackjackBetSeconds);
+
+	const TCHAR* const Prefix = TEXT("RYCasinoMoneyTest");
+	{
+		FRYTestIsland Island(Prefix, false);
+		UWorld* World = Island.World;
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector At(50000.0, 50000.0, 5000.0);
+		APC_PrisonerController* PC = World->SpawnActor<APC_PrisonerController>(At, FRotator::ZeroRotator, Always);
+		ACH_Prisoner* P = World->SpawnActor<ACH_Prisoner>(At, FRotator::ZeroRotator, Always);
+		if (TestTrue(TEXT("prisoner and controller"), PC && P))
+		{
+			PC->Possess(P);
+			const FCasinoPayee Payee(P);
+			APS_Prisoner* State = Payee.State.Get();
+			UCOMP_PrisonerStash* Stash = P->GetStashComponent();
+			if (TestTrue(TEXT("a player with a stash"), State && Stash && !Payee.Key.IsEmpty()))
+			{
+				TestTrue(TEXT("the same man"), Payee.IsSame(FCasinoPayee(P)) && !Payee.IsSame(FCasinoPayee()));
+				const int32 Before = Stash->PersonalBlackMarketCoins;
+				ACasinoGame::PayPlayer(World, Payee, 100);
+				TestEqual(TEXT("with a body: into his stash"), Stash->PersonalBlackMarketCoins, Before + 100);
+				PC->UnPossess();
+				ACasinoGame::PayPlayer(World, Payee, 50);
+				TestTrue(TEXT("without a body: into his record"), State->IsRecordPending() && State->GetRecord().Coins == Before + 150);
+				TestEqual(TEXT("and only there"), Stash->PersonalBlackMarketCoins, Before + 100);
+			}
+		}
+
+		FCasinoPayee Gone;
+		Gone.Key = TEXT("TEST:Gone");
+		TMap<FString, FRYPrisonerRecord> Records;
+		Records.Add(Gone.Key).Coins = 5;
+		ACasinoGame::PayPlayer(World, Gone, 70);
+		ACasinoGame::ServerRefundAll(World, Records);
+		TestEqual(TEXT("who has left finds it in the save"), Records[Gone.Key].Coins, 75);
+		ACasinoGame::ServerRefundAll(World, Records);
+		TestEqual(TEXT("once"), Records[Gone.Key].Coins, 75);
+	}
+	FRYTestIsland::Clean(Prefix);
 	return true;
 }
 

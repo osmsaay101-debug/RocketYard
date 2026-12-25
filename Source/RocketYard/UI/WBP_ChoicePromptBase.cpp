@@ -30,7 +30,7 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 
 	UTextBlock* Header = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("Txt_Header"),
-		TEXT("DEGERLI KACAK BULUNTU!"),
+		TEXT("DEĞERLİ KAÇAK BULUNTU!"),
 		21, RYStyle::TextMain);
 	Header->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Header, 6.f);
@@ -42,22 +42,22 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 		IconSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 6.f));
 	}
 
-	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Esya"), 18, RYStyle::TextMain);
+	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Eşya"), 18, RYStyle::TextMain);
 	Txt_ItemName->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemName, 2.f);
 
-	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Kara Borsa Degeri: $0"), 15, RYStyle::Warn);
+	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Kara Borsa Değeri: $0"), 15, RYStyle::Warn);
 	Txt_ItemValue->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemValue, 10.f);
 
 	Btn_HandOverToGuard = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_HandOverToGuard"),
-		TEXT("[E] GARDIYANA TESLIM ET  (-20% SUPHE, +KOTA)"), RYStyle::GoodFill);
+		TEXT("[E] GARDİYANA TESLİM ET  (-20% ŞÜPHE, +KOTA)"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_HandOverToGuard, 6.f);
 
 	Btn_StealToStash = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_StealToStash"),
-		TEXT("[F] GIZLI ZULAYA CAL  (+10% SUPHE, GECE SAT)"), RYStyle::BadFill);
+		TEXT("[F] GİZLİ ZULAYA ÇAL  (+10% ŞÜPHE, GECE SAT)"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_StealToStash, 4.f);
 }
 
@@ -112,7 +112,7 @@ void UWBP_ChoicePromptBase::InitWithItem(const FInventoryItemData& FoundItem)
 
 	if (Txt_ItemValue)
 	{
-		Txt_ItemValue->SetText(FText::FromString(FString::Printf(TEXT("Kara Borsa Degeri: $%d"), FoundItem.BaseValue)));
+		Txt_ItemValue->SetText(FText::FromString(FString::Printf(TEXT("Kara Borsa Değeri: $%d"), FoundItem.BaseValue)));
 	}
 
 	if (Img_ItemIcon)

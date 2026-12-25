@@ -636,7 +636,7 @@ void AMineCreature::Bite()
 	{
 		const FVector Push = (Prey->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		Prey->LaunchCharacter(Push * 380.f + FVector(0.f, 0.f, 170.f), true, true);
-		TellAttacker(Prey, TEXT("Tas yengec ezdi! Arkasina gec, kabugu onden kirilmaz."), ENotifySeverity::Danger);
+		TellAttacker(Prey, TEXT("Taş yengeç ezdi! Arkasına geç, kabuğu önden kırılmaz."), ENotifySeverity::Danger);
 	}
 	else if (Type == EMineCreatureType::Rat && !bHasLoot && FMath::FRand() < 0.5f)
 	{
@@ -648,7 +648,7 @@ void AMineCreature::Bite()
 			FleeLeft = 14.f;
 			FleeGoal = Mine.IsValid() ? Mine->GetGalleryEnd(GetActorLocation()) : GetActorLocation() - GetActorForwardVector() * 2000.f;
 			SetAct(EMineCreatureAct::Move);
-			TellAttacker(Prey, TEXT("Fare cevherini kapti! Deligine girmeden YAKALA!"), ENotifySeverity::Warning);
+			TellAttacker(Prey, TEXT("Fare cevherini kaptı! Deliğine girmeden YAKALA!"), ENotifySeverity::Warning);
 		}
 	}
 	else if (Type == EMineCreatureType::Bat)
@@ -684,7 +684,7 @@ void AMineCreature::TakeToolHit(ACH_Prisoner* Attacker, const FVector& HitLoc)
 	}
 	if (Power < 1.f)
 	{
-		TellAttacker(Attacker, TEXT("Kazma kabuktan sekti! Arkasindan vur."), ENotifySeverity::Warning);
+		TellAttacker(Attacker, TEXT("Kazma kabuktan sekti! Arkasından vur."), ENotifySeverity::Warning);
 	}
 	else if (Type != EMineCreatureType::Crab && Attacker)
 	{
@@ -734,8 +734,8 @@ void AMineCreature::Die(ACH_Prisoner* Killer)
 	OnRep_Loot();
 	if (Killer)
 	{
-		TellAttacker(Killer, Type == EMineCreatureType::Rat ? TEXT("Tunel faresini hakladin!") : Type == EMineCreatureType::Bat ? TEXT("Yarasayi yere indirdin!")
-			: TEXT("Tas yengeci devirdin! Kabugundan cevher dustu."), ENotifySeverity::Success);
+		TellAttacker(Killer, Type == EMineCreatureType::Rat ? TEXT("Tünel faresini hakladın!") : Type == EMineCreatureType::Bat ? TEXT("Yarasayı yere indirdin!")
+			: TEXT("Taş yengeci devirdin! Kabuğundan cevher düştü."), ENotifySeverity::Success);
 	}
 }
 

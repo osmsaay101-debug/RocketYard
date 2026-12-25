@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Activities/ArmWrestleRules.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Tactile/RYTactileStation.h"
 #include "Tactile/RYTactileFX.h"
@@ -17,6 +18,7 @@ class APlayerState;
 class APawn;
 class UCameraComponent;
 class UPoseableMeshComponent;
+class AAI_GuardPatrol;
 class USkeletalMesh;
 
 UENUM()
@@ -25,7 +27,7 @@ enum class EArmWrestleState : uint8
 	Idle,
 	Waiting,  // One side is taken, the stake is on the table; waits for an opponent on the other side
 	Fight,
-	Over,     // G-17: the hands are pinned, the result shows for a moment before both step back
+	Over,     // G-17: the hands are pinned, the result shows; G-153: then both may ask for another round
 };
 
 class AArmWrestleTable;
@@ -54,7 +56,8 @@ struct TStructOpsTypeTraits<FArmWrestleVisualTick> : public TStructOpsTypeTraits
  * on each side (A at -X, B at +X, a blue / orange cushion marks the side). [E] takes the nearest free side: the server
  * sits the pawn on the side's stool facing the other side (the character's replicated seat: everyone sees the sitting
  * pose) and the tactile session runs. The first player waits until someone takes the other side; then both stakes are
- * in and the winner takes both. When the side is freed the player stands up behind the stool.
+ * in and the winner takes both. G-153: both stay seated for a few seconds and may wrestle again for the same stake.
+ * When the side is freed the player stands up behind the stool.
  */
 UCLASS()
 class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor, public IRYTactileStation
@@ -71,7 +74,6 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::ArmWrestle; }
-	virtual void HandleInput(APC_PrisonerController* Player, int32 Value) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::None; }
@@ -123,6 +125,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	bool IsFightOn() const { return State == EArmWrestleState::Fight; }
 
+	/** G-153: the hands are locked and it counts 3, 2, 1: nothing pressed counts yet (replicated) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsCounting() const { return State == EArmWrestleState::Fight && SecondsLeft > MatchNumbers.FightSeconds; }
+
 	/** G-17: nobody at the table (replicated) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	bool IsTableFree() const { return State == EArmWrestleState::Idle; }
@@ -131,41 +137,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	int32 GetLastWinnerSide() const { return LastWinner; }
 
-	/** F5-09: grip spent per press. Pressing faster than GripRecoverPerSecond / GripCostPerPress (about 7/s) wears it out */
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float GripCostPerPress = 0.05f;
-
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float GripRecoverPerSecond = 0.36f;
-
-	/** A tired arm still pushes, but weaker: press strength = MinGripStrength .. 1 by grip */
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float MinGripStrength = 0.25f;
-
-	/** When the grip runs out the arm cramps: no push for this long, and the arm slips back */
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float CrampSeconds = 2.5f;
-
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float CrampSlip = 0.2f;
-
-	/** G-17: a side pushing at this many presses a second (smoothed) is surging; it stops below SurgeOffRate */
+	/** G-153: every number of the match (ArmWrestleRules.h) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float SurgeOnRate = 5.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float SurgeOffRate = 3.5f;
-
-	/** G-17: how long the result stays on the table before both step back */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float OverSeconds = 1.2f;
+	FRYArmWrestleNumbers MatchNumbers;
 
 	static constexpr int32 Stake = 50;
 
+	/** Server, for the save: the stake of his that lies on a table now. A match that is not over when the game is closed costs nothing */
+	static int32 StakeHeldFor(const ACH_Prisoner* Prisoner);
+
 	// ---- G-15: the arms on the table ----
-	// [E] takes a side with your hand in the other's (no 2D screen). LMB pushes (a steady pace beats hammering, as
-	// before: grip and cramp). Hold RMB to brace: you stop pushing and spend grip, but a push against you lands at
-	// BraceFactor. Brace through the opponent's surge and press right after it ends for a counter-move.
+	// [E] takes a side with your hand in the other's. LMB pushes: fast pressing is a surge, strong for a moment, then the
+	// arm is spent. Hold RMB to brace: you stop pushing and spend grip, but a push against you hardly lands. Brace through
+	// the opponent's surge and press right after it ends for a counter-move. The rules: FRYArmWrestleMatch.
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
@@ -176,22 +160,6 @@ public:
 	virtual FText TactileHint() const override;
 	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
-
-	/** A push against a braced arm lands at this much */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float BraceFactor = 0.55f;
-
-	/** Grip a brace costs per second */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float BraceGripPerSecond = 0.16f;
-
-	/** A press this soon after a surge you braced through is a counter-move */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float CounterWindowSeconds = 0.6f;
-
-	/** How many presses a counter-move is worth */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float CounterPresses = 3.f;
 
 	/** G-32: how high the clasped hands sit above the table top, cm (where SK_ArmW_Clasp was modelled) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
@@ -377,9 +345,17 @@ public:
 	int32 LocalStowedViewMeshes = 0;
 
 protected:
+	/** Server: the side's player has the stake in his pocket */
+	bool CanPay(int32 Idx) const;
 	/** Server: both sides are taken: takes both stakes (each checked) and starts; false if a side could not pay */
 	bool TryStartFight();
 	void StartFight();
+	/** Server: what everybody sees of the match */
+	void CopyMatch();
+	/** Server: once a match, when the guard really stands there and watches: the prisoners around hear that his back is turned */
+	void TellGuardWatches();
+	/** 0, 1, 2: "3", "2", "1"; 3: "push!" (shown for a moment); INDEX_NONE: neither. From the replicated clock */
+	int32 CountStep() const;
 	/** Server: pays out and shows the result (Over); a forfeit (got up / walked off / left) clears the table at once */
 	void Finish(int32 WinnerIdx, bool bForfeit = false);
 	void ClearTable();
@@ -395,7 +371,7 @@ protected:
 	/** Prisoner sits on this table's stool of Side (replicated seat state: true on every machine) */
 	bool IsSeatedAt(const ACH_Prisoner* Prisoner, int32 Side) const;
 	/** Server: the side's player left (got up, walked off, tased, unpossessed, logged out): forfeit in a match,
-	 *  otherwise only the side is freed (no stake is taken before the match starts) */
+	 *  otherwise only the side is freed (no stake is taken before the match starts). Why: what he is told, may be null */
 	void LeaveSide(int32 Idx, const TCHAR* Why);
 	/** Server: frees the side's slot (unbinds, ends its session) without any money */
 	void ReleaseSide(int32 Idx);
@@ -404,9 +380,7 @@ protected:
 	void PayOut(int32 Idx, int32 Amount);
 	/** Server: the side of the controller (or its player state), also when its pawn is already gone */
 	int32 SideOfController(const AController* Controller) const;
-	void TellSide(int32 Idx, const FString& Message, bool bGood, bool bFeedback);
-	/** Server: Presses for the side, only during a match (capped as before) */
-	void AddPress(int32 Idx, float Presses);
+	void TellSide(int32 Idx, const FString& Message, bool bGood);
 
 	/** Server: a contestant's pawn lost its controller (logout, respawn, unpossess): settle before anything else */
 	UFUNCTION()
@@ -443,6 +417,7 @@ protected:
 	UPROPERTY(Replicated)
 	EArmWrestleState State = EArmWrestleState::Idle;
 
+	/** The clock of the state: a match starts at CountSeconds + FightSeconds */
 	UPROPERTY(Replicated)
 	float SecondsLeft = 0.f;
 
@@ -475,6 +450,20 @@ protected:
 	/** G-17: bit i = side i is surging (pushing hard) */
 	UPROPERTY(Replicated)
 	uint8 SurgeMask = 0;
+
+	/** G-153: bit i = side i's arm is spent after a surge that was too long */
+	UPROPERTY(Replicated)
+	uint8 SpentMask = 0;
+
+	/** G-153: bit i = side i has braced through a surge: its next press is a counter-move */
+	UPROPERTY(Replicated)
+	uint8 CounterMask = 0;
+
+	/** G-153, after the end: bit i = side i wants another round, RematchOpen = both could pay, it may be asked for */
+	static constexpr uint8 RematchOpen = 4;
+
+	UPROPERTY(Replicated)
+	uint8 RematchMask = 0;
 
 	UPROPERTY(Replicated)
 	int8 LastWinner = -1;
@@ -566,19 +555,19 @@ protected:
 	static float WinSign(int32 Side) { return Side == 0 ? 1.f : -1.f; }
 
 	// server
-	double SurgeEndTime[2] = { -10.0, -10.0 };
-	bool bBracedThroughSurge[2] = { false, false };
-	float PushRate[2] = { 0.f, 0.f };
-	/** Presses of each contestant not used yet */
-	float PendingPresses[2] = { 0.f, 0.f };
+	FRYArmWrestleMatch Match;
+	double OverSince = -10.0;
+	double LastPressTime[2] = { -10.0, -10.0 };
+	/** The guard called to this match, where he is to stand; whether the others have been told */
+	TWeakObjectPtr<AAI_GuardPatrol> WatchingGuard;
+	FVector GuardSpot = FVector::ZeroVector;
+	bool bGuardTold = false;
 	TMap<TWeakObjectPtr<AController>, double> LastJoinTime;
 	/** Who took each side, as a player (the pawn may go away first) */
 	TWeakObjectPtr<AController> SideController[2];
 	TWeakObjectPtr<APlayerState> SidePlayerState[2];
 	/** Both stakes were taken when the match started (Finish pays only then) */
 	bool bStakesIn = false;
-	/** The old screen's input path: last accepted press per side */
-	double LastLegacyPressTime[2] = { -10.0, -10.0 };
 
 	// cosmetics, this machine
 	float StrainTimer = 0.f;
@@ -606,7 +595,6 @@ protected:
 	float CrampJudder[2] = { 0.f, 0.f };
 	bool bPrevCramp[2] = { false, false };
 	uint8 PrevSurgeMask = 0;
-	double LocalFightStartTime = -10.0;
 	int32 CountdownStep = -1;
 	double OverStartTime = -10.0;
 	bool bSlamPending = false;

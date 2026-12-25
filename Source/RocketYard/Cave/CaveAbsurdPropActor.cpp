@@ -150,7 +150,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 			{
 				if (APC_PrisonerController* OtherPC = Cast<APC_PrisonerController>(It->Get()))
 				{
-					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("BAAAAM!! Biri pasli havali korna caldi! (+30 Magara Gurultusu)")), ENotifySeverity::Warning);
+					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("BAAAAM!! Biri paslı havalı korna çaldı! (+30 Mağara Gürültüsü)")), ENotifySeverity::Warning);
 				}
 			}
 		}
@@ -182,7 +182,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 				}
 				if (APC_PrisonerController* OtherPC = Cast<APC_PrisonerController>(P->GetController()))
 				{
-					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("SF6 Agir Gaz soludun! Sesin 4 dk boyunca DEV gibi kalinlasti!")));
+					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("SF6 Ağır Gaz soludun! Sesin 4 dk boyunca DEV gibi kalınlaştı!")));
 				}
 			}
 		}
@@ -200,7 +200,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 		ApplyPropVisualsAndAudio();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaygan yag yere dokuldu! Ustunden gecen kayip savrulacak!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaygan yağ yere döküldü! Üstünden geçen kayıp savrulacak!")));
 		}
 		break;
 	}
@@ -223,7 +223,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sahte Elmas cebine eklendi! (Dedektorde oter ama $1 degerinde!)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sahte Elmas cebine eklendi! (Dedektorde öter ama $1 değerinde!)")));
 		}
 		Destroy();
 		break;
@@ -236,8 +236,8 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(bIsActivated
-				? TEXT("Pasli Radyo acildi! (Ada Liman Muzigi caliyor)")
-				: TEXT("Pasli Radyo kapatildi.")));
+				? TEXT("Paslı Radyo açıldı! (Ada Liman Müziği çalıyor)")
+				: TEXT("Paslı Radyo kapatıldı.")));
 		}
 		break;
 	}
@@ -248,7 +248,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 		{
 			FInventoryItemData Tooth;
 			Tooth.ItemId = FName(TEXT("GoldenTooth"));
-			Tooth.DisplayName = FText::FromString(TEXT("Eski Mahkumun Altin Disi"));
+			Tooth.DisplayName = FText::FromString(TEXT("Eski Mahkûmun Altın Dişi"));
 			Tooth.Category = EItemCategory::Contraband;
 			Tooth.BaseValue = 350;
 			Tooth.QuotaValue = 3;
@@ -268,7 +268,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 			{
 				if (APC_PrisonerController* OtherPC = Cast<APC_PrisonerController>(It->Get()))
 				{
-					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("TRRR-DUM-TISS!! Biri magarada trampet caldi!")), ENotifySeverity::Info);
+					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("TRRR-DUM-TİSS!! Biri mağarada trampet çaldı!")), ENotifySeverity::Info);
 				}
 			}
 		}
@@ -308,7 +308,7 @@ void ACaveAbsurdPropActor::HandleOilOverlap(
 		Victim->LaunchCharacter(Fwd * 650.f + FVector(0.f, 0.f, 260.f), true, true);
 		if (APC_PrisonerController* VictimPC = Cast<APC_PrisonerController>(Victim->GetController()))
 		{
-			VictimPC->Client_ShowStatusMessage(FText::FromString(TEXT("Yaga bastin! Kayip savruldun!")), ENotifySeverity::Warning);
+			VictimPC->Client_ShowStatusMessage(FText::FromString(TEXT("Yağa bastın! Kayıp savruldun!")), ENotifySeverity::Warning);
 		}
 	}
 }
@@ -389,19 +389,19 @@ FText ACaveAbsurdPropActor::GetInteractPrompt_Implementation() const
 	switch (PropType)
 	{
 	case ECaveAbsurdPropType::RustyAirhorn:
-		return FText::FromString(FString::Printf(TEXT("[E] Pasli Havali Kornayi Cal! (%d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Paslı Havalı Kornayı Çal! (%d Hak)"), UsesRemaining));
 	case ECaveAbsurdPropType::SF6Canister:
-		return FText::FromString(FString::Printf(TEXT("[E] SF6 Agir Gaz Sik (4dk Kalin Ses | %d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] SF6 Ağır Gaz Sık (4dk Kalın Ses | %d Hak)"), UsesRemaining));
 	case ECaveAbsurdPropType::SlipperyOilCan:
-		return bIsActivated ? FText::GetEmpty() : FText::FromString(TEXT("[E] Kaygan Yag Tuzagi Dok"));
+		return bIsActivated ? FText::GetEmpty() : FText::FromString(TEXT("[E] Kaygan Yağ Tuzağı Dök"));
 	case ECaveAbsurdPropType::FoolsDiamond:
-		return FText::FromString(TEXT("[E] Parlak Elmasi Al (?)"));
+		return FText::FromString(TEXT("[E] Parlak Elması Al (?)"));
 	case ECaveAbsurdPropType::OldPrisonRadio:
-		return bIsActivated ? FText::FromString(TEXT("[E] Pasli Radyoyu Kapat")) : FText::FromString(TEXT("[E] Pasli Radyoyu Ac (Ada Liman Muzigi)"));
+		return bIsActivated ? FText::FromString(TEXT("[E] Paslı Radyoyu Kapat")) : FText::FromString(TEXT("[E] Paslı Radyoyu Aç (Ada Liman Müziği)"));
 	case ECaveAbsurdPropType::GoldenTooth:
-		return FText::FromString(TEXT("[E] Altin Disi Al (Antika)"));
+		return FText::FromString(TEXT("[E] Altın Dişi Al (Antika)"));
 	case ECaveAbsurdPropType::SnareDrum:
-		return FText::FromString(FString::Printf(TEXT("[E] Trampet Cal! (Ba-Dum-Tiss! | %d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Trampet Çal! (Ba-Dum-Tiss! | %d Hak)"), UsesRemaining));
 	default:
 		return FText::FromString(TEXT("[E] Incele"));
 	}

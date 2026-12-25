@@ -171,7 +171,7 @@ void AFallenLogPickup::Interact_Implementation(AController* Interactor)
 
 FText AFallenLogPickup::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Kutugu Al (+1 Odun)"));
+	return FText::FromString(TEXT("[E] Kütüğü Al (+1 Odun)"));
 }
 
 void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
@@ -199,7 +199,7 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandi!"), WoodItem.Quantity)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandı!"), WoodItem.Quantity)), ENotifySeverity::Success);
 	}
 
 	Destroy();
@@ -535,7 +535,7 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 		{
 			FInventoryItemData HiddenWatch;
 			HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
-			HiddenWatch.DisplayName = FText::FromString(TEXT("Kacak Altin Saat"));
+			HiddenWatch.DisplayName = FText::FromString(TEXT("Kaçak Altın Saat"));
 			HiddenWatch.Category = EItemCategory::Contraband;
 			HiddenWatch.BaseValue = 180;
 			HiddenWatch.QuotaValue = 1;
@@ -593,7 +593,7 @@ void AChoppableTree::CheckFallingTreeKnockback()
 			Prisoner->LaunchCharacter(LaunchVel, true, true);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC USTUNE DUSTU!")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("AĞAÇ ÜSTÜNE DÜŞTÜ!")), ENotifySeverity::Danger);
 			}
 		}
 	}
@@ -624,7 +624,7 @@ void AChoppableTree::SpawnFallenLogs()
 			if (APC_PrisonerController* WhoPC = Who.IsValid() ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
 			{
 				WhoPC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("Agaci birlikte devirdiniz! %d kutuk dustu [CO-OP BONUSU! +%d kutuk]"), Count, Extra)), ENotifySeverity::Success);
+					TEXT("Ağacı birlikte devirdiniz! %d kütük düştü [CO-OP BONUSU! +%d kütük]"), Count, Extra)), ENotifySeverity::Success);
 			}
 		}
 	}

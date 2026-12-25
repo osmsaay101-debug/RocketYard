@@ -102,8 +102,8 @@ void ACaveRocketSiloPortal::Interact_Implementation(AController* Interactor)
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
 		const FText Msg = bIsReturnToCavePortal
-			? FText::FromString(TEXT("Madenin derin kristal odasina dondun."))
-			: FText::FromString(TEXT("Gizli Roket Silosuna gectin!"));
+			? FText::FromString(TEXT("Madenin derin kristal odasına döndün."))
+			: FText::FromString(TEXT("Gizli Roket Silosuna geçtin!"));
 		PC->Client_ShowStatusMessage(Msg);
 	}
 }
@@ -111,6 +111,6 @@ void ACaveRocketSiloPortal::Interact_Implementation(AController* Interactor)
 FText ACaveRocketSiloPortal::GetInteractPrompt_Implementation() const
 {
 	return bIsReturnToCavePortal
-		? FText::FromString(TEXT("[E] Maden Magarasina Don"))
-		: FText::FromString(TEXT("[E] Gizli Roket Silosuna Gec"));
+		? FText::FromString(TEXT("[E] Maden Mağarasına Dön"))
+		: FText::FromString(TEXT("[E] Gizli Roket Silosuna Geç"));
 }

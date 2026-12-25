@@ -113,7 +113,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sadece asansor tabani genisligi icinde asagi kazabilirsin!")), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sadece asansör tabanı genişliği içinde aşağı kazabilirsin!")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -137,7 +137,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 		{
 			FInventoryItemData StoneItem;
 			StoneItem.ItemId = FName(TEXT("Stone"));
-			StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
+			StoneItem.DisplayName = FText::FromString(TEXT("Taş"));
 			StoneItem.Category = EItemCategory::LegalQuota;
 			StoneItem.BaseValue = 12;
 			StoneItem.QuotaValue = 1;
@@ -151,7 +151,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 				FInventoryItemData GemItem;
 				const bool bDiamond = (LayerIndex >= 4);
 				GemItem.ItemId = bDiamond ? FName(TEXT("VolcanoDiamond")) : FName(TEXT("MineRuby"));
-				GemItem.DisplayName = FText::FromString(bDiamond ? TEXT("Volkan Elmasi") : TEXT("Maden Yakutu"));
+				GemItem.DisplayName = FText::FromString(bDiamond ? TEXT("Volkan Elması") : TEXT("Maden Yakutu"));
 				GemItem.Category = EItemCategory::Contraband;
 				GemItem.BaseValue = bDiamond ? 360 : 190;
 				GemItem.QuotaValue = 0;
@@ -168,7 +168,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 			}
 			else if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kazildi! +%d Tas! Asansor artik %.1fm asagi inebilir!"), LayerIndex + 1, StoneItem.Quantity, (LayerIndex + 1) * (SlabThicknessCm / 100.f))), ENotifySeverity::Success);
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kazıldı! +%d Taş! Asansör artık %.1fm aşağı inebilir!"), LayerIndex + 1, StoneItem.Quantity, (LayerIndex + 1) * (SlabThicknessCm / 100.f))), ENotifySeverity::Success);
 			}
 		}
 
@@ -357,7 +357,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d ahsap saft iskeleti zaten tamam!"), FloorIndex)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d ahşap şaft iskeleti zaten tamam!"), FloorIndex)));
 		}
 		return;
 	}
@@ -370,7 +370,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahsap parca takmak icin elinde ya da yaninda 1 ODUN olmali! (Ormandan kes)")), ENotifySeverity::Warning);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahşap parça takmak için elinde ya da yanında 1 ODUN olmalı! (Ormandan kes)")), ENotifySeverity::Warning);
 			}
 			return;
 		}
@@ -390,12 +390,12 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Ahsap Iskeleti TAMAMLANDI! Asansor artik bu kata inebilir!"), FloorIndex)), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Ahşap İskeleti TAMAMLANDI! Asansör artık bu kata inebilir!"), FloorIndex)), ENotifySeverity::Success);
 		}
 	}
 	else if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Saft Iskeleti: %d / %d ahsap parca takildi"), FloorIndex, BuiltPieceCount, TimberPieces.Num())));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Şaft İskeleti: %d / %d ahşap parça takıldı"), FloorIndex, BuiltPieceCount, TimberPieces.Num())));
 	}
 }
 
@@ -403,9 +403,9 @@ FText AMineShaftFloorModule::GetInteractPrompt_Implementation() const
 {
 	if (IsCompleted())
 	{
-		return FText::FromString(FString::Printf(TEXT("Kat %d Saft Iskeleti Tamam (%d/%d)"), FloorIndex, BuiltPieceCount, TimberPieces.Num()));
+		return FText::FromString(FString::Printf(TEXT("Kat %d Şaft İskeleti Tamam (%d/%d)"), FloorIndex, BuiltPieceCount, TimberPieces.Num()));
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] Ahsap Saft Parcasi Tak (%d/%d) [1 Odun]"), BuiltPieceCount, TimberPieces.Num()));
+	return FText::FromString(FString::Printf(TEXT("[E] Ahşap Şaft Parçası Tak (%d/%d) [1 Odun]"), BuiltPieceCount, TimberPieces.Num()));
 }
 
 void AMineShaftFloorModule::Multicast_PlayTimberInstallFX_Implementation(bool bFloorCompleted)
@@ -742,22 +742,22 @@ void AMineElevator::CallCageToFloor(int32 Floor, APC_PrisonerController* PC)
 	ENotifySeverity Severity = ENotifySeverity::Info;
 	if (!bOpen)
 	{
-		Msg = TEXT("GIRILMEZ! Bu kat daha acilmadi.");
+		Msg = TEXT("GİRİLMEZ! Bu kat daha açılmadı.");
 		Severity = ENotifySeverity::Warning;
 	}
 	else if (!FMath::IsNearlyEqual(CurrentCageZ, TargetCageZ, 0.5f))
 	{
 		// Whoever rides the cage is not turned around halfway
-		Msg = TEXT("Asansor hareket halinde, durunca cagir.");
+		Msg = TEXT("Asansör hareket halinde, durunca çağır.");
 		Severity = ENotifySeverity::Warning;
 	}
 	else if (FMath::IsNearlyEqual(TargetCageZ, StopZ, 5.f))
 	{
-		Msg = TEXT("Asansor zaten bu katta.");
+		Msg = TEXT("Asansör zaten bu katta.");
 	}
 	else
 	{
-		Msg = TEXT("Asansor geliyor!");
+		Msg = TEXT("Asansör geliyor!");
 		StartCageMove(StopZ, Floor);
 	}
 	if (PC)
@@ -974,23 +974,23 @@ FText AMineElevator::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp
 	}
 	if (GetCallFloor(HitComp) != INDEX_NONE)
 	{
-		return FText::FromString(TEXT("[E] Asansoru Cagir"));
+		return FText::FromString(TEXT("[E] Asansörü Çağır"));
 	}
 	if (HitComp == Btn_Up1.Get())
 	{
-		return FText::FromString(TEXT("[E] 1 Kat Yukari (^)"));
+		return FText::FromString(TEXT("[E] 1 Kat Yukarı (^)"));
 	}
 	if (HitComp == Btn_Down1.Get())
 	{
-		return FText::FromString(TEXT("[E] 1 Kat Asagi (v)"));
+		return FText::FromString(TEXT("[E] 1 Kat Aşağı (v)"));
 	}
 	if (HitComp == Btn_UpTop.Get())
 	{
-		return FText::FromString(TEXT("[E] En Yukari / Zemin (^^^)"));
+		return FText::FromString(TEXT("[E] En Yukarı / Zemin (^^^)"));
 	}
 	if (HitComp == Btn_DownBot.Get())
 	{
-		return FText::FromString(TEXT("[E] En Asagi (vvv)"));
+		return FText::FromString(TEXT("[E] En Aşağı (vvv)"));
 	}
 	return GetInteractPrompt_Implementation();
 }
@@ -1040,28 +1040,28 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 	{
 	case 0: // Sol Ust (^): 1 Kat Yukari
 		NextIdx = FMath::Max(0, CurIdx - 1);
-		ActionMsg = (NextIdx == CurIdx) ? TEXT("Zaten en ust kattasin (Zemin)!")
-		          : (NextIdx == 0)      ? TEXT("^ 1 Kat Yukari -> Zemin (Oda 1)")
-		                                : FString::Printf(TEXT("^ 1 Kat Yukari -> Kat %d"), NextIdx);
+		ActionMsg = (NextIdx == CurIdx) ? TEXT("Zaten en üst kattasın (Zemin)!")
+		          : (NextIdx == 0)      ? TEXT("^ 1 Kat Yukarı -> Zemin (Oda 1)")
+		                                : FString::Printf(TEXT("^ 1 Kat Yukarı -> Kat %d"), NextIdx);
 		break;
 
 	case 1: // Sol Alt (v): 1 Kat Asagi
 		NextIdx = FMath::Min(Stops.Num() - 1, CurIdx + 1);
-		ActionMsg = (NextIdx == CurIdx) ? (Stops.Num() > 3 ? TEXT("Zaten en alt kattasin!") : TEXT("GIRILMEZ! Alt kat icin once bu kati tamamla!"))
-		                                : FString::Printf(TEXT("v 1 Kat Asagi -> Kat %d"), NextIdx);
+		ActionMsg = (NextIdx == CurIdx) ? (Stops.Num() > 3 ? TEXT("Zaten en alt kattasın!") : TEXT("GİRİLMEZ! Alt kat için önce bu katı tamamla!"))
+		                                : FString::Printf(TEXT("v 1 Kat Aşağı -> Kat %d"), NextIdx);
 		break;
 
 	case 2: // Sag Ust (^^^): En Yukari (Zemin / Oda 1)
 		NextIdx = 0;
-		ActionMsg = (CurIdx == 0) ? TEXT("Zaten Zemin kattasin (Oda 1)!")
-		                          : TEXT("^^^ En Yukari -> Zemin (Oda 1)");
+		ActionMsg = (CurIdx == 0) ? TEXT("Zaten Zemin kattasın (Oda 1)!")
+		                          : TEXT("^^^ En Yukarı -> Zemin (Oda 1)");
 		break;
 
 	case 3: // Sag Alt (vvv): En Asagi (En Derin Kat)
 	default:
 		NextIdx = Stops.Num() - 1;
-		ActionMsg = (CurIdx == NextIdx) ? TEXT("Zaten en derin kattasin!")
-		                                : FString::Printf(TEXT("vvv En Asagi -> Kat %d (-%.1f m)"), NextIdx, -Stops[NextIdx] / 100.f);
+		ActionMsg = (CurIdx == NextIdx) ? TEXT("Zaten en derin kattasın!")
+		                                : FString::Printf(TEXT("vvv En Aşağı -> Kat %d (-%.1f m)"), NextIdx, -Stops[NextIdx] / 100.f);
 		break;
 	}
 
@@ -1078,7 +1078,7 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 
 FText AMineElevator::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Dugmeye Bas (^:1 Yukari | v:1 Asagi | ^^^:Zemin | vvv:En Alt)"));
+	return FText::FromString(TEXT("[E] Düğmeye Bas (^:1 Yukarı | v:1 Aşağı | ^^^:Zemin | vvv:En Alt)"));
 }
 
 void AMineElevator::Multicast_PlayWinchSFX_Implementation(bool bArrivedBell)

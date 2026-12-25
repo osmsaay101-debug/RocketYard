@@ -1,5 +1,6 @@
 #include "WorkStations/BrakeCart.h"
 
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -19,10 +20,13 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/OddityLocal.h"
 
 namespace
 {
@@ -457,7 +461,7 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 		if (bTop && Top == 0.f && Before < 0.f)
 		{
 			Motion.bLocked = true; // the catch on the buffer
-			Cave->TellCave(TEXT("Vagon asansorde! Kolu cek, yukari cikin."), ENotifySeverity::Success);
+			Cave->TellCave(TEXT("Vagon asansörde! Kolu çek, yukarı çıkın."), ENotifySeverity::Success);
 		}
 		Speed = 0.f;
 	}
@@ -541,7 +545,7 @@ void ABrakeCart::ServerHits()
 		const float Hard = FMath::Clamp(FMath::Abs(Motion.Speed) / 500.f, 0.5f, 1.5f);
 		It->LaunchCharacter(Across * Side * 440.0 * Hard + Way * 260.0 * Hard + FVector(0.0, 0.0, 240.0), true, true);
 		Multicast_Crash(It->GetActorLocation(), 0.5f * Hard);
-		TellRider(*It, TEXT("Vagon carpti! Raylardan cekil."), ENotifySeverity::Danger);
+		TellRider(*It, TEXT("Vagon çarptı! Raylardan çekil."), ENotifySeverity::Danger);
 	}
 }
 
@@ -567,7 +571,7 @@ void ABrakeCart::Tip(int32 Side)
 		if (ACH_Prisoner* Rider = InSeat(i))
 		{
 			ThrowOff(Rider, Way * 0.75 + Out * FMath::FRandRange(-60.0, 200.0) + FVector(0.0, 0.0, FMath::FRandRange(260.f, 380.f)));
-			TellRider(Rider, TEXT("VAGON DEVRILDI! Virajdan once fren yap."), ENotifySeverity::Danger);
+			TellRider(Rider, TEXT("VAGON DEVRİLDİ! Virajdan önce fren yap."), ENotifySeverity::Danger);
 		}
 	}
 	if (Hopper && Hopper->Where() == EHopperPlace::OnCart)
@@ -630,7 +634,7 @@ void ABrakeCart::Interact_Implementation(AController* Interactor)
 			Motion.Tipped = 0;
 			Motion.Heaves = 0;
 			Motion.bLocked = true;
-			TellRider(Who, TEXT("Vagon yine rayda. Dokulenleri toplayip hazneye at."), ENotifySeverity::Success);
+			TellRider(Who, TEXT("Vagon yine rayda. Dökülenleri toplayıp hazneye at."), ENotifySeverity::Success);
 		}
 		Send(true);
 		return;
@@ -649,7 +653,7 @@ void ABrakeCart::Interact_Implementation(AController* Interactor)
 	if (!InSeat(0) && FMath::Abs(Motion.Speed) < 260.f)
 	{
 		Who->SitInSeat(Seats[0], ERYSeatPose::Stand);
-		TellRider(Who, FString::Printf(TEXT("Fren sende: %s freni birakir, basili tutunca yavaslatir. %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
+		TellRider(Who, FString::Printf(TEXT("Fren sende: %s freni bırakır, basılı tutunca yavaşlatır. %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
 	}
 }
 
@@ -676,7 +680,7 @@ void ABrakeCart::SeatKey(ACH_Prisoner* Rider, bool bDown)
 		}
 		if (IsInCage() && !Cave->IsLiftDown())
 		{
-			TellRider(Rider, TEXT("Once asansor asagi insin."), ENotifySeverity::Warning);
+			TellRider(Rider, TEXT("Önce asansör aşağı insin."), ENotifySeverity::Warning);
 			return;
 		}
 		// The first press lets go; the sprung buffer pushes the cart out of the elevator
@@ -741,13 +745,13 @@ FText ABrakeCart::GetInteractPrompt_Implementation() const
 	}
 	if (IsTipped())
 	{
-		return RYUseKeys::Line(ERYUse::Hold, TEXT("Vagonu Kaldir"));
+		return RYUseKeys::Line(ERYUse::Hold, TEXT("VAGONU KALDIR"));
 	}
 	if (Hit.GetComponent() == BrakeAim)
 	{
-		return RYUseKeys::Line(ERYUse::Use, Motion.bLocked ? TEXT("Freni Birak") : TEXT("Freni Cek"));
+		return RYUseKeys::Line(ERYUse::Use, Motion.bLocked ? TEXT("FRENİ BIRAK") : TEXT("FRENİ ÇEK"));
 	}
-	return InSeat(0) ? FText::GetEmpty() : RYUseKeys::Line(ERYUse::Ride, TEXT("Frenin Basina Gec"));
+	return InSeat(0) ? FText::GetEmpty() : RYUseKeys::Line(ERYUse::Ride, TEXT("FRENİN BAŞINA GEÇ"));
 }
 
 FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -756,15 +760,15 @@ FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		if (Prisoner->GetSeat() != Cart->Seats[0])
 		{
-			return RYUseKeys::Line(ERYUse::Ride, TEXT("Vagondan In"));
+			return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONDAN İN"));
 		}
-		const FString Off = TEXT("   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" In");
+		const FString Off = TEXT("   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" İN");
 		if (Cart->Motion.bLocked)
 		{
-			return RYUseKeys::Line(ERYUse::Use, TEXT("Freni Birak") + Off);
+			return RYUseKeys::Line(ERYUse::Use, TEXT("FRENİ BIRAK") + Off);
 		}
 		const bool bTooFast = FMath::Abs(Cart->Motion.Speed) > Cart->SafeSpeedAhead() * 0.92f;
-		return RYUseKeys::Line(ERYUse::Use, bTooFast ? FString(TEXT("VIRAJ! Basili Tut: Fren")) : TEXT("Basili Tut: Fren") + Off);
+		return RYUseKeys::Line(ERYUse::Use, bTooFast ? FString(TEXT("VİRAJ! BASILI TUT: FREN")) : TEXT("BASILI TUT: FREN") + Off);
 	}
 	const ACaveHopper* Carried = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
 	return Carried ? Carried->CarryPrompt() : FText::GetEmpty();
@@ -1015,6 +1019,7 @@ void ACaveHopper::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveHopper, Cart);
 	DOREPLIFETIME(ACaveHopper, Stone);
 	DOREPLIFETIME(ACaveHopper, Finds);
+	DOREPLIFETIME(ACaveHopper, FindWear);
 	DOREPLIFETIME(ACaveHopper, Spot);
 }
 
@@ -1034,7 +1039,47 @@ float ACaveHopper::FillPart() const
 
 float ACaveHopper::CarryPace() const { return FMath::Lerp(0.8f, 0.45f, FillPart()); }
 
-bool ACaveHopper::Fill(int32& InOutStone, uint8 Find)
+void ACaveHopper::AddFind(uint8 Find, int32 Wear)
+{
+	FindWear.SetNumZeroed(Finds.Num()); // whoever filled Finds by hand said nothing about cracks
+	Finds.Add(Find);
+	FindWear.Add(static_cast<uint8>(FMath::Clamp(Wear, 0, ACaveOddity::MaxWear)));
+}
+
+void ACaveHopper::RemoveFind(int32 Index)
+{
+	FindWear.SetNumZeroed(Finds.Num());
+	Finds.RemoveAt(Index);
+	FindWear.RemoveAt(Index);
+}
+
+int32 ACaveHopper::FindsWorth() const
+{
+	const ADailyCave* Cave = GetCave();
+	int32 Worth = 0;
+	for (int32 i = 0; i < Finds.Num(); ++i)
+	{
+		FInventoryItemData Item;
+		Worth += Cave && Cave->MakeFind(Finds[i], Item) ? ACaveOddity::WornValue(Item.BaseValue, GetFindWear(i)) : 0;
+	}
+	return Worth;
+}
+
+bool ACaveHopper::IsOpen() const
+{
+	const ADailyCave* Cave = GetCave();
+	return Cave && Spot.Kind != EHopperPlace::Carried && !(Spot.Kind == EHopperPlace::OnCart && Cart->IsTipped()) && !(Spot.Kind == EHopperPlace::OnChute && Cave->IsChuteTipping());
+}
+
+bool ACaveHopper::IsHitBy(const FVector& From, const FVector& To, double Slack) const
+{
+	// From the middle of the tub up to a little over its rim: what flies against the outside further down bounces off
+	const FBox Opening(FVector(-72.0 - Slack, -46.0 - Slack, 45.0), FVector(72.0 + Slack, 46.0 + Slack, 105.0 + Slack));
+	const FVector A = GetActorTransform().InverseTransformPosition(From), B = GetActorTransform().InverseTransformPosition(To);
+	return Opening.IsInside(B) || FMath::LineBoxIntersection(Opening, A, B, B - A);
+}
+
+bool ACaveHopper::Fill(int32& InOutStone, uint8 Find, int32 Wear)
 {
 	if (Room() <= 0)
 	{
@@ -1042,7 +1087,7 @@ bool ACaveHopper::Fill(int32& InOutStone, uint8 Find)
 	}
 	if (Find != 255)
 	{
-		Finds.Add(Find);
+		AddFind(Find, Wear);
 	}
 	const int32 Taken = FMath::Min(InOutStone, Room());
 	Stone += Taken;
@@ -1055,26 +1100,35 @@ void ACaveHopper::TakeCounted(int32 CountedStone)
 {
 	Stone = FMath::Max(0, Stone - CountedStone);
 	Finds.Reset();
+	FindWear.Reset();
 	ForceNetUpdate();
 }
 
-void ACaveHopper::PutBack(int32 InStone, const TArray<uint8>& InFinds)
+void ACaveHopper::PutBack(int32 InStone, const TArray<uint8>& InFinds, const TArray<uint8>& InWear)
 {
 	const ADailyCave* Cave = GetCave();
 	const int32 Kinds = Cave ? Cave->NumFinds() : 0;
 	Stone = FMath::Max(0, InStone);
-	Finds = InFinds.FilterByPredicate([Kinds](uint8 Row) { return Row < Kinds; });
+	Finds.Reset();
+	FindWear.Reset();
+	for (int32 i = 0; i < InFinds.Num(); ++i)
+	{
+		if (InFinds[i] < Kinds)
+		{
+			AddFind(InFinds[i], InWear.IsValidIndex(i) ? InWear[i] : 0);
+		}
+	}
 	ForceNetUpdate();
 }
 
-bool ACaveHopper::TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find)
+bool ACaveHopper::TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find, int32 Wear)
 {
-	if (!HasAuthority() || !Fill(InOutStone, Find))
+	if (!HasAuthority() || !Fill(InOutStone, Find, Wear))
 	{
 		return false;
 	}
 	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
-	TellRider(Who, FString::Printf(TEXT("Hazneye koydun. Yuk: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), ENotifySeverity::Success);
+	TellRider(Who, FString::Printf(TEXT("Hazneye koydun. Yük: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), ENotifySeverity::Success);
 	return true;
 }
 
@@ -1085,20 +1139,23 @@ void ACaveHopper::Spill(float Part, const FVector& Around)
 	{
 		return;
 	}
-	auto Drop = [&](int32 Lost, uint8 Find)
-	{
-		const FVector At = Around + FVector(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(50.f, 80.f));
-		Cave->DropPieces(At, FVector(0.0, 0.0, 170.0), Around + FVector(0.0, 0.0, 40.0), Lost, Find);
-	};
+	auto Beside = [&Around]() { return Around + FVector(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(50.f, 80.f)); };
+	const FVector Home = Around + FVector(0.0, 0.0, 40.0);
 	const int32 Lost = FMath::CeilToInt(Stone * Part);
 	Stone -= Lost;
-	Drop(Lost, 255);
+	Cave->DropPieces(Beside(), FVector(0.0, 0.0, 170.0), Home, Lost, 255);
 	for (int32 i = Finds.Num() - 1; i >= 0; --i)
 	{
 		if (FMath::FRand() < Part)
 		{
-			Drop(0, Finds[i]);
-			Finds.RemoveAt(i);
+			// G-156: it keeps its cracks and can get one more down there
+			const FVector Toss(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(140.f, 200.f));
+			if (ACaveOddity* Piece = ACaveOddity::PopLoot(GetWorld(), 0, Finds[i], Beside(), Toss, Home))
+			{
+				Piece->SetWear(GetFindWear(i));
+				Piece->NoteHandled();
+			}
+			RemoveFind(i);
 		}
 	}
 	ForceNetUpdate();
@@ -1190,10 +1247,10 @@ FText ACaveHopper::GetInteractPrompt_Implementation() const
 	const FString Load = FString::Printf(TEXT("   (%d/%d)"), LoadNow(), LoadNow() + Room());
 	switch (UseFor(Me, Hit.ImpactPoint))
 	{
-	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, (Spot.Kind == EHopperPlace::OnCart ? TEXT("Hazneyi Sok") : TEXT("Hazneyi Kaldir")) + Load);
-	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("Ganimeti Hazneye At") + Load);
-	case EUse::Steal:  return RYUseKeys::Line(ERYUse::Use, TEXT("Hazneden Cal"));
-	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("Vagona Bin") + Load);
+	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, (Spot.Kind == EHopperPlace::OnCart ? TEXT("HAZNEYİ SÖK") : TEXT("HAZNEYİ KALDIR")) + Load);
+	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("GANİMETİ HAZNEYE AT") + Load);
+	case EUse::Steal:  return RYUseKeys::Line(ERYUse::Use, TEXT("HAZNEDEN ÇAL"));
+	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONA BİN") + Load);
 	default:           return FText::GetEmpty();
 	}
 }
@@ -1269,34 +1326,49 @@ void ACaveHopper::PourIn(ACH_Prisoner* Who)
 	for (int32 Row = Cave->NumFinds() - 1; Row >= 0; --Row)
 	{
 		FInventoryItemData Item;
-		while (Room() > 0 && Cave->MakeFind(static_cast<uint8>(Row), Item) && Item.Category != EItemCategory::LegalQuota && Stash->TakeItem(true, Item.ItemId, 1) > 0)
+		while (Room() > 0 && Cave->MakeFind(static_cast<uint8>(Row), Item) && Item.Category != EItemCategory::LegalQuota)
 		{
-			Finds.Add(static_cast<uint8>(Row));
+			// G-156: asked before it is taken out: the cracks come along
+			const FInventoryItemData* Have = Stash->SecretStash.FindByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
+			const int32 Wear = Have ? OddLocal::WearOf(*Have) : 0;
+			if (Stash->TakeItem(true, Item.ItemId, 1) <= 0)
+			{
+				break;
+			}
+			AddFind(static_cast<uint8>(Row), Wear);
 		}
 	}
 	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
-	TellRider(Who, FString::Printf(TEXT("Hazneye atildi. Yuk: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), LoadNow() > Before ? ENotifySeverity::Success : ENotifySeverity::Info);
+	TellRider(Who, FString::Printf(TEXT("Hazneye atıldı. Yük: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), LoadNow() > Before ? ENotifySeverity::Success : ENotifySeverity::Info);
 	ForceNetUpdate();
 }
 
 void ACaveHopper::StealFrom(ACH_Prisoner* Who)
 {
-	ADailyCave* Cave = GetCave();
+	const ADailyCave* Cave = GetCave();
+	UCOMP_PrisonerStash* Stash = Who->GetStashComponent();
 	FInventoryItemData Item;
-	if (Finds.Num() == 0 || !Cave->MakeFind(Finds.Last(), Item))
+	if (!Cave || !Stash || Finds.Num() == 0 || !Cave->MakeFind(Finds.Last(), Item))
 	{
 		return;
 	}
-	Finds.Pop();
 	if (Item.Category == EItemCategory::LegalQuota)
 	{
-		Who->GetStashComponent()->AddLegalItem(Item);
+		RemoveFind(Finds.Num() - 1);
+		Stash->AddLegalItem(Item);
+	}
+	else if (!Stash->HasRoomFor(Item))
+	{
+		TellRider(Who, TEXT("Cebinde yer yok."), ENotifySeverity::Warning); // G-156: else it would fall out of a full bag beside the cart
+		return;
 	}
 	else
 	{
-		Who->GetStashComponent()->AddContrabandItem(Item);
+		OddLocal::GiveWear(Item, GetFindWear(Finds.Num() - 1));
+		RemoveFind(Finds.Num() - 1);
+		Stash->AddContrabandItem(Item);
+		URYGuardDirectorSubsystem::EvaluateContrabandPocket(GetWorld(), Who, Item); // G-156: tells him how it went, and a guard who saw it reacts
 	}
-	TellRider(Who, FString::Printf(TEXT("%s artik senin cebinde. Kimse gormediyse..."), *Item.DisplayName.ToString()), ENotifySeverity::Success);
 	if (FMath::FRand() < 0.35f)
 	{
 		// Clumsy fingers: it can be heard
@@ -1330,9 +1402,9 @@ FText ACaveHopper::CarryPrompt() const
 {
 	switch (NextPlace())
 	{
-	case EHopperPlace::OnChute: return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Kasaya Bosalt"));
-	case EHopperPlace::OnCart:  return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Vagona Tak"));
-	default:                    return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Yere Birak"));
+	case EHopperPlace::OnChute: return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ KASAYA BOŞALT"));
+	case EHopperPlace::OnCart:  return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ VAGONA TAK"));
+	default:                    return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ YERE BIRAK"));
 	}
 }
 
@@ -1367,7 +1439,7 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	{
 		if (!PutOnFloor(false))
 		{
-			TellRider(Carrier, TEXT("Hazne buraya sigmiyor, biraz acil."), ENotifySeverity::Warning);
+			TellRider(Carrier, TEXT("Hazne buraya sığmıyor, biraz açıl."), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1379,6 +1451,10 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	ForceNetUpdate();
 	if (Next == EHopperPlace::OnChute)
 	{
+		if (LoadNow() > 0)
+		{
+			UCOMP_PrisonerWatch::HonestWork(Carrier); // G-156: he brings it to the scale
+		}
 		GetCave()->TipOut(this, Carrier);
 	}
 }
@@ -1388,7 +1464,7 @@ void ACaveHopper::DropFrom(ACH_Prisoner* Carrier)
 	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only the box in his own hands
 	if (HasAuthority() && Spot.Kind == EHopperPlace::Carried && Spot.Carrier == Carrier && !PutOnFloor(false))
 	{
-		TellRider(Carrier, TEXT("Hazne buraya sigmiyor, biraz acil."), ENotifySeverity::Warning);
+		TellRider(Carrier, TEXT("Hazne buraya sığmıyor, biraz açıl."), ENotifySeverity::Warning);
 	}
 }
 
@@ -1519,6 +1595,7 @@ void ACaveHopper::Debug_Put(EHopperPlace Kind, const FVector& At, int32 InStone,
 	Spot.Yaw = 35.f;
 	Stone = InStone;
 	Finds.Reset();
+	FindWear.Reset();
 	for (int32 i = 0; i < InFinds; ++i)
 	{
 		Finds.Add(static_cast<uint8>(i % FMath::Max(1, NumKinds)));
@@ -1590,7 +1667,10 @@ void ACaveHopper::ShowLoad(float DeltaSeconds)
 		}
 		if (NuggetLooks[i])
 		{
-			NuggetLooks[i]->SetVectorParameterValue(TEXT("Color"), Cave->GetFindColor(static_cast<uint8>(Find)));
+			const float Left = 1.f - 0.15f * GetFindWear(Finds.Num() - 1 - i); // G-156: a cracked one shines less
+			FLinearColor Color = Cave->GetFindColor(static_cast<uint8>(Find));
+			Color = FLinearColor(Color.R * Left, Color.G * Left, Color.B * Left, Color.A);
+			NuggetLooks[i]->SetVectorParameterValue(TEXT("Color"), Color);
 		}
 	}
 }

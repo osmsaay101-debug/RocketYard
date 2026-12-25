@@ -360,11 +360,11 @@ def c_result():
 steps = [
     (3.0, s_setup), (1.2, c_waiting),
     ("until", 5.0, both_on, "the match started on both machines"),
-    (0.05, c_countdown),
+    (0.05, c_countdown), ("until", 4.0, lambda: not table(0).is_counting(), "count over"),
     ("until", 20.0, press_loop, "the match is over (a pin)"),
     ("until", 2.0, slam_watch, "0.18 s after the pin (sampling the bounce)"),
     (0.0, cap_slam),
-    ("until", 6.0, watch_clear, "the table cleared"),
+    ("until", 12.0, watch_clear, "the table cleared"),
     (1.2, c_result),
 ]
 T.run("g19_arm_wrestle_feel", steps)

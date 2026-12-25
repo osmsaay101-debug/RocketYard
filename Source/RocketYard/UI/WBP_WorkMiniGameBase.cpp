@@ -32,11 +32,11 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 		return;
 	}
 
-	Txt_JobTitle = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_JobTitle"), TEXT("CALISMA"), 20, RYStyle::TextMain);
+	Txt_JobTitle = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_JobTitle"), TEXT("ÇALIŞMA"), 20, RYStyle::TextMain);
 	Txt_JobTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_JobTitle, 3.f);
 
-	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Yesil Bolgede Vur!  Isabet: 0 / 3"), 14, RYStyle::TextDim);
+	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Yeşil Bölgede Vur!  İsabet: 0 / 3"), 14, RYStyle::TextDim);
 	Txt_HitsProgress->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_HitsProgress, 4.f);
 
@@ -77,7 +77,7 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 
 	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f, HAlign_Center);
 
-	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yesilde vur  |  [ESC] Cikis"), 13, RYStyle::TextDim);
+	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yeşilde vur  |  [ESC] Çıkış"), 13, RYStyle::TextDim);
 	Txt_Feedback->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Feedback, 6.f);
 
@@ -129,7 +129,7 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 		switch (CurrentJobType)
 		{
 		case EWorkJobType::Fishing:
-			Title = TEXT("BALIKCILIK");
+			Title = TEXT("BALIKÇILIK");
 			break;
 		case EWorkJobType::Mining:
 			Title = TEXT("MADENCILIK");
@@ -141,7 +141,7 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 			Title = TEXT("TARIM");
 			break;
 		default:
-			Title = TEXT("CALISMA");
+			Title = TEXT("ÇALIŞMA");
 			break;
 		}
 		Txt_JobTitle->SetText(FText::FromString(Title));
@@ -222,7 +222,7 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		UpdateProgressText();
 		if (Txt_Feedback)
 		{
-			Txt_Feedback->SetText(FText::FromString(FString::Printf(TEXT("ISABET! (%d / %d)"), SuccessfulHits, RequiredHits)));
+			Txt_Feedback->SetText(FText::FromString(FString::Printf(TEXT("İSABET! (%d / %d)"), SuccessfulHits, RequiredHits)));
 			Txt_Feedback->SetColorAndOpacity(FSlateColor(RYStyle::Good));
 		}
 
@@ -241,7 +241,7 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		UpdateProgressText();
 		if (Txt_Feedback)
 		{
-			Txt_Feedback->SetText(FText::FromString(TEXT("KACIRDIN! Yesil bolgeyi bekle!")));
+			Txt_Feedback->SetText(FText::FromString(TEXT("KAÇIRDIN! Yeşil bölgeyi bekle!")));
 			Txt_Feedback->SetColorAndOpacity(FSlateColor(RYStyle::Bad));
 		}
 
@@ -286,7 +286,7 @@ void UWBP_WorkMiniGameBase::UpdateProgressText()
 {
 	if (Txt_HitsProgress)
 	{
-		Txt_HitsProgress->SetText(FText::FromString(FString::Printf(TEXT("Isabet: %d / %d   |   Hata: %d / %d"), SuccessfulHits, RequiredHits, MissedHits, RequiredHits)));
+		Txt_HitsProgress->SetText(FText::FromString(FString::Printf(TEXT("İsabet: %d / %d   |   Hata: %d / %d"), SuccessfulHits, RequiredHits, MissedHits, RequiredHits)));
 	}
 }
 

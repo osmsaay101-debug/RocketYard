@@ -19,18 +19,18 @@ namespace
 {
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
-		{ EAdminGameMode::Normal,    TEXT("NORMAL"),   TEXT("Normal oyun kurallari.") },
-		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Ucarsin, stamina / oksijen azalmaz. [SPACE] yuksel, [CTRL] alcal, [SHIFT] hizlan.") },
-		{ EAdminGameMode::Spectator, TEXT("IZLEYICI"), TEXT("Duvarlardan gecersin, kimse seni goremez, esya kullanamazsin. [SPACE] yuksel, [CTRL] alcal.") },
+		{ EAdminGameMode::Normal,    TEXT("NORMAL"),   TEXT("Normal oyun kuralları.") },
+		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Uçarsın, stamina / oksijen azalmaz. [SPACE] yüksel, [CTRL] alçal, [SHIFT] hızlan.") },
+		{ EAdminGameMode::Spectator, TEXT("İZLEYİCİ"), TEXT("Duvarlardan geçersin, kimse seni göremez, eşya kullanamazsın. [SPACE] yüksel, [CTRL] alçal.") },
 	};
 
 	struct FCheatRow { EAdminCheat Cheat; const TCHAR* Label; };
 	const FCheatRow CheatRows[] = {
-		{ EAdminCheat::InfiniteItems,   TEXT("TUM ESYALAR SINIRSIZ") },
+		{ EAdminCheat::InfiniteItems,   TEXT("TÜM EŞYALAR SINIRSIZ") },
 		{ EAdminCheat::InfiniteStamina, TEXT("STAMINA BITMESIN") },
-		{ EAdminCheat::TaserImmunity,   TEXT("ELEKTROSOK ETKILEMESIN") },
+		{ EAdminCheat::TaserImmunity,   TEXT("ELEKTROŞOK ETKİLEMESİN") },
 		{ EAdminCheat::InfiniteOxygen,  TEXT("OKSIJEN BITMESIN") },
-		{ EAdminCheat::NoSuspicion,     TEXT("SUPHE ARTMASIN") },
+		{ EAdminCheat::NoSuspicion,     TEXT("ŞÜPHE ARTMASIN") },
 		{ EAdminCheat::DoubleSpeed,     TEXT("2X HIZ") },
 	};
 
@@ -77,24 +77,24 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	FRocketYardUIBuilder::StylePanel(Bg);
 	Place(Bg, 0.10f, 0.05f, 0.90f, 0.95f, 2);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 20, RYStyle::TextMain), 0.13f, 0.07f, 0.45f, 0.14f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_AdminTitle"), TEXT("ADMİN PANELİ"), 20, RYStyle::TextMain), 0.13f, 0.07f, 0.45f, 0.14f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"), 13, RYStyle::TextMain), 0.13f, 0.15f, 0.35f, 0.20f, 10);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode0"), TEXT("NORMAL")), 0.13f, 0.21f, 0.36f, 0.28f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode1"), TEXT("YARATICI")), 0.38f, 0.21f, 0.61f, 0.28f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode2"), TEXT("IZLEYICI")), 0.63f, 0.21f, 0.87f, 0.28f, 12);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kurallari."), 11, RYStyle::TextDim), 0.13f, 0.29f, 0.87f, 0.34f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode2"), TEXT("İZLEYİCİ")), 0.63f, 0.21f, 0.87f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kuralları."), 11, RYStyle::TextDim), 0.13f, 0.29f, 0.87f, 0.34f, 10);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionCheats"), TEXT("HILELER"), 13, RYStyle::TextMain), 0.13f, 0.35f, 0.35f, 0.40f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("TUM ESYALAR SINIRSIZ")), 0.13f, 0.41f, 0.49f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("TÜM EŞYALAR SINIRSIZ")), 0.13f, 0.41f, 0.49f, 0.48f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BITMESIN")), 0.51f, 0.41f, 0.87f, 0.48f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROSOK ETKILEMESIN")), 0.13f, 0.49f, 0.49f, 0.56f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROŞOK ETKİLEMESİN")), 0.13f, 0.49f, 0.49f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN")), 0.51f, 0.49f, 0.87f, 0.56f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN")), 0.13f, 0.57f, 0.49f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("ŞÜPHE ARTMASIN")), 0.13f, 0.57f, 0.49f, 0.64f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ")), 0.51f, 0.57f, 0.87f, 0.64f, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, RYStyle::TextMain), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("İŞLEMLER"), 13, RYStyle::TextMain), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("STAMINA DOLDUR")), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA")), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("ŞÜPHEYİ SIFIRLA")), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER")), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ")), ActionRow2X[0], ActionRow2Y1, ActionRow2X[0] + ActionRow2Width, ActionRow2Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR")), ActionRow2X[1], ActionRow2Y1, ActionRow2X[1] + ActionRow2Width, ActionRow2Y2, 12);
@@ -316,7 +316,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AdminPanelVBox"));
 	Bg->AddChild(Box);
 
-	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, RYStyle::TextMain);
+	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMİN PANELİ"), 22, RYStyle::TextMain);
 	Title->SetJustification(ETextJustify::Left);
 	// G-16: the title and the close button share the top row, so the actions keep two rows
 	UUniformGridPanel* TitleGrid = AddGrid(Box, TEXT("Grid_Title"));
@@ -358,7 +358,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 		}));
 	}
 
-	AddSectionTitle(Box, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"));
+	AddSectionTitle(Box, TEXT("Txt_SectionActions"), TEXT("İŞLEMLER"));
 	UUniformGridPanel* ActionGrid = AddGrid(Box, TEXT("Grid_Actions"));
 	UUniformGridPanel* ActionGrid2 = AddGrid(Box, TEXT("Grid_Actions2"));
 	auto AddAction = [this](UUniformGridPanel* Grid, int32 Column, int32 Index, const TCHAR* Label, EAdminAction Action)
@@ -372,7 +372,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 		});
 	};
 	AddAction(ActionGrid, 0, 0, TEXT("STAMINA DOLDUR"), EAdminAction::RefillVitals);
-	AddAction(ActionGrid, 1, 1, TEXT("SUPHEYI SIFIRLA"), EAdminAction::ResetSuspicion);
+	AddAction(ActionGrid, 1, 1, TEXT("ŞÜPHEYİ SIFIRLA"), EAdminAction::ResetSuspicion);
 	AddAction(ActionGrid, 2, 2, TEXT("+$500 VER"), EAdminAction::GiveCash);
 	AddAction(ActionGrid2, 0, 3, TEXT("SONRAKI FAZ"), EAdminAction::NextPhase);
 	Txt_TimeFreeze = AddAction(ActionGrid2, 1, 4, TEXT("ZAMANI DURDUR"), EAdminAction::ToggleTimeFreeze);
@@ -418,7 +418,7 @@ void UWBP_AdminPanel::RefreshState()
 		const EAdminCheat Cheat = CheatRows[i].Cheat;
 		const bool bToggled = Prisoner->IsAdminCheatToggled(Cheat);
 		const bool bActive = Prisoner->HasAdminCheat(Cheat);
-		const TCHAR* State = bToggled ? TEXT("ACIK") : (bActive ? TEXT("ACIK (MOD)") : TEXT("KAPALI"));
+		const TCHAR* State = bToggled ? TEXT("AÇIK") : (bActive ? TEXT("AÇIK (MOD)") : TEXT("KAPALI"));
 		CheatLabels[i]->SetText(FText::FromString(FString::Printf(TEXT("%s: %s"), CheatRows[i].Label, State)));
 		CheatLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? RYStyle::Good : RYStyle::TextMain));
 	}
@@ -427,7 +427,7 @@ void UWBP_AdminPanel::RefreshState()
 	const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
 	if (GS && Txt_TimeFreeze)
 	{
-		Txt_TimeFreeze->SetText(FText::FromString(GS->bPhaseTimerFrozen ? TEXT("ZAMANI BASLAT") : TEXT("ZAMANI DURDUR")));
+		Txt_TimeFreeze->SetText(FText::FromString(GS->bPhaseTimerFrozen ? TEXT("ZAMANI BAŞLAT") : TEXT("ZAMANI DURDUR")));
 		Txt_TimeFreeze->SetColorAndOpacity(FSlateColor(GS->bPhaseTimerFrozen ? RYStyle::Good : RYStyle::TextMain));
 	}
 }

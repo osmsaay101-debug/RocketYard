@@ -88,6 +88,10 @@ struct ROCKETYARD_API FInventoryItemData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	int32 HiddenContrabandValue = 0;
+
+	/** G-156: the cracks of the whole stack together (ACaveOddity::Wear of each piece), they lower the price */
+	UPROPERTY()
+	int32 Cracks = 0;
 };
 
 USTRUCT(BlueprintType)
