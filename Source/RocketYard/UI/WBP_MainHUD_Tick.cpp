@@ -26,6 +26,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	TickNotifications(InDeltaTime);
 	TickFeedback(InDeltaTime);
+	TickUpgrade(InDeltaTime);
 	FitQuotaBar(MyGeometry.GetLocalSize().X);
 
 	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
@@ -470,10 +471,23 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			// G-126: 7 is there while he has cigarettes, and lit while one is in his hand
 			const UCOMP_Smoking* Smoking = Prisoner->GetSmokingComponent();
 			const uint8 SmokeSlot = Smoking->IsOut() ? 2 : Smoking->CountInPocket() > 0 ? 1 : 0;
+			int32 OwnedSlots = 0; // G-150: a tool he has not taken yet has no square
+			for (int32 Tool = UCOMP_PrisonerTools::Pick; Tool <= UCOMP_PrisonerTools::Lamp; ++Tool)
+			{
+				OwnedSlots |= Prisoner->GetToolsComponent()->HasTool(Tool) ? 1 << Tool : 0;
+			}
 			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bFishingNet != CachedFishingNet
-				|| SmokeSlot != CachedSmokeSlot)
+				|| SmokeSlot != CachedSmokeSlot || OwnedSlots != CachedOwnedSlots)
 			{
 				CachedSmokeSlot = SmokeSlot;
+				CachedOwnedSlots = OwnedSlots;
+				for (int32 Tool = UCOMP_PrisonerTools::Pick; Tool <= UCOMP_PrisonerTools::Lamp; ++Tool)
+				{
+					if (UWidget* ToolCol = WidgetTree->FindWidget(*FString::Printf(TEXT("HotbarCol_%d"), Tool + 1)))
+					{
+						ToolCol->SetVisibility((OwnedSlots & (1 << Tool)) ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+					}
+				}
 				if (UWidget* SmokeCol = WidgetTree->FindWidget(TEXT("HotbarCol_7")))
 				{
 					SmokeCol->SetVisibility(SmokeSlot > 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);

@@ -111,4 +111,4 @@ if "screen" in ONLY:
     screens = [("%s%d" % (n, lv), i, lv) for i, n, lv in ((0, "pick", 5), (1, "axe", 5), (2, "rod", 5), (3, "lamp", 5), (0, "pick", 1), (4, "basket", 3))]
     for name, tool, level in screens + screens:                            # the first round is for the textures to come in
         unreal.AutomationLibrary.finish_loading_before_screenshot()
-        say("screen %s %s" % (name, P.capture_upgrade_screen(world, tool, level, OUT, "d_%s.png" % name)))
+        say("screen %s %s" % (name, P.capture_upgrade_screen(world, tool, [level] * 5, [], 1000, OUT, "d_%s.png" % name)))

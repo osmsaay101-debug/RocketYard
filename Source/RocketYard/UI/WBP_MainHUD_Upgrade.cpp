@@ -1,369 +1,476 @@
-// Window_Upgrade: 3D upgrade workbench
-// Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
+// The upgrade page (G-152): the player stands at the bench. The chosen tool lies on it, the five tools are on a rail at the left, one card at
+// the right says what he has, what he gets and what it costs. The bench itself is AItemUpgradePreviewStage.
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Components/ScaleBox.h"
 #include "EngineUtils.h"
-#include "WorkStations/CaveOddity.h"
-#include "WorkStations/FishingBobber.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "UI/WBP_SettingsPanel.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/ToolBench.h"
 
-namespace
+namespace RYUpgrade
 {
 	using FTools = UCOMP_PrisonerTools;
-	/** The order on the screen, two in a row (G-82) */
+	using Build = FRocketYardUIBuilder;
+
+	/** The order on the rail; keys 1..5 and the mouse wheel go by it */
 	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Rod, FTools::Lamp, FTools::Basket };
+	constexpr int32 NumTools = UE_ARRAY_COUNT(ShownTools);
 	/** What a level changes, at most so many lines for one tool (the rod has four: G-86) */
 	constexpr int32 NumStatRows = 4;
+	constexpr int32 MostLevel = FTools::MaxToolLevel;
+
+	/** The page is laid out on this and shrunk as a whole where it does not fit */
+	const FVector2D PageSize(1920.f, 1080.f);
+	constexpr float NotchSeconds = 0.3f;
+	/** A client asks the server and waits so long at most before he can press again */
+	constexpr float AnswerSeconds = 1.f;
+
+	struct FStat
+	{
+		FString Label;
+		FString Now;
+		FString Next;
+		FString Gain;
+		float NowShare = 0.f;
+		float NextShare = 0.f;
+	};
+
+	template <class T>
+	T* New(UWidgetTree* Tree, const FString& Name)
+	{
+		return Tree->ConstructWidget<T>(T::StaticClass(), FName(*Name));
+	}
+
+	UVerticalBoxSlot* PutV(UVerticalBox* Box, UWidget* Child, float Above = 0.f, EHorizontalAlignment Align = HAlign_Fill)
+	{
+		UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Child);
+		S->SetPadding(FMargin(0.f, Above, 0.f, 0.f));
+		S->SetHorizontalAlignment(Align);
+		return S;
+	}
+
+	UHorizontalBoxSlot* PutH(UHorizontalBox* Box, UWidget* Child, float Before = 0.f, bool bFill = false)
+	{
+		UHorizontalBoxSlot* S = Box->AddChildToHorizontalBox(Child);
+		S->SetPadding(FMargin(Before, 0.f, 0.f, 0.f));
+		S->SetVerticalAlignment(VAlign_Center);
+		if (bFill)
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+		return S;
+	}
+
+	USizeBox* Fixed(UWidgetTree* Tree, const FString& Name, UWidget* Child, float Width, float Height)
+	{
+		USizeBox* Box = New<USizeBox>(Tree, Name);
+		if (Width > 0.f)
+		{
+			Box->SetWidthOverride(Width);
+		}
+		if (Height > 0.f)
+		{
+			Box->SetHeightOverride(Height);
+		}
+		Box->AddChild(Child);
+		return Box;
+	}
+
+	UImage* Picture(UWidgetTree* Tree, const FString& Name, UTexture2D* Tex, float Size)
+	{
+		return MakeTexImage(Tree, FName(*Name), Tex, FVector2D(Size, Size));
+	}
+
+	void Place(UCanvasPanel* Canvas, UWidget* Child, const FVector2D& At, const FVector2D& Size, const FVector2D& Alignment = FVector2D::ZeroVector)
+	{
+		UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Child);
+		S->SetPosition(At);
+		S->SetAlignment(Alignment);
+		S->SetSize(Size);
+		S->SetAutoSize(Size.IsZero());
+	}
+
+	/** Five in a row: a level that he has is full, the one he can buy has a bright rim */
+	TArray<UImage*> AddNotches(UWidgetTree* Tree, UHorizontalBox* Row, const FString& Name, const FVector2D& Size, float Gap)
+	{
+		TArray<UImage*> Notches;
+		for (int32 i = 0; i < MostLevel; ++i)
+		{
+			UImage* Notch = New<UImage>(Tree, FString::Printf(TEXT("%s_Notch%d"), *Name, i + 1));
+			PutH(Row, Fixed(Tree, FString::Printf(TEXT("%s_NotchSize%d"), *Name, i + 1), Notch, Size.X, Size.Y), i > 0 ? Gap : 0.f);
+			Notches.Add(Notch);
+		}
+		return Notches;
+	}
+
+	void PaintNotches(const TArray<UImage*>& Notches, int32 Level, bool bShowNext, float Radius)
+	{
+		for (int32 i = 0; i < Notches.Num(); ++i)
+		{
+			const bool bNext = bShowNext && i == Level;
+			Notches[i]->SetBrush(Build::MakeRoundedBrush(i < Level ? RYStyle::Warn : RYStyle::TrackFill, i < Level ? FLinearColor::Transparent : bNext ? RYStyle::Good : RYStyle::GlassRim,
+				Radius, i < Level ? 0.f : bNext ? 2.f : 1.f));
+		}
+	}
+
+	void StyleCard(UButton* Card, bool bChosen)
+	{
+		const FLinearColor Rim = bChosen ? RYStyle::Accent : RYStyle::GlassRim;
+		const float Wide = bChosen ? 2.5f : 1.f;
+		const FLinearColor Fill = RYStyle::WithAlpha(bChosen ? RYStyle::GlassFillHi : RYStyle::GlassFill, 1.f); // the bench does not shine through
+		FButtonStyle Style;
+		Style.SetNormal(Build::MakeRoundedBrush(Fill, Rim, 10.f, Wide));
+		Style.SetHovered(Build::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::BtnFill, 0.92f), bChosen ? RYStyle::Accent : RYStyle::TextDim, 10.f, Wide));
+		Style.SetPressed(Build::MakeRoundedBrush(RYStyle::GlassFillHi, RYStyle::Accent, 10.f, Wide));
+		Style.SetDisabled(Style.Normal);
+		Style.SetNormalPadding(FMargin(0.f));
+		Style.SetPressedPadding(FMargin(0.f));
+		Card->SetStyle(Style);
+	}
+
+	/** What he cannot press is no dim button: the reason on it must be read */
+	void StyleBuy(UButton* Button, bool bCanPress)
+	{
+		FButtonStyle Style = Button->GetStyle();
+		Style.SetNormal(bCanPress ? Build::MakeRoundedBrush(RYStyle::Accent, FLinearColor::Transparent, 8.f, 0.f) : Build::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::GlassRim, 8.f, 1.f));
+		Button->SetStyle(Style);
+		Button->SetVisibility(bCanPress ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
+	}
+
+	/** What this level and the next one do, from the same numbers the tools work by */
+	TArray<FStat> GetStats(UWorld* World, int32 Tool, int32 Level)
+	{
+		TArray<FStat> Stats;
+		const int32 NextLevel = FMath::Min(Level + 1, MostLevel);
+		auto Add = [&](const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
+		{
+			const int32 Now = Of(Level), Next = Of(NextLevel);
+			const float Most = static_cast<float>(FMath::Max(1, Of(MostLevel)));
+			Stats.Add({ Label, FString::Printf(TEXT("%s%d%s"), Before, Now, After), FString::Printf(TEXT("%s%d%s"), Before, Next, After),
+				Next == Now ? FString() : FString::Printf(TEXT("%+d"), Next - Now), Now / Most, Next / Most });
+		};
+		switch (Tool)
+		{
+		case FTools::Pick:
+		{
+			// G-72: the one thing a pick level changes, from the same table the mine digs by
+			const TActorIterator<ADailyCave> Cave(World);
+			const float First = Cave ? Cave->GetFirstDigWidth() : 112.f;
+			Add(TEXT("Kazi Genisligi"), TEXT(""), TEXT(" cm"), [First](int32 Lv) { return FMath::RoundToInt(First + FTools::GetDigWider(Lv)); });
+			break;
+		}
+		case FTools::Axe:
+		{
+			// G-82: how many blows fell a tree; fewer are better, so the bar shows the blow's power
+			const TActorIterator<AChoppableTree> Tree(World);
+			const float Health = Tree ? static_cast<float>(Tree->MaxHealth) : 8.f;
+			Add(TEXT("Agaci Devirme"), TEXT(""), TEXT(" vurus"), [Health](int32 Lv) { return FMath::CeilToInt(Health / FTools::GetChopPower(Lv) - 0.01f); });
+			Stats[0].NowShare = FTools::GetChopPower(Level) / FTools::GetChopPower(MostLevel);
+			Stats[0].NextShare = FTools::GetChopPower(NextLevel) / FTools::GetChopPower(MostLevel);
+			break;
+		}
+		case FTools::Rod: // G-92: the same numbers the reel and the bite use
+			Add(TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Lv)); });
+			Add(TEXT("Nadir Sans"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Lv)); });
+			Add(TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * FTools::GetReelPace(Lv)); });
+			Add(TEXT("Kanca"), TEXT(""), TEXT(""), &FTools::GetHooks); // G-86
+			break;
+		case FTools::Basket: // G-118: one level for both baskets
+			Add(TEXT("Aldigi Misir"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Hay"), Lv); });
+			Add(TEXT("Aldigi Balik"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
+			break;
+		default: // the headlamp: what its beam does with these levels
+			Add(TEXT("Isik Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * 0.35f) / 100.f); });
+			Add(TEXT("Parlaklik"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * (1.f + (Lv - 1) * FTools::FlashlightBrightnessPerLevel)); });
+			Add(TEXT("Koni Acisi"), TEXT(""), TEXT("°"), [](int32 Lv) { return 36 + (Lv - 1) * 5; });
+			break;
+		}
+		return Stats;
+	}
+
+	FString ToolTitle(int32 Tool)
+	{
+		return Tool == FTools::Basket ? FString(TEXT("SEPET")) : FString(FTools::GetToolName(Tool)).ToUpper();
+	}
 }
+
+/** What the player has right now */
+struct FRYUpgradeState
+{
+	int32 Levels[UCOMP_PrisonerTools::NumLevels] = { 1, 1, 1, 1, 1 };
+	bool bOwned[UCOMP_PrisonerTools::NumLevels] = { true, true, true, true, true };
+	int32 Money = 0;
+
+	bool operator==(const FRYUpgradeState& Other) const
+	{
+		return Money == Other.Money && CompareItems(Levels, Other.Levels, UE_ARRAY_COUNT(Levels)) && CompareItems(bOwned, Other.bOwned, UE_ARRAY_COUNT(bOwned));
+	}
+};
+
+/** The page's widgets; the widget tree keeps them alive */
+struct FRYUpgradePage
+{
+	struct FToolCard
+	{
+		UButton* Button = nullptr;
+		UImage* Icon = nullptr;
+		TArray<UImage*> Notches;
+		UImage* Coin = nullptr;
+		UTextBlock* State = nullptr;
+	};
+	struct FStatRow
+	{
+		UWidget* Root = nullptr;
+		UTextBlock* Label = nullptr;
+		UTextBlock* Now = nullptr;
+		UTextBlock* Arrow = nullptr;
+		UTextBlock* Next = nullptr;
+		UTextBlock* Gain = nullptr;
+		UProgressBar* NowBar = nullptr;
+		UProgressBar* NextBar = nullptr;
+	};
+
+	UImage* Bench = nullptr;
+	TArray<FToolCard> Cards; // as ShownTools
+	/** What the mouse presses; everywhere else it turns the tool */
+	TArray<UWidget*> Controls;
+
+	UTextBlock* Name = nullptr;
+	UTextBlock* Level = nullptr;
+	TArray<UImage*> Notches;
+	UWidget* Owned = nullptr;   // stats, price and button
+	UWidget* Missing = nullptr; // where he gets it
+	UTextBlock* Source = nullptr;
+	TArray<FStatRow> Stats;
+	UWidget* PriceRow = nullptr;
+	UTextBlock* Price = nullptr;
+	UTextBlock* Money = nullptr;
+	UButton* Buy = nullptr;
+	UTextBlock* BuyLabel = nullptr;
+
+	FRYUpgradeState Shown;
+	/** Pictures in the editor: shown instead of the player's own */
+	TOptional<FRYUpgradeState> Sample;
+	/** Seconds since a level was bought here; far above = long ago */
+	float SinceRise = 1000.f;
+	/** The server has been asked, at most so long ago */
+	float Waiting = 0.f;
+	bool bHammerDue = false;
+};
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 {
+	using namespace RYUpgrade;
+	UWidgetTree* Tree = WidgetTree;
+	UpgradePage = MakeShared<FRYUpgradePage>();
+	FRYUpgradePage& Page = *UpgradePage;
+	UpgradeKept.Reset();
+	auto OnClick = [this](UButton* Button, TFunction<void()> Do)
+	{
+		USettingsPanelClick* Click = NewObject<USettingsPanelClick>(this);
+		Click->Callback = MoveTemp(Do);
+		UpgradeKept.Add(Click);
+		Button->OnClicked.AddDynamic(Click, &USettingsPanelClick::HandleClicked);
+		Button->SetClickMethod(EButtonClickMethod::MouseDown); // the page follows at once
+	};
+
+	UOverlay* Root = New<UOverlay>(Tree, TEXT("UpgradeWorkbenchRoot"));
+	Root->SetVisibility(ESlateVisibility::Collapsed);
+	UpgradeOverlayRoot = Root;
+	UCanvasPanelSlot* RootSlot = Canvas->AddChildToCanvas(Root);
+	RootSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+	RootSlot->SetOffsets(FMargin(0.f));
+	RootSlot->SetZOrder(48);
+
+	Page.Bench = New<UImage>(Tree, TEXT("Img_UpgradeBench"));
+	Page.Bench->SetColorAndOpacity(FLinearColor::Black); // until the first picture
+	UOverlaySlot* BenchSlot = Root->AddChildToOverlay(Page.Bench);
+	BenchSlot->SetHorizontalAlignment(HAlign_Fill);
+	BenchSlot->SetVerticalAlignment(VAlign_Fill);
+
+	UScaleBox* Fit = New<UScaleBox>(Tree, TEXT("UpgradeFit"));
+	Fit->SetStretch(EStretch::ScaleToFit);
+	UOverlaySlot* FitSlot = Root->AddChildToOverlay(Fit);
+	FitSlot->SetHorizontalAlignment(HAlign_Fill);
+	FitSlot->SetVerticalAlignment(VAlign_Fill);
+	UCanvasPanel* On = New<UCanvasPanel>(Tree, TEXT("UpgradePage"));
+	Fit->AddChild(Fixed(Tree, TEXT("UpgradePageSize"), On, PageSize.X, PageSize.Y));
+
+	// The title and the X, as every window has them
+	Place(On, Build::MakeHeading(Tree, TEXT("Txt_UpgradeTitle"), TEXT("ALET TEZGAHI"), 28), FVector2D(48.f, 54.f), FVector2D::ZeroVector);
+	UButton* CloseX = Build::MakeFlatButton(Tree, TEXT("Btn_UpgradeCloseX"), TEXT("X"), 18, RYStyle::BtnFill);
+	OnClick(CloseX, [this]() { CloseUpgradeMenu(); });
+	Place(On, CloseX, FVector2D(1828.f, 52.f), FVector2D(44.f, 44.f));
+	Page.Controls.Add(CloseX);
+
+	// The rail
 	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconAxe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconBasket };
-
-	// =========================================================================
-	// 9. FULL-SCREEN 1:1 360-DEGREE INTERACTIVE 3D UPGRADE WORKBENCH
-	// =========================================================================
-	UOverlay* UpgRootOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgradeWorkbenchRoot"));
-	UpgRootOv->SetVisibility(ESlateVisibility::Collapsed);
-	UpgradeOverlayRoot = UpgRootOv;
-	if (UCanvasPanelSlot* USlot = Canvas->AddChildToCanvas(UpgRootOv))
+	for (int32 i = 0; i < NumTools; ++i)
 	{
-		USlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
-		USlot->SetOffsets(FMargin(0.f));
-		USlot->SetZOrder(48);
+		const int32 Tool = ShownTools[i];
+		const FString Name = FString::Printf(TEXT("UpgTool%d"), i);
+		FRYUpgradePage::FToolCard& Card = Page.Cards.AddDefaulted_GetRef();
+		Card.Button = New<UButton>(Tree, TEXT("Btn_") + Name);
+		OnClick(Card.Button, [this, Tool]() { SelectUpgradeTool(Tool); });
+		Place(On, Card.Button, FVector2D(48.f, 134.f + i * 150.f), FVector2D(312.f, 136.f));
+		Page.Controls.Add(Card.Button);
+
+		UOverlay* Over = New<UOverlay>(Tree, Name + TEXT("_Ov"));
+		UButtonSlot* OverSlot = Cast<UButtonSlot>(Card.Button->AddChild(Over));
+		OverSlot->SetHorizontalAlignment(HAlign_Fill);
+		OverSlot->SetVerticalAlignment(VAlign_Fill);
+		OverSlot->SetPadding(FMargin(14.f, 0.f, 10.f, 0.f));
+		UHorizontalBox* Row = New<UHorizontalBox>(Tree, Name + TEXT("_Row"));
+		UOverlaySlot* RowSlot = Over->AddChildToOverlay(Row);
+		RowSlot->SetHorizontalAlignment(HAlign_Fill);
+		RowSlot->SetVerticalAlignment(VAlign_Center);
+		Card.Icon = Picture(Tree, Name + TEXT("_Icon"), ToolIcons[Tool], 92.f);
+		PutH(Row, Card.Icon);
+		UVerticalBox* Lines = New<UVerticalBox>(Tree, Name + TEXT("_Lines"));
+		PutH(Row, Lines, 16.f, true);
+		PutV(Lines, Build::MakeHeading(Tree, FName(*(Name + TEXT("_Name"))), ToolTitle(Tool), 17));
+		UHorizontalBox* Notches = New<UHorizontalBox>(Tree, Name + TEXT("_Level"));
+		PutV(Lines, Notches, 6.f);
+		Card.Notches = AddNotches(Tree, Notches, Name, FVector2D(26.f, 11.f), 5.f);
+		UHorizontalBox* Foot = New<UHorizontalBox>(Tree, Name + TEXT("_Foot"));
+		PutV(Lines, Fixed(Tree, Name + TEXT("_FootSize"), Foot, 0.f, 26.f), 8.f);
+		Card.Coin = Picture(Tree, Name + TEXT("_Coin"), Tex_IconCoin, 22.f);
+		PutH(Foot, Card.Coin)->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
+		Card.State = Build::MakeHeading(Tree, FName(*(Name + TEXT("_State"))), FString(), 15, RYStyle::TextDim);
+		PutH(Foot, Card.State);
+		UOverlaySlot* KeySlot = Over->AddChildToOverlay(Build::MakeKeyCap(Tree, FName(*(Name + TEXT("_Key"))), FString::FromInt(i + 1)));
+		KeySlot->SetHorizontalAlignment(HAlign_Right);
+		KeySlot->SetVerticalAlignment(VAlign_Bottom);
+		KeySlot->SetPadding(FMargin(0.f, 0.f, 4.f, 28.f));
 	}
 
-	// Layer 0: Full-bleed Painted Forge Workshop + Glowing Circular Turntable Pedestal
-	UImage* UpgBackdropImg = MakeTexImage(WidgetTree, TEXT("Img_UpgradeBackdrop"), Tex_IB_UpgradeBackdrop, FVector2D(1920.f, 1080.f));
-	if (UOverlaySlot* S = UpgRootOv->AddChildToOverlay(UpgBackdropImg))
+	// The card
+	UBorder* Detail = Build::MakeGlassPanel(Tree, TEXT("UpgradeCard"), RYStyle::GlassRim, 12.f);
+	Detail->SetBrush(Build::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::GlassFill, 1.f), RYStyle::GlassRim, 12.f, 1.f));
+	Detail->SetPadding(FMargin(26.f, 20.f, 26.f, 26.f));
+	Page.Controls.Add(Detail);
+	Place(On, Fixed(Tree, TEXT("UpgradeCardSize"), Detail, 432.f, 0.f), FVector2D(1440.f, 134.f), FVector2D::ZeroVector);
+	UVerticalBox* Main = New<UVerticalBox>(Tree, TEXT("UpgradeCardMain"));
+	Detail->SetContent(Main);
+	UHorizontalBox* Head = New<UHorizontalBox>(Tree, TEXT("UpgradeCardHead"));
+	PutV(Main, Head);
+	Page.Name = Build::MakeHeading(Tree, TEXT("Txt_UpgradeName"), FString(), 26);
+	PutH(Head, Page.Name, 0.f, true);
+	Page.Level = Build::MakeHeading(Tree, TEXT("Txt_UpgradeLevel"), FString(), 15, RYStyle::TextDim);
+	PutH(Head, Page.Level);
+	UHorizontalBox* Notches = New<UHorizontalBox>(Tree, TEXT("UpgradeCardLevel"));
+	PutV(Main, Notches, 10.f);
+	Page.Notches = AddNotches(Tree, Notches, TEXT("UpgradeCard"), FVector2D(69.6f, 14.f), 8.f);
+
+	UVerticalBox* Owned = New<UVerticalBox>(Tree, TEXT("UpgradeOwned"));
+	Page.Owned = Owned;
+	PutV(Main, Owned);
+	for (int32 i = 0; i < NumStatRows; ++i)
 	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-	}
+		const FString Name = FString::Printf(TEXT("UpgStat%d"), i);
+		FRYUpgradePage::FStatRow& Stat = Page.Stats.AddDefaulted_GetRef();
+		UVerticalBox* Box = New<UVerticalBox>(Tree, Name);
+		Stat.Root = Box;
+		PutV(Owned, Box, i == 0 ? 24.f : 18.f);
+		Stat.Label = Build::MakeHeading(Tree, FName(*(Name + TEXT("_Label"))), FString(), 14, RYStyle::TextDim);
+		PutV(Box, Stat.Label);
+		UHorizontalBox* Values = New<UHorizontalBox>(Tree, Name + TEXT("_Values"));
+		PutV(Box, Values, 1.f);
+		Stat.Now = Build::MakeHeading(Tree, FName(*(Name + TEXT("_Now"))), FString(), 20);
+		PutH(Values, Stat.Now);
+		Stat.Arrow = Build::MakeHeading(Tree, FName(*(Name + TEXT("_Arrow"))), TEXT(">"), 18, RYStyle::TextDim);
+		PutH(Values, Stat.Arrow, 14.f);
+		Stat.Next = Build::MakeHeading(Tree, FName(*(Name + TEXT("_Next"))), FString(), 20, RYStyle::Good);
+		PutH(Values, Stat.Next, 14.f, true);
+		Stat.Gain = Build::MakeHeading(Tree, FName(*(Name + TEXT("_Gain"))), FString(), 15, RYStyle::Good);
+		PutH(Values, Stat.Gain);
 
-	// Master Vertical Layout: Top Tab Bar + Main 3-Column Body
-	UVerticalBox* UpgMasterVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgMasterVBox"));
-	if (UOverlaySlot* S = UpgRootOv->AddChildToOverlay(UpgMasterVBox))
-	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-		S->SetPadding(FMargin(28.f, 18.f, 28.f, 24.f));
-	}
-
-	// --- TOP BAR: BRAND (LEFT) | [ESYA YUKSELTMELERI] [KARAKTER YUKSELTMELERI] (CENTER) | [X GERI] (RIGHT) ---
-	UHorizontalBox* UpgTopBar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UpgTopBar"));
-	FRocketYardUIBuilder::AddToVBox(UpgMasterVBox, UpgTopBar, 14.f);
-
-	UTextBlock* UpgBrand = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgBrand"), TEXT("ROCKET YARD  •  YUKSELTME TEZGAHI"), 13, Col_SoftSilver);
-	if (UHorizontalBoxSlot* S = UpgTopBar->AddChildToHorizontalBox(UpgBrand))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	UHorizontalBox* UpgTabsCenter = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UpgTabsCenter"));
-	if (UHorizontalBoxSlot* S = UpgTopBar->AddChildToHorizontalBox(UpgTabsCenter))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	UButton* BtnTabItems = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgTabItems"), TEXT("ESYA YUKSELTMELERI"), RYStyle::Accent);
-	BtnTabItems->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeTabItemsClicked);
-	if (UHorizontalBoxSlot* S = UpgTabsCenter->AddChildToHorizontalBox(BtnTabItems))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
-	}
-
-	UButton* BtnTabChar = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgTabChar"), TEXT("KARAKTER YUKSELTMELERI"), Col_SteelRim);
-	BtnTabChar->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeTabCharClicked);
-	UpgTabsCenter->AddChildToHorizontalBox(BtnTabChar);
-
-	USpacer* UpgTopRightSp = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("UpgTopRightSp"));
-	if (UHorizontalBoxSlot* S = UpgTopBar->AddChildToHorizontalBox(UpgTopRightSp))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	}
-
-	UButton* BtnUpgBack = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgClose"), TEXT("X   GERI"), RYStyle::BadFill);
-	BtnUpgBack->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeCloseClicked);
-	if (UHorizontalBoxSlot* S = UpgTopBar->AddChildToHorizontalBox(BtnUpgBack))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	// --- BODY OVERLAY: ITEM UPGRADES (3-COLUMN) vs CHARACTER UPGRADES (PLACEHOLDER) ---
-	UOverlay* UpgBodyOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgBodyOv"));
-	if (UVerticalBoxSlot* S = UpgMasterVBox->AddChildToVerticalBox(UpgBodyOv))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	}
-
-	UHorizontalBox* Upg3Col = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Upg3Col"));
-	UpgradeItemColumnsRoot = Upg3Col;
-	if (UOverlaySlot* S = UpgBodyOv->AddChildToOverlay(Upg3Col))
-	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-	}
-
-	// === LEFT COLUMN: TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
-	UVerticalBox* UpgLeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgLeftVBox"));
-	UOverlay* UpgLeftCard = WrapInPanel(TEXT("UpgLeftCard"), UpgLeftVBox, FMargin(22.f, 20.f));
-	USizeBox* UpgLeftSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgLeftSize"));
-	UpgLeftSize->SetWidthOverride(356.f);
-	UpgLeftSize->AddChild(UpgLeftCard);
-	if (UHorizontalBoxSlot* S = Upg3Col->AddChildToHorizontalBox(UpgLeftSize))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	UpgToolSlotBgs.Empty();
-	UpgToolLvTexts.Empty();
-	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("BALTA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("SEPET") };
-	UHorizontalBox* ToolRow = nullptr;
-	for (int32 Place = 0; Place < UE_ARRAY_COUNT(ShownTools); ++Place)
-	{
-		const int32 t = ShownTools[Place];
-		UButton* ToolBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Btn_UpgTool_%d"), t));
-		FButtonStyle TransStyle;
-		FSlateBrush EmptyB; EmptyB.DrawAs = ESlateBrushDrawType::NoDrawType;
-		TransStyle.SetNormal(EmptyB); TransStyle.SetHovered(EmptyB); TransStyle.SetPressed(EmptyB);
-		ToolBtn->SetStyle(TransStyle);
-		if (t == 0) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool0);
-		if (t == 1) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool1);
-		if (t == 2) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool2);
-		if (t == 3) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool3);
-		if (t == 4) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool4);
-
-		USizeBox* TSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("UpgToolSize_%d"), t));
-		TSize->SetWidthOverride(138.f);
-		TSize->SetHeightOverride(124.f);
-		TSize->AddChild(ToolBtn);
-		if (Place % 2 == 0) // two in a row, the odd one out in the middle of the last
+		// One bar: what he has, and behind it what comes to it
+		UOverlay* Bars = New<UOverlay>(Tree, Name + TEXT("_Bars"));
+		PutV(Box, Fixed(Tree, Name + TEXT("_BarsSize"), Bars, 0.f, 10.f), 5.f);
+		Stat.NextBar = Build::MakeProgressBar(Tree, FName(*(Name + TEXT("_NextBar"))), RYStyle::Good);
+		Stat.NowBar = Build::MakeProgressBar(Tree, FName(*(Name + TEXT("_NowBar"))), RYStyle::Warn);
+		FProgressBarStyle Bare = Stat.NowBar->GetWidgetStyle();
+		Bare.BackgroundImage = Build::MakeRoundedBrush(FLinearColor::Transparent, FLinearColor::Transparent, 4.f, 0.f);
+		Stat.NowBar->SetWidgetStyle(Bare);
+		for (UProgressBar* Bar : { Stat.NextBar, Stat.NowBar })
 		{
-			ToolRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgToolRow_%d"), Place / 2));
-			FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, ToolRow, Place + 2 < UE_ARRAY_COUNT(ShownTools) ? 0.f : 12.f, HAlign_Center);
-		}
-		if (UHorizontalBoxSlot* S = ToolRow->AddChildToHorizontalBox(TSize))
-		{
-			S->SetPadding(FMargin(5.f));
-		}
-
-		UOverlay* TOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgToolOv_%d"), t));
-		if (UButtonSlot* BS = Cast<UButtonSlot>(ToolBtn->AddChild(TOv)))
-		{
-			BS->SetHorizontalAlignment(HAlign_Fill);
-			BS->SetVerticalAlignment(VAlign_Fill);
-			BS->SetPadding(FMargin(0.f));
-		}
-
-		UImage* TBg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("UpgToolBg_%d"), t), t == SelectedUpgradeTool);
-		if (UOverlaySlot* S = TOv->AddChildToOverlay(TBg))
-		{
+			UOverlaySlot* S = Bars->AddChildToOverlay(Bar);
 			S->SetHorizontalAlignment(HAlign_Fill);
 			S->SetVerticalAlignment(VAlign_Fill);
 		}
-		UpgToolSlotBgs.Add(TBg);
-
-		UImage* TIc = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgToolIc_%d"), t), ToolIcons[t], FVector2D(64.f, 64.f));
-		if (UOverlaySlot* S = TOv->AddChildToOverlay(TIc))
-		{
-			S->SetHorizontalAlignment(HAlign_Center);
-			S->SetVerticalAlignment(VAlign_Top);
-			S->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
-		}
-
-		UTextBlock* TLv = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("UpgToolLv_%d"), t), TEXT("LV. 1"), 11, Col_MustardGold);
-		if (UOverlaySlot* S = TOv->AddChildToOverlay(TLv))
-		{
-			S->SetHorizontalAlignment(HAlign_Right);
-			S->SetVerticalAlignment(VAlign_Top);
-			S->SetPadding(FMargin(0.f, 10.f, 12.f, 0.f));
-		}
-		UpgToolLvTexts.Add(TLv);
-
-		UTextBlock* TName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("UpgToolName_%d"), t), UpgToolNames[t], 12, Col_WarmCream);
-		TName->SetJustification(ETextJustify::Center);
-		if (UOverlaySlot* S = TOv->AddChildToOverlay(TName))
-		{
-			S->SetHorizontalAlignment(HAlign_Center);
-			S->SetVerticalAlignment(VAlign_Bottom);
-			S->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
-		}
 	}
 
-	// Left Header Strip: MEVCUT SEVIYE • LV. 1
-	UOverlay* CurHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgCurHdrOv"));
-	FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, CurHdrOv, 10.f);
-	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgCurHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-	Txt_UpgCurHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCurHeader"), TEXT("MEVCUT SEVIYE  •  LV. 1"), 14, Col_WarmCream);
-	Txt_UpgCurHeader->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(Txt_UpgCurHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
-
-	Txt_UpgCurLabels.Empty(); Txt_UpgCurVals.Empty(); Bar_UpgCurStats.Empty();
-	for (int32 s = 0; s < NumStatRows; ++s)
+	PutV(Owned, Build::MakeAccentStrip(Tree, TEXT("UpgradeCardLine"), RYStyle::WithAlpha(RYStyle::GlassRim, 0.8f), 2.f), 24.f);
+	auto AddMoney = [&](const TCHAR* Name, const TCHAR* Label, int32 FontSize, float Above, UTextBlock*& OutValue)
 	{
-		UHorizontalBox* R = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgCurStatRow_%d"), s));
-		FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, R, 3.f);
-		UTextBlock* L = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgCurLbl_%d"), s), TEXT("Ozellik"), 13, Col_SoftSilver);
-		if (UHorizontalBoxSlot* HS = R->AddChildToHorizontalBox(L)) { HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
-		UTextBlock* V = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgCurVal_%d"), s), TEXT("%100"), 13, Col_WarmCream);
-		R->AddChildToHorizontalBox(V);
-		UProgressBar* PB = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("Bar_UpgCur_%d"), s), RYStyle::TextDim, 0.4f);
-		FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, PB, 9.f);
-		Txt_UpgCurLabels.Add(L); Txt_UpgCurVals.Add(V); Bar_UpgCurStats.Add(PB);
-	}
-
-	// === CENTER COLUMN: LIVE 360-DEGREE 3D TOOL STAGE OVER GLOWING FORGE PEDESTAL ===
-	UVerticalBox* UpgCenterVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgCenterVBox"));
-	if (UHorizontalBoxSlot* S = Upg3Col->AddChildToHorizontalBox(UpgCenterVBox))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	USizeBox* Preview3DSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgPreview3DSize"));
-	Preview3DSize->SetWidthOverride(520.f);
-	Preview3DSize->SetHeightOverride(520.f);
-	FRocketYardUIBuilder::AddToVBox(UpgCenterVBox, Preview3DSize, 0.f, HAlign_Center);
-
-	Img_UpgradePreview3D = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_UpgradePreview3D"));
-	Preview3DSize->AddChild(Img_UpgradePreview3D);
-
-	UTextBlock* Rotate360Txt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Rotate360Hint"), TEXT("<   360° SURUKLE   >"), 14, Col_MustardGold);
-	Rotate360Txt->SetJustification(ETextJustify::Center);
-	if (UVerticalBoxSlot* RS = UpgCenterVBox->AddChildToVerticalBox(Rotate360Txt))
-	{
-		RS->SetHorizontalAlignment(HAlign_Center);
-		RS->SetPadding(FMargin(0.f, -24.f, 0.f, 0.f));
-	}
-
-	// === RIGHT COLUMN: NEW LEVEL (+DELTAS) + PRICE + [YUKSELT] BUTTON ===
-	UVerticalBox* UpgRightVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgRightVBox"));
-	UOverlay* UpgRightCard = WrapInPanel(TEXT("UpgRightCard"), UpgRightVBox, FMargin(22.f, 20.f));
-	USizeBox* UpgRightSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgRightSize"));
-	UpgRightSize->SetWidthOverride(356.f);
-	UpgRightSize->AddChild(UpgRightCard);
-	if (UHorizontalBoxSlot* S = Upg3Col->AddChildToHorizontalBox(UpgRightSize))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	UOverlay* NewHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgNewHdrOv"));
-	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, NewHdrOv, 10.f);
-	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgNewHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-	Txt_UpgNewHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgNewHeader"), TEXT("YENI SEVIYE  •  LV. 2"), 15, Col_MustardGold);
-	Txt_UpgNewHeader->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(Txt_UpgNewHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
-
-	Txt_UpgNewLabels.Empty(); Txt_UpgNewVals.Empty(); Bar_UpgNewStats.Empty();
-	for (int32 s = 0; s < NumStatRows; ++s)
-	{
-		UHorizontalBox* R = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgNewStatRow_%d"), s));
-		FRocketYardUIBuilder::AddToVBox(UpgRightVBox, R, 3.f);
-		UTextBlock* L = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgNewLbl_%d"), s), TEXT("Ozellik"), 13, Col_SoftSilver);
-		if (UHorizontalBoxSlot* HS = R->AddChildToHorizontalBox(L)) { HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
-		UTextBlock* V = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgNewVal_%d"), s), TEXT("%130 (+30%)"), 13, Col_CashGreen);
-		R->AddChildToHorizontalBox(V);
-		UProgressBar* PB = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("Bar_UpgNew_%d"), s), Col_CashGreen, 0.55f);
-		FRocketYardUIBuilder::AddToVBox(UpgRightVBox, PB, 9.f);
-		Txt_UpgNewLabels.Add(L); Txt_UpgNewVals.Add(V); Bar_UpgNewStats.Add(PB);
-	}
-
-	// Price header
-	UOverlay* CostHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgCostHdrOv"));
-	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, CostHdrOv, 10.f);
-	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgCostHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-	UTextBlock* CostHdrTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCostHdr"), TEXT("FIYAT"), 13, Col_WarmCream);
-	CostHdrTxt->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
-
-	// G-77: paid with money only
-	UHorizontalBox* CostRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UpgCostRow"));
-	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, CostRow, 14.f, HAlign_Center);
-
-	auto AddCostTile = [&](const TCHAR* Tag, UTexture2D* IcTex, TObjectPtr<UTextBlock>& OutTxt, float RPad)
-	{
-		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("UpgCostBox_%s"), Tag));
-		SB->SetWidthOverride(92.f);
-		SB->SetHeightOverride(96.f);
-		if (UHorizontalBoxSlot* S = CostRow->AddChildToHorizontalBox(SB))
-		{
-			S->SetPadding(FMargin(0.f, 0.f, RPad, 0.f));
-		}
-		UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgCostOv_%s"), Tag));
-		SB->AddChild(Ov);
-		UImage* Bg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("UpgCostBg_%s"), Tag));
-		if (UOverlaySlot* S = Ov->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostIc_%s"), Tag), IcTex, FVector2D(46.f, 46.f));
-		if (UOverlaySlot* S = Ov->AddChildToOverlay(Ic)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f)); }
-		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgCost_%s"), Tag), TEXT("0/0"), 13, Col_CashGreen);
-		OutTxt->SetJustification(ETextJustify::Center);
-		if (UOverlaySlot* S = Ov->AddChildToOverlay(OutTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 9.f)); }
+		UHorizontalBox* Row = New<UHorizontalBox>(Tree, FString(Name) + TEXT("_Row"));
+		PutV(Owned, Row, Above);
+		PutH(Row, Build::MakeHeading(Tree, FName(*(FString(Name) + TEXT("_Label"))), Label, 15, RYStyle::TextDim), 0.f, true);
+		PutH(Row, Picture(Tree, FString(Name) + TEXT("_Coin"), Tex_IconCoin, FontSize + 8.f));
+		OutValue = Build::MakeHeading(Tree, FName(Name), FString(), FontSize, RYStyle::Warn);
+		PutH(Row, OutValue, 9.f);
+		return Row;
 	};
-	AddCostTile(TEXT("Cash"), Tex_IconCoin, Txt_UpgCostCash, 0.f);
+	Page.PriceRow = AddMoney(TEXT("Txt_UpgradePrice"), TEXT("Fiyat"), 24, 14.f, Page.Price);
+	AddMoney(TEXT("Txt_UpgradeMoney"), TEXT("Paran"), 17, 8.f, Page.Money);
+	Page.Buy = Build::MakeFlatButton(Tree, TEXT("Btn_UpgradeBuy"), FString(), 20, RYStyle::Accent);
+	Page.BuyLabel = Cast<UTextBlock>(Page.Buy->GetContent());
+	OnClick(Page.Buy, [this]() { BuyUpgrade(); });
+	PutV(Owned, Fixed(Tree, TEXT("UpgradeBuySize"), Page.Buy, 0.f, 62.f), 20.f);
 
-	Btn_UpgAction = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgAction"), TEXT("YUKSELT"), RYStyle::GoodFill, 18);
-	Txt_UpgActionLabel = Cast<UTextBlock>(Btn_UpgAction->GetContent());
-	Btn_UpgAction->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeActionClicked);
-	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, Btn_UpgAction, 2.f);
+	UVerticalBox* Missing = New<UVerticalBox>(Tree, TEXT("UpgradeMissing"));
+	Page.Missing = Missing;
+	PutV(Main, Missing, 24.f);
+	PutV(Missing, Build::MakeHeading(Tree, TEXT("Txt_UpgradeMissing"), TEXT("Once al:"), 16, RYStyle::TextDim));
+	Page.Source = Build::MakeText(Tree, TEXT("Txt_UpgradeSource"), FString(), 24, RYStyle::Warn);
+	PutV(Missing, Page.Source, 2.f);
 
-	// === CHARACTER UPGRADES PLACEHOLDER VIEW ===
-	UVerticalBox* CharPhVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgCharPhVBox"));
-	UTextBlock* CharPhTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCharPhTitle"), TEXT("KARAKTER YUKSELTMELERI"), 22, Col_MustardGold);
-	CharPhTitle->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(CharPhVBox, CharPhTitle, 10.f, HAlign_Center);
-	UTextBlock* CharPhSub = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCharPhSub"), TEXT("YAKINDA EKLENECEK"), 15, Col_SoftSilver);
-	CharPhSub->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(CharPhVBox, CharPhSub, 4.f, HAlign_Center);
-	UOverlay* CharPhCard = WrapInPanel(TEXT("UpgCharPhCard"), CharPhVBox, FMargin(48.f, 36.f));
-	CharPhCard->SetVisibility(ESlateVisibility::Collapsed);
-	UpgradeCharPlaceholderRoot = CharPhCard;
-	if (UOverlaySlot* S = UpgBodyOv->AddChildToOverlay(CharPhCard))
+	// What the mouse does, and the way out
+	UBorder* Hint = Build::MakeGlassPanel(Tree, TEXT("UpgradeHint"));
+	Hint->SetPadding(FMargin(16.f, 8.f, 18.f, 8.f));
+	UHorizontalBox* Hints = New<UHorizontalBox>(Tree, TEXT("UpgradeHintRow"));
+	Hint->SetContent(Hints);
+	auto AddHint = [&](const TCHAR* Name, const TCHAR* Key, const TCHAR* Text, float Before)
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Center);
-	}
+		PutH(Hints, Build::MakeKeyCap(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key), Before);
+		PutH(Hints, Build::MakeHeading(Tree, FName(*FString::Printf(TEXT("Txt_UpgradeHint_%s"), Name)), Text, 14), 9.f);
+	};
+	AddHint(TEXT("Turn"), TEXT("SOL TIK"), TEXT("Basili tut: cevir"), 0.f);
+	AddHint(TEXT("Close"), TEXT("ESC"), TEXT("Kapat"), 26.f);
+	Place(On, Hint, FVector2D(900.f, 1034.f), FVector2D::ZeroVector, FVector2D(0.5f, 1.f));
 }
 
 void UWBP_MainHUDBase::EnsureUpgradePreviewStage()
 {
-	UWorld* World = GetWorld();
-	if (!World)
+	if (!IsValid(UpgradePreviewStage))
+	{
+		UpgradePreviewStage = AItemUpgradePreviewStage::SpawnFor(GetWorld());
+	}
+	if (!UpgradePreviewStage || !UpgradePage)
 	{
 		return;
 	}
-	if (!UpgradePreviewStage || !UpgradePreviewStage->IsValidLowLevel())
+	UpgradePreviewStage->SetStageActive(true);
+	if (!UpgradeBenchMID)
 	{
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		UpgradePreviewStage = World->SpawnActor<AItemUpgradePreviewStage>(
-			AItemUpgradePreviewStage::StaticClass(),
-			FVector(0.f, 0.f, -2500.f),
-			FRotator::ZeroRotator,
-			Params);
-	}
-	if (UpgradePreviewStage)
-	{
-		UpgradePreviewStage->SetStageActive(true);
-		if (Mat_ItemPreview3D && Img_UpgradePreview3D)
+		if (UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/IronBrass/M_UI_UpgradeBench.M_UI_UpgradeBench")))
 		{
-			if (!UpgradePreviewMID)
-			{
-				UpgradePreviewMID = UMaterialInstanceDynamic::Create(Mat_ItemPreview3D, this);
-			}
-			if (UpgradePreviewMID && UpgradePreviewStage->GetRenderTarget())
-			{
-				UpgradePreviewMID->SetTextureParameterValue(TEXT("PreviewRT"), UpgradePreviewStage->GetRenderTarget());
-				FSlateBrush B;
-				B.SetResourceObject(UpgradePreviewMID);
-				B.ImageSize = FVector2D(520.f, 520.f);
-				B.DrawAs = ESlateBrushDrawType::Image;
-				Img_UpgradePreview3D->SetBrush(B);
-			}
+			UpgradeBenchMID = UMaterialInstanceDynamic::Create(Look, this);
 		}
+		UpgradeHammerSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Environment/SFX_Mine_TimberHammer.SFX_Mine_TimberHammer"));
+		UpgradeCoinSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Club/SFX_Club_CoinJingle.SFX_Club_CoinJingle"));
+	}
+	if (UpgradeBenchMID)
+	{
+		UpgradeBenchMID->SetTextureParameterValue(TEXT("PreviewRT"), UpgradePreviewStage->GetRenderTarget());
+		UpgradePage->Bench->SetBrushFromMaterial(UpgradeBenchMID);
+		UpgradePage->Bench->SetColorAndOpacity(FLinearColor::White);
 	}
 }
 
@@ -387,20 +494,16 @@ void UWBP_MainHUDBase::OpenUpgradeMenu()
 	}
 
 	bIsUpgradeOpen = true;
-	bUpgradeShowingCharTab = false;
 	bIsRotatingUpgrade3D = false;
-
 	if (UpgradeOverlayRoot)
 	{
 		UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Visible);
 	}
-	if (UpgradeItemColumnsRoot)
+	if (UpgradePage)
 	{
-		UpgradeItemColumnsRoot->SetVisibility(ESlateVisibility::Visible);
-	}
-	if (UpgradeCharPlaceholderRoot)
-	{
-		UpgradeCharPlaceholderRoot->SetVisibility(ESlateVisibility::Collapsed);
+		UpgradePage->SinceRise = 1000.f;
+		UpgradePage->Waiting = 0.f;
+		UpgradePage->bHammerDue = false;
 	}
 
 	EnsureUpgradePreviewStage();
@@ -418,12 +521,12 @@ void UWBP_MainHUDBase::OpenUpgradeMenu()
 
 void UWBP_MainHUDBase::OpenPickBench()
 {
-	OpenUpgradeAt(FTools::Pick);
+	OpenUpgradeAt(UCOMP_PrisonerTools::Pick);
 }
 
 void UWBP_MainHUDBase::OpenUpgradeAt(int32 ToolIdx)
 {
-	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, FTools::NumLevels - 1);
+	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, UCOMP_PrisonerTools::NumLevels - 1);
 	OpenUpgradeMenu();
 }
 
@@ -436,6 +539,10 @@ void UWBP_MainHUDBase::CloseUpgradeMenu()
 	{
 		UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 	}
+	if (UpgradeBenchMID)
+	{
+		UpgradeBenchMID->ClearParameterValues(); // lets go of the stage's picture
+	}
 	if (UpgradePreviewStage)
 	{
 		UpgradePreviewStage->SetStageActive(false);
@@ -446,217 +553,248 @@ void UWBP_MainHUDBase::CloseUpgradeMenu()
 	}
 }
 
-void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
+FRYUpgradeState UWBP_MainHUDBase::ReadUpgradeState() const
 {
-	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, FTools::NumLevels - 1);
-
-	if (UpgradePreviewStage)
+	if (UpgradePage && UpgradePage->Sample)
 	{
-		const ACH_Prisoner* Prisoner = GetOwningPlayer() ? Cast<ACH_Prisoner>(GetOwningPlayer()->GetPawn()) : nullptr;
-		const FTools* Tools = Prisoner ? Prisoner->GetToolsComponent() : GetDefault<FTools>();
-		UpgradePreviewStage->ShowTool(SelectedUpgradeTool, Tools->GetToolLevel(SelectedUpgradeTool));
+		return *UpgradePage->Sample;
 	}
-
-	RefreshUpgradeWorkbenchUI();
+	FRYUpgradeState State;
+	const ACH_Prisoner* Prisoner = GetOwningPlayer() ? Cast<ACH_Prisoner>(GetOwningPlayer()->GetPawn()) : nullptr;
+	if (Prisoner)
+	{
+		const UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent();
+		for (int32 Tool = 0; Tool < UCOMP_PrisonerTools::NumLevels; ++Tool)
+		{
+			State.Levels[Tool] = Tools->GetToolLevel(Tool);
+			State.bOwned[Tool] = Tools->HasTool(Tool);
+		}
+		const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+		State.Money = Stash ? Stash->PersonalBlackMarketCoins : 0;
+	}
+	return State;
 }
 
-void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
+void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
+{
+	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, UCOMP_PrisonerTools::NumLevels - 1);
+	if (!UpgradePage)
+	{
+		return;
+	}
+	UpgradePage->Shown = ReadUpgradeState();
+	UpgradePage->SinceRise = 1000.f;
+	UpgradePage->Waiting = 0.f;
+	UpgradePage->bHammerDue = false;
+	if (UpgradePreviewStage)
+	{
+		UpgradePreviewStage->ShowTool(SelectedUpgradeTool, UpgradePage->Shown.Levels[SelectedUpgradeTool], UpgradePage->Shown.bOwned[SelectedUpgradeTool]);
+	}
+	RefreshUpgradePage();
+}
+
+void UWBP_MainHUDBase::StepUpgradeTool(int32 Step)
+{
+	using namespace RYUpgrade;
+	const int32 At = TArrayView<const int32>(ShownTools).Find(SelectedUpgradeTool);
+	const int32 To = FMath::Clamp(At + Step, 0, NumTools - 1);
+	if (To != At)
+	{
+		SelectUpgradeTool(ShownTools[To]);
+	}
+}
+
+void UWBP_MainHUDBase::RefreshUpgradePage()
+{
+	using namespace RYUpgrade;
+	FRYUpgradePage& Page = *UpgradePage;
+	const FRYUpgradeState& State = Page.Shown;
+	auto Show = [](UWidget* W, bool bShow) { W->SetVisibility(bShow ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed); };
+	auto Write = [](UTextBlock* T, const FString& Text, const FLinearColor& Color) { T->SetText(FText::FromString(Text)); T->SetColorAndOpacity(FSlateColor(Color)); };
+
+	for (int32 i = 0; i < NumTools; ++i)
+	{
+		const int32 Tool = ShownTools[i];
+		const int32 Level = State.Levels[Tool];
+		const int32 Price = FTools::GetUpgradePrice(Level);
+		const FRYUpgradePage::FToolCard& Card = Page.Cards[i];
+		StyleCard(Card.Button, Tool == SelectedUpgradeTool);
+		Card.Icon->SetColorAndOpacity(State.bOwned[Tool] ? FLinearColor::White : FLinearColor(0.04f, 0.05f, 0.06f, 0.9f));
+		PaintNotches(Card.Notches, State.bOwned[Tool] ? Level : 0, false, 3.f);
+		Show(Card.Coin, State.bOwned[Tool] && Level < MostLevel);
+		if (!State.bOwned[Tool])
+		{
+			Write(Card.State, TEXT("Sende yok"), RYStyle::TextDim);
+		}
+		else if (Level >= MostLevel)
+		{
+			Write(Card.State, TEXT("SON SEVIYE"), RYStyle::Good);
+		}
+		else
+		{
+			Write(Card.State, FString::Printf(TEXT("$%d"), Price), State.Money >= Price ? RYStyle::Warn : RYStyle::Bad);
+		}
+	}
+
+	const int32 Level = State.Levels[SelectedUpgradeTool];
+	const int32 Price = FTools::GetUpgradePrice(Level);
+	const bool bOwned = State.bOwned[SelectedUpgradeTool];
+	const bool bLast = Level >= MostLevel;
+	const bool bCanPay = Price > 0 && State.Money >= Price;
+	Write(Page.Name, ToolTitle(SelectedUpgradeTool), RYStyle::TextMain);
+	Write(Page.Level, bOwned ? FString::Printf(TEXT("SEVIYE %d / %d"), Level, MostLevel) : FString(), RYStyle::TextDim);
+	PaintNotches(Page.Notches, bOwned ? Level : 0, bOwned && !bLast, 4.f);
+	Show(Page.Owned, bOwned);
+	Show(Page.Missing, !bOwned);
+	Page.Source->SetText(FTools::GetToolSource(SelectedUpgradeTool));
+
+	const TArray<FStat> Stats = GetStats(GetWorld(), SelectedUpgradeTool, Level);
+	for (int32 i = 0; i < NumStatRows; ++i)
+	{
+		const FRYUpgradePage::FStatRow& Row = Page.Stats[i];
+		Show(Row.Root, Stats.IsValidIndex(i)); // not every tool has four
+		if (!Stats.IsValidIndex(i))
+		{
+			continue;
+		}
+		const FStat& Stat = Stats[i];
+		const bool bChanges = !bLast && !Stat.Gain.IsEmpty();
+		Write(Row.Label, Stat.Label, RYStyle::TextDim);
+		Write(Row.Now, Stat.Now, RYStyle::TextMain);
+		Write(Row.Next, Stat.Next, RYStyle::Good);
+		Write(Row.Gain, Stat.Gain, RYStyle::Good);
+		for (UWidget* W : TArray<UWidget*>{ Row.Arrow, Row.Next, Row.Gain })
+		{
+			Show(W, bChanges);
+		}
+		Row.NowBar->SetPercent(FMath::Clamp(Stat.NowShare, 0.05f, 1.f));
+		Row.NextBar->SetPercent(bChanges ? FMath::Clamp(Stat.NextShare, 0.05f, 1.f) : 0.f);
+	}
+
+	Show(Page.PriceRow, !bLast);
+	Write(Page.Price, FString::Printf(TEXT("$%d"), Price), bCanPay ? RYStyle::Warn : RYStyle::Bad);
+	Write(Page.Money, FString::Printf(TEXT("$%d"), State.Money), RYStyle::Warn);
+	StyleBuy(Page.Buy, bCanPay);
+	Write(Page.BuyLabel, bLast ? FString(TEXT("SON SEVIYE")) : bCanPay ? FString(TEXT("YUKSELT")) : FString::Printf(TEXT("$%d EKSIK"), Price - State.Money),
+		bLast ? RYStyle::Good : bCanPay ? RYStyle::TextMain : RYStyle::Bad);
+}
+
+void UWBP_MainHUDBase::BuyUpgrade()
 {
 	APlayerController* PC = GetOwningPlayer();
 	ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
-
-	// 1. Update the Tool Selector Slot Frames & LV badges
-	for (int32 t = 0; t < UpgToolSlotBgs.Num(); ++t)
+	if (!Prisoner || !UpgradePage || UpgradePage->Waiting > 0.f)
 	{
-		const bool bSel = (ShownTools[t] == SelectedUpgradeTool);
-		if (UpgToolSlotBgs[t])
+		return;
+	}
+	if (!AToolBench::IsAtBench(Prisoner)) // G-91: pushed away from it; the server would refuse
+	{
+		CloseUpgradeMenu();
+		return;
+	}
+	UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent();
+	if (Tools->HasTool(SelectedUpgradeTool) && Tools->CanAffordToolUpgrade(SelectedUpgradeTool))
+	{
+		UpgradePage->Waiting = RYUpgrade::AnswerSeconds;
+		Tools->Server_UpgradeTool(SelectedUpgradeTool); // the page follows when his level has really risen: TickUpgrade
+	}
+}
+
+void UWBP_MainHUDBase::TickUpgrade(float DeltaTime)
+{
+	using namespace RYUpgrade;
+	if (!bIsUpgradeOpen || !UpgradePage)
+	{
+		return;
+	}
+	FRYUpgradePage& Page = *UpgradePage;
+	Page.Waiting -= DeltaTime;
+
+	// Levels, money and what he owns are the server's: the page shows whatever arrives
+	const FRYUpgradeState State = ReadUpgradeState();
+	if (!(State == Page.Shown))
+	{
+		const int32 Level = State.Levels[SelectedUpgradeTool];
+		const bool bRisen = Level > Page.Shown.Levels[SelectedUpgradeTool] && State.bOwned[SelectedUpgradeTool];
+		Page.Shown = State;
+		if (bRisen)
 		{
-			UpgToolSlotBgs[t]->SetBrush(MakeSlotBrush(bSel));
-		}
-		if (UpgToolLvTexts.IsValidIndex(t) && UpgToolLvTexts[t])
-		{
-			const int32 Lv = Prisoner ? Prisoner->GetToolLevel(ShownTools[t]) : 1;
-			UpgToolLvTexts[t]->SetText(FText::FromString(FString::Printf(TEXT("LV. %d"), Lv)));
-		}
-	}
-
-	const int32 CurLv = Prisoner ? Prisoner->GetToolLevel(SelectedUpgradeTool) : 1;
-	const bool bIsMax = (CurLv >= ACH_Prisoner::MaxToolLevel);
-	const int32 NextLv = FMath::Min(CurLv + 1, ACH_Prisoner::MaxToolLevel);
-
-	if (Txt_UpgCurHeader)
-	{
-		Txt_UpgCurHeader->SetText(FText::FromString(FString::Printf(TEXT("MEVCUT SEVIYE  •  LV. %d"), CurLv)));
-	}
-	if (Txt_UpgNewHeader)
-	{
-		Txt_UpgNewHeader->SetText(FText::FromString(bIsMax
-			? TEXT("MAKSIMUM SEVIYE  •  LV. 5")
-			: FString::Printf(TEXT("YENI SEVIYE  •  LV. %d"), NextLv)));
-	}
-
-	// 2. Populate the Stat Comparison Rows of this Tool
-	struct FStatRowData
-	{
-		FString Label;
-		FString CurText;
-		float CurPct = 0.f;
-		FString NewText;
-		float NewPct = 0.f;
-	};
-	FStatRowData Rows[NumStatRows];
-
-	constexpr int32 MostLevel = ACH_Prisoner::MaxToolLevel;
-	auto Fill = [&](FStatRowData& Row, const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
-	{
-		Row.Label = Label;
-		Row.CurText = FString::Printf(TEXT("%s%d%s"), Before, Of(CurLv), After);
-		Row.CurPct = static_cast<float>(Of(CurLv)) / FMath::Max(1, Of(MostLevel));
-		Row.NewText = bIsMax ? Row.CurText : FString::Printf(TEXT("%s%d%s (+%d)"), Before, Of(NextLv), After, Of(NextLv) - Of(CurLv));
-		Row.NewPct = static_cast<float>(Of(NextLv)) / FMath::Max(1, Of(MostLevel));
-	};
-
-	if (SelectedUpgradeTool == FTools::Pick)
-	{
-		// G-72: the one thing a pick level changes, from the same table the mine digs by
-		float First = 112.f;
-		if (const TActorIterator<ADailyCave> Cave(GetWorld()); Cave)
-		{
-			First = Cave->GetFirstDigWidth();
-		}
-		const int32 Cur = FMath::RoundToInt(First + UCOMP_PrisonerTools::GetDigWider(CurLv));
-		const int32 New = FMath::RoundToInt(First + UCOMP_PrisonerTools::GetDigWider(NextLv));
-		const float Most = FMath::Max(1.f, First + UCOMP_PrisonerTools::GetDigWider(ACH_Prisoner::MaxToolLevel));
-		Rows[0] = { TEXT("Kazi Genisligi"), FString::Printf(TEXT("%d cm"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d cm"), Cur) : FString::Printf(TEXT("%d cm (+%d)"), New, New - Cur), New / Most };
-	}
-	else if (SelectedUpgradeTool == FTools::Axe)
-	{
-		// G-82: how many blows fell a tree
-		const TActorIterator<AChoppableTree> Tree(GetWorld());
-		const float Health = Tree ? static_cast<float>(Tree->MaxHealth) : 8.f;
-		auto Blows = [Health](int32 Level) { return FMath::CeilToInt(Health / FTools::GetChopPower(Level) - 0.01f); };
-		const float Most = FTools::GetChopPower(ACH_Prisoner::MaxToolLevel);
-		const FString Cur = FString::Printf(TEXT("%d vurus"), Blows(CurLv));
-		Rows[0] = { TEXT("Agaci Devirme"), Cur, FTools::GetChopPower(CurLv) / Most, bIsMax ? Cur : FString::Printf(TEXT("%d vurus (-%d)"), Blows(NextLv), Blows(CurLv) - Blows(NextLv)), FTools::GetChopPower(NextLv) / Most };
-	}
-	else if (SelectedUpgradeTool == FTools::Basket)
-	{
-		// G-118: one level for both baskets
-		Fill(Rows[0], TEXT("Aldigi Misir"), TEXT(""), TEXT(" tane"), [](int32 Level) { return FTools::GetBasketHolds(TEXT("Hay"), Level); });
-		Fill(Rows[1], TEXT("Aldigi Balik"), TEXT(""), TEXT(" tane"), [](int32 Level) { return FTools::GetBasketHolds(TEXT("Fish"), Level); });
-	}
-	else if (SelectedUpgradeTool == FTools::Rod)
-	{
-		// G-92: the same numbers the reel and the bite use
-		auto Band = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Level)); };
-		auto Rare = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Level)); };
-		auto Pace = [](int32 Level) { return FMath::RoundToInt(100.f * UCOMP_PrisonerTools::GetReelPace(Level)); };
-		Fill(Rows[0], TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), Band);
-		Fill(Rows[1], TEXT("Nadir Sans"), TEXT("%"), TEXT(""), Rare);
-		Fill(Rows[2], TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), Pace);
-		Fill(Rows[3], TEXT("Kanca"), TEXT(""), TEXT(""), &UCOMP_PrisonerTools::GetHooks); // G-86
-	}
-	else // the headlamp: what its beam does with these levels
-	{
-		auto Metres = [](int32 Level) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Level - 1) * 0.35f) / 100.f); };
-		auto Bright = [](int32 Level) { return FMath::RoundToInt(100.f * (1.f + (Level - 1) * FTools::FlashlightBrightnessPerLevel)); };
-		auto Cone = [](int32 Level) { return 36 + (Level - 1) * 5; };
-		Fill(Rows[0], TEXT("Isik Menzili"), TEXT(""), TEXT(" m"), Metres);
-		Fill(Rows[1], TEXT("Parlaklik"), TEXT("%"), TEXT(""), Bright);
-		Fill(Rows[2], TEXT("Koni Acisi"), TEXT(""), TEXT("°"), Cone);
-	}
-
-	for (int32 s = 0; s < NumStatRows; ++s)
-	{
-		// a row without a label is not used by this tool
-		const ESlateVisibility Shown = Rows[s].Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
-		for (UWidget* W : TArray<UWidget*>{ Txt_UpgCurLabels.IsValidIndex(s) ? Txt_UpgCurLabels[s] : nullptr, Txt_UpgCurVals.IsValidIndex(s) ? Txt_UpgCurVals[s] : nullptr, Bar_UpgCurStats.IsValidIndex(s) ? Bar_UpgCurStats[s] : nullptr,
-			Txt_UpgNewLabels.IsValidIndex(s) ? Txt_UpgNewLabels[s] : nullptr, Txt_UpgNewVals.IsValidIndex(s) ? Txt_UpgNewVals[s] : nullptr, Bar_UpgNewStats.IsValidIndex(s) ? Bar_UpgNewStats[s] : nullptr })
-		{
-			if (W)
+			Page.Waiting = 0.f;
+			Page.SinceRise = 0.f;
+			Page.bHammerDue = true;
+			UGameplayStatics::PlaySound2D(this, UpgradeCoinSound, 0.55f);
+			if (UpgradePreviewStage)
 			{
-				W->SetVisibility(Shown);
+				UpgradePreviewStage->StrikeTo(Level);
 			}
 		}
-		if (Txt_UpgCurLabels.IsValidIndex(s) && Txt_UpgCurLabels[s]) Txt_UpgCurLabels[s]->SetText(FText::FromString(Rows[s].Label));
-		if (Txt_UpgCurVals.IsValidIndex(s)   && Txt_UpgCurVals[s])   Txt_UpgCurVals[s]->SetText(FText::FromString(Rows[s].CurText));
-		if (Bar_UpgCurStats.IsValidIndex(s)  && Bar_UpgCurStats[s])  Bar_UpgCurStats[s]->SetPercent(FMath::Clamp(Rows[s].CurPct, 0.05f, 1.f));
-
-		if (Txt_UpgNewLabels.IsValidIndex(s) && Txt_UpgNewLabels[s]) Txt_UpgNewLabels[s]->SetText(FText::FromString(Rows[s].Label));
-		if (Txt_UpgNewVals.IsValidIndex(s)   && Txt_UpgNewVals[s])   Txt_UpgNewVals[s]->SetText(FText::FromString(Rows[s].NewText));
-		if (Bar_UpgNewStats.IsValidIndex(s)  && Bar_UpgNewStats[s])  Bar_UpgNewStats[s]->SetPercent(FMath::Clamp(Rows[s].NewPct, 0.05f, 1.f));
-	}
-
-	// 3. Update the price & [YUKSELT] Button State
-	const bool bCanAfford = Prisoner && Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool);
-
-	if (Txt_UpgCostCash)
-	{
-		Txt_UpgCostCash->SetText(bIsMax ? FText::FromString(TEXT("MAX")) : FText::FromString(FString::Printf(TEXT("$%d"), ACH_Prisoner::GetUpgradePrice(CurLv))));
-		Txt_UpgCostCash->SetColorAndOpacity(FSlateColor((bIsMax || bCanAfford) ? Col_MustardGold : Col_FadedRed));
-	}
-
-	if (Btn_UpgAction)
-	{
-		Btn_UpgAction->SetIsEnabled(!bIsMax && bCanAfford);
-	}
-	if (Txt_UpgActionLabel)
-	{
-		Txt_UpgActionLabel->SetText(FText::FromString(bIsMax ? TEXT("MAKSIMUM SEVIYE") : (bCanAfford ? TEXT("YUKSELT") : TEXT("PARAN YETMIYOR"))));
-	}
-}
-
-void UWBP_MainHUDBase::HandleUpgradeCloseClicked()
-{
-	CloseUpgradeMenu();
-}
-
-void UWBP_MainHUDBase::HandleUpgradeTabItemsClicked()
-{
-	bUpgradeShowingCharTab = false;
-	if (UpgradeItemColumnsRoot)     UpgradeItemColumnsRoot->SetVisibility(ESlateVisibility::Visible);
-	if (UpgradeCharPlaceholderRoot) UpgradeCharPlaceholderRoot->SetVisibility(ESlateVisibility::Collapsed);
-	if (UpgradePreviewStage)        UpgradePreviewStage->SetStageActive(true);
-	RefreshUpgradeWorkbenchUI();
-}
-
-void UWBP_MainHUDBase::HandleUpgradeTabCharClicked()
-{
-	bUpgradeShowingCharTab = true;
-	if (UpgradeItemColumnsRoot)     UpgradeItemColumnsRoot->SetVisibility(ESlateVisibility::Collapsed);
-	if (UpgradeCharPlaceholderRoot) UpgradeCharPlaceholderRoot->SetVisibility(ESlateVisibility::Visible);
-	if (UpgradePreviewStage)        UpgradePreviewStage->SetStageActive(false);
-}
-
-void UWBP_MainHUDBase::HandleUpgradeSelectTool0() { SelectUpgradeTool(0); }
-void UWBP_MainHUDBase::HandleUpgradeSelectTool1() { SelectUpgradeTool(1); }
-void UWBP_MainHUDBase::HandleUpgradeSelectTool2() { SelectUpgradeTool(2); }
-void UWBP_MainHUDBase::HandleUpgradeSelectTool3() { SelectUpgradeTool(3); }
-void UWBP_MainHUDBase::HandleUpgradeSelectTool4() { SelectUpgradeTool(4); }
-
-void UWBP_MainHUDBase::HandleUpgradeActionClicked()
-{
-	if (APlayerController* PC = GetOwningPlayer())
-	{
-		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+		else if (UpgradePreviewStage && Page.SinceRise > NotchSeconds + AItemUpgradePreviewStage::HitAfter)
 		{
-			if (!AToolBench::IsAtBench(Prisoner)) // G-91: pushed away from it; the server would refuse
-			{
-				CloseUpgradeMenu();
-				return;
-			}
-			if (Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool))
-			{
-				Prisoner->GetToolsComponent()->Server_UpgradeTool(SelectedUpgradeTool);
-				if (UpgradePreviewStage)
-				{
-					// The next level's model at once, with a golden flash
-					const int32 PreviewNextLv = FMath::Min(Prisoner->GetToolLevel(SelectedUpgradeTool) + (Prisoner->HasAuthority() ? 0 : 1), ACH_Prisoner::MaxToolLevel);
-					UpgradePreviewStage->ShowLevel(PreviewNextLv);
-					UpgradePreviewStage->TriggerUpgradeFlash();
-				}
-				RefreshUpgradeWorkbenchUI();
-			}
+			UpgradePreviewStage->ShowTool(SelectedUpgradeTool, Level, State.bOwned[SelectedUpgradeTool]);
 		}
+		RefreshUpgradePage();
+	}
+
+	// The new notch fills when the hammer lands
+	if (Page.SinceRise < NotchSeconds + AItemUpgradePreviewStage::HitAfter)
+	{
+		Page.SinceRise += DeltaTime;
+		const float Filled = FMath::Clamp((Page.SinceRise - AItemUpgradePreviewStage::HitAfter) / NotchSeconds, 0.f, 1.f);
+		if (UImage* Notch = Page.Notches[FMath::Clamp(Page.Shown.Levels[SelectedUpgradeTool], 1, MostLevel) - 1])
+		{
+			Notch->SetRenderScale(FVector2D(1.f, Filled > 0.f ? 1.f + 0.9f * FMath::Square(1.f - Filled) : 1.f));
+			Notch->SetColorAndOpacity(Filled > 0.f ? FMath::Lerp(FLinearColor(1.f, 1.6f, 2.6f), FLinearColor::White, Filled) : FLinearColor(0.12f, 0.12f, 0.12f));
+		}
+		if (Page.bHammerDue && Page.SinceRise >= AItemUpgradePreviewStage::HitAfter)
+		{
+			Page.bHammerDue = false;
+			UGameplayStatics::PlaySound2D(this, UpgradeHammerSound, 0.8f, 1.08f);
+		}
+	}
+
+	if (UpgradePreviewStage)
+	{
+		const FVector2D Pixels = Page.Bench->GetCachedGeometry().GetAbsoluteSize();
+		UpgradePreviewStage->SetPictureSize(FIntPoint(FMath::RoundToInt(Pixels.X), FMath::RoundToInt(Pixels.Y)));
+	}
+}
+
+bool UWBP_MainHUDBase::IsOverUpgradeControl(const FVector2D& ScreenPos) const
+{
+	return !UpgradePage || UpgradePage->Controls.ContainsByPredicate([&](const UWidget* W) { return W->GetCachedGeometry().IsUnderLocation(ScreenPos); });
+}
+
+bool UWBP_MainHUDBase::PickUpgradeToolByKey(const FKey& Key)
+{
+	static const FKey Rows[2][RYUpgrade::NumTools] = { { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five },
+		{ EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive } };
+	for (int32 i = 0; i < RYUpgrade::NumTools; ++i)
+	{
+		if (Key == Rows[0][i] || Key == Rows[1][i])
+		{
+			if (RYUpgrade::ShownTools[i] != SelectedUpgradeTool)
+			{
+				SelectUpgradeTool(RYUpgrade::ShownTools[i]);
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+void UWBP_MainHUDBase::ShowUpgradeForPicture(int32 ToolIdx, const TArray<int32>& Levels, const TArray<int32>& NotOwned, int32 Money, const FIntPoint& Pixels)
+{
+	FRYUpgradeState& State = UpgradePage->Sample.Emplace();
+	for (int32 Tool = 0; Tool < UCOMP_PrisonerTools::NumLevels; ++Tool)
+	{
+		State.Levels[Tool] = Levels.IsValidIndex(Tool) ? Levels[Tool] : 1;
+		State.bOwned[Tool] = !NotOwned.Contains(Tool);
+	}
+	State.Money = Money;
+	OpenUpgradeAt(ToolIdx);
+	if (UpgradePreviewStage)
+	{
+		UpgradePreviewStage->SetPictureSize(Pixels);
+		UpgradePreviewStage->TakePicture();
 	}
 }

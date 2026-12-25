@@ -108,6 +108,9 @@ public:
 
 	bool IsUpgradeMenuOpen() const { return bIsUpgradeOpen; }
 
+	/** G-152, pictures in the editor: the page with made-up levels and money, the bench drawn for a screen of this size */
+	void ShowUpgradeForPicture(int32 ToolIdx, const TArray<int32>& Levels, const TArray<int32>& NotOwned, int32 Money, const FIntPoint& Pixels);
+
 	/** Inventory, pause or upgrade bench is open (F2-04: counts as the one open window) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsAnyPanelOpen() const { return bIsInventoryOpen || bIsPauseOpen || bIsUpgradeOpen; }
@@ -263,34 +266,6 @@ private:
 	UFUNCTION()
 	void HandleSettingsBackClicked();
 
-	// 360-Degree Upgrade Workbench Callbacks
-	UFUNCTION()
-	void HandleUpgradeCloseClicked();
-
-	UFUNCTION()
-	void HandleUpgradeTabItemsClicked();
-
-	UFUNCTION()
-	void HandleUpgradeTabCharClicked();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool0();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool1();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool2();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool3();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool4();
-
-	UFUNCTION()
-	void HandleUpgradeActionClicked();
-
 private:
 	void BuildDefaultLayout();
 	// F2-01: BuildDefaultLayout calls these in order; each lives in the WBP_MainHUD_*.cpp file of its part.
@@ -342,9 +317,17 @@ private:
 	void RefreshSettingsMenuLabels();
 	void TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stash);
 	void TriggerLootPopup(const FInventoryItemData& Item, int32 AddedQty);
+	// G-152: the upgrade page
 	void EnsureUpgradePreviewStage();
 	void SelectUpgradeTool(int32 ToolIdx);
-	void RefreshUpgradeWorkbenchUI();
+	/** The next one on the rail (+1) or the one before (-1) */
+	void StepUpgradeTool(int32 Step);
+	bool PickUpgradeToolByKey(const FKey& Key);
+	bool IsOverUpgradeControl(const FVector2D& ScreenPos) const;
+	struct FRYUpgradeState ReadUpgradeState() const;
+	void RefreshUpgradePage();
+	void BuyUpgrade();
+	void TickUpgrade(float DeltaTime);
 
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
 	float RadialTimeRemaining = 0.f;
@@ -402,10 +385,10 @@ private:
 	TMap<FName, int32> CachedItemTotals;
 	bool bIsInventoryOpen = false;
 	bool bIsUpgradeOpen = false;
-	bool bUpgradeShowingCharTab = false;
 	int32 SelectedUpgradeTool = 0;
 	bool bIsRotatingUpgrade3D = false;
 	FVector2D UpgradeDragLastPos = FVector2D::ZeroVector;
+	TSharedPtr<struct FRYUpgradePage> UpgradePage;
 	bool bIsPauseOpen = false;
 	bool bShowingSettingsPanel = false;
 	int32 PendingQualityLevel = 2;
@@ -692,68 +675,25 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Mat_FishTensionDial;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> Mat_ItemPreview3D;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> UpgradePreviewMID;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IB_UpgradeBackdrop;
-
+	// G-152: the upgrade page; its widgets are in UpgradePage
 	UPROPERTY(Transient)
 	TObjectPtr<AItemUpgradePreviewStage> UpgradePreviewStage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> UpgradeBenchMID;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> UpgradeOverlayRoot;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UWidget> UpgradeItemColumnsRoot;
+	TObjectPtr<class USoundBase> UpgradeHammerSound;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UWidget> UpgradeCharPlaceholderRoot;
+	TObjectPtr<class USoundBase> UpgradeCoinSound;
 
+	/** What its buttons do */
 	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_UpgradePreview3D;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UImage>> UpgToolSlotBgs;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> UpgToolLvTexts;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgCurHeader;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgNewHeader;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> Txt_UpgCurLabels;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> Txt_UpgCurVals;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> Bar_UpgCurStats;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> Txt_UpgNewLabels;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> Txt_UpgNewVals;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> Bar_UpgNewStats;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgCostCash;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> Btn_UpgAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgActionLabel;
+	TArray<TObjectPtr<UObject>> UpgradeKept;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconBackpack;
@@ -835,4 +775,6 @@ private:
 	bool CachedChainSaw = false;
 	bool CachedFishingNet = false;
 	uint8 CachedSmokeSlot = 0;
+	/** G-150: a bit for each of the first four squares; -1 = not filled yet */
+	int32 CachedOwnedSlots = -1;
 };
