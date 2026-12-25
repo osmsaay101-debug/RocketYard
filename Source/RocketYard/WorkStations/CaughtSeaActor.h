@@ -9,6 +9,7 @@
 
 class UStaticMesh;
 class UStaticMeshComponent;
+class USphereComponent;
 class USoundBase;
 class ACH_Prisoner;
 
@@ -112,6 +113,10 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<UStaticMeshComponent> CatchMesh;
+
+	/** What the use key hits: the models have no collision of their own, and a small fish that hops is hard to aim at */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<USphereComponent> GrabShape;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Audio")
 	TObjectPtr<USoundBase> CatchSound;
