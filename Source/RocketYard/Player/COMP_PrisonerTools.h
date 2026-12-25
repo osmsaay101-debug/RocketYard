@@ -157,6 +157,24 @@ public:
 	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
 	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
+	/** G-150: he owns this tool (Pick, Axe, Rod, Lamp): taken from an AToolStand. The basket always counts. Known on every machine */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	bool HasTool(int32 ToolIndex) const;
+	/** G-150: where this tool is taken: "Maden girisinde"... */
+	static FText GetToolSource(int32 ToolIndex);
+	/** G-150: "Kazma", "Balta", "Olta", "Kafa feneri" and its key "[1]", "[2]", "[3]", "[T]" */
+	static const TCHAR* GetToolName(int32 ToolIndex);
+	static const TCHAR* GetToolKey(int32 ToolIndex);
+	/** G-150: true when he owns it; if not he is told where to take it. On the server and on his own machine */
+	bool RequireTool(int32 ToolIndex);
+	/** G-150, server: the tools of this mask (bit = Pick, Axe, Rod, Lamp) are his from now on */
+	static constexpr uint8 AllTools = (1 << Pick) | (1 << Axe) | (1 << Rod) | (1 << Lamp);
+	void GiveTools(uint8 Mask);
+	/** G-150, server: what he had taken, from a save or from before he left */
+	void RestoreTaken(uint8 Mask);
+	uint8 GetTakenTools() const { return TakenTools; }
+	/** G-150, server: he owns what he has taken and everything no stand of this world hands out. Asked again once the stands are there */
+	void RefreshOwnedTools();
 	int32 GetToolLevel(int32 ToolIndex) const;
 	/** G-77: what the step from this level to the next costs (DT_ToolUpgrades); 0 = there is no next step */
 	static int32 GetUpgradePrice(int32 CurrentLevel);
@@ -252,7 +270,7 @@ protected:
 	bool bLastSwingWasDig = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
-	int32 EquippedToolSlot = 1;
+	int32 EquippedToolSlot = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bFlashlightOn = false;
@@ -279,6 +297,15 @@ protected:
 	/** G-77: rows Level2..Level5 */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> UpgradeTable;
+
+	/** G-150: one bit for each of Pick, Axe, Rod, Lamp that he owns: see RefreshOwnedTools. All of them until the server has looked for stands */
+	UPROPERTY(ReplicatedUsing = OnRep_OwnedTools, BlueprintReadOnly, Category = "RocketYard|Tools")
+	uint8 OwnedTools = AllTools;
+
+	/** G-150, server: the ones he took from a stand; this is what a save keeps. A new prisoner has none */
+	uint8 TakenTools = 0;
+	/** G-150, this machine: the last time he was told to take a tool first */
+	double LastToolHintTime = -100.0;
 
 	/** Upgrade level (1..MaxToolLevel) of Pick, Axe, Rod, Lamp, Basket */
 	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
@@ -315,6 +342,9 @@ protected:
 	UFUNCTION()
 	void OnRep_ToolLevels();
 
+	UFUNCTION()
+	void OnRep_OwnedTools();
+
 private:
 	ACH_Prisoner* Prisoner() const;
 	void ApplyToolLevelEffects();
@@ -341,6 +371,10 @@ private:
 	void StowTool(float DeltaSeconds);
 	/** Server: the swing's trace and its effect on what it hits, run when the blow lands */
 	void ResolveSwingHit();
+	/** G-150, his own machine: a click with empty hands at work that wants a tool he has not taken yet */
+	void HintMissingTool();
+	/** G-150: rock that only the pick opens */
+	static bool IsRock(const AActor* Actor);
 
 	/** Server: world times at which accepted swings land */
 	TArray<double> PendingSwingHits;

@@ -68,6 +68,7 @@ def night():
 
 def flashlight():
     tools = pawn().get_editor_property("tools_component")
+    unreal.RYTestLibrary.give_tools_for_test(pawn())  # G-150: the headlamp is taken at the mine
     if not tools.get_editor_property("flashlight_on"):
         tools.server_toggle_flashlight()
     log("flashlight on: %s" % tools.get_editor_property("flashlight_on"))
@@ -82,6 +83,7 @@ def bots():
         a = unreal.RYTestLibrary.spawn_actor_for_test(pawn(), cls, at, rot)
         S.setdefault("bots", []).append(a)
         tools = a.get_editor_property("tools_component")
+        unreal.RYTestLibrary.give_tools_for_test(a)
         tools.server_toggle_flashlight()
         n += bool(tools.get_editor_property("flashlight_on")) and a.get_editor_property("flashlight_beam").is_visible()
     log("bots with the flashlight on: %d of 7" % n)

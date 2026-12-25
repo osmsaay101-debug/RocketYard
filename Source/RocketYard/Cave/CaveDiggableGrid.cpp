@@ -13,6 +13,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACaveDiggableGrid::ACaveDiggableGrid()
@@ -316,6 +317,11 @@ void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	if (Prisoner && !Prisoner->GetToolsComponent()->RequireTool(UCOMP_PrisonerTools::Pick))
+	{
+		return; // G-150
+	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak için SOL TIK ile elindeki kazmayı duvara vur!")));

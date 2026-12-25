@@ -602,18 +602,23 @@ bool AGymWeight::IsCurling() const
 void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float Curl)
 {
 	const GymWeightLocal::FKind& K = GymWeightLocal::Of(Kind);
-	URYFirstPersonHands* Hands = Holder.GetFirstPersonHands() && Holder.GetFirstPersonHands()->IsUsable() ? Holder.GetFirstPersonHands() : nullptr;
+	URYFirstPersonHands* Hands = Holder.GetFirstPersonHands();
+	const USceneComponent* Camera = Hands ? Hands->GetAttachParent() : nullptr;
+	if (!Camera)
+	{
+		return;
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	FVector Eye, TraceEnd;
 	Holder.GetInteractionTrace(Eye, TraceEnd);
 	const FTransform View(Holder.GetControlRotation(), Eye);
 	const float Sway = FMath::Clamp(static_cast<float>(Holder.GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(static_cast<float>(Now) * 9.f) * 0.7f;
 
-	FTransform InView;
+	FTransform InView, InFist;
 	if (K.bDumbbell)
 	{
-		// The same times as the body's clip: up at 0.55 s, down again at the end
-		const float Up = FMath::SmoothStep(0.f, 0.44f, Curl) * (1.f - FMath::SmoothStep(0.54f, 1.f, Curl));
+		// G-148: one movement there and back without a stop, over when the body's clip is, which is highest around the middle too
+		const float Up = FMath::Square(FMath::Sin(UE_PI * Curl));
 		FVector At = FMath::Lerp(FVector(44.0, 19.0, -23.0 + Sway), FVector(33.0, 14.0, -12.0), static_cast<double>(Up));
 		At += FVector(-6.0, 2.0, 6.0) * Charge;
 		if (Charge >= 1.f)
@@ -622,17 +627,11 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float C
 		}
 		// The handle across the view, a little turned in; the palm comes towards him on the way up
 		InView = FTransform(FRotator(6.f + 14.f * Charge, 78.f - 6.f * Up, 0.f).Quaternion(), At);
-		if (Hands)
-		{
-			// The thumb's side of the right fist: outwards while it hangs with the palm up. HoldInFist wants z towards the thumb
-			const FVector Thumb = InView.GetRotation().GetForwardVector();
-			const FVector Fingers = FVector(0.0, 0.0, 1.0);
-			Hands->HoldInFist(FTransform(FRotationMatrix::MakeFromZX(Thumb, Fingers).ToQuat(), At));
-		}
+		// The thumb's side of the right fist: outwards while it hangs with the palm up. HoldInFist wants z towards the thumb
+		InFist = FTransform(FRotationMatrix::MakeFromZX(InView.GetRotation().GetForwardVector(), FVector::UpVector).ToQuat(), At);
 	}
 	else
 	{
-		const FVector Half(K.Radius, K.Radius, 0.5 * K.Thickness);
 		const double Away = 34.0 + 0.55 * K.Radius;
 		FVector At(Away - 8.0 * Charge, 0.0, -10.0 - 0.7 * K.Radius + Sway + 4.0 * Charge);
 		if (Charge >= 1.f)
@@ -640,41 +639,80 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float C
 			At += FMath::VRand() * 0.25;
 		}
 		InView = FTransform(FRotator(18.f + 16.f * Charge, 0.f, 0.f).Quaternion(), At); // lies in both hands, tipped towards him
-		if (Hands)
-		{
-			Hands->HoldBetweenHands(InView, Half);
-		}
 	}
-	FTransform World = InView * View;
-	// Close to a wall it is held nearer, not inside it
+
+	// Close to a wall it is held nearer, not inside it. G-148: the hands too, and all of it as much smaller: in the picture nothing moves while he turns past the wall
+	float Size = 1.f;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(GymHeld), false, &Holder);
 	Params.AddIgnoredActor(this);
 	FHitResult Wall;
-	if (GetWorld()->SweepSingleByObjectType(Wall, Eye, World.GetLocation(), FQuat::Identity, FCollisionObjectQueryParams(ECC_TO_BITFIELD(ECC_WorldStatic)),
+	if (GetWorld()->SweepSingleByObjectType(Wall, Eye, View.TransformPosition(InView.GetLocation()), FQuat::Identity, FCollisionObjectQueryParams(ECC_TO_BITFIELD(ECC_WorldStatic)),
 		FCollisionShape::MakeSphere(K.bDumbbell ? 8.f : 0.6f * K.Radius), Params) && !Wall.bStartPenetrating)
 	{
-		World.SetLocation(FMath::Lerp(Eye, World.GetLocation(), static_cast<double>(FMath::Max(Wall.Time, 0.7f))));
+		Size = FMath::Max(Wall.Time, 0.5f);
 	}
-	Visual->SetWorldTransform(World);
+	if (K.bDumbbell)
+	{
+		Hands->HoldInFist(InFist, Size, true);
+	}
+	else
+	{
+		Hands->HoldBetweenHands(InView, FVector(K.Radius, K.Radius, 0.5 * K.Thickness), Size);
+	}
+	// On the camera as it still stands: it turns to where he looks only after all ticks, and takes along what hangs on it - the hands, and this through the carry point.
+	// Put to where it will look already now, the thing would turn twice and run ahead of the hands
+	Visual->SetWorldTransform(FTransform(InView.GetRotation(), InView.GetLocation() * Size, FVector(Size)) * FTransform(Camera->GetComponentQuat(), Eye));
+}
+
+float AGymWeight::Debug_TurnView(ACH_Prisoner* Holder, FRotator PerFrame, int32 Frames, int32 CurlFrames)
+{
+	URYFirstPersonHands* Hands = Holder ? Holder->GetFirstPersonHands() : nullptr;
+	if (!Hands || !Holder->Controller || !GetWorld() || GetWorld()->IsGameWorld())
+	{
+		return -1.f;
+	}
+	FVector InHand[2];
+	double Most = 0.0;
+	for (int32 i = 0; i < Frames; ++i)
+	{
+		const FRotator Look = Holder->Controller->GetControlRotation() + (i > 0 ? PerFrame : FRotator::ZeroRotator);
+		Holder->Controller->SetControlRotation(Look);
+		Holder->SetActorRotation(FRotator(0.0, Look.Yaw, 0.0));
+		ShowInOwnView(*Holder, 0.f, CurlFrames > 0 ? FMath::Min(1.f, static_cast<float>(i) / CurlFrames) : 0.f);
+		Hands->UpdateHands(1.f / 60.f, true, nullptr);
+		Hands->GetAttachParent()->SetWorldRotation(Look);
+		for (int32 H = IsDumbbell() ? 1 : 0; H < 2; ++H)
+		{
+			FTransform Fist;
+			FRYHandRig::BodyGrip(Cast<USkeletalMesh>(Hands->GetSkinnedAsset()), Fist, H);
+			Fist = Fist * Hands->GetSocketTransform(H == 0 ? TEXT("LeftHand") : TEXT("RightHand"));
+			const FVector There = Fist.InverseTransformPosition(Visual->GetComponentLocation());
+			InHand[H] = i == 0 ? There : InHand[H];
+			Most = FMath::Max(Most, FVector::Dist(There, InHand[H]));
+		}
+	}
+	return static_cast<float>(Most);
 }
 
 void AGymWeight::UpdateVisual()
 {
-	const ACH_Prisoner* Holder = GetHolder();
+	ACH_Prisoner* Holder = GetHolder();
+	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	URYFirstPersonHands::TickBeforeHandsOf(*this, BeforeHandsOf, bOwnView ? Holder : nullptr);
 	if (!Holder)
 	{
 		if (bWasHeld)
 		{
 			bWasHeld = false;
 			CurlStart = -1.0;
-			Visual->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+			Visual->SetRelativeTransform(FTransform::Identity);
 		}
 		return;
 	}
 	bWasHeld = true;
 	NetTime = -1.0; // a position from before he took it must not pull it back after the throw
 
-	if (Holder->IsLocallyControlled() && !Holder->IsThirdPerson())
+	if (bOwnView)
 	{
 		ShowInOwnView(*Holder, Holder->GetInteractionComponent()->GetGymCharge(), IsCurling() ? static_cast<float>(GetWorld()->GetTimeSeconds() - CurlStart) / CurlSeconds : 0.f);
 		return;
@@ -694,7 +732,7 @@ void AGymWeight::UpdateVisual()
 	else if (FRYHandRig::BodyGrip(Mesh->GetSkeletalMeshAsset(), Grip))
 	{
 		const FTransform Fist = Grip * Mesh->GetSocketTransform(GymWeightLocal::HandBone);
-		Visual->SetWorldLocationAndRotation(Fist.GetLocation(), FRotationMatrix::MakeFromXZ(Fist.GetUnitAxis(EAxis::Z), Fist.GetUnitAxis(EAxis::X)).ToQuat());
+		Visual->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Fist.GetUnitAxis(EAxis::Z), Fist.GetUnitAxis(EAxis::X)).ToQuat(), Fist.GetLocation()));
 	}
 }
 

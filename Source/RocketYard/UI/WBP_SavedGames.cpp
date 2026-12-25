@@ -154,5 +154,5 @@ void UWBP_SavedGames::BuildLayout()
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
-	Bind(B::AddFooterButton(WidgetTree, Footer, TEXT("Btn_SavesBack"), TEXT("GERI"), RYStyle::BadFill), [this]() { Close(); });
+	Bind(B::AddFooterButton(WidgetTree, Footer, TEXT("Btn_SavesBack"), TEXT("GERİ"), RYStyle::BadFill), [this]() { Close(); });
 }

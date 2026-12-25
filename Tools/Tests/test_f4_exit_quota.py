@@ -144,13 +144,18 @@ def s_stone():
 def s_corn():
     me = T.pawn(0)
     need = S["targets"]["Hay"]
-    for c in S["corn"]:
-        if basket(me, "Hay") >= need:
-            break
-        me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
-        c.interact(T.pc(0))
-        S["corn_picks"] += 1
+    now = unreal.GameplayStatics.get_time_seconds(T.world(0))
+    if basket(me, "Hay") < need and S["corn_picks"] < len(S["corn"]):
+        # G-145: a cob costs energy and there is a moment between two of them. One each 1.1 s is what his energy keeps up with
+        if now >= S.get("next_cob", 0.0):
+            c = S["corn"][S["corn_picks"]]
+            me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
+            c.interact(T.pc(0))
+            S["corn_picks"] += 1
+            S["next_cob"] = now + 1.1
+        return False
     T.log("corn: %d cobs picked -> %d Hay in the stash (thief moles may take some)" % (S["corn_picks"], basket(me, "Hay")))
+    return True
 
 
 def s_fish():
@@ -191,7 +196,7 @@ def check():
     mine = 2 * d(grid().get_actor_location()) + 30.0 + S["carves"] * SWING_S       # 30 s: elevator down and up
     c = S["corn"][:S["corn_picks"]]
     corn_walk = sum((c[i + 1].get_actor_location() - c[i].get_actor_location()).length() for i in range(len(c) - 1)) * PATH_DETOUR / WALK
-    corn = d(c[0].get_actor_location()) + d(c[-1].get_actor_location()) + corn_walk + S["corn_picks"] * 1.0
+    corn = d(c[0].get_actor_location()) + d(c[-1].get_actor_location()) + corn_walk + S["corn_picks"] * 1.1
     fish = 2 * 25.0 + S["targets"]["Fish"] / FISH_QUOTA_SHARE * FISH_ATTEMPT_S        # 25 s: walk to the shore
     jobs = {"wood": wood, "stone": mine, "corn": corn, "fish": fish}
     T.log("estimated seconds per job (one player): %s" % {k: round(v) for k, v in jobs.items()})
@@ -204,5 +209,5 @@ def check():
 
 
 steps = [(3.0, s_setup)] + [(0.2, s_wood_round), (2.0, pick_logs)] * 4 + \
-        [(0.5, s_stone), (1.0, s_corn), (0.5, s_fish), (0.5, s_deliver), (1.0, check)]
+        [(0.5, s_stone), ("until", 90, s_corn, "corn picked"), (0.5, s_fish), (0.5, s_deliver), (1.0, check)]
 T.run("f4_exit_quota", steps)

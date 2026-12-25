@@ -167,7 +167,7 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 		{
 			Line = RocketSite->CountPartsAtHand(GetOwningPlayer<APC_PrisonerController>()) > 0
 				? FString(TEXT("Parça hazır. Paneli kapat, tezgahta [E] ile montaja başla."))
-				: FString::Printf(TEXT("EKSIK: %s ($%d). Kara Borsa gemisinden al."), *NextLabel, ARocketSiteBase::GetPartCost(Next));
+				: FString::Printf(TEXT("EKSİK: %s ($%d). Kara Borsa gemisinden al."), *NextLabel, ARocketSiteBase::GetPartCost(Next));
 		}
 		Txt_LaunchCountdown->SetText(FText::FromString(Line));
 	}

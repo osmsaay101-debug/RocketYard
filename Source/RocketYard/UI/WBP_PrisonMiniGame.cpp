@@ -87,7 +87,7 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	{
 		for (const int32 Bet : { 25, 50, 100 })
 		{
-			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHIS"), Bet), RYStyle::BtnFill, [this, Bet]() { PlaceBet(Bet); });
+			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHİS"), Bet), RYStyle::BtnFill, [this, Bet]() { PlaceBet(Bet); });
 		}
 	}
 	else

@@ -1489,7 +1489,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("GIRILMEZ! -%d. kat tamamlanmadan alt kata inilmez! (%d / %d)"),
+				TEXT("GİRİLMEZ! -%d. kat tamamlanmadan alt kata inilmez! (%d / %d)"),
 				LockedLayer, Done, GetRequiredCellsForLayer(LockedLayer))), ENotifySeverity::Warning);
 		}
 		return;
@@ -1878,7 +1878,7 @@ ERYHandGesture AVoxelMineGrid::GetHandGesture_Implementation(APawn* Who, const F
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] ISKELET KUR"));
+	return FText::FromString(TEXT("[E] İSKELET KUR"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const

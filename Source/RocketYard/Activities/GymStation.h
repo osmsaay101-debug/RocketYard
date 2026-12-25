@@ -86,9 +86,8 @@ public:
 
 	/** 0 = arms straight .. 1 = the other end of the movement; the same for the body, the eyes and the hands within one frame */
 	float Phase() const;
-	/** His eyes, from the seat point */
-	/** ViewPitch: looking down his head comes forward, over the arms */
-	FVector GetSeatEye(float ViewPitch = 0.f) const;
+	/** His eyes, from the seat point. G-148: only the movement carries them; a head that turns stays where it is, so where he looks does not matter */
+	FVector GetSeatEye() const;
 	/** How far he can turn his head up there. Further round he would look at where his own arms begin */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Gym")
 	FRotator LimitView(const FRotator& View) const;
@@ -185,6 +184,8 @@ private:
 	double NextUseTime = 0.0;
 	/** Server: he has clicked again before the last one was over */
 	bool bAgain = false;
+	/** G-148, guests: the news of this repetition came so much later (s); it begins at its beginning all the same and ends with the others' */
+	double Late = 0.0;
 
 	mutable uint64 FreshFrame = MAX_uint64;
 	mutable float Part = 0.f;

@@ -27,8 +27,8 @@ namespace
 {
 	const TCHAR* SettingsSection = TEXT("/Script/RocketYard.Settings");
 
-	const TCHAR* QualityNames[4] = { TEXT("DÜŞÜK"), TEXT("ORTA"), TEXT("YÜKSEK"), TEXT("EPIK") };
-	const TCHAR* WindowNames[3]  = { TEXT("TAM EKRAN"), TEXT("ÇERÇEVESİZ"), TEXT("PENCERELI") };
+	const TCHAR* QualityNames[4] = { TEXT("DÜŞÜK"), TEXT("ORTA"), TEXT("YÜKSEK"), TEXT("EPİK") };
+	const TCHAR* WindowNames[3]  = { TEXT("TAM EKRAN"), TEXT("ÇERÇEVESİZ"), TEXT("PENCERELİ") };
 	const FIntPoint Resolutions[5] = { FIntPoint(1280, 720), FIntPoint(1600, 900), FIntPoint(1920, 1080), FIntPoint(2560, 1440), FIntPoint(3840, 2160) };
 	const float FrameLimits[5] = { 30.f, 60.f, 120.f, 144.f, 0.f };
 	const EWindowMode::Type WindowModes[3] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
@@ -179,7 +179,7 @@ void UWBP_SettingsPanel::BuildLayout()
 		return FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, Name, Label, Fill, bFillSpace);
 	};
 	Bind(AddFooterBtn(TEXT("Btn_SettingsDefaults"), TEXT("VARSAYILAN"), RYStyle::BtnFill, true), [this]() { ResetDefaults(); });
-	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERI"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
+	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERİ"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
 	Bind(AddFooterBtn(TEXT("Btn_SettingsApply"), TEXT("UYGULA"), RYStyle::GoodFill, false), [this]() { ApplyAndSave(); });
 }
 

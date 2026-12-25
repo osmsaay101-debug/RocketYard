@@ -97,11 +97,11 @@ FString USteamLobbySubsystem::GetOnlineStatusLabel() const
 	if (IsSteamSubsystemActive())
 	{
 		return bLobbyOpen
-			? TEXT("STEAM AKTIF (AppID 480)  •  ODA ACIK (HOST)")
-			: TEXT("STEAM AKTIF (AppID 480)");
+			? TEXT("STEAM AKTİF (AppID 480)  •  ODA AÇIK (HOST)")
+			: TEXT("STEAM AKTİF (AppID 480)");
 	}
 	return bLobbyOpen
-		? TEXT("YEREL LAN MODU  •  ODA ACIK (HOST)")
+		? TEXT("YEREL LAN MODU  •  ODA AÇIK (HOST)")
 		: TEXT("YEREL LAN MODU (Steam Kapalı)");
 }
 

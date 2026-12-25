@@ -143,7 +143,10 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	if (IsDiamond())
 	{
 		// G-25: no dig to start here; only the pickaxe's own blows count (ApplyPickaxeHit)
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elması çıkarmak için kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
+		if (UCOMP_PrisonerTools* Tools = InteractorPawn->FindComponentByClass<UCOMP_PrisonerTools>(); !Tools || Tools->RequireTool(UCOMP_PrisonerTools::Pick)) // G-150
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elması çıkarmak için kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
+		}
 		return;
 	}
 
@@ -155,6 +158,11 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Başka bir mahkûm şu an bu damarı kazıyor!")), ENotifySeverity::Warning);
 		return;
+	}
+
+	if (UCOMP_PrisonerTools* Tools = InteractorPawn->FindComponentByClass<UCOMP_PrisonerTools>(); Tools && !Tools->RequireTool(UCOMP_PrisonerTools::Pick))
+	{
+		return; // G-150: the dig is done with his own pickaxe
 	}
 
 	ActiveMiner = Interactor;

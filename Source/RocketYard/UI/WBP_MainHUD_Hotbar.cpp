@@ -119,10 +119,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	for (int32 Idx = 0; Idx < NumTools; ++Idx)
 	{
 		UVerticalBox* SlotCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("HotbarCol_%d"), Idx + 1));
-		if (Idx >= 4)
-		{
-			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83, G-84, G-87: the tick shows them to who has bought them
-		}
+		SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83, G-84, G-87, G-150: the tick shows them to who has the tool
 		if (UHorizontalBoxSlot* HSlot = HotbarRow->AddChildToHorizontalBox(SlotCol))
 		{
 			HSlot->SetVerticalAlignment(VAlign_Bottom);

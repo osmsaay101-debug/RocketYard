@@ -20,9 +20,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
 	static int32 CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir);
 
-	/** G-82: the upgrade screen with this tool chosen, the pieces of this level on its model */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
-	static bool CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName);
+	/** G-152: the upgrade page with this tool chosen and made-up levels (UCOMP_PrisonerTools::Pick...), money and tools he does not own,
+	 *  as a screen of this size shows it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject", AutoCreateRefTerm = "Levels,NotOwned"))
+	static bool CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, const TArray<int32>& Levels, const TArray<int32>& NotOwned, int32 Money,
+		const FString& OutDir, const FString& FileName, int32 Width = 1920, int32 Height = 1080);
 
 	/** G-98: the trade window of this buyer (a BoatId, or None = the black market) with this pocket (ItemId, how many); Asked = the
 	 *  price typed in, 0 = none. bBuying: the counter of the black market */

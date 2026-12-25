@@ -6,6 +6,7 @@ Football pitch, basketball half court and gym mat of the dorm island (G-27).
 Names: goal hoop football basketball bench flag   (props, baked with dorm_detail_kit)
        turf dirt asphalt courtpaint rubber        (seamless tiling sets, 1024 px)
        masks grounds                              (2048 px masks; large meshes with a 0..1 UV)
+       pitch                                      (mask and mesh of the football pitch only)
        fields                                     (masks and meshes of the two pitches only: what the layout editor needs, G-129)
        look_pitch look_court look_gym             (pictures of everything together, made from the exported files)
 Without names everything is built. FIELD_TEX=512 makes quick bakes of the props while shaping.
@@ -372,6 +373,7 @@ LAYOUT = json.load(open(os.environ.get("RY_DORM_LAYOUT") or os.path.join(os.path
 PITCH, COURT = [(LAYOUT[k]["w"] / 100.0, LAYOUT[k]["l"] / 100.0) for k in ("football", "basketball")]
 GYM = (5.4, 10.4)
 PK, CK = (PITCH[0] / 13.0, PITCH[1] / 21.0), (COURT[0] / 13.0, COURT[1] / 11.0)
+GOAL_LINE = 1.65                                                                 # G-151: from the pitch's end to the goal line: the net stands before the wall. The same in Tools/UE5/dorm_layout_g129.py and Tools/DormEditor/index.html
 RING_X = -COURT[0] / 2 + 1.25                                                    # the middle of the ring on the court
 BREAK = (Vector((COURT[0] / 2 - 1.75, -COURT[1] / 2)), Vector((COURT[0] / 2, -COURT[1] / 2 + 2.15)))  # the sunken corner
 
@@ -441,8 +443,8 @@ def pitch_wear():
     wob, mid, fine = metric_noise(PITCH, 1.2, 0.15, 2.5, 61), metric_noise(PITCH, 0.9, 0.8, 14, 62), metric_noise(PITCH, 0.3, 8, 80, 63)
     g = np.zeros_like(X)
     for s in (-1, 1):
-        g = np.maximum(g, blob(X, Y, 0.15 * s, s * (PITCH[1] / 2 - 0.75), 1.75, 1.05, wob))
-        g = np.maximum(g, 0.8 * blob(X, Y, -0.3 * s, s * (PITCH[1] / 2 - 2.5), 1.15, 1.3, wob))
+        g = np.maximum(g, blob(X, Y, 0.15 * s, s * (PITCH[1] / 2 - GOAL_LINE - 0.45), 2.15, 1.1, wob))
+        g = np.maximum(g, 0.8 * blob(X, Y, -0.3 * s, s * (PITCH[1] / 2 - GOAL_LINE - 2.3), 1.35, 1.3, wob))
     g = np.maximum(g, 0.85 * blob(X, Y, 0.1, 0.0, 1.35, 1.15, wob))
     # the short cut everybody takes across the pitch
     bow = 0.55 * np.sin((Y / PK[1] + 10.5) / 21 * PI) + 0.12 * wob
@@ -460,7 +462,7 @@ def make_pitch_mask():
     X, Y, g, wob, mid, fine = pitch_wear()
     sx, sy = metric_noise(PITCH, 1.4, 0.2, 2.0, 64), metric_noise(PITCH, 1.4, 0.2, 2.0, 65)
     x, y = X + 0.014 * sx, Y + 0.014 * sy
-    hx, hy = PITCH[0] / 2 - 0.25, PITCH[1] / 2 - 0.25
+    hx, hy = PITCH[0] / 2 - 0.25, PITCH[1] / 2 - GOAL_LINE
     d = rect_dist(x, y, -hx, -hy, hx, hy)
     d = np.minimum(d, np.where(np.abs(x) < hx, np.abs(y), 9))
     r = np.hypot(x, y)
@@ -468,7 +470,7 @@ def make_pitch_mask():
     d = np.minimum(d, np.maximum(r - 0.06, 0))
     inside = (np.abs(x) < hx) & (np.abs(y) < hy)
     for s in (-1, 1):
-        d = np.minimum(d, rect_dist(x, y * s, -2.5, hy - 2.2, 2.5, hy))
+        d = np.minimum(d, rect_dist(x, y * s, -3.1, hy - 2.7, 3.1, hy))
         for q in (-1, 1):
             d = np.minimum(d, np.where(inside, np.abs(np.hypot(x - q * hx, y - s * hy) - 0.6), 9))
     line = sm(0.040 + 0.005 * mid - d, -0.005, 0.007)
@@ -1058,7 +1060,64 @@ def sandbag(a, loc, rot, seed, size=(0.42, 0.25, 0.13)):
 # ---------------------------------------------------------------------------------------------------------------------
 # props
 # ---------------------------------------------------------------------------------------------------------------------
+def export_with_hulls(ob, hulls):
+    """The FBX once more with its collision: UCX_<name>_nn, one convex hull each"""
+    made = []
+    for i, pts in enumerate(hulls):
+        b = bmesh.new()
+        for p in pts:
+            b.verts.new(p)
+        bmesh.ops.convex_hull(b, input=b.verts)
+        bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
+        me = bpy.data.meshes.new("UCX_%s_%02d" % (ob.name, i))
+        b.to_mesh(me)
+        b.free()
+        o = bpy.data.objects.new(me.name, me)
+        bpy.context.scene.collection.objects.link(o)
+        made.append(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in made + [ob]:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, ob.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z",
+                             mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=False)
+    print("[KIT] %s: %d hulls" % (ob.name, len(made)))
+    for o in made:
+        bpy.data.objects.remove(o)
+
+
+GOAL = (1.75, 2.25, 0.04, 1.0)                                                   # posts' middle, height of the bar's middle, radius, depth of the net
+
+
+def goal_bar(x):
+    """The crossbar with the dent of a hundred pull-ups"""
+    return Vector((x, 0.012 * math.exp(-((x - 0.3) / 0.35) ** 2), GOAL[1] - 0.036 * math.exp(-((x - 0.3) / 0.46) ** 2) - 0.007 * math.cos(x * 0.88)))
+
+
+def goal_post(s):
+    W, H = GOAL[:2]
+    return [(s * W, 0, 0.006), (s * W + 0.003, 0.004, 0.6), (s * W + (0.008 if s > 0 else -0.002), 0.006, 1.35), (s * W, 0, H - 0.008)]
+
+
+def goal_hulls(W, H, R, D, roof):
+    """G-151, collision: round posts and bar, and the net as closed walls that begin at the cords and are thick to the outside, so a hard shot neither goes through nor hangs in it.
+    roof: (y, z) of the net from behind the bar over the rear edge to the ground."""
+    T, out = 0.05, []
+    ring = lambda r: [(r * math.cos(PI * (k + 0.5) / 4), r * math.sin(PI * (k + 0.5) / 4)) for k in range(8)]
+    for s in (-1, 1):
+        out.append([(s * W + u, v, z) for u, v in ring(R * 1.08) for z in (0.0, H)])
+        out.append([(s * (W + t), y, z) for y, z in [(R, 0.0)] + [(R, roof[0][1])] + roof[1:] for t in (0.012, 0.012 + T)])
+    out.append([(x, u, H + v) for u, v in ring(R * 1.08) for x in (-W - R, W + R)])
+    for x0, x1, y0 in ((-1.55, -0.96, D - 0.13), (1.09, 1.51, D - 0.05)):          # the sandbags and the cinder block
+        out.append([(x, y, z) for x in (x0, x1) for y in (y0, D + 0.15) for z in (0.0, 0.22)])
+    for (y0, z0), (y1, z1) in zip(roof, roof[1:]):
+        n = Vector((0, z0 - z1, y1 - y0)).normalized() * T
+        out.append([(x, y + k * n.y, max(0.0, z + k * n.z)) for y, z in ((y0, z0), (y1, z1)) for x in (-W - T, W + T) for k in (0, 1)])
+    return out
+
+
 def build_goal():
+    """G-151: 3.5 m wide and 2.3 m high (it was 2.8 x 1.9), the net's cords and cells as before. The weights lie so that nothing reaches further back than 1.18 m."""
     a = Asset("SM_Dorm_Goal", seed=11)
     style("goal_paint", like="paint_white", a="#DAD5C7", b="#B9B19D", wear=0.85, rust=0.6, rough=0.5, streaks=0.8, edge=0.01)
     style("weld", like="steel_rusty", a="#5A4436", b="#3E332C", bump=0.25)
@@ -1068,23 +1127,20 @@ def build_goal():
     N = Nodes("sack")
     N.bump(N.m("MULTIPLY", N.m("SINE", N.m("MULTIPLY", N.n("ShaderNodeSeparateXYZ", {0: N.pc}).outputs[0], 900.0)),
                N.m("SINE", N.m("MULTIPLY", N.n("ShaderNodeSeparateXYZ", {0: N.pc}).outputs[1], 900.0))), 0.0007)
-    W, H, R, D, rnd = 1.365, 1.865, 0.035, 0.72, random.Random(2)
+    (W, H, R, D), bar, rnd = GOAL, goal_bar, random.Random(2)
 
-    # crossbar with the dent of a hundred pull-ups
-    bar = lambda x: Vector((x, 0.012 * math.exp(-((x - 0.3) / 0.35) ** 2), H - 0.034 * math.exp(-((x - 0.3) / 0.42) ** 2) - 0.006 * math.cos(x * 1.1)))
-    a.tube([bar(-W - R + (2 * W + 2 * R) * i / 26) for i in range(27)], R, "goal_paint", segs=16)
+    a.tube([bar(-W - R + (2 * W + 2 * R) * i / 32) for i in range(33)], R, "goal_paint", segs=16)
     for s in (-1, 1):
-        lean = 0.012 * s
-        a.tube([(s * W + lean * 0, 0, 0.006), (s * W + 0.003, 0.004, 0.5), (s * W + (0.008 if s > 0 else -0.002), 0.006, 1.1), (s * W, 0, H - 0.008)], R, "goal_paint", segs=16, smooth_path=4)
+        a.tube(goal_post(s), R, "goal_paint", segs=16, smooth_path=4)
         weld(a, (s * W, 0, H - R - 0.004), (0, 0, 1), R - 0.001, 0.006, seed=s + 5)
         # foot plate with two spikes
-        a.box((0.15, 0.13, 0.009), (s * W, 0, 0.0045), "steel_rusty", bevel=0.002)
+        a.box((0.17, 0.15, 0.009), (s * W, 0, 0.0045), "steel_rusty", bevel=0.002)
         weld(a, (s * W, 0, 0.011), (0, 0, 1), R, 0.005, seed=s + 8)
         for q in (-1, 1):
-            a.bolt((s * W + q * 0.056, 0.045 * q, 0.009), r=0.011)
+            a.bolt((s * W + q * 0.064, 0.053 * q, 0.009), r=0.012)
         # corner gusset
         t = bmesh.new()
-        tri = [(0, 0), (0.17, 0), (0.15, -0.02), (0.02, -0.15), (0, -0.17)]
+        tri = [(0, 0), (0.20, 0), (0.18, -0.02), (0.02, -0.18), (0, -0.20)]
         A, B = [[t.verts.new((-s * x, y, z)) for x, z in tri] for y in (-0.003, 0.003)]
         t.faces.new(A)
         t.faces.new(B)
@@ -1093,15 +1149,15 @@ def build_goal():
         a.add(t, "goal_paint", (s * (W - R + 0.004), 0, H - R + 0.004))
         # stay: back from the corner, then down to the ground bar
         dent = 0.03 if s < 0 else 0.0
-        stay = [(s * W, 0.0, H - 0.02), (s * W, 0.16, H - 0.022), (s * W, 0.29, H - 0.03), (s * W, 0.35, H - 0.09), (s * (W - 0.004), 0.40, H - 0.25),
-                (s * (W - dent), 0.50, 1.05), (s * W, 0.66, 0.28), (s * W, D, 0.03)]
-        a.tube(stay, 0.018, "goal_paint", segs=10, smooth_path=3)
+        stay = [(s * W, 0.0, H - 0.02), (s * W, 0.30, H - 0.04), (s * W, 0.56, H - 0.075), (s * W, 0.66, H - 0.16), (s * (W - 0.004), 0.71, H - 0.34),
+                (s * (W - dent), 0.835, 1.15), (s * W, 0.95, 0.34), (s * W, D, 0.03)]
+        a.tube(stay, 0.020, "goal_paint", segs=10, smooth_path=3)
         weld(a, (s * W, R + 0.001, H - 0.021), (0, 1, 0), 0.018, 0.005, seed=s + 12, n=10)
         a.tube([(s * W, R - 0.004, 0.024), (s * W, D, 0.024)], 0.018, "steel_rusty" if s > 0 else "goal_paint", segs=10)
         weld(a, (s * W, R + 0.001, 0.024), (0, 1, 0), 0.018, 0.004, seed=s + 17, n=10)
         # a brace half way
-        a.tube([(s * W, R - 0.006, 0.92), (s * W, 0.515 if s > 0 else 0.52, 0.94)], 0.011, "steel_rusty", segs=8)
-    a.tube([(-W - 0.018, D, 0.024), (-0.5, D + 0.006, 0.026), (0.4, D - 0.008, 0.022), (W + 0.018, D, 0.024)], 0.018, "goal_paint", segs=10, smooth_path=3)
+        a.tube([(s * W, R - 0.006, 1.12), (s * W, 0.836 if s > 0 else 0.841, 1.15)], 0.012, "steel_rusty", segs=8)
+    a.tube([(-W - 0.018, D, 0.024), (-0.6, D + 0.006, 0.026), (0.5, D - 0.008, 0.022), (W + 0.018, D, 0.024)], 0.018, "goal_paint", segs=10, smooth_path=4)
     # splint over the dent, held by wire
     c = bar(0.3)
     a.box((0.46, 0.034, 0.005), c + Vector((0, 0, -R - 0.002)), "steel_rusty", bevel=0.0015)
@@ -1110,8 +1166,8 @@ def build_goal():
         coil(a, bar(0.3 + q) + Vector((0, -0.001, -0.004)), (1, 0, 0), R + 0.0085, 4.2, 0.0055, 0.0022, "steel_dark", sides=4, per=12, seed=int(q * 100))
 
     # -- the net ------------------------------------------------------------------------------------------------------
-    nx, nv = 25, 19
-    path = [Vector((0, 0.030, H - 0.012)), Vector((0, 0.20, H - 0.006)), Vector((0, 0.36, H - 0.07)), Vector((0, 0.41, H - 0.27)), Vector((0, 0.52, 1.05)), Vector((0, 0.68, 0.28)), Vector((0, D + 0.012, 0.045))]
+    nx, nv = 28, 22
+    path = [Vector((0, 0.034, H - 0.012)), Vector((0, 0.30, H - 0.024)), Vector((0, 0.575, H - 0.06)), Vector((0, 0.68, H - 0.15)), Vector((0, 0.727, H - 0.34)), Vector((0, 0.852, 1.15)), Vector((0, 0.967, 0.34)), Vector((0, D + 0.012, 0.045))]
     cum = [0.0]
     for p, q in zip(path, path[1:]):
         cum.append(cum[-1] + (q - p).length)
@@ -1127,12 +1183,12 @@ def build_goal():
             u, v = i / nx, j / nv
             p = on_path(v)
             s = math.sin(PI * u) ** 0.7
-            top = math.exp(-((v - 0.17) / 0.12) ** 2)
+            top = math.exp(-((v - 0.20) / 0.12) ** 2)
             mid = math.sin(PI * min(1, max(0, (v - 0.12) / 0.88)))
             x = (2 * u - 1) * (W - 0.004)
             p = Vector((x, p.y, p.z))
-            scal = abs(math.sin(u * nx / 3 * PI / 1.0))  # it hangs between its ties
-            p.z -= s * (0.16 * top + 0.025) + 0.03 * scal * max(0, 1 - 7 * v)
+            scal = abs(math.sin(u * nx / 3.5 * PI))  # it hangs between its ties
+            p.z -= s * (0.13 * top + 0.025) + 0.03 * scal * max(0, 1 - 7 * v)
             p.y += s * mid * (0.035 * math.sin(5 * u + 1) - 0.05 * math.sin(2.5 * PI * v)) - 0.02 * s * top
             if v > 0.8:  # torn off the ground bar on one side and lying in folds
                 loose = math.exp(-((u - 0.66) / 0.13) ** 2) * (v - 0.8) / 0.2
@@ -1153,7 +1209,7 @@ def build_goal():
             l = rnd.uniform(0.4, 0.9)
             runs.append([s, s.lerp(e, 0.5 * l) + Vector((0, rnd.uniform(-0.01, 0.015), -0.018)), s.lerp(e, 0.62 * l) + Vector((rnd.uniform(-0.01, 0.01), rnd.uniform(-0.01, 0.02), -0.018 - 0.07 * l))])
     for s in (-1, 1):
-        sn, rows, cs = {}, 18, 5
+        sn, rows, cs = {}, 19, 7
         for j in range(rows + 1):
             z = 0.045 + (H - 0.10) * j / rows
             k = next((i for i in range(1, len(path)) if path[i].z <= z), len(path) - 1)
@@ -1163,7 +1219,7 @@ def build_goal():
                 w = i / cs
                 bulge = 0.03 * math.sin(PI * w) * math.sin(PI * j / rows) * (1 + 0.4 * math.sin(j))
                 sn[i, j] = Vector((s * (W + 0.0 + bulge) + rnd.uniform(-0.004, 0.004), 0.03 + (ym - 0.03) * w + rnd.uniform(-0.007, 0.007) * (0 < i < cs), z - 0.025 * math.sin(PI * w) + rnd.uniform(-0.008, 0.008)))
-        bad = (lambda k: math.hypot((k[0] - 3) / 1.6, (k[1] - 5) / 2.2) < 1) if s > 0 else (lambda k: math.hypot((k[0] - 2) / 1.2, (k[1] - 12) / 1.6) < 1)
+        bad = (lambda k: math.hypot((k[0] - 4) / 1.6, (k[1] - 5) / 2.2) < 1) if s > 0 else (lambda k: math.hypot((k[0] - 3) / 1.2, (k[1] - 12) / 1.6) < 1)
         ln = [[(i, j) for j in range(rows + 1)] for i in range(cs + 1)] + [[(i, j) for i in range(cs + 1)] for j in range(rows + 1)]
         runs += cut_runs(sn, lambda p, q: not bad(p) and not bad(q), ln)
     a.density = 0.8
@@ -1193,28 +1249,29 @@ def build_goal():
         L.append(nodes[i + (i == 18) * d, j] + Vector((0, 0.006, 0)))
     strands(a, [L], 0.0032, "net_blue", sides=4)
     # ties on the crossbar and along the stays and the ground bar
-    for k in range(13):
-        x = -W + 0.07 + (2 * W - 0.14) * k / 12
+    for k in range(17):
+        x = -W + 0.07 + (2 * W - 0.14) * k / 16
         if abs(x - 0.3) > 0.2:
             coil(a, bar(x) + Vector((0, 0, 0)), (1, 0.1 * math.sin(k), 0), R + 0.003, 1.6 + (k % 3) * 0.5, 0.008, 0.003, "rope" if k % 4 else "net_blue", sides=3, per=9, seed=k)
     for s in (-1, 1):
-        for z0, y0 in ((H - 0.028, 0.22), (1.32, 0.465), (0.72, 0.565), (0.36, 0.643)):
+        for z0, y0 in ((H - 0.040, 0.30), (1.62, 0.762), (1.00, 0.856), (0.45, 0.935)):
             coil(a, (s * W, y0, z0), (0, 0.15, 1) if z0 < 1.5 else (0, 1, 0), 0.021, 2.0, 0.007, 0.0028, "rope", sides=4, per=8, seed=int(z0 * 50))
-    for x in (-1.1, -0.7, -0.25, 1.0):
+    for x in (-1.60, -0.80, -0.30, 0.55):
         coil(a, (x, D, 0.025), (1, 0, 0), 0.021, 2.0, 0.007, 0.0028, "rope", sides=4, per=8, seed=int(x * 50))
     # weights: sacks on one side, a concrete block on the other
     a.density = 0.75
-    sandbag(a, (-0.98, D + 0.02, 0.0), (0.0, 0.02, 0.12), 3, (0.46, 0.27, 0.13))
-    sandbag(a, (-0.90, D - 0.005, 0.103), (0.03, -0.05, 2.9), 4, (0.42, 0.24, 0.12))
-    tilt, c = -0.358, Vector((1.02, 0.779, 0.122))  # one edge on the ground, leaning on the bar
+    sandbag(a, (-1.28, D + 0.01, 0.0), (0.0, 0.02, 0.07), 3, (0.50, 0.27, 0.14))
+    sandbag(a, (-1.19, D - 0.005, 0.111), (0.03, -0.05, 3.03), 4, (0.44, 0.24, 0.12))
+    tilt, c = -0.358, Vector((1.30, D + 0.046, 0.122))  # one edge on the ground, leaning on the bar
     cinder(a, c, (tilt, 0, 0), 5)
     sq = [c + Vector((x, y * math.cos(tilt) - z * math.sin(tilt), y * math.sin(tilt) + z * math.cos(tilt))) for x, y, z in
           ((0.0, -0.098, -0.098), (0.004, 0.098, -0.098), (0.006, 0.098, 0.098), (0.002, -0.098, 0.098), (-0.005, -0.098, -0.098))]
     strands(a, [sq, [p + Vector((0.010, 0, 0)) for p in sq]], 0.0035, "rope", 5)
     knots(a, [sq[3]], 0.011, "rope")
     ob = a.finish(tex=tex_size(2048), cam=(0.75, -1.25, 0.45))
-    shoot("SM_Dorm_Goal_back", ((-0.9, 0.2, 0.0), (0.6, 0.9, 1.2)), (-0.6, 1.2, 0.5))
-    shoot("SM_Dorm_Goal_corner", ((0.0, -0.1, 1.45), (0.7, 0.2, 1.9)), (0.3, -1.2, 0.1))
+    export_with_hulls(ob, goal_hulls(W, H, R, D, [(R, H + 0.012), (0.56, H - 0.050), (0.72, H - 0.18), (D + 0.02, 0.0)]))
+    shoot("SM_Dorm_Goal_back", ((-1.2, 0.3, 0.0), (0.8, 1.2, 1.5)), (-0.6, 1.2, 0.5))
+    shoot("SM_Dorm_Goal_corner", ((0.0, -0.1, 1.75), (0.8, 0.2, 2.3)), (0.3, -1.2, 0.1))
     return ob
 
 
@@ -1798,7 +1855,7 @@ def look_pitch():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ground_plane()
     place("SM_Dorm_PitchGround", ground_mat("pitch", "T_Dorm_PitchMask", ("Turf", 1.5), ("Dirt", 2.0), "#E4E0D2"))
-    gl = PITCH[1] / 2 - 0.25
+    gl = PITCH[1] / 2 - GOAL_LINE
     place("SM_Dorm_Goal", loc=(0, gl, 0.012))
     place("SM_Dorm_Goal", loc=(0, -gl, 0.012), yaw=PI)
     for x, y in ((6.25, gl), (-6.25, gl), (6.25, -gl), (-6.25, -gl)):
@@ -1835,7 +1892,7 @@ def look_gym():
 JOBS = [("goal", build_goal), ("hoop", build_hoop), ("football", build_football), ("basketball", build_basketball), ("bench", build_bench), ("flag", build_flag),
         ("turf", tile_turf), ("dirt", tile_dirt), ("asphalt", tile_asphalt), ("courtpaint", tile_courtpaint), ("rubber", tile_rubber),
         ("masks", lambda: (make_pitch_mask(), make_court_mask(), make_gym_mask())),
-        ("grounds", None), ("fields", lambda: (make_pitch_mask(), make_court_mask(), grounds((make_pitch_ground, make_court_ground)))), ("look_pitch", look_pitch), ("look_court", look_court), ("look_gym", look_gym)]
+        ("grounds", None), ("pitch", lambda: (make_pitch_mask(), grounds((make_pitch_ground,)))), ("fields", lambda: (make_pitch_mask(), make_court_mask(), grounds((make_pitch_ground, make_court_ground)))), ("look_pitch", look_pitch), ("look_court", look_court), ("look_gym", look_gym)]
 
 
 def grounds(which=(make_pitch_ground, make_court_ground, make_gym_mat)):

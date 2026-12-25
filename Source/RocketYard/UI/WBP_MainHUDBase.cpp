@@ -8,11 +8,6 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	{
 		Mat_DualRing = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_DualRing.M_UI_DualRing"));
 	}
-	if (!Mat_ItemPreview3D)
-	{
-		Mat_ItemPreview3D = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/IronBrass/M_UI_ItemPreview3D.M_UI_ItemPreview3D"));
-	}
-	if (!Tex_IB_UpgradeBackdrop) Tex_IB_UpgradeBackdrop = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_UpgradeBackdrop.T_UI_IB_UpgradeBackdrop"));
 	if (!Tex_IconSafe)          Tex_IconSafe          = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Safe.T_Icon_IB_Safe"));
 	if (!Tex_IconBackpack)      Tex_IconBackpack      = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Backpack.T_Icon_IB_Backpack"));
 	if (!Tex_IconTallow)        Tex_IconTallow        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Tallow.T_Icon_IB_Tallow"));
@@ -227,15 +222,12 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 {
 	if (bIsUpgradeOpen)
 	{
-		if (!bUpgradeShowingCharTab && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+		const FVector2D ScreenPos = InMouseEvent.GetScreenSpacePosition();
+		if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && !IsOverUpgradeControl(ScreenPos)) // G-152: beside the cards it turns the tool
 		{
-			const FVector2D ScreenPos = InMouseEvent.GetScreenSpacePosition();
-			if (Img_UpgradePreview3D && Img_UpgradePreview3D->GetCachedGeometry().IsUnderLocation(ScreenPos))
-			{
-				bIsRotatingUpgrade3D = true;
-				UpgradeDragLastPos = ScreenPos;
-				return FReply::Handled().CaptureMouse(TakeWidget());
-			}
+			bIsRotatingUpgrade3D = true;
+			UpgradeDragLastPos = ScreenPos;
+			return FReply::Handled().CaptureMouse(TakeWidget());
 		}
 		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 	}
@@ -307,6 +299,17 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 }
 
+FReply UWBP_MainHUDBase::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// G-152: what no button of the page took ends here. In the game it would swing his tool, and take the keyboard away from the page
+	return bIsUpgradeOpen ? FReply::Handled() : Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UWBP_MainHUDBase::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	return bIsUpgradeOpen ? FReply::Handled() : Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+}
+
 FReply UWBP_MainHUDBase::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	if (bIsUpgradeOpen && bIsRotatingUpgrade3D && UpgradePreviewStage)
@@ -314,7 +317,7 @@ FReply UWBP_MainHUDBase::NativeOnMouseMove(const FGeometry& InGeometry, const FP
 		const FVector2D CurPos = InMouseEvent.GetScreenSpacePosition();
 		const FVector2D Delta = CurPos - UpgradeDragLastPos;
 		UpgradeDragLastPos = CurPos;
-		UpgradePreviewStage->AddDragRotation(-Delta.X * 0.55f, -Delta.Y * 0.35f);
+		UpgradePreviewStage->AddDragRotation(-Delta.X * 0.4f, Delta.Y * 0.3f);
 		return FReply::Handled();
 	}
 
@@ -356,9 +359,9 @@ FReply UWBP_MainHUDBase::NativeOnMouseButtonUp(const FGeometry& InGeometry, cons
 
 FReply UWBP_MainHUDBase::NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	if (bIsUpgradeOpen && !bUpgradeShowingCharTab && UpgradePreviewStage)
+	if (bIsUpgradeOpen)
 	{
-		UpgradePreviewStage->AddZoomDelta(InMouseEvent.GetWheelDelta());
+		StepUpgradeTool(InMouseEvent.GetWheelDelta() > 0.f ? -1 : 1);
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
@@ -374,6 +377,7 @@ FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 			CloseUpgradeMenu();
 			return FReply::Handled();
 		}
+		PickUpgradeToolByKey(Key);
 		return FReply::Handled();
 	}
 	if (bIsPauseOpen)

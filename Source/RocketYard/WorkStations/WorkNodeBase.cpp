@@ -2,6 +2,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
 
 AWorkNodeBase::AWorkNodeBase()
 {
@@ -37,6 +38,13 @@ int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 420.f)
 	{
 		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasina cok uzaksin.")), ENotifySeverity::Warning);
+		return 0;
+	}
+	// G-150: the work is done with his own tool
+	const int32 Needed = JobType == EWorkJobType::Mining ? UCOMP_PrisonerTools::Pick : JobType == EWorkJobType::Woodcutting ? UCOMP_PrisonerTools::Axe
+		: JobType == EWorkJobType::Fishing ? UCOMP_PrisonerTools::Rod : INDEX_NONE;
+	if (Needed != INDEX_NONE && !Prisoner->GetToolsComponent()->RequireTool(Needed))
+	{
 		return 0;
 	}
 

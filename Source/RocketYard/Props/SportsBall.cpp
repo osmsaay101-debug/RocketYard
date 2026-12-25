@@ -16,6 +16,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/RYFirstPersonHands.h"
+#include "Props/FootballScoreboard.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -24,7 +25,6 @@ namespace
 {
 	// SM_Dorm_Hoop's origin is on the ground under the middle of the ring
 	const FName BallHoopTag(TEXT("RY_Hoop"));
-	const FName BallGoalTag(TEXT("RY_Goal"));
 	constexpr float HoopRingZ = 305.f;
 	constexpr float HoopNetLength = 42.f;
 	constexpr float HoopRingRadius = 22.5f;
@@ -214,6 +214,7 @@ void ASportsBall::Kick(const ACH_Prisoner* Kicker)
 	IgnoredBody = Kicker;
 	IgnoreUntil = Now + 0.4;
 	LastTouchTime = Now;
+	LetGoBy = nullptr;
 	SetBallVelocity(Dir * KickSpeed + Run);
 	// rolls forward about the axis across the kick
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal() * 1400.f);
@@ -332,6 +333,7 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 		LastTouchTime = Now;
 		LostTime = 0.f;
 		HolderSpot = Holder->GetActorLocation();
+		LetGoBy = Holder;
 		if (!CanKeepHolding(Holder))
 		{
 			if (Holder->GetCarriedActor() == this)
@@ -394,9 +396,19 @@ void ASportsBall::PutDownSafely()
 
 void ASportsBall::GoHome()
 {
+	PutOnSpot(Home.GetLocation() - FVector(0.f, 0.f, BallRadius));
+}
+
+void ASportsBall::PutOnSpot(const FVector& Ground)
+{
+	if (!HasAuthority() || GetAttachParentActor())
+	{
+		return;
+	}
 	LostTime = 0.f;
 	LastTouchTime = GetWorld()->GetTimeSeconds();
-	SetActorLocationAndRotation(Home.GetLocation() + FVector(0.f, 0.f, 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	LetGoBy = nullptr;
+	SetActorLocationAndRotation(Ground + FVector(0.f, 0.f, BallRadius + 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	SetBallVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 }
@@ -477,6 +489,7 @@ void ASportsBall::TouchBodies()
 		if (!Wanted.Equals(Velocity, 1.f))
 		{
 			LastTouchTime = Now;
+			LetGoBy = nullptr;
 			SetBallVelocity(Wanted);
 		}
 	}
@@ -511,12 +524,25 @@ void ASportsBall::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 {
 	const float Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s
 	const bool bHoop = OtherActor && OtherActor->ActorHasTag(BallHoopTag);
-	const bool bGoal = OtherActor && OtherActor->ActorHasTag(BallGoalTag);
+	const bool bGoal = OtherActor && OtherActor->ActorHasTag(RYFootballGoal::Tag);
 
-	if (bGoal && OtherActor->GetActorTransform().InverseTransformPosition(GetActorLocation()).Y < -BallRadius)
+	const FVector InGoal = bGoal ? OtherActor->GetActorTransform().InverseTransformPosition(GetActorLocation()) : FVector::ZeroVector;
+	if (bGoal && InGoal.Y < -BallRadius)
 	{
-		// Behind the line it is the net: it catches the ball instead of throwing it back
-		SetBallVelocity(Body->GetPhysicsLinearVelocity() * FVector(0.3f, 0.3f, 0.8f));
+		// Behind the line it is the net: it catches the ball instead of throwing it back. On top of it (G-151) only the fall is caught, so it rolls off
+		if (InGoal.Z < RYFootballGoal::BarZ)
+		{
+			if (Change > 30.f) // not when it only lies against it: it can be kicked out again
+			{
+				const FVector FromNet = (GetActorLocation() - Hit.ImpactPoint).GetSafeNormal();
+				const FVector Velocity = Body->GetPhysicsLinearVelocity();
+				SetBallVelocity((Velocity - FromNet * FMath::Max(0.0, Velocity | FromNet) * NetCatch) * FVector(0.3f, 0.3f, 0.8f));
+			}
+		}
+		else if (Change > 120.f)
+		{
+			SetBallVelocity(Body->GetPhysicsLinearVelocity() * FVector(0.7f, 0.7f, 0.3f));
+		}
 		return;
 	}
 
@@ -556,8 +582,9 @@ void ASportsBall::Multicast_Sound_Implementation(uint8 Kind, float Strength)
 
 void ASportsBall::UpdateVisual()
 {
-	const ACH_Prisoner* Holder = GetHolder();
+	ACH_Prisoner* Holder = GetHolder();
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	URYFirstPersonHands::TickBeforeHandsOf(*this, BeforeHandsOf, bOwnView ? Holder : nullptr);
 	// G-55: the living hands hold it; the static pair is only the stand-in while their mesh is missing
 	URYFirstPersonHands* LivingHands = bOwnView && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
 	const bool bStaticHands = bOwnView && !LivingHands;
@@ -603,15 +630,18 @@ void ASportsBall::UpdateVisual()
 		{
 			At = FMath::Lerp(Eye, At, FMath::Max(Wall.Time, 0.6f)); // close to a wall: the ball is held nearer, not inside it
 		}
-		const FQuat Tilt = View.GetRotation() * FRotator(14.f * Charge, 0.f, 0.f).Quaternion();
-		Visual->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, 35.f, 0.f).Quaternion());
+		const FTransform InView(FRotator(14.f * Charge, 0.f, 0.f).Quaternion(), View.InverseTransformPosition(At));
+		// G-148: on the camera as it still stands. It turns to where he looks only after all ticks and takes along what hangs on it, the hands and this
+		const USceneComponent* Camera = Holder->GetFirstPersonHands() ? Holder->GetFirstPersonHands()->GetAttachParent() : nullptr;
+		const FTransform Drawn = InView * FTransform(Camera ? Camera->GetComponentQuat() : View.GetRotation(), Eye);
+		Visual->SetWorldLocationAndRotation(Drawn.GetLocation(), Drawn.GetRotation() * FRotator(0.f, 35.f, 0.f).Quaternion());
 		if (LivingHands)
 		{
-			LivingHands->HoldBetweenHands(FTransform(View.GetRotation().Inverse() * Tilt, View.InverseTransformPosition(At)), FVector(BallRadius));
+			LivingHands->HoldBetweenHands(InView, FVector(BallRadius));
 		}
 		else
 		{
-			Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
+			Hands->SetWorldLocationAndRotation(Drawn.GetLocation(), Drawn.GetRotation() * FRotator(0.f, -90.f, 0.f).Quaternion());
 		}
 	}
 	else if (Holder->GetMesh())

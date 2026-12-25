@@ -56,6 +56,12 @@ public:
 	/** Server: throws the held ball where the prisoner looks, harder with Charge (0..1) */
 	void Throw(ACH_Prisoner* Thrower, float Charge);
 
+	/** G-151, server: puts a free ball on this spot of the ground, where it lies still */
+	void PutOnSpot(const FVector& Ground);
+
+	/** G-151, server: who let it out of his hands; null as soon as a foot or a body has played it since */
+	ACH_Prisoner* GetLetGoBy() const { return LetGoBy.Get(); }
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
 	ESportsBallType BallType = ESportsBallType::Football;
 
@@ -96,6 +102,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play", meta = (ClampMin = "0", ClampMax = "0.95"))
 	float Bounciness = 0.62f;
+
+	/** G-151: so much of a bounce the goal's net swallows, so a hard shot stays in it */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play", meta = (ClampMin = "0", ClampMax = "1"))
+	float NetCatch = 0.9f;
 
 	/** Further than this from its place (or in the sea) the ball comes back after a few seconds */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Return")
@@ -170,6 +180,7 @@ private:
 	TWeakObjectPtr<const AActor> IgnoredBody;
 	double IgnoreUntil = 0.0;
 	double LastTouchTime = 0.0;
+	TWeakObjectPtr<ACH_Prisoner> LetGoBy;
 	double NextSoundTime = 0.0;
 	float LostTime = 0.f;
 	/** Where the holder was last, also when he has left the game */
@@ -185,4 +196,6 @@ private:
 	FQuat NetRotation = FQuat::Identity;
 	double NetTime = -1.0;
 	bool bWasHeld = false;
+	/** URYFirstPersonHands::TickBeforeHandsOf */
+	TWeakObjectPtr<ACH_Prisoner> BeforeHandsOf;
 };

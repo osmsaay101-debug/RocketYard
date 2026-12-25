@@ -39,14 +39,14 @@
 #include "UI/WBP_TradeWindow.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 
-static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
+static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height, float Scale = 1.f)
 {
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
 
 	TSharedRef<SWidget> SlateWidget = Widget->TakeWidget();
-	SlateWidget->SlatePrepass(1.0f);
+	SlateWidget->SlatePrepass(Scale);
 
 	UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(World, Width, Height, ETextureRenderTargetFormat::RTF_RGBA8_SRGB, FLinearColor(0.08f, 0.14f, 0.18f, 1.f), false);
 	if (!RT)
@@ -58,9 +58,9 @@ static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& Out
 
 	FWidgetRenderer Renderer(false, true);
 	Renderer.SetIsPrepassNeeded(true);
-	Renderer.DrawWidget(RT, SlateWidget, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
+	Renderer.DrawWidget(RT, SlateWidget, Scale, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
 	FlushRenderingCommands();
-	Renderer.DrawWidget(RT, SlateWidget, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
+	Renderer.DrawWidget(RT, SlateWidget, Scale, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
 	FlushRenderingCommands();
 
 	UKismetRenderingLibrary::ExportRenderTarget(World, RT, OutDir, FileName);
@@ -84,7 +84,8 @@ bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSu
 	return Widget && CaptureWidget(World, Widget, OutDir, FileName, Width, Height);
 }
 
-bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName)
+bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, const TArray<int32>& Levels, const TArray<int32>& NotOwned, int32 Money,
+	const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	UClass* HudClass = LoadClass<UWBP_MainHUDBase>(nullptr, TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"));
@@ -94,15 +95,8 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 		return false;
 	}
 	const TSharedRef<SWidget> Kept = Hud->TakeWidget(); // let go of, it would be built anew, with the screen closed
-	Hud->OpenUpgradeAt(ToolIdx);
-	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
-	{
-		for (int32 i = 0; i < 6; ++i)
-		{
-			Stage->ShowLevel(Level); // takes its picture
-		}
-	}
-	const bool bDone = CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+	Hud->ShowUpgradeForPicture(ToolIdx, Levels, NotOwned, Money, FIntPoint(Width, Height));
+	const bool bDone = CaptureWidget(World, Hud, OutDir, FileName, Width, Height, FMath::Min(Width, Height) / 1080.f);
 	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
 	{
 		Stage->Destroy();

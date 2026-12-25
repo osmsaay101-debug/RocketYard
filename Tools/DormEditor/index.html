@@ -255,14 +255,14 @@ const rect = (b, attrs, into) => el("rect", { x: b[0], y: b[1], width: b[2] - b[
 function pitch(g, key) {                                              // the lines as build_dorm_fields_g27.py draws them
   const p = at[key], foot = key === "football", ln = { fill: "none", stroke: "#e9e4d2", "stroke-width": foot ? 9 : 6, "stroke-opacity": .85 };
   rect(local(key), { fill: foot ? "#5f6f38" : "#8d4f3a" }, g);
-  const c = foot ? 25 : 15, hx = p.w / 2 - c, hy = p.l / 2 - c, G = el("g", ln, g);
+  const c = foot ? 25 : 15, hx = p.w / 2 - c, hy = p.l / 2 - (foot ? 165 : c), G = el("g", ln, g);
   rect([-hx, -hy, hx, hy], {}, G);
   if (foot) {
     el("path", { d: `M${-hx} 0H${hx}M180 0A180 180 0 1 1 -180 0A180 180 0 1 1 180 0` }, G);
     for (const s of [-1, 1]) {
-      el("rect", { x: -250, y: s > 0 ? hy - 220 : -hy, width: 500, height: 220 }, G);
+      el("rect", { x: -310, y: s > 0 ? hy - 270 : -hy, width: 620, height: 270 }, G);
       for (const q of [-1, 1]) el("path", { d: `M${q * (hx - 60)} ${s * hy}A60 60 0 0 ${q * s > 0 ? 1 : 0} ${q * hx} ${s * (hy - 60)}` }, G);
-      el("rect", { x: -150, y: s > 0 ? hy : -hy - 90, width: 300, height: 90, fill: "rgba(255,255,255,.35)" }, G);
+      el("rect", { x: -175, y: s > 0 ? hy : -hy - 110, width: 350, height: 110, fill: "rgba(255,255,255,.35)" }, G);
     }
   } else {
     const ring = -p.w / 2 + 125, r3 = Math.min(490, hy - 45), ft = ring + 350, side = -hx;

@@ -43,6 +43,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h"
+#include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -163,6 +164,7 @@ void UCOMP_PrisonerTools::BeginPlay()
 	if (Prisoner()->HasAuthority())
 	{
 		RestoreLevels(ToolLevels); // the ones that are missing start at 1
+		RefreshOwnedTools(); // G-150: a guest who comes later finds the stands standing
 	}
 }
 
@@ -174,6 +176,7 @@ void UCOMP_PrisonerTools::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerTools, ActiveFishingBobber);
 	DOREPLIFETIME(UCOMP_PrisonerTools, HeldFloppingFish);
 	DOREPLIFETIME(UCOMP_PrisonerTools, ToolLevels);
+	DOREPLIFETIME(UCOMP_PrisonerTools, OwnedTools);
 }
 
 void UCOMP_PrisonerTools::NoteLocalToolHit(AActor* Target, uint8 Kind, uint8 Streak)
@@ -377,7 +380,7 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			FString::Printf(TEXT("%d vuruş"), Left));
 		if (HudToolHitKind == 1 && HudToolHitStreak > 1)
 		{
-			AddMeter(INVTEXT("SERI"), FMath::Min(1.f, HudToolHitStreak / 5.f), ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("x%d"), HudToolHitStreak));
+			AddMeter(INVTEXT("SERİ"), FMath::Min(1.f, HudToolHitStreak / 5.f), ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("x%d"), HudToolHitStreak));
 		}
 		if (Ore->bIsDepleted || HudToolHitKind == 2)
 		{
@@ -485,6 +488,90 @@ void UCOMP_PrisonerTools::DestroyActiveBobber()
 		ActiveFishingBobber->Destroy();
 		ActiveFishingBobber = nullptr;
 	}
+}
+
+bool UCOMP_PrisonerTools::HasTool(int32 ToolIndex) const
+{
+	return ToolIndex == Basket || (ToolIndex >= Pick && ToolIndex <= Lamp && (OwnedTools & (1 << ToolIndex)) != 0);
+}
+
+FText UCOMP_PrisonerTools::GetToolSource(int32 ToolIndex)
+{
+	switch (ToolIndex)
+	{
+	case Pick:
+	case Lamp: return INVTEXT("Maden girisinde");
+	case Axe: return INVTEXT("Odun atolyesinde");
+	case Rod: return INVTEXT("Balık iskelesinde");
+	default: return FText::GetEmpty();
+	}
+}
+
+const TCHAR* UCOMP_PrisonerTools::GetToolName(int32 ToolIndex)
+{
+	static const TCHAR* Names[] = { TEXT("Kazma"), TEXT("Balta"), TEXT("Olta"), TEXT("Kafa feneri") };
+	return ToolIndex >= Pick && ToolIndex <= Lamp ? Names[ToolIndex] : TEXT("");
+}
+
+const TCHAR* UCOMP_PrisonerTools::GetToolKey(int32 ToolIndex)
+{
+	static const TCHAR* Keys[] = { TEXT("[1]"), TEXT("[2]"), TEXT("[3]"), TEXT("[T]") };
+	return ToolIndex >= Pick && ToolIndex <= Lamp ? Keys[ToolIndex] : TEXT("");
+}
+
+bool UCOMP_PrisonerTools::RequireTool(int32 ToolIndex)
+{
+	if (HasTool(ToolIndex))
+	{
+		return true;
+	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController());
+	if (PC && Now - LastToolHintTime > 1.5) // a held or hammered key does not fill the screen
+	{
+		LastToolHintTime = Now;
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Önce %s al: %s."), *FString(GetToolName(ToolIndex)).ToLower(), *GetToolSource(ToolIndex).ToString().ToLower())),
+			ENotifySeverity::Warning);
+	}
+	return false;
+}
+
+void UCOMP_PrisonerTools::GiveTools(uint8 Mask)
+{
+	RestoreTaken(TakenTools | Mask);
+}
+
+void UCOMP_PrisonerTools::RestoreTaken(uint8 Mask)
+{
+	if (Prisoner()->HasAuthority())
+	{
+		TakenTools = Mask & AllTools;
+		RefreshOwnedTools();
+	}
+}
+
+void UCOMP_PrisonerTools::RefreshOwnedTools()
+{
+	if (!Prisoner()->HasAuthority())
+	{
+		return;
+	}
+	OwnedTools = static_cast<uint8>(TakenTools | (AllTools & ~AToolStand::OfferedIn(GetWorld())));
+	if (EquippedToolSlot >= Pick + 1 && EquippedToolSlot <= Rod + 1 && !HasTool(EquippedToolSlot - 1))
+	{
+		EquippedToolSlot = 0;
+		DestroyActiveBobber();
+	}
+	if (!HasTool(Lamp))
+	{
+		bFlashlightOn = false;
+	}
+	RefreshEquippedToolVisuals();
+}
+
+void UCOMP_PrisonerTools::OnRep_OwnedTools()
+{
+	RefreshEquippedToolVisuals();
 }
 
 int32 UCOMP_PrisonerTools::GetToolLevel(int32 ToolIndex) const
@@ -629,7 +716,7 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 		return;
 	}
 	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the four steps costs money
-	if (Prisoner()->bIsTased || !AToolBench::IsAtBench(Prisoner()))
+	if (Prisoner()->bIsTased || !AToolBench::IsAtBench(Prisoner()) || !RequireTool(ToolIndex)) // G-150: only what he has
 	{
 		return;
 	}
@@ -691,11 +778,12 @@ void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation(bool bDig)
 	}
 }
 
-void UCOMP_PrisonerTools::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
+// G-150: a tool he does not own is not even asked for
+void UCOMP_PrisonerTools::HandleEquipSlot1() { if (RequireTool(Pick)) { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); } }
 
-void UCOMP_PrisonerTools::HandleEquipSlot2() { Server_EquipToolSlot(EquippedToolSlot == 2 ? 0 : 2); }
+void UCOMP_PrisonerTools::HandleEquipSlot2() { if (RequireTool(Axe)) { Server_EquipToolSlot(EquippedToolSlot == 2 ? 0 : 2); } }
 
-void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
+void UCOMP_PrisonerTools::HandleEquipSlot3() { if (RequireTool(Rod)) { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); } }
 
 void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? 0 : UCOMP_SoilVacuum::ToolSlot); }
 
@@ -706,7 +794,7 @@ void UCOMP_PrisonerTools::HandleEquipSlot8() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
-void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
+void UCOMP_PrisonerTools::HandleToggleFlashlight() { if (RequireTool(Lamp)) { Server_ToggleFlashlight(); } }
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
@@ -766,6 +854,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	if (EquippedToolSlot == 0)
 	{
 		Prisoner()->GetInteractionComponent()->HandleBallPress(); // G-113
+		HintMissingTool(); // G-150
 		return;
 	}
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
@@ -814,6 +903,39 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 }
 
+bool UCOMP_PrisonerTools::IsRock(const AActor* Actor)
+{
+	const ACaveWorkNode* Node = Cast<ACaveWorkNode>(Actor);
+	return (Node && Node->IsDiamond()) || Cast<ADailyCave>(Actor) || Cast<AVoxelMineGrid>(Actor) || Cast<ATunnelMine>(Actor) || Cast<ADailyLabyrinthMine>(Actor)
+		|| Cast<ACaveCarvableWall>(Actor) || Cast<ACaveDiggableGrid>(Actor) || Cast<AMineOreNode>(Actor) || Cast<AMineShaftRockLayer>(Actor);
+}
+
+void UCOMP_PrisonerTools::HintMissingTool()
+{
+	if ((HasTool(Pick) && HasTool(Axe) && HasTool(Rod)) || !Prisoner()->FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+	const FVector Start = Prisoner()->FirstPersonCamera->GetComponentLocation();
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MissingTool), false, Prisoner());
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Prisoner()->GetControlRotation().Vector() * 400.f, ECC_Visibility, Params))
+	{
+		if (Cast<AChoppableTree>(Hit.GetActor()))
+		{
+			RequireTool(Axe);
+		}
+		else if (IsRock(Hit.GetActor()) || Cast<ACaveEmbeddedFindActor>(Hit.GetActor()))
+		{
+			RequireTool(Pick);
+		}
+	}
+	else if (AToolStand::IsNearStandOf(Prisoner(), Rod))
+	{
+		RequireTool(Rod); // he clicks at the water
+	}
+}
+
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
@@ -850,7 +972,7 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 {
 	// Who: the owner. How often: one cast per 0.4 s. Not with a fish in the hand or while working a station by hand.
 	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
-	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld() || Prisoner()->bIsTased || !FMath::IsFinite(ChargeAlpha)
+	if (EquippedToolSlot != 3 || !HasTool(Rod) || ActiveFishingBobber != nullptr || !GetWorld() || Prisoner()->bIsTased || !FMath::IsFinite(ChargeAlpha)
 		|| HeldFloppingFish != nullptr || (Tactile && Tactile->GetActiveStation() != nullptr)
 		|| (LastCastTime >= 0.0 && GetWorld()->GetTimeSeconds() - LastCastTime < 0.4))
 	{
@@ -1007,7 +1129,7 @@ void UCOMP_PrisonerTools::ClearActiveBobber(AFishingBobber* Bobber)
 
 void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 {
-	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !Prisoner()->FirstPersonCamera || !GetWorld() || Prisoner()->bIsTased)
+	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !HasTool(EquippedToolSlot - 1) || !Prisoner()->FirstPersonCamera || !GetWorld() || Prisoner()->bIsTased)
 	{
 		return;
 	}
@@ -1089,6 +1211,14 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				PC->Client_ShowStatusMessage(FText::FromString(Text), ENotifySeverity::Warning);
 			}
 		};
+		// G-150: he may not have the other one yet
+		auto WrongTool = [this, &Say](int32 Needed, const TCHAR* Text)
+		{
+			if (RequireTool(Needed))
+			{
+				Say(Text);
+			}
+		};
 		ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor);
 		if (Diamond && !Diamond->IsDiamond())
 		{
@@ -1098,7 +1228,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		{
 			if (bPick)
 			{
-				Say(TEXT("Kazma ağaç kesmez! [2] BALTA kullan."));
+				WrongTool(Axe, TEXT("Kazma ağaç kesmez! [2] BALTA kullan."));
 			}
 			else
 			{
@@ -1111,10 +1241,9 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		}
 		else if (!bPick)
 		{
-			if (Diamond || Cast<ADailyCave>(HitActor) || Cast<AVoxelMineGrid>(HitActor) || Cast<ATunnelMine>(HitActor) || Cast<ADailyLabyrinthMine>(HitActor)
-				|| Cast<ACaveCarvableWall>(HitActor) || Cast<ACaveDiggableGrid>(HitActor) || Cast<AMineOreNode>(HitActor) || Cast<AMineShaftRockLayer>(HitActor))
+			if (IsRock(HitActor))
 			{
-				Say(TEXT("Balta kaya kırmaz! [1] KAZMA kullan."));
+				WrongTool(Pick, TEXT("Balta kaya kırmaz! [1] KAZMA kullan."));
 			}
 		}
 		else if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
@@ -1208,6 +1337,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	}
 	else
 	{
+		if (NewSlot > 0 && !RequireTool(NewSlot - 1))
+		{
+			return; // G-150: not taken yet
+		}
 		EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
 	}
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)
@@ -1227,6 +1360,10 @@ void UCOMP_PrisonerTools::Server_ToggleFlashlight_Implementation()
 		return;
 	}
 	LastFlashlightToggleTime = Now;
+	if (!RequireTool(Lamp))
+	{
+		return; // G-150
+	}
 	bFlashlightOn = !bFlashlightOn;
 	bFlashlightSwitchOn = bFlashlightOn;
 	RefreshEquippedToolVisuals();
@@ -1441,6 +1578,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	}
 	if (UStaticMeshComponent* Worn = Prisoner()->HeadlampMesh)
 	{
+		Worn->SetVisibility(HasTool(Lamp)); // G-150
 		Worn->SetStaticMesh(GetToolMesh(Lamp, GetToolLevel(Lamp)));
 		Worn->SetCustomPrimitiveDataFloat(0, bFlashlightOn ? 0.f : 1.f); // G-91: M_Tool_Lens, 1 = dark
 	}
@@ -1692,7 +1830,7 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 			Me->Controller->SetFlags(RF_Transient);
 		}
 		const AGymStation* Gym = AGymStation::SatOn(Me);
-		Me->FirstPersonCamera->SetRelativeLocation((Gym ? Gym->GetSeatEye(Pitch) : ATuktuk::GetSeatEye()) + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+		Me->FirstPersonCamera->SetRelativeLocation((Gym ? Gym->GetSeatEye() : ATuktuk::GetSeatEye()) + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 		if (Look)
 		{
 			Me->FirstPersonHands->SetHandMesh(Look);

@@ -356,19 +356,27 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			bDormEye = true;
 			if (IsLocallyControlled() && GetController())
 			{
+				if (!bGymEye)
+				{
+					// G-148: the controller ticks before the movement and that before the body, but on a seat the movement does not tick. Turning the view
+					// (and the capsule with it) after the eyes are placed would swing them round the bar
+					AddTickPrerequisiteActor(GetController());
+				}
 				const FRotator View = GetController()->GetControlRotation();
 				if (const FRotator Limited = Gym->LimitView(View); !Limited.Equals(View, 0.01f))
 				{
 					GetController()->SetControlRotation(Limited);
 				}
 			}
-			const FVector Eye = Gym->GetSeatEye(GetControlRotation().Pitch) - SeatSpot;
+			// Placed in the seat, not on the capsule: the half degree that may be left of its turn would be seen on hands this near
+			const FTransform SeatAt = SeatState.Seat->GetComponentTransform();
+			const FVector Eye = Gym->GetSeatEye();
 			if (!bGymEye)
 			{
-				GymEyeOff = FirstPersonCamera->GetRelativeLocation() - Eye;
+				GymEyeOff = SeatAt.InverseTransformPosition(FirstPersonCamera->GetComponentLocation()) - Eye;
 			}
 			GymEyeOff *= FMath::Exp(-7.f * DeltaSeconds);
-			FirstPersonCamera->SetRelativeLocation(Eye + GymEyeOff);
+			FirstPersonCamera->SetWorldLocation(SeatAt.TransformPosition(Eye + GymEyeOff));
 		}
 		bGymEye = Gym != nullptr;
 	}

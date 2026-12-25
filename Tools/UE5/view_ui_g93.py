@@ -30,7 +30,7 @@ for _ in range(2):                                                          # th
         for i, (level, watched, noise) in enumerate(((0, W.UNSEEN, 0), (30, W.NEAR, 0.2), (55, W.HIDDEN, 0.5), (80, W.SEEN, 0.9), (100, W.SEEN, 0))):
             P.capture_guard_eye(world, level, watched, noise, OUT, "eye%d.png" % i)
     if "all" in ONLY:
-        P.capture_upgrade_screen(world, 0, 3, OUT, "upgrade.png")
+        P.capture_upgrade_screen(world, 0, [3, 1, 1, 1, 1], [], 1000, OUT, "upgrade.png")
     if "hud" in ONLY:
         shot("hud_card", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "TUKTUKU SUR", "KeycapE_Txt": "F", "Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])

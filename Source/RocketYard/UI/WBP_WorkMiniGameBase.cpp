@@ -132,7 +132,7 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 			Title = TEXT("BALIKÇILIK");
 			break;
 		case EWorkJobType::Mining:
-			Title = TEXT("MADENCILIK");
+			Title = TEXT("MADENCİLİK");
 			break;
 		case EWorkJobType::Woodcutting:
 			Title = TEXT("ODUNCULUK");

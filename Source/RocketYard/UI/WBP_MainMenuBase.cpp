@@ -74,7 +74,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Card->SetBrushColor(RYStyle::PanelFill);
 	Place(Card, 0.20f, 0.05f, 0.80f, 0.95f, 2);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_Title"), TEXT("CO-OP LOBI  //  YARD RUN"), 20, RYStyle::TextMain), 0.22f, 0.08f, 0.50f, 0.14f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_Title"), TEXT("CO-OP LOBİ  //  YARD RUN"), 20, RYStyle::TextMain), 0.22f, 0.08f, 0.50f, 0.14f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESİ"), 11, RYStyle::TextMain), 0.52f, 0.08f, 0.78f, 0.13f, 10);
 
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), RYStyle::BtnFill), 0.22f, 0.20f, 0.46f, 0.27f, 12);
@@ -238,7 +238,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	// =========================================================================
 	// 4. CO-OP LOBBY MODAL (starts collapsed; opened via "Lobi" button)
 	// =========================================================================
-	const FRYWindow Lobby = FRocketYardUIBuilder::AddWindow(WidgetTree, Canvas, TEXT("Lobby"), TEXT("CO-OP LOBI"), FVector2D(860.f, 640.f), 25);
+	const FRYWindow Lobby = FRocketYardUIBuilder::AddWindow(WidgetTree, Canvas, TEXT("Lobby"), TEXT("CO-OP LOBİ"), FVector2D(860.f, 640.f), 25);
 	CachedLobbyBackdrop = Lobby.Dim;
 	CachedLobbyWindow = Lobby.Frame;
 	Btn_LobbyCloseX = Lobby.CloseX;
@@ -352,7 +352,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Lobby.Main, TEXT("LobbyFooter"));
 	Txt_LobbyStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LobbyStatus"), TEXT("Hazır. Steam üzerinden Oda Kur veya Arkadaş Davet Et."), 13, RYStyle::TextMain);
 	Fill(Footer, Txt_LobbyStatus, 20.f);
-	Btn_CloseLobby = FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, TEXT("Btn_CloseLobby"), TEXT("GERI"), RYStyle::BadFill);
+	Btn_CloseLobby = FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, TEXT("Btn_CloseLobby"), TEXT("GERİ"), RYStyle::BadFill);
 	SetLobbyModalVisible(false);
 
 	// --- CHARACTER PREVIEW OVERLAY (Hidden by default) ---
@@ -567,7 +567,7 @@ void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
 	{
 		if (bIsHost)
 		{
-			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODA ACIK (HOST)  •  %s"), *NetTag)));
+			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODA AÇIK (HOST)  •  %s"), *NetTag)));
 			Txt_OnlineModeBadge->SetColorAndOpacity(FSlateColor(RYStyle::Good));
 		}
 		else if (bIsClient)
