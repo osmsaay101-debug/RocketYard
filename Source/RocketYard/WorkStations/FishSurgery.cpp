@@ -390,6 +390,36 @@ void AFishSurgery::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, 
 	Tactile->LocalHoldCloseUp(ViewLocation, ViewRotation, ViewFov);
 }
 
+void AFishSurgery::Debug_Hand(ACH_Prisoner* Prisoner, FVector2D To, int32 Press)
+{
+#if !UE_BUILD_SHIPPING
+	Hand = To;
+	if (Press >= 0)
+	{
+		TactileLocalInput(Prisoner, Press > 0 ? ERYTactileAction::Press : ERYTactileAction::Release, FRYTactileAim());
+	}
+#endif
+}
+
+TArray<FVector4> AFishSurgery::Debug_Inside(const ACH_Prisoner* Prisoner, bool bGems) const
+{
+	TArray<FVector4> Out;
+#if !UE_BUILD_SHIPPING
+	if (const RYSurgery::FLogic* Rules = FishSurgery::Local(Prisoner))
+	{
+		for (const RYSurgery::FOrgan& O : Rules->Organs)
+		{
+			if (!bGems) { Out.Emplace(O.X, O.Y, O.Kind + 100.0 * O.Layer, O.bOut ? 1.0 : 0.0); }
+		}
+		for (const RYSurgery::FGem& G : Rules->Gems)
+		{
+			if (bGems) { Out.Emplace(G.X, G.Y, Rules->IsBare(G) ? 1.0 : 0.0, G.bTaken ? 1.0 : 0.0); }
+		}
+	}
+#endif
+	return Out;
+}
+
 void AFishSurgery::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
 {
 	if (Event.Id == RYSurgery::EvOpen)
@@ -418,7 +448,7 @@ bool AFishSurgery::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 		}
 		return true;
 	}
-	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Organı tut, dışarı çek"), Rules->Held < 0);
+	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Organı tut, kenara it ya da dışarı at"), Rules->Held < 0);
 	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"));
 	const int32 Taken = Rules->NumTaken();
 	if (Rules->Outcome != 0)

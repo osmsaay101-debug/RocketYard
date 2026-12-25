@@ -345,6 +345,10 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	AddMatCostBadge(TEXT("Metal"),  Tex_IconMetalSupport, Txt_InteractMetal,  12.f);
 	AddMatCostBadge(TEXT("Tallow"), Tex_IconTallow,       Txt_InteractTallow,  0.f);
 
+	Txt_FishWeight = RYScrap::Text(WidgetTree, TEXT("Txt_FishWeight"), 14, RYScrap::InkDim);
+	Txt_FishWeight->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Txt_FishWeight, 1.f, HAlign_Center);
+
 	Bar_InteractProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_InteractProgress"), Col_CashGreen, 0.f);
 	Bar_InteractProgress->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 3.f);

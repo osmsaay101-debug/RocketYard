@@ -119,6 +119,19 @@ FString FRYSeaCatch::KgText(float Kg)
 	return (Kg < 10.f ? FString::Printf(TEXT("%.2f kg"), Kg) : FString::Printf(TEXT("%.1f kg"), Kg)).Replace(TEXT("."), TEXT(","));
 }
 
+FString FRYSeaCatch::WeightLine(const FInventoryItemData& Item, bool& bOutHeavy)
+{
+	const FSeaCatchRow* Row = Item.ItemId == FishId ? Of(Item) : nullptr;
+	bOutHeavy = Row && Item.bWeighed && Item.WeightKg > Row->AverageKg;
+	if (!Row || Row->AverageKg <= 0.f)
+	{
+		return FString();
+	}
+	const FString Average = FString::SanitizeFloat(FMath::RoundToFloat(Row->AverageKg * 100.f) / 100.0, 0).Replace(TEXT("."), TEXT(",")); // as on the board
+	return Item.bWeighed && Item.WeightKg > 0.f ? FString::Printf(TEXT("%s · %s (Ort. %s)"), *Row->DisplayName, *KgText(Item.WeightKg), *Average)
+		: FString::Printf(TEXT("%s · Ort. ~%s kg"), *Row->DisplayName, *Average);
+}
+
 FInventoryItemData FRYSeaCatch::FishItem(ESeaCatchType Type, float Kg)
 {
 	const FSeaCatchRow& Row = Get(Type);

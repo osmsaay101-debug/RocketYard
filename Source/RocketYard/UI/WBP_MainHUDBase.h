@@ -163,6 +163,10 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_InteractPrompt;
 
+	/** G-166: small, below the prompt: what the fish in his hands weighs as a rule, or by the scale */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_FishWeight;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_SuspicionLabel;
 

@@ -88,6 +88,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static AActor* SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Location);
 
+	/** G-166, server: a whole fish of this kind (a row of DT_SeaCatch) into his hands; bWithGem: one that has swallowed something */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void GiveFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg, bool bWithGem);
+
+	/** G-166: a fish is reeled in from Hook to this angler along every way it can swim. X = the least height of the bobber above the ground,
+	 *  Y = the highest it was above the water in the first tenth of the way, Z = the longest step between two neighbouring places (cm) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FVector SwimForTest(ACH_Prisoner* Angler, FVector Hook);
+
+	/** G-166, server: a yellow boot onto his foot */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PutBootOnForTest(ACH_Prisoner* Prisoner);
+	/** How fast what he wears lets him walk (1 = nothing on his feet) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	static float GetJunkPaceForTest(const ACH_Prisoner* Prisoner);
+	/** His own machine: the drop key, once */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressDropKeyLater(ACH_Prisoner* Prisoner);
+
 	/** F7-08/F7-09: opens (bBegin) or closes a named Insights timing region, so a test can export just that stretch */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void TraceRegion(const FString& Name, bool bBegin);

@@ -44,6 +44,7 @@
 #include "UObject/Package.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/FishScale.h"
 #include "WorkStations/OddityLocal.h"
 #include "WorkStations/Tuktuk.h"
 
@@ -1798,6 +1799,15 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 		if (!Tuktuk->HasRoom() || !Tuktuk->Stow(this, &At))
 		{
 			Tuktuk->PutBeside(this);
+		}
+		return;
+	}
+	if (AFishScale* Scale = Carrier ? Cast<AFishScale>(Carrier->GetOwner()) : nullptr)
+	{
+		// G-166: whatever is dropped or thrown onto it lies on the pan and is weighed; one thing at a time
+		if (!Scale->LayOn(this, nullptr))
+		{
+			Scale->PutBeside(this);
 		}
 		return;
 	}

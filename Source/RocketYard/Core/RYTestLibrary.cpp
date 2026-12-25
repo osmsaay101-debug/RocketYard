@@ -28,6 +28,8 @@
 #include "InputCoreTypes.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishingBobber.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Animation/ABP_Prisoner.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -354,6 +356,106 @@ AActor* URYTestLibrary::SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Locat
 	return Fish;
 #else
 	return nullptr;
+#endif
+}
+
+void URYTestLibrary::GiveFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg, bool bWithGem)
+{
+#if !UE_BUILD_SHIPPING
+	if (!Prisoner || !Prisoner->HasAuthority())
+	{
+		return;
+	}
+	ESeaCatchType Type = ESeaCatchType::Mackerel;
+	for (int32 i = 0; i < static_cast<int32>(ESeaCatchType::Count); ++i)
+	{
+		Type = FRYSeaCatch::RowName(static_cast<ESeaCatchType>(i)) == Kind ? static_cast<ESeaCatchType>(i) : Type;
+	}
+	FInventoryItemData Fish = FRYSeaCatch::FishItem(Type, Kg);
+	for (int32 Try = 0; Try < 500; ++Try)
+	{
+		TArray<FInventoryItemData> Gems;
+		FRYSeaCatch::RollGems(Fish, Gems);
+		if ((Gems.Num() > 0) == bWithGem)
+		{
+			break;
+		}
+		Fish = FRYSeaCatch::FishItem(Type, Kg);
+	}
+	RunLater(Prisoner->GetWorld(), 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner), Fish]()
+	{
+		if (ACH_Prisoner* P = Who.Get())
+		{
+			ACaveOddity::GiveGoods(P, Fish, true);
+		}
+	});
+#endif
+}
+
+FVector URYTestLibrary::SwimForTest(ACH_Prisoner* Angler, FVector Hook)
+{
+	FVector Out(1.0e6, -1.0e6, 0.0);
+#if !UE_BUILD_SHIPPING
+	const UWorld* World = Angler ? Angler->GetWorld() : nullptr;
+	if (!World)
+	{
+		return Out;
+	}
+	const FVector Me = Angler->GetActorLocation();
+	const double Feet = Me.Z - Angler->GetSimpleCollisionHalfHeight();
+	FVector Edge = Me + (Hook - Me).GetSafeNormal2D() * 95.0;
+	Edge.Z = FMath::Max3(Hook.Z, Feet - 60.0, AFishingBobber::GroundAt(World, Edge, Feet + 120.0) + 6.0);
+	for (const float Side : { -1.f, -0.5f, 0.f, 0.5f, 1.f })
+	{
+		for (const float Depth : { 0.f, 1.f })
+		{
+			FVector Before = FVector::ZeroVector;
+			for (int32 i = 0; i <= 200; ++i)
+			{
+				const FVector At = AFishingBobber::SwimAt(World, Hook, Edge, i / 200.f, Side, Depth, 24.f);
+				const double Ground = AFishingBobber::GroundAt(World, At, FMath::Max(Hook.Z, Edge.Z) + 130.0);
+				if (FMath::Abs(Ground - Hook.Z) > 2.0) // (the water's own surface)
+				{
+					Out.X = FMath::Min(Out.X, At.Z - Ground);
+				}
+				Out.Y = i <= 20 ? FMath::Max(Out.Y, At.Z - Hook.Z) : Out.Y;
+				Out.Z = i > 0 ? FMath::Max(Out.Z, FVector::Dist(At, Before)) : Out.Z;
+				Before = At;
+			}
+		}
+	}
+#endif
+	return Out;
+}
+
+void URYTestLibrary::PutBootOnForTest(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	if (UCOMP_SeaJunk* On = Prisoner && Prisoner->HasAuthority() ? UCOMP_SeaJunk::Of(Prisoner) : nullptr)
+	{
+		On->PutOn(ECaveOddity::YellowBoot);
+	}
+#endif
+}
+
+float URYTestLibrary::GetJunkPaceForTest(const ACH_Prisoner* Prisoner)
+{
+	return UCOMP_SeaJunk::PaceOf(Prisoner);
+}
+
+void URYTestLibrary::PressDropKeyLater(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	if (Prisoner)
+	{
+		RunLater(Prisoner->GetWorld(), 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner)]()
+		{
+			if (Who.IsValid())
+			{
+				Who->GetCarryComponent()->HandleDropKey();
+			}
+		});
+	}
 #endif
 }
 

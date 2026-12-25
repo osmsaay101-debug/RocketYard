@@ -113,6 +113,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	static ESeaCatchType CatchForRoll(float Roll, int32 RodLevel);
 
+	/** G-166: the height of the ground (island, pier, rock) at this place, looked for from FromZ downwards; -1e6 = there is none */
+	static double GroundAt(const UWorld* World, const FVector& At, double FromZ);
+	/** G-166: where a fish swims that was hooked at Hook and is reeled in to Edge. In 0..1, Side -1..1, Depth 0..1. It never gets into the ground:
+	 *  over the beach and the pier it is dragged along on top, and it does not run sideways into rocks */
+	static FVector SwimAt(const UWorld* World, const FVector& Hook, const FVector& Edge, float In, float Side, float Depth, float Clearance);
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> SplashSound;
 
@@ -344,6 +350,8 @@ private:
 	void ShowFight();
 	/** Where the fight has the bobber now */
 	FVector SwimSpot() const;
+	/** G-166: so far above the ground the bobber stays, that the fish below it does not reach into it */
+	float GetSwimClearance() const;
 	/** 0 = in the water, 1 = clear of it */
 	float GetLiftOut() const;
 	void RefreshShoreTouch();

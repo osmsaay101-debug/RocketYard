@@ -1,5 +1,5 @@
 """
-G-163: the scale and the board with the average weights on the fishing shore, beside the way onto the pier.
+G-163: the scale and the board with the average weights on the fishing shore, beside the path to the pier.
 
   map                 puts them in their places (again: moves them) and saves the map
   look out=<folder>   the same without saving, and pictures from a player's eyes
@@ -14,8 +14,8 @@ import unreal
 V, R, RL, M = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary, unreal.MathLibrary
 MAP, ART = "/Game/Maps/Main/Map_Island_Main", "/Game/Art/Fishing/Station/"
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-SCALE = tuple(float(x) for x in opt.get("scale", "-9405,-7390,0").split(","))      # x, y, yaw: their fronts (+Y) look at whoever comes off the pier
-BOARD = tuple(float(x) for x in opt.get("board", "-9260,-7430,0").split(","))
+SCALE = tuple(float(x) for x in opt.get("scale", "-8788,-7382,-15").split(","))    # x, y, yaw. G-166: on the open sand beside the path, no rope or crate before them; their fronts (+Y) look at the path
+BOARD = tuple(float(x) for x in opt.get("board", "-8670,-7460,-15").split(","))
 
 
 def say(m):
@@ -81,8 +81,8 @@ if "look" in sys.argv:
     sf, sr, bf = scale.get_actor_right_vector(), scale.get_actor_forward_vector(), board.get_actor_right_vector()
     both = (s + b) * 0.5
     shots = {"both": (both + (sf + bf) * 190 + V(0, 0, 170), both + V(0, 0, 105), 75), "board": (b + bf * 190 + V(0, 0, 165), b + V(0, 0, 140), 60),
-             "scale": (s + sf * 120 + sr * 40 + V(0, 0, 160), s + V(0, 0, 105), 60), "pier": (V(-9750, -7000, 350), both + V(0, 0, 80), 70),
-             "arrive": (V(-8620, -7010, 360), V(-9400, -7250, 230), 80)}
+             "scale": (s + sf * 120 + sr * 40 + V(0, 0, 160), s + V(0, 0, 105), 60), "pier": (V(-9190, -7050, 355), both + V(0, 0, 80), 70),
+             "arrive": (V(-8250, -7030, 390), V(-8850, -7330, 250), 80)}
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     for name, (eye, at, fov) in shots.items():
         cap.set_actor_location_and_rotation(eye, M.find_look_at_rotation(eye, at), False, False)

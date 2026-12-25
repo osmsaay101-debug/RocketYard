@@ -272,7 +272,9 @@ void AFishBellyView::Show(const RYSurgery::FLogic& Fish, const FVector2D& Hand, 
 				All += Other.bOut ? 0 : 1;
 				Below += !Other.bOut && Other.Layer < O.Layer ? 1 : 0;
 			}
-			const double Rest = -Spot.Depth * (0.62 - 0.5 * Below / FMath::Max(1, All));
+			// G-166: pushed aside it lies on the edge of the belly and not in the flesh
+			const double Aside = FMath::Clamp((FMath::Abs(O.Y) - Fish.HalfWidth * 0.55) / (Fish.HalfWidth * 0.5), 0.0, 1.0);
+			const double Rest = FMath::Lerp(-Spot.Depth * (0.62 - 0.5 * Below / FMath::Max(1, All)), 0.7, Aside);
 			const FVector To = bHeld ? FVector(FMath::Clamp(Hand.X + (O.X - Fish.HX), -17.0, 17.0), Hand.Y + (O.Y - Fish.HY), 1.6) : FVector(O.X, O.Y, Rest);
 			const FVector Before = P.At.Value;
 			At = P.At.Update(To, Dt, bHeld ? 7.f : 5.f, 0.45f);

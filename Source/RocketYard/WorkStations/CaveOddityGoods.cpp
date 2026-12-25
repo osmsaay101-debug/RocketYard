@@ -28,6 +28,7 @@
 #include "WorkStations/FarmBasketRack.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishBasketFish.h"
+#include "WorkStations/FishScale.h"
 #include "WorkStations/FishSurgery.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
@@ -888,6 +889,11 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	{
 		return EGoal::QuotaBox;
 	}
+	if (At && At->IsA<AFishScale>())
+	{
+		OutActor = At;
+		return EGoal::Scale;
+	}
 	if (const ATuktuk* Tuktuk = Cast<ATuktuk>(At))
 	{
 		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
@@ -935,8 +941,10 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
 		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
 	}
+	case EGoal::Scale:
+		return CastChecked<AFishScale>(Goal)->GetPiece() ? INVTEXT("TARTI DOLU: ÖNCE ÜSTÜNDEKİNİ AL") : RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("TARTIYA KOY: ") + Name);
 	default:
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] NEŞTERLE KARNINI AÇ")
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI KES")
 			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GÖTÜR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BİR BALIK ÇIKAR") : TEXT("")));
 	}
 }
@@ -986,6 +994,16 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 		}
 		return true;
 	}
+	case EGoal::Scale:
+		if (CastChecked<AFishScale>(Goal)->LayOn(this, Holder))
+		{
+			Multicast_Fx(ECaveOddityFx::Thud, GetActorLocation(), 0.4f);
+		}
+		else
+		{
+			OddLocal::Tell(Holder, TEXT("Tartı dolu! Önce üstündekini al."), ENotifySeverity::Warning);
+		}
+		return true;
 	default:
 		break;
 	}

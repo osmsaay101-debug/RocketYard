@@ -681,7 +681,6 @@ FText UCOMP_SeaJunk::PullPrompt(const ACH_Prisoner* By)
 
 uint16 UCOMP_SeaJunk::OwnTakeOff() const
 {
-	const ACH_Prisoner* P = Prisoner();
 	if (Has(OnHead) && Has(OnHeadLoose))
 	{
 		return Has(OnHelmet) ? OnHelmet : OnUndies;
@@ -690,7 +689,7 @@ uint16 UCOMP_SeaJunk::OwnTakeOff() const
 	{
 		return OnRing;
 	}
-	if (Has(OnBoots) && P && P->GetEquippedToolSlot() == 0)
+	if (Has(OnBoots)) // G-166: with the rod or the pick in his hand too; what can be dropped goes first (WhatIsInHands)
 	{
 		return Has(OnBootRight) ? OnBootRight : OnBootLeft;
 	}
@@ -700,9 +699,18 @@ uint16 UCOMP_SeaJunk::OwnTakeOff() const
 FString UCOMP_SeaJunk::GetTakeOffHint() const
 {
 	const uint16 What = OwnTakeOff();
-	if (What == 0 || ((What & OnBoots) != 0 && Now() - BootsSince > JunkLocal::BootsHintSeconds))
+	if (What == 0)
 	{
-		return FString(); // boots are worn for long: the line would never leave the screen
+		return FString();
+	}
+	if ((What & OnBoots) != 0 && (Flags & OnBoots) == OnBoots && Now() - BootsSince > JunkLocal::BootsHintSeconds)
+	{
+		// A pair is worn for long, the line would never leave the screen: only when he looks down at them. G-166: a single one makes him limp, its line stays
+		const ACH_Prisoner* P = Prisoner();
+		if (!P || FRotator::NormalizeAxis(P->GetControlRotation().Pitch) > -40.0)
+		{
+			return FString();
+		}
 	}
 	const TCHAR* Words = What == OnUndies ? TEXT(" Donu Çıkar") : What == OnHelmet ? TEXT(" Başlığı Çıkar") : What == OnRing ? TEXT(" Simidi Çıkar") : TEXT(" Çizmeyi Çıkar");
 	return RYUseKeys::Tag(RYUseKeys::DropKey()) + Words;

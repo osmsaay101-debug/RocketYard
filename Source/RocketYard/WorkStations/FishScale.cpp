@@ -2,9 +2,12 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/CH_Prisoner.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/SeaCatch.h"
@@ -16,11 +19,13 @@ namespace FishScale
 	const FVector NeedleAt(0.0, -22.95, 92.84);
 	const FRotator DialLean(0.f, 0.f, -18.f); // its face looks along +Y and a little up
 	constexpr float NeedleStart = -150.f;     // 0 kg; straight up is the middle of the dial, clockwise for who reads it
-	const FVector FiguresAt(0.0, -20.1, 81.2);
+	const FVector FiguresAt(0.0, -21.95, 87.55); // on the dial, below the axis
 	const FRotator FiguresTurn(18.f, 90.f, 0.f);
 	constexpr float LookEvery = 0.2f;
 	constexpr float SettledAfter = 0.6f; // the needle has to stand before the weight counts
-	constexpr float PanGives = 0.03f;    // cm per kg
+	constexpr double PanFloor = 0.5;     // cm above the pan's origin
+	/** The dial: kg, degrees from 0 kg on. build_fish_station_g163.py (MARKS) draws the same */
+	const FVector2f Marks[] = { { 0.f, 0.f }, { 5.f, 180.f }, { 10.f, 210.f }, { 20.f, 245.f }, { 30.f, 270.f }, { 50.f, 300.f } };
 }
 
 AFishScale::AFishScale()
@@ -52,7 +57,7 @@ AFishScale::AFishScale()
 	Figures->SetRelativeLocationAndRotation(FishScale::FiguresAt, FishScale::FiguresTurn);
 	Figures->SetHorizontalAlignment(EHTA_Center);
 	Figures->SetVerticalAlignment(EVRTA_TextCenter);
-	Figures->SetWorldSize(2.4f);
+	Figures->SetWorldSize(3.3f);
 	Figures->SetTextRenderColor(FColor(28, 24, 20));
 	Figures->SetText(FText::FromString(FRYSeaCatch::KgText(0.f)));
 	PanRest = FishScale::PanAt;
@@ -66,24 +71,23 @@ void AFishScale::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 
 void AFishScale::ServerWeigh()
 {
-	TArray<ACaveOddity*> Near, On;
-	const FVector Middle = Pan->GetComponentLocation();
-	ACaveOddity::GoodsNear(GetWorld(), Middle, PanHalfLength + PanHeight, Near);
-	float Sum = 0.f;
-	for (ACaveOddity* Piece : Near)
+	ACaveOddity* Piece = GetPiece();
+	const float Sum = Piece ? Piece->GetKg() : 0.f;
+	LyingFor = Piece && FMath::IsNearlyEqual(Sum, Kg, 0.01f) ? LyingFor + FishScale::LookEvery : 0.f;
+	if (LyingFor >= FishScale::SettledAfter)
 	{
-		// Its middle over the pan: a long fish may hang over the rim on both sides
-		const FVector At = GetActorTransform().InverseTransformPosition(Piece->GetActorLocation()) - GetActorTransform().InverseTransformPosition(Middle);
-		if (FMath::Abs(At.X) <= PanHalfLength && FMath::Abs(At.Y) <= PanHalfWidth && At.Z > -4.0 && At.Z < PanHeight)
+		Piece->NoteWeighed();
+		if (const ACH_Prisoner* By = LaidBy.Get())
 		{
-			Sum += Piece->GetKg();
-			On.Add(Piece);
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(By->GetController()))
+			{
+				bool bHeavy = false;
+				const FString Line = FRYSeaCatch::WeightLine(Piece->GetGoods(), bHeavy);
+				PC->Client_ShowStatusMessage(FText::FromString(Line.IsEmpty() ? TEXT("Tartı: ") + FRYSeaCatch::KgText(Sum) : Line + (bHeavy ? TEXT("   Ortalamadan ağır!") : TEXT(""))),
+					bHeavy ? ENotifySeverity::Success : ENotifySeverity::Info);
+			}
+			LaidBy = nullptr;
 		}
-	}
-	LyingFor = On.Num() > 0 && FMath::IsNearlyEqual(Sum, Kg, 0.01f) ? LyingFor + FishScale::LookEvery : 0.f;
-	if (LyingFor >= FishScale::SettledAfter && On.Num() == 1)
-	{
-		On[0]->NoteWeighed();
 	}
 	if (!FMath::IsNearlyEqual(Sum, Kg, 0.004f))
 	{
@@ -112,14 +116,74 @@ void AFishScale::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	const float Want = FMath::Min(Kg / FullKg, 1.03f) * FullDegrees;
+	const float Want = DegreesFor(Kg);
 	const float Now = Swing.Update(Want, FMath::Min(DeltaSeconds, 0.05f), 1.6f, 0.28f);
 	Needle->SetRelativeRotation(FishScale::DialLean.Quaternion() * FRotator(-(FishScale::NeedleStart + Now), 0.f, 0.f).Quaternion());
-	Pan->SetRelativeLocation(PanRest - FVector(0.0, 0.0, FMath::Min(Kg, FullKg) * FishScale::PanGives));
+	Pan->SetRelativeLocation(PanRest - FVector(0.0, 0.0, FMath::Min(1.5, 0.006 * FMath::Max(0.f, Now)))); // its stem reaches 7 cm into the housing
 	bStill = FMath::Abs(Now - Want) < 0.1f && FMath::Abs(Swing.Velocity) < 0.5f;
 }
 
 FText AFishScale::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(Kg > 0.f ? TEXT("TARTI: ") + FRYSeaCatch::KgText(Kg) : FString(TEXT("TARTI: balığı üstüne koy")));
+	const ACaveOddity* Piece = GetPiece();
+	// (with something in his hands the line is that of the thing he holds: "TARTIYA KOY")
+	return Piece ? IInteractableInterface::Execute_GetInteractPrompt(Piece) : INVTEXT("TARTI BOŞ: balığı eline al, buraya koy");
+}
+
+ERYUse AFishScale::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	const ACaveOddity* Piece = GetPiece();
+	return Piece ? IInteractableInterface::Execute_GetUseKind(Piece, Who, Hit) : ERYUse::Use;
+}
+
+void AFishScale::Interact_Implementation(AController* Interactor)
+{
+	// The piece itself asks who he is, how far away he stands and how often he does it
+	if (ACaveOddity* Piece = HasAuthority() ? GetPiece() : nullptr)
+	{
+		IInteractableInterface::Execute_Interact(Piece, Interactor);
+	}
+}
+
+float AFishScale::DegreesFor(float InKg)
+{
+	using namespace FishScale;
+	const int32 Last = UE_ARRAY_COUNT(Marks) - 1;
+	for (int32 i = 1; i <= Last; ++i)
+	{
+		if (InKg <= Marks[i].X)
+		{
+			return FMath::Lerp(Marks[i - 1].Y, Marks[i].Y, FMath::Max(0.f, InKg - Marks[i - 1].X) / (Marks[i].X - Marks[i - 1].X));
+		}
+	}
+	return Marks[Last].Y + 8.f; // against its stop
+}
+
+ACaveOddity* AFishScale::GetPiece() const
+{
+	TArray<ACaveOddity*> On;
+	ACaveOddity::GoodsOn(this, On);
+	return On.Num() > 0 ? On[0] : nullptr;
+}
+
+bool AFishScale::LayOn(ACaveOddity* Piece, ACH_Prisoner* By)
+{
+	const ACaveOddity* There = GetPiece();
+	if (!HasAuthority() || !IsValid(Piece) || (There && There != Piece))
+	{
+		return false;
+	}
+	// Along the tray, its middle over the middle of the pan; what is wider than the tray keeps off the dial behind it
+	const FVector Half = Piece->GetHalfSize();
+	Piece->StowAt(Pan, FTransform(FQuat::Identity, FVector(0.0, FMath::Max(0.0, Half.Y - 20.0), FishScale::PanFloor + Half.Z)));
+	LaidBy = By;
+	LyingFor = 0.f;
+	LookTimer = 0.f;
+	return true;
+}
+
+void AFishScale::PutBeside(ACaveOddity* Piece) const
+{
+	Piece->SetActorLocation(GetActorTransform().TransformPosition(FVector(0.0, 50.0 + Piece->GetHalfSize().Size2D(), 60.0)), false, nullptr, ETeleportType::TeleportPhysics);
+	Piece->Spill(FVector::ZeroVector);
 }

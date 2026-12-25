@@ -9,7 +9,7 @@ Tools/Blender/build_fish_station_g163.py.
 Everything looks along +Y. For the code (cm, from the origin of SM_FishScale on the ground):
   tray     SM_FishScale_Pan at (0, 10, 74); its stem reaches 7 cm into the housing: it may sink 1.5 cm
   needle   SM_FishScale_Needle at (0, -22.95, 92.84). The dial leans back 18 degrees, normal (0, 0.951, 0.309): Quat(Roll -18) * Quat(Pitch -turn).
-           turn = -150 + 300 * kg / 50 degrees, clockwise for who reads it; 0 = straight up = 25 kg
+           turn = -150 + MARKS of build_fish_station_g163.py (0 kg 0, 5 kg 180, 10 kg 210, 20 kg 245, 30 kg 270, 50 kg 300 degrees), clockwise for who reads it
   board    SM_FishBoard_Sheet gets the same transform as SM_FishBoard. The free surface: middle (0, 4.6, 140), 150 wide, 110 high, normal +Y
   scalpel  origin = the point of the blade, handle along +Z, it cuts towards +X
 """

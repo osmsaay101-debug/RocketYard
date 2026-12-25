@@ -7,6 +7,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
+#include "WorkStations/SeaCatch.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
@@ -305,6 +306,25 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				}
 				HudTexts.Set(Txt_InteractPrompt, RYScrap::Upper(TitleStr));
+			}
+			if (Txt_FishWeight)
+			{
+				// G-166: the fish in his hands, still wriggling or lying still
+				bool bHeavy = false;
+				FString Line;
+				if (const ACH_Prisoner* Me = bShowPrompt ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr)
+				{
+					const ACaughtSeaActor* Alive = Me->GetHeldFloppingFish();
+					const ACaveOddity* Held = Alive ? nullptr : ACaveOddity::CarriedBy(Me);
+					Line = Alive ? FRYSeaCatch::WeightLine(ACaughtSeaActor::FishItem(Alive->CatchType, Alive->WeightKg), bHeavy)
+						: Held && Held->IsWholeFish() ? FRYSeaCatch::WeightLine(Held->GetGoods(), bHeavy) : FString();
+				}
+				Txt_FishWeight->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+				if (!Line.IsEmpty())
+				{
+					HudTexts.Set(Txt_FishWeight, Line);
+					Txt_FishWeight->SetColorAndOpacity(FSlateColor(bHeavy ? RYScrap::Green : RYScrap::InkDim));
+				}
 			}
 			if (InteractMatRow)
 			{
