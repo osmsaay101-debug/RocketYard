@@ -1,4 +1,5 @@
 #include "WorkStations/FishFight.h"
+#include "WorkStations/SeaCatch.h"
 
 // =====================================================================================================================
 // The numbers
@@ -6,8 +7,7 @@
 
 FName FFishFightRow::RowName(int32 Catch)
 {
-	static const FName Names[] = { TEXT("Mackerel"), TEXT("Snapper"), TEXT("YellowBoot"), TEXT("GoldNecklace") };
-	return Names[FMath::Clamp(Catch, 0, 3)];
+	return FRYSeaCatch::RowName(static_cast<ESeaCatchType>(FMath::Clamp(Catch, 0, static_cast<int32>(ESeaCatchType::Count) - 1)));
 }
 
 const FFishFightRow& FFishFightRow::Built(int32 Catch)
@@ -44,7 +44,9 @@ const FFishFightRow& FFishFightRow::Built(int32 Catch)
 		}
 	};
 	static const FRows All;
-	return All.Rows[FMath::Clamp(Catch, 0, 3)];
+	// G-163: the other kinds have their own numbers in the table only
+	const ESeaCatchType Type = static_cast<ESeaCatchType>(Catch);
+	return All.Rows[Catch >= 0 && Catch < 4 ? Catch : FRYSeaCatch::IsJunk(Type) ? 2 : Type == ESeaCatchType::HorseMackerel || Type == ESeaCatchType::Puffer ? 0 : 1];
 }
 
 const FFishFightRow& FFishFightRow::For(int32 Catch)

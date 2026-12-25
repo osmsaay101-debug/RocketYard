@@ -9,6 +9,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_PrisonerWatch.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
@@ -44,10 +45,7 @@ AFishingNet::AFishingNet()
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> TableFinder(TEXT("/Game/Data/DT_FishingNet.DT_FishingNet"));
 	Table = TableFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Mackerel(TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Snapper(TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Boot(TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"));
-	CatchMeshes = { Mackerel.Object, Snapper.Object, Boot.Object };
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Rope(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	RopeMesh = Rope.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> Splash(TEXT("/Game/Audio/Environment/SC_Fish_Splash.SC_Fish_Splash"));
@@ -207,7 +205,7 @@ void AFishingNet::ServerSoak(float Dt)
 	if (Caught.Num() < Shoal && PhaseTime >= NextFish)
 	{
 		NextFish = PhaseTime + Set.Every * FMath::FRandRange(0.67f, 1.33f);
-		Caught.Add(FMath::FRand() < Set.BootShare ? ESeaCatchType::YellowBoot : FMath::FRand() < 0.57f ? ESeaCatchType::Mackerel : ESeaCatchType::Snapper);
+		Caught.Add(FMath::FRand() < Set.BootShare ? ESeaCatchType::YellowBoot : FRYSeaCatch::Pick(ESeaTier::Common, FMath::FRand())); // G-163: no rare ones in the shallows
 		ForceNetUpdate();
 	}
 	if (IsPulled() || PhaseTime > LongestSoak)
@@ -251,7 +249,8 @@ void AFishingNet::ServerSpill()
 	int32 Fish = 0, Boots = 0, Place = 0;
 	auto LayFish = [&](ESeaCatchType Type)
 	{
-		if (ACaveOddity::GiveToBaskets(Thrower, ACaughtSeaActor::FishItem(Type)) > 0)
+		const FInventoryItemData One = FRYSeaCatch::FishItem(Type, FRYSeaCatch::RollKg(Type));
+		if (ACaveOddity::GiveToBaskets(Thrower, One) > 0)
 		{
 			++Fish; // G-118: into the basket that stands beside him
 			return;
@@ -259,19 +258,13 @@ void AFishingNet::ServerSpill()
 		// One beside the other on dry ground; they lie still already, nobody has to slap them
 		const FVector Spot = ACaughtSeaActor::ShoreSpot(*Thrower, Place++, this) + FVector(0.0, 0.0, 14.0 + 3.0 * (Place % 3));
 		const FRotator Facing(0.f, FMath::FRandRange(-180.f, 180.f), 0.f);
-		Fish += ACaveOddity::PopGoods(GetWorld(), ACaughtSeaActor::FishItem(Type), Spot, FVector::ZeroVector, &Facing) ? 1 : 0;
+		Fish += ACaveOddity::PopGoods(GetWorld(), One, Spot, FVector::ZeroVector, &Facing) ? 1 : 0;
 	};
 	for (const ESeaCatchType Type : Caught)
 	{
 		if (Type == ESeaCatchType::YellowBoot)
 		{
-			FActorSpawnParameters Params;
-			Params.Owner = Thrower;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			if (ACaughtSeaActor* Boot = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), GetActorLocation(), FRotator::ZeroRotator, Params))
-			{
-				Boot->InitCatch(Type, GetActorLocation(), ACaughtSeaActor::ShoreSpot(*Thrower, Place++, this), FellAt, WaterZ, Thrower);
-			}
+			UCOMP_SeaJunk::Land(Type, *Thrower, GetActorLocation(), ACaughtSeaActor::ShoreSpot(*Thrower, Place++, this), FellAt, WaterZ); // G-165
 			++Boots;
 		}
 		else
@@ -446,7 +439,7 @@ void AFishingNet::Draw(float Dt)
 			continue;
 		}
 		const bool bBoot = Caught[i] == ESeaCatchType::YellowBoot;
-		C->SetStaticMesh(CatchMeshes[FMath::Min(static_cast<int32>(Caught[i]), CatchMeshes.Num() - 1)]);
+		C->SetStaticMesh(FRYSeaCatch::Get(Caught[i]).Mesh);
 		const float Own = i * 2.399f; // the golden angle: no two in one place
 		const float Beat = Clock * (bBoot ? 0.f : 15.f + 1.7f * (i % 4)) + Own;
 		if (!bFull)
@@ -456,7 +449,7 @@ void AFishingNet::Draw(float Dt)
 			const float Out = (55.f + 17.f * (i % 5)) * FMath::Lerp(1.f, 0.14f, FMath::SmoothStep(0.f, 0.8f, Close)); // drawn in ahead of the net's edge
 			const FVector Side(FMath::Cos(Way), FMath::Sin(Way), 0.0);
 			const float Heading = FMath::RadiansToDegrees(Way) + (i % 2 ? 90.f : -90.f) + 16.f * FMath::Sin(Beat);
-			C->SetRelativeTransform(FTransform(FRotator(0.f, Heading, bBoot ? 80.f : 10.f * FMath::Sin(Beat * 0.6f)), Side * Out - FVector(0.0, 0.0, 2.0 + 3.0 * (i % 2) + 2.5 * FMath::Sin(Beat * 0.35f) + 12.0 * Close), FVector(1.25f)));
+			C->SetRelativeTransform(FTransform(FRotator(0.f, Heading, bBoot ? 80.f : 10.f * FMath::Sin(Beat * 0.6f)), Side * Out - FVector(0.0, 0.0, 2.0 + 3.0 * (i % 2) + 2.5 * FMath::Sin(Beat * 0.35f) + 12.0 * Close), FVector(1.f)));
 		}
 		else
 		{
@@ -466,7 +459,7 @@ void AFishingNet::Draw(float Dt)
 			const FRotator Turn(34.f * FMath::Sin(Own * 3.f) + 12.f * FMath::Sin(Beat), FMath::RadiansToDegrees(Own) + 90.f + 14.f * FMath::Sin(Beat * 0.8f), 40.f * FMath::Cos(Own * 2.f));
 			const FTransform In(Turn, At, FVector(1.f));
 			FTransform World = In * Bag;
-			World.SetScale3D(FVector(1.05f)); // the sack is squeezed, the fish are not
+			World.SetScale3D(FVector(0.85f)); // the sack is squeezed, the fish are not
 			C->SetRelativeTransform(World);
 		}
 	}

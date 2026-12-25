@@ -7,6 +7,8 @@
 #include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerWatch.h"
+#include "Player/COMP_SeaJunk.h"
+#include "WorkStations/CaveOddity.h"
 #include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
@@ -247,6 +249,7 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AAI_GuardPatrol, Act);
 	DOREPLIFETIME(AAI_GuardPatrol, Look);
 	DOREPLIFETIME(AAI_GuardPatrol, FriskTarget);
+	DOREPLIFETIME(AAI_GuardPatrol, bBlind);
 }
 
 void AAI_GuardPatrol::OnRep_Look()
@@ -507,6 +510,91 @@ void AAI_GuardPatrol::Multicast_PlayStandUp_Implementation()
 	StandUpPhaseTimer = UABP_Guard::GetStandUpSeconds();
 }
 
+bool AAI_GuardPatrol::BlindWithUndies()
+{
+	if (!HasAuthority() || bBlind)
+	{
+		return false;
+	}
+	if (bIsAlerted)
+	{
+		StopChase();
+	}
+	if (FriskTarget.IsValid())
+	{
+		EndFrisk(10.f);
+	}
+	StopFollowing(10.f);
+	DirectedTravelTimer = 0.f;
+	GetCharacterMovement()->StopMovementImmediately();
+	BlindTimer = 5.f;
+	bFellBlind = false;
+	bBlind = true;
+	OnRep_Blind();
+	ForceNetUpdate();
+	return true;
+}
+
+void AAI_GuardPatrol::OnRep_Blind()
+{
+	if (BlindMesh)
+	{
+		BlindMesh->DestroyComponent();
+		BlindMesh = nullptr;
+	}
+	if (bBlind)
+	{
+		BlindMesh = UCOMP_SeaJunk::DrawUndiesOn(this);
+	}
+}
+
+void AAI_GuardPatrol::TickBlind(float DeltaSeconds)
+{
+	BlindTimer -= DeltaSeconds;
+	if (BlindTimer <= 0.f)
+	{
+		bBlind = false;
+		OnRep_Blind();
+		ForceNetUpdate();
+		const FVector Ahead = GetActorForwardVector();
+		ACaveOddity::Pop(GetWorld(), ACaveOddity::JunkRow(ECaveOddity::Undies), GetActorLocation() + Ahead * 45.0 + FVector(0.0, 0.0, 40.0), Ahead * 120.0 + FVector(0.0, 0.0, 80.0));
+	}
+	else if (!bFellBlind && BlindTimer < 2.9f)
+	{
+		bFellBlind = true;
+		if (GetDownPhase() == 0)
+		{
+			Multicast_PlayTripAndFall();
+		}
+	}
+	else if (GetDownPhase() == 0)
+	{
+		Act = EGuardAct::Search;
+		AddActorWorldRotation(FRotator(0.f, 95.f * FMath::Sin(BlindTimer * 4.2f) * DeltaSeconds, 0.f));
+	}
+}
+
+void AAI_GuardPatrol::Fling(const FVector& Velocity)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (bIsAlerted)
+	{
+		StopChase();
+	}
+	if (FriskTarget.IsValid())
+	{
+		EndFrisk(10.f);
+	}
+	if (GetDownPhase() != 1)
+	{
+		Multicast_PlayTripAndFall();
+	}
+	LaunchCharacter(Velocity, true, true);
+}
+
 void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(RY_GuardTick); // F7-08: shows the guard's own tick work in Insights
@@ -531,6 +619,12 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		const float IdleSpark = (FMath::Sin(GetWorld()->GetTimeSeconds() * 28.f) > 0.4f) ? 2400.f : 400.f;
 		TaserSparkLight->SetVisibility(true);
 		TaserSparkLight->SetIntensity(IdleSpark);
+	}
+
+	const bool bWasBlind = bBlind; // G-165
+	if (HasAuthority() && bBlind)
+	{
+		TickBlind(DeltaSeconds);
 	}
 
 	// Handle Trip -> StandUp comedic stumble sequence on both server & clients
@@ -564,7 +658,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		return;
 	}
 
-	if (HasAuthority())
+	if (HasAuthority() && !bWasBlind)
 	{
 		TaseCooldownTimer = FMath::Max(0.f, TaseCooldownTimer - DeltaSeconds);
 		FriskCooldown = FMath::Max(0.f, FriskCooldown - DeltaSeconds);
@@ -948,6 +1042,14 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		StopChase();
 		return;
 	}
+	if (Dist2D < TaseRange + 65.f && UCOMP_SeaJunk::Stinks(Target)) // G-165: just out of his arm's reach
+	{
+		Tell(Target, TEXT("Öğğ! Gardiyan kokuna dayanamadı."), ENotifySeverity::Success);
+		StopChase();
+		WaypointPauseTimer = 2.f;
+		FriskCooldown = FMath::Max(FriskCooldown, 10.f);
+		return;
+	}
 
 	if (TaseCooldownTimer <= 0.f && CanTasePrisoner(Target))
 	{
@@ -1011,6 +1113,7 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 {
 	ACH_Prisoner* Target = FriskTarget.Get();
 	if (Target->IsTased() || Target->IsAdminSpectating() || Target->GetStashComponent()->bIsInSolitaryCell
+		|| UCOMP_SeaJunk::Stinks(Target) // G-165
 		|| AGM_PrisonIsland::IsInFreeYard(GetWorld(), Target->GetActorLocation()))
 	{
 		EndFrisk(10.f);
@@ -1227,7 +1330,7 @@ bool AAI_GuardPatrol::TickWatch(float DeltaSeconds)
 bool AAI_GuardPatrol::CanFollow(const ACH_Prisoner* Prisoner) const
 {
 	const EDayPhase Phase = GetPhase();
-	if (Phase == EDayPhase::Night || (Phase == EDayPhase::EveningBridgeCheck && (Post == EGuardPost::Bridge || Post == EGuardPost::Dorm)) || !IsFairGame(Prisoner))
+	if (Phase == EDayPhase::Night || (Phase == EDayPhase::EveningBridgeCheck && (Post == EGuardPost::Bridge || Post == EGuardPost::Dorm)) || !IsFairGame(Prisoner) || UCOMP_SeaJunk::Stinks(Prisoner))
 	{
 		return false; // the evening check stays manned
 	}
@@ -1453,6 +1556,10 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 		{
 			continue;
 		}
+		if (UCOMP_SeaJunk::Stinks(Prisoner) && (Phase != EDayPhase::Night || DistSq < FMath::Square(500.f)))
+		{
+			continue; // G-165: nobody wants to go near him
+		}
 		const bool bInNightSafeZone = (Phase == EDayPhase::Night)
 			&& (IsLeftAlone(PLoc) || AGM_PrisonIsland::IsInsideCellblock(PLoc) || (Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(PLoc)));
 		if (bInNightSafeZone)
@@ -1647,7 +1754,7 @@ bool AAI_GuardPatrol::CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const
 
 bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 {
-	if (!TargetPrisoner || TargetPrisoner->IsAdminSpectating() || !GetWorld())
+	if (!TargetPrisoner || TargetPrisoner->IsAdminSpectating() || !GetWorld() || bBlind)
 	{
 		return false;
 	}

@@ -21,6 +21,9 @@ TABLES = {
     "DT_CaveOddities": "CaveOddityRow",
     "DT_CornPull": "CornPullRow",
     "DT_FishFight": "FishFightRow",
+    "DT_SeaCatch": "SeaCatchRow",         # after the fish and junk models: it names them
+    "DT_FishGems": "FishGemRow",
+    "DT_SeaShark": "SeaSharkRow",
     "DT_RocketCrew": "RocketCrewRow",
 }
 DATA = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "Data")

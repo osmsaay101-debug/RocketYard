@@ -19,6 +19,7 @@ class UCOMP_ChainSaw;
 class UCOMP_FishingNet;
 class UCOMP_PowerTool;
 class UCOMP_Smoking;
+class UCOMP_SeaJunk;
 class UCOMP_SoilVacuum;
 class URYTactileComponent;
 class UCOMP_PrisonerWatch;
@@ -143,6 +144,8 @@ public:
 
 	/** G-126 */
 	UCOMP_Smoking* GetSmokingComponent() const { return SmokingComponent; }
+	/** G-165: underpants on the face, a ring round the belly... */
+	UCOMP_SeaJunk* GetSeaJunk() const { return JunkComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerCarry* GetCarryComponent() const { return CarryComponent; }
@@ -400,6 +403,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UCOMP_Smoking> SmokingComponent;
 
+	/** G-165: what he wears of the junk from the fishing hook */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_SeaJunk> JunkComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerCarry> CarryComponent;
 
@@ -422,6 +429,7 @@ protected:
 	friend class UCOMP_ChainSaw;
 	friend class UCOMP_FishingNet;
 	friend class UCOMP_Smoking;
+	friend class UCOMP_SeaJunk; // G-165: thrown over (StartKnockdown)
 	friend class AFishingNet;
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;
@@ -429,6 +437,7 @@ protected:
 	friend class ASeatedGameTable; // G-08, G-109: a seated player puts a card or a tile down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
+	friend class ASeaShark; // G-164: its tail knocks him down (StartKnockdown)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
@@ -470,6 +479,10 @@ protected:
 	/** Last part of the stun: the body gets back on its feet, control returns when it stands */
 	UPROPERTY(Replicated)
 	bool bGettingUp = false;
+
+	/** G-165: thrown over by soap or a mine, not tased: the fall does not stop him in the air */
+	UPROPERTY(Replicated)
+	bool bFlung = false;
 
 	UPROPERTY(Replicated)
 	bool bHandsUp = false;

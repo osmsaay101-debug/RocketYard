@@ -87,7 +87,7 @@ struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float BiteMax = 5.4f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float NibbleChance = 0.55f;
 
-	/** Catch: 0 mackerel, 1 snapper, 2 boot, 3 necklace (ESeaCatchType) */
+	/** Catch: ESeaCatchType */
 	static const FFishFightRow& For(int32 Catch);
 	/** The same numbers without the table */
 	static const FFishFightRow& Built(int32 Catch);

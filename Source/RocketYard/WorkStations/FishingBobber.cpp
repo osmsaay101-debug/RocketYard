@@ -1,4 +1,6 @@
 #include "WorkStations/FishingBobber.h"
+#include "WorkStations/SeaShark.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerWatch.h"
 #include "Core/PC_PrisonerController.h"
@@ -98,18 +100,6 @@ AFishingBobber::AFishingBobber()
 		FishingLineMesh->SetMaterial(0, BasicMatFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MackerelFinder(TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"));
-	if (MackerelFinder.Succeeded()) { Mesh_Mackerel = MackerelFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SnapperFinder(TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"));
-	if (SnapperFinder.Succeeded()) { Mesh_Snapper = SnapperFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BootFinder(TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"));
-	if (BootFinder.Succeeded()) { Mesh_YellowBoot = BootFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> NeckFinder(TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"));
-	if (NeckFinder.Succeeded()) { Mesh_GoldNecklace = NeckFinder.Object; }
-
 	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SC_Fish_Splash.SC_Fish_Splash"));
 	if (SplashSfx.Succeeded()) { SplashSound = SplashSfx.Object; }
 
@@ -127,6 +117,8 @@ void AFishingBobber::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AFishingBobber, BobberState);
 	DOREPLIFETIME(AFishingBobber, RolledCatchType);
 	DOREPLIFETIME(AFishingBobber, MoreCatches);
+	DOREPLIFETIME(AFishingBobber, RolledKg);
+	DOREPLIFETIME(AFishingBobber, MoreKg);
 	DOREPLIFETIME(AFishingBobber, Nibble);
 	// G-158: where the fight stands. Every machine runs its rules along and is put right by this
 	DOREPLIFETIME(AFishingBobber, FightState);
@@ -215,13 +207,15 @@ FFishRod AFishingBobber::RodAt(int32 RodLevel)
 
 ESeaCatchType AFishingBobber::CatchForRoll(float Roll, int32 RodLevel)
 {
+	// G-163: the rare ones first (more with a better rod), a fifth of the rest is junk, everything else a common fish (DT_SeaCatch)
 	const float Rare = GetRareChanceAt(RodLevel);
 	if (Roll < Rare)
 	{
-		return ESeaCatchType::GoldNecklace;
+		return FRYSeaCatch::Pick(ESeaTier::Rare, Roll / Rare);
 	}
-	const float Rest = (Roll - Rare) / FMath::Max(1.f - Rare, KINDA_SMALL_NUMBER) * 90.f;
-	return Rest < 42.f ? ESeaCatchType::Mackerel : Rest < 74.f ? ESeaCatchType::Snapper : ESeaCatchType::YellowBoot;
+	const float Junk = GetDefault<AFishingBobber>()->JunkShare;
+	const float Rest = (Roll - Rare) / FMath::Max(1.f - Rare, KINDA_SMALL_NUMBER);
+	return Rest < Junk ? FRYSeaCatch::Pick(ESeaTier::Junk, Rest / Junk) : FRYSeaCatch::Pick(ESeaTier::Common, (Rest - Junk) / FMath::Max(1.f - Junk, KINDA_SMALL_NUMBER));
 }
 
 // =====================================================================================================================
@@ -399,7 +393,7 @@ void AFishingBobber::TickFlight(float DeltaTime)
 
 void AFishingBobber::StartWait()
 {
-	// 42% mackerel, 32% snapper, 16% boot, 10% necklace with a first-level rod. Nobody is told before it bites
+	// Nobody is told before it bites
 	NextCatch = CatchForRoll(FMath::FRand(), GetRodLevel());
 	FRandomStream Dice(FMath::Rand());
 	BitePlan.Roll(FFishFightRow::For(static_cast<int32>(NextCatch)), Dice);
@@ -428,7 +422,8 @@ void AFishingBobber::TickWait()
 	}
 
 	// F4-06: the fish bites; the angler has BiteWindowSeconds to press the reel
-	RolledCatchType = ForcedCatchType >= 0 ? static_cast<ESeaCatchType>(FMath::Clamp(ForcedCatchType, 0, 3)) : NextCatch;
+	RolledCatchType = ForcedCatchType >= 0 ? static_cast<ESeaCatchType>(FMath::Clamp(ForcedCatchType, 0, static_cast<int32>(ESeaCatchType::Count) - 1)) : NextCatch;
+	RolledKg = FRYSeaCatch::RollKg(RolledCatchType);
 	Nibble = 0;
 	HookSpot = GetActorLocation();
 	ShorePlace = FindShorePlace();
@@ -645,21 +640,33 @@ void AFishingBobber::SpawnCatches(int32 First, bool bAnybodys)
 	// G-86: each catch comes down in its own place round the angler, and the fish start for the sea one after the other
 	TArray<ESeaCatchType> All = { RolledCatchType };
 	All.Append(MoreCatches);
+	TArray<float> Kgs = { RolledKg };
+	Kgs.Append(MoreKg);
+	Kgs.SetNumZeroed(All.Num());
 	All.RemoveAt(0, FMath::Min(First, All.Num()));
-	const int32 NumFish = All.FilterByPredicate([](ESeaCatchType Type) { return Type == ESeaCatchType::Mackerel || Type == ESeaCatchType::Snapper; }).Num();
+	Kgs.RemoveAt(0, FMath::Min(First, Kgs.Num()));
+	const int32 NumFish = All.FilterByPredicate([](ESeaCatchType Type) { return FRYSeaCatch::IsFish(Type); }).Num();
 	int32 Fish = 0;
 	const FVector From = GetActorLocation() + FVector(0.f, 0.f, 20.f);
 	for (int32 i = 0; i < All.Num(); ++i)
 	{
 		const FVector Target = ACaughtSeaActor::ShoreSpot(*CasterPrisoner, i, this);
+		if (FRYSeaCatch::IsJunk(All[i]))
+		{
+			UCOMP_SeaJunk::Land(All[i], *CasterPrisoner, From, Target, HookSpot, WaterSurfaceZ); // G-165
+			continue;
+		}
+		if (All[i] == ESeaCatchType::Shark)
+		{
+			ASeaShark::Land(*CasterPrisoner, From, Target, HookSpot, WaterSurfaceZ, Kgs[i]); // G-164
+			UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
+			continue;
+		}
 		if (ACaughtSeaActor* CatchActor = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), From, FRotator::ZeroRotator, SpawnParams))
 		{
-			CatchActor->InitCatch(All[i], From, Target, HookSpot, WaterSurfaceZ, CasterPrisoner);
-			if (CatchActor->IsLivingFish())
-			{
-				CatchActor->SetPlaceInCatch(Fish++, NumFish);
-				UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
-			}
+			CatchActor->InitCatch(All[i], From, Target, HookSpot, WaterSurfaceZ, CasterPrisoner, Kgs[i]);
+			CatchActor->SetPlaceInCatch(Fish++, NumFish);
+			UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
 			if (bAnybodys)
 			{
 				CatchActor->LetAnybody();
@@ -680,7 +687,7 @@ void AFishingBobber::Interact_Implementation(AController* Interactor)
 	// G-158, the server's grab. Who: any prisoner but the angler, on his feet and with free hands. How far: his own look hit it
 	// (250 cm), and the server measures again. How often: the first one has it, the line is empty then
 	ACH_Prisoner* Friend = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
-	if (!HasAuthority() || bServerFinished || BobberState != EFishingBobberState::AtShore || !IsLiving() || !Friend || !IsValid(CasterPrisoner) || Friend == CasterPrisoner
+	if (!HasAuthority() || bServerFinished || BobberState != EFishingBobberState::AtShore || !FRYSeaCatch::IsFish(RolledCatchType) || !Friend || !IsValid(CasterPrisoner) || Friend == CasterPrisoner
 		|| Friend->IsTased() || Friend->IsGettingUp() || FVector::Dist(Friend->GetActorLocation(), GetActorLocation()) > 300.f)
 	{
 		return;
@@ -700,7 +707,7 @@ void AFishingBobber::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	Fish->InitCatch(RolledCatchType, At, ACaughtSeaActor::ShoreSpot(*Friend, 0, this), HookSpot, WaterSurfaceZ, Friend);
+	Fish->InitCatch(RolledCatchType, At, ACaughtSeaActor::ShoreSpot(*Friend, 0, this), HookSpot, WaterSurfaceZ, Friend, RolledKg);
 	UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
 	UCOMP_PrisonerWatch::HonestWork(Friend);
 	const FString Name = Friend->GetPlayerState() ? Friend->GetPlayerState()->GetPlayerName() : FString(TEXT("Arkadaşın"));
@@ -714,7 +721,7 @@ void AFishingBobber::Interact_Implementation(AController* Interactor)
 FText AFishingBobber::GetInteractPrompt_Implementation() const
 {
 	// The angler himself heaves it out with the rod
-	return BobberState == EFishingBobberState::AtShore && IsLiving() && !IsCasterLocalHere() ? RYUseKeys::Line(ERYUse::Take, TEXT("Balığı kap")) : FText::GetEmpty();
+	return BobberState == EFishingBobberState::AtShore && FRYSeaCatch::IsFish(RolledCatchType) && !IsCasterLocalHere() ? RYUseKeys::Line(ERYUse::Take, TEXT("Balığı kap")) : FText::GetEmpty();
 }
 
 void AFishingBobber::ServerSnapLine()
@@ -1114,6 +1121,9 @@ void AFishingBobber::UpdateFish(float DeltaTime)
 		Turn.Roll = FMath::Sin(WaveClock * 11.f) * 60.f;
 		At.Z += FMath::Abs(FMath::Sin(WaveClock * 9.f)) * 14.f + 45.f * Fight.GetLift() + 10.f;
 	}
+	// G-163: a long one hangs by its mouth and not by its middle
+	const float Nose = HookedCatchMesh->GetStaticMesh() ? HookedCatchMesh->GetStaticMesh()->GetBoundingBox().Max.X * HookedCatchMesh->GetRelativeScale3D().X : 0.f;
+	At -= Turn.Vector() * FMath::Max(0.f, Nose - 28.f);
 	HookedCatchMesh->SetWorldLocationAndRotation(At, Turn);
 }
 
@@ -1355,7 +1365,7 @@ void AFishingBobber::RefreshHookedCatchVisual()
 	}
 
 	FVector ScaleToUse;
-	if (UStaticMesh* MeshToUse = MeshFor(RolledCatchType, ScaleToUse))
+	if (UStaticMesh* MeshToUse = MeshFor(RolledCatchType, RolledKg, ScaleToUse))
 	{
 		HookedCatchMesh->SetStaticMesh(MeshToUse);
 		HookedCatchMesh->SetRelativeScale3D(ScaleToUse);
@@ -1363,15 +1373,15 @@ void AFishingBobber::RefreshHookedCatchVisual()
 }
 
 
-UStaticMesh* AFishingBobber::MeshFor(ESeaCatchType Type, FVector& OutScale) const
+UStaticMesh* AFishingBobber::MeshFor(ESeaCatchType Type, float Kg, FVector& OutScale) const
 {
-	switch (Type)
+	UStaticMesh* Mesh = FRYSeaCatch::Get(Type).Mesh;
+	OutScale = FVector(FRYSeaCatch::SizeOf(Type, Kg));
+	if (Mesh && !FRYSeaCatch::IsFish(Type))
 	{
-	case ESeaCatchType::Snapper:      OutScale = FVector(1.35f); return Mesh_Snapper;
-	case ESeaCatchType::YellowBoot:   OutScale = FVector(1.15f); return Mesh_YellowBoot;
-	case ESeaCatchType::GoldNecklace: OutScale = FVector(1.45f); return Mesh_GoldNecklace;
-	default:                          OutScale = FVector(1.35f); return Mesh_Mackerel;
+		OutScale = FVector(FMath::Min(1.0, 46.0 / FMath::Max(1.0, Mesh->GetBoundingBox().GetSize().GetMax()))); // G-165: the helmet and the ring would hide the float
 	}
+	return Mesh;
 }
 
 
@@ -1386,6 +1396,7 @@ int32 AFishingBobber::GetHookCount() const
 void AFishingBobber::ServerRollMoreBites()
 {
 	MoreCatches.Reset();
+	MoreKg.Reset();
 	NextBites.Reset();
 	const int32 More = GetHookCount() - 1;
 	for (int32 i = 0; i < More; ++i)
@@ -1405,7 +1416,8 @@ void AFishingBobber::ServerStepMoreBites()
 		return;
 	}
 	NextBites.RemoveAt(0, 1, EAllowShrinking::No);
-	MoreCatches.Add(FMath::FRand() < 0.57f ? ESeaCatchType::Mackerel : ESeaCatchType::Snapper); // 42 : 32, as at the first hook
+	MoreCatches.Add(FRYSeaCatch::Pick(ESeaTier::Common, FMath::FRand())); // rare ones and junk only at the first hook
+	MoreKg.Add(FRYSeaCatch::RollKg(MoreCatches.Last()));
 	RefreshHookedCatchVisual();
 	Multicast_PlayFishingSFX(1, GetActorLocation());
 	Tell(CasterPrisoner, FString::Printf(TEXT("Bir balık daha takıldı! (%d)"), GetCatchCount()), true);
@@ -1494,7 +1506,7 @@ void AFishingBobber::UpdateMoreHooks()
 			continue;
 		}
 		FVector Scale;
-		if (UStaticMesh* Mesh = MeshFor(MoreCatches[i], Scale))
+		if (UStaticMesh* Mesh = MeshFor(MoreCatches[i], MoreKg.IsValidIndex(i) ? MoreKg[i] : 0.f, Scale))
 		{
 			Fish->SetStaticMesh(Mesh);
 		}

@@ -97,8 +97,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Net") TObjectPtr<UStaticMeshComponent> OpenMesh;
 	UPROPERTY(VisibleAnywhere, Category = "Net") TObjectPtr<UStaticMeshComponent> FullMesh;
 	UPROPERTY(EditDefaultsOnly, Category = "Net") TObjectPtr<UDataTable> Table;
-	/** By ESeaCatchType: mackerel, snapper, boot */
-	UPROPERTY(EditDefaultsOnly, Category = "Net") TArray<TObjectPtr<UStaticMesh>> CatchMeshes;
 	UPROPERTY(EditDefaultsOnly, Category = "Net") TObjectPtr<UStaticMesh> RopeMesh;
 	UPROPERTY(EditDefaultsOnly, Category = "Net") TObjectPtr<USoundBase> SplashSound;
 	UPROPERTY(EditDefaultsOnly, Category = "Net") TObjectPtr<USoundBase> SpillSound;

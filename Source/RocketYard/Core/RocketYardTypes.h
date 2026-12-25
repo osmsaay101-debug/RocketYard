@@ -92,6 +92,20 @@ struct ROCKETYARD_API FInventoryItemData
 	/** G-156: the cracks of the whole stack together (ACaveOddity::Wear of each piece), they lower the price */
 	UPROPERTY()
 	int32 Cracks = 0;
+
+	/** G-163: which fish it is (row of DT_SeaCatch), how heavy (0 = nobody has rolled it), and whether it has lain on the scale: only then its name says so */
+	UPROPERTY()
+	FName Variant = NAME_None;
+
+	UPROPERTY()
+	float WeightKg = 0.f;
+
+	UPROPERTY()
+	bool bWeighed = false;
+
+	/** What a fish has swallowed is settled when it is caught (FRYSeaCatch::RollGems). Only the server knows */
+	UPROPERTY(NotReplicated)
+	int32 GemSeed = 0;
 };
 
 USTRUCT(BlueprintType)

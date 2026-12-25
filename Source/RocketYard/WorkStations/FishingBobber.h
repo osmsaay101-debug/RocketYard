@@ -81,18 +81,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<USphereComponent> ShoreTouch;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
-	TObjectPtr<UStaticMesh> Mesh_Mackerel;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
-	TObjectPtr<UStaticMesh> Mesh_Snapper;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
-	TObjectPtr<UStaticMesh> Mesh_YellowBoot;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
-	TObjectPtr<UStaticMesh> Mesh_GoldNecklace;
-
 	/** G-86: how likely each hook beyond the first takes a fish too while the first catch is reeled in */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float MoreBiteChance = 0.6f;
@@ -109,16 +97,19 @@ public:
 	 *  half the turn holds the fish, and the line takes more as well (RodAt) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float FirstBandHalf = 0.18f;
-	/** The chance that a bite is the gold necklace */
+	/** The chance that a bite is one of the rare kinds (DT_SeaCatch) with a first-level rod */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float FirstRareChance = 0.10f;
+	/** G-165: so much of everything else is junk */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float JunkShare = 0.20f;
 
 	/** G-92: the rod's numbers at this level: the upgrade screen, the bite and the fight all read them here */
 	static float GetBandHalfAt(int32 RodLevel);
 	static float GetRareChanceAt(int32 RodLevel);
 	/** G-158: what this rod does in the fight */
 	static FFishRod RodAt(int32 RodLevel);
-	/** What bites for this roll (0..1): the rare catch first, the other three share the rest as 42 : 32 : 16 */
+	/** What bites for this roll (0..1): the rare kinds first, then junk, then the common fish */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	static ESeaCatchType CatchForRoll(float Roll, int32 RodLevel);
 
@@ -143,6 +134,11 @@ public:
 	/** G-86: what hangs on the other hooks, in the order they bit. A rod has UCOMP_PrisonerTools::GetHooks hooks; the first one's catch is RolledCatchType */
 	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TArray<ESeaCatchType> MoreCatches;
+	/** G-163: how heavy they are: a big one is seen to be big on the hook already */
+	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float RolledKg = 0.f;
+	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TArray<float> MoreKg;
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetCatchCount() const { return 1 + MoreCatches.Num(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
@@ -285,7 +281,7 @@ private:
 	/** The caster's rod, as the server gave it to every machine (UCOMP_PrisonerTools::ToolLevels) */
 	int32 GetRodLevel() const;
 	bool IsCasterLocalHere() const;
-	bool IsLiving() const { return RolledCatchType == ESeaCatchType::Mackerel || RolledCatchType == ESeaCatchType::Snapper; }
+	bool IsLiving() const { return FRYSeaCatch::IsLiving(RolledCatchType); }
 	/** The caster's connection: a round trip, 0 for the host's own prisoner */
 	float GetRoundTrip() const;
 	/** Server: extra time a remote caster gets for the strike */
@@ -365,7 +361,7 @@ private:
 	void UpdateFightFx(float DeltaTime);
 	void RefreshHookedCatchVisual();
 	/** What a catch looks like on a hook */
-	UStaticMesh* MeshFor(ESeaCatchType Type, FVector& OutScale) const;
+	UStaticMesh* MeshFor(ESeaCatchType Type, float Kg, FVector& OutScale) const;
 	float WaveClock = 0.f;
 	float SplashRingAlpha = 0.f;
 	float SplashClock = 0.f;

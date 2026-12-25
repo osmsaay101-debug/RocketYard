@@ -18,6 +18,7 @@
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_Smoking.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -137,6 +138,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	SawComponent = CreateDefaultSubobject<UCOMP_ChainSaw>(TEXT("SawComponent"));
 	NetComponent = CreateDefaultSubobject<UCOMP_FishingNet>(TEXT("NetComponent"));
 	SmokingComponent = CreateDefaultSubobject<UCOMP_Smoking>(TEXT("SmokingComponent")); // G-126
+	JunkComponent = CreateDefaultSubobject<UCOMP_SeaJunk>(TEXT("JunkComponent")); // G-165
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
@@ -537,6 +539,10 @@ void ACH_Prisoner::OnJumped_Implementation()
 	{
 		StaminaComponent->TryConsumeJump();
 	}
+	if (HasAuthority() && JunkComponent)
+	{
+		JunkComponent->NoteJump(); // G-165: shakes the teeth off his trouser leg
+	}
 }
 
 void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim, float PlayRate)
@@ -764,6 +770,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
 	DOREPLIFETIME(ACH_Prisoner, bGettingUp);
+	DOREPLIFETIME(ACH_Prisoner, bFlung);
 	DOREPLIFETIME(ACH_Prisoner, bHandsUp);
 	DOREPLIFETIME(ACH_Prisoner, SeatState);
 	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
@@ -995,6 +1002,7 @@ void ACH_Prisoner::StartKnockdown(float DurationSeconds)
 	bIsTased = true;
 	bGettingUp = false;
 	bHandsUp = false;
+	bFlung = false; // UCOMP_SeaJunk::Fling says so afterwards
 	TaseStunTimer = FMath::Max(FallSeconds + GetUpSeconds + 0.5f, DurationSeconds);
 
 	ToolsComponent->DestroyActiveBobber();
@@ -1019,6 +1027,8 @@ void ACH_Prisoner::FinishKnockdown()
 
 	const bool bArrested = bArrestPending;
 	bArrestPending = false;
+	const bool bWasFlung = bFlung;
+	bFlung = false;
 
 	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
 	if (bArrested && GM)
@@ -1027,7 +1037,7 @@ void ACH_Prisoner::FinishKnockdown()
 	}
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayağa kalktın! Gardiyandan uzaklaş!")));
+		PC->Client_ShowStatusMessage(FText::FromString(bWasFlung ? TEXT("Ayağa kalktın.") : TEXT("Ayağa kalktın! Gardiyandan uzaklaş!")));
 	}
 }
 
@@ -1256,9 +1266,12 @@ void ACH_Prisoner::OnRep_IsTased()
 	{
 		if (bIsTased)
 		{
-			MoveComp->Velocity.X = 0.f;
-			MoveComp->Velocity.Y = 0.f;
-			MoveComp->Velocity.Z = FMath::Min(0.f, MoveComp->Velocity.Z);
+			if (!bFlung) // G-165: he flies on
+			{
+				MoveComp->Velocity.X = 0.f;
+				MoveComp->Velocity.Y = 0.f;
+				MoveComp->Velocity.Z = FMath::Min(0.f, MoveComp->Velocity.Z);
+			}
 			MoveComp->MaxWalkSpeed = 0.f;
 			MoveComp->MaxFlySpeed = 0.f;
 		}
@@ -1301,4 +1314,8 @@ void ACH_Prisoner::ApplyCameraPerspective()
 		HeadlampMesh->SetOwnerNoSee(!bIsThirdPerson);
 	}
 	AvatarComponent->SyncWithLeader(); // G-161: his clothes too
+	if (JunkComponent)
+	{
+		JunkComponent->RefreshView(); // G-165
+	}
 }

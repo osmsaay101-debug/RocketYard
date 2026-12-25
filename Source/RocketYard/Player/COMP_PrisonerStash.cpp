@@ -685,7 +685,7 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 	}
 }
 
-void UCOMP_PrisonerStash::GiveFishInside()
+void UCOMP_PrisonerStash::GiveTallow()
 {
 	FInventoryItemData TallowItem;
 	TallowItem.ItemId = FName(TEXT("Tallow"));
@@ -694,41 +694,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 	TallowItem.BaseValue = 18;
 	TallowItem.QuotaValue = 0;
 	TallowItem.Quantity = 1;
-
-	FInventoryItemData MeatItem;
-	MeatItem.ItemId = FName(TEXT("FishMeat"));
-	MeatItem.DisplayName = FText::FromString(TEXT("Balık Eti"));
-	MeatItem.Category = EItemCategory::LegalQuota;
-	MeatItem.BaseValue = 30;
-	MeatItem.QuotaValue = 1;
-	MeatItem.Quantity = 1;
-	AddLegalItem(MeatItem); // into the hands
 	AddLegalItem(TallowItem);
-
-	// Now and then there is a pearl inside
-	const bool bFoundPearl = FMath::FRand() < 0.10f;
-	bool bPearlFits = false;
-	if (bFoundPearl)
-	{
-		FInventoryItemData Pearl;
-		Pearl.ItemId = FName(TEXT("RarePearl"));
-		Pearl.DisplayName = FText::FromString(TEXT("Nadir İnci"));
-		Pearl.Category = EItemCategory::Contraband;
-		Pearl.BaseValue = 120;
-		Pearl.QuotaValue = 2;
-		bPearlFits = HasRoomFor(Pearl);
-		AddContrabandItem(Pearl);
-	}
-
-	if (APawn* OwnerPawn = Cast<APawn>(GetOwner()))
-	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
-				? (bPearlFits ? TEXT("Balığın içinden NADİR İNCİ çıktı! Bel çantanda.") : TEXT("Balığın içinden NADİR İNCİ çıktı!"))
-				: TEXT("Balığın içi çıkarıldı: +1 İç Yağı, +1 Balık Eti")), ENotifySeverity::Success);
-		}
-	}
 }
 
 void UCOMP_PrisonerStash::ApplyVoicePitchEffect(float Semitones, float DurationSeconds)

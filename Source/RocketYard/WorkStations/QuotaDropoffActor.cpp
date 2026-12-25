@@ -7,6 +7,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/SeaCatch.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -162,6 +163,14 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	else if (Rest > 0)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bugünün kotası bunları artık istemiyor. ") + Left), ENotifySeverity::Info);
+	}
+	else if (Brought.ContainsByPredicate([](const ACaveOddity* Piece)
+	{
+		FInventoryItemData Item;
+		return IsValid(Piece) && Piece->AsGoods(Item) && Item.ItemId == FRYSeaCatch::SpoiledId;
+	}))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu balık mundar olmuş, kotaya geçmez. Yenisini tut.")), ENotifySeverity::Warning); // G-163
 	}
 	else
 	{
