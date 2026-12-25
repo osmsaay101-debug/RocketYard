@@ -1,0 +1,30 @@
+{
+ "slot": "Brows",
+ "name": "Brows_Arched",
+ "title": "Kavisli Kaş",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 1750,
+ "shapes": [
+  "BrowThick",
+  "BrowTilt",
+  "BrowUp",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.16500000655651093,
+   -0.2070000022649765,
+   1.5119999647140503
+  ],
+  [
+   0.16500000655651093,
+   -0.0989999994635582,
+   1.562999963760376
+  ]
+ ]
+}

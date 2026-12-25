@@ -1,0 +1,25 @@
+{
+ "slot": "Hat",
+ "name": "Hat_GuardCap",
+ "title": "Gardiyan Kasketi",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 5861,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.3059999942779541,
+   -0.27799999713897705,
+   1.555999994277954
+  ],
+  [
+   0.3190000057220459,
+   0.3199999928474426,
+   1.8730000257492065
+  ]
+ ]
+}

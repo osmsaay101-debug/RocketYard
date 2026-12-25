@@ -195,11 +195,12 @@ def do_table(_):
     v = lambda p, k: dict(X=p[0] / k, Y=p[1] / k, Z=p[2] / k)
     rows = []
     extra = json.load(open(old.ROOT + "Tools/UE5/ships_g50.json", encoding="utf8"))
+    LOOKS = json.load(open(old.ROOT + "Tools/UE5/avatar_g161.json", encoding="utf8"))["presets"]                      # G-161
     for d in data():
         n, k = d["ship"], d["scale"]
         parts = [dict(Mesh=ref(INNER + "/" + m), bCollision=bool(d["boxes"].get(m)), CullDistance=float(cull)) for m, cull in d["culls"].items()
                  if m.startswith("SM_Ship_") and not m.endswith(("_Boarding", "_BoardingLeft", "_NightKit"))]
-        row = dict(Name=n, Parts=parts, TraderMesh=ref("%s/SK_Trader_%s" % (TRADERS, n)), TraderIdle=ref("%s/Anim_Trader_%s_Idle" % (TRADERS, n)),
+        row = dict(Name=n, Parts=parts, TraderMesh="None", TraderLook="Trader_" + n if "Trader_" + n in LOOKS else "None", TraderIdle=ref("%s/Anim_Trader_%s_Idle" % (TRADERS, n)),
                    Lights=[dict(At=v(q["at"], k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0), Lumens=q["lumens"] * extra["lamp_scale"].get(n, extra["lamp_scale"]["default"]), Radius=q["radius"]) for q in d["lights"]],
                    Dealers=[dict(X=q["feet"][0] / k, Y=q["feet"][1] / k, Z=q["feet"][2] / k, W=q["yaw"]) for q in (d.get("dealer%d" % j) for j in range(8)) if q],
                    HiddenRiders=extra["hidden_riders"].get(n, []), ShoreSpot=v(extra.get("shore_spot", {}).get(n, (0, 0, 0)), 1.0),
@@ -210,7 +211,7 @@ def do_table(_):
         rows.append(row)
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
     EAL.save_loaded_asset(dt, only_if_is_dirty=False)
-    log("DT_ShipFits %s: %s" % (ok, [(r["Name"], len(r["Parts"]), len(r["Lights"]), r["TraderMesh"]) for r in rows]))
+    log("DT_ShipFits %s: %s" % (ok, [(r["Name"], len(r["Parts"]), len(r["Lights"]), r["TraderLook"]) for r in rows]))
 
 
 if __name__ == "__main__":

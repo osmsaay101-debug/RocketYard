@@ -106,6 +106,7 @@ void APS_Prisoner::CopyProperties(APlayerState* PlayerState)
 		Target->bRecordPending = bRecordPending;
 		Target->PrisonerNumber = PrisonerNumber;
 		Target->LookIndex = LookIndex;
+		Target->Avatar = Avatar;
 		Target->JoinSlot = JoinSlot;
 	}
 }
@@ -119,6 +120,7 @@ void APS_Prisoner::OverrideWith(APlayerState* PlayerState)
 		bRecordPending = Source->bRecordPending;
 		PrisonerNumber = Source->PrisonerNumber;
 		LookIndex = Source->LookIndex;
+		Avatar = Source->Avatar;
 		JoinSlot = Source->JoinSlot;
 	}
 }

@@ -1,0 +1,27 @@
+{
+ "slot": "Pants",
+ "name": "Pants_Keeper",
+ "title": "Kantinci Pantolonu",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 6474,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.27900001406669617,
+   -0.17900000512599945,
+   0.0729999989271164
+  ],
+  [
+   0.27900001406669617,
+   0.29100000858306885,
+   0.7160000205039978
+  ]
+ ]
+}

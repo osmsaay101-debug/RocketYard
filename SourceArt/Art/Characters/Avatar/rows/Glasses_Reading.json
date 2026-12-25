@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Reading",
+ "title": "Okuma Gözlüğü",
+ "colours": [
+  "#985832"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2800,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "NoseHook",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.24799999594688416,
+   -0.24799999594688416,
+   1.3799999952316284
+  ],
+  [
+   0.24899999797344208,
+   0.1509999930858612,
+   1.4819999933242798
+  ]
+ ]
+}

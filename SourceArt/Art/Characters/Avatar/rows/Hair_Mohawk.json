@@ -1,0 +1,33 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Mohawk",
+ "title": "Mohikan",
+ "colours": [
+  "#B5342A",
+  "#33261F"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 6998,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.2409999966621399,
+   -0.1809999942779541,
+   1.2769999504089355
+  ],
+  [
+   0.2409999966621399,
+   0.3709999918937683,
+   1.8609999418258667
+  ]
+ ]
+}

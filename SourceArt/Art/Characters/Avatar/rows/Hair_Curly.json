@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Curly",
+ "title": "Kıvırcık",
+ "colours": [
+  "#2E211B"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 7000,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.2639999985694885,
+   -0.19099999964237213,
+   1.3240000009536743
+  ],
+  [
+   0.2619999945163727,
+   0.296999990940094,
+   1.8079999685287476
+  ]
+ ]
+}

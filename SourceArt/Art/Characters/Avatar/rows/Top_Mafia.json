@@ -1,0 +1,27 @@
+{
+ "slot": "Top",
+ "name": "Top_Mafia",
+ "title": "Çizgili Kruvaze Ceket",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 14169,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.6320000290870667,
+   -0.19900000095367432,
+   0.5320000052452087
+  ],
+  [
+   0.6320000290870667,
+   0.3140000104904175,
+   1.222000002861023
+  ]
+ ]
+}

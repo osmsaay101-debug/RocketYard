@@ -1,0 +1,27 @@
+{
+ "slot": "Pants",
+ "name": "Pants_Officer",
+ "title": "Subay Pantolonu",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 8588,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.27900001406669617,
+   -0.17900000512599945,
+   0.0729999989271164
+  ],
+  [
+   0.29499998688697815,
+   0.29100000858306885,
+   0.7300000190734863
+  ]
+ ]
+}

@@ -127,6 +127,7 @@ def by_part(c, items, blend=.0015):
     D = np.stack([f(c.P) for f, _ in items], 1)
     k = D.argmin(1)
     col, ro, me, sk = np.zeros((len(k), 3), F), np.zeros(len(k), F), np.zeros(len(k), F), np.zeros(len(k), F)
+    more = {}                                                                                       # G-161: tint sheets ("M") of the volumes that have one
     for i in np.unique(k):
         m = k == i
         s = Ctx()
@@ -136,8 +137,11 @@ def by_part(c, items, blend=.0015):
         r = items[i][1](s)
         sk[m] = 0 if s.skin is None else s.skin
         col[m], ro[m], me[m] = np.broadcast_to(r["col"], (m.sum(), 3)), r.get("rough", .7), r.get("metal", 0.)
+        for n in r:
+            if n not in ("col", "rough", "metal"):
+                more.setdefault(n, np.zeros((len(k), 3), F))[m] = np.broadcast_to(r[n], (m.sum(), 3))
     c.skin = sk
-    return dict(col=col, rough=ro, metal=me)
+    return dict(more, col=col, rough=ro, metal=me)
 
 
 def many(ch, name, items, box, tris, bone=None, vox=.0028, **kw):

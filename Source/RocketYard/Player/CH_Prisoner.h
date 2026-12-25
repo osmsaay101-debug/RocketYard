@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Core/AdminTypes.h"
+#include "Core/RYAvatarTypes.h"
 #include "GameFramework/Character.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
@@ -101,6 +102,7 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
 	virtual void OnRep_PlayerState() override;
+	virtual void PawnClientRestart() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Jump() override;
 	virtual bool CanJumpInternal_Implementation() const override;
@@ -287,6 +289,13 @@ public:
 	/** G-50: the material of this prisoner's first-person arms; null: the mesh's own */
 	class UMaterialInterface* GetArmMaterial() const;
 
+	/** G-161: his looks. Server: puts them on for everybody */
+	void SetAvatar(const FRYAvatar& Look);
+	class UCOMP_Avatar* GetAvatarComponent() const { return AvatarComponent; }
+
+	/** G-161: the skin of arms that are not his body's own (arm wrestling) is multiplied by this */
+	FLinearColor GetSkinTint() const;
+
 	/** G-55: the hands of the own first-person view (they do nothing on other machines) */
 	class URYFirstPersonHands* GetFirstPersonHands() const { return FirstPersonHands; }
 
@@ -329,6 +338,22 @@ protected:
 
 	UFUNCTION()
 	void OnRep_LookIndex();
+
+	/** G-161: what he looks like, picked by himself in the main menu or, without that, the row Prisoner_<LookIndex+1> of DT_AvatarPresets */
+	UPROPERTY(ReplicatedUsing = OnRep_Avatar)
+	FRYAvatar Avatar;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Player")
+	TObjectPtr<class UCOMP_Avatar> AvatarComponent;
+
+	UFUNCTION()
+	void OnRep_Avatar();
+
+	/** The clothes have changed: number card and headlamp go to their new places */
+	void OnAvatarDressed();
+
+	/** The headlamp in the body's rest pose, away from its place on the first prisoner's head */
+	void PlaceHeadlamp(const FVector& Shift, float Scale);
 
 	/** Body, first-person sleeve, headlamp and chest card of the look; without one the constructor's prisoner stays */
 	void ApplyLook();

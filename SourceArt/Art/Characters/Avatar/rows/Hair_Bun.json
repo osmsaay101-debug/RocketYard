@@ -1,0 +1,33 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Bun",
+ "title": "Topuz",
+ "colours": [
+  "#6B4428",
+  "#3A4A5A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 6124,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.257999986410141,
+   -0.1599999964237213,
+   1.2960000038146973
+  ],
+  [
+   0.25600001215934753,
+   0.3720000088214874,
+   1.7619999647140503
+  ]
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "slot": "Brows",
+ "name": "Brows_Bushy",
+ "title": "Gür Kaş",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 1794,
+ "shapes": [
+  "BrowThick",
+  "BrowTilt",
+  "BrowUp",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.1860000044107437,
+   -0.21699999272823334,
+   1.503000020980835
+  ],
+  [
+   0.18199999630451202,
+   -0.10499999672174454,
+   1.565000057220459
+  ]
+ ]
+}

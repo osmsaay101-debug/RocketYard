@@ -1,0 +1,27 @@
+{
+ "slot": "Hat",
+ "name": "Hat_HardHat",
+ "title": "Madenci Bareti",
+ "colours": [
+  "#FFC127"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5784,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.25,
+   -0.26600000262260437,
+   1.5779999494552612
+  ],
+  [
+   0.24899999797344208,
+   0.29100000858306885,
+   1.7990000247955322
+  ]
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Dreads",
+ "title": "Rasta",
+ "colours": [
+  "#5A3B26"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 7000,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.3009999990463257,
+   -0.1720000058412552,
+   1.1629999876022339
+  ],
+  [
+   0.29899999499320984,
+   0.3409999907016754,
+   1.7699999809265137
+  ]
+ ]
+}

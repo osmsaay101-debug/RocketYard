@@ -1,0 +1,30 @@
+{
+ "slot": "Brows",
+ "name": "Brows_Mono",
+ "title": "Bitişik Kaş",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 1794,
+ "shapes": [
+  "BrowThick",
+  "BrowTilt",
+  "BrowUp",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.16500000655651093,
+   -0.21299999952316284,
+   1.5
+  ],
+  [
+   0.16500000655651093,
+   -0.0949999988079071,
+   1.5479999780654907
+  ]
+ ]
+}

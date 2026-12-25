@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
+#include "Core/RYAvatarTypes.h"
 #include "Core/RY_PersistTypes.h"
 #include "PS_Prisoner.generated.h"
 
@@ -31,6 +32,9 @@ public:
 
 	/** G-67 (server): the look was settled for this session; a look from the save or an earlier visit is looked at once more first */
 	bool bLookSettled = false;
+
+	/** G-161 (server): the look the player made in the main menu, already cleaned; the pawn wears and replicates it. Not kept for a rejoin: every client brings its own */
+	FRYAvatar Avatar;
 
 	/** Server: who this player is across reconnects (Steam id, else the player name) */
 	FString GetPlayerKey() const;

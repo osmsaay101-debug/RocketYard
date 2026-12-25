@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Horseshoe",
+ "title": "Tepesi Açık",
+ "colours": [
+  "#8C8378"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 6474,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.2639999985694885,
+   -0.03099999949336052,
+   1.2410000562667847
+  ],
+  [
+   0.2639999985694885,
+   0.2980000078678131,
+   1.5889999866485596
+  ]
+ ]
+}

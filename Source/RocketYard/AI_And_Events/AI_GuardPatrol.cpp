@@ -4,13 +4,14 @@
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerWatch.h"
 #include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
-#include "Core/RYLookTypes.h"
+#include "Core/RYAvatarTypes.h"
 #include "Engine/DataTable.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -47,10 +48,10 @@ namespace
 	constexpr float GatePatience = 90.f;
 	constexpr float GateReach = 100.f; // wide enough that a prisoner on the spot does not keep him from it
 
-	// RightHand bone in the aiming pose of Anim_Guard_V3_Tase (component space, the skeleton carries a x100 scale)
-	const FTransform AimingHand(FQuat(-0.15959f, -0.01785f, -0.985f, -0.06308f), FVector(-29.8f, 48.5f, 100.5f), FVector(100.f));
+	// RightHand bone in the aiming pose of Anim_Av_Guard_Tase (component space, the skeleton carries a x100 scale)
+	const FTransform AimingHand(FQuat(0.64668f, -0.05960f, -0.75994f, -0.02729f), FVector(-8.77f, 42.10f, 107.14f), FVector(100.f));
 	// Where the taser belongs in that pose: barrel forward, grip in the fist
-	const FTransform AimedTaser(FRotator(0.f, 90.f, 0.f), FVector(-29.f, 57.f, 105.f), FVector(1.3f));
+	const FTransform AimedTaser(FRotator(0.f, 90.f, 0.f), FVector(-5.8f, 53.8f, 111.3f), FVector(1.3f));
 }
 
 AAI_GuardPatrol::AAI_GuardPatrol()
@@ -82,28 +83,20 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -90.f));
 		GuardMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 
-		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Guard_V3_Clean.SK_Guard_V3_Clean"));
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/Avatar/SK_Av_Body.SK_Av_Body"));
 		if (GuardMeshFinder.Succeeded())
 		{
-			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object);
-		}
-		static ConstructorHelpers::FObjectFinder<UMaterialInterface> GuardMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Guard_V3.M_SK_Guard_V3"));
-		if (GuardMatFinder.Succeeded())
-		{
-			GuardMesh->SetMaterial(0, GuardMatFinder.Object);
+			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object); // G-161: dressed in OnRep_Look
 		}
 		GuardMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 		GuardMesh->AnimClass = UABP_Guard::StaticClass();
 		GuardMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
 
-	static ConstructorHelpers::FObjectFinder<UDataTable> LooksFinder(TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
-	LooksTable = LooksFinder.Object;
-
 	static ConstructorHelpers::FObjectFinder<UDataTable> RulesFinder(TEXT("/Game/Data/DT_GuardRules.DT_GuardRules"));
 	RulesTable = RulesFinder.Object;
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> TaseFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Tase.Anim_Guard_V3_Tase"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> TaseFinder(TEXT("/Game/Art/Characters/Avatar/Anim_Av_Guard_Tase.Anim_Av_Guard_Tase"));
 	TaseAnim = TaseFinder.Object;
 
 	ChestLamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("ChestLamp"));
@@ -188,7 +181,7 @@ void AAI_GuardPatrol::BeginPlay()
 		SnapToGroundSafe();
 		HomeLocation = GetActorLocation();
 		// G-50: the looks in turn, in the order the guards come
-		const int32 NumLooks = FRYCharacterLookRow::Count(LooksTable, TEXT("Guard"));
+		const int32 NumLooks = FRYAvatarTables::PresetsOf(TEXT("Guard")).Num();
 		int32 Before = 0;
 		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
 		{
@@ -258,20 +251,10 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 void AAI_GuardPatrol::OnRep_Look()
 {
-	const FRYCharacterLookRow* Row = FRYCharacterLookRow::Find(LooksTable, TEXT("Guard"), Look);
-	USkeletalMeshComponent* GuardMesh = GetMesh();
-	if (!Row || !GuardMesh)
+	const TArray<FName> Looks = FRYAvatarTables::PresetsOf(TEXT("Guard"));
+	if (Looks.IsValidIndex(Look))
 	{
-		return;
-	}
-	if (GuardMesh->GetSkeletalMeshAsset() != Row->Mesh)
-	{
-		GuardMesh->EmptyOverrideMaterials();
-		GuardMesh->SetSkeletalMesh(Row->Mesh);
-	}
-	if (Row->Material)
-	{
-		GuardMesh->SetMaterial(0, Row->Material);
+		UCOMP_Avatar::Dress(GetMesh(), Looks[Look], true); // G-161
 	}
 }
 

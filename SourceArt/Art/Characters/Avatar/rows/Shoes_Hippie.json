@@ -1,0 +1,26 @@
+{
+ "slot": "Shoes",
+ "name": "Shoes_Hippie",
+ "title": "Çiçekli Ayakkabı",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 4024,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2619999945163727,
+   -0.15600000321865082,
+   -0.0
+  ],
+  [
+   0.2619999945163727,
+   0.1940000057220459,
+   0.22499999403953552
+  ]
+ ]
+}

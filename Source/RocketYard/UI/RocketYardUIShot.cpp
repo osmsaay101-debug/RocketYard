@@ -22,8 +22,11 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Core/RYTrade.h"
 #include "UI/ItemUpgradePreviewStage.h"
+#include "ContentStreaming.h"
+#include "UI/CharacterPreviewStage.h"
 #include "UI/TradeGoodsStage.h"
 #include "UI/WBP_AdminPanel.h"
+#include "UI/WBP_CharacterEditor.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_MainHUDBase.h"
@@ -98,6 +101,48 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 	Hud->ShowUpgradeForPicture(ToolIdx, Levels, NotOwned, Money, FIntPoint(Width, Height));
 	const bool bDone = CaptureWidget(World, Hud, OutDir, FileName, Width, Height, FMath::Min(Width, Height) / 1080.f);
 	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
+	{
+		Stage->Destroy();
+	}
+	return bDone;
+}
+
+bool URocketYardUIShot::CaptureCharacterEditor(UObject* WorldContextObject, int32 Category, FName Preset, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UWBP_CharacterEditor* Window = World ? CreateWidget<UWBP_CharacterEditor>(World, UWBP_CharacterEditor::StaticClass()) : nullptr;
+	if (!Window)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Window->TakeWidget();
+	const FRYAvatar Look = FRYAvatarTables::Preset(Preset);
+	if (Look.bSet)
+	{
+		Window->Wear(Look);
+	}
+	Window->ShowCategory(Category);
+	ACharacterPreviewStage* Stage = Window->GetStage();
+	if (Stage)
+	{
+#if WITH_EDITOR
+		FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		for (int32 i = 0; i < 3; ++i) // a tool has no frames in which the sharp textures could come
+		{
+			Stage->TakePicture();
+			IStreamingManager::Get().UpdateResourceStreaming(0.1f, true);
+			IStreamingManager::Get().StreamAllResources(5.f);
+			FlushRenderingCommands();
+		}
+	}
+	for (int32 i = 0; Stage && i < 10; ++i)
+	{
+		Stage->TakePicture();
+		FlushRenderingCommands();
+	}
+	const bool bDone = CaptureWidget(World, Window, OutDir, FileName, 1920, 1080);
+	if (Stage)
 	{
 		Stage->Destroy();
 	}

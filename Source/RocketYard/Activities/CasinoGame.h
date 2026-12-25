@@ -156,7 +156,7 @@ public:
 	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 
 	/** The croupier's own body and idle (tables only) */
-	virtual void DressDealer(USkeletalMesh* Body, UAnimSequence* Idle) {}
+	virtual void DressDealer(const struct FRYShipFitRow& Fit) {}
 
 	/** Night, and the ship is moored */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Casino")
@@ -224,7 +224,7 @@ public:
 	ACasinoTable();
 
 	virtual void BeginPlay() override;
-	virtual void DressDealer(USkeletalMesh* Body, UAnimSequence* Idle) override;
+	virtual void DressDealer(const FRYShipFitRow& Fit) override;
 
 protected:
 	static constexpr int32 NumChipKinds = 5;

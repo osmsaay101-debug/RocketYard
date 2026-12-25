@@ -1,0 +1,34 @@
+{
+ "slot": "Extra",
+ "name": "Extra_Scarf",
+ "title": "Boyun Fuları",
+ "colours": [
+  "#DB4640",
+  "#FFFFD9"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 3936,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "OverCoat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.18799999356269836,
+   -0.14100000262260437,
+   0.9760000109672546
+  ],
+  [
+   0.1850000023841858,
+   0.2630000114440918,
+   1.222000002861023
+  ]
+ ]
+}

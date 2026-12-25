@@ -7,6 +7,7 @@
 #include "RYFirstPersonHands.generated.h"
 
 class ACH_Prisoner;
+class URYFirstPersonSleeve;
 struct FRYSeatGrips;
 
 /** G-55: where the tool is held right now, everything in camera space (cm) */
@@ -64,6 +65,14 @@ public:
 
 	/** Another arm mesh with the bones of the prisoner's skeleton */
 	void SetHandMesh(USkeletalMesh* Mesh);
+
+	/** G-161: the sleeves of what he wears, a mesh of its own over the arms; null = bare arms */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
+	void SetSleeve(USkeletalMesh* Mesh);
+	URYFirstPersonSleeve* GetSleeve() const { return Sleeve; }
+
+	/** G-161: morph targets of arms and sleeves (Fat, Thin, Bulk) */
+	void SetShapes(const TMap<FName, float>& InShapes);
 
 	/** Once per frame, after the tool has moved. Tool: null = none in the hand */
 	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push = nullptr, const FRYSeatGrips* Seat = nullptr);
@@ -200,6 +209,11 @@ protected:
 private:
 	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat };
 
+	UPROPERTY(Transient)
+	TObjectPtr<URYFirstPersonSleeve> Sleeve;
+
+	TMap<FName, float> Shapes;
+
 	/** Where a hand belongs: hand space, view axes */
 	struct FGoal
 	{
@@ -323,4 +337,19 @@ private:
 	FBox MeasuredBox = FBox(ForceInit);
 
 	friend class FRYHandsTest;
+};
+
+/** G-161: the sleeves on the own arms. Has their bones and does what they do; never ticks */
+UCLASS()
+class ROCKETYARD_API URYFirstPersonSleeve : public UPoseableMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	URYFirstPersonSleeve(const FObjectInitializer& ObjectInitializer);
+
+	/** Takes over the bones, and who may see the arms */
+	void Follow(const URYFirstPersonHands& Arms);
+
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 };

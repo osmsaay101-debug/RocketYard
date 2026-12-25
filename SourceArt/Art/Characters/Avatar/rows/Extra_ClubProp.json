@@ -1,0 +1,27 @@
+{
+ "slot": "Extra",
+ "name": "Extra_ClubProp",
+ "title": "Bardak ve Bez",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 3674,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.9850000143051147,
+   -0.11400000005960464,
+   0.8090000152587891
+  ],
+  [
+   0.9589999914169312,
+   0.19300000369548798,
+   1.0140000581741333
+  ]
+ ]
+}

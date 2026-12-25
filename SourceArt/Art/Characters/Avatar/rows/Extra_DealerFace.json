@@ -1,0 +1,29 @@
+{
+ "slot": "Extra",
+ "name": "Extra_DealerFace",
+ "title": "Zar Küpe",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 1224,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.26499998569488525,
+   0.04899999871850014,
+   1.2990000247955322
+  ],
+  [
+   0.26499998569488525,
+   0.08299999684095383,
+   1.3940000534057617
+  ]
+ ]
+}

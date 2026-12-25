@@ -92,7 +92,7 @@ public:
 	void UseShipTable();
 
 	/** G-50: the croupier's own body and idle */
-	void DressDealer(class USkeletalMesh* Body, class UAnimSequence* Idle);
+	void DressDealer(const struct FRYShipFitRow& Fit);
 
 	/** G-15: the last roll on the table (the dice land on these faces on every machine) */
 	UPROPERTY(ReplicatedUsing = OnRep_LastRoll, BlueprintReadOnly, Category = "RocketYard|Dice")

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RYAvatarTypes.h"
 #include "Core/RY_PersistTypes.h"
 #include "RYTestLibrary.generated.h"
 
@@ -136,6 +137,10 @@ public:
 	/** G-82: levels in the order of UCOMP_PrisonerTools::Pick, Axe...; the ones left out are 1 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<int32>& Levels);
+
+	/** G-161: dresses this mesh as a row of DT_AvatarPresets, or (no name) as the row given (for pictures) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static bool DressForTest(USkeletalMeshComponent* Body, FName Preset, const FRYAvatarPresetRow& Row);
 
 	/** G-150: pick, axe, rod and headlamp are his, as if he had been at every stand; on the island a prisoner starts without them. Server */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

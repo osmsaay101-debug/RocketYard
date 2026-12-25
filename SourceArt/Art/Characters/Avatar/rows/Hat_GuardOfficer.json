@@ -1,0 +1,25 @@
+{
+ "slot": "Hat",
+ "name": "Hat_GuardOfficer",
+ "title": "Subay Kasketi",
+ "colours": [],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 5930,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.25200000405311584,
+   -0.27300000190734863,
+   1.569000005722046
+  ],
+  [
+   0.25999999046325684,
+   0.3109999895095825,
+   1.8170000314712524
+  ]
+ ]
+}

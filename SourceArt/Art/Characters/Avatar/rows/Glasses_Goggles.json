@@ -1,0 +1,34 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Goggles",
+ "title": "Kaynakçı Gözlüğü",
+ "colours": [
+  "#775035",
+  "#2E5A3C"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2974,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "NoseSize",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2460000067949295,
+   -0.2529999911785126,
+   1.3639999628067017
+  ],
+  [
+   0.2460000067949295,
+   0.28200000524520874,
+   1.5190000534057617
+  ]
+ ]
+}

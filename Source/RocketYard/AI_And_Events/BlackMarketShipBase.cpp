@@ -106,7 +106,7 @@ void ABlackMarketShipBase::BeginPlay()
 		// G-50: this actor stands where the smuggler's feet are; the counter is part of the ship
 		Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
 		SmugglerMesh->SetRelativeLocation(FVector::ZeroVector);
-		FDockNpc::Dress(SmugglerMesh, Fit->TraderMesh, Fit->TraderIdle);
+		FDockNpc::Dress(SmugglerMesh, *Fit);
 		InteractBox->SetRelativeLocation(Fit->BoxCenter);
 		InteractBox->SetBoxExtent(Fit->BoxExtent);
 		StallLight->SetRelativeLocation(FVector(55.f, 0.f, 185.f));

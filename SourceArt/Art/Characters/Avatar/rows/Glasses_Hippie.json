@@ -1,0 +1,34 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Hippie",
+ "title": "Hippi Gözlüğü",
+ "colours": [
+  "#D9A63E",
+  "#8E46C8"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2886,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.24899999797344208,
+   -0.24500000476837158,
+   1.3910000324249268
+  ],
+  [
+   0.24899999797344208,
+   0.1509999930858612,
+   1.4889999628067017
+  ]
+ ]
+}

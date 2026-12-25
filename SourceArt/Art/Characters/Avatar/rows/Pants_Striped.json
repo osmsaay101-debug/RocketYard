@@ -1,0 +1,30 @@
+{
+ "slot": "Pants",
+ "name": "Pants_Striped",
+ "title": "Çizgili Pantolon",
+ "colours": [
+  "#D8CFB8",
+  "#3B3A40"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 9448,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.27900001406669617,
+   -0.17900000512599945,
+   0.1809999942779541
+  ],
+  [
+   0.27900001406669617,
+   0.29100000858306885,
+   0.7160000205039978
+  ]
+ ]
+}

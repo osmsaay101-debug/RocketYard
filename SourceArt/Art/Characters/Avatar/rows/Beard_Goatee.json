@@ -1,0 +1,33 @@
+{
+ "slot": "Beard",
+ "name": "Beard_Goatee",
+ "title": "Keçi Sakalı",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2974,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.050999999046325684,
+   -0.20600000023841858,
+   1.0920000076293945
+  ],
+  [
+   0.05900000035762787,
+   -0.019999999552965164,
+   1.2610000371932983
+  ]
+ ]
+}

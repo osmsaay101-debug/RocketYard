@@ -190,7 +190,7 @@ void APirateBoatBase::OnRep_BoatIndex()
 				bFittedOut = true;
 				Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
 				CaptainMesh->SetRelativeLocation(FVector::ZeroVector);
-				FDockNpc::Dress(CaptainMesh, Fit->TraderMesh, Fit->TraderIdle);
+				FDockNpc::Dress(CaptainMesh, *Fit);
 				InteractBox->SetRelativeLocation(Fit->BoxCenter);
 				InteractBox->SetBoxExtent(Fit->BoxExtent);
 				SignalLight->SetRelativeLocation(FVector(55.f, 0.f, 175.f));

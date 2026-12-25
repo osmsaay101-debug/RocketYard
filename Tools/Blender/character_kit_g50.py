@@ -319,10 +319,18 @@ class heavy:
                 os.mkdir(LOCK)
                 return
             except FileExistsError:
+                try:
+                    if time.time() - os.path.getmtime(LOCK) > 600:                                      # left behind by a run that was stopped
+                        os.rmdir(LOCK)
+                except OSError:
+                    pass
                 time.sleep(2)
 
     def __exit__(self, *a):
-        os.rmdir(LOCK)
+        try:
+            os.rmdir(LOCK)
+        except OSError:
+            pass
 
 
 def save_png(a, path):
@@ -439,6 +447,7 @@ def snap(fn, P, it=3, lim=.012):
 class Character:
     def __init__(self, name, rig="prisoner"):
         self.name, self.rig, self.parts, self.arms = name, RIGS[rig], [], None
+        self.ghosts, self.masks = [], ()    # G-161: volumes that only cast shade (the body under a garment); extra sheets from paint(): {"M": 3 or 4 channels}
         self.cx, self._car = self.rig["cx"], None
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = bpy.context.scene
@@ -1035,7 +1044,7 @@ class Character:
         ax = [lo[i] + np.arange(gn[i], dtype=F) * F(h) for i in range(3)]
         Gd = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
         D = np.full(len(Gd), .25, F)
-        for _, _, _, p in geo:
+        for p in [g[3] for g in geo] + self.ghosts:
             if p.sdf is None or not p.cast:
                 continue
             if p.box:
@@ -1056,6 +1065,7 @@ class Character:
                         r = r + D[i[:, 0] + a, i[:, 1] + b, i[:, 2] + c] * np.abs(1 - a - u[:, 0]) * np.abs(1 - b - u[:, 1]) * np.abs(1 - c - u[:, 2])
             return r
         BC, NM, ORM = np.zeros((S, S, 3), F), np.zeros((S, S, 3), F), np.zeros((S, S, 4), F)
+        more = {k: np.zeros((S, S, 3), F) for k in self.masks}
         ys, xs = np.where(fid >= 0)
         fa = fid[ys, xs]
         part = pid[fa]
@@ -1125,6 +1135,9 @@ class Character:
                 BC[y, x] = np.clip(col, 0, 1)
                 NM[y, x] = np.stack([np.einsum("ij,ij->i", c.N, Tl), -np.einsum("ij,ij->i", c.N, Bl), np.einsum("ij,ij->i", c.N, Nl)], 1)
                 ORM[y, x] = np.stack([.25 + .75 * ao, rough, metal, sk], 1)
+                for w, a in more.items():
+                    if w in r:
+                        a[y, x] = np.clip(np.broadcast_to(np.asarray(r[w], F), (len(P), 3)), 0, 1)
             list(POOL.map(chunk, [K[s:s + 50000] for s in range(0, len(K), 50000)]))
         kn = fid >= 0
         l = np.sqrt((NM ** 2).sum(-1, keepdims=True)) + 1e-9
@@ -1133,10 +1146,10 @@ class Character:
         log("painted")
         os.makedirs(TEX, exist_ok=True)
         self.tex = {}
-        for k, a in (("BC", BC), ("N", NM * .5 + .5), ("ORM", ORM)):
+        for k, a in [("BC", BC), ("N", NM * .5 + .5), ("ORM", ORM)] + list(more.items()):
             self.tex[k] = os.path.join(TEX, "T_%s_%s.png" % (self.name, k))
             a = pad(a.astype(F), kn)
-            if k == "ORM" and S > 2048:             # half size is enough for these
+            if (k == "ORM" and S > 2048) or k in more:  # half size is enough for these
                 a = (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
             save_png(a, self.tex[k])
         log("saved")

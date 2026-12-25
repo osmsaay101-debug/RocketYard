@@ -1,0 +1,36 @@
+{
+ "slot": "Moustache",
+ "name": "Moustache_Chevron",
+ "title": "Kalın Bıyık",
+ "colours": [
+  "#5B3A25"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2274,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthWide",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.10400000214576721,
+   -0.21799999475479126,
+   1.284000039100647
+  ],
+  [
+   0.10400000214576721,
+   -0.16200000047683716,
+   1.3550000190734863
+  ]
+ ]
+}

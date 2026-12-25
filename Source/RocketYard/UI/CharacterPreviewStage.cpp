@@ -4,11 +4,20 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Core/RYLookTypes.h"
-#include "Engine/DataTable.h"
-#include "Engine/SkeletalMesh.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInterface.h"
+#include "Player/COMP_Avatar.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace StageLocal
+{
+	/** Distance and height looked at (cm), for each view */
+	const FVector2D Views[] = { FVector2D(395.0, 90.0), FVector2D(235.0, 116.0), FVector2D(152.0, 149.0), FVector2D(215.0, 46.0) };
+	constexpr float Fov = 28.f; // from far away with a long lens: a face keeps its shape
+}
 
 ACharacterPreviewStage::ACharacterPreviewStage()
 {
@@ -25,16 +34,32 @@ ACharacterPreviewStage::ACharacterPreviewStage()
 	CharacterMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("CharacterMesh"));
 	CharacterMesh->SetupAttachment(CharPivot);
 	CharacterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	CharacterMesh->SetCastShadow(false);
-	CharacterMesh->SetBoundsScale(10.f);
-	CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
-	CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	CharacterMesh->SetRelativeRotation(FRotator(0.f, 90.f, 0.f)); // the bodies look along +Y, the camera stands at -X
+	CharacterMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; // only the capture sees him
+
+	CharacterMesh->bForceMipStreaming = true; // a capture alone does not call for sharp textures
+	Avatar = CreateDefaultSubobject<UCOMP_Avatar>(TEXT("Avatar"));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paper(TEXT("/Game/UI/Avatar/M_AvatarBackdrop.M_AvatarBackdrop"));
+	auto Sheet = [this](const TCHAR* Name, const FVector& At, const FRotator& Turn)
+	{
+		UStaticMeshComponent* S = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		S->SetupAttachment(RootScene);
+		S->SetStaticMesh(Plane.Object);
+		S->SetMaterial(0, Paper.Object);
+		S->SetRelativeLocationAndRotation(At, Turn);
+		S->SetRelativeScale3D(FVector(16.0));
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetCastShadow(false);
+		Backdrop.Add(S);
+	};
+	Sheet(TEXT("Floor"), FVector(0.0, 0.0, -0.5), FRotator::ZeroRotator);
+	Sheet(TEXT("Wall"), FVector(330.0, 0.0, 0.0), FRotator(90.f, 0.f, 0.f));
 
 	SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
 	SceneCapture->SetupAttachment(RootScene);
-	SceneCapture->SetRelativeLocation(FVector(-250.f, 0.f, 8.f));
-	SceneCapture->SetRelativeRotation(FRotator(-2.f, 0.f, 0.f));
-	SceneCapture->FOVAngle = 40.f;
+	SceneCapture->FOVAngle = StageLocal::Fov;
 	SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 	SceneCapture->bCaptureEveryFrame = false;
@@ -42,140 +67,107 @@ ACharacterPreviewStage::ACharacterPreviewStage()
 	SceneCapture->bAlwaysPersistRenderingState = true;
 	SceneCapture->ShowFlags.SetAtmosphere(false);
 	SceneCapture->ShowFlags.SetFog(false);
+	SceneCapture->ShowFlags.SetMotionBlur(false);
+	FPostProcessSettings& Post = SceneCapture->PostProcessSettings; // the same light for the pale and the dark, whatever they wear
+	Post.bOverride_AutoExposureMinBrightness = Post.bOverride_AutoExposureMaxBrightness = Post.bOverride_AutoExposureBias = true;
+	Post.AutoExposureMinBrightness = Post.AutoExposureMaxBrightness = 1.f;
+	Post.AutoExposureBias = 0.f;
 
-	KeyLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KeyLight"));
-	KeyLight->SetupAttachment(RootScene);
-	KeyLight->SetRelativeLocation(FVector(-180.f, -120.f, 140.f));
-	KeyLight->bUseInverseSquaredFalloff = false;
-	KeyLight->AttenuationRadius = 1500.f;
-	KeyLight->SetIntensity(10.f);
-	KeyLight->SetLightColor(FLinearColor(1.0f, 0.96f, 0.90f));
-	KeyLight->SetCastShadows(false);
-
-	FillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FillLight"));
-	FillLight->SetupAttachment(RootScene);
-	FillLight->SetRelativeLocation(FVector(-150.f, 150.f, 60.f));
-	FillLight->bUseInverseSquaredFalloff = false;
-	FillLight->AttenuationRadius = 1500.f;
-	FillLight->SetIntensity(5.f);
-	FillLight->SetLightColor(FLinearColor(0.82f, 0.90f, 1.0f));
-	FillLight->SetCastShadows(false);
-
-	RimLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RimLight"));
-	RimLight->SetupAttachment(RootScene);
-	RimLight->SetRelativeLocation(FVector(150.f, 40.f, 120.f));
-	RimLight->bUseInverseSquaredFalloff = false;
-	RimLight->AttenuationRadius = 1500.f;
-	RimLight->SetIntensity(7.f);
-	RimLight->SetLightColor(FLinearColor(1.0f, 0.85f, 0.65f));
-	RimLight->SetCastShadows(false);
+	auto Lamp = [this](UPointLightComponent* L, const FVector& At, float Intensity, const FLinearColor& Color, bool bShadow)
+	{
+		L->SetupAttachment(RootScene);
+		L->SetRelativeLocation(At);
+		L->bUseInverseSquaredFalloff = false;
+		L->AttenuationRadius = 1500.f;
+		L->SetIntensity(Intensity);
+		L->SetLightColor(Color);
+		L->SetCastShadows(bShadow);
+		return L;
+	};
+	USpotLightComponent* Spot = CreateDefaultSubobject<USpotLightComponent>(TEXT("KeyLight")); // the only one that throws a shadow
+	Spot->InnerConeAngle = 24.f;
+	Spot->OuterConeAngle = 46.f;
+	KeyLight = Lamp(Spot, FVector(-260.f, -190.f, 270.f), 12.f, FLinearColor(1.0f, 0.96f, 0.90f), true);
+	KeyLight->SetRelativeRotation((FVector(0.f, 0.f, 85.f) - FVector(-260.f, -190.f, 270.f)).Rotation());
+	FillLight = Lamp(CreateDefaultSubobject<UPointLightComponent>(TEXT("FillLight")), FVector(-240.f, 230.f, 130.f), 4.f, FLinearColor(0.82f, 0.90f, 1.0f), false);
+	RimLight = Lamp(CreateDefaultSubobject<UPointLightComponent>(TEXT("RimLight")), FVector(230.f, 90.f, 230.f), 8.f, FLinearColor(1.0f, 0.85f, 0.65f), false);
 }
 
 void ACharacterPreviewStage::SetStageActive(bool bActive)
 {
-	bIsActive = bActive;
 	SetActorTickEnabled(bActive);
-
-	if (bActive)
+	SceneCapture->bCaptureEveryFrame = bActive;
+	if (!bActive)
 	{
-		if (!RenderTarget)
-		{
-			RenderTarget = NewObject<UTextureRenderTarget2D>(this, TEXT("RT_CharacterPreview"));
-			RenderTarget->ClearColor = FLinearColor(0.06f, 0.08f, 0.11f, 1.0f);
-			RenderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA8_SRGB;
-			RenderTarget->InitAutoFormat(512, 640);
-			SceneCapture->TextureTarget = RenderTarget;
-		}
-
-		if (CharacterMesh && !CharacterMesh->GetSkeletalMeshAsset())
-		{
-			if (USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V3_Clean.SK_Prisoner_V3_Clean")))
-			{
-				CharacterMesh->SetSkeletalMesh(Sk);
-				if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Characters/Rigged/M_SK_Prisoner_V3.M_SK_Prisoner_V3")))
-				{
-					CharacterMesh->SetMaterial(0, Mat);
-				}
-				const FBoxSphereBounds Bounds = Sk->GetBounds();
-				const float TargetHeight = 175.f;
-				const float MeshHeight = FMath::Max(1.f, Bounds.BoxExtent.Z * 2.f);
-				const float ScaleFactor = (MeshHeight < 20.f || MeshHeight > 300.f) ? (TargetHeight / MeshHeight) : 1.f;
-				CharacterMesh->SetRelativeScale3D(FVector(ScaleFactor));
-				CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -Bounds.Origin.Z * ScaleFactor));
-			}
-			ApplyLook(1); // G-67: Zargana, whom the first player starts as
-			ApplyAnimationByIndex(CurrentAnimIndex);
-		}
-
-		SceneCapture->ShowOnlyActors.Reset();
-		SceneCapture->ShowOnlyActors.Add(this);
-		SceneCapture->bCaptureEveryFrame = true;
+		return;
 	}
-	else
+	if (!RenderTarget)
 	{
-		SceneCapture->bCaptureEveryFrame = false;
+		RenderTarget = NewObject<UTextureRenderTarget2D>(this, TEXT("RT_CharacterPreview"));
+		RenderTarget->ClearColor = FLinearColor(0.021f, 0.028f, 0.038f, 1.f);
+		RenderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA8_SRGB;
+		RenderTarget->InitAutoFormat(Width, Height);
+		SceneCapture->TextureTarget = RenderTarget;
 	}
+	SceneCapture->ShowOnlyActors = { this };
+	Avatar->SetLeader(CharacterMesh);
+	Yaw = YawNow = 18.f;
+	Eye = FVector2D::ZeroVector;
+	PlaceCamera(0.f);
+}
+
+void ACharacterPreviewStage::Show(const FRYAvatar& Look)
+{
+	Avatar->SetLeader(CharacterMesh);
+	const bool bFirst = !Avatar->GetLook().bSet;
+	Avatar->Wear(Look);
+	if (bFirst)
+	{
+		PlayClip(FMath::Max(0, Clip)); // the body has only just come
+	}
+}
+
+void ACharacterPreviewStage::PlayClip(int32 Index)
+{
+	static const TCHAR* const Names[NumClips] = { TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Carry") };
+	Clip = Index % NumClips;
+	const FString Name = FString::Printf(TEXT("Anim_Prisoner_V3_%s"), Names[Clip]);
+	if (UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Art/Characters/Rigged/%s.%s"), *Name, *Name)))
+	{
+		CharacterMesh->PlayAnimation(Seq, true);
+	}
+}
+
+void ACharacterPreviewStage::PlaceCamera(float DeltaSeconds)
+{
+	FVector2D Want = StageLocal::Views[static_cast<int32>(View)];
+	Want.X *= Zoom;
+	Want.Y *= CharacterMesh->GetRelativeScale3D().Z;
+	const bool bJump = Eye.IsZero() || DeltaSeconds <= 0.f;
+	Eye = bJump ? Want : FMath::Vector2DInterpTo(Eye, Want, DeltaSeconds, 7.f);
+	YawNow = bJump ? Yaw : FMath::FInterpTo(YawNow, Yaw, DeltaSeconds, 14.f);
+	SceneCapture->SetRelativeLocation(FVector(-Eye.X, 0.0, Eye.Y + Eye.X * 0.05));
+	SceneCapture->SetRelativeRotation(FRotator(-2.86f, 0.f, 0.f)); // from a little above
+	CharPivot->SetRelativeRotation(FRotator(0.f, YawNow, 0.f));
 }
 
 void ACharacterPreviewStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bIsActive && CharPivot)
+	PlaceCamera(DeltaSeconds);
+	SharpFor -= DeltaSeconds;
+	if (SharpFor <= 0.f)
 	{
-		CharPivot->AddLocalRotation(FRotator(0.f, 32.f * DeltaSeconds, 0.f));
+		SharpFor = 15.f;
+		Avatar->Sharpen(30.f); // as long as somebody looks
 	}
 }
 
-FString ACharacterPreviewStage::CycleAnimation()
+void ACharacterPreviewStage::TakePicture()
 {
-	CurrentAnimIndex = (CurrentAnimIndex + 1) % 5;
-	ApplyLook(LookIndex + 1); // G-50: every press shows the next of the prisoners
-	ApplyAnimationByIndex(CurrentAnimIndex);
-
-	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YÜRÜME"), TEXT("KOŞMA"), TEXT("ZIPLAMA"), TEXT("TAŞIMA") };
-	return Labels[CurrentAnimIndex];
-}
-
-void ACharacterPreviewStage::ApplyLook(int32 Index)
-{
-	const UDataTable* Looks = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
-	if (!Looks || !CharacterMesh)
-	{
-		return;
-	}
-	const FRYCharacterLookRow* Look = FRYCharacterLookRow::Find(Looks, TEXT("Prisoner"), Index);
-	if (!Look)
-	{
-		Index = 0;
-		Look = FRYCharacterLookRow::Find(Looks, TEXT("Prisoner"), 0);
-	}
-	if (Look)
-	{
-		LookIndex = Index;
-		CharacterMesh->EmptyOverrideMaterials();
-		CharacterMesh->SetSkeletalMesh(Look->Mesh);
-		if (Look->Material)
-		{
-			CharacterMesh->SetMaterial(0, Look->Material);
-		}
-	}
-}
-
-void ACharacterPreviewStage::ApplyAnimationByIndex(int32 Index)
-{
-	static const TCHAR* Paths[5] = {
-		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"),
-		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk.Anim_Prisoner_V3_Walk"),
-		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run.Anim_Prisoner_V3_Run"),
-		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump.Anim_Prisoner_V3_Jump"),
-		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Carry.Anim_Prisoner_V3_Carry")
-	};
-
-	if (CharacterMesh)
-	{
-		if (UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, Paths[Index % 5]))
-		{
-			CharacterMesh->PlayAnimation(Seq, true);
-		}
-	}
+	PlaceCamera(0.f);
+	CharacterMesh->TickAnimation(0.7f, false);
+	CharacterMesh->RefreshBoneTransforms();
+	CharacterMesh->RefreshFollowerComponents();
+	SceneCapture->CaptureScene();
 }

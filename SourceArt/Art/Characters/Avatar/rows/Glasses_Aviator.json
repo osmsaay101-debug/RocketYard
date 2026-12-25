@@ -1,0 +1,33 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Aviator",
+ "title": "Aynalı Pilot Gözlüğü",
+ "colours": [
+  "#F2B63C"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2974,
+ "shapes": [
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.24799999594688416,
+   -0.2460000067949295,
+   1.4019999504089355
+  ],
+  [
+   0.24799999594688416,
+   0.1509999930858612,
+   1.4930000305175781
+  ]
+ ]
+}
