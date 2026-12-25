@@ -74,6 +74,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Trade")
 	ERYSaleAnswer Offer(APC_PrisonerController* Seller, FName ItemId, int32 Quantity, int32 Asked, bool bToVault, int32& OutPaid);
 
+	/** G-167: everybody can read on his face what he thinks of the offer */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_React(ERYSaleAnswer Answer);
+
 private:
 	UPROPERTY(Replicated)
 	TArray<FRYTraderMood> Moods;

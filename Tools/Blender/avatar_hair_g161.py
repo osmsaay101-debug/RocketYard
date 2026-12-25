@@ -538,7 +538,7 @@ def fall(rows):
     return lambda P: smin(base.skull(P) - F(.008), smax(lo(P), P[:, 2] - rows[-1][0], .06), .05)
 
 
-EAR = lambda P, k=1.: ell((mx(P) - A(ES[0] + .012, ES[1] - .004, ES[2] + .004)) @ ER_, (0, 0, 0), (.060 * k, .056 * k, .073 * k))          # keeps the ear free
+EAR = lambda P, k=1.: ell((mx(P) - A(.259, .093, 1.420)) @ ER_, (0, 0, 0), (.053 * k, .049 * k, .064 * k))          # keeps the ear free: where G-167's smaller, higher ear is, seen from the hair (which does not go with the ears)
 
 
 def bun():

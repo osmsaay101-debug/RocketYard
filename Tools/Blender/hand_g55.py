@@ -18,15 +18,15 @@ from character_kit_g50 import *  # noqa: E402,F403
 FING = ("Index", "Middle", "Ring", "Pinky")
 HK = 1.44                                                                                          # size of Koca's hands against the numbers below
 W_ = 1.10                                                                                          # a broad worker's hand
-# knuckle (u, v, w), lengths of the three phalanges, radii at knuckle / joint / joint / tip, resting spread
+# knuckle (u, v, w), lengths of the three phalanges, radii at knuckle / joint / joint / tip, resting spread. G-167: thicker, blunt fingers on the same bones (at the middle joints two neighbours just clear each other)
 HAND = {
-    "Index": ((.0985, .0345 * W_, .0040), (.0485, .0300, .0245), (.0142, .0122, .0106, .0088), 6.0),
-    "Middle": ((.1030, .0110 * W_, .0065), (.0540, .0345, .0255), (.0146, .0124, .0109, .0091), .5),
-    "Ring": ((.0970, -.0125 * W_, .0045), (.0495, .0325, .0250), (.0139, .0117, .0103, .0086), -5.0),
-    "Pinky": ((.0870, -.0345 * W_, -.0010), (.0390, .0240, .0220), (.0124, .0102, .0091, .0076), -13.0),
+    "Index": ((.0985, .0345 * W_, .0040), (.0485, .0300, .0245), (.0150, .0145, .0134, .0120), 6.0),
+    "Middle": ((.1030, .0110 * W_, .0065), (.0540, .0345, .0255), (.0153, .0147, .0137, .0123), .5),
+    "Ring": ((.0970, -.0125 * W_, .0045), (.0495, .0325, .0250), (.0147, .0140, .0130, .0116), -5.0),
+    "Pinky": ((.0870, -.0345 * W_, -.0010), (.0390, .0240, .0220), (.0134, .0126, .0117, .0104), -13.0),
 }
 REST = {"Index": (8, 14, 8), "Middle": (8, 15, 9), "Ring": (9, 16, 9), "Pinky": (10, 16, 9)}
-TH_P, TH_L, TH_R = (.0215, .0215, -.0090), (.0470, .0370, .0300), (.0190, .0158, .0138, .0106)
+TH_P, TH_L, TH_R = (.0215, .0215, -.0090), (.0470, .0370, .0300), (.0200, .0178, .0168, .0148)
 TH_REST = (10, 12)
 
 
@@ -116,14 +116,14 @@ def nail_uv(P, f):
     """(distance to the nail's edge in metres, along -1..1, across -1..1); only sensible on the back of the last phalanx."""
     r, L = RAD[f][3], float(np.linalg.norm(R0[f, 3][1] - R0[f, 2][1]))
     q = _in(P, f, 2)
-    hl, hw = L * (.315 if f != "Thumb" else .30), r * .98
+    hl, hw = L * (.30 if f != "Thumb" else .29), r * .80
     c = L * .945 - hl
     x, y = q[:, 0] - c, q[:, 1]
     k = .55 * hw                                                                                   # rounded towards the finger, nearly straight in front
     k = np.where(x < 0, F(.92 * hw), F(k))
     ax, ay = np.abs(x) - (hl - k), np.abs(y) - (hw - k)
     e = np.hypot(np.maximum(ax, 0), np.maximum(ay, 0)) + np.minimum(np.maximum(ax, ay), 0) - k
-    return e, x / F(hl), y / F(hw), q[:, 2] > -r * .1
+    return e, x / F(hl), y / F(hw), (q[:, 2] > -r * .1) & (np.hypot(q[:, 1], q[:, 2]) < r * 1.5)        # its own finger, not the neighbour's side
 
 
 def _nails(P, d, f):
@@ -141,7 +141,7 @@ def hand_local(P, nails=True):
     for f, c, r in (("Index", (.020, .014, .001), .0145), ("Middle", (.018, .004, .003), .0150), ("Ring", (.018, -.007, .002), .0145), ("Pinky", (.019, -.018, -.002), .0140)):
         k = np.array(HAND[f][0])
         d = smin(d, cone(P, c, k - (.004, 0, .003), r, RAD[f][0] * .93), .010)
-    d = smin(d, ell(P, (.062, -.001, -.007), (.050, .040, .0125)), .012)                           # the palm's flesh
+    d = smin(d, ell(P, (.062, -.001, -.006), (.051, .042, .0150)), .012)                           # the palm's flesh
     d = smin(d, ell(P, (.050, -.030, -.0115), (.043, .0145, .0140), rx(-9, "w").astype(F)), .010)  # heel, little finger's side
     t0, t1 = R0["Thumb", 0][1], R0["Thumb", 1][1]
     d = smin(d, cone(P, t0 + (.002, .000, -.002), t1, .0190, .0150), .012)
@@ -199,13 +199,13 @@ def hand_lines(P):
                 bow = k * (1 - .55 * y * y) * (1.25 if i == 1 else 1.1)                             # they close up like an eye at the sides
                 b = bell(q[:, 0] - bow + .0034 * n, 0, .00055) * step(1.15, .55, np.abs(y)) * up * w * big
                 fold = np.maximum(fold, b * soft)
-            for k, w in ((-.0016, 1.), (.0018, .8)) if i == 1 and f != "Thumb" else ((0, 1.),):
+            for k, w in ((0, 1.),):
                 b = bell(q[:, 0] - k - .0009 * y * y + .0012 * n, 0, .00065) * step(1.25, .9, np.abs(y)) * dn * w
                 fold = np.maximum(fold, b)
         if f != "Thumb":
             q = _in(P, f, 0)
             near = (np.abs(q[:, 0] - .019) < .02) & (np.abs(q[:, 1]) < r[0] * 1.3) & (q[:, 2] < -.002)
-            for k, w in ((.0195, 1.), (.0222, .6)):
+            for k, w in ((.0205, .9),):
                 fold = np.maximum(fold, bell(q[:, 0] - k + .0012 * n, 0, .0007) * near * w)
             up = step(0, .004, P[:, 2])                                                            # loose skin over the knuckle
             y = q[:, 1] / F(.010)
@@ -220,18 +220,22 @@ def hand_lines(P):
         fold = np.maximum(fold, bell(P[:, 0] - k - .10 * np.abs(P[:, 1]) + .0014 * n, 0, .0007) * palm * .55 * soft)
     fine = ridged(P + .004 * n[:, None], (210, 300, 260), 4)                                       # the net of tiny lines
     fold_f = step(.86, .99, fine) * (.22 + .10 * palm)
-    h -= .00085 * fold + .00016 * fold_f
+    h -= .00060 * fold + .00006 * fold_f                                                           # G-167: a drawn hand, not a photographed one
     for f in FING:                                                                                 # tendons
         a, b = np.array((.022, HAND[f][0][1] * .32)), np.array(HAND[f][0][:2])
         ba, pa = (b - a).astype(F), P[:, :2] - a.astype(F)
         t = np.clip(pa @ ba / F(ba @ ba), 0, 1)
-        h += .0011 * bell(norm(pa - t[:, None] * ba), 0, .0030) * step(.05, .45, t) * step(1.0, .86, t) * back
+        h += .0008 * bell(norm(pa - t[:, None] * ba), 0, .0034) * step(.05, .45, t) * step(1.0, .86, t) * back
     v = np.zeros(len(P), F)
     for p in VEINS:
         dd = _pl(P[:, :2] + .003 * np.stack([vnoise(P, 45, 5) - .5, vnoise(P, 45, 6) - .5], 1), p)[0]
         v = np.maximum(v, bell(dd, 0, .0019) * back * on)
-    h += .0009 * v
+    h += .0005 * v
     h += .00012 * (vnoise(P, 420, 11) - .5)
+    for f in ALLF:                                                                                 # the nail: a groove round it, the plate a little higher towards its free edge
+        e, x, _, up = nail_uv(P, f)
+        m = up & (norm(P - R0[f, 3][1].astype(F)) < .032) & (_in(P, f, 2)[:, 2] > 0)
+        h += m * (step(.0004, -.0006, e) * (.0004 + .0005 * step(.1, 1., x)) - .0007 * bell(e, .0006, .0007))
     return fold, h, v, palm
 
 
@@ -249,9 +253,9 @@ def hand_paint(P, col, nail=hexc("#CF977C"), red=.42, dirt=hexc("#3A2A1E")):
     for c, r in (((.045, -.034, -.02), .03), ((.05, .032, -.022), .03), ((.093, 0, -.018), .03)):
         warm = np.maximum(warm, .55 * step(r, .005, norm((P - A(*c)) * A(1, .7, 1))))
     col = mix(col, hexc("#B9553A"), warm * red)
-    col = mix(col, base * A(.78, .80, .86), v * .22)
-    col = mix(col, base * A(.52, .36, .29), np.clip(fold, 0, 1) * .46)
-    col = mix(col, dirt, np.clip(fold - .35, 0, 1) * step(.45, .7, vnoise(P, 30, 12)) * .5)
+    col = mix(col, base * A(.78, .80, .86), v * .12)
+    col = mix(col, base * A(.60, .42, .34), np.clip(fold, 0, 1) * .34)
+    col = mix(col, dirt, np.clip(fold - .35, 0, 1) * step(.45, .7, vnoise(P, 30, 12)) * .22)
     shine = np.zeros(len(P), F)
     for i, f in enumerate(ALLF):
         e, x, y, up = nail_uv(P, f)

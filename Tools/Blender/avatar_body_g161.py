@@ -1,5 +1,6 @@
 """
-G-161: the shared body: head with a calm face, eyes, neck, upper chest, arms and hands. Everything else is worn over it. Kit: avatar_kit_g161.py.
+G-161: the shared body: head, eyes, neck, upper chest, arms and hands. Everything else is worn over it. Kit: avatar_kit_g161.py.
+G-167: smoother round eyes and mouth, a larger iris, teeth and a tongue behind lips that open, chunkier hands; avatar_look_g167.py gives it its face and build when it is written.
   blender -b --factory-startup -P Tools/Blender/avatar_body_g161.py -- Body [clay] [paint] [tex=1024] [check]
 Also writes SK_Av_FPArms (the owner's own arms, same sheets). T_Av_Body_Marks: R stubble, G scar, B freckles (the material mixes them in by weight).
 """
@@ -43,7 +44,7 @@ def body_():
         fr = step(.02, -.05, P[:, 1])
         d = smax(base.skull(P), -ell(q, (E[0], E[1] - .048, E[2] + .002), (.069, .040, .050)), .020)
         d = smin(d, lids(q), .009)
-        d = smin(d, chain(q, [(.062, -.180, 1.394), (.086, -.183, 1.381), (.118, -.176, 1.380), (.150, -.150, 1.398)], (.002, .0055, .0055, .002), .02), .022)      # light bags
+        d = smin(d, chain(q, [(.062, -.180, 1.394), (.086, -.183, 1.381), (.118, -.176, 1.380), (.150, -.150, 1.398)], (.001, .0030, .0030, .001), .02), .022)      # a hint of bags
         d = smin(d, ell(q, (.120, -.112, 1.345), (.070, .040, .044)), .060)                         # cheek
         d = smin(d, nose(P), .014)
         d = smin(d, ear(q), .014)
@@ -60,7 +61,7 @@ def body_():
         d = d + (.0062 * bell(z, 0, .0026) * step(MW, MW * .85, x) + .0036 * bell(np.hypot(x - MW, z), 0, .009)) * fr
         d = d + .0036 * bell(P[:, 2] - 1.257 + 1.6 * x * x, 0, .0065) * step(.060, .035, x) * fr    # under the lip
         f, _ = polyline(q[:, [0, 2]], FOLD)
-        d = d + .0024 * bell(f, 0, .0065) * fr
+        d = d + .0013 * bell(f, 0, .0075) * fr
         w = P[:, 2] - q[:, 0] ** 2
         return d + .0014 * (bell(w, 1.556, .0042) + bell(w, 1.578, .0040)) * step(.12, .07, q[:, 0]) * fr
 
@@ -90,14 +91,16 @@ def body_():
         v = step(.86, .95, ridged(P + .01 * (vnoise(P, 50, 5)[:, None] - .5), (80, 80, 80), 18)) * ns
         col = mix(col, hexc("#A8463A"), v * .16)
         e = np.hypot((q[:, 0] - E[0]) / 1.3, z - E[2])
-        col = mix(col, hexc("#9A604E"), step(.074, .036, e) * fr * .34)
+        c.ao = np.maximum(c.ao, .62 * step(.080, .060, e) * fr)                                     # a few points under the lid's corner see its inside
+        col = mix(col, hexc("#9A604E"), step(.074, .036, e) * fr * .20)
         f, _ = polyline(q[:, [0, 2]], FOLD)
         dark = SK * A(.52, .34, .28)
-        col = mix(col, dark, bell(f, 0, .0050) * fr * .26)
+        col = mix(col, dark, bell(f, 0, .0055) * fr * .13)
         x, m = np.abs(P[:, 0]), z - MZ(P[:, 0])
         lip = np.maximum(bell(m, -.0110, .0085), bell(m, .0078, .0055)) * step(MW, MW * .7, x) * fr
         col = mix(col, SK * A(.86, .58, .51), lip * .70)
-        col = mix(col, SK * A(.36, .19, .16), bell(m, 0, .0024) * step(MW * 1.03, MW * .9, x) * fr * .85)
+        col = mix(col, SK * A(.36, .19, .16), bell(m, 0, .0017) * step(MW * 1.03, MW * .9, x) * fr * .75)
+        col = mix(col, hexc("#2A0D0B"), step(.0017, .0006, np.abs(m)) * step(MW * .97, MW * .88, x) * fr)          # the inside of the mouth: a fine line while it is shut
         p = (q - A(*ES)) @ ER_
         col = mix(col, SK * A(.58, .36, .30), step(.004, -.004, ell(p, (.022, -.004, .002), (.020, .0275, .041))) * .50)
         # marks: mixed in by the material, each player as much as he likes
@@ -109,13 +112,54 @@ def body_():
         fk = step(.72, .84, vnoise(P, 170, 41)) * np.maximum(bell(np.hypot((q[:, 0] - .118) / 1.5, z - 1.372), 0, .036), .9 * ns) * fr
         return dict(col=T.grime(col, c, np.full(len(P), .02, F), SK * .6, 31), rough=np.clip(.50 - .12 * ns - .08 * lip, .2, 1), Marks=np.stack([stub, sc, fk], 1))
 
-    def eyes(c):
-        r = T.paint_eye(hexc("#C9C4BC"), E, ER, (-.03, -1, .03), veins=.22, pupil=11)(c)            # a light grey iris: TintC colours it
+    def eyes(c, size=1.20, pupil=11.):
+        """A large calm iris in light grey (TintC colours it), hardly any veins, one clear light."""
         d = (mx(c.P) - A(*E)) / F(ER)
-        L = A(-.03, -1, .03) / math.sqrt(1.0018)
-        a = np.degrees(np.arccos(np.clip(d / norm(d)[:, None] @ L, -1, 1)))
-        glint = step(.90, .99, r["col"].min(1)) * (a < 24)
-        return dict(r, M=np.stack([0 * a, 0 * a, step(25.2, 23.8, a) * (1 - glint)], 1))
+        d = d / norm(d)[:, None]
+        L = A(-.03, -1, .0) / math.sqrt(1.0009)
+        a = np.degrees(np.arccos(np.clip(d @ L, -1, 1)))
+        ai, rx = a / F(size), np.arctan2(d[:, 2] - L[2], d[:, 0] - L[0])
+        col = mix(hexc("#F3EDE0")[None].repeat(len(a), 0), hexc("#DDBFAC"), step(34, 66, a))
+        g = hexc("#B9B6B0")
+        ir = mix((g * F(1.30))[None].repeat(len(a), 0), g * F(.52), step(8, 25, ai))
+        fib = vnoise(np.stack([np.cos(rx) * 16, np.sin(rx) * 16, ai * .10], 1).astype(F), 1.0, 12)
+        ir = mix(ir, A(1, 1, 1), step(.55, .92, fib) * step(pupil, pupil + 5, ai) * .26)
+        ir = mix(ir, A(1, 1, 1), step(.05, .9, -np.sin(rx)) * step(23, 14, ai) * .42)                 # light gathers low in the iris
+        on = step(25.5, 23.8, ai)
+        col = mix(col, ir, on)
+        col = mix(col, hexc("#1A100C"), np.maximum(step(pupil + 1, pupil - .6, ai), np.exp(-((ai - 24.6) / 1.5) ** 2) * .75))
+        glint = step(6.4, 5.2, np.degrees(np.arccos(np.clip(d @ (A(-.22, -.93, .30) / F(math.sqrt(1.0033))), -1, 1))))
+        col = mix(col, A(1, 1, 1), glint)
+        return dict(col=np.clip(col, 0, 1), rough=.09, M=np.stack([0 * a, 0 * a, on * (1 - glint)], 1))
+
+    # ---- behind the lips: two rows of worn teeth and a tongue. Shut, they lie inside the head; the mouth's shape brings the lips away from them
+    def row(sg, top, low, back, half):
+        """sdf and paint of one row: sg +1 upper, -1 lower; between the heights top and low over the mouth's line, `back` metres inside the skin."""
+        def parts(P):
+            x, m = P[:, 0], P[:, 2] - MZ(P[:, 0])
+            c = np.modf(np.abs(x) / F(.0165) + (.5 if sg < 0 else 0))[0]
+            return x, m, np.abs(c - .5) * 2                                                        # 0 in the middle of a tooth, 1 between two
+
+        def f(P):
+            x, m, g = parts(P)
+            t = (m - low) / F(top - low)
+            edge = (.0026 * step(.72, 1., g) + .0012 * step(.5, .1, g) * (np.abs(x) < .017)) * F(1 if sg > 0 else -1)
+            d = np.abs(base.skull(P) + F(back) + .0022 * g ** 4 + .30 * x * x) - F(.0034)
+            lo_, hi_ = (low + edge, top) if sg > 0 else (low, top + edge)
+            return smax(np.maximum(np.maximum(d, lo_ - m), np.maximum(m - hi_, P[:, 1] + .02)), np.abs(x) - half, .004)
+
+        def p(c):
+            x, m, g = parts(c.P)
+            b = np.clip((m - low) / F(top - low), 0, 1)
+            b = b if sg > 0 else 1 - b                                                              # 1 at the gums
+            col = hexc("#E9DDC0") * (1 - .07 * vnoise(c.P, 90, 5))[:, None]
+            col = mix(col, hexc("#C9A979"), step(.45, .95, b) * .55)
+            col = mix(col, hexc("#5A3426"), step(.86, .99, g) * .80)
+            return dict(col=mix(col, hexc("#9C4B43"), step(.93, 1., b) * .9), rough=.24)
+        return f, p
+    TU, TL = row(1, .0125, -.0070, .0125, .052), row(-1, -.0040, -.0215, .0165, .040)
+    TC = A(0, float(on_front(base.skull, [(0., float(MZ(0.)))])[0][1]) + .053, MZ(0.) - .019)
+    tongue = lambda P: ell(P, TC, (.036, .036, .0135)) + F(.0022) * bell(P[:, 0], 0, .0050) * step(TC[2], TC[2] + .008, P[:, 2])
 
     def worn(P):
         """The weights the clothes take. Chest and arms are two skins: only with the very same weights do they stay one shoulder when the arm comes down."""
@@ -127,13 +171,18 @@ def body_():
 
     av.add(Part("head", head, ((-.33, -.33, 1.15), (.33, .30, 1.76)), head_paint, 6200, head_det, "Head", .0040, uv=1.35, shade=.85))
     av.add(Part("eyes", lambda P: sphere(mx(P), E, ER), ((-.17, -.21, 1.37), (.17, -.07, 1.51)), eyes, 700, None, "Head", .0044, uv=1.9, shade=.35, brush=.2, cast=False))
+    inside = dict(bone="Head", hide=False, cast=False, brush=.3, shade=.0, smooth=1)
+    av.add(Part("teethU", TU[0], ((-.066, -.21, 1.268), (.066, -.02, 1.325)), TU[1], 200, None, vox=.0014, uv=.75, **inside))
+    av.add(Part("teethL", TL[0], ((-.066, -.21, 1.255), (.066, -.02, 1.300)), TL[1], 150, None, vox=.0014, uv=.70, **inside))
+    av.add(Part("tongue", tongue, ((-.05, -.20, 1.245), (.05, -.05, 1.30)), lambda c: dict(col=mix(hexc("#B65A50")[None].repeat(len(c.P), 0), hexc("#8E3F3A"), bell(c.P[:, 0], 0, .004) * .5), rough=.32), 90, None, vox=.0026, uv=.5, **inside))
     av.add(Part("chest", lambda P: np.maximum(np.maximum(chest(P), X(P) - .231), np.maximum(mix(F(.945), F(.90), step(.17, .20, X(P))) - P[:, 2], P[:, 2] - 1.315)), ((-.24, -.16, .89), (.24, .27, 1.33)),
                 lambda c: dict(col=T.skin(c, SK, 3), rough=.52), 1700, None, None, .0050, smooth=8, shade=.45, hide=False, carry=False,
                 bone_mix=lambda P, W, ix: mix(W, worn(P), step(.09, .17, X(P))[:, None])))
     real_arms(av, NS(arms=base.tubes), SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), lambda c, r: r, lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0],
-              xc=-1., x0=-2., shape=b_arm, dx=(.133, .078), hairy=.10, tris=5200, vox=.0024)
+              xc=-1., x0=-2., shape=b_arm, dx=(.133, .078), hairy=.10, tris=4900, vox=.0024)
     for p in av.parts:
         if p.name in ("armL", "armR"):
+            p.flat = True
             p.bone_mix = lambda P, W, ix, own=p.bone_mix: mix(own(P, W, ix), worn(P), step(.56, .50, X(P))[:, None])
     return av
 

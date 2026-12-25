@@ -2090,6 +2090,10 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	for (const ERYAnimState State : Proxy.EnteredStates)
 	{
 		StateHistory.Add(RYAnim::StateName(State));
+		if (State == ERYAnimState::KnockFall || State == ERYAnimState::Trip)
+		{
+			UCOMP_Avatar::LaughAt(GetOwningActor());
+		}
 	}
 	Proxy.EnteredStates.Reset();
 	if (StateHistory.Num() > 64)
@@ -2106,12 +2110,58 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		Avatar = UCOMP_Avatar::Of(GetSkelMeshComponent()); // may come later than this graph
 	}
 	Inputs.ArmSpread = Avatar.IsValid() ? Avatar->GetArmSpread() : 0.f;
+	ShowOnFace(Inputs, DeltaSeconds);
 	TraceFeet(Inputs);
 	if (const APawn* Pawn = TryGetPawnOwner())
 	{
 		Inputs.AimAxis = GetSkelMeshComponent()->GetComponentTransform().InverseTransformVectorNoScale(Pawn->GetActorRightVector());
 	}
 	Proxy.Inputs = Inputs;
+}
+
+void URYCharacterAnimInstance::ShowOnFace(const FRYAnimInputs& Inputs, float DeltaSeconds)
+{
+	if (!Avatar.IsValid())
+	{
+		return;
+	}
+	FallingFor = DebugState == ERYAnimState::InAir ? FallingFor + DeltaSeconds : 0.f;
+	ERYAvatarMood Mood = Inputs.Mood;
+	float By = 1.f;
+	auto Is = [&Mood, &By](ERYAvatarMood What, float HowMuch) { Mood = What; By = HowMuch; };
+	switch (DebugState)
+	{
+	case ERYAnimState::KnockFall:
+	case ERYAnimState::Trip:      Is(ERYAvatarMood::Shock, 1.f); break;
+	case ERYAnimState::KnockLying: Is(ERYAvatarMood::Dizzy, 1.f); break;
+	case ERYAnimState::KnockGetUp:
+	case ERYAnimState::StandUp:   Is(ERYAvatarMood::Dizzy, .5f); break;
+	case ERYAnimState::HandsUp:   Is(ERYAvatarMood::Shock, .55f); break;
+	case ERYAnimState::InAir:     Is(ERYAvatarMood::Shock, FMath::Clamp((FallingFor - .3f) * 2.f, 0.f, 1.f)); break;
+	case ERYAnimState::Swim:      Is(ERYAvatarMood::Strain, .4f); break;
+	case ERYAnimState::LieBed:    Is(ERYAvatarMood::Sleep, 1.f); break;
+	case ERYAnimState::SitToilet: Is(ERYAvatarMood::Strain, .7f); break;
+	case ERYAnimState::SitStool:  Is(ERYAvatarMood::Strain, .6f); break;
+	case ERYAnimState::GymPullUp:
+	case ERYAnimState::GymDips:
+	case ERYAnimState::GymBench:  Is(ERYAvatarMood::Strain, .3f + .7f * FMath::Clamp(Inputs.SeatScrub, 0.f, 1.f)); break;
+	case ERYAnimState::Push:      Is(ERYAvatarMood::Strain, .25f + .75f * Inputs.PushEffort); break;
+	default:
+		if (Mood != ERYAvatarMood::Calm)
+		{
+			break;
+		}
+		const bool bOneShot = GetCurrentActiveMontage() != nullptr;
+		switch (Inputs.Overlay)
+		{
+		case ERYAnimOverlay::SmokeDraw: Is(ERYAvatarMood::Puff, 1.f); break;
+		case ERYAnimOverlay::DrinkHold: Is(bOneShot ? ERYAvatarMood::Puff : ERYAvatarMood::Smile, bOneShot ? 1.f : .35f); break;
+		case ERYAnimOverlay::SawCut:    Is(ERYAvatarMood::Strain, .45f); break;
+		case ERYAnimOverlay::ToolHold:  Is(bOneShot ? ERYAvatarMood::Strain : ERYAvatarMood::Calm, .55f); break;
+		default: break;
+		}
+	}
+	Avatar->SetBodyMood(Mood, By);
 }
 
 void URYCharacterAnimInstance::TraceFeet(FRYAnimInputs& Inputs) const

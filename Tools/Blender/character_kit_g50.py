@@ -801,7 +801,7 @@ class Character:
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_mode(type="FACE")
         bpy.ops.object.mode_set(mode="OBJECT")
-        self._seams(me, nf - na, pid)
+        self._seams(me, nf - na, pid, np.array([getattr(g[3], "flat", False) for g in geo]))
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0)
         bpy.ops.uv.select_all(action="SELECT")
@@ -853,8 +853,9 @@ class Character:
         print("[G50] %d islands, %.0f px/m" % (len(out), scale * tex))
 
     @staticmethod
-    def _seams(me, nf, pid):
-        """Cuts the new parts into a few large, nearly flat charts: faces looking the same way, small scraps merged."""
+    def _seams(me, nf, pid, flat=None):
+        """Cuts the new parts into a few large, nearly flat charts: faces looking the same way, small scraps merged.
+        flat: parts (Part.flat = True) whose scraps never join a chart that looks another way: thin things like fingers would fold over in the texture."""
         fv = np.empty(len(me.loops), np.int32)
         me.loops.foreach_get("vertex_index", fv)
         T = fv.reshape(-1, 3)
@@ -903,9 +904,13 @@ class Character:
             x = pa[c[pa[:, 0]] != c[pa[:, 1]]]
             xl = pl[c[pa[:, 0]] != c[pa[:, 1]]]
             best = {}
+            cn = np.zeros((len(area), 3), F)
+            np.add.at(cn, c, n)
+            cn /= norm(cn)[:, None] + F(1e-12)
+            own = (flat[pid[:nf]] if flat is not None else np.zeros(nf, bool))[np.unique(c, return_index=True)[1]]
             for (p, q), l in zip(c[x], xl):
                 for u, v in ((p, q), (q, p)):
-                    if small[u]:
+                    if small[u] and not (own[u] and area[u] > 1.5e-5 and cn[u] @ cn[v] < .4):
                         best.setdefault(u, {}).setdefault(v, 0)
                         best[u][v] += l
             if not best:
@@ -1134,7 +1139,7 @@ class Character:
                 x, y = xs[k], ys[k]
                 BC[y, x] = np.clip(col, 0, 1)
                 NM[y, x] = np.stack([np.einsum("ij,ij->i", c.N, Tl), -np.einsum("ij,ij->i", c.N, Bl), np.einsum("ij,ij->i", c.N, Nl)], 1)
-                ORM[y, x] = np.stack([.25 + .75 * ao, rough, metal, sk], 1)
+                ORM[y, x] = np.stack([.25 + .75 * (ao if p.shade > 0 else np.maximum(ao, .45)), rough, metal, sk], 1)      # shade 0: inside something that opens (teeth)
                 for w, a in more.items():
                     if w in r:
                         a[y, x] = np.clip(np.broadcast_to(np.asarray(r[w], F), (len(P), 3)), 0, 1)

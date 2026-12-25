@@ -1,7 +1,8 @@
 """
 G-161: the dressed bodies in the engine, in a small studio of their own (nothing is saved but pictures and, for icons, the textures).
 
-  sheet=<what>       looks (all ready-made characters), shapes (largest and thinnest bodies), clips (the bodies in motion), guards (their clips), faces
+  sheet=<what>       looks (all ready-made characters), shapes (largest and thinnest bodies), clips (the bodies in motion), guards (their clips),
+                     moods (G-167: what a face shows)
   editor             the character editor's pages as the player sees them
   icons [names]      Content/UI/Avatar/T_AvIcon_*: the pictures on the editor's tiles, one per part and per ready-made character
 
@@ -135,6 +136,21 @@ def line(name, people, w=1920, h=900, step=105., eye=None, faces=False):
         A.destroy_actor(a)
 
 
+def moods():
+    """One face per mood, then talking, blinking and looking aside; the last ones with a beard and with glasses."""
+    M = unreal.RYAvatarMood
+    todo = [("Prisoner_2", m, 1., 0.) for m in (M.CALM, M.SMILE, M.LAUGH, M.SHOCK, M.ANGRY, M.STRAIN, M.DIZZY, M.SLEEP, M.PUFF)] + [("Prisoner_2", M.CALM, 1., 1.)]
+    todo += [("Prisoner_1", m, 1., 0.) for m in (M.CALM, M.LAUGH, M.SHOCK, M.ANGRY)] + [("Prisoner_8", m, 1., 0.) for m in (M.CALM, M.LAUGH, M.SHOCK)]
+    c = Camera(560, 560)
+    for i, (who, mood, by, voice) in enumerate(todo):
+        a = person(who, V(0, 0, 0), "Idle", .1)
+        a.get_component_by_class(unreal.COMP_Avatar).freeze(mood, by, voice)
+        unreal.AutomationLibrary.finish_loading_before_screenshot()
+        c.look(V(70, 210, 152), V(1, 0, 142), 17, [a])
+        c.shoot("mood_%02d" % i, 10)
+        A.destroy_actor(a)
+
+
 def mixed(base, **k):
     q = json.loads(json.dumps(CONF["presets"][base]))
     q["shapes"].update(k)
@@ -153,6 +169,8 @@ def sheet(what):
         line("av_shapes", many)
         line("av_shapes_run", [(q, "Run", .3) for q in many])
         line("av_shapes_far", many, eye=(120, 5200, 300))
+    if what in ("moods", "all"):
+        moods()
     if what in ("clips", "all"):
         fat = mixed("Prisoner_3", Weight=1., Belly=1., Bulk=.6)
         line("av_clips", [(fat, c, t) for c, t in (("Walk", .25), ("Run", .3), ("Carry", .5), ("Dig", .5), ("Crouch_Walk", .4), ("Sit_Boat", .5), ("HandsUp", .5), ("Reach", .5))], step=130.)
@@ -176,7 +194,18 @@ SHOTS = dict(Hair=((70, 210, 172), (0, -2, 154), 21), Brows=((22, 215, 160), (0,
              Hat=((70, 210, 170), (0, 0, 160), 22), Extra=((50, 215, 150), (0, 0, 138), 22), Top=((80, 330, 125), (0, 0, 98), 21), Pants=((80, 330, 80), (0, 0, 50), 17), Shoes=((110, 260, 60), (0, 3, 11), 14), Pick=((60, 260, 160), (0, 0, 138), 25))
 
 # small things want to be seen from nearer
-NEAR = dict(Extra_Plaster=((25, 215, 172), (3, 6, 160), 9), Extra_Earring=((170, 150, 142), (17, 0, 137), 8), Extra_CigEar=((170, 130, 156), (15, 0, 146), 10), Extra_Match=((50, 215, 140), (3, 14, 134), 8))
+NEAR = dict(Extra_Plaster=((25, 215, 172), (3, 6, 160), 9), Extra_NutRing=((170, 150, 142), (17, 0, 137), 8), Extra_CigEar=((170, 130, 156), (15, 0, 146), 10), Extra_Match=((50, 215, 140), (3, 14, 134), 8))
+
+
+def lower(shot):
+    """G-167: the head is smaller now (avatar_look_g167.py: bend)"""
+    eye, at, fov = shot
+    new = tuple(m + (p - m) * .88 for p, m in zip(at, (3.25, -6.2, 119.5)))
+    return tuple(e + n - p for e, n, p in zip(eye, new, at)), new, fov * .9
+
+
+NEAR = {k: lower(v) for k, v in NEAR.items()}
+SHOTS.update({k: lower(SHOTS[k]) for k in ("Hair", "Brows", "Beard", "Moustache", "Glasses", "Hat", "Extra", "Pick")})
 
 
 def icons(want):

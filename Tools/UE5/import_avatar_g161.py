@@ -395,8 +395,9 @@ def do_tables(_):
             if not q or not ref("SK_Av_" + name):
                 log("no part " + name)
                 continue
-            row = dict(Name=name, Slot=slot, Code=int(code), DisplayName=q["title"], Mesh=ref("SK_Av_" + name), OwnSleeves=ref("SK_Av_FP_" + name), bNpcOnly=q["npc"],
-                       bHidesHair=q["hide_hair"], bCastShadow=slot not in SMALL, NumTints=0 if q["npc"] else len(q["colours"]), UnderHat=q.get("under_hat", 1.), OverCoat=conf["over_coat"].get(name, 0.),
+            npc = q["npc"] or name in conf["npc"]
+            row = dict(Name=name, Slot=slot, Code=int(code), DisplayName=q["title"], Mesh=ref("SK_Av_" + name), OwnSleeves=ref("SK_Av_FP_" + name), bNpcOnly=npc,
+                       bHidesHair=q["hide_hair"], bCastShadow=slot not in SMALL, NumTints=0 if npc else len(q["colours"]), UnderHat=q.get("under_hat", 1.), OverCoat=conf["over_coat"].get(name, 0.),
                        UnderSleeve=float(slot == "Top" and min(-q["box"][0][0], q["box"][1][0]) > .66), Tints=[lin(c) for c in q["colours"]])
             icon = "/Game/UI/Avatar/T_AvIcon_" + name
             if EAL.does_asset_exist(icon):

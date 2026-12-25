@@ -22,6 +22,46 @@ class APC_PrisonerController;
 class ACH_Prisoner;
 class UCOMP_PrisonerInteraction;
 
+/**
+ * G-167: one moment of a prisoner's own view, for pictures and measurements (URYTestLibrary::OwnViewForTest).
+ * Places are relative to the eye: x forward, y right, z up (cm); a held thing's +Z is its axis.
+ */
+USTRUCT(BlueprintType)
+struct FRYOwnViewCase
+{
+	GENERATED_BODY()
+
+	/** Where he looks, and how fast he turns his head (degrees a second) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FRotator Look = FRotator::ZeroRotator;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FRotator Turning = FRotator::ZeroRotator;
+	/** cm/s on the ground. Falling other than 0: he is in the air and goes up or down as fast as this */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") float Speed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") float Falling = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") bool bSwims = false;
+	/** The belt's slot; 0 = nothing in the hand. bSwing: a blow begins with the first step. bCharge: the rod is drawn back */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") int32 ToolSlot = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") bool bSwing = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") bool bCharge = false;
+	/** A name of ERYHandGesture: begins with the first step, towards At; Side as in PlayGesture */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FName Gesture;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FVector At = FVector(90.0, 5.0, -15.0);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") int32 Side = -1;
+	/** What the hands hold all the time: Between, Fist, Small or Cards, as the functions of URYFirstPersonHands say it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FName Holds;
+	/** Held: Small: in the right hand, with this pose (a name of ERYHandPose; none = this hand is empty); HeldLeft: in the left one */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FTransform Held;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FTransform HeldLeft;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FName Pose;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FName PoseLeft;
+	/** Half the size of what is held; the measurements take it for a Box, a Ball or a Rod (along +Z) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FVector HalfSize = FVector(10.0);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FName Solid = FName(TEXT("Box"));
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") float Size = 1.f;
+	/** Cards: where the shoulder is, and how far up the fingers hold them */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") FVector Shoulder = FVector(-8.0, -20.0, -34.0);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test") float CardsUp = 8.f;
+};
+
 UCLASS()
 class ROCKETYARD_API URYTestLibrary : public UBlueprintFunctionLibrary
 {
@@ -148,6 +188,22 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static FTransform GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist = -1, FVector PunchAt = FVector::ZeroVector, float PunchSeconds = 0.f);
+
+	/**
+	 * G-167, pictures in the editor: his own hands in this situation, Seconds further on (60 steps a second, from where the last call left them).
+	 * Returns the measurements as JSON, see OwnHandsReport.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FString OwnViewForTest(ACH_Prisoner* Prisoner, const FRYOwnViewCase& Case, float Seconds);
+
+	/**
+	 * G-167: the own hands as they are drawn now, as JSON. For each side: the joints in the view (cm), how far the arm is stretched, the turn of the
+	 * forearm against the upper arm and of the hand against the forearm (degrees about the arm), the bend of the wrist, how far the cut end of the
+	 * arm and of the sleeve is inside the picture (positive = seen; 90 and 110 degrees wide at 16:9, 90 at 4:3), and for thumb, fingers and palm the
+	 * smallest distance to what is held (negative = inside it).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FString OwnHandsReport(ACH_Prisoner* Prisoner, const FRYOwnViewCase& Case);
 
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
