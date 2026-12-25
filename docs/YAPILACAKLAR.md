@@ -3996,6 +3996,27 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Tartının yeni yeri motor resminde görüldü.
     - [ ] Kullanıcı oyunda denedi.
 
+- [ ] **G-167** Karakterlerin yeni görünüşü: beden, yüz, mimik, el ve kol, mahkûm kıyafetleri, bütün el ve kol hareketleri — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-167-karakter-yenileme
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Tools/Blender/avatar_*_g161.py`, `Tools/Blender/*_g167.py`, `Tools/UE5/import_avatar_g161.py`, `Tools/UE5/avatar_g161.json`, `SourceArt/Art/Characters/Avatar/`, `SourceArt/Art/Characters/Rigged/`, `Content/Art/Characters/`, `Content/Data/DT_Avatar*`, `Player/COMP_Avatar.*`, `Player/RYFirstPersonHands.*`, `Animation/*`
+  - **Sorun:** (2026-12-26, kullanıcı) karakterler "özürlüye benziyor"; gözlük, saç, sakal ve şapka yeni yüze oturmuyor; kıyafet ve takılar sivil duruyor, mahkûma benzemiyor; el ve kollar çok kötü duruyor, el ve kol hareketlerinde iç içe geçme ve çarpılma var.
+  - **Yapılacak:**
+    1. Onaylanan "yeni" beden ve yüz (aynı iskelet, dik duruş, küçük kafa, dolu omuz, doğal kaş ve göz kapağı) oyuncuya, gardiyanlara ve bütün satıcılara uygulanır. Görünüş düzenleyicisindeki her sürgü, parça ve renk çalışmaya devam eder.
+    2. Yüz hareket eder: konuşma (sesli sohbetle), gülme, şaşırma, kızma, göz kırpma.
+    3. Bütün giyilebilirler (saç, kaş, sakal, bıyık, gözlük, şapka, kıyafet, takı) yeni bedene yeniden oturtulur.
+    4. Oyuncunun seçebildiği sivil duran kıyafet ve takılar bir mahkûmun giyebileceği şeylere çevrilir; kayıtlı görünüşler bozulmaz.
+    5. El ve kol modeli yeni karaktere uyar (3. şahıs ve 1. şahıs).
+    6. Bütün hareketler tek tek denenir; iç içe geçen, çarpılan ve sert duranlar düzeltilir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor; ada ekransız açılıyor, çökme yok.
+    - [ ] Oyuncu, gardiyanlar ve satıcılar yeni görünüşle motor resminde düzgün.
+    - [ ] Bütün giyilebilirler yeni yüz ve bedende motor resminde oturuyor; oyuncunun seçenekleri mahkûm işi duruyor.
+    - [ ] Zayıf, orta ve iri bedende düzenleyici seçenekleri çalışıyor.
+    - [ ] Bütün hareketler ölçüldü (kol ve elin gövdeye, kafaya, bacağa girmesi; bilek ve dirsek burulması), bozuk olanlar düzeltildi, sonuç tablosu `docs/test/g167/` içinde.
+    - [ ] 1. şahıs el pozları motor resminde düzgün.
+    - [ ] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Kullanıcı oyunda denedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
