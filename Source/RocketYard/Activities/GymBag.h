@@ -104,19 +104,23 @@ protected:
 
 	/** What a punch into the middle adds to the swing (radians per second) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym")
-	float PunchSpeed = 0.5f;
+	float PunchSpeed = 1.5f;
 
-	/** The bag never leans out further than this, whatever hits it (degrees): the post and the sacks are near */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym", meta = (ClampMax = "20"))
-	float MostTilt = 17.f;
+	/** The bag never leans out further than this, whatever hits it (degrees) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym", meta = (ClampMax = "35"))
+	float MostTilt = 30.f;
+
+	/** G-190: and towards its own post never further than this (degrees): at 21 it would touch the post */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym", meta = (ClampMin = "1", ClampMax = "20.5"))
+	float MostTiltToPost = 20.f;
 
 	/** How heavy it is for a ball or a weight that hits it (kg) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym")
-	float BagMass = 32.f;
+	float BagMass = 20.f;
 
 	/** The part of the swing that is lost: 0 = swings for ever, 1 = does not swing back at all */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym", meta = (ClampMin = "0.01", ClampMax = "0.9"))
-	float Damping = 0.1f;
+	float Damping = 0.05f;
 
 	/** A bag that comes back pushes whoever stands there: times its own speed, and at most (cm/s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym")
@@ -161,6 +165,8 @@ private:
 	void Go(FNow From, const FVector2f& Rest);
 
 	void PlayHit(float Strength);
+	/** G-190: the swing as the post lets it be: the nearer to the post, the shorter. The same on every machine */
+	FVector2f BesidePost(const FVector2f& Tilt) const;
 	/** Hangs the bag as Tilt and Twist say */
 	void Show(const FVector2f& Tilt, float Twist);
 
