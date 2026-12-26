@@ -794,9 +794,11 @@ def main():
     night(n)
     squeeze(s, ("SM_Boat_Weed", "SM_Ship_Weed_Interior", "SM_Ship_Weed_NightKit"))
     boarding(s)
-    s.light("counter", (4.0, 0, Z + 2.05), "#FFC070", 1900, 650)
-    s.light("cabin", (-3.9, 0.0, Z + 2.0), "#FFB070", 1700, 600)
-    s.light("terrace", (-4.9, 0.2, UP + 1.85), "#D090FF", 900, 500)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("counter", (4.0, 0, 3.05), "#FFC070", 1100, 440, cone=76, shadow=True)
+    s.light("cabin", (-4.3, 0.0, 3.0), "#FFB070", 1200, 440, cone=86)
+    s.light("glow", (-4.3, 0.0, 2.68), "#FFB070", 160, 150)                                 # the cloth under the ceiling
+    s.light("terrace", (-4.3, 0.0, 5.20), "#D090FF", 1050, 380)
     s.trader((5.28, 0.0, Z), 180, (4.95, 0.0, Z + 0.92), (1.55, 1.90, 1.84))
     pier = [(2.35, -6.0), (2.35, -3.2), (2.35, -0.6)]
     s.walk("customer", pier + [(2.9, 0.0), (3.65, 0.0)])

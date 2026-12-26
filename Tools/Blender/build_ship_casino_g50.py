@@ -1579,9 +1579,15 @@ def casino():
         i.pipe([(0.1, 0, 1.20), (0.36, 0, 1.265)], 0.036, BRASS, BRASSY, 9, caps=True)
 
     # ------------------------------------------------ data
-    s.light("hall", (0.3, 0, D0 + 2.0), "#FFCB8A", 3200, 900)
-    s.light("cash", (-6.7, 0, D0 + 2.0), "#FFC070", 1500, 480)
-    s.light("lounge", (-4.9, 0, D1 + 2.2), "#FFC98A", 1800, 850)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("hall", (0, 0, 3.92), "#FFCB8A", 1250, 500, cone=75, shadow=True, specular=0.08)
+    for n, x in (("fore", 2.10), ("aft", -2.20)):
+        s.light("chandelier_" + n, (x, 0, 3.66), "#FFCB8A", 950, 470, cone=86, specular=0.05)
+        s.light("glow_" + n, (x, 0, 3.52), "#FFCB8A", 100, 150, specular=0.05)          # the ceiling round the chandelier
+    s.light("cash", (-7.4, 0, 3.66), "#FFC070", 850, 460, cone=86, specular=0.08)
+    s.light("glow_cash", (-6.65, 0, 3.52), "#FFC070", 100, 150, specular=0.05)
+    for n, x in (("lounge_aft", -8.2), ("lounge", -5.0), ("lounge_fore", -1.8)):
+        s.light(n, (x, 0, 6.10), "#FFC98A", 700, 400, specular=0.12)
     g = [(8.3, 5.9), (8.3, 1.2)]
     s.walk("table0", g + [(7.4, 0.5), (5.0, 0), (3.6, -0.3), (2.55, 0.50)])
     s.walk("cash", g + [(7.4, 0.5), (5.0, 0), (3.5, -0.4), (-0.5, 0.3), (-4.8, -0.05), (-6.3, -0.05), (-6.9, 1.0)])
