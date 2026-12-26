@@ -9,6 +9,7 @@
 
 class ACH_Prisoner;
 class ADormBridgeGate;
+class ASportsScoreboard;
 class UAnimSequence;
 class UStaticMeshComponent;
 class UPointLightComponent;
@@ -24,7 +25,11 @@ enum class EGuardAct : uint8
 	Watch,
 	Point,
 	Search,
-	Inspect
+	Inspect,
+	/** G-179: as a referee */
+	Whistle,
+	YellowCard,
+	RedCard
 };
 
 /** Which part of the island a guard looks after, decided by where the map placed them */
@@ -169,6 +174,13 @@ public:
 	/** G-171, server: seconds something still keeps him busy */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	float GetTrickSeconds() const { return TrickTimer; }
+
+	/** G-179, server: he is the referee of this board's match until it is over (AI_GuardPatrol_Referee.cpp) */
+	void CallToReferee(ASportsScoreboard* Board);
+	/** ... and nothing else keeps him from it now */
+	bool IsRefereeing(const ASportsScoreboard* Board) const;
+	/** ... he stops for this sign; a card comes after the whistle */
+	void Signal(EGuardAct Sign, float Seconds);
 
 	/** G-165, server: giant underpants in the face: he gropes about, falls over them, and is rid of them after 5 s. False = he has a pair on already */
 	bool BlindWithUndies();
@@ -322,6 +334,24 @@ private:
 	FVector TrickStand = FVector::ZeroVector;
 	UPROPERTY(Transient)
 	TWeakObjectPtr<ACH_Prisoner> TrickWho;
+
+	// ---- G-179: referee, in AI_GuardPatrol_Referee.cpp ----
+	TWeakObjectPtr<ASportsScoreboard> RefereeOf;
+	bool bRefereeWalks = false;
+	EGuardAct Sign = EGuardAct::None, NextSign = EGuardAct::None;
+	float SignTimer = 0.f;
+	float NextSignTimer = 0.f;
+	/** True while there is a match to look after */
+	bool TickReferee(float DeltaSeconds);
+	/** Every machine: the whistle at his lips, the card over his head */
+	void ShowSign();
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> SignMesh;
+	UPROPERTY()
+	TObjectPtr<class UStaticMesh> WhistleMesh;
+	UPROPERTY()
+	TObjectPtr<class UStaticMesh> CardMeshes[2];
+	EGuardAct SignShown = EGuardAct::None;
 
 	/** The mine's guard: his torch is always on and his boots are heard from far */
 	UPROPERTY(ReplicatedUsing = OnRep_ShowsEarly)

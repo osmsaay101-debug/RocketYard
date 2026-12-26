@@ -121,6 +121,13 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	TaserMesh->SetRelativeTransform(AimedTaser.GetRelativeTransform(AimingHand));
 	TaserMesh->SetVisibility(false);
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> WhistleFinder(TEXT("/Game/Art/DormIsland/SM_Dorm_RefWhistle.SM_Dorm_RefWhistle"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> YellowFinder(TEXT("/Game/Art/DormIsland/SM_Dorm_RefCard_Yellow.SM_Dorm_RefCard_Yellow"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RedFinder(TEXT("/Game/Art/DormIsland/SM_Dorm_RefCard_Red.SM_Dorm_RefCard_Red"));
+	WhistleMesh = WhistleFinder.Succeeded() ? WhistleFinder.Object : nullptr; // G-179
+	CardMeshes[0] = YellowFinder.Succeeded() ? YellowFinder.Object : nullptr;
+	CardMeshes[1] = RedFinder.Succeeded() ? RedFinder.Object : nullptr;
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> TaserFinder(TEXT("/Game/Art/Tools/SM_Tool_Taser.SM_Tool_Taser"));
 	if (TaserFinder.Succeeded())
 	{
@@ -187,11 +194,14 @@ void AAI_GuardPatrol::BeginPlay()
 		int32 Before = 0;
 		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
 		{
-			Before += *It != this && It->HasActorBegunPlay() ? 1 : 0;
+			Before += *It != this && It->HasActorBegunPlay() && It->Post != EGuardPost::Dorm ? 1 : 0;
 		}
+		// G-179: Guard_2 is the referee's, with a cap: his raised arm would go through the brim of a hat
+		Before += Before >= 1 ? 1 : 0;
 		Look = NumLooks > 0 ? Before % NumLooks : 0;
 		if (AGM_PrisonIsland::IsOnDormIsland(HomeLocation))
 		{
+			Look = NumLooks > 1 ? 1 : 0;
 			Post = EGuardPost::Dorm;
 			// The placed route cuts through the cellblock; walk the yard, pass between the door and the gym (G-27) and look
 			// down the east side instead
@@ -369,7 +379,7 @@ void AAI_GuardPatrol::InvestigateSuspiciousPrisoner(ACH_Prisoner* Target)
 
 bool AAI_GuardPatrol::CanAcceptDirectorWatch() const
 {
-	return !bIsAlerted
+	return !bIsAlerted && !RefereeOf.IsValid()
 		&& !FriskTarget.IsValid()
 		&& !SuspiciousTarget.IsValid()
 		&& !FollowTarget.IsValid()
@@ -605,6 +615,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 
 	ChestLamp->SetVisibility(bShowsEarly || GetPhase() == EDayPhase::Night);
 	HoldTorch(); // G-171
+	ShowSign(); // G-179
 
 	// Electric blue spark flicker on taser when chasing or firing
 	if (TaserFlashTimer > 0.f)
@@ -681,7 +692,12 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		}
 		else
 		{
-			if (TickGate(DeltaSeconds))
+			const bool bReferee = TickReferee(DeltaSeconds);
+			if (bReferee)
+			{
+				// G-179: he has eyes for the ball only
+			}
+			else if (TickGate(DeltaSeconds))
 			{
 				// G-127: on the way to the other side of the bridge gate
 			}
@@ -703,7 +719,10 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			{
 				const float Elapsed = SightScanTimer;
 				SightScanTimer = 0.f;
-				LookForPrisoners(Elapsed);
+				if (!bReferee)
+				{
+					LookForPrisoners(Elapsed);
+				}
 			}
 		}
 	}

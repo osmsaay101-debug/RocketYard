@@ -38,6 +38,10 @@
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_SettingsPanel.h"
 #include "UI/WBP_GuardEye.h"
+#include "GameFramework/PlayerState.h"
+#include "Sports/BasketballScoreboard.h"
+#include "UI/WBP_SportsHUD.h"
+#include "UI/WBP_SportsMatch.h"
 #include "UI/WBP_TactileHud.h"
 #include "UI/WBP_TradeWindow.h"
 #include "UI/WBP_WorkMiniGameBase.h"
@@ -278,6 +282,44 @@ void URocketYardUIShot::SampleSaves(bool bWrite)
 		Save->Players.SetNum(1 + i);
 		UGameplayStatics::SaveGameToSlot(Save, Slot, 0);
 	}
+}
+
+bool URocketYardUIShot::CaptureSports(UObject* WorldContextObject, int32 Which, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	ABasketballScoreboard* Board = World && !World->IsGameWorld() ? World->SpawnActor<ABasketballScoreboard>() : nullptr;
+	if (!Board)
+	{
+		return false;
+	}
+	TArray<APlayerState*> People;
+	for (const TCHAR* Name : { TEXT("Mahkum 1"), TEXT("Uzun İsimli Bir Mahkum Arkadaş"), TEXT("Şükrü") })
+	{
+		People.Add(World->SpawnActor<APlayerState>());
+		People.Last()->SetPlayerName(Name);
+	}
+	Board->Debug_Match(Which == 0 ? ERYMatchPhase::Gathering : Which == 3 ? ERYMatchPhase::Countdown : ERYMatchPhase::Playing, People);
+	bool bDone = false;
+	if (Which < 2)
+	{
+		UWBP_SportsMatch* Window = CreateWidget<UWBP_SportsMatch>(World, UWBP_SportsMatch::StaticClass());
+		Window->Board = Board;
+		bDone = CaptureWidget(World, Window, OutDir, FileName, 1920, 1080);
+	}
+	else
+	{
+		UWBP_SportsHUD* Hud = CreateWidget<UWBP_SportsHUD>(World, UWBP_SportsHUD::StaticClass());
+		Hud->Board = Board;
+		const TSharedRef<SWidget> Kept = Hud->TakeWidget();
+		Hud->Add(Which == 2 ? ERYMatchNews::Dunk : ERYMatchNews::NotCleared, 1, People[1], 2);
+		bDone = CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+	}
+	for (APlayerState* P : People)
+	{
+		P->Destroy();
+	}
+	Board->Destroy();
+	return bDone;
 }
 
 bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName, int32 Which)

@@ -16,7 +16,8 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/RYFirstPersonHands.h"
-#include "Props/FootballScoreboard.h"
+#include "Sports/FootballScoreboard.h"
+#include "Sports/HoopFlight.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -198,7 +199,7 @@ void ASportsBall::SetBallVelocity(const FVector& Velocity)
 	Body->SetPhysicsLinearVelocity(Velocity);
 }
 
-void ASportsBall::Kick(const ACH_Prisoner* Kicker)
+void ASportsBall::Kick(const ACH_Prisoner* Kicker, float Charge)
 {
 	if (!HasAuthority() || !Kicker || GetAttachParentActor() || !Body->IsSimulatingPhysics())
 	{
@@ -206,7 +207,8 @@ void ASportsBall::Kick(const ACH_Prisoner* Kicker)
 	}
 	const FRotator Look = Kicker->GetControlRotation();
 	// Looking down at the ball keeps it low, straight ahead lifts it a little, looking up lobs it
-	const float Lift = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch) + 14.f, 5.f, 42.f);
+	const float Strength = FMath::Clamp(Charge, 0.f, 1.f);
+	const float Lift = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch) + FMath::Lerp(8.f, 14.f, Strength), FMath::Lerp(1.f, 5.f, Strength), 42.f);
 	const FVector Dir = FRotator(Lift, Look.Yaw, 0.f).Vector();
 	const FVector Run = Kicker->GetVelocity() * FVector(0.3f, 0.3f, 0.f);
 
@@ -215,10 +217,11 @@ void ASportsBall::Kick(const ACH_Prisoner* Kicker)
 	IgnoreUntil = Now + 0.4;
 	LastTouchTime = Now;
 	LetGoBy = nullptr;
-	SetBallVelocity(Dir * KickSpeed + Run);
+	LastBy = const_cast<ACH_Prisoner*>(Kicker);
+	SetBallVelocity(Dir * FMath::Lerp(PassSpeed, KickSpeed, Strength) + Run);
 	// rolls forward about the axis across the kick
-	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal() * 1400.f);
-	Multicast_Sound(static_cast<uint8>(EBallSound::Kick), 1.f);
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal() * FMath::Lerp(700.f, 1400.f, Strength));
+	Multicast_Sound(static_cast<uint8>(EBallSound::Kick), FMath::Lerp(0.5f, 1.f, Strength));
 }
 
 void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
@@ -243,6 +246,7 @@ void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
 
 	Thrower->GetCarryComponent()->Server_DropCarriedActor();
 	SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
+	NoteShot(Thrower, ERYShot::Throw, Thrower->GetActorLocation());
 
 	const float Speed = FMath::Lerp(MinThrowSpeed, MaxThrowSpeed, FMath::Clamp(Charge, 0.f, 1.f));
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -252,6 +256,87 @@ void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
 	SetBallVelocity(Dir * Speed + FVector(0.f, 0.f, Speed * ThrowLift) + Thrower->GetVelocity() * FVector(0.5f, 0.5f, 0.f));
 	// back spin, as a real shot has
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal() * 500.f);
+}
+
+void ASportsBall::NoteShot(ACH_Prisoner* By, ERYShot Kind, const FVector& From)
+{
+	LastBy = LetGoBy = By;
+	Shot.By = By;
+	Shot.Kind = Kind;
+	Shot.From = From;
+	Shot.At = GetActorLocation();
+}
+
+void ASportsBall::PutInRing(ACH_Prisoner* Holder, ERYShot Kind, const FVector& At, const FVector& Ring, const FVector& ShotFrom)
+{
+	if (!HasAuthority() || !Holder || GetHolder() != Holder)
+	{
+		return;
+	}
+	Holder->GetCarryComponent()->Server_DropCarriedActor();
+	const bool bDunk = Kind == ERYShot::Dunk;
+	const FVector Start = bDunk ? FVector(Ring.X, Ring.Y, FMath::Max(At.Z, Ring.Z + 6.0)) : At;
+	SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+	NoteShot(Holder, Kind, ShotFrom);
+	const double Now = GetWorld()->GetTimeSeconds();
+	IgnoredBody = Holder;
+	IgnoreUntil = Now + (bDunk ? 1.2 : 0.9);
+	LastTouchTime = Now;
+	if (bDunk)
+	{
+		SetBallVelocity(FVector(0.0, 0.0, -520.0));
+		Multicast_Sound(static_cast<uint8>(EBallSound::Metal), 1.f);
+		return;
+	}
+	Lob.From = Start;
+	Lob.To = Ring + FVector(0.0, 0.0, BallRadius + 6.0);
+	Lob.Rise = FMath::Max(20.f, static_cast<float>(Lob.To.Z - Start.Z) * 0.5f + 35.f); // over the edge of the ring
+	Lob.Time = 0.f;
+}
+
+void ASportsBall::KnockOut(ACH_Prisoner* Holder, const FVector& Velocity, const ACH_Prisoner* By)
+{
+	if (!HasAuthority() || !Holder || GetHolder() != Holder)
+	{
+		return;
+	}
+	HolderSpot = Holder->GetActorLocation();
+	Holder->GetCarryComponent()->Server_DropCarriedActor();
+	PutDownSafely();
+	const double Now = GetWorld()->GetTimeSeconds();
+	IgnoredBody = Holder;
+	IgnoreUntil = Now + 0.6;
+	LastTouchTime = Now;
+	Shot.By = nullptr; // whatever it falls into now, nobody has thrown it
+	LetGoBy = nullptr;
+	LastBy = const_cast<ACH_Prisoner*>(By);
+	SetBallVelocity(Velocity);
+	Multicast_Sound(static_cast<uint8>(EBallSound::Bounce), 0.9f);
+	ForceNetUpdate();
+}
+
+bool ASportsBall::TickLob(float DeltaSeconds)
+{
+	if (Lob.Time < 0.f)
+	{
+		return false;
+	}
+	Lob.Time += DeltaSeconds;
+	const float Part = FMath::Min(1.f, Lob.Time / Lob.Length);
+	FVector Here = FMath::Lerp(Lob.From, Lob.To, Part);
+	Here.Z += Lob.Rise * 4.f * Part * (1.f - Part);
+	const FVector Velocity = (Here - GetActorLocation()) / FMath::Max(DeltaSeconds, 0.004f);
+	SetActorLocation(Here, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Part >= 1.f)
+	{
+		Lob.Time = -1.f;
+		SetBallVelocity(FVector(0.0, 0.0, -200.0));
+	}
+	else
+	{
+		SetBallVelocity(Velocity);
+	}
+	return true;
 }
 
 void ASportsBall::Tick(float DeltaSeconds)
@@ -321,7 +406,7 @@ void ASportsBall::OnRep_ReplicatedMovement()
 bool ASportsBall::CanKeepHolding(const ACH_Prisoner* Holder) const
 {
 	const URYTactileComponent* Tactile = Holder->GetTactileComponent();
-	return Holder->GetCarriedActor() == this && !Holder->IsTased() && !Holder->IsGettingUp() && !Holder->IsSeated() && !Holder->IsAdminSpectating()
+	return Holder->GetCarriedActor() == this && !Holder->IsTased() && !Holder->IsGettingUp() && (!Holder->IsSeated() || AHoopFlight::Of(Holder)) && !Holder->IsAdminSpectating()
 		&& Holder->GetEquippedToolSlot() == 0 && !Holder->GetHeldFloppingFish() && !(Tactile && Tactile->GetActiveStation());
 }
 
@@ -333,7 +418,8 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 		LastTouchTime = Now;
 		LostTime = 0.f;
 		HolderSpot = Holder->GetActorLocation();
-		LetGoBy = Holder;
+		LetGoBy = LastBy = Holder;
+		Lob.Time = -1.f;
 		if (!CanKeepHolding(Holder))
 		{
 			if (Holder->GetCarriedActor() == this)
@@ -353,8 +439,11 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 		PutDownSafely(); // the holder left the game with the ball in the hands
 	}
 
-	TouchBodies();
-	PassThroughNet(DeltaSeconds);
+	if (!TickLob(DeltaSeconds))
+	{
+		TouchBodies();
+		PassThroughNet(DeltaSeconds);
+	}
 
 	const FVector At = GetActorLocation();
 	const float FromHome = FVector::Dist(At, Home.GetLocation());
@@ -392,6 +481,7 @@ void ASportsBall::PutDownSafely()
 		Body->SetSimulatePhysics(true);
 	}
 	SetBallVelocity(FVector::ZeroVector);
+	Shot.By = nullptr; // laid down is not thrown
 }
 
 void ASportsBall::GoHome()
@@ -407,7 +497,9 @@ void ASportsBall::PutOnSpot(const FVector& Ground)
 	}
 	LostTime = 0.f;
 	LastTouchTime = GetWorld()->GetTimeSeconds();
-	LetGoBy = nullptr;
+	LetGoBy = LastBy = nullptr;
+	Shot.By = nullptr;
+	Lob.Time = -1.f;
 	SetActorLocationAndRotation(Ground + FVector(0.f, 0.f, BallRadius + 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	SetBallVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
@@ -490,6 +582,10 @@ void ASportsBall::TouchBodies()
 		{
 			LastTouchTime = Now;
 			LetGoBy = nullptr;
+			if (const ACH_Prisoner* Who = Cast<ACH_Prisoner>(Person))
+			{
+				LastBy = const_cast<ACH_Prisoner*>(Who);
+			}
 			SetBallVelocity(Wanted);
 		}
 	}
@@ -643,6 +739,10 @@ void ASportsBall::UpdateVisual()
 		{
 			Hands->SetWorldLocationAndRotation(Drawn.GetLocation(), Drawn.GetRotation() * FRotator(0.f, -90.f, 0.f).Quaternion());
 		}
+	}
+	else if (FTransform InFlight; AHoopFlight::GetBallPlace(Holder, BallRadius, InFlight))
+	{
+		Visual->SetWorldTransform(FTransform(InFlight.GetRotation(), InFlight.GetLocation(), Visual->GetComponentScale())); // G-179
 	}
 	else if (Holder->GetMesh())
 	{

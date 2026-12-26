@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Sports/SportsMatchRules.h"
 #include "SportsBall.generated.h"
 
 class ACH_Prisoner;
@@ -50,8 +51,8 @@ public:
 	/** The prisoner that has the ball in the hands (every machine), or null */
 	ACH_Prisoner* GetHolder() const;
 
-	/** Server: a hard kick where the prisoner faces; looking up lifts the ball */
-	void Kick(const ACH_Prisoner* Kicker);
+	/** Server: a kick where the prisoner faces, from a pass (0) to a hard shot (1); looking up lifts the ball */
+	void Kick(const ACH_Prisoner* Kicker, float Charge);
 
 	/** Server: throws the held ball where the prisoner looks, harder with Charge (0..1) */
 	void Throw(ACH_Prisoner* Thrower, float Charge);
@@ -61,6 +62,25 @@ public:
 
 	/** G-151, server: who let it out of his hands; null as soon as a foot or a body has played it since */
 	ACH_Prisoner* GetLetGoBy() const { return LetGoBy.Get(); }
+
+	/** G-179, server: whose hands, foot or body it came from last; null after it was put on a spot */
+	ACH_Prisoner* GetLastBy() const { return LastBy.Get(); }
+
+	/** G-179, server: how it left somebody's hands last */
+	struct FShot
+	{
+		TWeakObjectPtr<ACH_Prisoner> By;
+		ERYShot Kind = ERYShot::Throw;
+		/** Where he stood, and where the ball was let go */
+		FVector From = FVector::ZeroVector;
+		FVector At = FVector::ZeroVector;
+	};
+	const FShot& GetShot() const { return Shot; }
+
+	/** G-179, server: from the holder's hand at At, down through the ring (its middle) or, as a lay-up, over its edge into it */
+	void PutInRing(ACH_Prisoner* Holder, ERYShot Kind, const FVector& At, const FVector& Ring, const FVector& ShotFrom);
+	/** G-179, server: struck out of the holder's hands, and away with this speed */
+	void KnockOut(ACH_Prisoner* Holder, const FVector& Velocity, const ACH_Prisoner* By);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
 	ESportsBallType BallType = ESportsBallType::Football;
@@ -84,7 +104,11 @@ public:
 	float Reach = 170.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
-	float KickSpeed = 2000.f;
+	float KickSpeed = 2300.f;
+
+	/** G-179: a short tap: a pass */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float PassSpeed = 950.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float MinThrowSpeed = 280.f;
@@ -181,6 +205,22 @@ private:
 	double IgnoreUntil = 0.0;
 	double LastTouchTime = 0.0;
 	TWeakObjectPtr<ACH_Prisoner> LetGoBy;
+	TWeakObjectPtr<ACH_Prisoner> LastBy;
+	FShot Shot;
+	void NoteShot(ACH_Prisoner* By, ERYShot Kind, const FVector& From);
+
+	/** G-179: the way of a lay-up from the hand over the edge of the ring; Time below 0 = none */
+	struct FLob
+	{
+		FVector From = FVector::ZeroVector;
+		FVector To = FVector::ZeroVector;
+		float Rise = 0.f;
+		float Time = -1.f;
+		float Length = 0.5f;
+	};
+	FLob Lob;
+	/** True while it flies along Lob */
+	bool TickLob(float DeltaSeconds);
 	double NextSoundTime = 0.0;
 	float LostTime = 0.f;
 	/** Where the holder was last, also when he has left the game */

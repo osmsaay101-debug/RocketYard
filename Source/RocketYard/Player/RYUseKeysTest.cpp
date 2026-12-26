@@ -269,7 +269,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	};
 	auto Holds = [&] { return P->GetCarriedActor() == Ball; };
 	Place();
-	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Güçlü Vur")));
+	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Pas, Basılı Tut: Şut")));
 	Yard.PressE();
 	TestTrue(TEXT("E takes the football"), Holds());
 	AddInfo(FString::Printf(TEXT("with the ball: %s"), *Yard.Hands->GetBallPrompt().ToString()));
@@ -304,7 +304,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	Tools->HandlePrimaryUseRelease();
 	Yard.Wait(0.3f);
 	TestTrue(TEXT("too tired: the ball stays"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
-	Yard.Hands->Server_KickBall();
+	Yard.Hands->Server_KickBall(1.f);
 	Yard.Wait(0.3f);
 	TestTrue(TEXT("too tired: the server refuses it too"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
 
@@ -315,7 +315,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the prompt with a tool in the hand"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al")));
 	Tools->HandlePrimaryUse();
 	Tools->HandlePrimaryUseRelease();
-	Yard.Hands->Server_KickBall();
+	Yard.Hands->Server_KickBall(1.f);
 	Yard.Wait(0.5f);
 	TestTrue(TEXT("a tool in the hand: no kick, the server refuses it too"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
 	Tools->Server_EquipToolSlot(0);

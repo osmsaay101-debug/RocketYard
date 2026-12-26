@@ -46,6 +46,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName, int32 Which = 0);
 
+	/** G-179: with made-up players: 0 the window before a basketball match, 1 while one goes on, 2 and 3 the line at the top of the screen */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureSports(UObject* WorldContextObject, int32 Which, const FString& OutDir, const FString& FileName);
+
 	/** G-155: the guard's eye beside the energy bar in one state */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName);
