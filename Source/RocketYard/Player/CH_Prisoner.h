@@ -439,6 +439,8 @@ protected:
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 	friend class ASeaShark; // G-164: its tail knocks him down (StartKnockdown)
+	friend class AOpenSeaShark; // G-169: takes his eyes into its mouth, and he wakes up in the dorm (WakeUpInDorm)
+	friend class URYIslandSafety; // G-169: below the island again and again (WakeUpInDorm)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;

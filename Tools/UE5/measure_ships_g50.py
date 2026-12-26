@@ -15,6 +15,7 @@ import unreal
 
 sys.path.insert(0, os.path.join(unreal.SystemLibrary.get_project_directory(), "Tools", "UE5"))
 import import_ship_interiors_g09 as old  # noqa: E402
+import ship_lamps_g169 as lamps  # noqa: E402
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 KEY = {"Mafia": "Rich", "Stoner": "Weed", "Drunkard": "Antique", "BlackMarket": "BlackMarket", "Casino": "Casino", "Club": "StripClub", "GuardShip": None}
@@ -194,12 +195,7 @@ for ship in opt.get("ships", ",".join(k for k in KEY if KEY[k])).split(","):
                 if m.startswith("SM_Ship_") and not m.endswith(("_Boarding", "_BoardingLeft", "_NightKit")):
                     made.append(old.spawn(old.DEST + "/" + m, T))
             for q in j["lights"]:
-                a = actors.spawn_actor_from_class(unreal.PointLight, P(q["at"]))
-                k = a.get_component_by_class(unreal.PointLightComponent)
-                k.set_mobility(unreal.ComponentMobility.MOVABLE)
-                k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(q["lumens"]) * LAMP.get(ship, LAMP["default"]), attenuation_radius=float(q["radius"]), cast_shadows=False))
-                k.set_light_color(unreal.LinearColor(*q["color"]))
-                made.append(a)
+                made.append(lamps.spawn(actors, flat, q, LAMP.get(ship, LAMP["default"])))
             body, idle = ("/Game/Art/Characters/G50/" + n % ship for n in ("SK_Trader_%s", "Anim_Trader_%s_Idle"))
             if j.get("trader") and old.EAL.does_asset_exist(body):
                 for t in [j["trader"]] + [j[q] for q in ("dealer0", "dealer1") if q in j]:

@@ -674,8 +674,11 @@ class Ship:
         """Points (x, y) in metres; pier side as built for a pier on -y here = Unreal +y (berth 0)."""
         self.data["walks"][name] = {"pts": [[round(p[0] * 100, 1), round(-p[1] * 100, 1)] for p in pts], "must_fail": must_fail}
 
-    def light(self, name, at, colour, lumens, radius):
-        self.data["lights"].append(dict(name=name, at=[round(at[0] * 100, 1), round(-at[1] * 100, 1), round(at[2] * 100, 1)], color=[round(q, 3) for q in base.lin(colour)], lumens=lumens, radius=radius))
+    def light(self, name, at, colour, lumens, radius, **more):
+        """A lamp to all sides, or with cone (half angle in degrees) a spot that shines along aim (pitch and yaw as Unreal has them; without it straight down).
+        shadow: casts shadows, one per ship. specular: strength of its mirror image, 1 without it."""
+        more = {k: list(v) if isinstance(v, tuple) else v for k, v in more.items()}
+        self.data["lights"].append(dict(name=name, at=[round(at[0] * 100, 1), round(-at[1] * 100, 1), round(at[2] * 100, 1)], color=[round(q, 3) for q in base.lin(colour)], lumens=lumens, radius=radius, **more))
 
     def trader(self, feet, yaw, box_c, box_s, name="trader"):
         cm = lambda p: [round(p[0] * 100, 1), round(-p[1] * 100, 1), round(p[2] * 100, 1)]
@@ -701,6 +704,8 @@ class Ship:
         self.data["boxes"] = self.boxes
         with open(os.path.join(OUT, self.name + ".json"), "w", encoding="utf8") as f:
             json.dump(self.data, f, indent=None, separators=(",", ":"))
+        import ship_solids_g169                                         # G-169: hull skin, roofs, awnings, beams
+        ship_solids_g169.complete(self.name)
 
     # ---------------------------------------------------------------- pictures
     def preview(self, prefix, views, size=(960, 600), samples=24, night=False, man=()):
@@ -737,6 +742,11 @@ class Ship:
         for q in self.data["lights"]:
             bpy.ops.object.light_add(type="POINT", location=(q["at"][0] / 100, -q["at"][1] / 100, q["at"][2] / 100))
             bpy.context.object.data.energy, bpy.context.object.data.color = q["lumens"] / 12.0, q["color"]
+            if q.get("cone"):
+                o, (p, y) = bpy.context.object, (math.radians(v) for v in q.get("aim", (-90, 0)))
+                o.data.type = "SPOT"
+                o.data.spot_size, o.data.spot_blend, o.data.energy = math.radians(2 * q["cone"]), 0.3, o.data.energy * 2 / (1 - math.cos(math.radians(q["cone"])))
+                o.rotation_euler = V((math.cos(p) * math.cos(y), -math.cos(p) * math.sin(y), math.sin(p))).to_track_quat("-Z", "Y").to_euler()
             bpy.context.object.data.shadow_soft_size = 0.1
         import dorm_detail_kit as dk
         sc.render.engine = "CYCLES"
