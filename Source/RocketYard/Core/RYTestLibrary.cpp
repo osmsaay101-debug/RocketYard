@@ -702,6 +702,51 @@ TArray<FString> URYTestLibrary::ListPiecesForTest(UObject* WorldContext)
 	return Out;
 }
 
+FString URYTestLibrary::RecordForTest(ACH_Prisoner* Prisoner, bool bFill)
+{
+	FString Out;
+#if !UE_BUILD_SHIPPING
+	APS_Prisoner* PS = Prisoner && Prisoner->HasAuthority() ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	AGM_PrisonIsland* GM = PS ? Prisoner->GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
+	if (!GM)
+	{
+		return Out;
+	}
+	FRYPrisonerRecord Now = PS->BuildRecord(Prisoner->GetStashComponent());
+	if (bFill)
+	{
+		Now.bHasXRayProofBag = Now.bHasSoilVacuum = Now.bHasChainSaw = Now.bHasFishingNet = true;
+		Now.OwnedTools = 0xFF;
+		for (int32& Level : Now.ToolLevels)
+		{
+			Level = 2;
+		}
+		FRYPocketPack Pack;
+		Pack.Brand = TEXT("Maltepe"); // DT_Canteen
+		Pack.Count = 13;
+		Pack.PackSize = 20;
+		Now.Cigarettes = { Pack };
+		int32 Value = 3;
+		for (TFieldIterator<FIntProperty> It(FRYMatchStats::StaticStruct()); It; ++It)
+		{
+			It->SetPropertyValue_InContainer(&Now.Stats, Value++);
+		}
+		FInventoryItemData Fish = FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(0), 1.75f);
+		Fish.bWeighed = true;
+		Fish.GemSeed = 4711;
+		Fish.Quantity = 1;
+		Now.SecretStash = { Fish };
+		PS->Stats = Now.Stats; // as AGM_PrisonIsland::AttachRecord does
+		PS->SetPendingRecord(Now);
+		GM->RestorePrisoner(Prisoner);
+		Now = PS->BuildRecord(Prisoner->GetStashComponent());
+	}
+	Now.Suspicion = 0.f; // sinks by itself
+	FRYPrisonerRecord::StaticStruct()->ExportText(Out, &Now, nullptr, nullptr, PPF_None, nullptr);
+#endif
+	return Out;
+}
+
 float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
 {
 #if !UE_BUILD_SHIPPING

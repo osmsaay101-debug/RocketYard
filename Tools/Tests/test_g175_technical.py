@@ -3,7 +3,7 @@
 #   PIE_EXTRA_ARGS="-RYLoadSave" Tools/Tests/run_pie_test.sh Tools/Tests/test_g175_technical.py       (opens the island from it)
 # The guest loses his connection at the okey table, at the handlebar of the tuktuk, over a fish he has begun to cut, with a drum in his hands and in
 # the solitary cell, and joins again each time.
-import json, os, sys, unreal
+import json, os, re, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
@@ -24,6 +24,18 @@ def bodies():
 
 def coins(k):
     return srv(k).get_stash_component().get_editor_property("personal_black_market_coins")
+
+
+def record(k, fill=False):
+    """Without the key and name, which PIE makes up anew each time"""
+    text = str(L.record_for_test(srv(k), fill))
+    return re.sub(r'(PlayerKey|DisplayName)=("[^"]*"|NSLOCTEXT\([^)]*\)),', "", text)
+
+
+def filled(text):
+    """Every field that a later update has added holds something"""
+    wanted = ("GemSeed=4711", "bWeighed=True", "WeightKg=1.75", 'Brand="Maltepe",Count=13', "OwnedTools=15", "bHasChainSaw=True", "Stats=(Fish=3,Corn=4")
+    return [w for w in wanted if w not in text]
 
 
 def pieces():
@@ -123,12 +135,13 @@ def c_wait():
 def leaves(name, before, seated_before, after_gone, after_back):
     """before: steps that put him there; the checks run on the server"""
     def note():
-        S["coins"], S["number"] = coins(1), srv(1).get_prisoner_number()
+        S["coins"], S["number"], S["record"] = coins(1), srv(1).get_prisoner_number(), record(1)
         seated_before()
         T.disconnect_client(1)
 
     def back():
         T.check("%s: back with his money and number ($%d, #%d)" % (name, coins(1), srv(1).get_prisoner_number()), coins(1) == S["coins"] and srv(1).get_prisoner_number() == S["number"])
+        T.check("%s: bag, tools, cigarettes, counts, look as before" % name, record(1) == S["record"], "" if record(1) == S["record"] else S["record"] + " NOW " + record(1))
         T.check("%s: two bodies on the island, none left behind" % name, len(bodies()) == 2, str(len(bodies())))
         after_back()
 
@@ -145,6 +158,8 @@ def okey():
 
 
 def s_okey():
+    text = record(1, True)
+    T.check("the guest has something of everything", not filled(text), "%s missing in %s" % (filled(text), text))
     a = okey().get_actor_transform()
     srv(1).get_stash_component().add_personal_coins(345)
     put(1, a.transform_location(V(0, 125, 95)))
@@ -263,12 +278,13 @@ def s_world():
 
 
 def s_lay_host():
+    record(0, True)
     L.lay_fish_for_test(srv(0), "SeaBass", 3.25)
 
 
 def s_save():
     T.check("saved in the middle of the day", T.gm().save_island_now())
-    e = {"day": T.gs(0).get_editor_property("current_day"), "quotas": quotas(), "coins": coins(0), "work": str(L.rocket_work_for_test(T.world(0), [], 0)),
+    e = {"day": T.gs(0).get_editor_property("current_day"), "quotas": quotas(), "coins": coins(0), "record": record(0), "work": str(L.rocket_work_for_test(T.world(0), [], 0)),
          "drum": rows("Drum")[0][1:4], "disco": rows("Disco")[0][1:4]}
     with open(EXPECT, "w") as f:
         json.dump(e, f)
@@ -283,6 +299,8 @@ def c_loaded():
     for k in (0, 1):
         got = {str(q.resource_id): [q.current_amount, q.target_amount] for q in T.gs(k).get_editor_property("daily_quotas")}
         T.check("%s: what was delivered counts" % T.side(k), got == e["quotas"], str(got))
+    now = record(0)
+    T.check("the host's bag, tools, cigarettes, counts, number, look", now == e["record"] and not filled(now), "missing %s, was %s NOW %s" % (filled(now), e["record"], now))
     T.check("the full goods did not pay a second time ($%d)" % coins(0), coins(0) == e["coins"])
     work = str(L.rocket_work_for_test(T.world(0), [], 0))
     T.check("the work begun on the rocket: %s" % work, work == e["work"])
@@ -291,6 +309,27 @@ def c_loaded():
         T.check("the %s with its cracks" % name, len(got) == 1 and got[0][1:4] == e[name.lower()], str(got))
     bass = [p for p in pieces() if p[5] == "SeaBass"]
     T.check("the fish that was being cut", len(bass) == 1 and bass[0][6] == "3.25", str(bass))
+
+
+def s_near():
+    """Beyond 28 m a guard gives up at once"""
+    S["guard"] = g = [g for g in T.actors(0, unreal.AI_GuardPatrol) if g.get_actor_location().x < 8700 and g.get_actor_location().z > 300][0]
+    put(0, g.get_actor_location() + g.get_actor_forward_vector() * 1500 + V(0, 0, 30))
+
+
+def s_tased():
+    L.call_later(srv(1), "ApplyTaserStun 3.5", 0.0)
+    S["guard"].provoke_by_prisoner(srv(0))
+
+
+def s_ask():
+    for k in (0, 1):
+        L.call_later(T.pc(k), "Server_Unstuck", 0.0)
+
+
+def c_ask():
+    said(0, "Gardiyan peşindeyken olmaz")
+    said(1, "Önce kendine gel")
 
 
 def s_night():
@@ -310,7 +349,7 @@ def c_night():
 
 def whole():
     if "-RYLoadSave" in unreal.SystemLibrary.get_command_line():
-        return [(4.0, c_loaded), (0.3, s_night), (1.5, c_night)]
+        return [(4.0, c_loaded), (0.1, s_near), (0.4, s_tased), (0.4, s_ask), (0.6, c_ask), (0.3, s_night), (1.5, c_night)]
     return ([(3.0, s_stuck), (1.5, lambda: T.shot(1, "menu")), (1.0, pressed), (1.0, c_refused), (6.0, c_unstuck), (0.4, c_wait)]
             + OKEY + TUK + FISH + DRUM + [(0.1, s_world), (3.0, s_lay_host), (1.5, s_save)] + CELL)
 

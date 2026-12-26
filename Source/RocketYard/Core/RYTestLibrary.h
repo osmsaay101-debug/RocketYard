@@ -246,6 +246,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static TArray<FString> ListPiecesForTest(UObject* WorldContext);
 
+	/** G-175, server: all that is kept of him in a save, as text. bFill: first he gets something in every field (tools, packs, counts, a weighed
+	 *  fish with a stone in it) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FString RecordForTest(ACH_Prisoner* Prisoner, bool bFill);
+
 	/** G-175, server: seconds he still has to sit in the solitary cell */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static float GetSolitaryLeftForTest(ACH_Prisoner* Prisoner);

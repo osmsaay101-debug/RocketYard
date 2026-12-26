@@ -623,7 +623,7 @@ void ASeatedGameTable::Announce(const FString& Message, float In)
 FString ASeatedGameTable::SeatKeyOf(const APC_PrisonerController* PC)
 {
 	const APS_Prisoner* PS = PC ? PC->GetPlayerState<APS_Prisoner>() : nullptr;
-	return PS ? PS->GetPlayerKey() : FString();
+	return PS ? PS->GetPlayerKey() : PC ? PC->GetPathName() : FString();
 }
 
 const UObject* ASeatedGameTable::KeyOf(const APC_PrisonerController* PC)
