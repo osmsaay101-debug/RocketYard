@@ -194,11 +194,14 @@ void AAI_GuardPatrol::BeginPlay()
 		int32 Before = 0;
 		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
 		{
-			Before += *It != this && It->HasActorBegunPlay() ? 1 : 0;
+			Before += *It != this && It->HasActorBegunPlay() && It->Post != EGuardPost::Dorm ? 1 : 0;
 		}
+		// G-179: Guard_2 is the referee's, with a cap: his raised arm would go through the brim of a hat
+		Before += Before >= 1 ? 1 : 0;
 		Look = NumLooks > 0 ? Before % NumLooks : 0;
 		if (AGM_PrisonIsland::IsOnDormIsland(HomeLocation))
 		{
+			Look = NumLooks > 1 ? 1 : 0;
 			Post = EGuardPost::Dorm;
 			// The placed route cuts through the cellblock; walk the yard, pass between the door and the gym (G-27) and look
 			// down the east side instead

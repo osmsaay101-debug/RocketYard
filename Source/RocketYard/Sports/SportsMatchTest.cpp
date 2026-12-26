@@ -51,6 +51,7 @@ bool FRYSportsMatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a lay-up 1"), Points, 1);
 
 	Setup.Style = ERYMatchStyle::ToTime;
+	Setup.Minutes = 0;
 	Core.Begin(ERYSport::Football, Setup, Row);
 	TestEqual(TEXT("two minutes"), Core.Length, 120.f);
 	TestFalse(TEXT("level at the end: it goes on"), Core.IsDecided(true, Winner));
@@ -156,7 +157,13 @@ bool FRYSportsMatchTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("so red has to wait"), ASportsScoreboard::MayPlay(P[0], Ball, true, &Why));
 	Wait(Real.ScoreStop);
 	TestNotNull(TEXT("blue's lay-up"), Fly(P[1], ERYShot::Layup, 280.0, 340.0));
-	Wait(2.0f);
+	FString Path;
+	for (int32 i = 0; i < 20; ++i)
+	{
+		Wait(0.09f);
+		Path += Ball->GetActorLocation().ToCompactString() + TEXT(" ");
+	}
+	AddInfo(FString::Printf(TEXT("the ball of the lay-up, landed at: %s"), *Path));
 	TestEqual(TEXT("2 for it"), Board->GetScore(1), 2);
 	Wait(Real.ScoreStop + 1.f);
 

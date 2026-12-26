@@ -14,3 +14,4 @@ for _ in range(2):                                                          # th
     for i, name in enumerate(("window", "window_running", "hud_dunk", "hud_countdown")):
         unreal.log_warning("VV %s %s" % (name, unreal.RocketYardUIShot.capture_sports(world, i, OUT, name + ".png")))
 unreal.log_warning("VV done")
+unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")

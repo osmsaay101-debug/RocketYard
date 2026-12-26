@@ -34,7 +34,7 @@ M = unreal.RYAvatarMood
 man("Prisoner_2", RING + V(-3.25, -39.5, 139), "dunk", 1.05, 0, M.STRAIN)
 man("Prisoner_3", RING + V(330, -260, 0), "dunk", 2.8, 180, M.ANGRY)
 man("Prisoner_1", RING + V(-250, -120, 60), "lay", .6, -60)
-man("Guard_1", RING + V(-420, -420, 0), "card", 1.2, 180)
+man("Guard_2", RING + V(-420, -420, 0), "card", 1.2, 180)
 VIEWS = {  # eye, target, fov
     "court": ((12670, -15480, 640), (12670, -14265, 600), 75),
     "board": ((12670, -14900, 600), (11850, -14800, 560), 70),

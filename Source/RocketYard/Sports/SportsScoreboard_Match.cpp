@@ -335,6 +335,11 @@ void ASportsScoreboard::PlaceBall(const FVector& Spot)
 	Ball->PutOnSpot(Spot);
 }
 
+FString ASportsScoreboard::Debug_State() const
+{
+	return FString::Printf(TEXT("%s %d:%d ball %d referee %d"), *StaticEnum<ERYMatchPhase>()->GetNameStringByValue(static_cast<int64>(Match.Phase)), GetScore(0), GetScore(1), Match.Turn, HasReferee() ? 1 : 0);
+}
+
 void ASportsScoreboard::Kickoff()
 {
 	Match.Phase = ERYMatchPhase::Playing;

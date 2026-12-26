@@ -130,7 +130,6 @@ void UWBP_SportsMatch::BuildSide(UHorizontalBox* Row, int32 Team)
 	for (int32 i = 0; i < 4; ++i)
 	{
 		UTextBlock* Line = B::MakeHeading(WidgetTree, Named(*FString::Printf(TEXT("Name%d"), i)), FString(), 15, RYStyle::TextMain);
-		Line->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
 		if (UVerticalBoxSlot* S = Box->AddChildToVerticalBox(Line))
 		{
 			S->SetPadding(FMargin(2.f, i ? 3.f : 10.f, 0.f, 0.f));
@@ -273,7 +272,8 @@ void UWBP_SportsMatch::Refresh()
 		{
 			if (P.Who && P.Team == Team && Side.Names.IsValidIndex(Row))
 			{
-				TextCache.Set(Side.Names[Row], P.Who->GetPlayerName());
+				const FString Name = P.Who->GetPlayerName();
+				TextCache.Set(Side.Names[Row], Name.Len() > 22 ? Name.Left(21) + TEXT("…") : Name);
 				Side.Names[Row]->SetColorAndOpacity(FSlateColor(P.Who == Me ? RYStyle::Warn : RYStyle::TextMain));
 				++Row;
 			}

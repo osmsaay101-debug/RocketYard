@@ -205,6 +205,9 @@ public:
 	/** For pictures and tests: the numbers, and a match in this state with these people */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Sports")
 	void Debug_Show(int32 Red, int32 Blue);
+	/** "Playing 2:0 ball 1 referee 1" */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Sports")
+	FString Debug_State() const;
 	void Debug_Match(ERYMatchPhase Phase, const TArray<APlayerState*>& People);
 
 protected:

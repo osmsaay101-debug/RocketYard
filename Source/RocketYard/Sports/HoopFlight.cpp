@@ -329,7 +329,9 @@ void AHoopFlight::LetGo()
 		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 		{
 			const UCharacterMovementComponent* Move = It->GetCharacterMovement();
-			if (!Board->AreOpponents(Who, *It) || !Move || !Move->IsFalling() || FVector::Dist2D(It->GetActorLocation(), Who->GetActorLocation()) > BlockRange)
+			// Jumped, not just shoved off his feet: standing under the ring blocks nothing
+			const double Height = It->GetActorLocation().Z - It->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - Way.From.Z;
+			if (!Board->AreOpponents(Who, *It) || !Move || !Move->IsFalling() || Height < 25.0 || FVector::Dist2D(It->GetActorLocation(), Who->GetActorLocation()) > BlockRange)
 			{
 				continue;
 			}
