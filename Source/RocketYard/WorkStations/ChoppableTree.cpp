@@ -27,8 +27,10 @@
 #include "GameFramework/GameStateBase.h"
 #include "TimerManager.h"
 
-// =====================================================================// AFallenLogPickup
-// =====================================================================
+// ============================================================================
+// AFallenLogPickup
+// ============================================================================
+
 AFallenLogPickup::AFallenLogPickup()
 {
 	bReplicates = true;
@@ -207,8 +209,10 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	Destroy();
 }
 
-// =====================================================================// AChoppableTree
-// =====================================================================
+// ============================================================================
+// AChoppableTree
+// ============================================================================
+
 namespace
 {
 	/** The tree shakes this long after a blow */
@@ -754,8 +758,10 @@ void AChoppableTree::Tick(float DeltaTime)
 	UpdateTickNeed();
 }
 
-// =====================================================================// G-68: the cut (a real hole in the trunk), the marks, the sparkle, the chips and the fall
-// =====================================================================
+// ============================================================================
+// G-68: the cut (a real hole in the trunk), the marks, the sparkle, the chips and the fall
+// ============================================================================
+
 namespace
 {
 	const TCHAR* const CutTreeMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_TreeCut.M_Chop_TreeCut");

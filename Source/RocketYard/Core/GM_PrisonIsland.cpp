@@ -1159,6 +1159,7 @@ void AGM_PrisonIsland::RecountQuota()
 				if (UCOMP_PrisonerStash* Stash = It->GetStashComponent())
 				{
 					Stash->AddPersonalCoins(Economy.QuotaGoodPay);
+					RYStats::Add(*It, ERYStat::Earned, Economy.QuotaGoodPay); // G-173
 				}
 			}
 			TellEveryone(FString::Printf(TEXT("%s kotası doldu! Herkese $%d."), *Entry.DisplayName.ToString(), Economy.QuotaGoodPay), ENotifySeverity::Success);

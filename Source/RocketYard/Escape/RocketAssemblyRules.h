@@ -3,25 +3,26 @@
 // the pressure gauge. Mistakes only cost time, the work cannot be lost. Plain C++, no engine headers.
 // G-160: a second player at the lever makes it easier (InHelp), what is begun is kept for the next one (Keep, PaKept), and a hush
 // that was heard shakes half of the task loose (InSetback).
+// G-173: each part names its own task (PaKind); all but the three above are worked on the middle board (RocketTasks.h).
 #pragma once
 
-#include "Tactile/RYTaskRules.h"
+#include "Escape/RocketTasks.h"
 
 #include <functional>
 
 namespace RYRocket
 {
-	constexpr double Pi = 3.14159265358979;
 	constexpr int Stages = 4;
-
-	enum ETask { TaskBolts, TaskSeam, TaskGauge, TasksInStage };
+	/** One part each */
+	constexpr int TasksInStage = 3;
 
 	/** A, B = the hand on the board, cm x100: to the right and up from the board's middle, as the player sees it */
 	enum EInput
 	{
 		InAim = 1, InDown = 2, InUp = 3,
 		InHelp,   // G-160: A = 1 someone holds the lever, 0 nobody does. The worker's machine sends it, so both copies change at the same step
-		InSetback // G-160: A = how many times the guard heard the work; each number shakes the task loose once
+		InSetback, // G-160: A = how many times the guard heard the work; each number shakes the task loose once
+		InAltDown, InAltUp // G-173: the right button, the other hand
 	};
 
 	enum EEvent
@@ -48,14 +49,25 @@ namespace RYRocket
 		EvHeld,          // held long enough for the last time
 
 		EvHelp = 50,     // A = 1 the lever is held, 0 it is not any more
-		EvSetback        // A = task of the stage: half of it came loose
+		EvSetback,       // A = task of the stage: half of it came loose
+
+		// G-173, the tasks of the middle board
+		EvPiece = 60,    // A = piece: it is done
+		EvSlip,          // A = piece: what went wrong there (after EvMiss)
+		EvTick,          // A = piece: one small bit of work that can be heard, B = the task's own
+		EvGrab,          // A = piece or hand (0 left, 1 right): taken hold of
+		EvPhase,         // A = the task goes on with something else (the patch; his turn)
+		EvPound,         // A = rivet, B = how flat it is: a blow
+		EvOff,           // A = piece: that was not it, but no mistake either; B = the task's own
+		EvLamp           // A = lamp: it goes on
 	};
-	enum EWork { WorkClank, WorkSpark, WorkWeld, WorkHiss, WorkPump, WorkBad };
+	enum EWork { WorkClank, WorkSpark, WorkWeld, WorkHiss, WorkPump, WorkBad, WorkTap, WorkScrape, WorkChain, WorkClick };
 
 	/** Parameters, in order: the stage 0..3, how many of its tasks are done already (0..2) and the task the parts at hand
 	 *  end before (1..3; without it all three are played). G-160: what the lever is worth (DT_RocketCrew; 0 = as below), how many setbacks
-	 *  there were before this work began, and from PaKept on what is left of the task at hand (FLogic::Keep, one number each) */
-	enum EParam { PaStage, PaTasksDone, PaLast, PaHelpSpeed, PaHelpHeat, PaHelpBand, PaSetback, PaKept };
+	 *  there were before this work began. G-173: the ETask of each of the three plus one (0: bolts, seam, gauge) and the site's own number that
+	 *  says how the boards are laid out. From PaKept on what is left of the task at hand (FLogic::Keep, one number each) */
+	enum EParam { PaStage, PaTasksDone, PaLast, PaHelpSpeed, PaHelpHeat, PaHelpBand, PaSetback, PaKind, PaLook = PaKind + TasksInStage, PaKept };
 
 	// ---- the bolts: grab one, pull the spanner round clockwise; too fast strips the thread
 	constexpr int NumBolts = 4;
@@ -85,8 +97,8 @@ namespace RYRocket
 	/** The lever slipped: so long (s) a hand that was fast enough with help may still slow down */
 	constexpr double HelpLetGo = 0.35;
 
-	/** How many numbers a task that is begun keeps */
-	constexpr int KeptSize(int Task) { return Task == TaskBolts ? NumBolts * 2 : Task == TaskSeam ? NumSeam : 2; }
+	/** How many numbers a task that is begun keeps (ETask) */
+	constexpr int KeptSize(int Kind) { return IsBoardTask(Kind) ? BoardPieces[Kind] : Kind == TaskBolts ? NumBolts * 2 : Kind == TaskSeam ? NumSeam : 2; }
 
 	struct FBolt
 	{
@@ -105,6 +117,9 @@ namespace RYRocket
 	public:
 		int Stage = 0;
 		int Cur = 0;        // task of the stage
+		int Kinds[TasksInStage] = { TaskBolts, TaskSeam, TaskGauge };
+		/** What is done now (ETask) */
+		int Kind() const { return Kinds[Cur]; }
 		int Last = 3;       // the work ends before this one (PaLast)
 		double Slide = -1;  // 0..1 while the view moves to the next board, else -1
 		double DoneT = 0;   // > 0 since the task was solved
@@ -112,6 +127,14 @@ namespace RYRocket
 		/** The hand as the rules know it (it glides between the sent positions), and its button */
 		double HX = 0, HY = 0;
 		bool bDown = false;
+		bool bAlt = false;  // G-173: the right button
+
+		/** G-173: the task of the stage that lies on the middle board: the one at hand, else the one before it, else the next one. -1: none */
+		int Middle = -1;
+		int MiddleKind() const { return Middle >= 0 ? Kinds[Middle] : -1; }
+		/** Its pieces, unless it is the seam */
+		std::unique_ptr<FBoardTask> Board;
+		int Look = 0;
 
 		FBolt Bolts[NumBolts];
 		int Held = -1;           // the bolt the spanner turns
@@ -136,14 +159,23 @@ namespace RYRocket
 		std::function<bool()> MayHelp;
 		double MaxSpeed() const { return BoltMaxSpeed * (bHelp ? HelpBy[0] : 1); }
 		double BurnHeat() const { return SeamBurns * (bHelp ? HelpBy[1] : 1); }
+		/** G-173: how much more room the tasks of the middle board leave with the lever held (and a moment after), 1 without */
+		double Ease() const { return bHelp || LetGo > 0 ? HelpBy[0] : 1; }
 		/** The hand makes noise right now */
-		bool IsLoud() const { return Outcome == 0 && (bArc || bPumping || (Held >= 0 && std::abs(Speed) > 1.5)); }
+		bool IsLoud() const { return Outcome == 0 && (bArc || bPumping || (Held >= 0 && std::abs(Speed) > 1.5) || (HasBoard() && CanPlay() && Board->IsLoud())); }
 		/** The task at hand as far as it is, 0..255 each (255 only for what is really done); empty if nothing is begun */
 		void Keep(std::vector<uint8_t>& Out) const;
 		/** Half of the task at hand comes loose; what is fitted stays */
 		void Setback();
 
 		bool CanPlay() const { return Outcome == 0 && Slide < 0 && DoneT <= 0; }
+		/** The task at hand is one of the middle board */
+		bool HasBoard() const { return Board && Middle == Cur; }
+
+		// ---- G-173, for the tasks of the middle board
+		void Tell(int Id, double A = 0, double B = 0) { Event(Id, A, B); }
+		void Slip(int Piece) { Freeze(0.06); Miss(); Event(EvSlip, Piece); }
+		void Hold(double Seconds) { Freeze(Seconds); }
 		virtual void Bot(std::vector<FRYTaskInput>& Out) override;
 
 	protected:
@@ -156,6 +188,9 @@ namespace RYRocket
 		void Solved();
 		void Miss() { ++Misses; Event(EvMiss); Event(EvWork, WorkBad); }
 		void SetButton(bool bOn);
+		void LayBolts(bool bDone);
+		void LaySeam(bool bDone);
+		void LayMiddle();
 		void SetHelp(bool bOn);
 		void SetBand();
 		void TakeKept();
@@ -168,6 +203,7 @@ namespace RYRocket
 		double Cut = 0, WeldWork = 0;
 		bool bTorch = false;
 		double HelpBy[3] = { HelpSpeed, HelpHeat, HelpBand };
+		double LetGo = 0;
 		// the bot
 		double BotAt = 0;
 		int BotN = 0;
