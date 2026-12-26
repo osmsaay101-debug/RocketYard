@@ -494,9 +494,10 @@ void ACaughtSeaActor::ShowInHands()
 	// Its belly to him and its face a little towards him, so that the slaps meet its cheeks
 	const FQuat Upright = FRotationMatrix::MakeFromXZ(FVector(-0.22, 0.0, 0.97), FVector(0.97, 0.0, 0.22)).ToQuat();
 	const FVector Along = Upright.GetAxisX();
-	const FQuat Wriggle = FQuat(FVector::ForwardVector, Alive * 0.13 * FMath::Sin(FlopClock * 16.0)) * FQuat(FVector::RightVector, Alive * 0.07 * FMath::Sin(FlopClock * 11.0))
-		* FQuat(Along, 0.3 + Alive * 0.26 * FMath::Cos(FlopClock * 21.0));
-	const FQuat Turn = FQuat(FVector::ForwardVector, S * Thrown) * FQuat(Along, -S * Thrown * 0.6) * Wriggle * Upright;
+	// G-197: it stays upright in the palm. It only trembles from side to side, and while a slap shakes it there is nothing but that shake
+	const double Quiet = bSlapped ? FMath::SmoothStep(0.25, 0.6, static_cast<double>(SlapTime)) : 1.0;
+	const FQuat Wriggle = FQuat(FVector::ForwardVector, Alive * Quiet * 0.055 * FMath::Sin(FlopClock * 16.0)) * FQuat(Along, Alive * Quiet * 0.09 * FMath::Cos(FlopClock * 21.0));
+	const FQuat Turn = FQuat(FVector::ForwardVector, S * Thrown) * Wriggle * Upright;
 
 	const FRYSlapHand Slap = bSlapped ? FRYFishSlap::Hand(Side, SlapTime) : FRYSlapHand();
 	const FVector FromGrip = Along * ((Low + Cheek) * Half.X) + FVector(0.0, S * 0.8 * Half.Y, 0.0) + Slap.Offset; // the palm, from the pivot
@@ -520,7 +521,7 @@ void ACaughtSeaActor::ShowInHands()
 	{
 		FRYFishGrip Holds;
 		Holds.Grip = Grip;
-		Holds.Along = FQuat(FVector::ForwardVector, S * Thrown * 0.65).RotateVector(Along); // the hand that holds it gives way
+		Holds.Along = FQuat(FVector::ForwardVector, S * Thrown).RotateVector(Along); // the hand that holds it goes along: the fish never slips in it
 		Holds.Radius = FMath::Clamp(0.4 * (Half.Y + Half.Z), 2.0, 7.5);
 		Holds.Apart = FMath::Max(0.0, 0.8 * Half.Y - Holds.Radius);
 		Holds.SlapSide = Slap.Weight > 0.f ? Side : INDEX_NONE;
@@ -667,7 +668,10 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 
 		RYStats::Add(To, ERYStat::Fish, 1); // G-173; G-195: one fish caught is one fish, also beside a partner
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
-		ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
+		if (!ACaveOddity::GiveOnBack(To, Fish)) // G-198: the big one hangs on his back
+		{
+			ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
+		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(To->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 %s tuttun!"), *Fish.DisplayName.ToString())), ENotifySeverity::Success);

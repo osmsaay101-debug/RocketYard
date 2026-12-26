@@ -427,6 +427,13 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 	}
 	if (IsBehindCab(Hit.ImpactPoint))
 	{
+		if (ACaveOddity* OnBack = ACaveOddity::OnBackOf(Who)) // G-198
+		{
+			if (!HasRoom() || !Stow(OnBack, IsInside(Hit.ImpactPoint) ? &Hit.ImpactPoint : nullptr))
+			{
+				Tell(Who, TEXT("Kasada buna yer yok."), ENotifySeverity::Warning);
+			}
+		}
 		return; // the pieces on it are taken one by one
 	}
 	const int32 Seat = FreeSeatNear(Hit.ImpactPoint);
@@ -1448,6 +1455,10 @@ FText ATuktuk::GetInteractPrompt_Implementation() const
 	}
 	if (IsBehindCab(Hit.ImpactPoint))
 	{
+		if (const ACaveOddity* OnBack = HasRoom() ? ACaveOddity::OnBackOf(Me) : nullptr) // G-198
+		{
+			return RYUseKeys::Line(ERYUse::Use, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *ACaveOddity::Upper(OnBack->GetFindName()), CountLoad(), Settings().Capacity));
+		}
 		return FText::FromString(FString::Printf(TEXT("KASA (%d / %d)"), CountLoad(), Settings().Capacity));
 	}
 	const int32 Seat = FreeSeatNear(Hit.ImpactPoint);

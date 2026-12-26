@@ -16,6 +16,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Tactile/RYTactileStation.h"
 #include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
 #include "Player/CH_Prisoner.h"
@@ -101,10 +102,9 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			{
 				const FVector2D Mine(AOkeyTable::SeatFrame(s).InverseTransformPosition(FVector(Things[a].At, 0.0)));
 				const auto Clear = [&](const FBox2D& Box) { return FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Mine)) > Things[a].Radius; };
-				bFree &= Clear(FBox2D(FVector2D(-46.0, -24.2), FVector2D(-34.2, 30.1)))       // the rack, as large as its own player sees it (G-174)
-					&& Clear(FBox2D(FVector2D(-39.3, 30.3), FVector2D(-33.7, 34.5)))          // the thrown tiles: the last one is large and stands upright
-					&& Clear(FBox2D(FVector2D(-38.6, 29.6), FVector2D(-34.4, 35.2)))          // for whoever looks, along the table or across it
-					&& Clear(FBox2D(FVector2D(-34.0, -34.0), FVector2D(-12.0, 11.5)));        // the groups
+				bFree &= Clear(FBox2D(FVector2D(-46.0, -25.8), FVector2D(-31.6, 35.4)))       // the rack, as large as its own player sees it (G-209)
+					&& Clear(FBox2D(FVector2D(-26.6, 17.4), FVector2D(-17.4, 26.6)))          // the thrown tiles, however whoever looks sees them turned
+					&& Clear(AOkeyTable::MeldField());                                        // the groups (OkeyOpenedTest goes through every tile)
 			}
 		}
 		TestTrue(TEXT("they stand on the cloth"), bOn);
@@ -172,6 +172,17 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("it stays there when he lets go"), !Table->ViewNow().Equals(Table0, 1.0) && !Table->bTurning);
 		TestTrue(TEXT("[T] is for the table now"), Mouse->LocalKey(EKeys::T) && Table->ViewNow().Equals(Table0, 0.01));
 	}
+	// ---- G-207: from above within a fifth of a second, and back. (Nobody holds a key in this world: the first call goes up, the second one back)
+	{
+		const FRotator Table0 = Table->ViewNow();
+		Table->LocalToggleInfo();
+		Wait(0.2f + 2.f / 60.f);
+		TestTrue(TEXT("he sees the table from above"), Table->IsFromAbove() && FMath::IsNearlyEqual(Table->ViewNow().Pitch, -70.0, 0.1) && Table->PointerAim().ViewLoc.Z > Eye.Z + 20.0);
+		TestTrue(TEXT("the tea stays where he drinks it"), Table->GetSeatLook(P[0]).Equals(FRotator(Table->GetSeatViewPitch(), 0.f, 0.f), 0.01));
+		Table->LocalToggleInfo();
+		Wait(0.2f + 2.f / 60.f);
+		TestTrue(TEXT("and as before"), !Table->IsFromAbove() && Table->ViewNow().Equals(Table0, 0.01) && Table->PointerAim().ViewLoc.Equals(Eye, 0.01));
+	}
 	auto Press = [&](bool bDown) { Mouse->Debug_LocalInput(bDown ? 0 : 1); Wait(0.1f); };
 	auto Ready = [&]() { Wait(FMath::Max(0.f, Shown.ReadyAt - Table->ServerNow()) + 0.1f); };
 	auto Other = [&](int32 Choice) { P[1]->GetTactileComponent()->Server_StationChoice_Implementation(Table, Choice); Ready(); };
@@ -189,11 +200,56 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	bool bReach = true;
-	for (const int32 Slot : { 0, 7, 14, 15, 22, 29 })
+	constexpr int32 InRow = AOkeyTable::RowSlots;
+	for (const int32 Slot : { 0, InRow / 2, InRow - 1, InRow, InRow + InRow / 2, InRow * 2 - 1 })
 	{
 		bReach &= PointAt(OnSlot(Slot)) && Table->AimAt == AOkeyTable::EAim::Slot && Table->AimIndex == Slot;
 	}
 	TestTrue(TEXT("the pointer reaches both ends of both rows of the rack"), bReach);
+
+	// ---- G-209: the strips above the rack, the tile under the pointer, the note and the rules
+	{
+		using ESort = AOkeyTable::ESort;
+		const auto Row = [&]() { TArray<uint8> All; for (int32 i = 0; i < AOkeyTable::NumSlots; ++i) { const uint8 Tile = Table->Rack[(i + AOkeyTable::RowSlots) % AOkeyTable::NumSlots]; if (Tile != RYOkey::Closed) { All.Add(Tile); } } return All; };
+		const int32 Num = Row().Num();
+		bool bStrips = true, bColours = true;
+		for (const ESort How : { ESort::Runs, ESort::Pairs, ESort::Colours })
+		{
+			const int32 Index = static_cast<int32>(How);
+			bStrips &= Table->SortStrips[Index]->IsVisible() && PointAt((AOkeyTable::SortSpot(Index) * Table->RackFrame(0)).GetLocation()) && Table->AimAt == AOkeyTable::EAim::Sort && Table->AimIndex == Index;
+			Press(true);
+			Press(false);
+			bStrips &= Row().Num() == Num && Table->Held == RYOkey::Closed && Table->bNextPairs == (How == ESort::Runs);
+		}
+		TestTrue(TEXT("three strips arrange the rack, and no tile gets lost"), bStrips);
+		int32 Last = -1;
+		for (const uint8 Tile : Row())
+		{
+			const int32 Worth = RYOkey::IsOkey(Tile, Shown.Indicator) ? 100 : RYOkey::FaceOf(Tile);
+			bColours &= Worth >= Last;
+			Last = Worth;
+		}
+		TestTrue(TEXT("by colours: one after the other, each from its lowest number up"), bColours);
+
+		const int32 Full = SlotOf(Row()[0]);
+		const FVector Before = (AOkeyTable::SlotSpot(Full) * Table->RackFrame(0)).GetLocation();
+		PointAt(OnSlot(Full));
+		Wait(0.6f);
+		const int32 Shows = Table->Tiles.IndexOfByPredicate([&](const AOkeyTable::FTile& T) { return T.Id == Table->Rack[Full]; });
+		const FTransform Up = Table->Tiles[Shows].Now;
+		const FTransform Flat0 = AOkeyTable::SlotSpot(Full) * Table->RackFrame(0);
+		const double Rise = FVector::DotProduct(Up.TransformPosition(FVector(-2.0, 0.0, 0.0)) - Flat0.TransformPosition(FVector(-2.0, 0.0, 0.0)), Flat0.GetUnitAxis(EAxis::X));
+		TestTrue(TEXT("the tile under the pointer rises 1.5 cm and leans towards him"), Table->AimIndex == Full && FMath::IsNearlyEqual(Rise, 1.5, 0.1)
+			&& FVector::DotProduct(Up.GetUnitAxis(EAxis::X), Flat0.GetUnitAxis(EAxis::Z)) > 0.1 && !Up.GetLocation().Equals(Before, 0.5));
+
+		FRYTactileHudState Hud;
+		TestTrue(TEXT("no card beside the table; the note above the rack says how it stands"), Table->TactileHudState(P[0], Hud) && !Hud.bPanelAside && Hud.bThin && !Hud.Tag.IsEmpty() && Hud.Status.IsEmpty() && Hud.Controls.Num() <= 3);
+		Table->LocalToggleRules();
+		FRYTactileHudState Rules;
+		TestTrue(TEXT("the rules open with [H]"), Table->TactileHudState(P[0], Rules) && Rules.bPanelAside && Rules.Subtitle.ToString().Contains(Table->RulesText()) && Table->RulesText().Len() > 50);
+		Table->LocalToggleRules();
+		TestFalse(TEXT("and close with it"), Table->IsInfoOpen());
+	}
 
 	// ---- a few turns: he draws and throws with the pointer alone, the other one only plays along
 	int32 Turns = 0, Thrown = 0;
@@ -268,12 +324,13 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			const FVector At = Pile[i]->Now.GetLocation();
 			bOne &= FVector::Dist2D(At, Pile.Last()->Now.GetLocation()) < 0.6;
 			bUp &= i == 0 || At.Z > Pile[i - 1]->Now.GetLocation().Z - 0.02;
-			Seen += Pile[i]->Now.GetScale3D().X > 0.9;
+			Seen += Pile[i]->Now.GetScale3D().X > 2.0; // G-208: as large as the last one
+			bUp &= i < Pile.Num() - 4 || FMath::Abs(Pile[i]->Now.GetUnitAxis(EAxis::Z).Z) > 0.999; // and flat
 		}
 		AddInfo(FString::Printf(TEXT("pile of stool %d: %d tiles, %d seen, top at %.1f"), Seat, Count, Seen, Pile.Num() > 0 ? Pile.Last()->Now.GetLocation().Z : 0.0));
 		TestTrue(TEXT("all the tiles somebody threw away lie at one place"), bOne);
 		TestTrue(TEXT("every one on top of the one before"), bUp);
-		TestTrue(TEXT("the pile stops growing"), Seen == 4 && Pile.Last()->Now.GetLocation().Z < 58.0 + 4 * 1.1 + 2.0);
+		TestTrue(TEXT("the pile stops growing"), Seen == 4 && Pile.Last()->Now.GetLocation().Z < 58.0 + 4 * 1.1);
 	}
 
 	// ---- up again

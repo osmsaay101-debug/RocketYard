@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 V = unreal.Vector
-EYE, PITCH, FOV = (-82.0, 134.0), -46.0, 70.0      # SeatedGameTable.h (G-178): SeatEye from the stool at -71, SeatViewPitch, SeatFov
+EYE, PITCH, FOV = (-89.0, 128.0), -33.0, 85.0      # SeatedGameTable.h (G-207): SeatEye from the stool at -71, SeatViewPitch, SeatFov
 OPEN = "(4,9,10,11,12,4,21,22,23,24,3,7,33,46,3,39,40,41,3,4,17,30)"    # the groups of AOkeyTable::DealForTest at 101
 S = {"loose": -1}
 
@@ -96,11 +96,11 @@ def c_hand(what):
 
 
 def info():
-    table(0).local_toggle_info()
+    table(0).local_toggle_rules()
 
 
 def c_info(is_open):
-    T.check("[Tab] opens the card" if is_open else "[Tab] closes it", hud(0).is_showing_thin() != is_open)
+    T.check("[H] opens the card" if is_open else "[H] closes it", hud(0).is_showing_thin() != is_open)
     if is_open:
         T.shot(0, "card")
 

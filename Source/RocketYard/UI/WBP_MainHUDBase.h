@@ -179,9 +179,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_FishWeight;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_SuspicionLabel;
-
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Oxygen;
 
@@ -640,9 +637,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_PauseStatVault;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_PauseStatSuspicion;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_PauseStatStash;

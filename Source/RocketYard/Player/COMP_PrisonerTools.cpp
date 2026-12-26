@@ -278,6 +278,10 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
 			return true;
 		}
+		if (Bobber->HasReachedLand())
+		{
+			return false; // G-197: on land there is nothing to lean against; the server says so in a moment
+		}
 		if (Bobber->IsReelingForDisplay())
 		{
 			const FFishFight& Fight = Bobber->GetFight();

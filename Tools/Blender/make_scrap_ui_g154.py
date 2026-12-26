@@ -1,6 +1,6 @@
 """
 G-154: the pictures of the mini-game UI, drawn by code: torn cardboard, masking tape, a dab of paint, a stamped metal key tag, tally marks.
-Everything a prisoner could have made a sign from. The guard's eye beside the energy bar: make_guard_eye_g191.py.
+Everything a prisoner could have made a sign from. The guards' eye and ear beside the energy bar: make_guard_stencil_g194.py.
 
   blender -b --factory-startup --python Tools/Blender/make_scrap_ui_g154.py
 
@@ -223,23 +223,6 @@ def groove(name, w, h):
     save(name, img)
 
 
-def ear(name, cell=48):
-    """Four frames: the ear alone, then one to three waves of sound beside it"""
-    img = np.zeros((cell * S, 4 * cell * S, 4))
-    for f in range(4):
-        o = f * cell
-        shell = [(o + 17, 31), (o + 20, 40), (o + 13.5, 43.5), (o + 9, 37), (o + 7, 24), (o + 8, 12), (o + 16, 5.5), (o + 24, 10), (o + 25, 19), (o + 19, 27), (o + 17, 32)]
-        stroke(img, INK, shell, 4.6, 1.0, 0.2)
-        stroke(img, rgb("#EADDB8"), shell, 2.5, 1.0, 0.2)
-        stroke(img, rgb("#EADDB8"), [(o + 13, 17), (o + 17, 13), (o + 19.5, 18), (o + 15, 24)], 1.6, 1.0, 0.2)
-        for i in range(f):
-            r = 7 + 6 * i
-            pts = [(o + 23 + r * np.cos(t), 21 + (r + 4) * np.sin(t)) for t in np.linspace(-0.75, 0.75, 7)]
-            stroke(img, INK, pts, 2.7, 1.0, 0.2)
-            stroke(img, rgb("#E2B82E") if i < 2 else rgb("#E0442F"), pts, 1.6, 1.0, 0.2)
-    save(name, img)
-
-
 if __name__ == "__main__":
     cardboard("T_Scrap_Card", 512, 256, 8, 3.4, 15, 5.0)
     cardboard("T_Scrap_Strip", 512, 72, 7, 2.6, 13, 3.6)
@@ -248,5 +231,4 @@ if __name__ == "__main__":
     key("T_Scrap_Key", 96, 56)
     tally("T_Scrap_Tally")
     groove("T_Scrap_Groove", 256, 28)
-    ear("T_Scrap_Ear")
     print("VV scrap pictures written")

@@ -206,6 +206,7 @@ protected:
 	virtual const TCHAR* GameKindName(int32 Kind) const override;
 	virtual void ChangeGameKind(int32 Kind) override;
 	virtual FString ScoreLine() const override { return ScoresOf(Shown.Total, 0, INDEX_NONE); }
+	virtual FString RulesText() const override;
 
 private:
 	// ---- server

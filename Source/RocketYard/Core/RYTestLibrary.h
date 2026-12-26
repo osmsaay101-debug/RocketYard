@@ -222,6 +222,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static FTransform SlapViewForTest(ACH_Prisoner* Prisoner, ESeaCatchType Kind, int32 Index, float Seconds, bool bOwnView);
 
+	/** G-198, pictures in the editor: this fish hangs on his back. False = it does not belong there */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static bool HangFishForTest(ACH_Prisoner* Prisoner, ESeaCatchType Kind);
+
+	/** G-199, pictures in the editor: the grinder, Seconds after a spoiled fish of this kind was thrown in from there */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void GrindForTest(class ABaitGrinder* Grinder, ESeaCatchType Kind, FVector From, float Seconds);
+
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where, int32 Level = 1);

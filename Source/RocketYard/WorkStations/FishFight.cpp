@@ -371,6 +371,14 @@ void FFishFight::Finish(EFishEnd How)
 	Enter(EFishPhase::Done, 0.f);
 }
 
+void FFishFight::Land()
+{
+	if (bLeads && Phase != EFishPhase::Done)
+	{
+		Finish(EFishEnd::Landed);
+	}
+}
+
 void FFishFight::Force(EFishRun InRun, float Seconds)
 {
 	if (bLeads && !Row.bStraightReel && Phase != EFishPhase::Done && Phase != EFishPhase::Shore)

@@ -3,13 +3,18 @@
 // Played at the table itself: [F] sits down, the right button changes the game before the deal, the left button deals. Then the own tiles stand
 // on the real rack: the left button takes the tile under the pointer and lets it go somewhere else on the rack, on the own discard corner
 // (throws it away), in the middle (plain okey: finishes) or on a group on the table (101: lays it off). A click on the stock or on the
-// neighbour's last tile takes one, a click on the free place in front of the rack opens (101), the right button arranges the rack.
+// neighbour's last tile takes one, a click on the middle of the table opens (101), the right button arranges the rack.
 //
 // The rules (FRYOkeyGame) run on the server only. What everybody may see is replicated here (FOkeyShown); a hand goes to its owner alone, through
 // his URYTactileComponent (COND_OwnerOnly). How he arranges his rack stays on his machine: the others see only how many tiles stand there.
 //
 // G-174: every machine draws the open tiles for its own player: upright, large and leaning towards him, wherever he sits. A finished hand takes the
 // whole middle of the table. How full his own hand is stands right above his rack.
+//
+// G-208: nothing lies on anything else. What a player throws away lies flat and large in the corner on his right; all the groups of 101 lie row by row in one
+// place in the middle, and the stock and the indicator beyond it. A group under the pointer rises and says what it is.
+// G-209: the own tiles are larger and lie further back on the rack. Above them stand how full his hand is and whose turn it is, and three strips of tape:
+// a click arranges the rack by colours, by runs and sets or by pairs.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -18,6 +23,8 @@
 #include "OkeyTable.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UTextRenderComponent;
 
 UENUM()
 enum class EOkeyPhase : uint8
@@ -203,6 +210,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
 	TObjectPtr<UInstancedStaticMeshComponent> TileMesh;
 
+	/** G-209: "Renk Diz", "Seri Diz" and "Çift Diz", taped to the upper edge of the own rack: only whoever sits at this machine sees them, on his turn or not */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
+	TArray<TObjectPtr<UStaticMeshComponent>> SortStrips;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
+	TArray<TObjectPtr<UTextRenderComponent>> SortWords;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> StripPaper;
+
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> TileSounds;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> DrawSounds;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> ShuffleSound;
@@ -228,6 +245,7 @@ protected:
 	virtual const TCHAR* GameKindName(int32 Kind) const override { return Kind == 1 ? TEXT("101") : TEXT("Düz okey"); }
 	virtual void ChangeGameKind(int32 Kind) override;
 	virtual FString ScoreLine() const override { return ScoresOf(Shown.Total, FirstTotal(), INDEX_NONE); }
+	virtual FString RulesText() const override;
 
 private:
 	// ---- server
@@ -309,17 +327,22 @@ private:
 	FTransform Flat(const FVector& At, float ExtraYaw = 0.f, bool bFaceDown = false) const;
 	/** G-174: larger, and leaning towards him so that he reads it from where he sits. At: under the middle of the tile, as high as its lower edge */
 	FTransform Raised(const FVector& At, float Scale, float Tilt, float ExtraYaw = 0.f) const;
+	/** G-208: thrown away: flat, large and not thicker than the others, so that the pile stays low */
+	FTransform Dropped(const FVector& At, float ExtraYaw = 0.f) const;
 	int32 ViewSeat() const { return LocalSeat != INDEX_NONE ? LocalSeat : 0; }
-	/** G-174: the rack of a stool in the table's space. His own is larger on the machine of whoever sits there, for the others it is as it is */
+	/** G-174: the rack of a stool in the table's space. His own is larger on the machine of whoever sits there, and lies further back (G-209); for the
+	 *  others it is as it is */
 	FTransform RackFrame(int32 Seat) const;
 	void PlaceRacks();
 	/** Plain okey is over and the winner's hand lies open in the middle */
 	bool IsLaidOpen() const { return Shown.Phase == EOkeyPhase::Result && !Shown.bHundred && Shown.Winner != 255 && Shown.Melds.Num() > 0; }
+	/** G-208: the groups of 101 and a finished hand need the middle: the stock and the indicator lie beyond it */
+	bool IsStockFar() const { return IsLaidOpen() || (Shown.bHundred && Shown.Phase != EOkeyPhase::Open); }
 	/** Both in the table's space: the lower edge of a tile's back on a rack, and how a tile stands there */
 	static FVector SlotEdge(int32 Row, int32 Column);
 	static FTransform SlotSpot(int32 Slot);
-	/** The place in front of a stool where his groups lie, in the space of the local player's stool: x away from him, y to his right */
-	FBox2D MeldArea(int32 Seat) const;
+	/** G-208: the place in the middle where all that is laid down lies, in the space of the local player's stool: x away from him, y to his right */
+	static FBox2D MeldField();
 	/** Recomputes where the groups lie (the middle of each one's first tile, in the same space) */
 	void LayOutMelds();
 	/** Thrown away, one on top of the other: where the tile lies that so many lie under */
@@ -327,6 +350,8 @@ private:
 	int32 NumThrown(int32 Seat) const { return Shown.Thrown[Seat & 3].Tiles.Num(); }
 	/** He looks at the thrown tiles of a stool, however high they are */
 	bool IsAtThrown(int32 Seat, const FVector& Eye, const FVector& Dir) const;
+	/** Or at the stock, as it is seen: its stacks stand up from the cloth */
+	bool IsAtStock(const FVector& Eye, const FVector& Dir) const;
 	int32 LeftOf(int32 Seat) const;
 
 	TArray<FTile> Tiles;
@@ -356,13 +381,21 @@ private:
 	bool bSeenAny = false;
 
 	// ---- the local player's own view
-	static constexpr int32 RowSlots = 15;
+	/** G-209: 22 tiles and six holes; a run of thirteen fits (it was 15, too long for the larger tiles between the tea and the neighbour's ashtray) */
+	static constexpr int32 RowSlots = 14;
 	static constexpr int32 NumSlots = RowSlots * 2;
-	enum class EAim : uint8 { Nothing, Slot, Stock, Left, OwnThrown, Meld, OwnArea, Middle };
+	enum class EAim : uint8 { Nothing, Slot, Stock, Left, OwnThrown, Meld, OwnArea, Middle, Sort };
+	/** G-209: how the rack can be arranged; the index of its strip */
+	enum class ESort : uint8 { Colours, Runs, Pairs };
+	static constexpr int32 NumSorts = 3;
 
 	/** Brings the rack in line with the hand the server sent. True: something changed */
 	bool SyncRack();
-	void ArrangeRack(bool bPairs);
+	void ArrangeRack(ESort How);
+	/** The strips above the own rack: there while he can use them, the one under the pointer lighter */
+	void ShowSorts();
+	/** Where one of them is, in the space of a rack: x up along the tiles, z towards whoever sits before it */
+	static FTransform SortSpot(int32 Index);
 	/** Puts a tile that is on the rack to another slot; the ones there move over */
 	void MoveOnRack(uint8 Tile, int32 Slot);
 	/** The groups that stand together on the rack (neighbours without a hole), and what they are worth */
@@ -374,14 +407,16 @@ private:
 	void DropHeld();
 	static FString TileName(uint8 Face);
 
-	/** Slot 0..14 the front row from the left, 15..29 the back row */
+	/** Slot 0..13 the front row from the left, 14..27 the back row */
 	uint8 Rack[NumSlots];
 	bool bNextPairs = false;
 	TArray<FRYOkeyGame::FGroup> RackRuns;
 	TArray<FRYOkeyGame::FGroup> RackPairs;
 	int32 RackSum = 0;
-	/** G-174: how full his hand is, for the note above his rack (false: nothing to tell) */
-	bool HandNote(int32 Me, FRYTactileHudState& Out) const;
+	/** G-174: how full his hand is and whose turn it is, for the note above his rack; or what the group under the pointer is (G-208) */
+	void HandNote(int32 Me, FRYTactileHudState& Out) const;
+	/** "Mavi 7-8-9", "7 Kırmızı-Mavi-Sarı", "Mavi 7 çifti" */
+	static FString MeldName(const FOkeyMeldShown& Meld, uint8 Indicator);
 	/** The tile in the hand, and where it would go */
 	uint8 Held = RYOkey::Closed;
 	EAim AimAt = EAim::Nothing;

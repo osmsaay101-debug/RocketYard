@@ -52,9 +52,10 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     5. Ekranda sayı ya da bar olarak şüphe göstergesi kalmasın. Oyun içi ekranda bar bulunamadı; yalnız duraklatma menüsünde yüzde var.
   - **⚠️ Karar:** Referans resim (`prison_crate_stencil_hud_sheet_v2_…jpg`) planı yazanın bilgisayarında, depoda yok. Önce `docs/refs/guard_eye_1a3_stencil_ref.jpg` olarak eklenmeli. Göz 2026-12-26'da yeniden çizildi (eski G-191); bu madde onun yerine geçer.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Yedi durumun resmi referansla yan yana kondu ve tutuyor.
-    - [ ] Aynı durumda beklerken gösterge kıpırdamıyor (`GÖRÜYOR` halkası dışında).
+    - [x] Aynı durumda beklerken gösterge kıpırdamıyor (`GÖRÜYOR` halkası dışında).
+  - ⚠️ Kısmen: PR #221. Referans resim Osman'ın bilgisayarında ve depoda yok; çizim plandaki tarife göre yapıldı, referansla karşılaştırılamadı. Sekiz durumun motor resmine bakıldı, düzgün. Oyunda hareket hâlinde denenmedi.
 
 #### Balıkçılık
 
@@ -83,35 +84,38 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
   - **Sorun:** Balık kıyıya geldikten sonra çekişme, oyuncu oltayı kaldırana ya da tuşu basılı tutana kadar sürüyor; bu sırada "yukarı bak", "sola yatır" yazıları kalabiliyor. Elde tokatlanan balık garip açılara dönüyor.
   - **Yapılacak:** Balık iskeleye ya da karaya ulaştığı anda çekişme bitsin, yönlendirme yazıları kapansın. Tokatta balık avuç içindeki sabit bir noktadan tutulsun, kısa ve temiz sarsılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.FishFight` testi geçiyor.
+    - [x] Derleme ve `RocketYard.FishFight` testi geçiyor.
     - [ ] Karadaki balıkta çekişme yazısı görünmüyor (iskele ve kıyı ayrı ayrı).
-    - [ ] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
+    - [x] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
+  - ⚠️ Kısmen: kod ve resimler tamam (PR #220); iskelede ve kıyıda yazının kapandığı oyunda henüz denenmedi.
 
 - [ ] **G-198** Orkinos sırta iple asılsın, kotada 4 balık sayılsın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/QuotaDropoffActor.*`, `Content/Data/DT_SeaCatch.*`
   - **Sorun:** Orkinos sepete zaten sığmıyor ama elde taşınıyor. Kotada 3 balık sayılıyor.
   - **Yapılacak:** Bayıltılan orkinos iple sırta asılsın, eli meşgul etmesin; diğer oyuncular ve gölge de görsün. Tartıda ve kotada 4 sayılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] İki oyuncuda da orkinos sırtta görünüyor, eller boş kalıyor.
     - [ ] Teslim edince kota 4 artıyor.
     - [ ] Bayılma, tuk tuk, yüzme ve oyundan çıkma sırasında orkinos kaybolmuyor ya da çoğalmıyor.
+  - ⚠️ Kısmen: orkinos sırtta asılıyor, tabloda 4 sayılıyor, resimlerde düzgün (PR #220); iki oyuncuyla, teslimde, bayılmada, tuk tukta, yüzerken ve oyundan çıkarken denenmedi.
 
 - [ ] **G-199** Balıkçı kulübesinin yanına yem öğütücü — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 3 (model ve yer), Kişi 2 (kod) · **Boyut:** M · **Dosyalar:** `WorkStations/BaitGrinder.*` (yeni), `Map_Island_Main.umap`
   - **Sorun:** Mundar balık kotaya geçmiyor, hiçbir işe yaramıyor ve yerde birikiyor.
   - **Yapılacak:** Etkileşimli bir öğütücü. Mundar balık `[E]` ile atılınca kısa ses ve efekt oynasın, oyuncu $3–$8 alsın. Yem verilmez. Tutar tablodan okunur, sunucu verir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Mundar balık kabul ediliyor, sağlam balık edilmiyor; para bir kez veriliyor.
     - [ ] Misafir de makineyi çalışırken görüyor ve duyuyor.
+  - ⚠️ Kısmen: öğütücü kulübenin yanında, resimlerde balığı öğütüyor (PR #220); parayı bir kez verdiği ve misafirin gördüğü oyunda denenmedi.
 
-- [ ] **G-200** İskeledeki ipler kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
+- [x] **G-200** İskeledeki ipler kalksın — ✅ 2026-12-27 · Kişi 3 · ff6d3a9d · PR #220
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main.umap`, iskele modelleri, `Tools/UE5/dorm_pier_layout_g28.json`
   - **Yapılacak:** Ana adanın iskelesindeki ipleri kaldır: ayrı nesneyse haritadan sil, modelin parçasıysa modelden temizleyip yeniden içe aktar.
   - **⚠️ Karar:** Plan hangi iskele olduğunu yazmıyor; balıkçı iskelesi varsayıldı. Koğuş adasının iskelesinde de ip var (`SM_Dorm_Pier_RopeCoil`).
   - **Bitti sayılır:**
-    - [ ] Önce ve sonra resminde ip kalmadı, iskelede boşluk ya da görünmez engel yok.
+    - [x] Önce ve sonra resminde ip kalmadı, iskelede boşluk ya da görünmez engel yok.
 
 #### Ekonomi
 
@@ -191,27 +195,29 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 Çay, oralet, küllük ve sigara (eski G-182) masada kalır, elin altında ve tıklanabilir olur. Bu, üç madde için de geçerli.
 
-- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
+- [x] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış — ✅ 2026-12-27 · Kişi 3 · b032a422 · PR #221
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `OkeyOpenedTest.cpp`, `PistiTest.cpp`
   - **Sorun:** Oyuncu masaya 46° aşağı bakarak oturuyor.
   - **Yapılacak:** Otururken 32–38°; ıstaka ekranın alt üçte birinde, karşıdakiler, çay ve küllük görünür. Tuş basılıyken 0,2 saniyede yaklaşık 70° tepeden bakış; bırakınca geri dönüş.
   - **⚠️ Karar:** Planın önerdiği iki tuş da dolu. `Sağ Tık` basılıyken bakışı çeviriyor (kullanıcı istemişti), okeyde ayrıca taş diziyor. `Tab` puan kartını açıyor; o kart G-209 ile kalkıyor. Öneri: `Tab` tepeden bakış olsun, `Sağ Tık` bugünkü gibi kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme, `RocketYard.Okey` ve `RocketYard.Pisti` testleri geçiyor.
-    - [ ] Dört sandalyeden alınan resimde ıstaka, karşıdakiler ve çay kadrajda.
-    - [ ] Tepeden bakışta ortadaki perler ve dört köşedeki taşlar okunuyor.
+    - [x] Derleme, `RocketYard.Okey` ve `RocketYard.Pisti` testleri geçiyor.
+    - [x] Dört sandalyeden alınan resimde ıstaka, karşıdakiler ve çay kadrajda.
+    - [x] Tepeden bakışta ortadaki perler ve dört köşedeki taşlar okunuyor.
+  - Not: Karar: tepeden bakış `Tab`, sağ tık eskisi gibi. Karşıdakilerin kadraja girdiğini test ölçüyor. Oyunda elle denenmedi.
 
-- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
+- [x] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun — ✅ 2026-12-27 · Kişi 3 · b032a422 · PR #221
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `OkeyTableTest.cpp`, `OkeyOpenedTest.cpp`
   - **Yapılacak:**
     1. Her oyuncunun sağ köşesinde düz ve iri atık taş alanı; son atılan en üstte, dört sandalyeden okunur.
     2. Ortada ayrı bir per alanı: satır satır, 10° eğimli; çay, küllük ve atık alanlarıyla çakışmaz.
     3. Fare perin üstüne gelince per hafifçe kalksın, "Mavi 7-8-9" gibi yazsın.
   - **Bitti sayılır:**
-    - [ ] Derleme ve okey testleri geçiyor.
-    - [ ] En kalabalık açılışta hiçbir taş başka bir taşa, çaya ya da küllüğe değmiyor.
+    - [x] Derleme ve okey testleri geçiyor.
+    - [x] En kalabalık açılışta hiçbir taş başka bir taşa, çaya ya da küllüğe değmiyor.
+  - Not: `RocketYard.Okey.Opened` 84 açık taş ve dört dolu atık yığınıyla çakışma arıyor. Oyunda elle denenmedi.
 
-- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
+- [x] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin — ✅ 2026-12-27 · Kişi 3 · b032a422 · PR #221
   - **Sahip rolü:** Kişi 2 (ekran), Kişi 3 (malzeme) · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/SeatedGameTable.*`, taş ve kart malzemeleri, `Animation/SeatGrips.cpp`
   - **Yapılacak:**
     1. Taşları %20–25 büyüt, ıstakada 15–20° geriye yatır, parlamayı bitir (pürüzlülük en az 0,65), sayıları koyu ve net yap.
@@ -219,20 +225,22 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     3. Sağdaki büyük bilgi kartı kalksın. Istakanın üstünde ince bir durum satırı ile `Renk Diz` ve `Seri Diz` düğmeleri kalsın; kurallar yalnız `H` ile açılsın.
   - **⚠️ Karar:** Bugün seri ve çift diziliş var, renk dizilişi yok. `Renk Diz` eklenince `Çift Diz` kalsın mı?
   - **Bitti sayılır:**
-    - [ ] Derleme, okey ve pişti testleri geçiyor.
-    - [ ] Gece ışığında alınan resimde ıstakadaki bütün sayılar okunuyor.
-    - [ ] Büyüyen taşlar ıstakaya sığıyor (21 taşlı oyun dâhil).
+    - [x] Derleme, okey ve pişti testleri geçiyor.
+    - [x] Gece ışığında alınan resimde ıstakadaki bütün sayılar okunuyor.
+    - [x] Büyüyen taşlar ıstakaya sığıyor (21 taşlı oyun dâhil).
+  - Not: Karar: `Çift Diz` de kaldı. Istakada sırada 15 yerine 14 yer var (toplam 28), büyüyen ıstaka çayla küllüğün arasına ancak böyle sığıyor. Oyunda elle denenmedi.
 
 #### Kantin
 
-- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
+- [x] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin — ✅ 2026-12-27 · Kişi 3 · b032a422 · PR #221
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Activities/DormCanteen.*`, `Player/RYFirstPersonHands.*`, `CanteenTest.cpp`
   - **Sorun:** Ürüne bakarken el görünmüyor; yalnız satın alırken uzanıp alıyor.
   - **Yapılacak:** Tezgâhta ürüne bakınca sağ el kalksın, işaret parmağı ürünü yumuşakça izlesin. Ürün vurgulansın, adı ve fiyatı yazsın. `Sol Tık` ya da `E` gösterilen ürünü alsın.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Canteen` testi geçiyor.
-    - [ ] Resimlerde parmak raftaki en uçtaki ürünleri de doğru gösteriyor.
-    - [ ] Elde içecek ya da sigara varken eller iç içe geçmiyor.
+    - [x] Derleme ve `RocketYard.Canteen` testi geçiyor.
+    - [x] Resimlerde parmak raftaki en uçtaki ürünleri de doğru gösteriyor.
+    - [x] Elde içecek ya da sigara varken eller iç içe geçmiyor.
+  - Not: PR #221. Elde içecek, sigara, alet ya da taşınan eşya varken parmak kalkmıyor. `RocketYard.Canteen` geçti, 13 ürünün resmi çekildi. Oyunda elle denenmedi.
 
 #### Odunculuk
 
@@ -254,9 +262,10 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     3. Oyuncu 1,5–2 saniye yerde sersemlesin, sonra kalksın. Can ya da hasar yok.
     4. Kesen kişi yalnız gerçekten gövdenin yolundaysa etkilensin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] İki oyunculu testte gövdenin altındaki düşüyor, yanındaki ve arkasındaki düşmüyor; misafir de aynısını görüyor.
     - [ ] Düşen oyuncu duvarın, suyun ya da başka bir ağacın içinde kalmıyor.
+  - ⚠️ Kısmen: PR #221. `RocketYard.TreeFall` geçti (yön, kimin altında kaldığı, duvar dibinde düşen oyuncu); iki oyunculu deneme yapılmadı. Son vuruş 3 vuruş fazla sayıyor, yerde yaklaşık 1,8 sn; sayılar `ChoppableTree.h` içinde.
 
 #### Kapanış
 

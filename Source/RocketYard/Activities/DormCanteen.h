@@ -121,7 +121,7 @@ enum class ECanteenFx : uint8
 
 /**
  * G-115: the canteen of the dorm, where the kitchen was. No shop window: the products stand on the shelf, the one under the crosshair
- * comes forward a little and [E] buys it with the player's own money. A drink is then in his hand: a click is a sip, the drop key
+ * comes forward a little, a free right hand points at it (G-210), and [E] or a click buys it with the player's own money. A drink is then in his hand: a click is a sip, the drop key
  * puts it on the ground (ACanteenItem), and a paper roll goes into an empty holder beside a toilet (ADormFixture). A pack of
  * cigarettes goes into his pocket (UCOMP_Smoking).
  * G-125: a man stands behind the counter by day. In the evening he lets the shutter down and nothing is sold until the morning. When
@@ -167,7 +167,7 @@ public:
 
 	/** Owning client, [E]: buys what he points at. False: he points at nothing here */
 	static bool HandleUseKey(ACH_Prisoner* Prisoner);
-	/** Owning client, left click: a sip */
+	/** Owning client, left click: a sip; with free hands (G-210) it buys what his finger points at */
 	static bool HandleClick(ACH_Prisoner* Prisoner);
 	/** Owning client: the line for what he holds */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
@@ -204,6 +204,8 @@ public:
 
 	/** On his feet, on a dorm bed or toilet or on a seat of the club, nothing else in his hands */
 	static bool CanHold(const ACH_Prisoner* Prisoner);
+	/** G-210: his right hand is free to point at the shelf: no tool, no drink, no cigarette, nothing carried */
+	static bool CanPoint(const ACH_Prisoner* Prisoner);
 
 	// ---- settings
 	/** Farthest his body may be from the product (cm), measured by the server */

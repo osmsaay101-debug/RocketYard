@@ -214,6 +214,10 @@ FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
 	const ERYInHands What = MayDrop() ? WhatIsInHands() : ERYInHands::Nothing;
 	if (What == ERYInHands::Nothing)
 	{
+		if (bAlone && MayDrop() && ACaveOddity::OnBackOf(Prisoner())) // G-198
+		{
+			return RYUseKeys::Tag(RYUseKeys::DropKey()) + TEXT(" Sırtındakini İndir");
+		}
 		return bAlone && MayDrop() && Prisoner()->GetSeaJunk() ? Prisoner()->GetSeaJunk()->GetTakeOffHint() : FString(); // G-165
 	}
 	const FString Key = RYUseKeys::Tag(RYUseKeys::DropKey());
@@ -243,7 +247,7 @@ void UCOMP_PrisonerCarry::HandleDropKey()
 	{
 		return; // a window is open, or he types in one
 	}
-	if (WhatIsInHands() != ERYInHands::Nothing)
+	if (WhatIsInHands() != ERYInHands::Nothing || ACaveOddity::OnBackOf(P))
 	{
 		Server_DropHeld();
 	}
@@ -340,13 +344,17 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 	// and what is out of his hands is not found a second time.
 	const double Now = GetWorld()->GetTimeSeconds();
 	const ERYInHands What = WhatIsInHands();
-	if (Now < NextDropTime || !MayDrop() || What == ERYInHands::Nothing)
+	ACH_Prisoner* P = Prisoner();
+	if (Now < NextDropTime || !MayDrop() || (What == ERYInHands::Nothing && !ACaveOddity::OnBackOf(P)))
 	{
 		return;
 	}
 	NextDropTime = Now + DropCooldown;
-
-	ACH_Prisoner* P = Prisoner();
+	if (What == ERYInHands::Nothing)
+	{
+		ACaveOddity::DropFromBack(P); // G-198
+		return;
+	}
 	if (What == ERYInHands::Thing)
 	{
 		DropThing();
@@ -451,6 +459,7 @@ void UCOMP_PrisonerCarry::EmptyHands()
 	{
 		DropThing();
 	}
+	ACaveOddity::DropFromBack(P); // G-198
 	if (AActor* Kept = CarriedActor)
 	{
 		Server_DropCarriedActor_Implementation(); // its own rule wanted something he cannot do now
@@ -476,6 +485,10 @@ void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
 	if (WhatIsInHands() == ERYInHands::OtherSide)
 	{
 		ACaveOddity::HandleDrop(P);
+	}
+	if (ACaveOddity* OnBack = ACaveOddity::OnBackOf(P))
+	{
+		OnBack->Destroy(); // G-198: the shark takes the one on his back too
 	}
 	AActor* Thing = CarriedActor;
 	if (!Thing)

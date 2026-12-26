@@ -52,7 +52,7 @@ public:
 
 	/** G-155: the guard's eye beside the energy bar in one state */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
-	static bool CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName);
+	static bool CaptureGuardEye(UObject* WorldContextObject, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName);
 
 	/** G-173: the end screen with so many made-up players, as a screen of this size shows it */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))

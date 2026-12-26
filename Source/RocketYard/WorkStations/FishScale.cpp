@@ -11,6 +11,7 @@
 #include "Player/CH_Prisoner.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/OddityLocal.h"
 #include "WorkStations/SeaCatch.h"
 
 namespace FishScale
@@ -175,7 +176,9 @@ void AFishScale::ServerWeigh()
 			{
 				bool bHeavy = false;
 				const FString Line = FRYSeaCatch::WeightLine(Piece->GetGoods(), bHeavy);
-				PC->Client_ShowStatusMessage(FText::FromString(Line.IsEmpty() ? TEXT("Tartı: ") + FRYSeaCatch::KgText(Sum) : Line + (bHeavy ? TEXT("   Ortalamadan ağır!") : TEXT(""))),
+				const int32 Counts = Piece->IsWholeFish() ? Piece->GetGoods().QuotaValue : 1; // G-198
+				PC->Client_ShowStatusMessage(FText::FromString((Line.IsEmpty() ? TEXT("Tartı: ") + FRYSeaCatch::KgText(Sum) : Line + (bHeavy ? TEXT("   Ortalamadan ağır!") : TEXT("")))
+					+ (Counts > 1 ? FString::Printf(TEXT("   Kotada %d balık sayılır."), Counts) : FString())),
 					bHeavy ? ENotifySeverity::Success : ENotifySeverity::Info);
 			}
 			LaidBy = nullptr;
@@ -217,6 +220,12 @@ void AFishScale::Tick(float DeltaSeconds)
 FText AFishScale::GetInteractPrompt_Implementation() const
 {
 	const ACaveOddity* Piece = GetPiece();
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const ACH_Prisoner* Me = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+	if (const ACaveOddity* OnBack = Piece || !OddLocal::HandsFree(Me) ? nullptr : ACaveOddity::OnBackOf(Me)) // G-198
+	{
+		return RYUseKeys::Line(ERYUse::Use, TEXT("TARTIYA KOY: ") + ACaveOddity::Upper(OnBack->GetFindName()));
+	}
 	// (with something in his hands the line is that of the thing he holds: "TARTIYA KOY")
 	return Piece ? IInteractableInterface::Execute_GetInteractPrompt(Piece) : INVTEXT("TARTI BOŞ: balığı eline al, buraya koy");
 }
@@ -233,6 +242,13 @@ void AFishScale::Interact_Implementation(AController* Interactor)
 	if (ACaveOddity* Piece = HasAuthority() ? GetPiece() : nullptr)
 	{
 		IInteractableInterface::Execute_Interact(Piece, Interactor);
+		return;
+	}
+	// G-198: the fish on his back. Who: on his feet with free hands. How far: the server's own trace found the scale, and he stands near it. How often: afterwards none hangs there
+	ACH_Prisoner* Who = HasAuthority() && Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
+	if (ACaveOddity* OnBack = ACaveOddity::OnBackOf(Who); OnBack && OddLocal::HandsFree(Who) && FVector::Dist(Who->GetActorLocation(), GetActorLocation()) < 330.0)
+	{
+		LayOn(OnBack, Who);
 	}
 }
 

@@ -51,19 +51,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
 	float GetNoise() const { return Noise / 255.f; }
 
-	/** Goes up by one each time honest work was seen: the HUD answers to it */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
-	int32 GetHonestCount() const { return HonestCount; }
-
 private:
 	UPROPERTY(Replicated)
 	ERYWatched Watched = ERYWatched::Unseen;
 
 	UPROPERTY(Replicated)
 	uint8 Noise = 0;
-
-	UPROPERTY(Replicated)
-	uint8 HonestCount = 0;
 
 	// server
 	double LastSeen = -1000.0;

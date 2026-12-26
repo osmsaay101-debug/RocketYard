@@ -245,6 +245,8 @@ ACaveOddity::ACaveOddity(const FObjectInitializer& ObjectInitializer)
 	Arms->SetStaticMesh(ArmsFinder.Object);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_Corn.SM_Goods_Corn"));
 	CobMesh = CobFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RopeFinder(TEXT("/Game/Art/Fishing/SM_Fish_BackRope.SM_Fish_BackRope"));
+	BackRopeMesh = RopeFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> HornFinder(TEXT("/Game/Audio/Radio/SFX_Prop_RustyAirhorn.SFX_Prop_RustyAirhorn"));
 	HornSound = HornFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> DrumFinder(TEXT("/Game/Audio/Radio/SFX_Prop_SnareDrum.SFX_Prop_SnareDrum"));
@@ -267,6 +269,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, Wear);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
+	DOREPLIFETIME(ACaveOddity, bOnBack);
 	DOREPLIFETIME(ACaveOddity, bLit);
 	DOREPLIFETIME(ACaveOddity, BangAt);
 }
@@ -702,7 +705,9 @@ void ACaveOddity::ShowWear()
 // Who has it; ticking
 // =====================================================================================================================
 
-ACH_Prisoner* ACaveOddity::GetHolder() const { return Cast<ACH_Prisoner>(GetAttachParentActor()); }
+ACH_Prisoner* ACaveOddity::GetHolder() const { return bOnBack ? nullptr : GetKeeper(); }
+ACH_Prisoner* ACaveOddity::GetBearer() const { return bOnBack ? GetKeeper() : nullptr; }
+ACH_Prisoner* ACaveOddity::GetKeeper() const { return Cast<ACH_Prisoner>(GetAttachParentActor()); }
 
 ACaveOddity* ACaveOddity::CarriedBy(const ACH_Prisoner* Prisoner) { return Prisoner ? Cast<ACaveOddity>(Prisoner->GetCarriedActor()) : nullptr; }
 
@@ -783,6 +788,10 @@ float ACaveOddity::PaceOf(const ACH_Prisoner* Prisoner)
 	{
 		O = HelpedBy(Prisoner);
 	}
+	if (!O && OnBackOf(Prisoner))
+	{
+		return BackPace * Worn; // G-198: well slung it is easier to carry than in the arms
+	}
 	return O ? FMath::Clamp(O->Helper && O->Info.PaceOfTwo > 0.f ? O->Info.PaceOfTwo : O->Info.Pace, 0.05f, 1.5f) * Worn : Worn;
 }
 
@@ -806,7 +815,7 @@ void ACaveOddity::Wake()
 
 float ACaveOddity::WantedTick() const
 {
-	if (GetHolder() || bLit || Glow > 0.f || IsValid(Sitter) || LowEye.IsValid() || GetWorld()->GetTimeSeconds() < AwakeUntil || (HasAuthority() && Place != EPlace::Resting))
+	if (GetKeeper() || bLit || Glow > 0.f || IsValid(Sitter) || LowEye.IsValid() || GetWorld()->GetTimeSeconds() < AwakeUntil || (HasAuthority() && Place != EPlace::Resting))
 	{
 		return 0.f;
 	}
@@ -827,7 +836,7 @@ float ACaveOddity::WantedTick() const
 void ACaveOddity::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	NoteHolder(GetHolder());
+	NoteHolder(GetKeeper());
 	if (HasAuthority())
 	{
 		ServerTick(DeltaSeconds, GetHolder());
@@ -1037,6 +1046,12 @@ FVector ACaveOddity::Centre() const
 
 void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 {
+	if (const ACH_Prisoner* Bearer = GetBearer())
+	{
+		ShowOnBack(*Bearer); // G-198
+		return;
+	}
+	EndShowOnBack();
 	const float Flat = FMath::Clamp(Squash.Update(0.f, DeltaSeconds, 5.f, 0.35f), -0.6f, 0.3f);
 	const bool bSquashed = FMath::Abs(Flat) > 0.002f || FMath::Abs(Squash.Velocity) > 0.02f;
 	if (bSquashed)
@@ -1357,7 +1372,7 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 {
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const ACH_Prisoner* Me = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
-	if (!OddLocal::HandsFree(Me) || GetHolder())
+	if (!OddLocal::HandsFree(Me) || GetKeeper())
 	{
 		return FText::GetEmpty();
 	}
@@ -1467,7 +1482,7 @@ void ACaveOddity::Interact_Implementation(AController* Interactor)
 	// stand near it. How often: once per third of a second.
 	ACH_Prisoner* Who = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!HasAuthority() || !Who || !OddLocal::HandsFree(Who) || HelpedBy(Who) || GetHolder() || Now < NextInteract
+	if (!HasAuthority() || !Who || !OddLocal::HandsFree(Who) || HelpedBy(Who) || GetKeeper() || Now < NextInteract
 		|| FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > 330.0)
 	{
 		return;
@@ -1667,6 +1682,7 @@ void ACaveOddity::Release()
 {
 	Helper = nullptr;
 	ACH_Prisoner* Holder = GetHolder();
+	bOnBack = false; // G-198
 	if (IsValid(Holder) && Holder->GetCarriedActor() == this)
 	{
 		Holder->GetCarryComponent()->Server_DropCarriedActor();
@@ -1681,7 +1697,7 @@ void ACaveOddity::Release()
 
 void ACaveOddity::PutDown(const ACH_Prisoner* From, bool bAtFeet)
 {
-	const ACH_Prisoner* Holder = From ? From : GetHolder();
+	const ACH_Prisoner* Holder = From ? From : GetKeeper();
 	const ACH_Prisoner* Other = Helper;
 	if (Holder)
 	{
@@ -1862,6 +1878,10 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 		TickLamp();
 	}
 	if (IsJunk() && TickJunk(Holder)) // G-165
+	{
+		return;
+	}
+	if (bOnBack && TickOnBack()) // G-198
 	{
 		return;
 	}

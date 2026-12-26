@@ -83,7 +83,6 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	// Unused legacy stat pointers kept null cleanly
 	Txt_PausePhaseBadge = nullptr;
 	Txt_PauseStatVault = nullptr;
-	Txt_PauseStatSuspicion = nullptr;
 	Txt_PauseStatStash = nullptr;
 
 	// --- VIEW B: COMPACT SETTINGS ---
@@ -216,10 +215,6 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 		}
 		if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 		{
-			if (Txt_PauseStatSuspicion)
-			{
-				Txt_PauseStatSuspicion->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(Stash->SuspicionLevel))));
-			}
 			if (Txt_PauseStatStash)
 			{
 				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Stash->SecretStash.Num(), UCOMP_PrisonerStash::MaxContrabandSlots)));
