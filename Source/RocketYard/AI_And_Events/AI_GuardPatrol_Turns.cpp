@@ -260,6 +260,12 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 		}
 	}
 
+	if (Turn.Step == EStep::Going && !bDirectedByNoise && FVector::Dist2D(GetActorLocation(), TurnStand) < 220.0)
+	{
+		// Somebody may have come there since he chose the place: from the innocent he keeps his distance, so he walks on
+		TurnFor = PickWorst();
+		PickNextStand(false);
+	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	const ACH_Prisoner* For = TurnFor.Get();
 	const EGuardBand Band = Rules.GetBand(GuardTurnsLocal::SuspicionOf(For));
