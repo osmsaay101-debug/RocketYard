@@ -273,21 +273,26 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Kapanış
 
-- [ ] **G-213** Planın toplu denemesi ve raporu — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
+- [x] **G-213** Planın toplu denemesi ve raporu — ✅ 2026-12-27 · Kişi 3 · e772c8a4 · PR #223
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Önce:** G-194…G-212
   - **Yapılacak:** Tam derleme. Şu testler: `RocketYard.Economy`, `Checkpoint`, `Okey`, `Pisti`, `Canteen`, `FishFight`, `IslandSea`. Değişen her sistem için kısa Türkçe özet ve editörde gözle bakılacak yerlerin listesi.
   - **Bitti sayılır:**
-    - [ ] Derleme hatasız, testlerin hepsi geçiyor.
-    - [ ] Özet ve bakılacaklar listesi yazıldı.
+    - [x] Derleme hatasız, testlerin hepsi geçiyor.
+    - [x] Özet ve bakılacaklar listesi yazıldı.
+  - Not: 22 test geçti. Özet ve bakılacaklar listesi: [docs/test/g213/OZET.md](test/g213/OZET.md). Planda elle denenmemiş yerler orada kutucuk olarak duruyor.
 
-- [ ] **G-214** Okey ve kart masası büyüsün, oyun alanı ferahlasın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-214-buyuk-masa
+- [x] **G-214** Okey ve kart masası büyüsün, oyun alanı ferahlasın — ✅ 2026-12-27 · Kişi 3 · e772c8a4 · PR #223
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `OkeyTable.*`, `PistiTable.*`
   - **Sorun:** Kullanıcı oynadı: düzen çok sıkışık, taşlar masaya göre büyük, ıstakalar yamuk duruyor. Alttaki ipucu şeridi ıstakanın alt sırasını kapatıyor.
   - **Yapılacak:** İki masa da büyüsün. Taşlar, ıstakalar ve kartlar masayla orantılı dursun. Bakışta öncelik masada ve oyunda olsun. Sağ tıkla döndürme ve `Tab` aynen kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme, `RocketYard.Okey` ve `RocketYard.Pisti` testleri geçiyor.
-    - [ ] Resimlerde ıstakalar düz ve ortalı, ipucu şeridi hiçbir taşı kapatmıyor.
-    - [ ] Köşelere atılan taşlar dört sandalyeden de okunuyor.
+    - [x] Derleme, `RocketYard.Okey` ve `RocketYard.Pisti` testleri geçiyor.
+    - [x] Resimlerde ıstakalar düz ve ortalı, ipucu şeridi hiçbir taşı kapatmıyor.
+    - [x] Köşelere atılan taşlar dört sandalyeden de okunuyor.
+    - [x] Bütün taşlar aynı boyda (kullanıcının sonraki isteği).
+    - [x] Dizme düğmeleri yok, kısa sağ tık sırayla diziyor (kullanıcının sonraki isteği).
+    - [x] 101'de herkesin açtığı ayrı duruyor (kullanıcının sonraki isteği).
+  - Not: Boy `TileScale`, yerler `MeldPlaces` (`OkeyTable.cpp`); masa ve bakış `SeatedGameTable.h`. İki oyuncuyla denendi, dört gerçek oyuncuyla elle oynanmadı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
