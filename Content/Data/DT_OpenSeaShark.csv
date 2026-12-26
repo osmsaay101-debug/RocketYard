@@ -1,2 +1,2 @@
 Name,WarnDistance,CalmDistance,BiteDistance,Patience,HomeSpeed,TooNear,RiseSeconds,DrySeconds,CircleWide,CircleTight,CircleSlow,CircleFast,FollowSpeed,FollowSlack,RunUpSeconds,ChargeSpeed,ChargeSecondsMost,BiteReach,SnapSeconds,BiteSeconds,DiveSpeed,DarkSeconds,LeaveSeconds,Size,FinDepth,SwingCm,JawDegrees
-Default,2500,2200,4500,20,60,330,2.5,1.2,950,540,430,680,220,420,1.1,1150,5,130,0.4,1.7,260,0.6,3,1.7,60,55,34
+Default,2500,2200,4500,20,60,480,2.5,1.2,950,540,430,680,220,420,1.1,1150,5,130,0.4,1.7,260,0.6,3,1.7,60,55,34

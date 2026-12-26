@@ -64,7 +64,7 @@ namespace IslandSeaLocal
 		float Time = 0.f;
 		float DryFor = 0.f;
 		float RoseAt = -1.f, ChargedAt = -1.f, BittenAt = -1.f, LeftAt = -1.f;
-		float BittenShore = 0.f;
+		float ChargedShore = 0.f, BittenShore = 0.f;
 		float Nearest = 1.e6f;
 		float Fastest = 0.f, Sharpest = 0.f;
 
@@ -100,6 +100,7 @@ namespace IslandSeaLocal
 				{
 					float& When = Rules.Phase == EOpenSeaSharkPhase::Charging ? ChargedAt : Rules.Phase == EOpenSeaSharkPhase::Biting ? BittenAt : LeftAt;
 					When = Time;
+					ChargedShore = Rules.Phase == EOpenSeaSharkPhase::Charging ? Look.Shore : ChargedShore;
 					BittenShore = Rules.Phase == EOpenSeaSharkPhase::Biting ? Look.Shore : BittenShore;
 				}
 				Course.Go(R, Rules, Look, Dt);
@@ -145,9 +146,18 @@ bool FRYOpenSeaSharkTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Treads water: its patience ends") + At, Stays.ChargedAt - Stays.RoseAt >= R.Patience && Stays.BittenAt > 0.f);
 
 		FBot Bold;
-		Bold.Run(R, Dt, 90.f, [&R](FBot& B) { return B.RoseAt < 0.f ? FVector2D(300.0, 0.0) : (B.Course.At - B.At).GetSafeNormal() * 300.0; });
+		bool bAfterIt = false; // from far enough out: nearer to the shore the hunt leads him home, and there it leaves
+		Bold.Run(R, Dt, 90.f, [&R, &bAfterIt](FBot& B)
+		{
+			bAfterIt = bAfterIt || B.At.X > R.WarnDistance + 800.f;
+			return bAfterIt ? (B.Course.At - B.At).GetSafeNormal() * 300.0 : FVector2D(300.0, 0.0);
+		});
 		AddInfo(FString::Printf(TEXT("Swims at it%s: charge %.1f s after it came up"), *At, Bold.ChargedAt - Bold.RoseAt));
-		TestTrue(TEXT("Swims at it: bitten sooner than its patience") + At, Bold.BittenAt > 0.f && Bold.ChargedAt - Bold.RoseAt < R.Patience);
+		TestTrue(TEXT("Swims at it: bitten sooner than its patience") + At, Bold.BittenAt > 0.f && Bold.ChargedAt - Bold.RoseAt < R.Patience && Bold.ChargedShore < R.BiteDistance);
+
+		FBot Along;
+		Along.Run(R, Dt, 90.f, [&R](FBot& B) { return FVector2D(B.At.X < R.WarnDistance + 200.f ? 300.0 : 0.0, 300.0); });
+		TestTrue(TEXT("Along the shore: time to turn back") + At, Along.ChargedAt - Along.RoseAt >= 2.f * R.RiseSeconds);
 
 		FBot Climbs;
 		Climbs.Run(R, Dt, 90.f, [](FBot& B)

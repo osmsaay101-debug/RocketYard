@@ -23,6 +23,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/SeaCatch.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogOpenSeaShark, Log, All);
+
 namespace OpenSeaLocal
 {
 	/** SM_Shark's own space (cm, head +X): the middle between its teeth, and the top of its fin */
@@ -96,7 +98,9 @@ bool FOpenSeaRules::Step(const FOpenSeaSharkRow& R, const FOpenSeaLook& Look, fl
 		}
 		const bool bHome = GoesHome(R, Look);
 		Waited += bHome ? 0.f : Dt;
-		if (Look.Shore > R.BiteDistance || Waited > R.Patience || (Look.Apart < R.TooNear && !bHome))
+		// Near it counts only when he has had the time to turn round: its first circle may lead it past him
+		const bool bAtIt = Look.Apart < R.TooNear && !bHome && Age >= 2.f * R.RiseSeconds;
+		if (Look.Shore > R.BiteDistance || Waited > R.Patience || bAtIt)
 		{
 			Phase = EOpenSeaSharkPhase::Charging;
 		}
@@ -387,6 +391,9 @@ void AOpenSeaShark::ServerTick(double Now, float Dt)
 	const FOpenSeaLook Look = LookAtHim(Dt);
 	if (Rules.Step(R, Look, Dt))
 	{
+		UE_LOG(LogOpenSeaShark, Log, TEXT("G-169: %s %s him after %.1f s: %.0f cm from the shore, %.0f from it, out of the water for %.1f s"), *GetNameSafe(State.Prey),
+			Rules.Phase == EOpenSeaSharkPhase::Charging ? TEXT("- the shark comes for") : Rules.Phase == EOpenSeaSharkPhase::Biting ? TEXT("- it has") : TEXT("- it leaves"),
+			Now - State.Since, Look.Shore, Look.Apart, FMath::Min(Look.DryFor, 999.f));
 		SetPhase(Rules.Phase, Now);
 	}
 	else if (Rules.Phase == EOpenSeaSharkPhase::Leaving && Rules.Age > R.LeaveSeconds)

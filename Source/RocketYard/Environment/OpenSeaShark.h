@@ -30,8 +30,8 @@ struct ROCKETYARD_API FOpenSeaSharkRow : public FTableRowBase
 	/** So long it only circles him. The time stands still while he comes nearer to the shore at HomeSpeed at least */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float Patience = 20.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float HomeSpeed = 60.f;
-	/** Nearer to the middle of its body than this he asks for it */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float TooNear = 330.f;
+	/** Nearer to the middle of its body than this he asks for it, from twice RiseSeconds on */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float TooNear = 480.f;
 	/** The way up; it bites nobody before that is over */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float RiseSeconds = 2.5f;
 	/** So long out of the water and it gives up */

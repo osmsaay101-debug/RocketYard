@@ -21,7 +21,7 @@ SWIMS = [("fishing pier, 10 m beyond its end", V(-11650, -7000, 20)), ("seaward 
 
 
 def island():
-    return unreal.SubsystemBlueprintLibrary.get_world_subsystem(T.world(0), unreal.RYIslandSafety)
+    return next(i for i in unreal.ObjectIterator(unreal.RYIslandSafety) if i.get_world() == T.world(0))
 
 
 def copy_in(w, of):
@@ -29,7 +29,7 @@ def copy_in(w, of):
     if w == of:
         return T.pawn(w)
     name = T.pawn(of).player_state.get_player_name()
-    return next(a for a in T.actors(w, unreal.CH_Prisoner) if a != T.pawn(w) and a.player_state and a.player_state.get_player_name() == name)
+    return next((a for a in T.actors(w, unreal.CH_Prisoner) if a != T.pawn(w) and a.player_state and a.player_state.get_player_name() == name), None)
 
 
 def move(of, at):
@@ -40,7 +40,7 @@ def move(of, at):
 
 def shark_of(w, of):
     him = copy_in(w, of)
-    return next((s for s in T.actors(w, unreal.OpenSeaShark) if s.get_prey() == him), None)
+    return next((s for s in T.actors(w, unreal.OpenSeaShark) if him and s.get_prey() == him), None)
 
 
 def flat(a, b):
@@ -57,13 +57,19 @@ def per_tick(dt):
     for of in (0, 1):
         for w in (0, 1):
             s, p = shark_of(w, of), copy_in(w, of)
-            row["%d_%d" % (w, of)] = (T.ename(s.get_phase()) if s else None, s.get_actor_location() if s else None, p.get_actor_location(), p.is_seated())
+            row["%d_%d" % (w, of)] = (T.ename(s.get_phase()) if s else None, s.get_actor_location() if s else None, p.get_actor_location() if p else V(0, 0, 0), bool(p and p.is_seated()))
     S["rec"].append(row)
+    if S["clock"] >= S.get("say", 0):
+        S["say"] = S["clock"] + 1.0
+        for of in (1, 0):
+            T.log("%.1f s %s: %s" % (S["clock"] - S["sea_at"], T.side(of), " | ".join("%s %s %s, %.0f from the shore, its shark %s" % (
+                T.side(w), [round(v) for v in row["%d_%d" % (w, of)][2].to_tuple()], getattr(getattr(copy_in(w, of), "character_movement", None), "movement_mode", None),
+                island().get_shore_distance(row["%d_%d" % (w, of)][2]), row["%d_%d" % (w, of)][0]) for w in (0, 1))))
     age = lambda phase: S["clock"] - next((r["t"] for r in S["rec"] if r["1_1"][0] == phase), S["clock"])
     if row["1_1"][0] == "CIRCLING" and age("CIRCLING") > 3.4 and "circling" not in S["shot"]:
         S["shot"].add("circling")
         eye = T.pawn(1).get_editor_property("first_person_camera").get_world_location()
-        T.capture(1, eye, row["1_1"][1] + V(0, 0, 60), "circling_as_the_guest_sees_it")
+        T.capture(1, eye + V(0, 0, 25), row["1_1"][1] + V(0, 0, 60), "circling_as_the_guest_sees_it", hide=[T.pawn(1)] + list(T.actors(1, unreal.ItemPickupActor)))
     if row["1_1"][0] == "BITING" and age("BITING") > 0.12 and "bite" not in S["shot"]:
         S["shot"].add("bite")
         s = shark_of(1, 1)
@@ -82,6 +88,9 @@ def s_places():
         T.check("below: " + name, isl.is_below_island(at), "")
     for name, at in SWIMS:
         d = isl.get_shore_distance(at)
+        if "guard ship" in name and not any(a.static_mesh_component.static_mesh and a.static_mesh_component.static_mesh.get_name() == "SM_Boat_GuardShip" and not a.get_editor_property("hidden") for a in T.actors(0, unreal.StaticMeshActor)):
+            T.log("the guard ship is not in at this hour: %.0f cm from the shore there" % d)
+            continue
         T.check("free of the shark: " + name, 0 <= d < 2000, "%.0f cm from the shore" % d)
     S["back0"] = isl.get_times_put_back()
     S["below"] = BELOW[0][1]
@@ -122,7 +131,7 @@ def c_host_back():
     T.check("the host is back where he stood", flat(at, S["stood"]) < 60 and abs(at.z - S["stood"].z) < 60, "%.0f cm off" % flat(at, S["stood"]))
     # Out to sea, both at once
     isl = island()
-    for k, at, way, far in ((1, V(-10700, -7000, 20), V(-1, 0, 0), 2750), (0, V(-1000, -16200, 20), V(0, -1, 0), 2700)):
+    for k, at, way, far in ((1, V(-10700, -7000, 20), V(-1, 0, 0), 2750), (0, V(-11500, -12000, 20), V(-1, 0, 0), 2700)):
         while isl.get_shore_distance(at) < far:
             at = at + way * 50
         T.log("%s goes to sea at %.0f %.0f, %.0f cm from the shore" % (T.side(k), at.x, at.y, isl.get_shore_distance(at)))
@@ -141,7 +150,7 @@ def c_two():
 
 
 def s_host_home():
-    S["swims"][0] = V(0, 1, 0)
+    S["swims"][0] = V(1, 0, 0)
 
 
 def guest_ashore():
@@ -160,6 +169,8 @@ def c_guest():
         T.log("%s: %s" % (T.side(w), {k: round(v, 1) for k, v in when.items()}))
         bites = [r for r in rec if r[key][0] == "BITING"]
         T.check("%s: he is in its jaws" % T.side(w), len([r for r in bites if r[key][3]]) > 0.8 * len(bites) > 0, "%d of %d" % (len([r for r in bites if r[key][3]]), len(bites)))
+        if not bites:
+            continue
         off = max(flat(r[key][1], r[key][2]) for r in bites[3:]) if len(bites) > 3 else 9999
         T.check("%s: the shark is at him while it bites" % T.side(w), off < 420, "%.0f cm" % off)
         at = copy_in(w, 1).get_actor_location()
