@@ -29,7 +29,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Ladder")
 	float LadderSpeed = 62.f;
 	/** G-174: "falling" by the engine's word, but something under or beside him holds him up (wedged between two rocks, on the edges of two
-	 *  crates): no floor to jump from is ever found there, so this counts as one */
+	 *  crates): this counts as a floor to jump from. A precaution: RocketYard.Jump.Wedged jumps out of its three traps without it */
 	bool IsHeldUp() const;
 
 	virtual bool CanAttemptJump() const override;

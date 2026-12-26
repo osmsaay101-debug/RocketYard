@@ -47,6 +47,7 @@ namespace JumpTest
 			World->BeginPlay();
 			PC = Spawn<APC_PrisonerController>(FVector::ZeroVector);
 			Prisoner = Spawn<ACH_Prisoner>(FVector(-15000.0, 0.0, 100.0));
+			PC->SetAsLocalPlayerController(); // else nobody moves his body
 			PC->Possess(Prisoner);
 			Move = CastChecked<URYPrisonerMovementComponent>(Prisoner->GetCharacterMovement());
 			Wait(0.5f);
@@ -166,6 +167,7 @@ bool FRYJumpWedgedTest::RunTest(const FString& Parameters)
 	JumpTest::FYard Yard;
 	UCOMP_Stamina* Energy = Yard.Prisoner->GetStaminaComponent();
 	struct FCase { const TCHAR* Name; double X; };
+	// In none of these IsHeldUp() was needed (2026-12-26): the engine finds a floor in time. They show that he gets out, not that it is the cause
 	const FCase Cases[] = { { TEXT("between two crates"), 0.0 }, { TEXT("in a groove"), 2000.0 }, { TEXT("in a funnel"), 4000.0 } };
 	// two crates 50 cm apart: his capsule (34 cm) rests on both edges
 	Yard.Block(FVector(-125.0, 0.0, 100.0), FRotator::ZeroRotator, FVector(2.0, 4.0, 2.0));
@@ -205,6 +207,7 @@ bool FRYJumpWedgedTest::RunTest(const FString& Parameters)
 	Energy->RefillFull();
 	Yard.Space();
 	double Highest = 0.0;
+	const double OneJump = 100.0 + FMath::Square(Yard.Move->JumpZVelocity) / (2.0 * -Yard.Move->GetGravityZ()) + 15.0;
 	for (int32 i = 0; i < 30; ++i)
 	{
 		Yard.Prisoner->Jump();
@@ -216,7 +219,7 @@ bool FRYJumpWedgedTest::RunTest(const FString& Parameters)
 			break;
 		}
 	}
-	TestTrue(TEXT("no second jump in the air"), Highest < 88.0 + 135.0);
+	TestTrue(TEXT("no second jump in the air"), Highest < OneJump);
 	return true;
 }
 
