@@ -21,10 +21,6 @@ SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 PLANTS = {"PalmA": ((12, 28, 75), 70, 9), "PalmB": ((12, 28, 75), 70, 9), "PalmYoung": ((7, 14, 30), 40, 9), "SeaTree": ((11, 26, 75), 70, 9),
           "ShoreBush": ((5, 10, 24), 30, 3), "Fern": ((4, 7, 15), 20, 2), "GrassTuftA": ((4, 7, 15), 18, 0), "GrassTuftB": ((4, 7, 15), 18, 0),
           "BeachGrass": ((5, 9, 18), 22, 0), "BeachVine": ((5, 9, 18), 18, 0)}
-# G-187, the yard (import_dorm_garden_g187.py)
-PLANTS.update({"Garden_" + k: v for k, v in {
-    "TyreA": ((6, 12, 26), 25, 3), "TyreB": ((6, 12, 26), 25, 3), "Drum": ((6, 12, 26), 25, 3), "PalletBox": ((6, 12, 26), 25, 3), "WildTuft": ((5, 9, 18), 18, 2),
-    "BedA": ((8, 15, 34), 25, 3), "BedB": ((8, 15, 34), 25, 3), "Hedge": ((8, 15, 34), 20, 9), "IvyA": ((8, 15, 34), 20, 3), "IvyB": ((8, 15, 34), 20, 3)}.items()})
 CLIFF_FAR = 62.0                                                                  # metres from the middle of a piece
 SOWN_FAR = {"GrassTuftA": 5500, "GrassTuftB": 3800, "BeachGrass": 6500, "Fern": 7000, "Rock_Pebbles": 4500, "SeaWrack": 5500, "BeachVine": 6500}
 SMALL = 170.0                                                                     # a thing is drawn up to this many times its radius
