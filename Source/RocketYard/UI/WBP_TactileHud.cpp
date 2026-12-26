@@ -896,7 +896,7 @@ void UWBP_TactileHud::MovePointer(const AActor* Station)
 {
 	const IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
 	FVector At;
-	FVector2D Part;
+	FVector2D Part = FVector2D::ZeroVector;
 	const bool bShow = TS && TS->TactilePointer(At) && ScreenPart(At, Part);
 	SetShown(PointerDot, bShow);
 	if (UCanvasPanelSlot* S = bShow ? Cast<UCanvasPanelSlot>(PointerDot->Slot) : nullptr)
@@ -907,7 +907,7 @@ void UWBP_TactileHud::MovePointer(const AActor* Station)
 
 void UWBP_TactileHud::MoveTag()
 {
-	FVector2D Part;
+	FVector2D Part = FVector2D::ZeroVector;
 	const bool bShow = bWantVisible && !PolledState.Tag.IsEmpty() && ScreenPart(PolledState.TagAt, Part);
 	SetShown(TagTape, bShow);
 	if (UCanvasPanelSlot* S = bShow ? Cast<UCanvasPanelSlot>(TagTape->Slot) : nullptr)

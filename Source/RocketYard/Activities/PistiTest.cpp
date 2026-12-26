@@ -533,7 +533,10 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	Wait(1.f);
 	TestEqual(TEXT("he may have his place back until the deck ends"), Sit(3), 3);
 	Wait(0.3f);
-	TestTrue(TEXT("with his own cards"), Private(3).Num() == Shown.InHand[3] && Secret());
+	// Not Secret(): stool 1 is empty since the stun, nobody holds the hand that the server plays for it
+	AddInfo(FString::Printf(TEXT("back on his stool: %d cards here, %d in the rules, %d shown; stool 1: %d here, %d in the rules"), Private(3).Num(),
+		Table->Rules.GetHand(Table->PlayerOfSeat(3)).Num(), Shown.InHand[3], Private(1).Num(), Table->Rules.GetHand(Table->PlayerOfSeat(1)).Num()));
+	TestTrue(TEXT("with his own cards"), Private(3) == Table->Rules.GetHand(Table->PlayerOfSeat(3)) && Private(3).Num() == Shown.InHand[3] && Private(1).Num() == 0);
 	P[3]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);
 	Table->PistiTarget = 1;
 	for (Guard = 0; Shown.Phase == EPistiPhase::Play && Guard < 90; ++Guard)

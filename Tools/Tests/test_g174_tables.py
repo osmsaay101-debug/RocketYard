@@ -133,6 +133,11 @@ def play():
             call(k, "Debug_LocalInput 0")
 
 
+def unit():
+    """In the same start of the editor: the test of the card table (its result stands in the editor's log)"""
+    unreal.SystemLibrary.execute_console_command(None, "Automation RunTests RocketYard.Pisti.Table")
+
+
 O, P = unreal.OkeyTable, unreal.PistiTable
 T.run("g174_tables", [
     (2.5, lambda: place(O)), (0.8, lambda: look(O)), (0.5, lambda: use(0)), (0.8, lambda: look(O)), (0.3, lambda: use(1)), (2.0, c_sit),
@@ -143,4 +148,4 @@ T.run("g174_tables", [
     (2.0, lambda: deal(True, 0)), (11.0, lambda: c_hand("Seri")), (1.0, lay), (1.5, throw), (2.0, lambda: c_open("hundred", 17, 1.2)), (1.0, up),
     # the card table
     (1.5, lambda: place(P)), (0.8, lambda: look(P)), (0.5, lambda: use(0)), (0.8, lambda: look(P)), (0.3, lambda: use(1)), (2.0, lambda: call(0, "Debug_LocalInput 0")),
-    (5.0, lambda: c_cards("pisti"))] + [(0.35, play)] * 14 + [(1.0, lambda: c_cards("pisti_later")), (0.5, lambda: None)])
+    (5.0, lambda: c_cards("pisti"))] + [(0.35, play)] * 14 + [(1.0, lambda: c_cards("pisti_later")), (1.0, unit), (40.0, lambda: None)])
