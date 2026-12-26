@@ -4544,14 +4544,30 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Lambalar ve gölge ışığı duruyor, ada açılıyor.
     - [x] Kullanıcı oyunda gördü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Harita peyzajdan önceki dosyadan alındı, üstüne yalnız 10 duvar lambası ve gölge ışığı kondu (`place_yard_lights_g187.py`).
-- [ ] **G-190** Boks torbası daha çok sallansın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-190-boks-torbasi
+- [x] **G-190** Boks torbası daha çok sallansın — ✅ 2026-12-26 · Kişi 3 · e40c2ac2 · PR #213
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/GymBag.*`
   - **Sorun:** (2026-12-26, kullanıcı) "boks torbası çok az sallanıyor arttır." Bir yumruk torbayı en fazla 9–10° oynatıyor, sallantı her gidiş gelişte yarıya iniyor.
   - **Yapılacak:** Yumruk, çarpan beden ve top torbayı belirgin sallasın, sallantı daha uzun sürsün. Torba kendi direğine girmesin.
   - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
+    - [x] Üst üste yumrukta torba direğe girmiyor.
+<<<<<<< HEAD
+=======
+  - **Yapılan:** Tek yumruk torbayı 23° sallıyor (eskisi yaklaşık 8°, yeni ölçümden hesaplandı). Üst üste yumrukta 30°'ye kadar açılıyor, kendi direğine doğru en fazla 18°. Sallantı her gidiş gelişte yarıya değil, dörtte bir azalıyor. Çarpan top ve ağırlık da daha çok sallıyor (`BagMass` 32 → 20). Ayarlar `GymBag.h` içinde: `PunchSpeed`, `MostTilt`, `MostTiltToPost`, `Damping`.
+  - **Test:** `Tools/Tests/test_g190_bag.py` 5/5 (host yumruk atıyor, misafir izliyor). Top ve ağırlıkla vurmak denenmedi; kullanıcı henüz oyunda denemedi.
+
+- [ ] **G-191** Gardiyan gözü (şüphe göstergesi): kötü ve hatalı animasyon — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-191-suphe-gozu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_GuardEye.*`, `Tools/Blender/make_guard_eye_g191.py` (yeni), `Content/UI/Theme/Scrap/T_Scrap_Eye*`, `T_Scrap_Iris`
+  - **Sorun:** (2026-12-26, kullanıcı) "şüphe animasyonu çok kötü olmuş ve buglı düzelt". Kapak düz bir levha gibi kayıyor ve göz köşelerine oturmuyor; göz bebeği titriyor; yazı gardiyan bir görüp bir görmeyince yanıp sönüyor; şüphe artınca fotoğraf büyüyor ama arkasındaki göz yerinde kalıyor.
+  - **Yapılacak:**
+    1. Göz yeniden çizilsin: köşelerinden kapanan kapaklar, ayrı kaş, büyüyüp küçülen göz bebeği.
+    2. Hareket yeniden yazılsın: göz kırpma, bakış ve kaş ayrı ayrı; titreme ve yanıp sönme olmasın.
+  - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
-    - [ ] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
-    - [ ] Üst üste yumrukta torba direğe girmiyor.
+    - [ ] Motorun ekran resminde göz bütün hâllerinde düzgün.
+    - [ ] Oyunda denendi.
+>>>>>>> origin/main
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
