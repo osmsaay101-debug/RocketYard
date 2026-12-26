@@ -30,6 +30,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	TickFeedback(InDeltaTime);
 	TickUpgrade(InDeltaTime);
 	FitQuotaBar(MyGeometry.GetLocalSize().X);
+	TickToolDock(InDeltaTime); // G-174
 
 	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
 	{
@@ -156,6 +157,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Show(Part, Screen == ERYStationScreen::Whole);
 			}
 			Show(CashBox, Screen != ERYStationScreen::Nothing);
+			bAtGameTable = Screen != ERYStationScreen::Whole; // G-174: the tool dock hides itself
 
 			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
@@ -336,7 +338,9 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			}
 			// G-114: at a station and with the bag open its place belongs to their panel
-			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			const APC_PrisonerController_K2* MyPC = Cast<APC_PrisonerController_K2>(PC);
+			const bool bFind = MyPC && MyPC->IsFindChoiceOpen(); // G-174: [E] answers that first
+			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen && !bFind ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
@@ -416,6 +420,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				CachedSmokeSlot = SmokeSlot;
 				CachedOwnedSlots = OwnedSlots;
+				ShowToolDock(); // G-174: he took, chose or put away a tool
 				for (int32 Tool = UCOMP_PrisonerTools::Pick; Tool <= UCOMP_PrisonerTools::Lamp; ++Tool)
 				{
 					if (UWidget* ToolCol = WidgetTree->FindWidget(*FString::Printf(TEXT("HotbarCol_%d"), Tool + 1)))

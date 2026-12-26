@@ -94,6 +94,8 @@ namespace RocketYardSessions
 	{
 		FSessionMeta Meta;
 		FInventoryItemData Item;
+		/** G-174: where it lay; he answers from near there */
+		FVector Place = FVector::ZeroVector;
 	};
 
 	/** Active work-station mini-game session (F1-02). */

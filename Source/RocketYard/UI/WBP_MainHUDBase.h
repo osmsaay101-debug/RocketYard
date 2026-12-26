@@ -96,6 +96,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsInventoryOpen() const { return bIsInventoryOpen; }
 
+	/** G-174: the tool squares are away; this shows them for a moment (a tool was chosen or taken). With the bag open they stay */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ShowToolDock();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsToolDockShown() const;
+
+	/** G-174: how much of the dock is seen (0..1) with so many seconds left */
+	static float ToolDockAlpha(float SecondsLeft, bool bBag, bool bGame);
+
+	UTexture2D* GetItemIcon(const FInventoryItemData& Item) const { return ResolveItemIcon(Item); }
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenUpgradeMenu();
 
@@ -501,6 +513,14 @@ private:
 	TObjectPtr<class USizeBox> QuotaBarBox;
 
 	void FitQuotaBar(float ScreenWidth);
+
+	// G-174 (WBP_MainHUD_Dock.cpp)
+	void TickToolDock(float DeltaTime);
+	float ToolDockLeft = 0.f;
+	bool bAtGameTable = false;
+	/** The bag closes by itself when he has not touched the mouse for a while */
+	float BagIdle = 0.f;
+	FVector2D BagCursor = FVector2D::ZeroVector;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_RocketStage;

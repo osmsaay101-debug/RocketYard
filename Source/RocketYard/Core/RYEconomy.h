@@ -67,6 +67,10 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CaveStoneCoins = 6;
 
+	/** G-174: whatever takes energy (running, jumping, a blow, a cob ...) takes this much of its own number (UCOMP_Stamina::Costs) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float EnergyUse = 1.f;
+
 	/** The table's row, or the values above */
 	static const FRYEconomyRow& Get();
 

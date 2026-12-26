@@ -20,6 +20,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_ChoicePromptBase.h"
+#include "UI/WBP_FindChoice.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
@@ -284,7 +285,46 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	Super::Client_OpenContrabandChoiceUI_Implementation(OfferId, FoundItem);
-	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+	if (!IsLocalController())
+	{
+		return;
+	}
+	// G-174: a strip below the crosshair; the game goes on around it
+	if (!FindChoice)
+	{
+		FindChoice = CreateWidget<UWBP_FindChoice>(this, UWBP_FindChoice::StaticClass());
+	}
+	if (FindChoice)
+	{
+		if (!FindChoice->IsInViewport())
+		{
+			FindChoice->AddToViewport(4);
+		}
+		FindChoice->AddOffer(OfferId, FoundItem);
+	}
+}
+
+void APC_PrisonerController_K2::Client_CloseContrabandChoice_Implementation(int32 OfferId)
+{
+	if (FindChoice)
+	{
+		FindChoice->RemoveOffer(OfferId);
+	}
+}
+
+bool APC_PrisonerController_K2::IsFindChoiceOpen() const
+{
+	return FindChoice && FindChoice->IsOpen();
+}
+
+bool APC_PrisonerController_K2::ScrollFindChoice(int32 Step)
+{
+	return FindChoice && FindChoice->Scroll(Step);
+}
+
+bool APC_PrisonerController_K2::ConfirmFindChoice()
+{
+	return FindChoice && FindChoice->Confirm();
 }
 
 void APC_PrisonerController_K2::Client_OpenTradeUI_Implementation(AActor* Ship)
@@ -682,7 +722,7 @@ void APC_PrisonerController_K2::K2_TestChoice()
 	TestItem.QuotaValue = 5;
 	if (HasAuthority())
 	{
-		OfferContrabandFind(TestItem, this);
+		OfferContrabandChoice(TestItem, nullptr); // G-174: the strip of the felled tree
 	}
 	else
 	{

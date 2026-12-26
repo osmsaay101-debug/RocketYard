@@ -12,6 +12,7 @@ class ARocketSiteBase;
 class AWorkNodeBase;
 class UWBP_AdminPanel;
 class UWBP_ChoicePromptBase;
+class UWBP_FindChoice;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
 class UWBP_MatchEndBase;
@@ -55,6 +56,7 @@ public:
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
 
 	virtual void Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem) override;
+	virtual void Client_CloseContrabandChoice_Implementation(int32 OfferId) override;
 	virtual void Client_OpenTradeUI_Implementation(AActor* Ship) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite) override;
@@ -65,6 +67,11 @@ public:
 	virtual void Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity) override;
 	virtual void Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
+
+	/** G-174, own machine: the wheel and the key belong to the strip about the find while it is there; true = it took them */
+	bool ScrollFindChoice(int32 Step);
+	bool ConfirmFindChoice();
+	bool IsFindChoiceOpen() const;
 
 	// ---- F2-04 window manager (PC_PrisonerController_K2_Windows.cpp) ----
 
@@ -230,6 +237,10 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_PreGameHint> PreGameHint;
+
+	/** G-174: made when the first find is offered to him */
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_FindChoice> FindChoice;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_AdminPanel> AdminPanel;
