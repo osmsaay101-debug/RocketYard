@@ -1238,17 +1238,51 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		Saved.BasketLevel = O->BasketLevel;
 		Saved.Inside = O->Inside; // G-118
 		Saved.ToolSlot = static_cast<uint8>(O->GetToolSlot()); // G-103
-		if ((!O->AsGoods(Saved.Item) && !Saved.bBasket && !O->IsTool()) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
+		const bool bFind = !O->AsGoods(Saved.Item) && !Saved.bBasket && !O->IsTool();
+		const bool bInMine = (O->IsLoot() || bFind) && Cave && Cave->IsInCave(O->GetActorLocation(), true);
+		if (O->IsJunk() || (bInMine && !O->GetHolder()))
 		{
 			return; // what lies in the mine goes with the old tunnels
+		}
+		if (bFind)
+		{
+			Saved.FindRow = O->RowName; // G-175
+			Saved.FindLuck = O->LootLuck;
+			Saved.FindWear = O->Wear;
 		}
 		const ATuktuk* Tuktuk = Cast<ATuktuk>(O->GetAttachParentActor());
 		Saved.bOnTuktuk = Tuktuk != nullptr;
 		Saved.At = Tuktuk ? O->GetActorTransform().GetRelativeTransform(Tuktuk->GetBed()->GetComponentTransform())
 			: FTransform(O->GetActorQuat(), O->GetHolder() || O->Place == EPlace::Loose ? O->SafeSpot : O->GetActorLocation());
+		if (O->GetHolder() && (bInMine || bFind))
+		{
+			Saved.At.SetLocation(bInMine ? Cave->GetHallWakeLocation() : O->GetHolder()->GetActorLocation()); // G-175: not where he found it
+		}
 		Saved.At.SetScale3D(FVector::OneVector);
 		Out.Add(Saved);
 	});
+	// G-175: a fish that is no goods at the moment. It lies there as goods afterwards
+	auto AddFish = [&Out](const FInventoryItemData& Fish, const FVector& Where)
+	{
+		FRYSavedGoods& Saved = Out.AddDefaulted_GetRef();
+		Saved.Item = Fish;
+		Saved.At = FTransform(Where);
+	};
+	for (TActorIterator<AFishSurgery> It(World); It; ++It)
+	{
+		FInventoryItemData Fish;
+		if (It->GetLeftFish(Fish))
+		{
+			AddFish(Fish, It->GetActorLocation() + FVector(0.0, 0.0, 6.0));
+		}
+	}
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		if (const ACaughtSeaActor* Held = It->GetHeldFloppingFish(); IsValid(Held) && Held->IsLivingFish())
+		{
+			AddFish(FRYSeaCatch::FishItem(Held->GetCatchType(), Held->GetWeightKg()), It->GetActorLocation());
+		}
+	}
 }
 
 void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
@@ -1280,9 +1314,14 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
 		const FTransform At = Bed ? Saved.At * FTransform(Bed->GetComponentQuat(), Bed->GetComponentLocation()) : Saved.At;
 		if (ACaveOddity* Piece = Saved.ToolSlot > 0 ? Make(World, ToolRow(Saved.ToolSlot), 0, NoLuck, At.GetLocation(), FVector::ZeroVector)
+			: !Saved.FindRow.IsNone() ? Make(World, Saved.FindRow, 0, Saved.FindLuck, At.GetLocation(), FVector::ZeroVector)
 			: Saved.bBasket ? Basket(Saved, At.GetLocation()) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
 		{
 			Piece->SafeSpot = At.GetLocation();
+			if (Saved.FindWear > 0)
+			{
+				Piece->SetWear(Saved.FindWear);
+			}
 			if (Bed)
 			{
 				OnBed.Emplace(Piece, Saved.At);

@@ -313,7 +313,14 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	ACasinoGame::ServerRefundAll(GetWorld(), OfflineRecords); // G-153: no money may lie on a table or wait for a player who left
 	URY_SaveGame* Save = NewObject<URY_SaveGame>(this);
 	Save->SavedAt = FDateTime::Now();
-	Save->Day = GS->CurrentDay;
+	// G-175: from the pause menu it can be any time. Loading begins with a morning; at night the day is over and settled (EvaluateDailyQuota), so it
+	// is the next one, else the quota would be paid or missed twice
+	const bool bNight = GS->CurrentPhase == EDayPhase::Night;
+	Save->Day = GS->CurrentDay + (bNight ? 1 : 0);
+	if (!bNight && GS->DailyQuotaCurrent > 0)
+	{
+		Save->Delivered = GS->DailyQuotas;
+	}
 	Save->SharedVaultCoins = GS->SharedVaultCoins;
 	Save->PeakPlayers = GS->PeakPlayers;
 	Save->RocketPartsBuilt = GS->RocketPartsBuilt;
@@ -321,12 +328,13 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->NightsSinceCasino = GS->NightsSinceCasino;
-	Save->QuotaToolMultiplier = QuotaToolMultiplier;
+	Save->QuotaToolMultiplier = bNight ? MeasureToolQuota() : QuotaToolMultiplier;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		Save->RocketPartsBuilt = It->PartsBuilt;
 		Save->RocketChairs = It->SaveChairs();
+		It->SaveWork(Save->RocketWork, Save->RocketTaskLook);
 		break;
 	}
 	for (const APlayerState* PSBase : GS->PlayerArray)
@@ -379,6 +387,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
+		It->ApplyLoadedWork(PendingLoad->RocketWork, PendingLoad->RocketTaskLook);
 	}
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{
@@ -390,6 +399,22 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds, PendingLoad->CartFindWear);
 	}
 	InitializeDailyQuotas();
+	if (PendingLoad->Delivered.Num() > 0)
+	{
+		// G-175: not through RecountQuota: what has paid does not pay again
+		GS->DailyQuotaCurrent = 0;
+		for (FResourceQuotaEntry& Entry : GS->DailyQuotas)
+		{
+			if (const FResourceQuotaEntry* Old = PendingLoad->Delivered.FindByPredicate([&Entry](const FResourceQuotaEntry& E) { return E.ResourceId == Entry.ResourceId; }))
+			{
+				Entry.bPaid = Old->bPaid;
+				Entry.CurrentAmount = Old->bPaid ? Entry.TargetAmount : FMath::Clamp(Old->CurrentAmount, 0, Entry.TargetAmount);
+			}
+			GS->DailyQuotaCurrent += Entry.CurrentAmount;
+		}
+		GS->OnDailyQuotasUpdated.Broadcast(GS->DailyQuotas);
+		GS->OnQuotaUpdated.Broadcast(GS->DailyQuotaCurrent, GS->DailyQuotaTarget);
+	}
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
 	ApplyEnergyCut();
 	bLoadedFromSave = true;

@@ -425,6 +425,32 @@ void UCOMP_PrisonerCarry::DropThing()
 	Thing->ForceNetUpdate();
 }
 
+void UCOMP_PrisonerCarry::EmptyHands()
+{
+	ACH_Prisoner* P = Prisoner();
+	if (!P->HasAuthority())
+	{
+		return;
+	}
+	if (ACaughtSeaActor* Fish = P->GetHeldFloppingFish())
+	{
+		Fish->DropFromHolder(P);
+	}
+	if (WhatIsInHands() == ERYInHands::OtherSide)
+	{
+		ACaveOddity::HandleDrop(P);
+	}
+	if (CarriedActor)
+	{
+		DropThing();
+	}
+	if (AActor* Kept = CarriedActor)
+	{
+		Server_DropCarriedActor_Implementation(); // its own rule wanted something he cannot do now
+		Kept->ForceNetUpdate();
+	}
+}
+
 void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
 {
 	ACH_Prisoner* P = Prisoner();

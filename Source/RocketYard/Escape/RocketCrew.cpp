@@ -132,6 +132,25 @@ void ARocketSiteBase::ServerForgetWork()
 	KeptWork.Data.Reset();
 }
 
+void ARocketSiteBase::SaveWork(TArray<uint8>& OutWork, int32& OutLook) const
+{
+	OutWork = KeptWork.Part == PartsBuilt ? KeptWork.Data : TArray<uint8>();
+	OutLook = TaskLook;
+}
+
+void ARocketSiteBase::ApplyLoadedWork(const TArray<uint8>& InWork, int32 InLook)
+{
+	if (!HasAuthority() || InLook < 0)
+	{
+		return; // from an older save
+	}
+	TaskLook = static_cast<uint8>(FMath::Clamp(InLook, 0, 250)); // the kept work belongs to it
+	OnRep_TaskLook();
+	KeptWork.Part = static_cast<uint8>(PartsBuilt);
+	KeptWork.Data = InWork;
+	OnRep_KeptWork();
+}
+
 void ARocketSiteBase::OnRep_KeptWork()
 {
 	UpdateRig();

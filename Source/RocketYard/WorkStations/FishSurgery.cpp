@@ -173,6 +173,12 @@ void AFishSurgery::Tick(float DeltaSeconds)
 	}
 }
 
+bool AFishSurgery::GetLeftFish(FInventoryItemData& Out) const
+{
+	Out = bCutBegun ? FRYSeaCatch::Spoiled(Fish) : Fish;
+	return !bOver && !IsShark() && !Fish.ItemId.IsNone();
+}
+
 void AFishSurgery::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (IsValid(View))

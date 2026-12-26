@@ -78,6 +78,9 @@ public:
 	/** G-169, server: the sea takes him (AOpenSeaShark). A fish swims off, finds and balls go back their own way, and any other thing waits on the dry
 	 *  ground at Dry (his feet were there). Tools, money and bag stay with him */
 	void LoseAtSea(const FVector& Dry);
+	/** G-175, server: whatever is in his hands goes to the ground where he is, he may or may not: he is about to be somewhere else, or gone. His own
+	 *  tools stay with him */
+	void EmptyHands();
 	/** Dry ground before his feet, never behind a wall; else right below him. False: there is none */
 	static bool FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround);
 

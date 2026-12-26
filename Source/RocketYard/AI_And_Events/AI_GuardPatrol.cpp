@@ -1378,6 +1378,18 @@ bool AAI_GuardPatrol::CanFollow(const ACH_Prisoner* Prisoner) const
 		&& FVector::Dist2D(Where, GetActorLocation()) < FGuardRulesRow::Get().FollowRange;
 }
 
+bool AAI_GuardPatrol::IsAnyoneAfter(const ACH_Prisoner* Prisoner)
+{
+	for (TActorIterator<AAI_GuardPatrol> It(Prisoner->GetWorld()); It; ++It)
+	{
+		if (It->bIsAlerted && It->ChaseTarget == Prisoner)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
 {
 	if (!World || World->GetNetMode() == NM_Client || !Prisoner)

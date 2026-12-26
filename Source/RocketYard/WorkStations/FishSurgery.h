@@ -33,6 +33,9 @@ public:
 	/** Server: a shark that lies on its back on the shore. OnItsBack = where the mesh of DT_SeaCatch's row Shark lies (whoever calls hides his own until OnOver) */
 	static AFishSurgery* BeginWithShark(ACH_Prisoner* Who, const FTransform& OnItsBack, float Kg);
 
+	/** G-175, for the save: what Finish() would leave of the fish now; false: a shark, or it is over */
+	bool GetLeftFish(FInventoryItemData& Out) const;
+
 	FRYSurgeryOver OnOver;
 
 	virtual void Tick(float DeltaSeconds) override;

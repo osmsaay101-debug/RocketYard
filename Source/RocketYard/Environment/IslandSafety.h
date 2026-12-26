@@ -46,6 +46,13 @@ struct ROCKETYARD_API FIslandSafetyRow : public FTableRowBase
 	/** Below the island again within this time: not back to the same place; the third time he wakes up in the dorm */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Below") float AgainSeconds = 20.f;
 
+	/** G-175, "Sıkıştım" in the pause menu: he stands still so long first (s), then again only after UnstuckEvery, to ground at least UnstuckAway off;
+	 *  UnstuckLeave: he has got away by himself */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Stuck") float UnstuckWait = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Stuck") float UnstuckEvery = 60.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Stuck") float UnstuckAway = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Stuck") float UnstuckLeave = 300.f;
+
 	/** Ground no deeper under water than this is shore: he can stand there */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shore") float StandingDepth = 120.f;
 	/** The shore is kept as points this far apart */
@@ -109,8 +116,8 @@ public:
 	float GetShoreDistance(const FVector& At) const;
 	double ShoreDistance(const FVector& At, FVector2D& OutNearest) const;
 
-	/** Server: the nearest ground under the open sky with room for a standing prisoner; OutFeet is on it */
-	bool FindGroundNear(const FVector& At, FVector& OutFeet) const;
+	/** Server: the nearest ground under the open sky with room for a standing prisoner; OutFeet is on it, at least From away */
+	bool FindGroundNear(const FVector& At, FVector& OutFeet, double From = 0.0) const;
 
 	/** Server: the firm, dry ground he stood on last */
 	bool GetLastPlace(const ACH_Prisoner* Who, FVector& OutFeet) const;
