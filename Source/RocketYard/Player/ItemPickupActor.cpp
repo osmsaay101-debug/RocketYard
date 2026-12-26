@@ -136,6 +136,11 @@ void AItemPickupActor::InitDroppedItem(const FInventoryItemData& InItem, bool bI
 		Destroy();
 		return;
 	}
+	if (HasAuthority() && ACaveOddity::PopFromBag(GetWorld(), InItem, GetActorLocation(), TossVelocity) > 0)
+	{
+		Destroy(); // G-174: the duck comes out of the bag as a duck
+		return;
+	}
 	ItemData = InItem;
 	ItemData.SlotIndex = -1;
 	bIsContraband = bInIsContraband;

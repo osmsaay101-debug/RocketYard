@@ -495,6 +495,17 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 	UE_LOG(LogTemp, Log, TEXT("[G-52] day %d seed %d for %d: %d hidden places, %d stones, %d finds, %.0f m2 of soil"), State.Day, State.Seed, State.Team, Layout->Places.Num(), Layout->Rocks.Num(), Layout->Finds.Num(), SoilTotal * FMath::Square(DigCell / 100.f));
 }
 
+bool ADailyCave::IsAboveMine(const AActor* Thing)
+{
+	const ADailyCave* Cave = Thing && !Thing->IsA<ADailyCave>() ? Get(Thing->GetWorld()) : nullptr;
+	if (!Cave)
+	{
+		return false; // a trial map with another kind of mine
+	}
+	const FVector At = Thing->GetActorLocation();
+	return !Cave->IsInCave(At, false) || Cave->GetActorTransform().InverseTransformPosition(At).Z > 520.0; // the shaft and the upper station
+}
+
 bool ADailyCave::IsInCave(const FVector& WorldLoc, bool bOutsideHall) const
 {
 	const FVector P = GetActorTransform().InverseTransformPosition(WorldLoc);
