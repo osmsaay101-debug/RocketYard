@@ -9,6 +9,7 @@
 
 class ACH_Prisoner;
 class ADormBridgeGate;
+class AXRaySearch;
 class ASportsScoreboard;
 class UAnimSequence;
 class UStaticMeshComponent;
@@ -29,7 +30,11 @@ enum class EGuardAct : uint8
 	/** G-179: as a referee */
 	Whistle,
 	YellowCard,
-	RedCard
+	RedCard,
+	/** G-206: at the X-ray: the hand detector, "go on", takes something away */
+	Scan,
+	Pass,
+	Take
 };
 
 /** Which part of the island a guard looks after, decided by where the map placed them */
@@ -144,6 +149,17 @@ public:
 
 	/** G-143, server: this prisoner walks through the dead X-ray. True when a guard at the gate has his hands free and stops him */
 	static bool SearchAtGate(UWorld* World, const FVector& Gate, ACH_Prisoner* Prisoner);
+
+	/** G-205, server: who can search this prisoner at the live X-ray: near enough, by day, and with his hands free. Null: nobody */
+	static AAI_GuardPatrol* FindXRaySearcher(UWorld* World, const FVector& Gate, const ACH_Prisoner* Prisoner);
+	/** ... he goes over to him; the search tells him when it is over */
+	void BeginXRaySearch(AXRaySearch* Search);
+	void EndXRaySearch(ACH_Prisoner* Prisoner, bool bClean);
+	/** ... and nothing keeps him from it now */
+	bool IsAtXRaySearch(const AXRaySearch* Search) const;
+	AXRaySearch* GetXRaySearch() const { return XRaySearch.Get(); }
+	/** Every machine: the search whose detector he has in his hand (set by the search itself) */
+	TWeakObjectPtr<AXRaySearch> ShownSearch;
 
 	/** G-143, server: a prisoner who was at 100 gets a guard at his side; asked every few seconds. True when one sets out just now */
 	static bool CallToFollow(UWorld* World, ACH_Prisoner* Prisoner);
@@ -281,6 +297,12 @@ private:
 	UPROPERTY(Transient, Replicated)
 	TWeakObjectPtr<ACH_Prisoner> FriskTarget;
 	bool bSearching = false;
+	/** G-205, server: the search at the live X-ray, and what he does for a moment after it */
+	TWeakObjectPtr<AXRaySearch> XRaySearch;
+	TWeakObjectPtr<ACH_Prisoner> XRayDone;
+	float XRayTimer = 0.f;
+	bool bXRayClean = false;
+	void TickXRaySearch(float DeltaSeconds);
 	/** G-143: at the dead X-ray, not because of the prisoner's suspicion */
 	bool bGateSearch = false;
 	float FriskTimer = 0.f;

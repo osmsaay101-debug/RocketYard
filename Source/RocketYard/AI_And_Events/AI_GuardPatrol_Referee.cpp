@@ -115,7 +115,7 @@ bool AAI_GuardPatrol::TickReferee(float DeltaSeconds)
 
 void AAI_GuardPatrol::ShowSign()
 {
-	const EGuardAct Now = Act >= EGuardAct::Whistle ? Act : EGuardAct::None;
+	const EGuardAct Now = Act >= EGuardAct::Whistle && Act <= EGuardAct::RedCard ? Act : EGuardAct::None;
 	if (Now == SignShown || GetNetMode() == NM_DedicatedServer)
 	{
 		return;

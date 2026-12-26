@@ -234,6 +234,8 @@ struct FRYAnimInputs
 	bool bToolPlaced = false;
 	FTransform ToolPlace = FTransform::Identity;
 	FTransform ToolInHand = FTransform::Identity;
+	/** G-206: only the right arm goes with it, also while he is at an act */
+	bool bToolOneHand = false;
 	/** G-102: what each hand keeps hold of in his seat (FRYSeatGrips, but in the mesh component's space) */
 	bool bGrip[2] = { false, false };
 	FVector GripAt[2] = { FVector::ZeroVector, FVector::ZeroVector };

@@ -367,6 +367,7 @@ private:
 	float PlaceWeight = 0.f;
 	FTransform ToolPlace = FTransform::Identity;
 	FTransform ToolInHand = FTransform::Identity;
+	bool bToolOneHand = false;
 
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
@@ -1044,8 +1045,9 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	{
 		ToolPlace = In.ToolPlace; // kept while the arms come back
 		ToolInHand = In.ToolInHand;
+		bToolOneHand = In.bToolOneHand;
 	}
-	PlaceWeight = FMath::FInterpConstantTo(PlaceWeight, In.bToolPlaced && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 5.f);
+	PlaceWeight = FMath::FInterpConstantTo(PlaceWeight, In.bToolPlaced && (bOverlayAllowed || (In.bToolOneHand && Current == ERYAnimState::Act)) ? 1.f : 0.f, DeltaTime, 5.f);
 
 	Proxy->State = Current;
 	FString Weights = FString::Printf(TEXT("%.2f"), IdleWeight);
@@ -1475,6 +1477,10 @@ void FAnimNode_RYCharacter::ApplyToolPlace(FPoseContext& Out) const
 	const FTransform LeftWanted = FTransform(Left.GetRotation(), Left.GetLocation()) * By;
 	const float A = FMath::SmoothStep(0.f, 1.f, PlaceWeight);
 	PutHand(Out, 1, FMath::Lerp(Right.GetLocation(), Wanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Right.GetRotation(), Turn, A), false);
+	if (bToolOneHand)
+	{
+		return;
+	}
 	PutHand(Out, 0, FMath::Lerp(Left.GetLocation(), LeftWanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Left.GetRotation(), LeftWanted.GetRotation(), A), false);
 }
 

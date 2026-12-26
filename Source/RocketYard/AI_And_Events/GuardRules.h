@@ -55,6 +55,21 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float UnsearchedPass = 20.f;
 
+	/** G-205: a guard this near to the live X-ray (cm) comes and searches whoever set it off; without one everything is taken at once */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
+	float XRayCallRange = 1500.f;
+
+	/** ... how near he stands for it (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
+	float XRayStand = 105.f;
+
+	/** ... how long the moment is in which the piece has to be hidden, and how long the detector stays over a pocket (seconds): X with one piece, Y from three on */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
+	FVector2D XRayWindow = FVector2D(0.55, 0.36);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
+	FVector2D XRayCross = FVector2D(1.1, 0.6);
+
 	/** G-174: this long after such a pass a guard who gets there still stops him, as long as he is within HandSearchRange of the gate */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float GateMemory = 0.f;

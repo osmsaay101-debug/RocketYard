@@ -1,4 +1,5 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/XRaySearchMinigame.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "MaterialDomain.h"
 #include "AI_And_Events/DormBridgeGate.h"
@@ -439,7 +440,7 @@ void AAI_GuardPatrol::CallToGate(UWorld* World, const FVector& Gate, float Secon
 	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
 	{
 		const double Away = FVector::Dist(It->GetActorLocation(), Gate);
-		if (Away < Best && It->Post != EGuardPost::Mine && !It->bIsAlerted && !It->FriskTarget.IsValid() && !It->FollowTarget.IsValid()
+		if (Away < Best && It->Post != EGuardPost::Mine && !It->bIsAlerted && !It->FriskTarget.IsValid() && !It->XRaySearch.IsValid() && !It->FollowTarget.IsValid()
 			&& It->GetDownPhase() == 0 && !It->IsShutOff(Gate))
 		{
 			Best = Away;
@@ -475,7 +476,7 @@ bool AAI_GuardPatrol::SearchAtGate(UWorld* World, const FVector& Gate, ACH_Priso
 			return true; // already at it
 		}
 		const FVector Off = It->GetActorLocation() - Gate;
-		if (Off.Size() < Best && FMath::Abs(Off.Z) < 300.0 && !It->bIsAlerted && !It->FriskTarget.IsValid() && It->GetDownPhase() == 0
+		if (Off.Size() < Best && FMath::Abs(Off.Z) < 300.0 && !It->bIsAlerted && !It->FriskTarget.IsValid() && !It->XRaySearch.IsValid() && It->GetDownPhase() == 0
 			&& It->IsFairGame(Prisoner) && !It->IsShutOff(Prisoner->GetActorLocation()))
 		{
 			Best = Off.Size();
@@ -685,6 +686,10 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		if (bIsAlerted)
 		{
 			TickChase(DeltaSeconds);
+		}
+		else if (XRaySearch.IsValid() || XRayTimer > 0.f)
+		{
+			TickXRaySearch(DeltaSeconds); // G-205
 		}
 		else if (FriskTarget.IsValid())
 		{
@@ -1137,6 +1142,89 @@ void AAI_GuardPatrol::EndFrisk(float Cooldown)
 	WaypointPauseTimer = 2.f;
 }
 
+AAI_GuardPatrol* AAI_GuardPatrol::FindXRaySearcher(UWorld* World, const FVector& Gate, const ACH_Prisoner* Prisoner)
+{
+	AAI_GuardPatrol* Searcher = nullptr;
+	double Best = FGuardRulesRow::Get().XRayCallRange;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		const FVector Off = It->GetActorLocation() - Gate;
+		if (Off.Size() < Best && FMath::Abs(Off.Z) < 300.0 && It->Post != EGuardPost::Mine && !It->bIsAlerted && !It->bBlind && It->GetDownPhase() == 0
+			&& !It->FriskTarget.IsValid() && !It->XRaySearch.IsValid() && !It->RefereeOf.IsValid() && It->IsFairGame(Prisoner) && !It->IsShutOff(Prisoner->GetActorLocation()))
+		{
+			Best = Off.Size();
+			Searcher = *It;
+		}
+	}
+	return Searcher;
+}
+
+void AAI_GuardPatrol::BeginXRaySearch(AXRaySearch* Search)
+{
+	XRaySearch = Search;
+	XRayDone.Reset();
+	XRayTimer = 0.f;
+	WatchTarget.Reset();
+	NoProgressTimer = 0.f;
+}
+
+void AAI_GuardPatrol::EndXRaySearch(ACH_Prisoner* Prisoner, bool bClean)
+{
+	XRaySearch.Reset();
+	XRayDone = Prisoner;
+	bXRayClean = bClean;
+	XRayTimer = bIsAlerted || GetDownPhase() != 0 || bBlind ? 0.f : bClean ? 1.8f : 1.2f;
+	FriskCooldown = FMath::Max(FriskCooldown, FriskCooldownSeconds); // he has just looked
+	WaypointPauseTimer = 1.f;
+}
+
+bool AAI_GuardPatrol::IsAtXRaySearch(const AXRaySearch* Search) const
+{
+	return Search && XRaySearch == Search && !bIsAlerted && !bBlind && GetDownPhase() == 0;
+}
+
+void AAI_GuardPatrol::TickXRaySearch(float DeltaSeconds)
+{
+	if (AXRaySearch* Search = XRaySearch.Get())
+	{
+		const ACH_Prisoner* Who = Search->GetPrisoner();
+		if (!Who)
+		{
+			return; // the search ends itself
+		}
+		XRayTimer += DeltaSeconds;
+		if (Search->GetState() == EXRaySearch::Scanning)
+		{
+			Act = EGuardAct::Scan;
+			FaceTowards(Who->GetActorLocation(), DeltaSeconds);
+		}
+		else if (XRayTimer < 0.9f)
+		{
+			Act = EGuardAct::Point;
+			FaceTowards(Who->GetActorLocation(), DeltaSeconds);
+		}
+		else if (WalkTo(Who->GetActorLocation(), PatrolMoveSpeed * 1.4f, FGuardRulesRow::Get().XRayStand, DeltaSeconds))
+		{
+			FaceTowards(Who->GetActorLocation(), DeltaSeconds);
+			Search->GuardArrived();
+		}
+		return;
+	}
+	ACH_Prisoner* Who = XRayDone.Get();
+	if (!Who || (XRayTimer -= DeltaSeconds) <= 0.f)
+	{
+		XRayTimer = 0.f;
+		XRayDone.Reset();
+		if (Who && !bXRayClean)
+		{
+			ProvokeByPrisoner(Who); // as ever
+		}
+		return;
+	}
+	Act = bXRayClean ? EGuardAct::Pass : EGuardAct::Take;
+	FaceTowards(Who->GetActorLocation(), DeltaSeconds);
+}
+
 void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 {
 	ACH_Prisoner* Target = FriskTarget.Get();
@@ -1284,6 +1372,10 @@ bool AAI_GuardPatrol::IsFairGame(const ACH_Prisoner* Prisoner) const
 	if (!IsValid(Prisoner) || Prisoner->IsAdminSpectating() || Prisoner->IsTased() || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->bIsInSolitaryCell)
 	{
 		return false;
+	}
+	if (AXRaySearch::Of(Prisoner))
+	{
+		return false; // G-205: somebody has him already
 	}
 	return !AGM_PrisonIsland::IsInFreeYard(GetWorld(), Prisoner->GetActorLocation()) && (GetPhase() != EDayPhase::Night || !IsLeftAlone(Prisoner->GetActorLocation()));
 }

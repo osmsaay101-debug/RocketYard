@@ -1,6 +1,7 @@
 #include "Animation/ABP_Guard.h"
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/XRaySearchMinigame.h"
 #include "Animation/AnimSequence.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -45,7 +46,7 @@ UABP_Guard::UABP_Guard()
 	Trip = MakeGuardClip(RY_GUARD_CLIP("Trip"));
 	StandUp = MakeGuardClip(RY_GUARD_CLIP("StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
 
-	// EGuardAct order without None: Watch, Point, Search, Inspect, Whistle, YellowCard, RedCard
+	// EGuardAct order without None: Watch, Point, Search, Inspect, Whistle, YellowCard, RedCard, Scan, Pass, Take
 	Acts = {
 		MakeGuardClip(RY_GUARD_CLIP("Watch"), 0.f, -1.f, true),
 		MakeGuardClip(RY_GUARD_CLIP("Point"), 0.f, -1.f, true),
@@ -54,6 +55,9 @@ UABP_Guard::UABP_Guard()
 		MakeGuardClip(RY_GUARD_CLIP("Whistle")),
 		MakeGuardClip(RY_GUARD_CLIP("Card")),
 		MakeGuardClip(RY_GUARD_CLIP("Card")),
+		MakeGuardClip(RY_GUARD_CLIP("Scan"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Pass")),
+		MakeGuardClip(RY_GUARD_CLIP("Take")),
 	};
 }
 
@@ -69,5 +73,15 @@ void UABP_Guard::GatherInputs(FRYAnimInputs& Out) const
 	Out.bInAir = Move && Move->IsFalling();
 	Out.DownPhase = Guard->GetDownPhase();
 	Out.ActIndex = static_cast<int32>(Guard->GetAct()) - 1;
+	if (const AXRaySearch* Search = Guard->ShownSearch.Get(); Search && GetSkelMeshComponent())
+	{
+		FTransform Place;
+		if (Search->GetDetectorPlace(Place)) // G-206
+		{
+			Out.bToolPlaced = Out.bToolOneHand = true;
+			Out.ToolPlace = Place.GetRelativeTransform(GetSkelMeshComponent()->GetComponentTransform());
+			Out.ToolInHand = AXRaySearch::DetectorInHand();
+		}
+	}
 	Out.Mood = Guard->bIsAlerted ? ERYAvatarMood::Angry : ERYAvatarMood::Calm; // G-167
 }
