@@ -1212,6 +1212,7 @@ ACaveHopper::ACaveHopper()
 	RootComponent = Tub;
 	Tub->SetStaticMesh(Mesh(TEXT("SM_MineCart_Hopper")));
 	Tub->SetCollisionProfileName(TEXT("BlockAll"));
+	Tub->CanCharacterStepUpOn = ECB_No; // G-174: as the frame of the cart: one gets in with [E], not by walking against it
 	Heap = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Heap"));
 	Heap->SetupAttachment(Tub);
 	Heap->SetStaticMesh(Mesh(TEXT("SM_MineCart_Load")));

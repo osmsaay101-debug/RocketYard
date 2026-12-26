@@ -36,6 +36,9 @@ struct FRYBrakeCartProbe
 		/** Frames in which he stood in the middle of the cart, and the widest gap between him and it while he pushed (cm) */
 		int32 Inside = 0;
 		double Gap = 0.0;
+		/** His last place in the cart's space, and how he got up onto the cart, if he did */
+		FVector Last = FVector::ZeroVector;
+		FString GotOn;
 	};
 
 	UGameInstance* Game = nullptr;
@@ -114,6 +117,12 @@ struct FRYBrakeCartProbe
 			{
 				const FVector In = Cart->GetTransform().InverseTransformPosition(M.Who->GetActorLocation());
 				M.Inside += !M.Who->IsSeated() && FMath::Abs(In.X) < 100.0 && FMath::Abs(In.Y) < 55.0 && In.Z < 130.0 ? 1 : 0;
+				const UActorComponent* Floor = Cast<UActorComponent>(M.Who->GetMovementBaseObject());
+				if (M.GotOn.IsEmpty() && !M.Who->IsSeated() && Floor && (Floor->GetOwner() == Cart || Floor->GetOwner() == Cart->Hopper))
+				{
+					M.GotOn = FString::Printf(TEXT("; he got up on %s, from %s to %s"), *Floor->GetName(), *M.Last.ToCompactString(), *In.ToCompactString());
+				}
+				M.Last = In;
 				M.Gap = M.bPushes ? FMath::Max(M.Gap, FMath::Abs(In.X) - 95.0 - M.Who->GetCapsuleComponent()->GetScaledCapsuleRadius()) : M.Gap;
 			}
 			Fastest = Cart ? FMath::Max(Fastest, FMath::Abs(Speed())) : 0.f;
@@ -156,6 +165,7 @@ struct FRYBrakeCartProbe
 		{
 			M.Inside = 0;
 			M.Gap = 0.0;
+			M.GotOn.Reset();
 		}
 		Fastest = 0.f;
 	}
@@ -180,8 +190,8 @@ struct FRYBrakeCartProbe
 	{
 		const ACH_Prisoner* Who = Miners[i].Who;
 		const UObject* Base = Who->GetMovementBaseObject();
-		return FString::Printf(TEXT("he is at %s of the cart, on %s, movement mode %d"), *Cart->GetTransform().InverseTransformPosition(Who->GetActorLocation()).ToCompactString(),
-			Base ? *Base->GetName() : TEXT("nothing"), static_cast<int32>(Who->GetCharacterMovement()->MovementMode.GetValue()));
+		return FString::Printf(TEXT("he is at %s of the cart, on %s, movement mode %d%s"), *Cart->GetTransform().InverseTransformPosition(Who->GetActorLocation()).ToCompactString(),
+			Base ? *Base->GetName() : TEXT("nothing"), static_cast<int32>(Who->GetCharacterMovement()->MovementMode.GetValue()), *Miners[i].GotOn);
 	}
 
 	float Along() const { return Cart->Motion.Along; }
