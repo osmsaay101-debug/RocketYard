@@ -4,6 +4,8 @@
 #include "Sports/SportsScoreboard.h"
 #include "FootballScoreboard.generated.h"
 
+class UGoalNetComponent;
+
 /** SM_Dorm_Goal (build_dorm_fields_g27.py): origin on the ground under the middle of the bar, open to +Y. Middle of the posts and of the bar, their radius */
 namespace RYFootballGoal
 {
@@ -11,8 +13,8 @@ namespace RYFootballGoal
 	constexpr double PostX = 175.0;
 	constexpr double BarZ = 225.0;
 	constexpr double PostRadius = 4.0;
-	/** No net reaches further back than this */
-	constexpr double Back = 125.0;
+	/** No net reaches further back than this, also with a ball in it (G-192) */
+	constexpr double Back = 155.0;
 	/** SM_Dorm_PitchGround: from its edge to the painted side line, and from its end to the goal line */
 	constexpr double SideLine = 25.0;
 	constexpr double GoalLine = 165.0;
@@ -45,6 +47,10 @@ protected:
 	/** The coloured bands on the red and on the blue goal */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Football")
 	TArray<TObjectPtr<UStaticMeshComponent>> Marks;
+
+	/** G-192 */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Football")
+	TArray<TObjectPtr<UGoalNetComponent>> Nets;
 
 	/** So long the ball lies in the net after a goal without a match (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Football")

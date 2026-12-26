@@ -4575,11 +4575,12 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     3. Fileye yaslanan oyuncu da onu biraz itsin.
     4. Kimse dokunmazken hesap yapılmasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyun testinde sert şut fileyi esnetiyor, top içeride kalıyor, gol sayılıyor; misafir de filenin oynadığını görüyor.
-    - [ ] File durunca hesap duruyor.
-    - [ ] Resimde file direklerden kopmuyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyun testinde sert şut fileyi esnetiyor, top içeride kalıyor, gol sayılıyor; misafir de filenin oynadığını görüyor.
+    - [x] File durunca hesap duruyor.
+    - [x] Resimde file direklerden kopmuyor.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kullanıcı henüz denemedi. İki oyunculu testte altı değişik şut, gol sayımı ve fileye yaslanan oyuncu denendi. İpler görünsün diye biraz kalınlaştırılıp açıldı (PR #215).
 - [x] **G-193** Basketbol atışı: yalnız bir çizgi, yavaş dolan ve dolu kalan güç barı — ✅ 2026-12-26 · Kişi 3 · 13ea1df8 · PR #214
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Sports/COMP_Sports.*`, `Player/COMP_PrisonerInteraction.*`
   - **Sorun:** (2026-12-26, kullanıcı) "basketbol atarken çıkan çizgi güzel olmamış sadece topun gideceği yere bir çizgi gözüksün yeter güç barı da daha yavaş dolsun ve dolduktan sonra geri boşalmasın."

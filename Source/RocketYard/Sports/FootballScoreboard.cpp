@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 #include "Props/SportsBall.h"
+#include "Sports/GoalNetComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace FootballScoreboardLocal
@@ -40,6 +41,10 @@ AFootballScoreboard::AFootballScoreboard()
 		Mark->SetCastShadow(false); // it lies on the paint of the goal
 		Mark->SetVisibility(false);
 		Marks.Add(Mark);
+
+		UGoalNetComponent* Net = CreateDefaultSubobject<UGoalNetComponent>(*FString::Printf(TEXT("GoalNet_%d"), Side));
+		Net->SetupAttachment(Board);
+		Nets.Add(Net);
 	}
 }
 
@@ -101,11 +106,12 @@ void AFootballScoreboard::FindField()
 		Goals[Side] = Found[Side];
 		Marks[Side]->SetWorldTransform(Found[Side]->GetActorTransform());
 		Marks[Side]->SetVisibility(true);
-		if (UPrimitiveComponent* Net = Cast<UPrimitiveComponent>(Found[Side]->GetRootComponent()))
+		Nets[Side]->Hang(Found[Side]->GetActorTransform());
+		if (UPrimitiveComponent* Frame = Cast<UPrimitiveComponent>(Found[Side]->GetRootComponent()))
 		{
-			// The net is a closed wall for balls and bodies, but one sees and reaches through it
-			Net->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
-			Net->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+			// One sees and reaches past the posts
+			Frame->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+			Frame->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 		}
 	}
 	CentreSpot = (Found[0]->GetActorLocation() + Found[1]->GetActorLocation()) * 0.5;

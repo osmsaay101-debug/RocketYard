@@ -79,6 +79,9 @@ public:
 	/** Every machine: how far he has gone with it in his hands since the last bounce (cm) */
 	float GetCarriedWay() const { return CarriedWay; }
 
+	/** G-192, server: a goal's net has slowed it down to this (UGoalNetComponent) */
+	void HoldInNet(const FVector& Velocity);
+
 	/** G-151, server: puts a free ball on this spot of the ground, where it lies still */
 	void PutOnSpot(const FVector& Ground);
 
@@ -166,10 +169,6 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play", meta = (ClampMin = "0", ClampMax = "0.95"))
 	float Bounciness = 0.62f;
-
-	/** G-151: so much of a bounce the goal's net swallows, so a hard shot stays in it */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play", meta = (ClampMin = "0", ClampMax = "1"))
-	float NetCatch = 0.9f;
 
 	/** Further than this from its place (or in the sea) the ball comes back after a few seconds */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Return")
