@@ -3,7 +3,7 @@
 > **Aktif faz: G — Sürekli güncellemeler**
 > Oyun henüz çıkmayacak; mevcut sistemlere sürekli yenilik ve düzeltme ekleniyor. Kurallar: [AGENTS.md](../AGENTS.md).
 
-Liste 2026-12-27'de sıfırlandı. Eski maddelerin tamamı [sıfırlamadan önceki sürümde](https://github.com/osmsaay101-debug/RocketYard/blob/bf30c172ed4a336bbf5a8eeec47cdec4f368025b/docs/YAPILACAKLAR.md) duruyor. Kodda ve commit'lerde eski numaralar geçtiği için numaralar baştan başlamaz: sıradaki madde **G-194**, sıradaki acil düzeltme **G-H4**.
+Liste 2026-12-27'de sıfırlandı. Eski maddelerin tamamı [sıfırlamadan önceki sürümde](https://github.com/osmsaay101-debug/RocketYard/blob/bf30c172ed4a336bbf5a8eeec47cdec4f368025b/docs/YAPILACAKLAR.md) duruyor. Kodda ve commit'lerde eski numaralar geçtiği için numaralar baştan başlamaz: bu listenin ilk maddesi **G-194**, ilk acil düzeltmesi **G-H4**.
 
 ## Nasıl kullanılır (insanlar ve yapay zeka için)
 
@@ -34,6 +34,232 @@ Liste 2026-12-27'de sıfırlandı. Eski maddelerin tamamı [sıfırlamadan önce
 Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düzeltme ekleniyor. Bu bölümün sonu yok: çıkış testi beklenmez, bölüm kapanmaz.
 
 ### Maddeler
+
+G-194…G-213, 2026-12-27'de verilen "Oynanış, UI, Ekonomi & Hata Düzeltme Master Planı"ndan çıkarıldı. "Sorun" satırları o günkü kodla karşılaştırılarak yazıldı. **⚠️ Karar** yazan yerde plan, bugünkü oyunla ya da daha önceki bir istekle çelişiyor; o maddeye başlamadan önce netleşmeli.
+
+Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunucu hesaplar; gizli zula yalnız sahibine gider (`COND_OwnerOnly`). Değişen `DT_*.csv` dosyasının `.uasset`'i de yenilenir.
+
+#### Gardiyan göstergesi
+
+- [ ] **G-194** Sol alttaki gardiyan göstergesi hapishane damgası (stencil) görünümünde olsun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/WBP_GuardEye.*`, `Player/COMP_PrisonerWatch.*`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_MainHUD_Pause.cpp`
+  - **Sorun:** Göz beş fotoğraf katmanından oluşuyor, rastgele sağa sola bakıyor, kırpıyor, "AFERİN" yazıyor. Duyma için ayrı yazı yok.
+  - **Yapılacak:**
+    1. Göz için üç temiz resim: kapalı krem, yarı açık amber, tam açık kırmızı ve kesikli kırmızı halka. Kulak için aynı tarzda 1, 2 ve 3 ses dalgası.
+    2. Yazı gözün altında düz ve ortalı olsun. "AFERİN" kalksın.
+    3. Göz (görme) ve kulak (duyma) ayrı çalışsın: uzakta yazı yok; saklı ve sessiz `SAKLISIN`; görmüyor ama duyuyor (`Noise >= 0.04`) göz kapalı + kulak + `DUYUYOR`; yakın ve sessiz `YAKINDA`; yakın ve sesli kulak + yüksek seste `DUYUYOR`, değilse `YAKINDA`; görüyor `GÖRÜYOR`, sesliyse yanında üç dalgalı kırmızı kulak.
+    4. Rastgele bakış, titreme ve sert göz kırpma kalksın. Geçişler yumuşak (`FInterpTo`, 6); yalnız `GÖRÜYOR` halkası yavaşça büyüyüp küçülsün (0.95–1.05, 2.5 Hz).
+    5. Ekranda sayı ya da bar olarak şüphe göstergesi kalmasın. Oyun içi ekranda bar bulunamadı; yalnız duraklatma menüsünde yüzde var.
+  - **⚠️ Karar:** Referans resim (`prison_crate_stencil_hud_sheet_v2_…jpg`) planı yazanın bilgisayarında, depoda yok. Önce `docs/refs/guard_eye_1a3_stencil_ref.jpg` olarak eklenmeli. Göz 2026-12-26'da yeniden çizildi (eski G-191); bu madde onun yerine geçer.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yedi durumun resmi referansla yan yana kondu ve tutuyor.
+    - [ ] Aynı durumda beklerken gösterge kıpırdamıyor (`GÖRÜYOR` halkası dışında).
+
+#### Balıkçılık
+
+- [ ] **G-195** Tutulan balıktan bir tane gelsin, kesilen balıktan yağ gelmesin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.cpp`, `WorkStations/FishSurgery.cpp`
+  - **Sorun:** Yanında balık tutan biri varken ikinci tokattan sonra fazladan bir balık veriliyor. Bu, birlikte çalışma ödülü olarak konmuştu ama kopya gibi görünüyor. Balık kesilince iç yağı da veriliyor.
+  - **Yapılacak:** Fazladan balığı, "+2 tuttun" yazısını ve istatistiğe iki yazılmasını kaldır. `GiveTallow()` çağrısını ve el doluyken yere düşen yağı kaldır.
+  - **⚠️ Karar:** Maden iskeletinin kodu her hücre için 1 iç yağı istiyor (`DT_MineCosts`, `VoxelMineGrid`). O iskelet haritada hâlâ kullanılıyorsa ya yağ için yeni bir kaynak gerekir ya da maliyetten yağ çıkar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İki kişi yan yana balık tutunca herkese bir balık geliyor.
+    - [ ] Kesimden sonra elde, çantada ve yerde yağ yok.
+
+- [ ] **G-196** Ortalamadan ağır balıktan kesin mücevher çıksın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_FishGems.*`, `WorkStations/SeaCatch.cpp` (`GemChance`, `RollGems`)
+  - **Sorun:** Ortalamanın biraz üstündeki balıkta mücevher şansı %15'ten başlıyor, en çok %95. Çıkanların çoğu gümüş (pay 60).
+  - **Yapılacak:** Ağırlık türünün ortalamasını geçince en az bir mücevher kesin çıksın. Gümüşü tablodan çıkar. Paylar: inci 35, altın 30, yakut 20, zümrüt 10, elmas 5.
+  - **⚠️ Karar:** Tablodaki altın diş (pay 10,7) planda yok; yalnız beş mücevher istendiği için o da çıkar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Testte ortalamanın üstündeki 1000 balığın hepsinden mücevher çıkıyor, paylar tabloya uyuyor.
+
+- [ ] **G-197** Balık karaya gelince çekişme bitsin, tokatlarken balık bükülmesin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/FishFight.*`, `WorkStations/CaughtSeaActor.*`, `Player/COMP_PrisonerTools.cpp`, `FishFightTest.cpp`
+  - **Sorun:** Balık kıyıya geldikten sonra çekişme, oyuncu oltayı kaldırana ya da tuşu basılı tutana kadar sürüyor; bu sırada "yukarı bak", "sola yatır" yazıları kalabiliyor. Elde tokatlanan balık garip açılara dönüyor.
+  - **Yapılacak:** Balık iskeleye ya da karaya ulaştığı anda çekişme bitsin, yönlendirme yazıları kapansın. Tokatta balık avuç içindeki sabit bir noktadan tutulsun, kısa ve temiz sarsılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.FishFight` testi geçiyor.
+    - [ ] Karadaki balıkta çekişme yazısı görünmüyor (iskele ve kıyı ayrı ayrı).
+    - [ ] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
+
+- [ ] **G-198** Orkinos sırta iple asılsın, kotada 4 balık sayılsın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/QuotaDropoffActor.*`, `Content/Data/DT_SeaCatch.*`
+  - **Sorun:** Orkinos sepete zaten sığmıyor ama elde taşınıyor. Kotada 3 balık sayılıyor.
+  - **Yapılacak:** Bayıltılan orkinos iple sırta asılsın, eli meşgul etmesin; diğer oyuncular ve gölge de görsün. Tartıda ve kotada 4 sayılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İki oyuncuda da orkinos sırtta görünüyor, eller boş kalıyor.
+    - [ ] Teslim edince kota 4 artıyor.
+    - [ ] Bayılma, tuk tuk, yüzme ve oyundan çıkma sırasında orkinos kaybolmuyor ya da çoğalmıyor.
+
+- [ ] **G-199** Balıkçı kulübesinin yanına yem öğütücü
+  - **Sahip rolü:** Kişi 3 (model ve yer), Kişi 2 (kod) · **Boyut:** M · **Dosyalar:** `WorkStations/BaitGrinder.*` (yeni), `Map_Island_Main.umap`
+  - **Sorun:** Mundar balık kotaya geçmiyor, hiçbir işe yaramıyor ve yerde birikiyor.
+  - **Yapılacak:** Etkileşimli bir öğütücü. Mundar balık `[E]` ile atılınca kısa ses ve efekt oynasın, oyuncu $3–$8 alsın. Yem verilmez. Tutar tablodan okunur, sunucu verir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Mundar balık kabul ediliyor, sağlam balık edilmiyor; para bir kez veriliyor.
+    - [ ] Misafir de makineyi çalışırken görüyor ve duyuyor.
+
+- [ ] **G-200** İskeledeki ipler kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main.umap`, iskele modelleri, `Tools/UE5/dorm_pier_layout_g28.json`
+  - **Yapılacak:** Ana adanın iskelesindeki ipleri kaldır: ayrı nesneyse haritadan sil, modelin parçasıysa modelden temizleyip yeniden içe aktar.
+  - **⚠️ Karar:** Plan hangi iskele olduğunu yazmıyor; balıkçı iskelesi varsayıldı. Koğuş adasının iskelesinde de ip var (`SM_Dorm_Pier_RopeCoil`).
+  - **Bitti sayılır:**
+    - [ ] Önce ve sonra resminde ip kalmadı, iskelede boşluk ya da görünmez engel yok.
+
+#### Ekonomi
+
+Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-203, G-204.
+
+- [ ] **G-201** Mal fiyatları dört kademeye insin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_TradeGoods.*`, `DT_Economy.*`, `DT_WorkDrops.*`, `Core/RYEconomy.*`, `EconomyTest.cpp`
+  - **Sorun:** En ucuz ot 25, zümrüt 650; alıcı zümrüte 1300 veriyor.
+  - **Yapılacak:**
+    1. Yasal gelir: günlük kota ödülü $40–$65, küçük ek gelirler. (Bugün 40 ve 60, zaten aralıkta.)
+    2. Düşük risk (ot, altın, inci): $45–$95.
+    3. Orta risk (yakut, Mor Sis, Altın Reçine): $110–$180.
+    4. Nadir (zümrüt, elmas): $240–$380.
+  - **⚠️ Karar:** Volkan elması (350), altın saat, altın kolye, kaçak rom, altın diş ve gümüş planda yok; en yakın kademeye konmalı.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Economy` testleri geçiyor.
+    - [ ] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
+
+- [ ] **G-202** Gece alıcıları en çok 1,5 kat ödesin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_TradeGoods.*` (`BuyerPrices`), `DT_Haggle.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.cpp`
+  - **Sorun:** En iyi alıcı malın değerinin yaklaşık 2 katını, ikincisi 1,4 katını veriyor. Pazarlıkla bunun da üstü istenebiliyor.
+  - **Yapılacak:** Alıcı fiyatı değerin 1,25–1,50 katı olsun. Pazarlıkla varılan fiyat 1,70 katı geçmesin.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
+    - [ ] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
+
+- [ ] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_ToolUpgrades.*`, `DT_QuotaDayScaling.*`, `Player/COMP_PrisonerTools.*`
+  - **Sorun:** Bugün ilk seviyenin üstünde dört yükseltme var: 100, 250, 500, 900.
+  - **Yapılacak:** Kazma, balta, olta ve sepet için üç yükseltme. Her biri hızda ya da kapasitede hissedilir bir sıçrama versin ve artan kotaya yetişsin.
+  - **⚠️ Karar:** En üst seviyenin gücü bugünkü 5. seviyeye mi, 4. seviyeye mi denk gelecek? Eski kayıtlardaki 5. seviye alet de yeni sınıra çekilmeli.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
+    - [ ] Eski kayıt açılınca alet seviyesi bozulmuyor.
+
+- [ ] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/RYEconomy.*`, `Core/RocketYardScaling.cpp`, `Content/Data/DT_Economy.*`, `DT_DailyQuotas.*`, `DT_RocketParts.*`, `EconomyTest.cpp`
+  - **Sorun:** Bugün elle yazılmış sayılar kullanılıyor: 1 kişi 0,4 · 2 kişi 0,65 · 4 kişi 1,0 · 8 kişi 1,65.
+  - **Yapılacak:** `1 + 0,65 × (oyuncu − 1)`: 1 kişi 1,0 · 2 kişi 1,65 · 4 kişi 2,95 · 8 kişi 5,55.
+  - **⚠️ Karar:** Bugünkü kota ve roket fiyatları 4 kişiye göre yazılı. Formül olduğu gibi konursa 4 kişinin kotası ve roketi neredeyse 3 katına çıkar. Bu yüzden tablodaki sayılar da tek kişilik değere indirilmeli.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Economy.Team` testi geçiyor.
+    - [ ] 1, 2, 4 ve 8 kişi için kota ve toplam roket maliyeti tablo olarak PR'a yazıldı.
+
+#### X-Ray araması
+
+- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu)
+  - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.*`, yeni `XRaySearchMinigame.*` ve testi
+  - **Sorun:** Sigorta açıkken kaçakla geçen oyuncunun eşyasına anında el konuyor, yapabileceği bir şey yok.
+  - **Yapılacak:**
+    1. Kaçakla geçince alarm çalsın, geçiş kilitlensin, gardiyan gelip el dedektörüyle göğüsten bele, bacağa tarasın.
+    2. Oyuncu ceplerindeki kaçakları görsün. Dedektör o bölgeye girdiği dar anda `Sol Tık` ya da `E` basılı tutarak eşyayı saklasın.
+    3. 1 kaçakta tek geçiş ve kurtulmak mümkün; 3 ve üstünde tarama hızlı, pencere dar.
+    4. Başarılıysa eşya kalsın, yol açılsın. Başarısızsa el konsun ve bugünkü ceza uygulansın. Zamanı ve sonucu sunucu hesaplasın.
+  - **Not:** Plan `CheckpointWall` dosyalarını gösteriyor ama el koyma `BridgeDetectorGate.cpp` içinde. X-Ray korumalı çanta ve sigorta kapalıyken yapılan elle arama (`SearchAtGate`) bugünkü gibi kalır.
+  - **⚠️ Karar:** Kapıda gardiyan yoksa ne olacağı planda yok. Öneri: bugünkü gibi anında el koyma.
+  - **Bitti sayılır:**
+    - [ ] Derleme, `RocketYard.Checkpoint` ve yeni arama testi geçiyor.
+    - [ ] İki oyunculu testte başarı ve başarısızlık misafirde de doğru işliyor.
+    - [ ] Arama sırasında bağlantı kopması, bayılma ya da gardiyanın engellenmesi kapıyı kilitli bırakmıyor.
+
+- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** gardiyan animasyonları, `Player/RYFirstPersonHands.*`, el dedektörü modeli, sesler · **Önce:** G-205
+  - **Yapılacak:**
+    1. Gardiyan: üç aşamalı tarama, yaklaşma, el koyma ve "geç" işareti; elinde 3D dedektör.
+    2. Oyuncu: sol el kadraja girip eşyayı kaydırsın, kamera hafif eğilsin, kumaş hışırtısı duyulsun.
+    3. Dedektör yaklaştıkça hızlanan bip; yakalanınca uzun bip. Başarılıysa gardiyan "Temiz, yürü git koğuşa" desin.
+  - **Bitti sayılır:**
+    - [ ] Resimlerde dedektör elde düzgün duruyor, gövdeye girmiyor.
+    - [ ] Diğer oyuncular da aramayı görüyor.
+
+#### Okey ve pişti masası
+
+Çay, oralet, küllük ve sigara (eski G-182) masada kalır, elin altında ve tıklanabilir olur. Bu, üç madde için de geçerli.
+
+- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `OkeyOpenedTest.cpp`, `PistiTest.cpp`
+  - **Sorun:** Oyuncu masaya 46° aşağı bakarak oturuyor.
+  - **Yapılacak:** Otururken 32–38°; ıstaka ekranın alt üçte birinde, karşıdakiler, çay ve küllük görünür. Tuş basılıyken 0,2 saniyede yaklaşık 70° tepeden bakış; bırakınca geri dönüş.
+  - **⚠️ Karar:** Planın önerdiği iki tuş da dolu. `Sağ Tık` basılıyken bakışı çeviriyor (kullanıcı istemişti), okeyde ayrıca taş diziyor. `Tab` puan kartını açıyor; o kart G-209 ile kalkıyor. Öneri: `Tab` tepeden bakış olsun, `Sağ Tık` bugünkü gibi kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme, `RocketYard.Okey` ve `RocketYard.Pisti` testleri geçiyor.
+    - [ ] Dört sandalyeden alınan resimde ıstaka, karşıdakiler ve çay kadrajda.
+    - [ ] Tepeden bakışta ortadaki perler ve dört köşedeki taşlar okunuyor.
+
+- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `OkeyTableTest.cpp`, `OkeyOpenedTest.cpp`
+  - **Yapılacak:**
+    1. Her oyuncunun sağ köşesinde düz ve iri atık taş alanı; son atılan en üstte, dört sandalyeden okunur.
+    2. Ortada ayrı bir per alanı: satır satır, 10° eğimli; çay, küllük ve atık alanlarıyla çakışmaz.
+    3. Fare perin üstüne gelince per hafifçe kalksın, "Mavi 7-8-9" gibi yazsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve okey testleri geçiyor.
+    - [ ] En kalabalık açılışta hiçbir taş başka bir taşa, çaya ya da küllüğe değmiyor.
+
+- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin
+  - **Sahip rolü:** Kişi 2 (ekran), Kişi 3 (malzeme) · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/SeatedGameTable.*`, taş ve kart malzemeleri, `Animation/SeatGrips.cpp`
+  - **Yapılacak:**
+    1. Taşları %20–25 büyüt, ıstakada 15–20° geriye yatır, parlamayı bitir (pürüzlülük en az 0,65), sayıları koyu ve net yap.
+    2. Farenin üstündeki taş ya da kart 1,5 cm kalkıp öne eğilsin.
+    3. Sağdaki büyük bilgi kartı kalksın. Istakanın üstünde ince bir durum satırı ile `Renk Diz` ve `Seri Diz` düğmeleri kalsın; kurallar yalnız `H` ile açılsın.
+  - **⚠️ Karar:** Bugün seri ve çift diziliş var, renk dizilişi yok. `Renk Diz` eklenince `Çift Diz` kalsın mı?
+  - **Bitti sayılır:**
+    - [ ] Derleme, okey ve pişti testleri geçiyor.
+    - [ ] Gece ışığında alınan resimde ıstakadaki bütün sayılar okunuyor.
+    - [ ] Büyüyen taşlar ıstakaya sığıyor (21 taşlı oyun dâhil).
+
+#### Kantin
+
+- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Activities/DormCanteen.*`, `Player/RYFirstPersonHands.*`, `CanteenTest.cpp`
+  - **Sorun:** Ürüne bakarken el görünmüyor; yalnız satın alırken uzanıp alıyor.
+  - **Yapılacak:** Tezgâhta ürüne bakınca sağ el kalksın, işaret parmağı ürünü yumuşakça izlesin. Ürün vurgulansın, adı ve fiyatı yazsın. `Sol Tık` ya da `E` gösterilen ürünü alsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Canteen` testi geçiyor.
+    - [ ] Resimlerde parmak raftaki en uçtaki ürünleri de doğru gösteriyor.
+    - [ ] Elde içecek ya da sigara varken eller iç içe geçmiyor.
+
+#### Odunculuk
+
+- [ ] **G-211** Ağaçtan yalnız odun çıksın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.cpp` (`Fell`), `WorkStations/TreeDebris.*`, `Content/Data/DT_Economy.*` (`WatchChance`), `DT_WorkDrops.*` (`WoodGoldWatch`)
+  - **Sorun:** Devrilen ağaçtan %6 olasılıkla kaçak altın saat çıkıyor.
+  - **Yapılacak:** Ağaçtan değerli eşya ve kaçak çıkmasını kaldır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Testte kesilen 200 ağaçtan yalnız odun çıkıyor.
+
+- [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/CH_Prisoner.*`
+  - **Sorun:** Ağaç zaten son vuruşun yönüne devriliyor, altındakini de ileri fırlatıp "AĞAÇ ÜSTÜNE DÜŞTÜ!" yazıyor. Eksikler: yalnız son vuruşa bakıyor, fırlatma gövdenin gerçek yerine değil sabit bir dikdörtgene göre, oyuncu yere düşmüyor.
+  - **Yapılacak:**
+    1. Yön bütün vuruşların ağırlıklı ortalamasından çıksın, son vuruş daha çok saysın.
+    2. Sunucu devrilen gövdeyi gerçek yeriyle taratsın; çarptığı oyuncuyu yana fırlatsın.
+    3. Oyuncu 1,5–2 saniye yerde sersemlesin, sonra kalksın. Can ya da hasar yok.
+    4. Kesen kişi yalnız gerçekten gövdenin yolundaysa etkilensin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İki oyunculu testte gövdenin altındaki düşüyor, yanındaki ve arkasındaki düşmüyor; misafir de aynısını görüyor.
+    - [ ] Düşen oyuncu duvarın, suyun ya da başka bir ağacın içinde kalmıyor.
+
+#### Kapanış
+
+- [ ] **G-213** Planın toplu denemesi ve raporu
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Önce:** G-194…G-212
+  - **Yapılacak:** Tam derleme. Şu testler: `RocketYard.Economy`, `Checkpoint`, `Okey`, `Pisti`, `Canteen`, `FishFight`, `IslandSea`. Değişen her sistem için kısa Türkçe özet ve editörde gözle bakılacak yerlerin listesi.
+  - **Bitti sayılır:**
+    - [ ] Derleme hatasız, testlerin hepsi geçiyor.
+    - [ ] Özet ve bakılacaklar listesi yazıldı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
