@@ -13,9 +13,10 @@ class USoundBase;
 
 /**
  * Wall-mounted X-Ray electrical breaker box outside the bridge Guard Checkpoint.
- * Flipping it disables the X-Ray detector gate for 6.5s. G-143: that alone gets nobody through any more. The nearest guard
+ * Flipping it disables the X-Ray detector gate for a few seconds. G-143: that alone gets nobody through any more. The nearest guard
  * runs to the gate and searches by hand, one prisoner at a time, so somebody has to keep him busy; and after a few pulls
- * a day the guards put a padlock on the box.
+ * a day the guards put a padlock on the box. G-174: the numbers come from DT_GuardRules (Fuse...), the second pull of a day lasts
+ * shorter, and whoever is seen still standing at the box is suspected.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AXRayFuseBox : public AActor, public IInteractableInterface
@@ -25,6 +26,7 @@ class ROCKETYARD_API AXRayFuseBox : public AActor, public IInteractableInterface
 public:
 	AXRayFuseBox();
 
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -107,6 +109,12 @@ private:
 	void RefreshVisuals();
 	int32 GetDay() const;
 	float PowerRestoreTimer = 0.f;
+
+	/** G-174, server: who pulled it just now and has not been seen yet; looked for as long as the power is off */
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> PulledBy;
+	float SeenCheckTimer = 0.f;
+	void LookForSaboteur(float DeltaSeconds);
 
 	/** The day PullsMade counts for */
 	UPROPERTY(Replicated)

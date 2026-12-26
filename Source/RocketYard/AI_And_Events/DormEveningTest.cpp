@@ -7,12 +7,14 @@
 
 #include "Activities/DormFixture.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/DormMainDoor.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/DormLayout.h"
 #include "Core/TestIsland.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
@@ -53,6 +55,11 @@ namespace DormEveningTestLocal
 				if (A->IsA<ADormBridgeGate>())
 				{
 					Gate = World->SpawnActor<ADormBridgeGate>(A->GetClass(), At, Always);
+					continue;
+				}
+				if (A->IsA<ABridgeDetectorGate>())
+				{
+					World->SpawnActor<ABridgeDetectorGate>(A->GetClass(), At, Always); // G-174: with the invisible walls, no guard may feel them
 					continue;
 				}
 				if (const AAI_GuardPatrol* G = Cast<AAI_GuardPatrol>(A))
@@ -182,7 +189,9 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 			{
 				if (Evening == 4)
 				{
-					Yard.Guard->TeleportTo(FVector(13000.0, -17300.0, 545.0), FRotator::ZeroRotator, false, true); // the far corner behind the house
+					// The far corner behind the house. It was moved with G-129: the old fixed place lay in one of its cells
+					Yard.Guard->TeleportTo(RYDormLayout::InYard(FVector(99999.0, -17300.0, 545.0)), FRotator::ZeroRotator, false, true);
+					TestFalse(Name + TEXT("he stands behind the house, not in it"), RYDormLayout::IsInsideDorm(Yard.Guard->GetActorLocation()));
 				}
 				Yard.GM->AdvancePhase();
 			}

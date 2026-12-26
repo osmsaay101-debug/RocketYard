@@ -190,7 +190,7 @@ ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
 	{
 		return ERYInHands::OtherSide;
 	}
-	if (const FCanteenTreat* Treat = ADormCanteen::TreatOf(P); Treat && Treat->UsesLeft > 0)
+	if (const FCanteenTreat* Treat = ADormCanteen::TreatOf(P); Treat && (Treat->UsesLeft > 0 || ADormCanteen::HoldsGlass(P)))
 	{
 		return ERYInHands::Treat;
 	}
@@ -252,6 +252,10 @@ void UCOMP_PrisonerCarry::HandleDropKey()
 
 void UCOMP_PrisonerCarry::HandleDropKeyDown()
 {
+	if (Prisoner()->GetSmokingComponent()->HandleFlickKey())
+	{
+		return; // G-174: a burning cigarette flies away, at a game table too
+	}
 	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
 	ACaveOddity* Piece = MayDrop() && PC && !PC->bShowMouseCursor && WhatIsInHands() == ERYInHands::Thing ? Cast<ACaveOddity>(CarriedActor) : nullptr;
 	Swings = Piece && Piece->CanBeThrown() ? Piece : nullptr;

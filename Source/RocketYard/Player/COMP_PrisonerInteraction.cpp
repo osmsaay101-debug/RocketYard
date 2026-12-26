@@ -10,6 +10,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "Core/RYUseKeys.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketSiteBase.h"
@@ -79,6 +80,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	{
 		return;
 	}
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(Prisoner()->GetController()); PC && PC->ConfirmFindChoice())
+	{
+		return; // G-174: the answer about a find comes before the world behind it
+	}
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{
 		return; // both hands hold it; G-177: it is slapped with the left button only (UCOMP_PrisonerTools::HandlePrimaryUse)
@@ -88,9 +93,9 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		return;
 	}
-	if (ABrakeCart::RiddenBy(Prisoner()))
+	if (ABrakeCart::RiddenBy(Prisoner()) || ABrakeCart::BrakeInHands(Prisoner()))
 	{
-		Server_CartKey(true);
+		Server_CartKey(true); // G-174: whoever leans on the cart has its brake in his hands too
 		return;
 	}
 	if (ATuktuk::RiddenBy(Prisoner()))
@@ -243,10 +248,14 @@ void UCOMP_PrisonerInteraction::Server_CornLetGo_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_CartKey_Implementation(bool bDown)
 {
-	// Who and where: the cart asks for its own rider. How often: the cart's own clock.
+	// Who and where: the cart asks for its own rider; G-174: or for somebody it sees leaning on it. How often: the cart's own clock.
 	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Cart->SeatKey(Prisoner(), bDown);
+	}
+	else if (bDown)
+	{
+		ABrakeCart::PushKey(Prisoner());
 	}
 }
 
@@ -714,6 +723,27 @@ void UCOMP_PrisonerInteraction::HandleOddityRelease()
 		Server_UseOddity(GetOddityCharge());
 	}
 	OddityChargeStart = -1.0;
+}
+
+bool UCOMP_PrisonerInteraction::HandleOddityStow()
+{
+	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
+	if (!Held || Held->IsGoodsPiece() || Held->IsJunk() || Prisoner()->bIsTased)
+	{
+		return false;
+	}
+	if (!IsWindowOpen())
+	{
+		OddityChargeStart = -1.0;
+		Server_StowOddity();
+	}
+	return true;
+}
+
+void UCOMP_PrisonerInteraction::Server_StowOddity_Implementation()
+{
+	// Who, how far, how often: ACaveOddity::HandleStow - only what is in his own hands, the find's own clock
+	ACaveOddity::HandleStow(Prisoner());
 }
 
 float UCOMP_PrisonerInteraction::GetOddityCharge() const

@@ -837,6 +837,10 @@ void UCOMP_PrisonerTools::HandleSecondaryUse()
 			return;
 		}
 	}
+	if (Prisoner()->GetInteractionComponent()->HandleOddityStow())
+	{
+		return; // G-174: the find in his hands goes into the bag
+	}
 	Prisoner()->GetSmokingComponent()->HandleAltPress(); // G-126: a ring, another brand
 }
 
@@ -939,8 +943,18 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 }
 
+bool UCOMP_PrisonerTools::IsSceneryRock(const AActor* Actor)
+{
+	return ADailyCave::IsAboveMine(Actor) && (Cast<AMineOreNode>(Actor) || Cast<ACaveWorkNode>(Actor) || Cast<ACaveCarvableWall>(Actor)
+		|| Cast<ACaveDiggableGrid>(Actor) || Cast<ACaveEmbeddedFindActor>(Actor));
+}
+
 bool UCOMP_PrisonerTools::IsRock(const AActor* Actor)
 {
+	if (IsSceneryRock(Actor))
+	{
+		return false; // G-174: nobody is told to fetch a pick for it
+	}
 	const ACaveWorkNode* Node = Cast<ACaveWorkNode>(Actor);
 	return (Node && Node->IsDiamond()) || Cast<ADailyCave>(Actor) || Cast<AVoxelMineGrid>(Actor) || Cast<ATunnelMine>(Actor) || Cast<ADailyLabyrinthMine>(Actor)
 		|| Cast<ACaveCarvableWall>(Actor) || Cast<ACaveDiggableGrid>(Actor) || Cast<AMineOreNode>(Actor) || Cast<AMineShaftRockLayer>(Actor);
@@ -961,7 +975,7 @@ void UCOMP_PrisonerTools::HintMissingTool()
 		{
 			RequireTool(Axe);
 		}
-		else if (IsRock(Hit.GetActor()) || Cast<ACaveEmbeddedFindActor>(Hit.GetActor()))
+		else if (IsRock(Hit.GetActor()) || (Cast<ACaveEmbeddedFindActor>(Hit.GetActor()) && !IsSceneryRock(Hit.GetActor())))
 		{
 			RequireTool(Pick);
 		}
@@ -1280,6 +1294,13 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			else
 			{
 				Tree->ApplyAxeHit(Prisoner(), Hit.ImpactPoint, Dir);
+			}
+		}
+		else if (IsSceneryRock(HitActor)) // G-174: only the mine below is dug
+		{
+			if (bPick)
+			{
+				Say(TEXT("Buradaki kaya kırılmaz. Maden aşağıda."));
 			}
 		}
 		else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))

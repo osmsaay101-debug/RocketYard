@@ -13,7 +13,10 @@ class USoundAttenuation;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTextRenderComponent;
+class UWBP_SmokeHud;
 struct FRYCanteenRow;
+struct FRYSmokeHud;
 
 /** What the owner wants; what comes of it is the server's */
 UENUM()
@@ -27,7 +30,12 @@ enum class ERYSmokeWish : uint8
 	/** Lets the smoke out as a ring */
 	Ring,
 	/** An unlit one: the next brand in his pocket */
-	NextBrand
+	NextBrand,
+	/** G-174: throws the lit one away, burnt down or not */
+	Flick,
+	/** Taps the ash into an ashtray within reach; stubs the cigarette out in it */
+	Ash,
+	Stub
 };
 
 /** A short thing everybody sees and hears */
@@ -40,7 +48,9 @@ enum class ERYSmokeFx : uint8
 	Blow,
 	Ring,
 	Cough,
-	Flick
+	Flick,
+	Ash,
+	Stub
 };
 
 /** The clips of one body: where its lips are decides where the hand goes */
@@ -90,6 +100,11 @@ struct FRYSmokeState
  * G-142: at a card or okey table the mouse belongs to the game. There [7] takes one out and lights it, and holding it draws. On his own
  * screen only its tip stands in the lower right corner, without hands; the others see it in his hand as always.
  *
+ * G-174: a pack holds as many as its row says (20), and every one that is lit takes exactly one out; the last one makes the empty pack fly
+ * away too. How many are left stands on the pack while he has it out, and on a small card in the corner (UWBP_SmokeHud). [Q] throws a lit
+ * one away at any moment. At an ashtray of a game table, sitting there or standing beside it, [R] taps the ash off, and holding it stubs
+ * the cigarette out. [X] is a sip of the tea before him there (ATableTea).
+ *
  * The client only says what he wants (Server_Wish). How long he drew, how much is left and whether he coughs the server works out from
  * its own clock. The hand on the own screen does not wait for it.
  */
@@ -123,8 +138,22 @@ public:
 	bool HandlePress();
 	void HandleRelease();
 	bool HandleAltPress();
-	/** Cigarettes in his pocket, all brands */
+	/** G-174, the drop key: true = he throws a lit one away with it */
+	bool HandleFlickKey();
+	/** Short: taps the ash off; held: stubs it out. Only beside an ashtray */
+	void HandleAshKey();
+	void HandleAshKeyRelease();
+	/** At a game table: a sip of the tea before him */
+	void HandleTeaKey();
+	/** Cigarettes in his pocket, all brands, with an unlit one in his hand */
 	int32 CountInPocket() const;
+	/** G-174, the pack of the brand he smokes or would take next: so many are left in it, of so many, and whole ones besides. False: he has none */
+	bool GetOpenPack(int32& OutLeft, int32& OutSize, int32& OutMore) const;
+	/** "17/20" */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Smoking")
+	FString GetPackText() const;
+	/** What the card in the corner says (false: nothing) */
+	bool GetHud(FRYSmokeHud& Out) const;
 	/** The line for what he holds, empty when there is nothing to say */
 	FText GetPrompt() const;
 
@@ -137,8 +166,22 @@ public:
 	/** The drop key: a lit one flies off, with an unlit one its whole pack lies on the ground. False = there is no room */
 	bool ServerDrop();
 	/** What is saved of him: with the unlit one in his hand */
-	TArray<FRYPocketPack> GetPacks() const;
+	TArray<FRYPocketPack> GetPacks() const { return Packs; }
 	void RestorePacks(const TArray<FRYPocketPack>& Saved);
+	/** So many are in a new pack of it */
+	int32 PackSizeOf(FName InBrand) const;
+	/** So many are left in the one he takes from, when he has Count of them */
+	static int32 LeftInPack(int32 Count, int32 Size) { return Count > 0 ? (Count - 1) % FMath::Max(1, Size) + 1 : 0; }
+
+	/** Tests: one of his keys ("7", "Q", "R", "X") on his own machine */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	void Debug_Key(const FString& Key, bool bDown);
+	/** Tests: "7 1 17/20": the product in his hand (255: none), whether it burns, his pack */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
+	FString Debug_State() const;
+	/** Tests: everything that can keep his keys from working, as this machine sees it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
+	FString Debug_Why() const;
 
 	/** Pictures in the editor (never in a game): Seconds after Fx began, drawn on for Drawn seconds before it. Left: share of the paper */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
@@ -147,7 +190,15 @@ public:
 	// ---- settings
 	/** So many of one brand fit into the pocket */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "1", ClampMax = "200"))
-	int32 PocketRoom = 40;
+	int32 PocketRoom = 60;
+
+	/** G-174: [R] held so long stubs it out (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "0.1"))
+	float StubHold = 0.45f;
+
+	/** The pack stays in the view for so long after he took one out (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "0"))
+	float PackStays = 2.6f;
 
 	/** It burns so much faster while he draws */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "1"))
@@ -173,11 +224,19 @@ protected:
 	UPROPERTY(Replicated)
 	TArray<FRYPocketPack> Packs;
 
+	/** The brand he takes next; his own machine too: the card in the corner speaks of it */
+	UPROPERTY(Replicated)
+	FName Brand;
+
 	UFUNCTION()
 	void OnRep_State();
 
 	UFUNCTION(Server, Reliable)
 	void Server_Wish(ERYSmokeWish Wish);
+
+	/** G-174: a sip from the glass of his own stool; who, how far and how often: ATableTea::ServerSip */
+	UFUNCTION(Server, Reliable)
+	void Server_SipTea();
 
 	/** Looks and sounds only. Unreliable: what matters is replicated above. Amount: 0..255, how big the cloud is */
 	UFUNCTION(NetMulticast, Unreliable)
@@ -238,6 +297,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	FRYSmokeClips Clips;
 
+	/** G-174: what a seated one does at the ashtray */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TObjectPtr<UAnimSequence> SeatedReach;
+
 	/** Bodies (names of their meshes) with a mouth somewhere else */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	TMap<FName, FRYSmokeClips> BodyClips;
@@ -265,6 +328,7 @@ protected:
 
 private:
 	friend class UCOMP_SeaJunk; // G-165: a rotten sock makes him cough (Cough)
+	friend class FRYSmokePackTest;
 	ACH_Prisoner* Prisoner() const;
 	const FRYSmokeClips& ClipsOf(const USkeletalMesh* Body) const;
 	const FRYCanteenRow* Row() const;
@@ -274,6 +338,13 @@ private:
 	bool AtTable() const;
 	/** Lets go of the button that draws */
 	void Release();
+	/** Own machine: no window is open, and he is awake */
+	bool KeysAreHis() const;
+	/** Own machine: he sees it at once, the server hears of it */
+	void WishAtOnce(ERYSmokeWish Wish, ERYSmokeFx Fx);
+	/** [R] at an ashtray: the one of his table, or one before him within reach */
+	bool SeesAshtray() const;
+	void WishAtTray(ERYSmokeWish Wish, ERYSmokeFx Fx);
 	void Changed();
 	void Wake() { SetComponentTickEnabled(true); }
 
@@ -285,8 +356,17 @@ private:
 	void EndDraw(bool bRing);
 	void Cough();
 	void Flick();
+	/** It leaves his hand burning, or into the ashtray */
+	void LoseIt(ERYSmokeFx Fx, float Seconds);
+	/** G-174, the only place where one leaves the pocket for good: once for every one that is lit */
+	void SpendOne();
+	/** He has the last one of a pack in his hand */
+	bool IsLastOfPack() const;
 	void ServerTick(float DeltaTime);
-	FRYPocketPack* PackOf(FName Brand);
+	FRYPocketPack* PackOf(FName InBrand);
+	const FRYPocketPack* PackOf(FName InBrand) const { return const_cast<UCOMP_Smoking*>(this)->PackOf(InBrand); }
+	/** The brand in his hand (none: nothing in it) */
+	FName BrandInHand() const;
 
 	double NextWish = 0.0;
 	/** The hands are busy until then */
@@ -301,8 +381,6 @@ private:
 	bool bToldAtTable = false;
 	/** Share of the paper that is left, finer than what is replicated */
 	float PaperLeft = 1.f;
-	/** The brand he takes next */
-	FName Brand;
 
 	// ---- looks (this machine)
 	void Begin(ERYSmokeFx Fx, float Amount);
@@ -310,6 +388,19 @@ private:
 	/** Shows the thing in the hand; bOwnView: it hangs on the eyes, at InView, otherwise on the body's bone, at InHand */
 	void Hang(TObjectPtr<UStaticMeshComponent>& Thing, UStaticMesh* Mesh, bool bShown, bool bOwnView, FName Bone, const FTransform& InView, const FTransform& InHand);
 	void HideAll();
+	/** G-174: the cigarette leaves his fingers, or the crushed empty pack does */
+	void ThrowCigarette(bool bOwnView);
+	void ThrowPack(bool bOwnView);
+	/** The own view: from Held to the ashtray and back */
+	FTransform OverTray(const FTransform& Held, bool bLips) const;
+	/** Ash falls into the tray; smoke of the one that was pressed out */
+	void AshFalls() const;
+	void StubSmokes() const;
+	void PlayAtTray(USoundBase* Sound, float Volume) const;
+	/** "17/20" on the pack that he holds before him */
+	void ShowPackNumber(bool bShown);
+	/** The card in the corner (a timer) */
+	void RefreshHud();
 	void PlayAtMouth(USoundBase* Sound, float Volume = 1.f) const;
 	USoundBase* AnyOf(const TArray<TObjectPtr<USoundBase>>& Sounds) const;
 	/** Where the smoke comes out of him, and which way */
@@ -329,6 +420,13 @@ private:
 	TObjectPtr<UStaticMeshComponent> Pack;
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> DrawSound;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> PackLabel;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextRenderComponent> PackNumber;
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_SmokeHud> Hud;
+	FTimerHandle HudTimer;
 
 	/** Owner: the button is down */
 	bool bHeld = false;
@@ -340,6 +438,21 @@ private:
 	double LocalBusyUntil = 0.0;
 	/** So often he has drawn since the game began: the hint goes when he knows it */
 	int32 TimesDrawn = 0;
+	/** G-174: since then [R] is down; below 0 it is not */
+	double AshKeySince = -1.0;
+	/** What his own key began at once, by ERYSmokeFx: the server's word for it changes nothing then */
+	double BeganHimself[static_cast<int32>(ERYSmokeFx::Stub) + 1];
+	/** It has left his fingers; the server's answer may still be under way */
+	double LetGoAt = -100.0;
+
+	/** G-174: the ashtray that this is about */
+	FTransform Tray;
+	bool bTrayKnown = false;
+	/** It was the last one: the empty pack flies when it is lit */
+	bool bPackEmpty = false;
+	/** The own view: how far the pack is up, and since when it is out */
+	float PackUp = 0.f;
+	float PackClock = 100.f;
 
 	ERYSmokeFx Act = ERYSmokeFx::None;
 	float ActAge = 0.f;

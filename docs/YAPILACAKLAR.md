@@ -3560,14 +3560,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
-- [ ] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor
+- [x] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormEveningTest.cpp`
   - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Main'de G-130 birleştikten sonra `RocketYard.DormEvening` "by day he goes where he is sent" satırında kalıyor. Gardiyan x 9862'den x 6000'e gönderiliyor, x 6904'te geri dönüyor (beklenen: 6300'ün altı). Her koşuda aynı değer; avludaki masalar kaldırılınca da aynı.
   - **Yapılacak:**
     1. Yolu neyin kestiğini bul (`DirectedTravelTimer` 20 sn'de bitiyor; G-130'un görme, duyma ve bekleme değişiklikleri).
     2. Gardiyan gönderildiği yere varsın ya da süre yola göre hesaplansın.
   - **Bitti sayılır:**
-    - [ ] `RocketYard.DormEvening` geçiyor.
+    - [x] `RocketYard.DormEvening` geçiyor.
+  - **Sonuç:** `RocketYard.DormEvening` geçiyor (2026-12-26). Gardiyan G-171'deki yola göre süreyle gönderildiği yere varıyor; testin kalan satırı G-174 ile düzeldi.
 
 - [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
@@ -4173,6 +4174,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - ⚠️ Kısmen: `RocketYard.Guard.Mine` ("he sees the miner") ve `RocketYard.Guard.Throw` ("he runs", koşarak oyalama) kalıyor: `Source/RocketYard/AI_And_Events/GuardTurnTest.cpp`.
   - ⚠️ Kısmen: `RocketYard.DormEvening` "evening 5 (quota complete, rushed): the guard leaves the yard" kalıyor. Aynı hata G-171 olmadan, yalnız G-172 dalında da var; nedeni bulunmadı.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; kalan üç test yukarıda.
+  - **Sonuç:** `RocketYard.DormEvening` G-174 ile düzeldi, geçiyor. Kalan: `Guard.Mine` ve `Guard.Throw`.
 
 - [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
@@ -4225,7 +4227,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Not:** kullanıcı henüz oyunda denemedi.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
 
-- [ ] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-174-cila
+- [x] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — ✅ 2026-12-26 · Kişi 3 · d721349e · PR #198
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4254,11 +4256,62 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Deniz altında adanın çıplak altı görünmesin (masmavi su altı sisi/post-process + max ~2 karakter boyu dalış sınırı).
        - Balık iskelesindeki olta takımı ve kutular iskelenin tam önünü kapatmasın, yanda dursun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Uzun gün ve gece G-172 ile, tente G-171 ile, deniz tabanı G-169 ile geldi. Yarım kod `feat/k3-g-174-masa`, `-sigara`, `-arac` dallarında; main'e alınmadı. Kalanlara başlanmadı.
+  - **Sonuç:** Altı parça birleşti, derlendi (2026-12-26). Duman testi 14/14, harita ekransız açılıyor.
+  - **Sonuç:** Bütün `RocketYard.*` birim testleri koşuldu. Kalan beşi bu işten önce main'de de kalıyordu: `Guard.Mine`, `Guard.Throw`, `DormPaper` (eski yazıları bekliyor), `DropKey` (canlı balık), `RockVein`. `NightBoats` tek başına geçiyor, bütün testlerle art arda koşunca kalıyor (önceki testlerin artığı).
+  - **Karar:** Okey, pişti ve batakta kamera omuz arkasından bakıyor ve sabit duruyor (göz 146 cm, eğim -52° yerine -32,3°, görüş açısı 84°). Okeyin ayrı bakışı kalktı.
+  - **Karar:** Sağdaki bilgi kartı kapalı; [Tab] açıp kapatıyor. Onun yerine alt kenarda tek ince şerit var. Bu masalarda [Tab] çantayı açmıyor.
+  - **Karar:** El doluluğu ıstakanın hemen üstünde küçük bant: "Per 7/14   Çift 0/7", 101'de "Seri 52/101   Çift 0/5". Istakada yan yana dizilmiş taşları sayar.
+  - **Karar:** Açılan taşlar her oyuncunun kendi ekranında ona dönük, büyük ve hafif yatık çiziliyor. Biten el ortada 2,6 kata kadar büyür, sonuç 8 sn durur (önce 4 sn).
+  - **Karar:** Pişti ve batakta elin sonunda açılan el yok; onun yerine son kartlar 2,6 sn açık duruyor. Piştideki kamera sarsıntısı kalktı.
+  - **Karar:** İmleç hızı 0,9 (önce 1,0); oyuncunun fare ayarı üstüne biniyor, her çözünürlükte ekranın aynı oranı.
+  - **Sonuç:** Yeni `RocketYard.Okey.Opened`: 1684 açık taş dört tabureden denetlendi; gizli, ekran dışı (4:3 dahil) ya da eğri taş yok. Okey ve pişti testleri geçti.
+  - **Sonuç:** 2 oyunculu PIE (`test_g174_tables.py`) 11/11; sunucu ve misafir aynı açık taşları görüyor, resimlere iki tabureden bakıldı.
+  - **Sonuç:** Ekranda kalan boş çerçeve çizgileri ana arayüzdendi, kalktı (`WBP_MainHUD_Tick.cpp`).
+  - ⚠️ Kısmen: Batak masası ve fare hızı oyunda elle denenmedi. Kendi attığın ilk taşın kenarını ıstaka ve çay bardağı biraz kapatıyor.
+  - **Karar:** Tuşlar: `[Q]` sigarayı istenen an fırlat, `[R]` küllük (kısa bas = kül, basılı tut = söndür), `[X]` çaydan yudum. Küllük ayaktayken de 150 cm içinden çalışır.
+  - **Karar:** Paket 20 dal; dal yakılınca düşer, paketi çıkarıp koymak bedava. Biten paket buruşturulup atılır. `DT_Canteen` Uses 4 → 20, paket fiyatları aynı (15/20/30/25). Eski kayıttaki paket 20 dallık dolu paket olur.
+  - **Karar:** Çay 5 yudum, bedava, enerji vermez. Boş bardak `[E]` ile alınır, kantinde doldurulur, tabağına geri konur. Oturan oyuncunun önündeki dolu bardak alınamaz.
+  - **Karar:** `17/20` paketin üstünde ve küçük bir kartta yazar: masada sol altta (alt çizginin üstünde), ayaktayken sağ altta.
+  - **Karar:** Bardakların yeni görünüşü masa kurulurken yükleniyor. İlk yudumda yüklenince oyun 3–6 sn donuyordu (editörde ölçüldü).
+  - **Sonuç:** Birleşik kodda 2 oyunculu `test_g174_smoke_tea.py` 14/14: 20/20 → yakınca 19/20, yarıda fırlatma, masada 18/20, kül dökme, küllükte söndürme, bir yudum eksilen çay; oyun saati durmuyor. `Smoking.Pack`, `Canteen`, `Okey.*`, `Pisti.*` geçti.
+  - ⚠️ Kısmen: Bardağı kantinde doldurma, bitince kendiliğinden fırlatma ve `17/20` yazısı oyunda görülmedi.
+  - **Karar:** Maden vagonunda iki tür fren var: kendiliğinden tutan (sabah, el çekilince, frenci inince) itince çözülür; elle çekilen itmeye karşı da tutar. İten kişi iki uçtan da [E] ile freni çeker/bırakır.
+  - **Karar:** Eller bırakılınca 0,2 sn sonra fren tutar; yokuş aşağı iterken vagon yürüme hızında kalır. Kol her hızda fren yapar. Haznede oturan da, basamakta kimse yoksa, fren yapabilir.
+  - **Karar:** `DT_DailyCave.CartBrake` 380 → 560. Yavaş vagon önündekini boş olan yana iter, içinden geçmez.
+  - **Karar:** İten kişi vagonun şasisine ya da haznesine yürüyerek çıkamaz (testte çıkıyor, vagon altında duruyordu); binmek [E] ile.
+  - **Karar:** Tuktuk her küçük bitkinin içinden geçer (en çok 320 cm boy, 640 cm en; adında Bush, Fern, Grass… olanlar); ağaç, kaya, duvar durdurur. Virajda kayma eklendi, `DT_Tuktuk`: SteerFastFull 17, GripEmpty 430, GripFull 900, SlideGain 0,4, SlideMax 130, SlideCatch 5. Hızlar aynı.
+  - **Sonuç:** `RocketYard.TuktukGrip`, `TuktukBed`, `TuktukGuest`, `TuktukSeat`, `QuotaSurplus` geçti (yarı dolu kasada kayma 1 cm/sn).
+  - **Karar:** Vagonun iki ucunda yalnız gövdeyi durduran düz birer plaka var. Neden: vagon yaslanana birkaç santim girince motor onu dışarı değil yukarı itiyor, üstüne çıkarıyordu.
+  - **Sonuç:** Birleşik kodda `RocketYard.BrakeCart` geçti; 2 oyunculu `test_g174_vehicles.py` 19/19: misafir itti, bıraktı, fren yaptı; tuktuk çalıdan geçti.
+  - **Karar:** Enerji harcaması her yerde %25 az: tek çarpan `DT_Economy.EnergyUse` = 0.75 (zıplama, vuruş, koşu, yüzme, mısır 8 → 6). Gün 36 dk, gece 14 dk G-172'den duruyor.
+  - **Karar:** Zıplama hatasının asıl nedeni: enerji bitince %20'ye dolana kadar Space sessizce kapanıyordu, [Shift] basılıyken koşu bu enerjiyi hemen yeniden bitiriyordu; yaratıcı mod enerjiyi doldurduğu için "düzeltiyordu". Artık koşu son zıplamanın enerjisini yemiyor, nefessizken de enerji yetiyorsa zıplanıyor, yetmiyorsa kısa bir mesaj çıkıyor.
+  - **Karar:** Ek düzeltmeler: yerde takılı kalan zıplama sayacı sıfırlanıyor, sunucu düzeltmesinde zıplama iki kez enerji yemiyor, sıkışıp "düşüyor" sayılan oyuncu zıplayabiliyor.
+  - **Karar:** Alet yuvaları ekranda durmuyor: alet alınca/seçince 3,5 sn, çanta ([Tab]) açıkken sürekli görünür. Çanta 10 sn fare oynamazsa kendisi kapanır. Alınan eşya "+1 Ad" diye kısa görünür. Ayarlardaki tuş satırı güncellendi.
+  - **Karar:** Ağaçtan çıkan kaçakta tekerlekle "ÇANTAYA SAKLA / TESLİM ET" seçilir, [E] onaylar; 30 sn cevap yoksa teslim edilir. Sonucu sunucu verir (teklif açık mı, 15 m, 0,25 sn ara).
+  - **Sonuç:** Derleme geçti; `RocketYard.Jump` (2), `FindChoice`, `UseKeys`, `Economy` (2), `Canteen` geçti. 20 sn koşuda sürenin %50'si nefessiz geçti (eski kuralda Space bu sürede ölüydü), şimdi %0.
+  - ⚠️ Kısmen: Oyunda denenmedi, ekran resmi alınmadı (yuvalar, çanta, seçim şeridi); 2 oyunculu deneme yok. Sıkışma nedeni testte yeniden üretilemedi (önlem olarak duruyor); misafir gecikmesi yalnızca sayaç elle bozularak denendi.
+  - **Karar (4):** Kontrol binasının ve kota tezgâhının üstü, köprü kafesinin iki yanı ve bahçe kapısının üstü görünmez duvarla kapalı (`AI_And_Events/CheckpointWall.*`, oyun başında kurulur, harita değişmedi). Yalnız insanı ve atılan eşyayı durdurur; kamera, görüş ve ışık etkilenmez. Yüzerek dolanmak G-169'daki gibi.
+  - **Karar (4):** Kapıdan içeri atılan kaçak da X-Ray'e yakalanır ve alınır; parmaklık arasından kaçak alınmaz; çantadan bırakılan eşya duvarın öbür yanına çıkmaz.
+  - **Karar (4):** Kapılar istenen kurala G-127'den beri uyuyor (kota dolmadıysa bahçe + koğuş, dolduysa yalnız bahçe kapısı kilitli), kod değişmedi. Poster deliği de aynı.
+  - **Karar (4):** Şalter: kesinti 6,5 → 5 sn, aynı gün ikinci çekiş 3 sn; bekleme 90 → 120 sn; günde 2 kez aynı; çeken 12 → 15 şüphe, yakında gardiyan varsa +15 aynı, görülürse +15 → +30 (elektrik kesikken şalterin başında görülmek de sayılır).
+  - **Karar (4):** Gardiyan 35 → 60 m'den kapıya koşar; aranmadan kaçakla geçmek 20 → 30 şüphe; 8 sn içinde eli boşalan gardiyan kapıya 9 m'den yakın kalanı yine durdurur. Sayılar `DT_GuardRules`'ta. Bir arama 5,5 sn sürdüğü için iki kişilik oyalama hâlâ işler.
+  - **Karar (4):** Teslim kutusunun kapağı G-143'ten beri herkeste açılıp kapanıyor, sonradan giren kapalı görür; tente altı G-138 ve G-171'den beri dışarısı sayılıyor. İkisi kodda bakıldı, dokunulmadı.
+  - **Sonuç (4):** `RocketYard.Checkpoint`, haritanın kendi parçalarıyla: beş yoldan (tezgâh, tuktuk yeri, kafesin iki yanı, bahçe kapısının üstü) denenen 75 yükseklikte ne insan ne atılan eşya geçiyor, önceden çoğu açıktı; kapıdan insan ve gardiyan geçiyor. Testin bir satırı kaldı, aşağıda.
+  - ⚠️ Kısmen (4): Şalterin yeni davranışı, parmaklık kuralı ve duvarlar açık oyunda ve misafirle denenmedi. `RocketYard.Guard.Mine` ve `.Throw` main'deki son koşuda da aynı üç satırda kalıyordu.
+  - **Sonuç (4):** Birleşik kodda `RocketYard.Checkpoint` ve `RocketYard.DormEvening` geçti (kalan satır testin kendi eşyasındandı). DormEvening'in eski hatası da testteydi: gardiyanı koyduğu yer, ev G-129'da kayınca bir hücrenin içinde kalmış.
+  - **Karar:** Ördek çantaya giremiyordu, çünkü cebe atma yolu yalnız cevherleri tanıyordu. Artık eldeyken [Sağ Tık] ÇANTAYA AT: ördek, trampet, trompet, megafon ve bowling topu girer; cüce, disko topu ve altın klozet sığmaz (en uzun kenar 50 cm, 40 litre, 7,5 kg sınırı, `CaveOddityBag.cpp`).
+  - **Karar:** Çantadaki buluntu kaçak sayılır (cevher gibi; gardiyan görürse suçüstü), gece tekneleri almaz, kantar alır. Çantadan bırakılınca kendisi olarak, çatlaklarıyla çıkar. Denizden çıkan değersiz ıvır zıvır elde kalır.
+  - **Karar:** Roket yolundaki 6 demir kayası (kristal oda) artık dekor: kırılmaz, damarı parlamaz, kazma ipucu çıkmaz; vurunca "Buradaki kaya kırılmaz. Maden aşağıda." yazar. Ana haritada başka demir kaynağı yok; demiri kotada ya da geliştirmede isteyen de yok, ocak boşta kalır.
+  - **Karar:** Maden girişi zaten aynı dünyada yürünen bir tünel. Karartma kalktı, tünel oyun başında bir kez yüklenip hep açık kalıyor, siyah perde yalnız o yüklenene kadar duruyor. Sis içeri girdikçe yavaşça değişiyor, göz girişte daha çabuk alışıyor (hız 6; motorun değeri açılırken 3, kararırken 1). Ses ayarına dokunan bir şey kalmadı.
+  - **Sonuç:** Derleme geçti. `RocketYard.FindBag` (tablodaki 43 satırın hepsi, 5 buluntu elden çantaya ve geri, kaya kuralı, sisin basamaksız geçişi) ve `RocketYard.FindWear` geçti.
+  - **Sonuç:** Motor resminde tünel dışarıdan ve ağzından görünüyor; ağızdaki görüntünün ortalama parlaklığı 0,05'ten 0,16'ya çıktı. Mağaranın sisi açıkken dışarıdaki manzara da kararıyordu (0,30; kapalıyken 0,35).
+  - **Sonuç:** Eski düzeltmeler yerinde: kilitte flaş yok (G-137, kod), kulübe modeli G-134 hâlinde, dalış sınırı 360 cm ve su altı görünümü (G-136, kod), iskele kasaları yanda (G-149, haritadaki yerleri).
+  - ⚠️ Kısmen: Oyunda ve misafirle denenmedi; tünelin hep yüklü kalmasının kare süresine etkisi ölçülmedi. Çantada buluntuların kendi simgesi yok, cevherlerle aynı simge ve kendi adı görünüyor. Değişen üç PIE testi (`test_f4_05_cave.py`, `test_f6_06_cave_async.py`, `test_g74_volume.py`) çalıştırılmadı.
 
 - [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`

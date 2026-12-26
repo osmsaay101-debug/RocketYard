@@ -125,6 +125,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Released, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKeyUp); // G-156: held = thrown
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleKey); // G-126
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleKeyRelease); // G-142
+		PlayerInputComponent->BindKey(EKeys::R, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleAshKeyRelease); // G-174: pressed: HandleStationKey
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
@@ -306,6 +307,10 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 
 void ACH_Prisoner::HandleWheelUp()
 {
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()); PC && PC->ScrollFindChoice(1))
+	{
+		return; // G-174
+	}
 	if (TactileComponent)
 	{
 		TactileComponent->LocalScroll(1);
@@ -314,6 +319,10 @@ void ACH_Prisoner::HandleWheelUp()
 
 void ACH_Prisoner::HandleWheelDown()
 {
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()); PC && PC->ScrollFindChoice(-1))
+	{
+		return; // G-174
+	}
 	if (TactileComponent)
 	{
 		TactileComponent->LocalScroll(-1);
@@ -322,9 +331,18 @@ void ACH_Prisoner::HandleWheelDown()
 
 void ACH_Prisoner::HandleStationKey(FKey Key)
 {
-	if (TactileComponent)
+	if (TactileComponent && TactileComponent->LocalKey(Key))
 	{
-		TactileComponent->LocalKey(Key);
+		return;
+	}
+	// G-174: no station wants it: the ashtray, or a sip of tea at a game table
+	if (SmokingComponent && Key == EKeys::R)
+	{
+		SmokingComponent->HandleAshKey();
+	}
+	else if (SmokingComponent && Key == EKeys::X)
+	{
+		SmokingComponent->HandleTeaKey();
 	}
 }
 
@@ -383,6 +401,11 @@ void ACH_Prisoner::HandleSprintStop()
 
 void ACH_Prisoner::HandleToggleInventory()
 {
+	if (ASeatedGameTable* Table = ASeatedGameTable::SatOn(this)) // G-174: at a game table the same key opens and closes its card
+	{
+		Table->LocalToggleInfo();
+		return;
+	}
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
 	{
 		PC->ToggleInventoryUI();

@@ -393,6 +393,8 @@ private:
 	void HintMissingTool();
 	/** G-150: rock that only the pick opens */
 	static bool IsRock(const AActor* Actor);
+	/** G-174: a rock in the volcano's rooms on the way to the rocket: scenery, the pick does nothing to it */
+	static bool IsSceneryRock(const AActor* Actor);
 
 	/** Server: world times at which accepted swings land */
 	TArray<double> PendingSwingHits;

@@ -41,8 +41,17 @@ struct ROCKETYARD_API FTuktukRow : public FTableRowBase
 	/** Degrees at the front wheel: at walking pace, at full speed */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float SteerSlow = 44.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float SteerFast = 14.f;
+	/** G-174: at full speed with a full bed; the weight on the tyres lets it turn in more tightly */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float SteerFastFull = 14.f;
 	/** Part of the top speed that is left with a full bed */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float FullLoadPace = 0.75f;
+	/** G-174: so much of the sideways pull of a bend (cm/s2) the tyres hold, empty and with a full bed; what is above it makes it slide outwards */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grip") float GripEmpty = 100000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grip") float GripFull = 100000.f;
+	/** cm/s sideways for every cm/s2 too much, the most of it, and how quickly it breaks away and is caught again (per second) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grip") float SlideGain = 0.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grip") float SlideMax = 130.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grip") float SlideCatch = 5.f;
 	/** G-90: sideways pull of a bend (cm/s2) that lifts the inner wheel: empty, with a full bed. G-146: the load holds it down */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimit = 625.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 1100.f;
@@ -77,6 +86,8 @@ struct FTuktukSim
 	float Speed = 0.f;
 	/** Front wheel in degrees, + = to the right */
 	float Steer = 0.f;
+	/** G-174: cm/s sideways in a bend, + = to its right */
+	float Slip = 0.f;
 	float FallSpeed = 0.f;
 	bool bGrounded = true;
 	/** G-90: degrees, + = towards its left side */
@@ -94,6 +105,7 @@ struct FTuktukMotion
 	UPROPERTY() FRotator Rot = FRotator::ZeroRotator;
 	UPROPERTY() float Speed = 0.f;
 	UPROPERTY() float Steer = 0.f;
+	UPROPERTY() float Slip = 0.f;
 	/** Server time of the numbers above */
 	UPROPERTY() float Time = 0.f;
 	/** The last wish of the driver that is in them, and how long before Time it came */
@@ -195,6 +207,9 @@ public:
 	const FTuktukRow& Settings() const;
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	float GetSpeed() const { return Now_.Speed; }
+	/** G-174: cm/s sideways, + = to its right */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
+	float GetSlip() const { return Now_.Slip; }
 
 	/** Tests and pictures, server: puts it somewhere at once */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Tuktuk")
@@ -224,9 +239,6 @@ protected:
 	UPROPERTY() TObjectPtr<UDataTable> Table;
 	UPROPERTY() TObjectPtr<USoundBase> HornSound;
 	UPROPERTY() TObjectPtr<USoundAttenuation> FarSound;
-	/** G-135: it drives through these (the only small plant that is solid) */
-	UPROPERTY() TObjectPtr<UStaticMesh> Bush;
-	UPROPERTY() TArray<TObjectPtr<AActor>> Bushes;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Motion) FTuktukMotion Motion;
 	/** It stays as they leave it, on the way too */
@@ -246,6 +258,12 @@ private:
 	void Settle(FTuktukSim& S, float Dt, bool bAtOnce) const;
 	bool Blocked(const FVector& From, const FVector& To, const FQuat& Rot, FHitResult& Out) const;
 	struct FCollisionQueryParams QueryParams() const;
+	/** G-174: a small plant that has a body (TuktukRules::GivesWay) */
+	static bool IsPlant(const UPrimitiveComponent* What);
+	/** G-174: it ran into one it did not know yet: from now on it drives through this one too */
+	bool MeetsPlant(const FHitResult& Hit) const;
+	/** G-174: what the tyres throw up while it slides, and the leaves of a bush it goes through */
+	void ShowRoad(const FTransform& At);
 
 	void ServerTick(float Dt);
 	void ServerHits();
@@ -288,6 +306,10 @@ private:
 	/** People pass through it: while it swings, and until nobody stands in it any more */
 	bool bGateSoft = false;
 	float NextSmoke = 0.f;
+	double NextSkid = 0.0;
+	double NextRustle = 0.0;
+	/** G-135, G-174: it drives through these. The bushes of the map, and whatever small plant it meets */
+	mutable TArray<TWeakObjectPtr<UPrimitiveComponent>> Plants;
 
 	// driver's machine
 	FVector2D LocalWish = FVector2D::ZeroVector;
@@ -335,4 +357,6 @@ private:
 
 	/** RocketYard.TuktukSeat: lays it on its side */
 	friend struct FRYTuktukSeatProbe;
+	/** RocketYard.TuktukGrip: drives it with an empty and with a full bed */
+	friend struct FRYTuktukGripProbe;
 };

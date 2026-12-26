@@ -53,14 +53,13 @@ def outside():
 
 
 def inside():
-    T.check("the way in faded the picture", min(fades()) >= 1, str(fades()))
+    T.check("the way in does not fade the picture (G-174)", max(fades()) == 0, str(fades()))
     expect("in the mine")
-    T.CTX["fades"] = fades()
     go(-900.0)
 
 
 def back():
-    T.check("the way out faded the picture", all(a > b for a, b in zip(fades(), T.CTX["fades"])), str(fades()))
+    T.check("the way out does not fade the picture (G-174)", max(fades()) == 0, str(fades()))
     expect("outside again")
 
 

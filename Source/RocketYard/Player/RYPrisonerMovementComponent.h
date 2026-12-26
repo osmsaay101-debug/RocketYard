@@ -28,6 +28,10 @@ public:
 	/** Speed along the ground while on a ladder (cm/s); a steep ladder makes much height of it */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Ladder")
 	float LadderSpeed = 62.f;
+	/** G-174: "falling" by the engine's word, but something under or beside him holds him up (wedged between two rocks, on the edges of two
+	 *  crates): this counts as a floor to jump from. A precaution: RocketYard.Jump.Wedged jumps out of its three traps without it */
+	bool IsHeldUp() const;
+
 	virtual bool CanAttemptJump() const override;
 	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
 	/** G-136: under water the way down gets slower and ends at MaxDiveDepth. Only place and speed count, so the server, the owning client
@@ -76,6 +80,10 @@ protected:
 	virtual void OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity) override;
 
 private:
+	/** G-174: so long he has not come down although he falls, and from where */
+	float HeldUpSeconds = 0.f;
+	double HeldUpZ = 0.0;
+
 	float TimeSinceWaterJump = 10.f;
 	/** Server: he got up then and has not sent a move since */
 	double GotUpAt = 0.0;

@@ -364,6 +364,7 @@ void UWBP_MainHUDBase::ToggleInventoryOverlay()
 void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 {
 	bIsInventoryOpen = bOpen;
+	BagIdle = 0.f; // G-174
 
 	if (!bIsInventoryOpen)
 	{

@@ -55,6 +55,35 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float UnsearchedPass = 20.f;
 
+	/** G-174: this long after such a pass a guard who gets there still stops him, as long as he is within HandSearchRange of the gate */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
+	float GateMemory = 0.f;
+
+	/** G-174: the fuse box. How long the first pull of a day keeps the X-ray off (seconds) ... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseSeconds = 6.5f;
+
+	/** ... and each further one of that day only this part of the time before */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseFade = 1.f;
+
+	/** Seconds until it can be pulled again, and how often a day (0 = no limit) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseRest = 90.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	int32 FusePulls = 2;
+
+	/** Suspicion for pulling it; on top with a guard near; on top when one sees him at it or still standing there while the power is off */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseSuspicion = 12.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseNearGuard = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
+	float FuseSeen = 15.f;
+
 	/** From this suspicion on the guards look at a prisoner by day */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Watch")
 	float WatchFrom = 35.f;
@@ -160,6 +189,9 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	float StepVolume = 1.6f;
 
 	static const FGuardRulesRow& Get();
+
+	/** G-174: how long the X-ray stays off when the fuse was pulled this often before on the same day */
+	float GetFuseSeconds(int32 PullsBefore) const;
 
 	/** 0 at WatchFrom, 1 at 100 */
 	float GetHeat(float Suspicion) const;
