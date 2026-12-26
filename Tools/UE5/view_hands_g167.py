@@ -234,6 +234,10 @@ BLOW = (0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
 def tools(m):
     for name, slot in TOOLS.items():
         m.go(1.2)
+        if name != "axe":
+            for i in range(3):                                             # he takes it out
+                m.go(.07, tool_slot=slot)
+                m.shot("e_%s_draw%d" % (name, i))
         m.go(1.5, tool_slot=slot)
         m.shot("e_%s" % name)
         if name == "rod":
@@ -332,6 +336,7 @@ ARMS = unreal.load_asset("/Game/Art/Characters/Avatar/SK_Av_FPArms")
 
 def small(m):
     canteen = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormCanteen"), V(-2400, 0, 0))
+    butts = set(A.get_all_level_actors())
     canteen.debug_picture(1, 0, None, 0)                                   # fills the table of brands
     smoke, fx = m.p.get_component_by_class(unreal.COMP_Smoking), unreal.RYSmokeFx
     for name, kind, drawn, secs, left, lit in (("pack", fx.TAKE_OUT, 0, .45, 1, False), ("light", fx.LIGHT, 0, .75, 1, False), ("rest", fx.NONE, 0, 1.6, .8, True), ("draw", fx.NONE, 1.4, .2, .7, True),
@@ -340,9 +345,9 @@ def small(m):
         smoke.debug_picture(ARMS, 0, kind, drawn, secs, left, lit, True, -4, V())
         m.shot("j_smoke_%s" % name, False)
     A.destroy_actor(canteen)
-    for a in A.get_all_level_actors():
-        if a.get_class().get_name() == "RYSmokeField":
-            A.destroy_actor(a)
+    for a in set(A.get_all_level_actors()) - butts:
+        say("left over: " + a.get_class().get_name())
+        A.destroy_actor(a)
 
 
 def gym(m):

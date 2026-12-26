@@ -271,9 +271,9 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 		}
 		Rig.PoseArm(s, Arm, Wrist, Turn, Bones);
 		Rig.PoseHand(s, Turns, Turn, Wrist, Bones);
-		bHealthy &= Healthy(Bones) && !Arm.Elbow.ContainsNaN() && !Arm.Shoulder.ContainsNaN();
+		bHealthy &= Healthy(Bones) && !Arm.Elbow.ContainsNaN() && !Arm.Shoulder.ContainsNaN() && Arm.Longer >= 1.0 && Arm.Longer < 1.7;
 		WorstReach = FMath::Max(WorstReach, FVector::Dist(Bones[S.Hand].GetLocation(), Wrist));
-		WorstLength = FMath::Max3(WorstLength, FMath::Abs(FVector::Dist(Bones[S.Arm].GetLocation(), Bones[S.ForeArm].GetLocation()) - S.UpperLength),
+		WorstLength = FMath::Max3(WorstLength, FMath::Abs(FVector::Dist(Bones[S.Arm].GetLocation(), Bones[S.ForeArm].GetLocation()) - S.UpperLength * Arm.Longer),
 			FMath::Abs(FVector::Dist(Bones[S.ForeArm].GetLocation(), Bones[S.Hand].GetLocation()) - S.LowerLength));
 		WorstBend = FMath::Max(WorstBend, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct((Wrist - Arm.Elbow).GetSafeNormal(), Fingers), -1.0, 1.0))));
 	}

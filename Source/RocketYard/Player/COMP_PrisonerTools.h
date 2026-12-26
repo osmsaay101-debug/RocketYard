@@ -407,6 +407,8 @@ private:
 	static constexpr float FirstPersonSwingRecovery = 0.1f;
 	float BlowTime = -1.f; // s since it began, < 0: none
 	int32 BlowSlot = 0;
+	int32 ShownSlot = 0;     // the tool he sees in his own hands
+	bool bDrawsTool = false; // it only comes up into the view
 	FVector BlowFromLoc = FVector::ZeroVector;
 	FRotator BlowFromTurn = FRotator::ZeroRotator;
 	double LastServerSwingTime = -10.0;

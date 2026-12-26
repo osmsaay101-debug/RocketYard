@@ -82,11 +82,11 @@ namespace RYPrisonerTools
 	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f), FVector(28.f, -4.f, -46.f), 3.1f, 22.f, 22.f }, // Pick
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f), FVector(28.f, -4.f, -46.f), 3.1f, 22.f, 22.f }, // Axe (G-91)
-		{ FVector(0.f, 0.f, 20.f),    0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector, FVector(28.f, -4.f, -46.f), 3.3f, 22.f, 0.f }, // Rod
+		{ FVector(0.f, 0.f, 20.f),    0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector, FVector(22.f, -30.f, -40.f), 3.3f, 22.f, 0.f }, // Rod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector, FVector(34.f, -52.f, -36.f), 3.2f, 0.f, 0.f }, // Flashlight
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f), FVector(8.f, -20.f, -44.f), 0.f, 10.f, 10.f }, // SoilVacuum (G-83): real size, the right fist is its origin
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f), FVector(8.f, -20.f, -44.f), 0.f, 10.f, 10.f }, // ChainSaw (G-84): the same
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f), FVector(14.f, -44.f, -30.f), 0.f, 10.f, 10.f }, // SoilVacuum (G-83): real size, the right fist is its origin
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f), FVector(22.f, -44.f, -40.f), 0.f, 10.f, 30.f }, // ChainSaw (G-84): the same
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector, FVector(2.f, -32.f, -38.f), 2.f, 0.f, 0.f }, // slot 7: nothing (G-116 took the sickle)
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(30.f, 13.f, -10.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector, FVector(6.f, -26.f, -42.f), 2.45f, 12.f, 12.f }, // Throw net (G-87): the same; one hand, on the rope both
 	};
@@ -97,11 +97,12 @@ namespace RYPrisonerTools
 		FVector BackLoc, HitLoc;
 		FRotator BackTurn, HitTurn;
 	};
-	const FBlow DigBlow = { FVector(-8.f, 3.f, 8.f), FVector(13.f, -8.f, -8.f), FRotator(24.f, 6.f, 4.f), FRotator(-68.f, -20.f, 2.f) };   // the pick comes down in front of him
-	const FBlow ChopBlow = { FVector(-8.f, 6.f, 7.f), FVector(12.f, -11.f, -7.f), FRotator(20.f, 14.f, 12.f), FRotator(-58.f, -34.f, -26.f) }; // the axe slantwise into the trunk
+	const FBlow DigBlow = { FVector(-2.f, -5.f, 11.f), FVector(15.f, -13.f, 5.f), FRotator(34.f, 0.f, 0.f), FRotator(-66.f, -12.f, 4.f) };   // lifted, and down on what he looks at
+	const FBlow ChopBlow = { FVector(-2.f, -4.f, 10.f), FVector(13.f, -15.f, 4.f), FRotator(28.f, 8.f, 12.f), FRotator(-50.f, -38.f, -44.f) }; // the axe slantwise into the trunk
 	const FBlow CastBlow = { FVector(-8.f, 0.f, 6.f), FVector(9.f, -2.f, -3.f), FRotator(32.f, 0.f, 0.f), FRotator(-26.f, -4.f, 0.f) };
 	const FBlow HookBlow = { FVector(3.f, 0.f, -2.f), FVector(-5.f, 1.f, 5.f), FRotator(-6.f, 0.f, 0.f), FRotator(24.f, 0.f, 0.f) };       // the rod is torn up when the fish bites
-	const FBlow NetBlow = { FVector(-11.f, 9.f, 6.f), FVector(15.f, -7.f, 1.f), FRotator(-30.f, 28.f, 22.f), FRotator(-52.f, -24.f, -6.f) }; // the net flies out of a wide turn
+	const FBlow NetBlow = { FVector(-10.f, 6.f, 8.f), FVector(17.f, -9.f, 4.f), FRotator(-28.f, 22.f, 18.f), FRotator(-50.f, -20.f, -10.f) }; // the net flies out of a wide turn
+	const FBlow DrawBlow = { FVector::ZeroVector, FVector(-4.f, 2.f, -17.f), FRotator::ZeroRotator, FRotator(-34.f, 0.f, -8.f) }; // only its way home: the tool comes up from below
 	/** Part of the way to the contact that he takes back, and seconds until the tool is home again */
 	constexpr float BlowBack = 0.42f;
 	constexpr float BlowHome = 0.30f;
@@ -1433,7 +1434,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	Hold.OtherAxis = Prisoner()->GetPowerTool(EquippedToolSlot) ? ToolRel.GetUnitAxis(EAxis::Y) : Hold.Shaft; // G-83, G-84: the second handle lies across
 	if (EquippedToolSlot == 3 && Prisoner()->ToolReelMesh)
 	{
-		Hold.OtherFingers = ERYHandPose::Pinch;
+		Hold.OtherFingers = ERYHandPose::Knob;
 		Hold.OtherGrip = (Prisoner()->ToolReelMesh->GetRelativeTransform() * ToolRel).TransformPosition(ReelKnob);
 		Hold.OtherAxis = -ToolRel.GetUnitAxis(EAxis::X); // the knob sticks out towards the player
 	}
@@ -1562,6 +1563,8 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = nullptr;
 				break;
 			}
+			const bool bWasThere = ShownSlot == EquippedToolSlot && Prisoner()->EquippedToolMesh->GetVisibleFlag();
+			ShownSlot = TargetMesh && !bToolOnBody ? EquippedToolSlot : 0;
 			Prisoner()->EquippedToolMesh->SetStaticMesh(TargetMesh);
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
@@ -1584,6 +1587,14 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 					BaseToolRelRot = FRotator(Rot.X, Rot.Y, Rot.Z);
 					BaseToolRelLoc = ViewToolLocation(ToolIdx, BaseToolRelRot) + RYTune::TV(*(Slot + TEXT(".off")), FVector::ZeroVector);
 					Prisoner()->EquippedToolMesh->SetRelativeTransform(FTransform(BaseToolRelRot, BaseToolRelLoc, FVector(Setup.ViewScale)));
+					if (!bWasThere)
+					{
+						// G-167: hands and tool come up into the view together, like the way home of a blow
+						bDrawsTool = true;
+						BlowTime = SwingContactTime;
+						BlowSlot = EquippedToolSlot;
+						Prisoner()->EquippedToolMesh->SetRelativeLocationAndRotation(BaseToolRelLoc + DrawBlow.HitLoc, BaseToolRelRot + DrawBlow.HitTurn);
+					}
 				}
 				Prisoner()->EquippedToolMesh->SetCastShadow(bToolOnBody);
 			}
@@ -1943,6 +1954,7 @@ void UCOMP_PrisonerTools::TriggerToolSwing()
 	// G-167: what he sees begins where the tool is now and takes its time to come home; the timer alone says when he may strike again
 	BlowTime = 0.f;
 	BlowSlot = EquippedToolSlot;
+	bDrawsTool = false;
 	if (const UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh)
 	{
 		BlowFromLoc = Tool->GetRelativeLocation() - BaseToolRelLoc;
@@ -1954,10 +1966,10 @@ void UCOMP_PrisonerTools::ShowBlow(float DeltaSeconds)
 {
 	BlowTime += DeltaSeconds * GetSwingPace();
 	const bool bRod = EquippedToolSlot == Rod + 1;
-	const FBlow& Blow = bRod ? (ActiveFishingBobber ? HookBlow : CastBlow) : Prisoner()->GetPowerTool(EquippedToolSlot) ? NetBlow // no other machine strikes
+	const FBlow& Blow = bDrawsTool ? DrawBlow : bRod ? (ActiveFishingBobber ? HookBlow : CastBlow) : Prisoner()->GetPowerTool(EquippedToolSlot) ? NetBlow // no other machine strikes
 		: EquippedToolSlot == Axe + 1 ? ChopBlow : DigBlow;
 	const float Back = SwingContactTime * BlowBack;
-	const FString Kind(&Blow == &HookBlow ? TEXT("hook") : &Blow == &CastBlow ? TEXT("cast") : &Blow == &NetBlow ? TEXT("net") : &Blow == &ChopBlow ? TEXT("chop") : TEXT("dig"));
+	const FString Kind(&Blow == &DrawBlow ? TEXT("draw") : &Blow == &HookBlow ? TEXT("hook") : &Blow == &CastBlow ? TEXT("cast") : &Blow == &NetBlow ? TEXT("net") : &Blow == &ChopBlow ? TEXT("chop") : TEXT("dig"));
 	const FVector BackLoc = RYTune::TV(*(Kind + TEXT(".backloc")), Blow.BackLoc), HitLoc = RYTune::TV(*(Kind + TEXT(".hitloc")), Blow.HitLoc);
 	const FVector T1 = RYTune::TV(*(Kind + TEXT(".backturn")), FVector(Blow.BackTurn.Pitch, Blow.BackTurn.Yaw, Blow.BackTurn.Roll));
 	const FVector T2 = RYTune::TV(*(Kind + TEXT(".hitturn")), FVector(Blow.HitTurn.Pitch, Blow.HitTurn.Yaw, Blow.HitTurn.Roll));
@@ -1976,7 +1988,7 @@ void UCOMP_PrisonerTools::ShowBlow(float DeltaSeconds)
 		Loc = FMath::Lerp(BackLoc, HitLoc, static_cast<double>(Part));
 		Turn = FMath::Lerp(BackTurn, HitTurn, Part);
 	}
-	else if (bRod)
+	else if (bRod && !bDrawsTool)
 	{
 		BlowTime = BlowTime < SwingContactTime + FirstPersonSwingRecovery ? BlowTime : -1.f; // from here the rod finds back by itself (UpdateToolSwing)
 	}

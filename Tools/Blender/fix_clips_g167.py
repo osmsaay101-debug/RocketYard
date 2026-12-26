@@ -70,7 +70,20 @@ def idle(name, right="loose"):
     for s, ph in (("Left", .0), ("Right", .22)):
         k.hand(s, right if s == "Right" else "loose", 3, b, ph)
         lazy = wave(u, 1, .15 + ph)
-        k.hang(s, out=9.5 + .7 * br + (0 if s == "Left" else 1.5), fwd=-15 + 1.6 * lazy + (0 if s == "Left" else 3), flex=33 + 2.5 * wave(u, 2 if long_ else 1, .1 + ph) + (0 if s == "Left" else 5), inward=16, wrist=8 + 2 * wave(u, b, .3 + ph), back=7 - 1.0 * br)
+        q = dict(out=9.5 + .7 * br + (0 if s == "Left" else 1.5), fwd=-15 + 1.6 * lazy + (0 if s == "Left" else 3), flex=33 + 2.5 * wave(u, 2 if long_ else 1, .1 + ph) + (0 if s == "Left" else 5), inward=16, wrist=8 + 2 * wave(u, b, .3 + ph), back=7 - 1.0 * br)
+        hang_fist(k, s, **q) if s == "Right" else k.hang(s, **q)
+    return k
+
+
+def hang_fist(k, side, **q):
+    """The hanging arm with room for a closed fist too: in the game the fingers of the right hand often lie round a tool (ToolHold), whatever the clip has them do."""
+    fingers = [side + "Hand" + f + str(i) for f in Q.FING for i in (1, 2, 3)]
+    was = {b: k.rel(b) for b in fingers}
+    k.hand(side, "grip")
+    k.hang(side, **q)
+    for b in fingers:
+        j = k.B.par[k.i(b)]
+        k.face(b, k.G[:, j, :3, :3] @ k.B.R0[j].T @ was[b])
     return k
 
 
@@ -82,7 +95,7 @@ def idle_arms(k, only=BOTH, amount=0., right=0., **o):
             a = amount * wave(k.u, 1, ph)
             q = dict(out=9.5 + 1.5 * r, fwd=-15 + 3 * r + a, flex=33 + 5 * r + a, inward=16, wrist=8, back=7)
             q.update(o)
-            k.hang(s, **q)
+            hang_fist(k, s, **q) if r else k.hang(s, **q)
 
 
 IDLE_CHEST, IDLE_HEAD = rot("y", 1.) @ rot("x", -5.), rot("y", 1.5) @ rot("x", -.5)
@@ -334,7 +347,7 @@ def shove(name):
         k.hand(s, k.seconds((0, "loose"), (.12, "open*.7+relaxed"), (.40, "open*.8+relaxed"), (.60, "loose")))
         W, D = k.way(s, [(.12, (-.01, .235, -.10), (-.02, .62, .78), (-.05, .76, -.62)), (.22, (-.035, .445, .01), (.10, .50, .86), (-.06, .86, -.50)), (.32, (-.035, .460, .02), (.10, .55, .83), (-.06, .84, -.54)), (.42, (.02, .37, -.12), (.10, .85, .5), (-.15, .5, -.85))])
         k.act(s, W, D, k.weight((0, 0), (.12, 1), (.36, 1), (.60, 0)), pole=(.75 * SG[s], .55, -.6))
-        soften(k, s, 62.)
+        soften_in(k, s, 62., (.01, 0), (.09, 1), (.40, 1), (.56, 0))
     return k
 
 
@@ -465,7 +478,7 @@ def middle(k):
     return k.on("Spine2", (k.B.J["LeftArm"] + k.B.J["RightArm"]) / 2)
 
 
-def two_hands(k, keys, wr, wl, poles=((-.75, .45, -.6), (.75, .3, -.6)), clear=("body", "head", "legs")):
+def two_hands(k, keys, wr, wl, poles=((-.75, .45, -.6), (.75, .3, -.6)), clear=("body", "head", "legs"), bows=((-.02, -.05, 0), (.05, -.10, 0))):
     """A handle in both fists. keys: [(seconds, right fist, the handle's way to the tool's head, gap to the left fist)], seen from the middle between the shoulders: (to his left, forward, up) as the chest looks.
     wr, wl: how much each hand is at the handle (0..1); without it the arm hangs as in Idle"""
     T, C = k.heading(), middle(k)
@@ -474,10 +487,10 @@ def two_hands(k, keys, wr, wl, poles=((-.75, .45, -.6), (.75, .3, -.6)), clear=(
     m = C + ap(T, curve([(t, v(a[1])) for t, a in q], k.u))
     ax = ap(T, unit(curve([(t, unit(v(a[2]))) for t, a in q], k.u)))
     gap = curve([(t, float(a[3])) for t, a in q], k.u)
-    for s, at, w, p in (("Right", m, wr, poles[0]), ("Left", m + ax * gap[:, None], wl, poles[1])):
+    for s, at, w, p, b in (("Right", m, wr, poles[0], bows[0]), ("Left", m + ax * gap[:, None], wl, poles[1], bows[1])):
         k.hand(s, "grip" if s == "Right" else [(0, "loose"), (.10, "open*.5+grip"), (.18, "grip"), (float((k.t[w > .6].max() if (w > .6).any() else 0) / k.t[-1]), "grip"), (1, "loose")])
         W, D = k.on_bar(s, at, ax, pole=p)
-        k.act(s, W, D, w, clear=clear, pole=p)
+        k.act(s, W, D, w, clear=clear, pole=p, bow=b)
     return k
 
 
@@ -485,7 +498,7 @@ def two_hands(k, keys, wr, wl, poles=((-.75, .45, -.6), (.75, .3, -.6)), clear=(
 def tool_swing(name):
     """Both fists on the handle: over the right shoulder, round to the front (the tool lands at .233 s), through to his left and back to Idle."""
     k = shot(name)
-    keys = [(.05, (-.17, .27, -.20), (.0, .8, .6), .15), (.12, (-.22, .24, .00), (-.45, -.35, .82), .16), (.19, (-.12, .39, -.02), (-.25, .75, .60), .14), (.235, (-.08, .35, -.20), (.32, .64, .54), .12),
+    keys = [(.05, (-.17, .27, -.20), (.0, .8, .6), .15), (.12, (-.255, .285, -.02), (-.45, -.30, .84), .15), (.19, (-.12, .39, -.02), (-.25, .75, .60), .14), (.235, (-.08, .35, -.20), (.32, .64, .54), .12),
             (.31, (-.02, .31, -.25), (.74, .22, .60), .12), (.40, (-.10, .27, -.27), (.40, .65, .50), .12)]
     return two_hands(k, keys, k.weight((0, 0), (.08, 1), (.37, 1), (.50, 0)), k.weight((0, 0), (.09, 1), (.34, 1), (.49, 0)))
 
@@ -494,7 +507,7 @@ def tool_swing(name):
 def dig(name):
     """Both fists on the handle: up over the right shoulder, down before his feet (the pick lands at .367 s), a pull, back to Idle."""
     k = shot(name)
-    keys = [(.07, (-.16, .27, -.22), (.05, .8, .6), .15), (.17, (-.21, .27, .06), (-.25, -.45, .86), .16), (.26, (-.10, .40, .02), (-.05, .45, .89), .15), (.33, (-.05, .30, -.27), (.05, .92, .25), .12),
+    keys = [(.07, (-.16, .27, -.22), (.05, .8, .6), .15), (.17, (-.26, .31, .03), (-.35, -.35, .87), .15), (.26, (-.13, .41, .01), (-.08, .50, .86), .14), (.33, (-.05, .30, -.27), (.05, .92, .25), .12),
             (.37, (-.045, .18, -.40), (.05, .985, -.15), .115), (.45, (-.045, .17, -.415), (.05, .97, -.22), .115), (.56, (-.09, .24, -.32), (.10, .97, .10), .12), (.66, (-.17, .25, -.28), (.10, .98, .05), .12)]
     return two_hands(k, keys, k.weight((0, 0), (.12, 1), (.58, 1), (.80, 0)), k.weight((0, 0), (.13, 1), (.53, 1), (.78, 0)))
 
@@ -682,6 +695,14 @@ def soften(k, side, most=46.):
     over = K.envelope(np.clip(over, 0, None), 2, k.loop)
     D = rot(np.cross(h, f), over) @ k.D(side + "Hand")
     k.arm(side, W, D, pole=ap(tr(k.D("Spine2")), unit(E - (S + W) / 2)), clav=False, kp=1.5, quiet=True)
+    return k
+
+
+def soften_in(k, side, most, *w):
+    """soften, but the arm stays as it was where the weight is 0 (the hanging arm at the ends of a shot). w: (seconds, weight)"""
+    was = k.keep(side)
+    soften(k, side, most)
+    k.mix(side, was, k.weight(*w))
     return k
 
 
@@ -1000,7 +1021,7 @@ def smoke_light(name):
     k.hand("Left", k.seconds((0, "loose"), (.22, "lighter"), (1.2, "lighter"), (1.5, "loose")))
     W, D = k.gripped("Left", "lighter", at + A(.055, -.030, -.115) * (1 - near)[:, None], up, fr)
     k.act("Left", W, D, hump(f, 0, 10, 35, 45), clear=("body",), pole=(.85, .10, -.80), what=("body", "head", "legs", "arm"), bow=(.05, -.15, -.02))
-    return soften(k, "Left", 72.)
+    return soften_in(k, "Left", 72., (.06, 0), (.28, 1), (1.18, 1), (1.42, 0))
 
 
 @recipe("Smoke_Blow", "Smoke_Blow_Zargana")
@@ -1111,10 +1132,10 @@ def punch(name):
     for s in BOTH:
         k.hand(s, k.seconds((0, "loose"), (max(t - .12, .05), "fist"), (end, "fist"), (e, "loose")))
     W, D = k.way(hit, keys)
-    k.act(hit, W, D, k.weight((0, 0), (max(t - .10, .06), 1), (end, 1), (e, 0)), pole=(.75 * SG[hit], .45, -.75))
+    k.act(hit, W, D, k.weight((0, 0), (max(t - .10, .06), 1), (end, 1), (e, 0)), pole=(.75 * SG[hit], .45, -.75), bow=(.07 * SG[hit], -.08, 0))
     W, D = k.way(off, [(0, (-.08, .235, .035), (-.20, .45, .9), (-.95, .10, -.2))])
-    k.act(off, W, D, k.weight((0, 0), (max(t - .08, .08), 1), (end, 1), (e, 0)), pole=(.75 * SG[off], .45, -.75))
-    return soften(soften(k, off, 58.), hit, 58.)
+    k.act(off, W, D, k.weight((0, 0), (max(t - .08, .08), 1), (end, 1), (e, 0)), pole=(.75 * SG[off], .45, -.75), bow=(.07 * SG[off], -.08, 0))
+    return k
 
 
 @recipe("Gym_Curl")
@@ -1270,10 +1291,10 @@ def fish(name):
     """Both hands on the rod, its butt at the belt: the right fist above the reel, the left one at the reel's knob; the cast goes back over the right shoulder and forward."""
     k = shot(name)
     e = k.t[-1]
-    at, up, gap = (-.06, .32, -.25), (.03, .52, .85), -.105
+    at, up, gap = (-.01, .375, -.23), (.03, .52, .85), -.105
     keys = [(0, at, up, gap), (e, at, up, gap)]
     if name == "Fish_Cast":
-        keys[1:1] = [(.24, (-.19, .25, .0), (-.10, -.40, .91), gap), (.34, (-.17, .30, .02), (-.10, .10, .99), gap), (.44, (-.08, .42, -.10), (0, .88, .47), gap), (.62, (-.06, .37, -.20), (.02, .72, .69), gap)]
+        keys[1:1] = [(.24, (-.19, .25, .0), (-.10, -.40, .91), gap), (.34, (-.17, .30, .02), (-.10, .10, .99), gap), (.44, (-.08, .42, -.10), (0, .88, .47), gap), (.62, (-.04, .39, -.20), (.02, .72, .69), gap)]
     two_hands(k, keys, np.ones(k.n), np.ones(k.n))
     k.hand("Left", "grip")
     if name == "Fish_Reel":

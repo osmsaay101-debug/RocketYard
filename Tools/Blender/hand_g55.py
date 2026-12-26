@@ -366,6 +366,7 @@ POSES = {
     "board1": P_(Index=(17.7, 28.7, 62, 1.8), Middle=(3.3, 14.1, 8.1, -0.1), Ring=(3.5, 13.1, 6.9, -2.4), Pinky=(3.6, 12.5, 6.9, -4.9), Thumb=(-15.1, -22.6, 30.6, 65.3, 62.8)),
     "board2": P_(Index=(17.7, 28.7, 62, 1.8), Middle=(3.3, 14.1, 8.1, -0.1), Ring=(3.5, 13.1, 6.9, -2.4), Pinky=(3.6, 12.5, 6.9, -4.9), Thumb=(-19.3, 24.1, -8.6, 65.8, 38.2)),
     "cards": P_(Index=(6.6, 16, 9.2, 2.9), Middle=(5.9, 17, 9.8, -0.1), Ring=(6.2, 16, 8.7, -2.2), Pinky=(7.1, 16, 9, -4.3), Thumb=(18.1, 7.3, -32.4, 54.9, 31.2)),
+    "knob": P_(Index=(50, 50, 24, -3), Middle=(58.7, 56.8, 27.5, -0.9), Ring=(72, 70, 34, 3), Pinky=(76, 74, 34, 7), Thumb=(2.3, -7.6, 17.6, 20.5, -10.1)),
 }
 # Poses that hold one certain thing: where it is in the hand (cigarette: 3 cm above the filter's end; lighter: its origin; pack: the middle of
 # its bottom, its origin), its own up (cigarette: from the filter to the tip), its own front; local
@@ -391,6 +392,7 @@ HOLDS = {
     "board1": ((0.0729, 0.0319, -0.025), (0.0, 1.0, 0.0), (1, 0, 0), 1.4),
     "board2": ((0.0729, 0.0319, -0.025), (0.0, 1.0, 0.0), (1, 0, 0), 6),
     "cards": ((0.1167, 0.0, -0.0326), (0.0, 1.0, 0.0), (1, 0, 0), 0),
+    "knob": ((0.1021, 0.0347, -0.0627), (0.0, 1.0, 0.0), (1, 0, 0), 1.05),
 }
 
 

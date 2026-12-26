@@ -323,14 +323,14 @@
    "title": "Neon",
    "parts": ["Hair_Mohawk", "Glasses_Welder", "Brows_Arched", "Top_Sweatshirt", "Pants_CutOff", "Shoes_Canvas", "Extra_EarDefenders"],
    "shapes": {"Weight": 0.1, "Height": 0.2, "Jaw": 0.1, "LidTop": 0.15, "BrowOne": 1, "MouthCurve": 0.4, "MouthSide": 1},
-   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Pink", "Moustache": "Hair_Pink", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber"},
+   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber"},
    "marks": {"Stubble": 0.2}
   },
   "Pick_8": {
    "title": "Neon",
    "parts": ["Hair_Mohawk", "Glasses_Welder", "Brows_Arched", "Top_Sweatshirt", "Pants_CutOff", "Shoes_Canvas", "Extra_EarDefenders"],
    "shapes": {"Weight": 0.1, "Height": 0.2, "Jaw": 0.1, "LidTop": 0.15, "BrowOne": 1, "MouthCurve": 0.4, "MouthSide": 1},
-   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Pink", "Moustache": "Hair_Pink", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber"},
+   "colors": {"Hair": "Hair_Pink", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Bronze", "Eyes": "Eyes_Amber"},
    "marks": {"Stubble": 0.2}
   },
   "Guard_1": {

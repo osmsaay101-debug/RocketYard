@@ -70,6 +70,8 @@ struct ROCKETYARD_API FRYHandRig
 	FQuat TurnByFingers(int32 Side, const FVector& Fingers, const FVector& Palm) const;
 	/** The palm looks exactly along Palm */
 	FQuat TurnByPalm(int32 Side, const FVector& Palm, const FVector& Fingers) const;
+	/** G-167: the palm of a pose that lies on something (a ball, a wall, a board, cards) looks exactly along Palm, the fingers as much as possible along Fingers */
+	static FQuat TurnLying(int32 Side, const FRYFingers& Hold, const FVector& Palm, const FVector& Fingers);
 	/** The fist closes round a shaft: Shaft runs towards the thumb, the fingers point as much as possible along Fingers.
 	 *  When the two are nearly the same direction the fingers lead, so that the hand never spins. */
 	FQuat TurnOnShaft(int32 Side, const FRYFingers& Hold, const FVector& Shaft, const FVector& Fingers) const;
@@ -85,14 +87,15 @@ struct ROCKETYARD_API FRYHandRig
 	{
 		FVector Shoulder = FVector::ZeroVector;
 		FVector Elbow = FVector::ZeroVector;
+		double Longer = 1.0; // the upper arm, where only a longer one leads out of the view
 	};
 	/** In view axes (x forward, z up, the eye at zero): the forearm comes from the elbow of an arm between Anchor and Wrist, bent towards Pole, but it never breaks the
-	 *  wrist (Fingers: which way they point); the upper arm runs towards Anchor and leaves the widest view before the mesh is cut off. Both keep their lengths */
+	 *  wrist (Fingers: which way they point); the upper arm runs towards Anchor and leaves the widest view before the mesh is cut off */
 	FArm LayArm(int32 Side, const FVector& Wrist, const FVector& Fingers, const FVector& Anchor, const FVector& Pole) const;
 	/** Any axes. Both bones roll with the hand (Turn), so that neither the wrist nor the elbow is wrung out; what is left over ends in the shoulder, which is never seen */
 	void PoseArm(int32 Side, const FArm& Arm, const FVector& Wrist, const FQuat& Turn, TArray<FTransform>& Bones) const;
 	/** How much of an arm's cut end (view axes) reaches into the widest view, cm; 0 or less: nothing */
-	double CutEndSeen(int32 Side, const FVector& Elbow, const FVector& ToShoulder) const;
+	double CutEndSeen(int32 Side, const FVector& Elbow, const FVector& ToShoulder, double Longer = 1.0) const;
 
 	/** The grip frame of a hand of a body, relative to its bone RightHand / LeftHand (+Z towards the thumb, +X along the fingers).
 	 *  false: this body still has the old finger bones. */

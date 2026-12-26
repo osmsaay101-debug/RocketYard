@@ -464,7 +464,7 @@ def curls(name, title, env, ln, colour, tips=None, tris=4000, lump=1.45, small=0
 def curly():
     env = lambda P: smin(base.skull(P) - F(.010) - F(.020) * step(1.42, 1.60, P[:, 2]), ell(P, (0, .040, 1.665), (.196, .206, .130)), .05)
     ln = hairline([(0, 1.606), (24, 1.612), (38, 1.602), (50, 1.574), (62, 1.530), (72, 1.480), (76, 1.440), (92, 1.436), (95, 1.466), (106, 1.474), (115, 1.440), (122, 1.380), (134, 1.345), (180, 1.325)], .004)
-    return lined(curls("Curly", "Kıvırcık", env, ln, ("#2E211B",), tris=3600), ln)
+    return lined(curls("Curly", "Kıvırcık", env, ln, ("#2E211B",), tris=3600), ln, h=.0028)
 
 
 def flattop():
@@ -538,7 +538,19 @@ def fall(rows):
     return lambda P: smin(base.skull(P) - F(.008), smax(lo(P), P[:, 2] - rows[-1][0], .06), .05)
 
 
-EAR = lambda P, k=1.: ell((mx(P) - A(.259, .093, 1.420)) @ ER_, (0, 0, 0), (.053 * k, .049 * k, .064 * k))          # keeps the ear free: where G-167's smaller, higher ear is, seen from the hair (which does not go with the ears)
+def EAR(P):
+    """< 0 on the outer side of the ear, within its outline: hair is cut away there and goes on right behind it, so nothing gapes round the ear.
+    The ear is taken where the new look has it, seen from the hair (which does not go with the ears)."""
+    q, d = mx(P), np.full(len(P), 1., F)
+    m = norm(q - A(.259, .093, 1.420)) < .14
+    if m.any():
+        t = q[m] + LOOK.rest(q[m], "Hair")
+        b = t.copy()
+        for _ in range(4):
+            b = t - LOOK.rest(b, "Body")
+        p = (b - A(*ES)) @ ER_
+        d[m] = smax((np.hypot(p[:, 1] / F(.0540), (p[:, 2] - .002) / F(.0710)) - 1) * F(.058), -(p[:, 0] + .001), .007)
+    return d
 
 
 def bun():
@@ -605,7 +617,8 @@ def long_():
 def bob():
     """The casino trader's bob with a fringe; the ears look out."""
     env = fall([(1.22, .235, -.08, .245), (1.30, .262, -.12, .276), (1.38, .272, -.14, .296), (1.46, .270, -.14, .300), (1.54, .252, -.13, .290), (1.62, .21, -.12, .25)])
-    env_ = lambda P: smin(env(P) - F(.010) * step(1.52, 1.64, P[:, 2]), ell(P, (0, .055, 1.655), (.150, .160, .117)), .04)
+    ear_ = lambda P: np.exp(-(((P[:, 1] - .055) / .060) ** 2 + ((P[:, 2] - 1.418) / .078) ** 2)) * step(.12, .18, X(P))      # flat round the ears
+    env_ = lambda P: smin(env(P) - F(.010) * step(1.52, 1.64, P[:, 2]), ell(P, (0, .055, 1.655), (.150, .160, .117)), .04) + F(.017) * ear_(P)
     ln = hairline([(0, 1.596), (30, 1.592), (44, 1.574), (53, 1.522), (58, 1.460), (60, 1.380), (62, 1.290), (180, 1.290)], .004)
     W = (0, .070, 1.80)
 
@@ -741,7 +754,7 @@ def short_beard():
     return beard("Short", "Kısa Sakal", BROWN, M, lambda P: smax(visage(P) - F(.0085), rg(P), .009), 2600)
 
 
-def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1.272, tail=.05, flat=1.3, curl=0., side=1.):
+def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1.272, tail=.05, flat=1.3, curl=0., side=1., skin=.005):
     """Heavy locks that run from the cheeks to their own tips. cheeks: thickness of the mass along the jaw; end: [ellipsoid] the lower ends hang round;
     floor(P): height of the tips."""
     rg = region(CHEEK + JAWLINE, .006)
@@ -754,7 +767,7 @@ def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1
             d = smin(d, ell(q, c, e), .05)
         fr = P[:, 1] < -.10
         return smax(d, np.where(fr, .5 * (P[:, 2] - mid - 2.2 * np.maximum(X(P) - .075, 0)), -1).astype(F), .010)
-    env = lambda P: smin(visage(P) - F(.005), mass(P), .03)
+    env = lambda P: smin(visage(P) - F(skin), mass(P), .03)
 
     def flow(P, t):
         x, low = P[:, 0], step(1.27, 1.12, P[:, 2])
@@ -765,7 +778,7 @@ def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1
     R = np.concatenate([row, R[np.linalg.norm(R[:, None] - row[None], axis=2).min(1) > .8 * gap]])
     thin = lambda R: F(r) * (.44 + .56 * step(1.462, 1.345, R[:, 2]))                                # at the sideburn the locks are fine and come out of the skin
     it = comb(env, R, flow, lambda P: reach(env, P, flow, floor), thin, lambda t: .001 + .010 * np.sin(math.pi * np.minimum(t * 1.2, 1)) + curl * t ** 5, seed + 1, vary=.13, wave=wave, n=9, tuck=.011, over=.13)
-    it = [i for i in it if not any(p[1] > -.035 and p[2] < 1.200 for p in i[0])]
+    it = [i for i in it if float(env(np.array(i[0], F)).max()) < .022 + curl]                         # none hangs free behind the mass
     M = Tress(it, flat, 300, 6, .0016)
     low = lambda P: smax(env(P) + F(.004), np.maximum(np.where(visage(P) < .022, rg(P), -.02).astype(F), floor(P) + tail - P[:, 2]), .012)
     return beard(name, title, colour, M, low, 2820)
@@ -780,7 +793,7 @@ def full_beard():
 def long_beard():
     """Falls to the chest and ends in a point."""
     return big_beard("Long", "Uzun Sakal", "#8C8378", [.005, .017, .034, .048], [((0, -.152, 1.200), (.104, .070, .095)), ((0, -.150, 1.080), (.070, .054, .150)), ((0, -.150, .985), (.026, .030, .060))],
-                     lambda P: .965 + 6.0 * P[:, 0] ** 2, .0300, .0215, .26, 7, tail=.07, side=1.5)
+                     lambda P: .965 + 6.0 * P[:, 0] ** 2, .0300, .0215, .26, 7, tail=.07, side=1.5, skin=.0085)
 
 
 def sailor():
@@ -791,7 +804,7 @@ def sailor():
 
 def goatee():
     """From under the lip over the chin, together in a point below it."""
-    rg0 = region([(-6, 1.273), (0, 1.275), (6, 1.273), (12, 1.254), (20, 1.230), (22, 1.205), (20, 1.05), (-20, 1.05), (-22, 1.205), (-20, 1.230), (-12, 1.254)], .003)
+    rg0 = region([(-6, 1.273), (0, 1.275), (6, 1.273), (11, 1.254), (15, 1.232), (17, 1.205), (17, 1.05), (-17, 1.05), (-17, 1.205), (-15, 1.232), (-11, 1.254)], .002)
     rg = lambda P: np.maximum(rg0(P), P[:, 1] + .120)
     tip = A(.002, -.176, 1.108)
     core = lambda P: chain(P, [(0, -.158, 1.216), (0, -.166, 1.178), (.001, -.172, 1.145), (.002, -.176, 1.118)], [.036, .029, .017, .005], .02)

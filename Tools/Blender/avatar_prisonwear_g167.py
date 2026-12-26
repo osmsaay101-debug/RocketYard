@@ -22,7 +22,7 @@ class Avatar(Avatar):
     CUT = .285
 
     def export_arms(self, name, root=.285):
-        super().export_arms(name, root - .024)
+        super().export_arms(name, root - .070)                                                     # long triangles must not leave gaps in the cut
 
     def _export(self, ob, path):
         if "_FP_" in os.path.basename(path):
@@ -47,6 +47,10 @@ class Avatar(Avatar):
             vs = list({v for e in edge for v in e.verts})
             if len(vs) < 6:
                 continue
+            n_ = {}
+            for e in edge:
+                for v in e.verts: n_[v] = n_.get(v, 0) + 1
+            if any(k != 2 for k in n_.values()): print("[G167] cut not closed: %d ends" % sum(k != 2 for k in n_.values()))
             c = sum((v.co for v in vs), Vector()) / len(vs)
             for step_ in (0, 1):
                 r = bmesh.ops.extrude_edge_only(bm, edges=edge)["geom"]
@@ -103,6 +107,8 @@ def swatch(P, kind, u, v, seed=0):
     elif kind == "felt":                                                                            # a grey blanket with its red band
         col = mix(hexc("#5F605F"), hexc("#8B8A84"), step(.25, .75, fbm(P, 70, 3, seed)))
         col = mix(col, hexc("#7C3B33"), step(.0085, .0070, np.abs(v - .012)) * .9)
+    elif kind == "hide":                                                                            # a piece of an old belt
+        col = mix(hexc("#6A4327"), hexc("#A9784B"), step(.3, .7, n)) * (1 - .25 * step(.80, .95, ridged(P, 34, seed)))[:, None]
     elif kind == "suit":                                                                            # work suit
         col = mix(hexc("#A5521F"), hexc("#CF7E42"), step(.3, .7, n))
     elif kind == "blue":
@@ -364,7 +370,7 @@ def top_prisontee():
 def top_sweatshirt():
     """Thick sweatshirt of the prison store: ribbed collar with the V under it, other cloth on the elbows, cuffs coming undone, the number across chest and back. A: cloth. B: ribs."""
     av = Avatar("Top_Sweatshirt", 2048)
-    av.title, av.colours = "Mahkûm Kazağı", ("#96958E", "#62656A")
+    av.title, av.colours = "Mahkûm Kazağı", ("#B0AEA5", "#6E7176")
     END, HEM, CW, HB = .652, .556, .048, .622
 
     def trunk_(P):
@@ -374,6 +380,7 @@ def top_sweatshirt():
     def solid(P):
         z = P[:, 2]
         d = at_neck(P, trunk_(P), hole(P), .075) - trunk_folds(P, 1.25, 1.2, 8, -1) * step(.622, .66, z) - room(P, .7)
+        d = d - F(.013) * bell(z, .642, .020) * step(.13, .06, X(P)) * (P[:, 1] < .02)             # room for a belt's buckle
         return over_body(P, d - crumple(P, .0095, bell(z, .672, .032), (13, 13, 9), 19), .0125)
     MD = Mend(dict(at=(0, 0), on=arm_frame(1, -1.62, .468), pts=_arc(0, 0, .046, .054, 0, 324, 10), kind="stripe", turn=6),
               dict(at=(0, 0), on=arm_frame(-1, -1.62, .468), pts=[(-.044, -.050), (.040, -.054), (.046, .046), (-.040, .052)], kind="felt", turn=0),
@@ -474,8 +481,15 @@ def rope_paint(col="#B79C6C", seed=0, pitch=.012, C=None, n=2):
         else:
             s = np.abs(np.sin((P[:, 0] + P[:, 2]) * F(math.pi / pitch * 2)))
         k = mix(b * .52, b * 1.18, step(.10, .85, s)) * (.84 + .32 * vnoise(P, 420, seed))[:, None]
-        return dict(col=T.grime(k, c, .10, hexc("#5A452E"), 40), rough=.92, M=np.zeros((len(P), 3), F))
+        return dict(col=T.grime(k, c, .06, hexc("#6B5436"), 40), rough=.92, M=np.zeros((len(P), 3), F))
     return f
+
+
+def cord_of(pts, r, twisted=True, pitch=.013):
+    """A cord through 3D points."""
+    C = curve(np.array(pts, F), 3)
+    mid = (C.min(0) + C.max(0)) / 2
+    return nearby((lambda P: T.cord(P, C, r, pitch)) if twisted else (lambda P: T.tube3(P, C)[0] - F(r)), mid, float(norm(C - mid).max()) + r * 3)
 
 
 def cord_items(sdf, pts, r=.0036, lift=.0040, col="#CBB88F", pitch=.010, k=5, seed=0):
@@ -539,7 +553,7 @@ def top_chambray():
         return over_body(P, d - trunk_folds(P, .60, 1.15, 14, -1) - room(P))
     plk = lambda P: np.maximum(np.abs(P[:, 0] + .004) - .021, np.maximum(P[:, 1] - .02, P[:, 2] - .980))
     roll2 = lambda P: smin(rolled(P, .462, .0790), rolled(P, .438, .0765) + F(.0015), .003)
-    MD = Mend(dict(at=(.205, .955), on="B", pts=[(-.052, -.046), (.050, -.052), (.056, .040), (-.046, .050)], kind="stripe", turn=84),
+    MD = Mend(dict(at=(.186, .962), on="B", pts=[(-.040, -.046), (.044, -.052), (.050, .040), (-.036, .050)], kind="stripe", turn=84),
               dict(at=(-.130, .760), on="B", pts=[(-.040, -.036), (.044, -.040), (.038, .038), (-.044, .034)], kind="tick", turn=12, sew="run"), seed=21)
     SC = [(.098, .846), (.132, .836), (.150, .806), (.152, .772)]
     PK = [(-.186, .950), (-.082, .946), (-.080, .868), (-.098, .850), (-.168, .854), (-.184, .872)]     # where the pocket was sewn on; its upper outer corner hangs down
@@ -586,7 +600,7 @@ def top_chambray():
         col = mix(col, DK * .7, ln * .8)
         col, m = MD.paint(col, c)
         col = mix(col, hexc(TWINE), th * .95)
-        ink = number(P, "2406", 0, .922, .092, True, 26)
+        ink = number(P, "2417", -.030, .922, .092, True, 26, .55)
         col = mix(col, INK_, ink * .9)
         return tinted(T.grime(col, c, .05, hexc("#6A5037"), 18), 1 - np.maximum.reduce([m, th, ink * .9]), rough=.93)
     av.add(Part("shirt", shirt, ((-.53, -.24, .65), (.53, .34, 1.22)), paint, 5100, lambda P: coarse_h(P) + SEAM.detail(P) + MD.detail(P) + scar(P, SC)[2], None, .0050, smooth=4, uv=1.1))
@@ -635,7 +649,7 @@ def top_chambray():
     WOOD = lambda c: dict(col=T.wood(c, hexc("#9A7444"), 0, 4), rough=.6, M=np.zeros((len(c.P), 3), F))
     bt = buttons(front_, (.915,), -.004, .0100, col="#CFC4AC", light="#F0E8D6") + [(lambda P, q=front(front_, -.003, .762): T.sewn_button(P, q[0] + q[1] * F(.0045), q[1], .0135), WOOD)]
     hang_ = [loose(lambda t: (front(front_, -.004 + .004 * t, .840)[0], (.1, -1, 0)), 3, 3, (.012, .022), .0012), loose(lambda t: (front(solid, -.186 + .020 * t, .945 - .020 * t)[0], (-.3, -1, .1)), 4, 8, (.010, .020), .0012)]
-    T.many(av, "bits", [(sheet(gape, ppk, .0045, .0040, .003), pk_paint), (sheet(gape, pfl, .0135, .0034, .003), fl_paint), strip(solid, (-.130, .990), "2406", roll=-3, seed=5)] + bt + hang_,
+    T.many(av, "bits", [(sheet(gape, ppk, .0045, .0040, .003), pk_paint), (sheet(gape, pfl, .0135, .0034, .003), fl_paint), strip(solid, (-.130, .990), "2417", roll=-3, seed=5)] + bt + hang_,
            ((-.22, -.26, .73), (.03, .0, 1.03)), 1150, None, .0030, cast=False, uv=1.5, hide=False)
     av.put_card(solid)
     return av
@@ -1074,13 +1088,14 @@ def rope_belt(av, col="#B2976A", seed=0, x0=.012, tris=1600, cloth_=None, r=.007
         s = np.abs(np.sin(np.arctan2(z - z0(P), -o) + al * F(TAU / .021)))
         k = mix(hexc(col) * .50, hexc(col) * 1.20, step(.10, .85, s)) * (.84 + .32 * vnoise(P, 420, seed))[:, None]
         return dict(col=T.grime(k, c, .10, hexc("#5A452E"), 40), rough=.93, M=np.zeros((len(P), 3), F))
+    KC = "#D9C08F"                                                                                 # knot and ends lie in each other's shade: painted lighter
     p, n = front(base.under, x0, BZ_ + .003)
     B = basis(n)
     g = lambda q: (p + n * F(LIFT) + (B @ np.array(q, F).T).T).astype(F)
     it = [(band, band_paint), (loops, loop_paint), (rope_, paint)]
     KN = curve(g([(-.030, .000, -.001), (-.013, .0015, .004), (.004, .0045, .0095), (.0125, .0035, .001), (.004, .0010, -.0095), (-.0085, .0040, -.0060), (-.0095, .0058, .0040), (.002, .0062, .0010), (.014, .0020, -.0030), (.030, .000, .001)]), 5)
     kc = g([(0, .005, 0)])[0]
-    it.append((nearby(lambda P: T.cord(P, KN, .0070, .021), kc, .045), rope_paint(col, seed, .021, KN)))
+    it.append((nearby(lambda P: T.cord(P, KN, .0070, .021), kc, .045), rope_paint(KC, seed, .021, KN)))
     for i, (dx, L) in enumerate(((-.012, .078), (.013, .104))):                                       # the ends, coming apart into strands
         q = [g([(dx * .5, .006, -.006)])[0]] + [front(base.under, x0 + dx * (1 + .5 * t) + .004 * math.sin(5 * t + i), BZ_ - .010 - L * t)[0] + A(0, -.0145, 0) for t in (.25, .5, .75, 1.)]
         C = curve(np.array(q, F), 5)
@@ -1088,8 +1103,8 @@ def rope_belt(av, col="#B2976A", seed=0, x0=.012, tris=1600, cloth_=None, r=.007
         dn = dn / np.sqrt((dn ** 2).sum())
         brush = lambda P, e=e, dn=dn: cone(P, e, e + dn * F(.020), .0058, .0105) + .0032 * np.abs(np.sin(np.arctan2(P[:, 1] - e[1], P[:, 0] - e[0]) * 4)) + .004 * (vnoise(P, (300, 300, 60), 4) - .5)
         tie = lambda P, e=e, dn=dn: cone(P, e - dn * F(.003), e + dn * F(.002), .0078, .0078)
-        it.append((nearby(lambda P, C=C: T.cord(P, C, .0066, .021), C.mean(0), L * .5 + .03), rope_paint(col, seed, .021, C)))
-        it.append((nearby(lambda P, b_=brush, t_=tie: np.maximum(b_(P), (P - (e + dn * F(.019))) @ dn), e + dn * F(.01), .04), lambda c: dict(col=mix(hexc(col) * .62, hexc(col) * 1.35, step(.2, .8, vnoise(c.P, (420, 420, 60), 5))), rough=.95, M=np.zeros((len(c.P), 3), F))))
+        it.append((nearby(lambda P, C=C: T.cord(P, C, .0066, .021), C.mean(0), L * .5 + .03), rope_paint(KC, seed, .021, C)))
+        it.append((nearby(lambda P, b_=brush, t_=tie: np.maximum(b_(P), (P - (e + dn * F(.019))) @ dn), e + dn * F(.01), .04), lambda c: dict(col=mix(hexc(KC) * .62, hexc(KC) * 1.20, step(.2, .8, vnoise(c.P, (420, 420, 60), 5))), rough=.95, M=np.zeros((len(c.P), 3), F))))
         it.append((nearby(tie, e, .02), lambda c: dict(col=hexc("#E4DAC2") * (.7 + .4 * np.abs(np.sin(c.P[:, 2] * 1500)))[:, None], rough=.9, M=np.zeros((len(c.P), 3), F))))
     T.many(av, "belt", it, ((-.34, -.25, .54), (.34, .35, .75)), tris, None, .0038, smooth=4, uv=1.05, hide=False)
 
@@ -1334,7 +1349,7 @@ def pants_greysweat():
         ink = np.zeros(len(P), F)
         j = np.where(m & (np.abs(U).max(1) < .11))[0]
         if len(j):
-            ink[j] = printed(P[j], stencil(U[j], "048", .056), 17)
+            ink[j] = printed(P[j], stencil(U[j], "48", .066), 17, .7)
         col = mix(col, INK_, ink * .92)
         w, h = dn(P)
         col = mix(col, DK * .55, step(1.25, .95, np.hypot(DU(P)[:, 0] / .024, DU(P)[:, 1] / .022)) * (w >= 0) * (P[:, 1] < .05) * rt(P) * .7)
@@ -1473,7 +1488,7 @@ def shoes_canvas():
         d = d + .0052 * step(.0020, -.0020, throat(q)) - .0016 * bell(throat(q), .0040, .0030)
         d = d + .0030 * T.fold(q[:, 1] + .052 + .10 * q[:, 0] + .012 * (vnoise(P, 24, 3) - .5), .0055) * step(.060, .070, q[:, 2])      # it breaks where the foot bends
         h = toe_hole(P, q)
-        d = d + .0080 * step(.0015, -.0015, h) - .0020 * bell(h, .0030, .0030)
+        d = d + .0095 * step(.0015, -.0015, h) - .0020 * bell(h, .0030, .0030)
         d = smax(d, rim(q), .004)
         d = smax(d, -np.maximum(ankle(P, .0040, .3), .088 - q[:, 2]), .003)
         cap = np.maximum(q[:, 1] + .104 + 2.0 * q[:, 0] ** 2 + .9 * (q[:, 2] - .050), q[:, 2] - .066)      # rubber toe
@@ -1485,7 +1500,7 @@ def shoes_canvas():
         t, _ = polyline(q[:, 1:3], [(-.030, .098), (-.012, .118), (-.010, .140), (-.026, .160), (-.050, .164)])
         u = q[:, 0] - .004 * sg - .06 * np.clip(q[:, 2] - .12, 0, .1) * sg
         return smax(t - .0052 - .0018 * np.cos(u * 90), np.abs(u) - .0300 + .10 * np.clip(.150 - q[:, 2], 0, .05), .006)
-    big_toe = lambda P: np.where(left_(P), ell(foot_(P), (.012, -.112, .062), (.0215, .0260, .0215)), 9).astype(F)
+    big_toe = lambda P: np.where(left_(P), ell(foot_(P), (.012, -.111, .0735), (.0205, .0230, .0215)), 9).astype(F)
 
     def sole(P):
         q = foot_(P)
@@ -1667,8 +1682,10 @@ def shoes_clogs():
         q = foot_(P)
         z = q[:, 2]
         g = vnoise(P, (75, 7, 75), 3)
-        col = mix(hexc("#8C6239"), hexc("#CFA36A"), step(.22, .78, g))
-        col = mix(col, hexc("#5E3E22"), step(.74, .90, vnoise(P, (190, 11, 190), 5)) * .75)          # grain
+        w = z + .30 * np.abs(q[:, 0]) + .012 * (vnoise(P, (18, 9, 18), 4) - .5) + .05 * np.exp(-((q[:, 1] - .070) / .035) ** 2) * (z - .034)
+        yr = .5 + .5 * np.sin(w * F(TAU / .0088))                                                   # year rings run along the block and round the knot
+        col = mix(hexc("#A0703F"), hexc("#D9AE74"), np.clip(.30 * step(.22, .78, g) + .70 * yr ** .6, 0, 1))
+        col = mix(col, hexc("#6A4526"), step(.72, .88, vnoise(P, (190, 11, 190), 5)) * .60)         # pores
         kn = np.hypot((q[:, 1] - .070) * .55, z - .034) + .4 * np.abs(np.abs(q[:, 0]) - .07)
         col = mix(col, hexc("#5A3A20"), (bell(kn, 0, .0055) + .6 * bell(kn, .0095, .0020)) * .8)    # a knot
         ck = np.where(left_(P), np.abs(z - .026 - .004 * np.sin(q[:, 1] * 60)), 9)
@@ -1702,11 +1719,11 @@ def shoes_clogs():
         yn = T.yarn(P, u, v, F(.0110))
         col = coarse(c, 145, .12, 1.0, .5)
         tw = step(.55, .75, vnoise(P, (260, 260, 260), 9))
-        col = np.clip(col * (.62 + .52 * yn - .10 * tw)[:, None], 0, 1)
+        col = np.clip(col * (.76 + .34 * yn - .08 * tw)[:, None], 0, 1)
         z1 = TOP(P) - P[:, 2]
         rb = step(.026, .024, z1)
         col = mix(col, col * (.80 + .30 * rib(P, u, .0090))[:, None], rb)
-        dc = GREY * (.55 + .70 * h)[:, None]
+        dc = GREY * (.74 + .42 * h)[:, None]
         t = step(.0062, .0052, np.abs(z1 - .034))
         col = mix(col, dc, r)
         M = np.maximum(r, t)
@@ -1726,8 +1743,167 @@ def shoes_clogs():
     return av
 
 
+def shoes_workboot2():
+    """The work boots of the prison store, resoled again and again: the steel shows through the left toe, a piece of belt is sewn on the right one, one is laced with twine. A: leather."""
+    av = Avatar("Shoes_WorkBoot2", 1024)
+    av.title, av.colours = "İş Botu", ("#5A4C42",)
+    w_, l_, shaft, top_, toe_ = (SHOE[k] for k in ("w", "l", "shaft", "top", "toe"))
+    cap = lambda q: q[:, 1] + .084 + .3 * np.clip(q[:, 0] ** 2 / .05, 0, 1)                         # < 0 on the toe cap
+    HOLE = A(.018, -.136)
+    hole = lambda P, q: np.where(left_(P) & (q[:, 2] > .05), np.hypot((q[:, 0] - HOLE[0]) / 1.35, q[:, 1] - HOLE[1]) - .0170 - .010 * (vnoise(P, 70, 5) - .5), 9).astype(F)
+    MD = Mend(dict(at=(-.028, .083), on=lambda P: (np.stack([foot_(P)[:, 1], P[:, 2]], 1), (P[:, 0] < 0) & (foot_(P)[:, 0] > .012) & (P[:, 2] < .16)),
+                   pts=[(-.034, -.020), (.030, -.026), (.036, .016), (-.020, .026)], kind="hide", thread="#E3D3AE"), seed=61)
+
+    def shape(q):
+        """The old boot without its laces, so every pair of trousers falls over it as before."""
+        d = ell(q, (0, -l_ * .52, .045), (w_ * 1.03, l_ * .52, .070 * toe_))
+        d = smin(d, cone(q, (0, -l_ * .35, .055), (0, l_ * .52, .062), w_ * .80, w_ * .92), .04)
+        d = smin(d, cone(q, (0, l_ * .50, .06), (0, l_ * .55, top_), w_ * .92, shaft * .86), .05)
+        return smin(np.maximum(d, .02 - q[:, 2]), torus(q, (0, l_ * .55, top_ - .008), shaft * .80, .013), .008)
+
+    def throat(q):
+        """< 0 over the tongue, between the two rows of eyelets."""
+        return smax(np.abs(q[:, 0]) - .0170 - .10 * np.clip(q[:, 1] + .070, 0, .1), -(q[:, 1] + .070) - 6 * q[:, 0] ** 2, .010)
+
+    def up(P):
+        q = foot_(P)
+        z = q[:, 2]
+        d = shape(q) - .0030 * (fbm(P, 16, 3, 7) - .5)
+        sg = np.where(left_(P), 1, -1)
+        for y0, h, t in ((-.052, .0062, .16), (-.030, .0050, -.10)):                                # breaks where the foot bends
+            d = d + F(h) * T.fold(q[:, 1] - y0 - t * sg * q[:, 0] - .014 * (vnoise(P, 22, 3) - .5), .0060) * step(.062, .078, z)
+        d = d + .0048 * step(.0018, -.0018, throat(q)) * step(.066, .078, z) - .0014 * bell(throat(q), .0040, .0028)
+        d = smin(d, smax(d - .0036, smax(cap(q), .030 - z, .003), .003), .002)
+        d = d + .0052 * step(.0014, -.0014, hole(P, q)) - .0016 * bell(hole(P, q), .0034, .0030)
+        d = d - .0028 * step(.0015, -.0015, np.maximum(np.abs(q[:, 0]) - .0165, .06 - q[:, 1]))     # strip up the heel
+        return d - MD.lift(P, .0040)
+    out = lambda q: foot_out(q, w_ + .002, l_ + .002)
+
+    def sole(P):
+        q = foot_(P)
+        z = q[:, 2]
+        o = out(q) + .0016 * (vnoise(P, (30, 30, 8), 3) - .5)
+        d = smax(o, np.abs(z - .0195) - .0195, .006)
+        d = smin(d, smax(o - .0042, np.abs(z - .0415) - .0040, .003), .002)                         # welt
+        d = np.maximum(d, -smax(np.abs(q[:, 1] - .030) - .026, z - .0125, .006))                    # heel and sole
+        return np.maximum(d, -np.maximum(np.abs((q[:, 1] / .034) % 1 - .5) * .034 - .0062, z - .0085))
+
+    def on_boot(sx, x, k, lift):
+        """A point over the instep: x across, k along the lacing from the toe up. sx: side of the body."""
+        n = A(0, -.69, .72)
+        return (T.ray(shape, A(0, .72, .69) * F(k) + A(x, 0, 0), n, .02, .30) + n * F(lift) + FC) * A(sx, 1, 1)
+    KS = (.024, .044, .064, .084)
+
+    def up_paint(c):
+        P = c.P
+        q = foot_(P)
+        z = q[:, 2]
+        col = T.hide(c, hexc("#8C857D"), hexc("#D6CFC4"), 151, .8)
+        cr = step(.78, .95, ridged(P, (46, 80, 46), 5)) * step(.42, .7, fbm(P, 18, 2, 6)) * bell(q[:, 1], -.040, .034)
+        col = mix(col, DK * .6, cr * .7)
+        cp = cap(q)
+        col = mix(col, DK * .45, bell(cp, .0005, .0022) * step(.030, .034, z) * .9)
+        for o in (-.0065, -.0125):
+            col = mix(col, THR, stitches(cp - F(o), q[:, 0] * 1.25, .0100, .0014) * step(.034, .040, z) * .9)
+        hl = np.maximum(np.abs(q[:, 0]) - .0165, .06 - q[:, 1])
+        col = mix(col, DK * .5, bell(hl, .0005, .0020) * .8)
+        col = mix(col, THR, stitches(hl + .0045, z, .0095, .0013) * .85)
+        th = throat(q)
+        tg = step(.0010, -.0010, th) * step(.066, .078, z)
+        col = mix(col, col * .55, tg)
+        col = mix(col, THR, stitches(th - .0046, q[:, 1] + z, .0095, .0013) * (z > .072) * .85)
+        sc = step(.45, .68, vnoise(P, (55, 55, 100), 8) + .45 * np.clip(c.edge, 0, 1)) * np.maximum(step(-.085, -.150, q[:, 1]), .5 * step(.09, .13, q[:, 1])) * step(.13, .09, z)
+        raw = mix(hexc("#A08767"), hexc("#C8B290"), vnoise(P, (190, 190, 190), 9))                 # scraped down to the raw leather
+        col = mix(col, raw, sc * .75)
+        h = hole(P, q)
+        rag = bell(h, .0030, .0045) * step(.2, .5, vnoise(P, (150, 150, 150), 8))
+        col = mix(col, raw * 1.12, rag * .95)
+        inn = step(.0010, -.0010, h)
+        st = mix(hexc("#7C7D7C"), hexc("#C6C8C6"), step(.25, .8, vnoise(P, (24, 150, 60), 12)))
+        st = mix(st, hexc("#7A4A2A"), step(.0, -.0075, -h - .0085) * step(.35, .65, vnoise(P, 90, 13)) * .8)       # rust along the rim
+        col = mix(col, st, inn)
+        col = mix(col, hexc("#B9B2A0"), bell(z - .086 - .010 * vnoise(P, (22, 22, 4), 14), 0, .0022) * .45 * step(.4, .6, vnoise(P, 14, 15)))      # tide line of old wet
+        col, on = MD.paint(col, c, DK * .5)
+        m = np.maximum.reduce([on, inn, rag * .9, sc * .65])
+        return tinted(mud(col, c, 1.15, .085), 1 - m, rough=mix(F(.66), F(.34), inn), metal=.85 * inn)
+
+    def sole_paint(c):
+        P = c.P
+        q = foot_(P)
+        z, o = q[:, 2], out(q)
+        col = mix(hexc("#2A2521"), hexc("#4B443C"), step(.25, .75, fbm(P, 60, 3, 4)) * .7 + np.clip(c.edge, 0, 1) * .5)
+        w = step(.0360, .0375, z)
+        wl = mix(hexc("#6E5236"), hexc("#A8855A"), step(.25, .75, vnoise(P, (120, 120, 40), 6)))
+        col = mix(col, wl, w)
+        col = mix(col, hexc("#E3D3AE"), stitches(o - .0008, np.arctan2(q[:, 0] / w_, q[:, 1] / l_) * .118, .0130, .0019, .56) * (z > .042) * .95)
+        rg = np.abs(z - .0245)
+        col = mix(col, hexc("#15110E"), bell(rg, 0, .0016) * .7)                                    # two layers of an old tyre
+        return dict(col=mud(col, c, 1.5, .060), rough=.88, M=np.zeros((len(P), 3), F))
+    items = [(up, up_paint), (sole, sole_paint)]
+    for sx in (1, -1):
+        kind = rope_paint("#CDB386", 7, .0130) if sx < 0 else None
+        L, R = [on_boot(sx, -.0265, k, .0015) for k in KS], [on_boot(sx, .0265, k, .0015) for k in KS]
+        dark = lambda c: dict(col=T.hide(c, hexc("#2C211A"), hexc("#6B5341"), 5, .8), rough=.7, M=np.zeros((len(c.P), 3), F))
+        for i in range(len(KS) - 1):
+            for a, b in ((L[i], R[i + 1]), (R[i], L[i + 1])):
+                x = [abs(p[0]) - F(FC[0]) for p in (a, b)]
+                ln = [on_boot(sx, float(x[0] + (x[1] - x[0]) * t), KS[i] + (KS[i + 1] - KS[i]) * t, .0036 + .0014 * math.sin(math.pi * t)) for t in (0, .25, .5, .75, 1)]
+                items.append((cord_of(ln, .0040, sx < 0), kind or dark))
+        k = on_boot(sx, .004, KS[-1], .0060)
+        items.append((nearby(lambda P, k=k: ell(P - k, (0, 0, 0), (.0100, .0085, .0080)), k, .03), kind or dark))
+        for e, dx in ((.020, .034), (-.016, .030)):
+            ends = [on_boot(sx, .004 + e * t, KS[-1] - dx * t, .0060 - .0010 * t) for t in (0, .35, .7, 1.)]
+            items.append((cord_of(ends, .0036, sx < 0), kind or dark))
+    cap_ = [on_boot(sx, x, k, .0008) for sx in (1, -1) for k in KS for x in (-.0265, .0265)]
+    eye = lambda P: np.min([np.hypot(np.linalg.norm(P - p, axis=1) - .0056, 0) for p in cap_], 0) - F(.0019)
+    items.append((eye, lambda c: dict(col=mix(hexc("#6E6250"), hexc("#B7A687"), np.clip(c.edge, 0, 1)), rough=.45, metal=.8, M=np.zeros((len(c.P), 3), F))))
+
+    def det(P):
+        q = foot_(P)
+        cr = step(.78, .95, ridged(P, (46, 80, 46), 5)) * step(.42, .7, fbm(P, 18, 2, 6)) * bell(q[:, 1], -.040, .034)
+        return .0010 * (fbm(P, 90, 3, 1) - .5) - .0014 * cr + MD.detail(P) * (P[:, 2] > .045)
+    shoe_part(av, items, 2500, .19, det)
+    return av
+
+
+def top_tanktop2():
+    """The old ribbed vest, now the prison's: its number front and back, a darned hole, a piece of striped cloth at the hem. A: cloth. B: the bound edges."""
+    import avatar_prison_g161 as OLD
+    keep = OLD.Avatar
+    OLD.Avatar = lambda name, tex=2048: Avatar("Top_TankTop2", tex)
+    try:
+        av = OLD.top_tanktop()
+    finally:
+        OLD.Avatar = keep
+    av.title, av.colours = "Numaralı Atlet", ("#D8D0BC", "#A9A390")
+    part = next(p for p in av.parts if p.name == "tank")
+    sdf, paint, det = part.sdf, part.paint, part.detail
+    MD = Mend(dict(at=(-.118, .772), on="F", pts=[(-.044, -.036), (.038, -.040), (.044, .032), (-.036, .040)], kind="stripe", turn=8),
+              dict(at=(.120, .800), on="B", pts=[(-.036, -.034), (.040, -.030), (.034, .036), (-.040, .032)], kind="tick", turn=15, sew="run"), seed=71)
+    DU = lambda P: np.stack([P[:, 0] - .150, P[:, 2] - .790], 1)
+
+    def dn(P):
+        w, h = darn(P, DU(P), .024, .021, 9)
+        return w * (P[:, 1] < .06), h
+
+    def paint2(c):
+        P = c.P
+        r = paint(c)
+        col = r["col"]
+        k, h = dn(P)
+        col = mix(col, DK * .55, step(1.25, .95, np.hypot(DU(P)[:, 0] / .024, DU(P)[:, 1] / .021)) * (P[:, 1] < .06) * .7)
+        col = mix(col, hexc("#4F6479") * (.55 + .75 * h)[:, None], k)
+        col, on = MD.paint(col, c)
+        ink = np.maximum(number(P, "605", -.062, .925, .062, False, 41, .8), number(P, "605", 0, .905, .120, True, 42, .8))
+        col = mix(col, INK_, ink * .86)
+        return dict(r, col=col, M=r["M"] * (1 - np.maximum.reduce([k, on, ink * .86]))[:, None])
+    part.sdf, part.paint, part.detail = lambda P: sdf(P) - MD.lift(P), paint2, lambda P: det(P) + MD.detail(P) + .0020 * dn(P)[0] * dn(P)[1]
+    return av
+
+
 ITEMS = dict(Top_PrisonTee=top_prisontee, Top_Sweatshirt=top_sweatshirt, Top_Chambray=top_chambray, Top_Quilted=top_quilted, Top_WorkBib=top_workbib, Pants_PatchedDenim=pants_patcheddenim,
-             Pants_WorkPatched=pants_workpatched, Pants_GreySweat=pants_greysweat, Pants_CutOff=pants_cutoff, Shoes_Canvas=shoes_canvas, Shoes_Clogs=shoes_clogs)
+             Pants_WorkPatched=pants_workpatched, Pants_GreySweat=pants_greysweat, Pants_CutOff=pants_cutoff, Shoes_Canvas=shoes_canvas, Shoes_Clogs=shoes_clogs,
+             Shoes_WorkBoot2=shoes_workboot2, Top_TankTop2=top_tanktop2)
 
 if __name__ == "__main__":
     run(ITEMS)

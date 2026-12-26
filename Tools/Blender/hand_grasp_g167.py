@@ -236,6 +236,11 @@ def things():
         out["board%d" % (i + 1)] = lambda s=s, t=t: (grasp([s], on_place((12.5, e - 1.5, -(3.6 + t + thumb)), (0, 0, 1))), [s], held(s, t, (10.5, e, -3.6), (0, 1, 0)))
     c = Solid("box", (12.4 + 8, 0, -4.7), (8, 9, .12))                                              # a fan of cards: the fingers behind it, the thumb on it
     out["cards"] = lambda: (grasp([c], on_place((16.8, 1.2, -4.82 - thumb), (0, 0, 1))), [c], held(c, 0, (16.8, 0, -4.7), (0, 1, 0)))
+    first, r = (50, 50, 24, -3), 1.05                                                               # the knob of a crank: between thumb and forefinger, its pin along them
+    P, M = joints({"Index": first}, "Index")
+    at = P[3] - M[:, 2] * (RAD["Index"][3] + r - SOFT)
+    k = Solid("rod", at - (0, .5, 0), (r, r, 1.7), np.stack([(1, 0, 0), (0, 0, -1), (0, 1, 0)], 1))
+    out["knob"] = lambda: (grasp([k], on_place(at - M[:, 2] * (r + thumb), M[:, 2]), {"Middle": (70, 66, 32, -1), "Ring": (72, 70, 34, 3), "Pinky": (76, 74, 34, 7)}, {"Index": first}), [k], held(k, r))
     return out
 
 

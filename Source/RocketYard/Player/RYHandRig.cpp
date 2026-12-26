@@ -19,6 +19,8 @@ namespace RYHandRigLocal
 	/** Degrees a wrist bends freely, and how many more it gives before the forearm has to follow */
 	constexpr double WristEasy = 26.0;
 	constexpr double WristGives = 20.0;
+	/** So much longer than it is the half seen upper arm becomes at most */
+	constexpr double LongestUpper = 1.6;
 
 	FVector Vec(const float (&V)[3])
 	{
@@ -171,7 +173,13 @@ FQuat FRYHandRig::TurnOnShaft(int32 Side, const FRYFingers& Hold, const FVector&
 	const FQuat ShaftLed = BasisZX(Shaft, Fingers) * BasisZX(Axis, Along).Inverse();
 	const FQuat FingersLed = BasisXZ(Fingers, Shaft) * BasisXZ(Along, Axis).Inverse();
 	const float Same = FMath::Abs(static_cast<float>(FVector::DotProduct(Shaft.GetSafeNormal(), Fingers.GetSafeNormal())));
-	return FQuat::Slerp(ShaftLed, FingersLed, FMath::SmoothStep(0.55f, 0.9f, Same)).GetNormalized();
+	return FQuat::Slerp(ShaftLed, FingersLed, FMath::SmoothStep(0.86f, 0.985f, Same)).GetNormalized();
+}
+
+FQuat FRYHandRig::TurnLying(int32 Side, const FRYFingers& Hold, const FVector& Palm, const FVector& Fingers)
+{
+	const FVector Along = FVector::VectorPlaneProject(Fingers, Palm).GetSafeNormal();
+	return TurnHolding(Side, Hold.Pose, BasisZX(Side == Right ? FVector::CrossProduct(Palm, Along) : FVector::CrossProduct(Along, Palm), Along));
 }
 
 FQuat FRYHandRig::TurnHolding(int32 Side, ERYHandPose Pose, const FQuat& Thing)
@@ -209,9 +217,9 @@ void FRYHandRig::PoseHand(int32 Side, const FQuat* Turns, const FQuat& Turn, con
 	}
 }
 
-double FRYHandRig::CutEndSeen(int32 Side, const FVector& Elbow, const FVector& ToShoulder) const
+double FRYHandRig::CutEndSeen(int32 Side, const FVector& Elbow, const FVector& ToShoulder, double Longer) const
 {
-	const FVector End = Elbow + ToShoulder * (Sides[Side].UpperLength * (1.0 - CutAt));
+	const FVector End = Elbow + ToShoulder * (Longer * Sides[Side].UpperLength * (1.0 - CutAt));
 	const double Ahead = FMath::Max(0.0, End.X);
 	static const double Low = 1.0 / FMath::Sqrt(1.0 + FMath::Square(ViewHigh)), Aside = 1.0 / FMath::Sqrt(1.0 + FMath::Square(ViewWide));
 	// Outside by the lower edge, by one of the sides, or behind the eye
@@ -250,7 +258,11 @@ FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVec
 	FVector Up = (Anchor - Arm.Elbow).GetSafeNormal(1.e-4, FVector::DownVector);
 	if (CutEndSeen(Side, Arm.Elbow, Up) > 0.0)
 	{
-		const FVector Away = FVector(-0.45, (Side == Right ? 0.3 : -0.3), -0.84).GetSafeNormal();
+		// Out of the view the shorter way: down, or aside and past the eye
+		const double Out1 = Side == Right ? 1.0 : -1.0;
+		const FVector Below = FVector(-0.45, Out1 * 0.3, -0.84).GetSafeNormal(), Beside = FVector(-0.72, Out1 * 0.68, -0.12).GetSafeNormal();
+		const double Better = CutEndSeen(Side, Arm.Elbow, Below) - CutEndSeen(Side, Arm.Elbow, Beside);
+		const FVector Away = FMath::Lerp(Below, Beside, FMath::SmoothStep(-2.0, 2.0, Better)).GetSafeNormal();
 		double Enough = 1.0, TooLittle = 0.0;
 		for (int32 i = 0; i < 9; ++i)
 		{
@@ -258,8 +270,19 @@ FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVec
 			(CutEndSeen(Side, Arm.Elbow, FMath::Lerp(Up, Away, Half).GetSafeNormal(1.e-4, Away)) > 0.0 ? TooLittle : Enough) = Half;
 		}
 		Up = FMath::Lerp(Up, Away, Enough).GetSafeNormal(1.e-4, Away);
+		// The elbow itself is so far in the view that half an upper arm does not lead out of it: a longer one does
+		if (CutEndSeen(Side, Arm.Elbow, Up) > 0.0)
+		{
+			double Short = 1.0;
+			Arm.Longer = LongestUpper;
+			for (int32 i = 0; i < 7; ++i)
+			{
+				const double Half = 0.5 * (Short + Arm.Longer);
+				(CutEndSeen(Side, Arm.Elbow, Up, Half) > 0.0 ? Short : Arm.Longer) = Half;
+			}
+		}
 	}
-	Arm.Shoulder = Arm.Elbow + Up * Upper;
+	Arm.Shoulder = Arm.Elbow + Up * (Upper * Arm.Longer);
 	return Arm;
 }
 
@@ -270,7 +293,13 @@ void FRYHandRig::PoseArm(int32 Side, const FArm& Arm, const FVector& Wrist, cons
 	const FVector RefLower = (Ref[S.Hand].GetLocation() - Ref[S.ForeArm].GetLocation()).GetSafeNormal();
 	const FQuat LowerTurn = (FQuat::FindBetweenNormals(Turn.RotateVector(RefLower), (Wrist - Arm.Elbow).GetSafeNormal()) * Turn).GetNormalized();
 	const FQuat UpperTurn = (FQuat::FindBetweenNormals(LowerTurn.RotateVector(RefUpper), (Arm.Elbow - Arm.Shoulder).GetSafeNormal()) * LowerTurn).GetNormalized();
-	Bones[S.Arm] = FTransform((UpperTurn * Ref[S.Arm].GetRotation()).GetNormalized(), Arm.Shoulder, Ref[S.Arm].GetScale3D());
+	FVector UpperScale = Ref[S.Arm].GetScale3D();
+	if (Arm.Longer > 1.0)
+	{
+		const FVector Along = Ref[S.Arm].GetRotation().UnrotateVector(RefUpper).GetAbs();
+		UpperScale[Along.X > FMath::Max(Along.Y, Along.Z) ? 0 : Along.Y > Along.Z ? 1 : 2] *= Arm.Longer;
+	}
+	Bones[S.Arm] = FTransform((UpperTurn * Ref[S.Arm].GetRotation()).GetNormalized(), Arm.Shoulder, UpperScale);
 	Bones[S.ForeArm] = FTransform((LowerTurn * Ref[S.ForeArm].GetRotation()).GetNormalized(), Arm.Elbow, Ref[S.ForeArm].GetScale3D());
 	if (S.Shoulder != INDEX_NONE)
 	{

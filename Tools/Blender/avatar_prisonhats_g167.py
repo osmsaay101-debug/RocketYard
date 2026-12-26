@@ -952,31 +952,32 @@ def hat_towelwrap():
 def hat_headbandage():
     """Gauze wound round the forehead and over his left ear, a pad under it, a safety pin; the top of the head stays free. A: gauze."""
     av = Cap("Hat_HeadBandage", "Sargı Bezi", (dye("#E4DDCB", 1.18),), follow=("EarSize", "EarOut"))
-    av.notes = dict(under_hat=.90)
+    av.notes = dict(under_hat=.88)
     S = Seat((0, 0, 0))
     D = np.degrees
     # (height of the middle by direction in degrees, + his left), half width, lift over the skin
-    WR = [([(-180, -.030), (-135, -.022), (-90, .000), (-45, .010), (0, .004), (45, .002), (90, -.004), (135, -.020), (180, -.030)], .0255, .0172),
-          ([(-180, .000), (-135, .010), (-90, .022), (-45, .012), (0, -.004), (45, -.016), (90, -.012), (135, -.006), (180, .000)], .0250, .0196),
-          ([(-180, -.030), (-150, -.022), (-125, -.012), (-95, .002), (-45, .016), (0, .018), (30, .004), (50, -.028), (68, -.082), (90, -.142), (110, -.166), (126, -.138), (142, -.090), (160, -.050), (180, -.030)], .0290, .0180),
-          ([(-180, -.040), (-150, -.034), (-125, -.024), (-95, -.008), (-45, .004), (0, .006), (28, -.010), (47, -.038), (64, -.108), (86, -.196), (106, -.218), (124, -.182), (140, -.122), (158, -.068), (180, -.040)], .0290, .0202),
-          ([(-180, -.008), (-150, .000), (-125, .006), (-95, .014), (-45, .024), (0, .026), (34, .020), (55, -.004), (74, -.056), (94, -.106), (110, -.118), (126, -.092), (142, -.050), (160, -.020), (180, -.008)], .0275, .0222)]
+    WR = [([(-180, -.030), (-135, -.022), (-90, .000), (-45, .010), (0, .004), (45, .002), (90, -.004), (135, -.020), (180, -.030)], .0255, .0187),
+          ([(-180, .000), (-135, .010), (-90, .022), (-45, .012), (0, -.004), (45, -.016), (90, -.012), (135, -.006), (180, .000)], .0250, .0211),
+          ([(-180, -.030), (-150, -.022), (-125, -.012), (-95, .002), (-45, .016), (0, .018), (30, .004), (50, -.028), (68, -.082), (90, -.142), (110, -.166), (126, -.138), (142, -.090), (160, -.050), (180, -.030)], .0290, .0195),
+          ([(-180, -.040), (-150, -.034), (-125, -.024), (-95, -.008), (-45, .004), (0, .006), (28, -.010), (47, -.038), (64, -.108), (86, -.196), (106, -.218), (124, -.182), (140, -.122), (158, -.068), (180, -.040)], .0290, .0217),
+          ([(-180, -.008), (-150, .000), (-125, .006), (-95, .014), (-45, .024), (0, .026), (34, .020), (55, -.004), (74, -.056), (94, -.106), (110, -.118), (126, -.092), (142, -.050), (160, -.020), (180, -.008)], .0275, .0237)]
     TAB = [(lambda c: (np.radians(c[:, 0]), c[:, 1]))(curve(w[0], 8)) for w in WR]
     PADC = A(.262, .092, 1.420)
-    cover = lambda P: smin(smin(base.skull(P), ear_hull(P, 1.10), .050), ell((P - A(.222, .128, 1.440)) @ rotm(0, 0, -30), (0, 0, 0), (.044, .076, .078)), .045)      # the dressing: over the ear and behind it
+    cover = lambda P: smin(smin(base.skull(P), ear_hull(P, 1.10), .095), ell((P - A(.222, .128, 1.440)) @ rotm(0, 0, -30), (0, 0, 0), (.044, .076, .078)), .045)      # the dressing: over the ear and behind it
 
     def turns(P):
         """(distance, which one, height across it in metres, angle, the lift there)"""
         q = S(P)
         a, z, c0 = ang(q), q[:, 2], cover(P) - F(.0085) * bell(norm((P - PADC) * A(1, 1, .85)), 0, .060)
         best, k, h = np.full(len(P), 9, F), np.zeros(len(P), int), np.zeros(len(P), F)
+        more = F(.0076) * step(.50, 1.05, np.abs(a))                                                 # thicker where hair lies under it
         for i, ((_, w, l), (ta, tz)) in enumerate(zip(WR, TAB)):
             x = z - np.interp(a, ta, tz).astype(F)
             slope = np.interp(a, ta, np.gradient(tz, ta)).astype(F) / F(.235)
             x = x / np.sqrt(1 + slope ** 2)                                                          # across the strip, not straight down
             wv = w + .0016 * np.sin(a * 9 + i * 2) + .0010 * (vnoise(q, 90, i) - .5)
             fold = .0026 * T.fold(x - .008 * np.sin(a * 3 + i * 2), .0042) + .0018 * T.fold(x + .012 + .006 * np.sin(a * 5 + i), .0032) + .0016 * T.fold(x - .014 - .004 * np.sin(a * 7 + i), .0026) + .0010 * bell(np.abs(x) - wv + .0030, 0, .0020)
-            d = smax(c0 - F(l) - fold, np.abs(x) - wv, .0024)
+            d = smax(c0 - F(l) - more - fold, np.abs(x) - wv, .0024)
             m = d < best
             best, k, h = np.where(m, d, best), np.where(m, i, k), np.where(m, x, h)
         return best, k, h, a, c0
@@ -1294,9 +1295,9 @@ def hat_patchwork():
 def hat_cardvisor():
     """A visor cut out of a cardboard box, taped, tied behind with string; the top of the head stays free. A: cardboard. B: tape."""
     av = Cap("Hat_CardVisor", "Karton Siperlik", (dye("#B58E5F", 1.04), dye("#8C8E8A")))
-    av.notes = dict(under_hat=.90)
+    av.notes = dict(under_hat=.88)
     S = Seat((-6, 0, 4))
-    LIFT, TH = .0190, .0034                                                                         # outside of the strip over the bare head, half its thickness
+    LIFT, TH = .0222, .0034                                                                         # outside of the strip over the bare head, half its thickness
     EDGE = lambda a: 1.62 + .05 * np.sin(a * 0)
 
     def strip_o(q):
@@ -1335,13 +1336,13 @@ def hat_cardvisor():
     sheet_ = lambda P: np.minimum(brim(P), strip(P))
     fits(av.short, lambda P: smax(base.skull(P) - F(LIFT), np.abs(S(P)[:, 2]) - .02, .002))
     HO = [snap(lambda P: base.skull(P) - F(LIFT), S.at((s * .2075, .012, .012))[None], 8)[0] for s in (1, -1)]
-    BK_ = snap(lambda P: base.skull(P) - F(.0190), S.at((0, .235, -.012))[None], 8)[0]
+    BK_ = snap(lambda P: base.skull(P) - F(.0215), S.at((0, .235, -.012))[None], 8)[0]
 
     def lace_path():
         pts = []
         for a in np.linspace(math.radians(94), math.radians(266), 13):
             z = .010 - .022 * math.sin((a - math.radians(94)) / math.radians(172) * math.pi) + .004 * math.sin(a * 5)
-            pts.append(snap(lambda P: base.skull(P) - F(.0185), S.at((math.sin(a) * .22, -math.cos(a) * .22, z))[None], 8)[0])
+            pts.append(snap(lambda P: base.skull(P) - F(.0210), S.at((math.sin(a) * .22, -math.cos(a) * .22, z))[None], 8)[0])
         return np.array(pts, F)
     LC = curve([tuple(p) for p in np.concatenate([[HO[0] + S.dir((.3, .2, 0)) * F(.004)], lace_path(), [HO[1] + S.dir((-.3, .2, 0)) * F(.004)]])], 3).astype(F)
     KB = basis(S.dir((0, 1, .02)))

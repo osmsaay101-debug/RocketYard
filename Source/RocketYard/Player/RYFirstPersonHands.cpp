@@ -437,8 +437,9 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FH
 	const double S = Sign(Side);
 	const FVector Middle = Thing.InView.GetLocation(), H = Thing.Half;
 	auto Way = [&](const FVector& Right) { return Thing.InView.TransformVectorNoScale(FVector(Right.X, S * Right.Y, Right.Z)); }; // along the thing, for this hand
-	ERYHandPose Lies = ERYHandPose::Flat; // whose palm touches it
 	FVector Touch, Palm, Fingers;
+	// As far up its side as he needs to see his hands: from From to To (parts of Half), the place itself Ahead of the eye
+	auto InSight = [&](double Ahead, double Half, double From, double To) { return FMath::Clamp((RYT("carry.sight", -0.47) * FMath::Max(1.0, Ahead) - Middle.Z) / Half, From, To); };
 	if (H.GetMax() <= InPalms)
 	{
 		// Small: both hollow hands side by side under it
@@ -447,8 +448,11 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FH
 		Fingers = Mirror(RYV("small.fingers", 0.90, -0.24, 0.36), Side);
 		const FVector T = RYV("small.touch", -0.1, 4.6, -0.75);
 		Touch = Middle + FVector(T.X * H.X, S * FMath::Max(T.Y, 0.6 * H.Y), T.Z * H.Z);
+		Goal.Turn = Rig.TurnByPalm(Side, Palm, Fingers);
+		Goal.Wrist = Touch - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, ERYHandPose::Flat));
+		return Goal;
 	}
-	else if (!Thing.bRound && (H.Y > WidestGrip || H.Y > 1.6 * FMath::Max(H.X, H.Z)))
+	if (!Thing.bRound && (H.Y > WidestGrip || H.Y > 2.0 * FMath::Max(H.X, H.Z)))
 	{
 		// A log, a long fish: both hands over it, from the near side
 		const double Radius = FMath::Min3(H.X, H.Z, 16.0);
@@ -459,11 +463,10 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FH
 		Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Fingers));
 		return Goal;
 	}
-	else if (!Thing.bRound && H.Z <= FlatThing)
+	if (!Thing.bRound && H.Z <= FlatThing)
 	{
 		// A plate, a board: on the fingers, the thumbs over its edge
 		Goal.Fingers = FRYHandRig::RoundBoard(2.0 * H.Z);
-		Lies = Goal.Fingers.Pose;
 		Palm = Way(FVector::UpVector);
 		Fingers = Way(RYV("flat.fingers", 0.95, -0.30, 0.0));
 		const FVector T = RYV("flat.touch", -0.25, 0.97, 0.0);
@@ -472,24 +475,23 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FH
 	else if (Thing.bRound)
 	{
 		Goal.Fingers = FRYHandRig::OnBall(H.X);
-		Lies = Goal.Fingers.Pose;
-		const FVector Out = Mirror(RYV("ball.out", -0.25, 0.93, -0.28), Side).GetSafeNormal();
+		const FVector T = RYV("ball.out", -0.25, 0.93, -0.28);
+		const FVector Out = Mirror(FVector(T.X, T.Y, InSight(Middle.X + T.X * H.X, H.X, T.Z, 0.4)), Side).GetSafeNormal();
 		Palm = -Out;
 		Fingers = Mirror(RYV("ball.fingers", 0.86, 0.0, 0.50), Side);
 		Touch = Middle + Out * H.X;
 	}
 	else
 	{
-		// The palms on its sides. How round it is there nobody has measured: like something oval of its size
-		Goal.Fingers = FRYHandRig::OnBall(FMath::Clamp(H.X * H.X / FMath::Max(1.0, H.Y), 12.0, 60.0));
-		Lies = Goal.Fingers.Pose;
+		// The palms on its sides, nearly flat: it may be a box or something rounded
+		Goal.Fingers = FRYHandRig::OnBall(RYT("side.round", 45.0));
 		Palm = Way(-FVector::RightVector);
 		Fingers = Way(RYV("side.fingers", 0.90, 0.0, 0.44));
-		const FVector T = RYV("side.touch", -0.25, 0.96, 0.15);
-		Touch = Middle + Way(T * H);
+		const FVector T = RYV("side.touch", -0.25, 0.99, 0.15);
+		Touch = Middle + Way(FVector(T.X * H.X, T.Y * H.Y, InSight(Middle.X + T.X * H.X, H.Z, T.Z, 0.7) * H.Z));
 	}
-	Goal.Turn = Rig.TurnByPalm(Side, Palm, Fingers);
-	Goal.Wrist = Touch - Goal.Turn.RotateVector(Goal.Fingers.Pose == Lies ? FRYHandRig::HoldCentre(Side, Goal.Fingers) : FRYHandRig::HoldCentre(Side, Lies));
+	Goal.Turn = FRYHandRig::TurnLying(Side, Goal.Fingers, Palm, Fingers);
+	Goal.Wrist = Touch - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Fingers));
 	return Goal;
 }
 
@@ -553,9 +555,8 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::CardsGoal() const
 	Goal.Mode = EMode::Cards;
 	Goal.Fingers = ERYHandPose::Cards;
 	Goal.Anchor = CardsShoulder;
-	const FVector Up = CardsFan.GetUnitAxis(EAxis::X), Right = CardsFan.GetUnitAxis(EAxis::Y), Face = CardsFan.GetUnitAxis(EAxis::Z);
 	const FVector Across = RYV("cards.fingers", 0.75, 0.65, 0.0);
-	Goal.Turn = Rig.TurnByFingers(FRYHandRig::Left, (Up * Across.X + Right * Across.Y).GetSafeNormal(), Face);
+	Goal.Turn = FRYHandRig::TurnLying(FRYHandRig::Left, Goal.Fingers, CardsFan.GetUnitAxis(EAxis::Z), CardsFan.GetUnitAxis(EAxis::X) * Across.X + CardsFan.GetUnitAxis(EAxis::Y) * Across.Y);
 	Goal.Wrist = CardsFan.GetLocation() - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(FRYHandRig::Left, Goal.Fingers));
 	return Goal;
 }
@@ -711,7 +712,10 @@ FQuat URYFirstPersonHands::FingerGoal(int32 Side, int32 Index) const
 	const FRYHandRig::FSide& Bones1 = Rig.Sides[Side];
 	if (Finger == 0)
 	{
-		auto Thumb = [&](int32 i) { return FMath::DegreesToRadians(FMath::Lerp(OpenThumb[i], FMath::Lerp(OnRim.Thumb[i], OnBeam.Thumb[i], Hand.PushBeam), Close)); };
+		const FVector RimT = RYV("rim.thumb", 10.0, -36.0, -11.0), BeamT = RYV("beam.thumb", 10.0, -28.0, -12.0);
+		const float Rim[4] = { static_cast<float>(RimT.X), static_cast<float>(RimT.Y), static_cast<float>(RimT.Z), static_cast<float>(RYT("rim.tip", 2.0)) };
+		const float Beam[4] = { static_cast<float>(BeamT.X), static_cast<float>(BeamT.Y), static_cast<float>(BeamT.Z), static_cast<float>(RYT("beam.tip", -8.0)) };
+		auto Thumb = [&](int32 i) { return FMath::DegreesToRadians(FMath::Lerp(OpenThumb[i], FMath::Lerp(Rim[i], Beam[i], Hand.PushBeam), Close)); };
 		return Joint == 0 ? FQuat(Bones1.Palm, S * Thumb(0)) * FQuat(Bones1.Fingers, S * Thumb(1)) : FQuat(BendAxis(Side, Index), Thumb(Joint + 1));
 	}
 	const int32 f = Finger - 1;

@@ -592,7 +592,7 @@ class Specs(Worn):
 
     def __init__(self, *a, seat=(0, 1.441), hinge=-.172, inner=.0435, **k):
         super().__init__(*a, **k)
-        self.seat, self.hinge_y, self.inner, self.touch_y, self.line = seat, hinge, inner, -.020, None
+        self.seat, self.hinge_y, self.inner, self.touch_y, self.line, self.lines = seat, hinge, inner, -.020, None, {}
 
     def put(self, name, o, paint, go="front", **kw):
         if name == "bridge":
@@ -632,6 +632,20 @@ class Specs(Worn):
         P = np.asarray(line, F)
         self.line = P[(P[:, 0] > -.001) & (P[:, 0] < .032)], r
 
+    def rings(self, n, V, d):
+        """The arms go with the ear ring by ring along their line: behind a small ear the two sides of a ring would follow different things and the arm would tear."""
+        for s, L in self.lines.items():
+            m = np.where((self.go == "arm") & (V[:, 0] * s > 0))[0]
+            if len(m):
+                c = curve(L, 6)
+                l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+                u = np.arange(0, l[-1], .002)
+                c = np.stack([np.interp(u, l, c[:, i]) for i in range(3)], 1)
+                w = np.exp(-((u[:, None] - u) / .008) ** 2)
+                D = (w @ skin_shape(n, c)) / w.sum(1)[:, None]
+                d[m] = D[np.linalg.norm(V[m][:, None] - c[None], axis=2).argmin(1)]
+        return d
+
     CUPS = ()                                                                                       # goggles: shapes that also move what lies on the skin
 
     def carry(self, V):
@@ -644,6 +658,8 @@ class Specs(Worn):
                 skin[lies] = face().move(n, V[lies])
             else:
                 skin = skin_shape(n, V)
+                if n == "EarSize":
+                    skin = self.rings(n, V, skin)
                 eye = skin_shape(n, self.EYE[None])[0] if n == "HeadWide" else A(0, 0, 0)
                 seat = skin_shape(n, A(0, face().front(0, self.seat[1]), self.seat[1])[None])[0] * A(0, 1, 1) if n == "HeadWide" else A(0, 0, 0)
             fr = np.stack([s * eye[0], np.full(len(V), eye[1]), np.full(len(V), eye[2])], 1)
@@ -673,20 +689,28 @@ class Specs(Worn):
         print("[G167] %s, mm in the skin | %s" % (self.short, " | ".join(r)), flush=True)
 
 
-def arm_path(hinge, lift, z=1.4460, drop=1.380, touch=None, back=.1125):
-    """His left arm of a frame: straight from the hinge to where it meets the head, along it to the root of the ear, over it and down in the groove behind it. lift: middle of the arm over the skin."""
-    f, h = face(), np.array(hinge, np.float64)
+HAIR = .0075                                                                                        # how thick cropped hair lies on the skin
+
+
+def over_hair(y, lift, half):
+    """Middle of an arm over the skin at depth y, half: half its thickness. On the skin in front, on cropped hair from the hairline to the ear."""
+    return lift + max(HAIR + .0024 - half - lift, 0) * float(step(-.036, -.012, y) * step(.088, .058, y))
+
+
+def arm_path(hinge, low, z=1.4460, drop=1.380, half=.003, back=.1125):
+    """His left arm of a frame: straight from the hinge to where it meets the head, along it to the root of the ear, over it and down in the groove behind it. low: middle of the arm over bare skin, half: half its thickness."""
+    f, h, lift = face(), np.array(hinge, np.float64), lambda y: over_hair(y, low, half)
     zat = lambda y: h[2] + (z - h[2]) * np.clip((y - h[1]) / (.055 - h[1]), 0, 1)
     ys = np.arange(-.110, .040, .005)
-    xs = np.array([f.side(y, zat(y)) + lift for y in ys])
+    xs = np.array([f.side(y, zat(y)) + lift(y) for y in ys])
     k = (xs - h[0]) / (ys - h[1])
     i = int(np.argmax(k))
     yc, sl = ys[i], k[i]
     pts = [(h[0] + sl * (y - h[1]), y, zat(y)) for y in np.linspace(h[1], yc, 6)]
-    pts += [(f.side(y, zat(y)) + lift, y, zat(y)) for y in np.arange(yc + .02, .050, .02)]
+    pts += [(f.side(y, zat(y)) + lift(y), y, zat(y)) for y in np.arange(yc + .02, .050, .02)]
     e = z - 1.4460
     ear = [(.056, 1.4460), (.074, 1.4455), (.090, 1.4410), (.1025, 1.4310), (.1095, 1.4170), (back, 1.4010), (back - .0005, max(drop, 1.386)), (back - .0035, drop)]
-    pts += [(f.side(y, q + e) + lift, y, q + e) for y, q in ear if q >= drop - .0001]
+    pts += [(f.side(y, q + e) + lift(y), y, q + e) for y, q in ear if q >= drop - .0001]
     return np.array(pts), float(yc)
 
 
@@ -778,7 +802,7 @@ def arms(av, G, H, a, paint, b=None, z=1.4460, drop=1.380, soft=1., n=5, every=.
     for s in sides:
         k = A(s or 1, 1, 1)
         h = G.turn((A(*H) * k)[None])[0] * k
-        p, av.touch_y = arm_path(h, b + .0010, z, drop)
+        p, av.touch_y = arm_path(h, b + .0010, z, drop, b)
         av.hinge_y = float(h[1])
         if kink:                                                                                    # bent by hand
             t = np.arange(len(p))
@@ -789,6 +813,7 @@ def arms(av, G, H, a, paint, b=None, z=1.4460, drop=1.380, soft=1., n=5, every=.
         o = Tube(p * k, a * q, b * np.sqrt(q), both=s == 0, soft=soft, n=n)
         av.put("%s%+d" % (name, s), o, paint(o), go="arm", **kw)
         out[s] = p, o
+        av.lines.update({s: p * k} if s else {1: p, -1: p * A(-1, 1, 1)})
     return out
 
 
@@ -1165,7 +1190,7 @@ def glasses_issue():
         av.put("tail%+d" % s, Tube(curve(tail * k3, 2), .0036, .0020, both=False, soft=.8, n=6), b, go="skin")
     tip = ar[-1]
     a0 = math.degrees(math.atan2(tip[0], .035 - tip[1]))
-    h = round_head(lambda d: 1.3900 - .0060 * step(a0, 180, d), .0038, a0 + 6, 180., 9)
+    h = round_head(lambda d: 1.3900 - .0060 * step(a0, 180, d), HAIR + .0024 - .0036, a0 + 6, 180., 9)
     line = curve(mirrored(np.concatenate([[tip + (0, .001, .004)], h])), 2)
     av.put("band", Tube(line, .0044, .0036, up=on_skin(line), both=False, soft=.8, n=6), b, go="skin")
     av.put("shine", shine(G, inside(inset(out, .0068))), SHINE)
@@ -1441,7 +1466,8 @@ def goggles(av, G, ring_r, lens_r, cup, cup_p, cup_h, metal, lens_p, strap_a, st
         av.put("welt", Tube(skin[::2], welt[0], up=on_skin(skin[::2]), closed=True, n=5), welt[1], go="skin")
     e = skin[1]
     a0 = math.degrees(math.atan2(e[0], .035 - e[1]))
-    z = z or (lambda d: float(np.interp(d, [a0, 72, 92, 118, 150, 180], [e[2], 1.4460, 1.4705, 1.4740, 1.4680, 1.4620])))
+    way_ = curve(np.array([(a0, e[2]), (75, 1.4500), (95, 1.4645), (115, 1.4700), (150, 1.4680), (180, 1.4640)]), 8)      # over the ear in one sweep
+    z = z or (lambda d: float(np.interp(d, way_[:, 0], way_[:, 1])))
     b = .0040                                                                                       # thick enough to lie over cropped hair
     line = strap_line(z, b + .0003, a0 + 1)
     st = Tube(line, strap_a, b, up=on_skin(line), both=False, soft=.7, n=8)
@@ -1611,19 +1637,22 @@ def glasses_eyepatch():
     av = Specs("Glasses_Eyepatch", "Göz Bandı", (dye("#2B2422", 1.0),))
     av.LENS, av.CUPS = {}, tuple(n for n in Face.SHAPES if n not in AK.ONE_WAY + ("HeadSize", "HeadWide", "EarSize", "MouthWide", "MouthCurve", "LipThick", "LidTop", "Fat", "Bulk", "Thin"))
     f, n = face(), 32
-    skin = on_face((.0915, 1.4105), PATCH, n, .0018, -1)
+    skin = on_face((.0915, 1.4105), PATCH, n, .0026, -1)
     S, E0 = loop_at(skin), A(-.0913, -.1145, 1.4105)
     ctr = A(-.0913, -.1790, 1.4105)
 
     def form(u, v):
-        e, v = S(u), .02 + .98 * np.asarray(v, np.float64)
+        e, v = S(u), .004 + .996 * np.asarray(v, np.float64)
         q = ctr * (1 - v)[:, None] + e * v[:, None]
         rho = np.hypot(q[:, 0] - E0[0], q[:, 2] - E0[2])
         ball = E0[1] - np.sqrt(np.maximum(.0612 ** 2 - rho ** 2, 0))
         y = np.minimum(ctr[1] + (e[:, 1] - ctr[1]) * v ** 2.2, ball)
         q[:, 1] = e[:, 1] + (y - e[:, 1]) * (1 - v ** 7)
+        near = np.array([[f.front(float(a) + .006 * math.cos(t) * k, float(b) + .006 * math.sin(t) * k) for t, k in [(0, 0)] + [(i * TAU / 6, 1) for i in range(6)]] for a, b in q[:, [0, 2]]])
+        skin_y = near[:, 0] * v ** 14 + near.min(1) * (1 - v ** 14)                                   # clear of lids and the corner of the eye
+        q[:, 1] = np.minimum(q[:, 1], skin_y - .0004 - .0046 * (1 - v ** 9))
         return q
-    o = Sheet(form, n + 1, 8, .0012, both=False, out=E0 + A(0, .03, 0))
+    o = Sheet(form, n + 1, 9, .0012, both=False, out=E0 + A(0, .03, 0))
     P2 = np.concatenate([skin, skin[:1]])
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P2, axis=0), axis=1))])
 
@@ -1634,13 +1663,15 @@ def glasses_eyepatch():
         return (1 - v) * F(.050), a * F(.050)
     line = lambda P: (lambda q: (q[0] - F(.0068), q[1]))(rim_(P))
     av.put("patch", o, leather_p(0, 3, 1.0, line=line), go="skin", detail=leather_h(3, line))
-    av.put("welt", Tube(skin, .0027, up=on_skin(skin), closed=True, both=False, n=5), leather_p(0, 9, .86), go="skin")
+    av.put("welt", Tube(skin, .0031, up=on_skin(skin), closed=True, both=False, n=5), leather_p(0, 9, .86), go="skin")
     front_ = [(x, f.front(x, z) - .002, z) for x, z in ((-.0420, 1.4430), (-.0300, 1.4485), (-.0170, 1.4585), (0, 1.4725), (.0200, 1.4890), (.0420, 1.5040), (.0720, 1.5180), (.1050, 1.5290))]
 
     def at(a, z, s):
         return round_head(lambda _: z, .0036, a, a, 1)[0] * (s, 1, 1)
-    side = [at(a, z, 1) for a, z in ((62, 1.5370), (80, 1.5400), (100, 1.5370), (125, 1.5270), (150, 1.5120))] + [at(180, 1.4960, 1)] + [at(a, z, -1) for a, z in ((150, 1.4820), (125, 1.4740), (104, 1.4690), (84, 1.4620), (68, 1.4530), (57, 1.4400))]
-    path = f.lay(even(np.array([list(p) for p in front_] + [list(p) for p in side]), .020), .0036)
+    side = [at(a, z, 1) for a, z in ((62, 1.5370), (80, 1.5400), (100, 1.5370), (125, 1.5270), (150, 1.5120))] + [at(180, 1.4960, 1)] + [at(a, z, -1) for a, z in ((150, 1.4820), (125, 1.4740), (104, 1.4690), (84, 1.4640), (68, 1.4565), (57, 1.4480))] + [skin[2] * (.985, 1, 1)]
+    path = even(np.array([list(p) for p in front_] + [list(p) for p in side]), .020)
+    hair = np.maximum(step(-.045, -.012, path[:, 1]), np.where(path[:, 0] > 0, step(.045, .080, path[:, 0]), 0))
+    path = f.lay(path, .0036 + (HAIR + .0024 - .0033 - .0036) * hair)
     st = Tube(path, .0058, .0033, up=on_skin(path), both=False, soft=.7, n=8)
     av.put("strap", st, leather_p(0, 12, .92, line=lambda P: (lambda q: (np.abs(q[1]) - F(.0036), q[0]))(st.near(P))), go="skin")
     i = int(np.argmax(path[:, 1]))                                                                  # tied at the back
@@ -1649,7 +1680,7 @@ def glasses_eyepatch():
     av.put("knot", Ball(K0, (.0095, .0058, .0080), both=False, fine=1), lp, go="skin")
     for s in (1, -1):
         t = np.array([K0 + A(s * .004, .002, -.002), K0 + A(s * .013, .004, -.014), K0 + A(s * .017, .003 - .001 * s, -.033 - .006 * s)])
-        t = f.lay(curve(t, 2), .0040)
+        t = f.lay(curve(t, 2), .0084)
         av.put("tail%+d" % s, Tube(t, .0042, .0013, up=np.cross(np.gradient(t, axis=0), A(0, 1, 0)), both=False, soft=.7, n=4), lp, go="skin")
     return av
 
@@ -1976,9 +2007,8 @@ def extra_plaster():
 
     def strip(i):
         def g(u, v):
-            s, k = (np.asarray(u) * 2 - 1) * L, np.asarray(v) * 2 - 1
-            s = np.sign(s) * L * np.sin(np.abs(s) / L * math.pi / 2) ** .92
-            q = np.stack([s, 0 * s, k * (width(s) + 1e-5)], 1)
+            s, k = L * np.sin((np.asarray(u) * 2 - 1) * 1.50) / math.sin(1.50), np.asarray(v) * 2 - 1
+            q = np.stack([s, 0 * s, k * np.maximum(width(s), .0022)], 1)
             e = np.maximum(np.abs(k) ** 5, (np.abs(s) / L) ** 14)
             up = .0031 * (1 - e) - .0012 * e
             if i:
@@ -2190,7 +2220,7 @@ class Pair(Pinned):
 
 
 def extra_dealer_face():
-    """The dealer's dice earrings (their design out of build_traders_g50.py), hung on the lobes of the new head."""
+    """The dealer's dice earrings (their design out of build_traders_b_g50.py), hung on the lobes of the new head; the long pin ends in the lobe."""
     import avatar_traders_g161 as TR
     lobe, k = lobe_point(), F(.90)
     av = Pair("Extra_DealerFace", "Zar Küpe", npc=True, at=lobe[None])
@@ -2201,7 +2231,7 @@ def extra_dealer_face():
         s = np.where(P[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1)).astype(F)
         return (was + (P * s - lobe) / k) * s
     box = ((-lobe[0] - .035, lobe[1] - .035, lobe[2] - .085), (lobe[0] + .035, lobe[1] + .035, lobe[2] + .035))
-    av.lump("earrings", [(lambda P: p.sdf(side(P)) * k, lambda c: p.paint(TR.like(c, side(c.P))))], box, 700, .0018, go="skin", uv=1.5)
+    av.lump("earrings", [(lambda P: (lambda q: np.maximum(p.sdf(q), q[:, 2] - F(1.3560)) * k)(side(P)), lambda c: p.paint(TR.like(c, side(c.P))))], box, 700, .0018, go="skin", uv=1.5)
     return av
 
 
