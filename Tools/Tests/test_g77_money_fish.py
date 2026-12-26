@@ -9,7 +9,7 @@ import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
-PRICES = [100, 250, 500, 900]
+PRICES = [150, 350, 650]
 CAT = unreal.ItemCategory
 
 
@@ -97,7 +97,7 @@ def step(n):
 
 
 def c_last():
-    T.check("guest: the last level is not sold again", levels(1)[1] == 5 and money(1) == 5000 - sum(PRICES[1:]), "%s $%d" % (levels(1), money(1)))
+    T.check("guest: the last level is not sold again", levels(1)[1] == 4 and money(1) == 5000 - sum(PRICES[1:]), "%s $%d" % (levels(1), money(1)))
     money(1, 60)
 
 
@@ -115,7 +115,7 @@ def c_fish_window():
     T.check("there is no fish window", all(T.widget(0, n) is None for n in ("FishPopupRoot", "Btn_FishGut", "Btn_FishHideContraband")))
 
 
-steps = [(2.0, s_far), (1.0, c_far), (1.5, s_goods), (1.0, c_refused), (1.0, c_paid), (0.8, step(3)), (0.8, step(4)), (0.8, step(5)), (0.8, c_last),
+steps = [(2.0, s_far), (1.0, c_far), (1.5, s_goods), (1.0, c_refused), (1.0, c_paid), (0.8, step(3)), (0.8, step(4)), (0.8, c_last),
          (0.2, lambda: money(0, 400)), (0.5, lambda: [T.hud(k).open_upgrade_menu() for k in (0, 1)]), (2.0, c_window(0, True)), (1.0, c_window(1, False)),
          (1.0, c_fish_window)]
 T.run("g77_money_fish", steps)

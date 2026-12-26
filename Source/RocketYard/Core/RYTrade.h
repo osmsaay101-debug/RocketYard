@@ -43,13 +43,17 @@ struct ROCKETYARD_API FRYHaggleRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** Asked this much more than he pays (1 = twice the price), the chance is gone */
+	/** Asked this much more than he pays (1 = twice the price), the chance is gone ... */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float MostOver = 1.f;
+	float MostOver = 0.7f;
+
+	/** ... and G-202: nobody ever pays this many times the plain value (FRYTradeGoodsRow::Value), however much he likes the good */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float MostTimesValue = 1.7f;
 
 	/** How fast the chance falls on the way there (1 = in a straight line) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float Fall = 2.3f;
+	float Fall = 1.3f;
 
 	/** Without any patience left the chance is this much smaller */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
@@ -108,8 +112,11 @@ struct ROCKETYARD_API FRYTrade
 	/** The same with the F6-02 reward cut of today */
 	static int32 GetPriceToday(const UWorld* World, FName Buyer, const FInventoryItemData& Item);
 
-	/** 0..1: he says yes to Asked where he would pay Price; Patience 0..1 */
-	static float GetChance(int32 Asked, int32 Price, float Patience);
+	/** G-202: asked this much more than he pays for this good (0.2 = a fifth), the chance is gone */
+	static float GetMostOver(FName Buyer, FName ItemId);
+
+	/** 0..1: he says yes to Asked where he would pay Price; Patience 0..1, MostOver from GetMostOver */
+	static float GetChance(int32 Asked, int32 Price, float Patience, float MostOver);
 
 	/** What a "no" to this offer takes from his patience */
 	static float GetRefusalCost(int32 Asked, int32 Price);

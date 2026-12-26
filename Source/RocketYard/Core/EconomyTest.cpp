@@ -60,10 +60,10 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 	using namespace EconomyTest;
 	const TCHAR* const Prefix = TEXT("RYEconomyTest");
 	const FRYEconomyRow& Economy = FRYEconomyRow::Get();
-	const TPair<int32, float> Sizes[] = { { 1, 0.4f }, { 2, 0.65f }, { 4, 1.f }, { 6, 1.35f }, { 8, 1.65f } };
+	const TPair<int32, float> Sizes[] = { { 1, 1.f }, { 2, 1.65f }, { 4, 2.95f }, { 6, 4.25f }, { 8, 5.55f } }; // G-204: 1 + 0.65 x (prisoners - 1)
 	for (const TPair<int32, float>& Size : Sizes)
 	{
-		TestEqual(FString::Printf(TEXT("the factor of %d"), Size.Key), URocketYardScalingLibrary::GetQuotaMultiplier(Size.Key), Size.Value);
+		TestEqual(FString::Printf(TEXT("the factor of %d"), Size.Key), URocketYardScalingLibrary::GetQuotaMultiplier(Size.Key), Size.Value, 0.001f);
 	}
 	for (const int32 Between : { 3, 5, 7 })
 	{
@@ -119,10 +119,10 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("only a bigger team counts"), Island.State->RaisePeakPlayers(Size.Key), Size.Key > 1);
 			Island.GM->InitializeDailyQuotas();
-			for (const TPair<FName, int32>& Base : TMap<FName, int32>{ { TEXT("Wood"), 60 }, { TEXT("Stone"), 30 }, { TEXT("Hay"), 48 }, { TEXT("Fish"), 22 } })
+			for (const TPair<FName, int32>& Base : TMap<FName, int32>{ { TEXT("Wood"), 20 }, { TEXT("Stone"), 10 }, { TEXT("Hay"), 16 }, { TEXT("Fish"), 7 } })
 			{
 				const FResourceQuotaEntry* Entry = Island.State->DailyQuotas.FindByPredicate([&Base](const FResourceQuotaEntry& E) { return E.ResourceId == Base.Key; });
-				TestEqual(FString::Printf(TEXT("%s for %d"), *Base.Key.ToString(), Size.Key), Entry ? Entry->TargetAmount : 0, FMath::RoundToInt(Base.Value * Size.Value));
+				TestEqual(FString::Printf(TEXT("%s for %d"), *Base.Key.ToString(), Size.Key), Entry ? Entry->TargetAmount : 0, FMath::RoundToInt(Base.Value * Economy.GetTeamFactor(Size.Key)));
 			}
 			for (const TPair<FName, int32>& Offer : Offered())
 			{
@@ -138,7 +138,7 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 					TestEqual(FString::Printf(TEXT("%s costs %d the same"), *Offer.Key.ToString(), Size.Key), Offer.Value, First);
 				}
 			}
-			const int32 Tools[] = { 100, 250, 500, 900 };
+			const int32 Tools[] = { 150, 350, 650, 0 }; // G-203: three upgrades, then nothing
 			for (int32 i = 0; i < 4; ++i)
 			{
 				TestEqual(TEXT("a better tool costs everybody the same"), UCOMP_PrisonerTools::GetUpgradePrice(i + 1), Tools[i]);
@@ -234,6 +234,53 @@ bool FRYEconomyHagglingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the first is 12-15 %"), Haggle.AbsurdCuts[0] >= 0.12f && Haggle.AbsurdCuts[0] <= 0.15f);
 	TestTrue(TEXT("the second 20-25 % more"), Haggle.AbsurdCuts[1] >= 0.2f && Haggle.AbsurdCuts[1] <= 0.25f);
 
+	// G-201: every good is in its tier. G-202: a buyer who likes it pays 1.25 to 1.5 times the value, and nobody 1.7 times, asked for anything
+	struct FTier { int32 Least, Most; TArray<FName> Goods; };
+	const FTier Tiers[] = {
+		{ 45, 95, { TEXT("Weed_Green"), TEXT("SilverOre"), TEXT("GoldenTooth"), TEXT("GoldNugget"), TEXT("ContrabandRum"), TEXT("GoldWatch"), TEXT("RarePearl") } },
+		{ 110, 180, { TEXT("Weed_Purple"), TEXT("GoldNecklace"), TEXT("MineRuby"), TEXT("Weed_Gold") } },
+		{ 240, 380, { TEXT("Diamond"), TEXT("VolcanoDiamond"), TEXT("Emerald") } } };
+	int32 InTiers = 0;
+	for (const FName Id : FRYTrade::GetSellableIds())
+	{
+		const FRYTradeGoodsRow* Row = FRYTrade::FindGoods(Id);
+		const FTier* Tier = nullptr;
+		for (const FTier& Each : Tiers)
+		{
+			Tier = Each.Goods.Contains(Id) ? &Each : Tier;
+		}
+		if (Tier)
+		{
+			++InTiers;
+			TestTrue(FString::Printf(TEXT("%s is in its tier"), *Id.ToString()), Row->Value >= Tier->Least && Row->Value <= Tier->Most);
+		}
+		else
+		{
+			TestEqual(TEXT("only the fake diamond has no tier"), Id, FName(TEXT("FoolsDiamond")));
+		}
+		TArray<FName> Buyers;
+		Row->BuyerPrices.GetKeys(Buyers);
+		for (const FName Buyer : Buyers)
+		{
+			const float Times = static_cast<float>(Row->BuyerPrices[Buyer]) / Row->Value;
+			TestTrue(FString::Printf(TEXT("%s pays %.2f times the value for %s"), *Buyer.ToString(), Times, *Id.ToString()), Times >= 1.25f && Times <= 1.5f);
+		}
+		Buyers.Add(FRYTrade::BlackMarket);
+		for (const FName Buyer : Buyers)
+		{
+			const int32 Price = FRYTrade::GetPrice(Buyer, Good(Id, 1));
+			for (int32 Asked = FMath::FloorToInt(1.7f * Row->Value) + 1; Asked < 3 * Row->Value; ++Asked)
+			{
+				if (FRYTrade::GetChance(Asked, Price, 1.f, FRYTrade::GetMostOver(Buyer, Id)) > 0.f)
+				{
+					AddError(FString::Printf(TEXT("%s might pay %d for %s"), *Buyer.ToString(), Asked, *Id.ToString()));
+					break;
+				}
+			}
+		}
+	}
+	TestEqual(TEXT("all goods of the tiers are sold"), InTiers, 14);
+
 	FRYTestIsland::Clean(Prefix);
 	{
 		FRYTestIsland Island(Prefix, false);
@@ -260,7 +307,8 @@ bool FRYEconomyHagglingTest::RunTest(const FString& Parameters)
 		};
 		const FInventoryItemData D = Good(Diamond, 1), E = Good(Emerald, 1);
 		const int32 Price = Trader->GetPrice(D), Other = Trader->GetPrice(E);
-		TestEqual(TEXT("a diamond"), Price, 500);
+		TestEqual(TEXT("a diamond"), Price, 320);
+		TestTrue(TEXT("the slider ends below 1.7 times"), Trader->GetMostAsked(D) > Price && Trader->GetMostAsked(D) <= 1.7f * Price);
 
 		// Asked a little too much: he says yes or no, and a no costs patience only
 		const int32 ALittle = FMath::RoundToInt(Price * 1.25f);

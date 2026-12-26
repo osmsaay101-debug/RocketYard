@@ -224,9 +224,10 @@ const UWBP_TradeWindow::FGoods* UWBP_TradeWindow::FindChosen() const
 	return Goods.FindByPredicate([this](const FGoods& G) { return G.Item.ItemId == Chosen; });
 }
 
-int32 UWBP_TradeWindow::GetMostAsked(int32 Price) const
+int32 UWBP_TradeWindow::GetMostAsked(const FGoods& G) const
 {
-	return FMath::Max(Price, FMath::FloorToInt(Price * (1.f + FRYTrade::GetHaggle().MostOver)));
+	const UCOMP_Trader* Trader = GetTrader();
+	return Trader ? FMath::Max(G.Price, Trader->GetMostAsked(G.Item)) : G.Price;
 }
 
 void UWBP_TradeWindow::ShowTab(bool bSell)
@@ -395,7 +396,7 @@ void UWBP_TradeWindow::SetAsked(int32 NewAsked)
 		return;
 	}
 	const TGuardValue<bool> Guard(bShowingAsked, true);
-	const int32 Most = GetMostAsked(G->Price);
+	const int32 Most = GetMostAsked(*G);
 	Asked = FMath::Clamp(NewAsked, G->Price, Most);
 	Edit_Asked->SetText(FText::FromString(FString::FromInt(Asked)));
 	Slider_Asked->SetMinValue(G->Price);
@@ -419,7 +420,7 @@ void UWBP_TradeWindow::HandleAskedDragged(float Value)
 	if (G)
 	{
 		// In round steps, and both ends can be reached
-		const int32 Step = StepFor(G->Price), Most = GetMostAsked(G->Price);
+		const int32 Step = StepFor(G->Price), Most = GetMostAsked(*G);
 		SetAsked(Value <= G->Price + Step * 0.5f ? G->Price : Value >= Most - Step * 0.5f ? Most : FMath::RoundToInt(Value / Step) * Step);
 	}
 }
@@ -431,7 +432,7 @@ void UWBP_TradeWindow::HandleAskedTyped(const FText& Text)
 	{
 		// The box is left alone while he types; it is put right when he is done
 		const TGuardValue<bool> Guard(bShowingAsked, true);
-		Asked = FMath::Clamp(FCString::Atoi(*Text.ToString()), G->Price, GetMostAsked(G->Price));
+		Asked = FMath::Clamp(FCString::Atoi(*Text.ToString()), G->Price, GetMostAsked(*G));
 		Slider_Asked->SetValue(Asked);
 		RefreshOffer();
 	}

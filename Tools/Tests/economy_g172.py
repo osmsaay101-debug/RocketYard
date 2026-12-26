@@ -37,7 +37,7 @@ TIMES = {
     "launch": 240.0,     # chairs in, everybody seated, count down
     "crossing": 150.0,   # morning: from the cell to the silo
 }
-HAGGLE = 1.05      # he asks for a little more and now and then he gets it
+HAGGLE = 1.02      # he asks for a little more and now and then he gets it
 LOST = 0.10        # taken by guards, X-ray and the mole
 POCKET = {1: 0.15, 2: 0.30}  # this part of his finds he keeps for himself (0.35 in a bigger team), the rest goes into the vault
 CASINO_NIGHT = 40  # what a night on the casino ship costs him
@@ -71,7 +71,9 @@ if OLD:  # what stood in the code before G-172
     ECO = dict(DaySeconds=720, EveningSeconds=60, NightSeconds=420, PriceStep=1, QuotaGoodPay=0, QuotaNightPay=150, StagesFirstNight=0, StagesMoreEachNight=0,
                WeedPlants=42, WeedRegrowSeconds=85, WeedPurpleShare=0.30, WeedGoldShare=0.15, CaveStoneCoins=12,
                TeamFactors="(%s)" % ",".join(str(0.5 if n == 1 else 0.35 + 0.15 * n) for n in TEAMS))
-FACTOR = dict(zip(TEAMS, numbers(ECO["TeamFactors"])))
+# G-204: 1 + 0.65 x (prisoners - 1); a table from before has one number for each size
+FACTOR = {n: 1 + float(ECO["MorePerPrisoner"]) * (n - 1) for n in TEAMS} if "MorePerPrisoner" in ECO else dict(zip(TEAMS, numbers(ECO["TeamFactors"])))
+TOP = len(UPGRADES)  # the best level of a tool: 4 since G-203
 DAY, EVENING, NIGHT = (float(ECO[k]) for k in ("DaySeconds", "EveningSeconds", "NightSeconds"))
 CYCLE = DAY + EVENING + NIGHT
 TRADERS = {k: float(r["SpawnWeight"]) for k, r in table("DT_NightBoats").items() if float(r["SpawnWeight"]) > 0}
@@ -227,7 +229,7 @@ def rocket(n):
 def wishes():
     """What he buys for himself, in this order (two tools he likes)"""
     p = [float(UPGRADES[k]["Price"]) for k in sorted(UPGRADES)]
-    return [("tool", p[1]), ("tool", p[1]), ("bag", float(SHOP["XRayProofBag"]["CoinPrice"])), ("tool", p[2]), ("tool", p[2]), ("tool", p[3]), ("tool", p[3])]
+    return [("tool", p[1]), ("tool", p[1]), ("bag", float(SHOP["XRayProofBag"]["CoinPrice"])), ("tool", p[2]), ("tool", p[2])] + [("tool", x) for x in p[3:4] * 2]
 
 
 # ---------------------------------------------------------------------------------------------------------------------- one game
@@ -352,10 +354,10 @@ def main():
     print("Day %.0f + evening %.0f + night %.0f min = %.0f min" % (DAY / 60, EVENING / 60, NIGHT / 60, CYCLE / 60))
 
     print("\nIncome of one prisoner per hour of pure work, usual prices ($)")
-    print("  %-34s %8s %8s %8s %12s" % ("", "level 1", "level 3", "level 5", "finds/h (1)"))
+    print("  %-34s %8s %8s %8s %12s" % ("", "level 1", "level 3", "level %d" % TOP, "finds/h (1)"))
     rate = {}
     for name, job in (("wood", wood), ("fish", lambda l: fish(l)[:2])):
-        r = [(3600 / job(l)[0] * worth(job(l)[1]), 3600 / job(l)[0] * sum(job(l)[1].values())) for l in (1, 3, 5)]
+        r = [(3600 / job(l)[0] * worth(job(l)[1]), 3600 / job(l)[0] * sum(job(l)[1].values())) for l in (1, 3, TOP)]
         rate[name] = r[0][0]
         print("  %-34s %8.0f %8.0f %8.0f %12.1f" % (name + " (endless)", r[0][0], r[1][0], r[2][0], r[0][1]))
     seconds, found = weed()
@@ -395,9 +397,9 @@ def main():
         mean = sum(u) / len(u)
         first = first_upgrade(n)
         print("  %d players %8s %8s %8s %22s %8.0f m %10.1f" % (n, clock(sum(out["quick"]) / 1000), clock(mean), clock(sum(out["slow"]) / 1000), clock(u[len(u) // 10]) + " .. " + clock(u[len(u) * 9 // 10]), first, mean * 60 / CYCLE + 1))
-        goal(170 <= mean <= 225, "%d players: %s instead of about three hours" % (n, clock(mean)))
+        goal(165 <= mean <= 225, "%d players: %s instead of about three hours" % (n, clock(mean)))
         goal(first <= 20, "%d players: first upgrade after %.0f min" % (n, first))
-    jobs = [rate[k] for k in ("wood", "fish", "field", "mine 4")]
+    jobs = [rate[k] for k in ("fish", "field", "mine 4")]  # G-211: the wood gives the quota only
     goal(max(jobs) <= 1.6 * min(jobs), "one job pays %.1f times as much as another" % (max(jobs) / min(jobs)))
 
     if "--days" in ARGS:

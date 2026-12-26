@@ -19,7 +19,7 @@ const FRYEconomyRow& FRYEconomyRow::Get()
 
 float FRYEconomyRow::GetTeamFactor(int32 Players) const
 {
-	return TeamFactors.Num() > 0 ? TeamFactors[FMath::Clamp(Players, 1, TeamFactors.Num()) - 1] : 1.f;
+	return 1.f + MorePerPrisoner * (FMath::Clamp(Players, 1, MostPrisoners) - 1);
 }
 
 int32 FRYEconomyRow::GetTeamPrice(int32 TablePrice, int32 Players) const

@@ -124,3 +124,29 @@ Aletler ve sepet (değişmedi, hepsi kişisel): 100, 250, 500, 900.
 
 - Kırgınlık mala ve satıcıya bağlıdır, tezgâhtaki herkes için geçerlidir: malı arkadaşına verip yeniden denemek işe yaramaz. Diğer mallar etkilenmez, ertesi gece sıfırlanır.
 - Pencerede kırılan fiyat kırmızı görünür, alınmayan malda "Almıyor" yazar. Saçma teklif, gönderilmeden önce kırmızı uyarılır.
+
+## 7. Yeni sayılar (G-201 … G-204, 2026-12-27)
+
+Bu bölüm yukarıdaki formülün, alet fiyatlarının ve mal fiyatlarının yerine geçer; üst bölümler nereden gelindiğini göstermek için duruyor.
+
+**Ekip çarpanı:** `1 + 0,65 × (oyuncu − 1)`. Tablolardaki kota ve roket fiyatı artık **tek kişiliktir**; 4 kişi eskisiyle aynı yerde kalsın diye eski sayılar 2,95'e bölündü.
+
+| Oyuncu | 1 | 2 | 4 | 8 |
+| :--- | ---: | ---: | ---: | ---: |
+| Çarpan (eski) | 1,00 (0,40) | 1,65 (0,65) | 2,95 (1,00) | 5,55 (1,65) |
+| 1. gün kotası: odun / taş / mısır / balık | 20/10/16/7 | 33/17/26/12 | 59/30/47/21 | 111/56/89/39 |
+| Roketin 12 parçası | 3.185 (3.760) | 5.265 (6.120) | 9.395 (9.400) | 17.675 (15.520) |
+
+**Mallar** (herkes / en iyi alıcı / ikinci alıcı). En iyi alıcı değerin en çok 1,5, ikincisi en az 1,25 katını öder. Pazarlıkla kimse 1,70 katını ödemez (`DT_Haggle.MostTimesValue`).
+
+| Kademe | Mallar |
+| :--- | :--- |
+| Düşük, 45–95 | yeşil ot ve gümüş 45/65/60, altın diş 55/80/70, altın 70/105/90, rom 80/120/100, altın saat ve inci 90/135/115 |
+| Orta, 110–180 | Mor Sis 110/165/140, altın kolye 120/180/150, yakut 140/210/175, Altın Reçine 160/240/200 |
+| Nadir, 240–380 | elmas 320/480/400, volkan elması 350/525/440, zümrüt 380/570/475 |
+
+Sahte elmas şakadır (2, sarhoş 3 verir), kademesi yoktur.
+
+**Aletler:** üç yükseltme, 150, 350, 650. En üst seviye eski 5. seviye kadar güçlüdür; eski kayıttaki 5. seviye bugünün 4. seviyesi olur. Kota, ekibin aletleri ortalama 2. seviyeye gelince artar (%5, %10, %15).
+
+**Hesabın gösterdiği:** Her ekip yaklaşık 2:47'de kalkar; bu, kaçakçının bütün parçaları getirebildiği en erken zamandır. Süreyi artık para değil kaçakçı belirliyor, çünkü G-196'dan beri ağır balıktan kesin mücevher çıkıyor: 1. seviye oltayla balık saatte yaklaşık 12.000 $, tarla ve maden 2.500–5.500 $ getiriyor. Bu sayılar tahmindir, oyuncularla ölçülmedi.

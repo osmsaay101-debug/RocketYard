@@ -21,9 +21,12 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float NightSeconds = 840.f;
 
-	/** What the team's goals (rocket parts, daily quota) are multiplied by for 1, 2, 3 ... prisoners */
+	/** G-204: the team's goals (rocket parts, daily quota) stand in the tables for one prisoner; each further one adds this part of them */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	TArray<float> TeamFactors = { 0.4f, 0.65f, 0.825f, 1.f, 1.175f, 1.35f, 1.5f, 1.65f };
+	float MorePerPrisoner = 0.65f;
+
+	/** A bigger team counts as this many */
+	static constexpr int32 MostPrisoners = 8;
 
 	/** A scaled price ends on a multiple of this */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
@@ -70,7 +73,7 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	/** The table's row, or the values above */
 	static const FRYEconomyRow& Get();
 
-	/** The factor for this many prisoners */
+	/** The factor for this many prisoners: 1 + MorePerPrisoner x (Players - 1) */
 	float GetTeamFactor(int32 Players) const;
 
 	/** What a price of the tables is for this many prisoners */
