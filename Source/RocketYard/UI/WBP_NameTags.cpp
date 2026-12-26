@@ -8,6 +8,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
@@ -38,6 +39,23 @@ namespace
 		const USkeletalMeshComponent* Body = Who.GetMesh();
 		return Body && Body->DoesSocketExist(HeadBone) ? Body->GetSocketTransform(HeadBone)
 			: FTransform(Who.GetActorLocation() + FVector(0.f, 0.f, Who.GetSimpleCollisionHalfHeight() - 25.f));
+	}
+
+	/** How much bigger than modelled his head is. The bones carry the 100 of their file, so it is measured against the rest pose */
+	float HeadSize(const ACH_Prisoner& Who, const FTransform& Head)
+	{
+		const USkeletalMesh* Mesh = Who.GetMesh() ? Who.GetMesh()->GetSkeletalMeshAsset() : nullptr;
+		if (!Mesh)
+		{
+			return 1.f;
+		}
+		const FReferenceSkeleton& Bones = Mesh->GetRefSkeleton();
+		double Rest = 1.0;
+		for (int32 Bone = Bones.FindBoneIndex(HeadBone); Bone != INDEX_NONE; Bone = Bones.GetParentIndex(Bone))
+		{
+			Rest *= FMath::Abs(Bones.GetRefBonePose()[Bone].GetScale3D().Z);
+		}
+		return FMath::Clamp(FMath::Abs(Head.GetScale3D().Z) / FMath::Max(Rest, UE_KINDA_SMALL_NUMBER), 0.5, 2.0);
 	}
 }
 
@@ -223,7 +241,7 @@ void UWBP_NameTags::Place(FRYNameTag& Tag, const FVector& Eye, const FVector2D& 
 
 	const FTransform Head = HeadOf(*Who);
 	const FVector Feet = Who->GetMesh()->GetComponentLocation(); // smooth on every machine, the capsule jumps with the network
-	const FVector Up = Head.GetLocation() + FVector(0.f, 0.f, Rules.AboveHead * FMath::Abs(Head.GetScale3D().Z)) - Feet;
+	const FVector Up = Head.GetLocation() + FVector(0.f, 0.f, Rules.AboveHead * HeadSize(*Who, Head)) - Feet;
 	Tag.Up = Tag.Alpha > 0.f ? FMath::VInterpTo(Tag.Up, Up, Dt, 10.f) : Up;
 	Tag.Alpha = Rules.Step(Tag.Alpha, Tag.bSeen ? Rules.FadeAt(FVector::Dist(Eye, Head.GetLocation())) : 0.f, Dt);
 
