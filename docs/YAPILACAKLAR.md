@@ -3571,12 +3571,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `RocketYard.DormEvening` geçiyor.
   - **Sonuç:** `RocketYard.DormEvening` geçiyor (2026-12-26). Gardiyan G-171'deki yola göre süreyle gönderildiği yere varıyor; testin kalan satırı G-174 ile düzeldi.
 
-- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-133-sepet-testi
+- [x] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor — ✅ 2026-12-26 · Kişi 3 · 7a62679d · PR #210
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
   - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Aynı DLL ile üst üste koşularda bir geçti, iki kaldı: "one press: six cobs are in the basket". G-124 main'e girmeden önceki iki koşuda geçmişti; nedeni henüz bilinmiyor.
   - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
   - **Bitti sayılır:**
-    - [ ] Test üst üste on kez geçiyor.
+    - [x] Test üst üste on kez geçiyor. (10/10; eskiden 8 koşuda 2 kalıyordu)
+  - **Neden:** mısır koparınca %20 ihtimalle çıkan köstebek sepetten üç koçan çalıyor. Oyunda böyle olmalı; test artık bu şansı kendi süresince 0 yapıyor.
 - [x] **G-134** Mısır tarlasındaki kulübe: kapılar havada duruyor, içi çok karanlık — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workzones_g35_farm.py`, `Tools/UE5/import_workzones_g35.py`, `Content/Art/WorkZones` (`SM_Farm_Shed` ve kaplaması). `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-25, kullanıcı) "mısır tarlasının başındaki kulübenin kapıları buglu duruyo düzelt. içi çok karanlık kulübenin düzelt. yanları açık olabilir gerekirse." Kapıların menteşesi duvardan 65 cm uzakta, havada; kapılar girişi daraltıyor.
