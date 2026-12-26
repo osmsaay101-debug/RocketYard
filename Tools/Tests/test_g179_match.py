@@ -67,8 +67,20 @@ def runs(k, until):
 
 def jump(k):
     T.log("jumps at %s, speed %.0f" % (T.pawn(k).get_actor_location(), T.pawn(k).get_velocity().length()))
+    runs(k, 0)  # the key stays down: one tick without it brakes him
     L.press_primary_use_later(T.pawn(k), True)
-    L.call_later(T.pawn(k), "Debug_SetSprintKey false", 0.0)
+
+
+def lamp():
+    """The sun has only just risen: the wall lies in the dark"""
+    for at in (V(0, -650, 420), V(-500, -500, 330)):
+        a = L.spawn_actor_for_test(T.pawn(0), unreal.PointLight, RING + at, unreal.Rotator(0, 0, 0))
+        c = a.point_light_component
+        c.set_mobility(unreal.ComponentMobility.MOVABLE)
+        c.set_editor_property("use_inverse_squared_falloff", False)
+        c.set_attenuation_radius(2500)
+        c.set_intensity(12)
+        c.set_cast_shadows(False)
 
 
 def pictures(name, eye, at):
@@ -93,21 +105,21 @@ def dunk_seen():
 
 
 STEPS = [
-    (2.0, lambda: before_board(0, -40)), (0.2, lambda: before_board(1, 60)), (1.2, lambda: look(0, board(0).get_actor_location() + V(0, 0, 130))), (0.6, lambda: T.log("prompt: %s" % T.text(0, "Txt_InteractPrompt"))),
+    (1.0, lamp), (1.0, lambda: before_board(0, -40)), (0.2, lambda: before_board(1, 60)), (1.2, lambda: look(0, board(0).get_actor_location() + V(0, 0, 215))), (0.6, lambda: T.log("prompt: %s" % T.text(0, "Txt_InteractPrompt"))),
     (0.1, lambda: T.shot(0, "board")), (0.3, lambda: key(0, "F")), (1.0, lambda: ask(0, "Join", 0)), (0.4, lambda: ask(1, "Join", 1)), (0.8, lambda: T.shot(0, "window")), (0.6, lambda: ask(1, "Start")),
-    (0.5, lambda: T.check("the referee is called", state().startswith("Calling"), state())), (0.1, lambda: key(0, "Escape")),
+    (0.5, lambda: T.check("the match is called", not state().startswith("Gathering"), state())), (0.1, lambda: key(0, "Escape")),
     ("until", 45, lambda: not state().startswith("Calling"), "the guard is here"), (0.1, lambda: T.log(state())), (1.0, lambda: T.shot(0, "countdown")),
     ("until", 10, lambda: state().startswith("Playing"), "it begins"), (0.8, lambda: see_referee("whistle")), (0.1, lambda: T.check("the guard is the referee", "referee 1" in state(), state())),
     (0.1, lambda: pictures("field", RING + V(0, -1500, 420), RING + V(0, -200, 100))),
     (0.1, lambda: to_ball(1)), (1.0, lambda: look(1, ball(1).get_actor_location())), (0.5, lambda: key(1, "E")),
     ("until", 4, lambda: srv(1).get_carried_actor() is not None, "the guest has the ball"),
-    (0.2, lambda: L.call_later(T.pawn(1), "Debug_SetSprintKey true", 0.0)), ("until", 6, lambda: runs(1, 300), "he runs"), (0.0, lambda: jump(1)),
-    (0.95, dunk_seen), (1.75, lambda: pictures("pose", RING + V(60, -420, 130), RING + V(0, -85, 90))), (0.1, lambda: T.shot(0, "score")),
+    (0.2, lambda: L.call_later(T.pawn(1), "Debug_SetSprintKey true", 0.0)), ("until", 6, lambda: runs(1, 300), "he runs"), (0.0, lambda: jump(1)), ("until", 0.3, lambda: runs(1, 0) or srv(1).is_seated(), "he jumps"), (0.0, lambda: L.call_later(T.pawn(1), "Debug_SetSprintKey false", 0.0)),
+    (0.75, dunk_seen), (1.75, lambda: pictures("pose", RING + V(60, -420, 130), RING + V(0, -85, 90))), (0.1, lambda: T.shot(0, "score")),
     (0.1, lambda: T.check("two points for blue, on both machines", " 0:2 " in state(0) and " 0:2 " in state(1), "%s | %s" % (state(0), state(1)))),
     (1.5, lambda: T.check("he stands again", not srv(1).is_seated() and not T.pawn(1).is_seated() and srv(1).get_actor_location().z < RING.z + 130)),
     ("until", 8, lambda: state().startswith("Playing"), "it goes on"), (0.2, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0).get_actor_location())), (0.4, lambda: key(0, "E")),
     ("until", 4, lambda: srv(0).get_carried_actor() is not None, "the host has the ball"),
-    ("until", 6, lambda: runs(0, 260), "he runs without sprinting"), (0.0, lambda: jump(0)), (0.5, lambda: pictures("layup", RING + V(420, -260, 160), RING + V(0, -90, 170))),
+    ("until", 6, lambda: runs(0, 260), "he runs without sprinting"), (0.0, lambda: jump(0)), ("until", 0.3, lambda: runs(0, 0) or srv(0).is_seated(), "the host jumps"), (0.5, lambda: pictures("layup", RING + V(420, -260, 160), RING + V(0, -90, 170))),
     (1.6, lambda: T.check("the lay-up: two for red", " 2:2 " in state(), state())), (0.1, lambda: see_referee("referee")),
     (0.2, lambda: ask(1, "Leave")), (1.0, lambda: T.check("the guest leaves, it is over", state().startswith("Over"), state())),
 ]

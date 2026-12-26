@@ -94,7 +94,7 @@ protected:
 
 	/** He runs at least so fast towards it: lay-up, dunk (cm/s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Sports")
-	FVector2D RunSpeed = FVector2D(170.0, 420.0);
+	FVector2D RunSpeed = FVector2D(170.0, 380.0);
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Sports")
 	FVector2D Energy = FVector2D(9.0, 20.0);

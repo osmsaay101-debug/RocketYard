@@ -4418,11 +4418,12 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     3. Maçı bir gardiyan yönetsin: düdük, sayı, ihlal, bitiş.
     4. Basketbola turnike ve smaç ekle. Smaçtan sonra karakter iki kolunu kaldırıp pazılarını göstersin (kendi karakterimiz ve kendi hareketimiz; gerçek oyuncu, forma, logo yok).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, ada açılıyor.
-    - [ ] Motor resminde basketbol sayacı, maç ekranı, hakem ve smaç pozu düzgün.
-    - [ ] Maç kuralları otomatik testten geçiyor (sayı, süre, takım, ihlal, bitiş).
-    - [ ] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
+    - [x] Derleme geçiyor, ada açılıyor.
+    - [x] Motor resminde basketbol sayacı, maç ekranı, hakem ve smaç pozu düzgün.
+    - [x] Maç kuralları otomatik testten geçiyor (sayı, süre, takım, ihlal, bitiş).
+    - [x] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kullanıcı daha oynamadı. İki oyunculu denemede basketbol maçı, hakem, smaç ve turnike çalıştı; futbol maçı, kartlar, blok ve top kapma gerçek oyunda denenmedi.
 
 - [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
