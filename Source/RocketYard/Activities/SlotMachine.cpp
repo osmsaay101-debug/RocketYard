@@ -201,7 +201,7 @@ void ASlotMachine::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndR
 {
 	if (bOpenSpin) // stepped away before the reels stood still
 	{
-		TellPrisoner(Payee.Body(), Spin.Won > 0 ? FString::Printf(TEXT("Slot: $%d aldın."), Spin.Won) : FString::Printf(TEXT("Slot: -$%d"), Spin.Stake));
+		TellPrisoner(Payee.Body(), Spin.Won > 0 ? FString::Printf(TEXT("Slot: Toplam $%d kazandın."), Spin.Won) : FString::Printf(TEXT("Slot: -$%d"), Spin.Stake));
 	}
 	ServerPay();
 	if (!IsAt(Player))
@@ -366,7 +366,7 @@ bool ASlotMachine::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 	}
 	else if (Spin.Stake > 0 && ServerNow() - Spin.At < StopTime(Spin, 2) + 6.0)
 	{
-		Out.Status = FText::FromString(Spin.Won > Spin.Stake ? FString::Printf(TEXT("Kazandın! +$%d"), Spin.Won) : Spin.Won > 0 ? FString(TEXT("Paran geri geldi")) : FString::Printf(TEXT("Olmadı: -$%d"), Spin.Stake));
+		Out.Status = FText::FromString(Spin.Won > Spin.Stake ? FString::Printf(TEXT("Kazandın! Toplam $%d"), Spin.Won) : Spin.Won > 0 ? FString(TEXT("Paran geri geldi")) : FString::Printf(TEXT("Olmadı: -$%d"), Spin.Stake));
 		Out.StatusTone = Spin.Won > Spin.Stake ? ERYTactileHudTone::Good : Spin.Won > 0 ? ERYTactileHudTone::Neutral : ERYTactileHudTone::Bad;
 	}
 	else

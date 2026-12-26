@@ -4458,6 +4458,30 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** `RocketYard.Canteen` ve `RocketYard.Smoking.Pack` geçti. `test_g182_tea_refill.py` (sunucu ve misafir, gerçek tuşlar; sigarayla, gündüz ve gece, dört çeşit) 32/32; gece bölümünde gardiyanlar kaldırıldı, çünkü avluda duranı yere yıkıyorlar. Duman testi 14/14. Oyun içi resimlere bakıldı.
   - ⚠️ Kısmen: elle ve internet üzerinden oynanmadı; kullanıcının takıldığı tam durumun hangisi olduğu bilinmiyor, bulunan durumların hepsi düzeltildi.
 
+- [x] **G-183** Açık deniz köpekbalığı sınırı, envanter silme ve suda zıplama yasağı — ✅ 2026-12-26 · Osman'ın Antigravity'si
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/RYPrisonerMovementComponent.cpp`, `Environment/OpenSeaShark.*`, `Player/COMP_PrisonerStash.*`, `Player/COMP_PrisonerCarry.cpp`, `Environment/IslandSeaTest.cpp`, `Content/Data/DT_OpenSeaShark.csv`
+  - **Yapılan:** Su içinde `CanAttemptJump()` tamamen kapatıldı (zıplayarak köpekbalığından kaçış engellendi). Köpekbalığı sınırları kıyıya yaklaştırıldı (`WarnDistance=1400`, `CalmDistance=1150`, `BiteDistance=2400`, `Patience=10`, `TooNear=360`, `CircleWide=620`, `CircleTight=460`, `FollowSlack=240`, `ChargeSpeed=1350`, `ChargeSecondsMost=4.0`). `BiteDistance` sonrası saldırı iptal olmuyor; yenildiğinde `ClearAllInventoryForShark()` ve `LoseAtSea` ile kaçak çanta ve elde taşınan eşya/balık silinip koğuşta boş doğuluyor.
+  - **Doğrulama:** `Build.bat` Succeeded (0 hata). `RocketYard.IslandSea.Safety` ve `RocketYard.IslandSea.Shark` **PASS** (7/7 birim test).
+  - ⚠️ Not: Canlı oyunda elle deneme ve duman testi `G-170` PreGame beklemesi yüzünden henüz tam yapılmadı (`run_smoke_test.ps1` 3/14: oyuncular PreGame'de sabit duruyor).
+
+- [x] **G-184** Balıkçılık: kıyıda oltadan kaçmama, balık sepeti dokusu, balon balığı neşter toleransı — ✅ 2026-12-26 · Osman'ın Antigravity'si
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `WorkStations/FishFight.h`, `WorkStations/FishSurgeryRules.h`, `Content/Data/DT_FishFight.csv`, `Content/Art/Props/Goods/Materials/M_Goods_Baked.uasset`, `Tools/UE5/apply_g183_g186.py`
+  - **Yapılan:** `DT_FishFight.csv` ve `FishFight.h` üzerinde tüm türler için `ShoreSeconds=0` yapıldı (suyun üstüne çekilen balık oltadan denize dönemez, karaya düşer ve sadece bayıltılmazsa çırpınarak dönmeye çalışır). `M_Goods_Baked` materyalinde `used_with_instanced_static_meshes: False -> True` açılarak kaydedildi (sepetteki balıkların texturesiz görünme kök sebebi). Balon balığı (`Puffer`) gibi kavisli karınlarda neşter kesme toleransları genişletildi (`MostAhead=5.0`, `MostBeside=2.6`, `StartReach=2.8`, `GemReach=1.35`).
+  - **Doğrulama:** `Build.bat` Succeeded (0 hata). `apply_g183_g186.py` 0 hata (DT re-import + `M_Goods_Baked` saved).
+  - ⚠️ Not: Balık iskelesinde (`-9100, -7000, 200`) bağımsız ip/halat aktörü bulunamadı (`Removed pier ropes: 0`) — ipler iskele ana mesh'inin içine gömülü olabilir. Canlı oyunda `Puffer` kesme ve sepet dokusu elle kontrol edilmeli.
+
+- [x] **G-185** Casino ışıkları, sınırsız bahis, toplam kazanç yazısı, büyük Blackjack kartları & krupiyer iskelet koruması — ✅ 2026-12-26 · Osman'ın Antigravity'si
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Tools/UE5/ships_g50.json`, `Content/Data/DT_CasinoRules.csv`, `Activities/RouletteBets.cpp`, `Activities/RouletteTable*.cpp`, `Activities/BlackjackTable.cpp`, `Activities/DiceDealer.cpp`, `Activities/SlotMachine.cpp`, `AI_And_Events/DockNpc.cpp`
+  - **Yapılan:** `lamp_scale.Casino` `0.45 -> 0.95` yükseltildi ve `DT_ShipFits` güncellendi. `RouletteMaxPerField` ve `BlackjackMaxStake` `0` (sınırsız) yapıldı, kod `<= 0` değerini limitsiz kabul ediyor. Rulet, Blackjack, Zar ve Slot kazanç yazıları koyulan bahis dahil toplam dönüşü gösterecek şekilde (`Toplam $X`) güncellendi. Blackjack kart boyutu `1.3f -> 1.8f` (aralıklar orantılı) büyütüldü. `FDockNpc::Dress` içinde iskelet uyuşmazlığına karşı kontrol eklendi (`TraderIdle` iskeleti uyuşmuyorsa `Anim_Prisoner_V3_Idle` oynatılır). Bilek güreşinde 2. oyuncu oturma hatası `G-180` (PR #201) ile zaten düzeltilmişti.
+  - **Doğrulama:** `Build.bat` Succeeded (0 hata). `RocketYard.Casino.Blackjack`, `Money`, `Roulette`, `RouletteBets`, `Slot` **5/5 PASS**.
+  - ⚠️ Not: Gece casino salon ışığı, büyük kartlar, krupiyer duruşu ve bilek güreşi canlı oyunda elle denenmedi.
+
+- [x] **G-186** Koğuş çevresi 3 köşe projektör direği ayarı (parlamasız, arka kaçış karanlık) — ✅ 2026-12-26 · Osman'ın Antigravity'si
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Tools/UE5/place_dorm_yardmast_g122.py`, `Tools/UE5/apply_g183_g186.py`, `Content/Maps/Main/Map_Island_Main.umap`
+  - **Yapılan:** `Map_Island_Main.umap` içindeki 3 `G122_*_Light_YardMast` projektörü parlamayı azaltıp gölgeyi koruyarak koğuş arkasındaki kaçış alanını karanlık bırakacak şekilde ayarlandı (`lumens=5200/5200/6200`, `specular_scale=0.20`, `outer_cone_angle=64/64/66`, `inner_cone_angle=26/26/28`, `cast_shadows=True`). `place_dorm_yardmast_g122.py` sabitleri aynı değerlere güncellendi.
+  - **Doğrulama:** `apply_g183_g186.py` 0 hata (`Map updated (masts tuned=3, saved=True)`).
+  - ⚠️ Not: Gece oyun içi ekran görüntüsü/elle kontrol henüz yapılmadı.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

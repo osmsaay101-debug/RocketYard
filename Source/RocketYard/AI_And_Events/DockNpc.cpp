@@ -56,10 +56,29 @@ bool FDockNpc::Dress(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit)
 		Mesh->EmptyOverrideMaterials();
 		Mesh->SetSkeletalMesh(Fit.TraderMesh);
 	}
-	if (Fit.TraderIdle && Mesh->AnimationData.AnimToPlay != Fit.TraderIdle)
+	if (Fit.TraderIdle && Mesh->GetSkeletalMeshAsset())
 	{
-		Mesh->AnimationData.AnimToPlay = Fit.TraderIdle;
-		Mesh->PlayAnimation(Fit.TraderIdle, true);
+		// G-185: only play an idle animation whose skeleton matches the dressed mesh (prevents twisted/crippled croupier pose)
+		const USkeleton* MeshSkel = Mesh->GetSkeletalMeshAsset()->GetSkeleton();
+		UAnimSequence* AnimToUse = (Fit.TraderIdle->GetSkeleton() == MeshSkel) ? Fit.TraderIdle.Get() : nullptr;
+		if (!AnimToUse && bAvatar)
+		{
+			AnimToUse = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
+		}
+		if (AnimToUse && Mesh->AnimationData.AnimToPlay != AnimToUse)
+		{
+			Mesh->AnimationData.AnimToPlay = AnimToUse;
+			Mesh->PlayAnimation(AnimToUse, true);
+		}
+	}
+	else if (bAvatar && Mesh->GetSkeletalMeshAsset())
+	{
+		UAnimSequence* AvatarIdle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
+		if (AvatarIdle && Mesh->AnimationData.AnimToPlay != AvatarIdle)
+		{
+			Mesh->AnimationData.AnimToPlay = AvatarIdle;
+			Mesh->PlayAnimation(AvatarIdle, true);
+		}
 	}
 	return bAvatar || Fit.TraderMesh != nullptr;
 }

@@ -60,7 +60,7 @@ namespace RYRouletteBets
 				Index = Then.AddDefaulted();
 				Then[Index].Field = static_cast<uint8>(Field);
 			}
-			if (Worth(Then[Index], Law) + Law.Chips[Chip] > Law.MaxPerField)
+			if (Law.MaxPerField > 0 && Worth(Then[Index], Law) + Law.Chips[Chip] > Law.MaxPerField)
 			{
 				return EAnswer::FieldFull;
 			}
@@ -97,7 +97,7 @@ namespace RYRouletteBets
 				{
 					const uint8 Chip = Pile.Chips[i];
 					const int32 Value = Law.Chips.IsValidIndex(Chip) ? Law.Chips[Chip] : 0;
-					if (Value > 0 && Lies + Value <= Law.MaxPerField)
+					if (Value > 0 && (Law.MaxPerField <= 0 || Lies + Value <= Law.MaxPerField))
 					{
 						Lies += Value;
 						Pile.Chips.Add(Chip);

@@ -441,6 +441,21 @@ int32 UCOMP_PrisonerStash::ConfiscateContraband()
 	return TotalConfiscated;
 }
 
+int32 UCOMP_PrisonerStash::ClearAllInventoryForShark()
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return 0;
+	}
+	int32 Removed = 0;
+	for (const FInventoryItemData& Item : SecretStash)
+	{
+		Removed += FMath::Max(1, Item.Quantity);
+	}
+	SecretStash.Empty();
+	return Removed;
+}
+
 bool UCOMP_PrisonerStash::HasContraband() const
 {
 	return SecretStash.Num() > 0;
