@@ -4544,14 +4544,17 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Lambalar ve gölge ışığı duruyor, ada açılıyor.
     - [x] Kullanıcı oyunda gördü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Harita peyzajdan önceki dosyadan alındı, üstüne yalnız 10 duvar lambası ve gölge ışığı kondu (`place_yard_lights_g187.py`).
-- [ ] **G-190** Boks torbası daha çok sallansın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-190-boks-torbasi
+- [x] **G-190** Boks torbası daha çok sallansın — ✅ 2026-12-26 · Kişi 3 · e40c2ac2 · PR #213
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/GymBag.*`
   - **Sorun:** (2026-12-26, kullanıcı) "boks torbası çok az sallanıyor arttır." Bir yumruk torbayı en fazla 9–10° oynatıyor, sallantı her gidiş gelişte yarıya iniyor.
   - **Yapılacak:** Yumruk, çarpan beden ve top torbayı belirgin sallasın, sallantı daha uzun sürsün. Torba kendi direğine girmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
-    - [ ] Üst üste yumrukta torba direğe girmiyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
+    - [x] Üst üste yumrukta torba direğe girmiyor.
+  - **Yapılan:** Tek yumruk torbayı 23° sallıyor (eskisi yaklaşık 8°, yeni ölçümden hesaplandı). Üst üste yumrukta 30°'ye kadar açılıyor, kendi direğine doğru en fazla 18°. Sallantı her gidiş gelişte yarıya değil, dörtte bir azalıyor. Çarpan top ve ağırlık da daha çok sallıyor (`BagMass` 32 → 20). Ayarlar `GymBag.h` içinde: `PunchSpeed`, `MostTilt`, `MostTiltToPost`, `Damping`.
+  - **Test:** `Tools/Tests/test_g190_bag.py` 5/5 (host yumruk atıyor, misafir izliyor). Top ve ağırlıkla vurmak denenmedi; kullanıcı henüz oyunda denemedi.
+
 - [ ] **G-191** Gardiyan gözü (şüphe göstergesi): kötü ve hatalı animasyon — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-191-suphe-gozu
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_GuardEye.*`, `Tools/Blender/make_guard_eye_g191.py` (yeni), `Content/UI/Theme/Scrap/T_Scrap_Eye*`, `T_Scrap_Iris`
   - **Sorun:** (2026-12-26, kullanıcı) "şüphe animasyonu çok kötü olmuş ve buglı düzelt". Kapak düz bir levha gibi kayıyor ve göz köşelerine oturmuyor; göz bebeği titriyor; yazı gardiyan bir görüp bir görmeyince yanıp sönüyor; şüphe artınca fotoğraf büyüyor ama arkasındaki göz yerinde kalıyor.
@@ -4572,11 +4575,20 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     3. Fileye yaslanan oyuncu da onu biraz itsin.
     4. Kimse dokunmazken hesap yapılmasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyun testinde sert şut fileyi esnetiyor, top içeride kalıyor, gol sayılıyor; misafir de filenin oynadığını görüyor.
-    - [ ] File durunca hesap duruyor.
-    - [ ] Resimde file direklerden kopmuyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyun testinde sert şut fileyi esnetiyor, top içeride kalıyor, gol sayılıyor; misafir de filenin oynadığını görüyor.
+    - [x] File durunca hesap duruyor.
+    - [x] Resimde file direklerden kopmuyor.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kullanıcı henüz denemedi. İki oyunculu testte altı değişik şut, gol sayımı ve fileye yaslanan oyuncu denendi. İpler görünsün diye biraz kalınlaştırılıp açıldı.
+- [ ] **G-193** Basketbol atışı: yalnız bir çizgi, yavaş dolan ve dolu kalan güç barı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-193-atis-cizgisi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Sports/COMP_Sports.*`, `Player/COMP_PrisonerInteraction.*`
+  - **Sorun:** (2026-12-26, kullanıcı) "basketbol atarken çıkan çizgi güzel olmamış sadece topun gideceği yere bir çizgi gözüksün yeter güç barı da daha yavaş dolsun ve dolduktan sonra geri boşalmasın."
+  - **Yapılacak:** Kalın boru, yerdeki halka ve direk gitsin; topun gideceği yere tek ince çizgi kalsın. Güç barı yavaş dolsun, dolunca bırakana kadar dolu kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun resminde yalnız ince bir çizgi var; halka ve direk yok.
+    - [ ] Oyun testinde bar dolduktan sonra dolu kalıyor ve top çizginin bittiği yere gidiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

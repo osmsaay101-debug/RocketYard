@@ -18,6 +18,10 @@ def net(k):
     return of and min(of, key=lambda n: (n.get_world_location() - S["goal"].translation).length())
 
 
+def state():
+    return str(T.actors(0, unreal.FootballScoreboard)[0].debug_state())
+
+
 def world(x, y, z):
     """x along the bar, y before the goal, in its own axes"""
     return S["goal"].transform_location(V(x, y, z))
@@ -88,7 +92,9 @@ def shot(name, start, to, speed, ok, wait=1.4):
 
 inside = lambda: S["deep"] < 150 and abs(S["at"].x) < 185 and -150 < S["at"].y
 STEPS = [(1.0, find), ("until", 20, lambda: bool(net(0) and net(1)), "both have the goals"), (2.0, lambda: T.check("both have a net that rests", net(0).is_resting() and net(1).is_resting()))]
+STEPS += [(0.0, lambda: S.update(state=state()))]
 STEPS += shot("middle", (0, 400, 60), (30, -90, 120), 2300, lambda: inside() and min(S["bulge"]) > 15)
+STEPS += [(0.0, lambda: T.check("it counts as a goal", state() != S["state"], "%s -> %s" % (S["state"], state())))]
 STEPS += [(3.0, lambda: None)] + shot("corner", (0, 400, 60), (140, -60, 190), 2300, inside)
 STEPS += [(3.0, lambda: None)] + shot("low", (100, 400, 30), (-60, -90, 25), 2300, inside)
 STEPS += [(3.0, lambda: None)] + shot("soft", (0, 300, 40), (0, -90, 70), 900, inside)

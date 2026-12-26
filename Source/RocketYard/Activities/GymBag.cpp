@@ -196,10 +196,19 @@ void AGymBag::OnRep_Swing()
 	SetActorTickEnabled(true);
 }
 
-void AGymBag::Show(const FVector2f& Tilt, float Twist)
+FVector2f AGymBag::BesidePost(const FVector2f& Tilt) const
 {
-	ShownTilt = Tilt;
+	const FVector2f ToPost = GymBagLocal::Flat(-Hook->GetRightVector()).GetSafeNormal(); // the post of SM_Dorm_Gym_Sandbag stands on its -Y side
+	const float Lean = Tilt | ToPost;
+	const float Most = FMath::DegreesToRadians(MostTiltToPost);
+	return Lean > 0.f ? Tilt + ToPost * (Most * FMath::Tanh(Lean / Most) - Lean) : Tilt;
+}
+
+void AGymBag::Show(const FVector2f& InTilt, float Twist)
+{
+	ShownTilt = InTilt;
 	ShownTwist = Twist;
+	const FVector2f Tilt = BesidePost(InTilt);
 	const float Angle = Tilt.Size();
 	const FQuat Hang = Hook->GetComponentQuat() * FQuat(FVector::UpVector, Twist);
 	if (Angle < 0.0002f)
@@ -283,7 +292,7 @@ void AGymBag::TouchBodies()
 			Rest += Off * ((Touch - AtRest) / AtRest / Middle);
 		}
 		// Where it is now
-		const FVector2f Way = Off + Now.Tilt * Middle;
+		const FVector2f Way = Off + BesidePost(Now.Tilt) * Middle;
 		const float Dist = Way.Size();
 		if (Dist < Touch && Dist > 1.f)
 		{
@@ -317,7 +326,7 @@ void AGymBag::TouchBodies()
 		Still.Add(Now1);
 	}
 	Near = MoveTemp(Still);
-	Rest = Rest.GetClampedToMaxSize(FMath::DegreesToRadians(MostTilt * 0.6f));
+	Rest = Rest.GetClampedToMaxSize(FMath::DegreesToRadians(10.f));
 	if (bChanged || (Rest - Swing.Rest).SizeSquared() > FMath::Square(0.006f) || (Rest.IsZero() && !Swing.Rest.IsZero()))
 	{
 		Go(Now, Rest);
