@@ -3,7 +3,11 @@
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/ExponentialHeightFogComponent.h" // G-174
+#include "Components/PostProcessComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/Level.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/LatentActionManager.h"
 #include "Engine/LevelStreaming.h"
@@ -51,6 +55,15 @@ ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 	ApproachPreloadSphere->InitSphereRadius(ApproachPreloadRadius);
 	ApproachPreloadSphere->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 	ApproachPreloadSphere->SetGenerateOverlapEvents(true);
+
+	// G-174: the eye's speed alone; how bright the picture ends up stays with the map's own volume
+	QuickEye = CreateDefaultSubobject<UPostProcessComponent>(TEXT("QuickEye"));
+	QuickEye->SetupAttachment(PortalMesh);
+	QuickEye->bUnbound = true;
+	QuickEye->BlendWeight = 0.f;
+	QuickEye->Priority = 9.f; // below ADailyCave::SteadyEye
+	QuickEye->Settings.bOverride_AutoExposureSpeedUp = true;
+	QuickEye->Settings.bOverride_AutoExposureSpeedDown = true;
 }
 
 void ACaveEntrancePortalActor::BeginPlay()
@@ -68,8 +81,14 @@ void ACaveEntrancePortalActor::BeginPlay()
 		EntranceTrigger->OnComponentEndOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerEndOverlap);
 	}
 
+	QuickEye->Settings.AutoExposureSpeedUp = QuickEye->Settings.AutoExposureSpeedDown = MouthEyeSpeed;
+
 	if (UWorld* World = GetWorld())
 	{
+		if (bKeepInteriorLoaded)
+		{
+			RequestAsyncInteriorLoad(HasAuthority()); // G-174: a guest asks for his own copy, also when he joins late
+		}
 		for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
 		{
 			EnsureInteriorLoadedForPrisoner(*It);
@@ -85,8 +104,98 @@ void ACaveEntrancePortalActor::BeginPlay()
 	}
 }
 
+void ACaveEntrancePortalActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(InsideRefreshTimer);
+	Super::EndPlay(EndPlayReason);
+}
+
+float ACaveEntrancePortalActor::GetCaveAir(const FVector& Location) const
+{
+	if (const ADailyCave* Below = ADailyCave::Get(GetWorld()); Below && Below->IsInCave(Location, false))
+	{
+		return 1.f;
+	}
+	const FVector Delta = Location - GetActorLocation();
+	const double Along = FVector::DotProduct(Delta, GetActorForwardVector());
+	const double Aside = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
+	if (Aside > 1900.0 || Location.Z > 950.0)
+	{
+		return 0.f; // somebody on the mountain
+	}
+	// from the rock at the mouth down the first tunnel; at the other end out again on the way to the silo, which is open to the sky
+	const double In = FMath::SmoothStep(150.0, 1500.0, Along);
+	const double Out = 1.0 - FMath::SmoothStep(8000.0, 9000.0, Along);
+	return static_cast<float>(FMath::Min(In, Out) * (1.0 - FMath::SmoothStep(1500.0, 1900.0, Aside)));
+}
+
+void ACaveEntrancePortalActor::BlendFog(const UWorld* World, float& Density, FLinearColor& Color)
+{
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	for (TActorIterator<ACaveEntrancePortalActor> It(World); It; ++It)
+	{
+		if (It->CaveFogDensity > 0.f)
+		{
+			const float Air = It->GetCaveAir(PC->PlayerCameraManager->GetCameraLocation());
+			Density = FMath::Lerp(Density, It->CaveFogDensity, Air);
+			Color = FMath::Lerp(Color, It->CaveFogColor, Air);
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::WatchInterior()
+{
+	const bool bThere = IsInteriorStreamingReady();
+	if (bHideVeilWhenInside && DarknessVeilMesh && DarknessVeilMesh->IsVisible() == bThere)
+	{
+		DarknessVeilMesh->SetVisibility(!bThere, true);
+	}
+	if (!bThere || CaveFog.IsValid() || CaveInteriorLevelName.IsNone())
+	{
+		return;
+	}
+	const ULevelStreaming* Interior = UGameplayStatics::GetStreamingLevel(this, CaveInteriorLevelName);
+	const ULevel* Level = Interior ? Interior->GetLoadedLevel() : nullptr;
+	if (!Level)
+	{
+		return;
+	}
+	for (AActor* Actor : Level->Actors)
+	{
+		AExponentialHeightFog* Fog = Cast<AExponentialHeightFog>(Actor);
+		if (UExponentialHeightFogComponent* Air = Fog ? Fog->GetComponent() : nullptr)
+		{
+			// The renderer draws one height fog for the whole world. With the cave's there as well the view of the island could take
+			// on the cave's near-black one as soon as the tunnel was loaded.
+			CaveFog = Fog;
+			CaveFogDensity = Air->FogDensity;
+			CaveFogColor = Air->FogInscatteringLuminance;
+			Air->SetVisibility(false);
+			break;
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::UpdateQuickEye()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->IsLocalController() || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Mouth = GetActorLocation() + GetActorForwardVector() * 300.0;
+	const double Away = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Mouth);
+	QuickEye->BlendWeight = static_cast<float>(1.0 - FMath::SmoothStep(900.0, 2200.0, Away));
+}
+
 void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 {
+	WatchInterior();
+	UpdateQuickEye();
 	UWorld* World = GetWorld();
 	if (HasAuthority() || !World || !bEnableLevelStreaming || CaveInteriorLevelName.IsNone())
 	{
@@ -109,13 +218,9 @@ void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 	{
 		RequestAsyncInteriorLoad(false);
 	}
-	else if (!bInside && !bNear && bClientInteriorLoaded && EmptyTime >= UnloadAfterEmptySeconds)
+	else if (!bKeepInteriorLoaded && !bInside && !bNear && bClientInteriorLoaded && EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		InsidePrisoners.Remove(Me);
-		if (bHideVeilWhenInside && DarknessVeilMesh)
-		{
-			DarknessVeilMesh->SetVisibility(true, true);
-		}
 		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
 		bClientInteriorLoaded = false;
 	}
@@ -123,6 +228,8 @@ void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 
 void ACaveEntrancePortalActor::RefreshInsideByLocation()
 {
+	WatchInterior();
+	UpdateQuickEye();
 	UWorld* World = GetWorld();
 	if (!HasAuthority() || !World)
 	{
@@ -172,7 +279,7 @@ void ACaveEntrancePortalActor::RefreshInsideByLocation()
 	InsidePrisoners = MoveTemp(Now);
 	EmptyTime = (InsidePrisoners.Num() > 0 || bAnyNearEntrance) ? 0.f : EmptyTime + InsideRefreshInterval;
 
-	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && !bAnyNearEntrance && bInteriorLoaded
+	if (!bKeepInteriorLoaded && bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && !bAnyNearEntrance && bInteriorLoaded
 		&& EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
@@ -246,33 +353,6 @@ void ACaveEntrancePortalActor::RequestAsyncInteriorLoad(bool bForServer)
 	}
 }
 
-void ACaveEntrancePortalActor::TriggerLocalTransitionFade(ACH_Prisoner* Prisoner)
-{
-	if (!Prisoner || !Prisoner->IsLocallyControlled())
-	{
-		return;
-	}
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-	const double Now = World->GetTimeSeconds();
-	if ((Now - LastFadeWorldTime) < 1.5)
-	{
-		return;
-	}
-	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
-	{
-		if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
-		{
-			CamMgr->StartCameraFade(0.85f, 0.0f, 0.45f, FLinearColor::Black, false, false);
-			LastFadeWorldTime = Now;
-			++LocalFadeCount;
-		}
-	}
-}
-
 void ACaveEntrancePortalActor::HandleApproachBeginOverlap(
 	UPrimitiveComponent* OverlappedComp,
 	AActor* OtherActor,
@@ -311,11 +391,6 @@ void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Pri
 	PruneInvalidPrisoners();
 	InsidePrisoners.Add(Prisoner);
 
-	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
-	{
-		DarknessVeilMesh->SetVisibility(false, true);
-	}
-
 	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
 	{
 		if (HasAuthority())
@@ -351,15 +426,6 @@ void ACaveEntrancePortalActor::HandleTriggerBeginOverlap(
 		{
 			Stash->SetInsideCave(true);
 		}
-	}
-
-	if (Prisoner->IsLocallyControlled())
-	{
-		if (bHideVeilWhenInside && DarknessVeilMesh)
-		{
-			DarknessVeilMesh->SetVisibility(false, true);
-		}
-		TriggerLocalTransitionFade(Prisoner);
 	}
 
 	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
@@ -405,16 +471,7 @@ void ACaveEntrancePortalActor::HandleTriggerEndOverlap(
 		}
 	}
 
-	if (Prisoner->IsLocallyControlled())
-	{
-		if (bHideVeilWhenInside && DarknessVeilMesh)
-		{
-			DarknessVeilMesh->SetVisibility(true, true);
-		}
-		TriggerLocalTransitionFade(Prisoner);
-	}
-
-	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
+	if (!bKeepInteriorLoaded && bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
 	{
 		if (HasAuthority())
 		{

@@ -5,6 +5,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Light.h"
 #include "Engine/SkyLight.h"
+#include "Cave/CaveEntrancePortalActor.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SpotLight.h"
 #include "Engine/PointLight.h"
@@ -463,8 +464,11 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 
 	if (HeightFog && HeightFog->GetComponent())
 	{
-		HeightFog->GetComponent()->SetFogDensity(CurrentState.FogDensity);
-		HeightFog->GetComponent()->SetFogInscatteringColor(CurrentState.FogColor);
+		float Density = CurrentState.FogDensity;
+		FLinearColor Color = CurrentState.FogColor;
+		ACaveEntrancePortalActor::BlendFog(GetWorld(), Density, Color); // G-174: into the mine without a jump
+		HeightFog->GetComponent()->SetFogDensity(Density);
+		HeightFog->GetComponent()->SetFogInscatteringColor(Color);
 	}
 
 	for (int32 i = 0; i < NightPointLights.Num(); ++i)

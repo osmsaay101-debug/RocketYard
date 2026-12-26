@@ -1431,7 +1431,12 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		case ECaveOddity::SwimRing:   More = TEXT("   [SOL TIK] BİRİNE GEÇİR"); break;
 		default: break;
 		}
-		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s"), More));
+		const TCHAR* Bag = TEXT("");
+		if (FInventoryItemData Item; AsBagItem(O->RowName, O->Wear, Item)) // G-174
+		{
+			Bag = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SAĞ TIK] ÇANTAYA AT") : TEXT("   ÇANTAN DOLU");
+		}
+		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s%s"), More, Bag));
 	}
 	if (HelpedBy(Prisoner))
 	{
@@ -2298,7 +2303,8 @@ void ACaveOddity::Pocket(ACH_Prisoner* Prisoner)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
 	FInventoryItemData Item;
-	if (!Stash || !Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item) || IsGoods(Item))
+	const bool bFind = AsBagItem(RowName, Wear, Item); // G-174: the duck and the other small finds
+	if (!Stash || (!bFind && (!Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item) || IsGoods(Item))))
 	{
 		return; // stone and plain ore go to the cart only
 	}

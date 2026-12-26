@@ -716,6 +716,27 @@ void UCOMP_PrisonerInteraction::HandleOddityRelease()
 	OddityChargeStart = -1.0;
 }
 
+bool UCOMP_PrisonerInteraction::HandleOddityStow()
+{
+	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
+	if (!Held || Held->IsGoodsPiece() || Held->IsJunk() || Prisoner()->bIsTased)
+	{
+		return false;
+	}
+	if (!IsWindowOpen())
+	{
+		OddityChargeStart = -1.0;
+		Server_StowOddity();
+	}
+	return true;
+}
+
+void UCOMP_PrisonerInteraction::Server_StowOddity_Implementation()
+{
+	// Who, how far, how often: ACaveOddity::HandleStow - only what is in his own hands, the find's own clock
+	ACaveOddity::HandleStow(Prisoner());
+}
+
 float UCOMP_PrisonerInteraction::GetOddityCharge() const
 {
 	const ACaveOddity* Held = OddityChargeStart >= 0.0 ? ACaveOddity::CarriedBy(Prisoner()) : nullptr;

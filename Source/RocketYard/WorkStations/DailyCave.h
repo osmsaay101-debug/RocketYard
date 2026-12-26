@@ -267,6 +267,8 @@ public:
 	static ADailyCave* Get(const UWorld* World);
 	/** Below ground, in the shaft or on the upper station; bOutsideHall = only what changes from day to day */
 	bool IsInCave(const FVector& WorldLoc, bool bOutsideHall) const;
+	/** G-174: this world has a mine and the thing stands outside of it (the volcano's hall, the crystal room, the way to the rocket) */
+	static bool IsAboveMine(const AActor* Thing);
 
 	// ---- G-45: for the cart and its hopper ----
 	const FDailyCaveLayout* GetPlan() const { return Layout.Get(); }

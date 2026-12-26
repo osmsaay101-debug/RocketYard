@@ -100,8 +100,7 @@ def check_unloaded():
     p = portal()
     T.log("after leaving by teleport: inside %d, loaded %s, carts server %d client %d" % (p.get_inside_prisoner_count(), p.is_interior_loaded_on_server(), len(carts(0)), len(carts(1))))
     T.check("teleported out: server counts nobody inside", p.get_inside_prisoner_count() == 0, "")
-    T.check("teleported out: server unloaded the interior (the cart is gone)", not p.is_interior_loaded_on_server() and len(carts(0)) == 0, "%d carts" % len(carts(0)))
-    T.check("teleported out: the client dropped the interior too", not portal_k(1).is_interior_loaded_on_this_client(), "")
+    T.check("teleported out: the interior stays on both sides (G-174)", p.is_interior_loaded_on_server() and portal_k(1).is_interior_loaded_on_this_client(), "")
 
 
 def check_restored():

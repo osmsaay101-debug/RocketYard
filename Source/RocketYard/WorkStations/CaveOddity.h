@@ -282,6 +282,19 @@ public:
 	/** Server: only so many pieces of junk lie about, the oldest go */
 	static void TidyJunk(const UWorld* World, int32 Most);
 
+	// ---- G-174: an absurd find of the mine goes into the belt bag and comes out of it as itself. CaveOddityBag.cpp ----
+	/** Small and light enough by its Size and MassKg. No goods, no stone, no tool, nothing for two, no junk of the sea (that is worth nothing, and the bag is searched) */
+	static bool FitsBag(const FCaveOddityRow& Row);
+	static const FCaveOddityRow* RowOf(FName Row);
+	/** The find of this row as a thing of the bag; false = it does not go in */
+	static bool AsBagItem(FName Row, int32 InWear, FInventoryItemData& Out);
+	/** The row of DT_CaveOddities a thing of the bag was made from; None = it is something else */
+	static FName BagRow(const FInventoryItemData& Item);
+	/** Server: what lay in the bag is a find in the world again, all Item.Quantity of them; 0 = it never was one */
+	static int32 PopFromBag(UWorld* World, const FInventoryItemData& Item, const FVector& Where, const FVector& Toss);
+	/** Server: he puts what he carries into his bag */
+	static void HandleStow(ACH_Prisoner* Prisoner);
+
 	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores, nor junk of the sea */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 

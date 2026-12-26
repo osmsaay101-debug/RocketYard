@@ -67,6 +67,8 @@ public:
 	/** G-52: the use key belongs to the find in his hands, or to the golden toilet; true = nothing else may happen */
 	bool HandleOddityPress();
 	void HandleOddityRelease();
+	/** G-174: the right mouse button with a find in the hands: into the belt bag; true = the button is used up */
+	bool HandleOddityStow();
 	/** G-52: how far the roll of the bowling ball is charged, 0..1 (owning client) */
 	float GetOddityCharge() const;
 
@@ -140,6 +142,10 @@ public:
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
+
+	/** G-174: the find in his hands goes into his belt bag */
+	UFUNCTION(Server, Reliable)
+	void Server_StowOddity();
 
 	/** G-53: the red button from a rocket chair. A sitting guest's view reaches the server only ten times a second (G-110), so the client says what he looks at */
 	UFUNCTION(Server, Reliable)
