@@ -134,6 +134,7 @@ private:
 	void TryBounce(ASportsBall* Ball);
 	void TickMarks();
 	void TickPath(const ASportsBall* Ball, bool bHand);
+	/** Radius: of the marks where a kick comes down; 0 = nothing but a thin line coming down there (G-193: a ball thrown with the hands) */
 	void DrawPath(const TArray<FVector>& Path, const FHitResult* End, const FLinearColor& Color, float Radius);
 
 	FVector ShownEnd = FVector::ZeroVector;

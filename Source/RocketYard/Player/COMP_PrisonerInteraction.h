@@ -242,9 +242,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float ReachAnimInterval = 0.4f;
 
-	/** G-31: holding the button this long is full power (s) */
+	/** G-31: holding the button this long is full power, and there it stays until he lets go (s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
-	float BallChargeTime = 1.2f;
+	float BallChargeTime = 2.4f;
 
 	/** G-179: a shorter press than KickTapTime is a pass; held so long after that it is the hardest kick (s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
