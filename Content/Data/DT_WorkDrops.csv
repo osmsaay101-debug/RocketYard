@@ -1,6 +1,5 @@
 Name,WorkType,ItemId,DisplayName,Category,BaseValue,QuotaValue,Quantity,DropChance
 WoodLog,Wood,Wood,"Odun",LegalQuota,10,1,1,1.0
-WoodGoldWatch,Wood,GoldWatch,"Kaçak Altın Saat",Contraband,180,1,1,0.18
 MineStone,Stone,Stone,"Taş",LegalQuota,12,1,4,1.0
 MineLayer1Iron,MineLayer1,IronOre,"Demir Cevheri",LegalQuota,35,1,3,1.0
 MineLayer2Ruby,MineLayer2,MineRuby,"Maden Yakutu Cevheri",Contraband,210,0,1,1.0

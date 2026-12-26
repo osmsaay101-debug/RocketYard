@@ -147,18 +147,6 @@ void AFishSurgery::Finish()
 			const FRotator Lying(0.f, GetActorRotation().Yaw, 0.f);
 			ACaveOddity::PopGoods(GetWorld(), bCutBegun ? FRYSeaCatch::Spoiled(Fish) : Fish, GetActorLocation() + FVector(0.0, 0.0, 6.0), FVector::ZeroVector, &Lying);
 		}
-		if (bCutBegun && bOpen && Who && Who->GetStashComponent())
-		{
-			if (Who->GetController())
-			{
-				Who->GetStashComponent()->GiveTallow();
-			}
-			else
-			{
-				// G-175: he is leaving, his bag is packed already: beside the fish
-				ACaveOddity::PopGoods(GetWorld(), UCOMP_PrisonerStash::MakeTallow(), GetActorLocation() + FVector(0.0, 0.0, 25.0), FVector::ZeroVector);
-			}
-		}
 	}
 	OnOver.Broadcast(bCutBegun);
 	SetActorHiddenInGame(true);

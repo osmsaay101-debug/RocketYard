@@ -69,7 +69,7 @@ ECO = table("DT_Economy").get("Default")
 OLD = ECO is None
 if OLD:  # what stood in the code before G-172
     ECO = dict(DaySeconds=720, EveningSeconds=60, NightSeconds=420, PriceStep=1, QuotaGoodPay=0, QuotaNightPay=150, StagesFirstNight=0, StagesMoreEachNight=0,
-               WatchChance=0.18, WeedPlants=42, WeedRegrowSeconds=85, WeedPurpleShare=0.30, WeedGoldShare=0.15, CaveStoneCoins=12,
+               WeedPlants=42, WeedRegrowSeconds=85, WeedPurpleShare=0.30, WeedGoldShare=0.15, CaveStoneCoins=12,
                TeamFactors="(%s)" % ",".join(str(0.5 if n == 1 else 0.35 + 0.15 * n) for n in TEAMS))
 FACTOR = dict(zip(TEAMS, numbers(ECO["TeamFactors"])))
 DAY, EVENING, NIGHT = (float(ECO[k]) for k in ("DaySeconds", "EveningSeconds", "NightSeconds"))
@@ -117,7 +117,7 @@ def upgrade(level, column):
 def wood(level):
     """Seconds per tree, finds per tree"""
     blows = math.ceil(8 / upgrade(level, "ChopPower") - 1e-6)
-    return blows * TIMES["blow"] + TIMES["tree_rest"], {"GoldWatch": float(ECO["WatchChance"])}
+    return blows * TIMES["blow"] + TIMES["tree_rest"], {}  # G-211: only wood
 
 
 @once
@@ -143,7 +143,7 @@ def gems_per_fish(kind):
         x = i / 75.0
         w = math.exp(-x * x / 2)
         ratio = min(2.0, max(0.55, math.exp(x * spread)))
-        chance = 0.0 if ratio <= 1 else min(0.95, 0.15 + (ratio - 1) * 1.25)
+        chance = 1.0 if ratio > 1 else 0.0  # G-196
         mean += w * chance * min(most, 3 if ratio >= 1.6 else 2 if ratio >= 1.3 else 1)
         weight += w
     return mean / weight

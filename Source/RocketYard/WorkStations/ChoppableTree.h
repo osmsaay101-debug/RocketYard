@@ -271,7 +271,7 @@ private:
 	/** How high above the ground a tool that hits the trunk there begins the cut (cm) */
 	float CutHeight(const FVector& At, bool bSaw) const;
 	/** Server: through */
-	void Fell(FVector Dir, ACH_Prisoner* Chopper);
+	void Fell(FVector Dir);
 	/** How far the blade is in at this depth (0 .. 1), in the tree mesh's cm */
 	float CutDepthCm(float Depth) const;
 	/** How steeply the upper and the lower face of the cut open */
