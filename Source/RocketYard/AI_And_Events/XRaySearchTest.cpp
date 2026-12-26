@@ -243,6 +243,7 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 	struct FBreak { const TCHAR* Name; TFunction<void()> Do; };
 	const FBreak Breaks[] = {
 		{ TEXT("he steps back"), [&] { Tactile->LocalRequestEnd(); } },
+		{ TEXT("his player is gone"), [&] { Yard.PC->UnPossess(); } },
 		{ TEXT("he is stunned"), [&] { Yard.Prisoner->ApplyTaserStun(0.5f); } },
 		{ TEXT("he is carried off"), [&] { Yard.Prisoner->TeleportTo(FVector(-3000.0, 110.0, 95.0), FRotator::ZeroRotator, false, true); } },
 		{ TEXT("the guard is thrown over"), [&] { Yard.Guard->Fling(FVector(-300.0, 0.0, 200.0)); } },
@@ -276,6 +277,10 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 			Yard.Run(0.6f);
 			TestTrue(*(Name + TEXT(": the way is open")), !Yard.Search() && !Yard.IsShut());
 			TestTrue(*(Name + TEXT(": nothing is saved, his hands are free")), Yard.Carried() == 0 && !Yard.Prisoner->IsHandsUp() && !Tactile->GetActiveStation());
+			if (!Yard.Prisoner->GetController())
+			{
+				Yard.PC->Possess(Yard.Prisoner);
+			}
 			if (!IsValid(Yard.Guard))
 			{
 				Yard.Guard = Yard.Spawn<AAI_GuardPatrol>(FVector(-600.0, 110.0, 100.0));

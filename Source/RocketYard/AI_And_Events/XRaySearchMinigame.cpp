@@ -40,10 +40,11 @@ namespace XRaySearch
 	// His own body as he sees it when he looks down (the mesh's space: faces +Y, its left is +X)
 	constexpr double LeansBack = 70.0;            // far more than it could be: so chest, belt and thigh lie one behind the other in his view
 	constexpr double NeckHeight = 118.0;
-	const FVector NeckFromEye(-14.0, 0.0, -30.0); // ahead, right, up
+	const FVector NeckFromEye(0.0, 0.0, -44.0); // ahead, right, up
+	constexpr float OwnSize = 0.85f;             // a little smaller, so that the guard before him has room
 	const FVector Pockets[3] = { FVector(9.0, 12.5, 97.0), FVector(-8.0, 13.5, 75.0), FVector(14.0, 7.0, 55.0) };
 	// The same three on the standing body everybody else sees: ahead, right, up from the middle of the capsule
-	const FVector OnBody[3] = { FVector(12.5, -9.0, 9.0), FVector(13.5, 8.0, -13.0), FVector(7.0, -14.0, -33.0) };
+	const FVector OnBody[3] = { FVector(12.5, -9.0, 9.0), FVector(13.5, 8.0, -13.0), FVector(6.0, -14.0, -38.0) };
 
 	constexpr double PaddleAt = 27.0; // from the middle of the handle to the middle of the paddle
 	constexpr float PieceSize = 7.f;
@@ -496,6 +497,8 @@ void AXRaySearch::TactileLocalBegin(ACH_Prisoner* Who)
 	Front->SetCastShadow(false);
 	Front->SetUsingAbsoluteLocation(true);
 	Front->SetUsingAbsoluteRotation(true);
+	Front->SetUsingAbsoluteScale(true);
+	Front->SetWorldScale3D(FVector(XRaySearch::OwnSize));
 	Front->SetupAttachment(RootComponent);
 	Front->RegisterComponent();
 	FrontClothes = NewObject<UCOMP_Avatar>(this, NAME_None, RF_Transient);
@@ -620,7 +623,7 @@ void AXRaySearch::TactileLocalTick(ACH_Prisoner* Who, float DeltaSeconds, const 
 	if (bLooksDown)
 	{
 		const float Along = FMath::Clamp(SmoothAlong, 0.f, 3.f);
-		Want.Pitch = -62.f + 14.f * FMath::Clamp(Along - 0.4f, 0.f, 1.f);
+		Want.Pitch = -65.f + 17.f * FMath::Clamp(Along - 0.4f, 0.f, 1.f);
 		Want.Yaw += FMath::Lerp(-2.5f, 2.f, Along / 3.f) - 2.f * Slide;
 	}
 	const FRotator Is = PC->GetControlRotation();
@@ -678,7 +681,9 @@ void AXRaySearch::ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds)
 	FVector Out;
 	const FVector Pocket = PocketAt(HandZone, Out);
 	const bool bTwitch = L->bHeld && !L->bHidden;
-	const FVector Rest = Pocket + Left * 13.0 + Out * 7.0;
+	// It waits at his left side, clear of what he has to see
+	const double Side = Front ? FMath::Max(13.0, 24.0 - XRaySearch::Pockets[HandZone].X * XRaySearch::OwnSize) : 13.0;
+	const FVector Rest = Pocket + Left * Side + Out * 5.0;
 	const FVector Over = Pocket + Out * 4.5 + Left * (3.0 - 8.0 * Slide);
 	const FVector At = FMath::Lerp(Rest, Over, static_cast<double>(FMath::Max(Slide, bTwitch ? 0.35f : 0.f)));
 	// The palm on the cloth, the fingers across the chest, the further down the more they point down the leg
