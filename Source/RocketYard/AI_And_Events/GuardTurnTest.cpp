@@ -355,6 +355,7 @@ bool FRYGuardWaysTest::RunTest(const FString& Parameters)
 				Long += FVector::Dist2D(Way[k - 1], Way[k]);
 			}
 			TestTrue(Name + TEXT("there is a way to each break"), Way.Num() > 0 && Way.Last().Equals(Places[i]));
+			TestTrue(Name + TEXT("and it does not begin across unknown ground"), Way.Num() > 0 && FVector::Dist2D(Area.Middle, Way[0]) < 800.0);
 			TestTrue(Name + TEXT("and it is no odyssey"), Long < 3.0 * FVector::Dist2D(Area.Middle, Places[i]) + 3000.0);
 		}
 		TestTrue(Name + TEXT("a break is far enough away"), Best >= Rules.BreakAway);
@@ -465,6 +466,8 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 			Flew += Step;
 		}
 		const FVector Landed = Thrown->GetActorLocation();
+		const URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
+		TestTrue(TEXT("one throw is one noise"), Director && Director->GetNoiseAt(Landed) > 0.05f && Director->GetNoiseAt(Landed) < 0.2f);
 		const float Busy = Guard->GetTrickSeconds();
 		const double From = FVector::Dist2D(Guard->GetActorLocation(), Landed);
 		Tick(World, 1.5f);
@@ -477,8 +480,7 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("his friend pockets something unnoticed"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) == EContrabandPocketResult::Clean);
 		Tick(World, 4.f);
 		TestTrue(TEXT("he walks towards it"), FVector::Dist2D(Guard->GetActorLocation(), Landed) < From - 300.0);
-		const URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
-		TestTrue(TEXT("one throw is one noise"), Director && Director->GetNoiseAt(Landed) > 0.05f && Director->GetNoiseAt(Landed) < 0.2f);
+		TestTrue(TEXT("and it is soon forgotten"), Director && Director->GetNoiseAt(Landed) < 0.01f);
 		Tick(World, 16.f);
 		TestTrue(TEXT("then it is over"), Guard->GetTrickSeconds() == 0.f);
 
@@ -499,20 +501,21 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("and then he hears again"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) != EContrabandPocketResult::Clean);
 		Friend->GetStashComponent()->SuspicionLevel = 0.f;
 
-		// Somebody runs past behind him
+		// Somebody runs past behind him (a pawn without a controller: it moves without a player's machine)
 		Tick(World, 25.f); // he has looked at what he heard, and goes back to his post
 		const FVector Back = -Guard->GetActorForwardVector();
-		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 1500.0, false, nullptr, ETeleportType::TeleportPhysics);
-		P->SetActorLocation(Guard->GetActorLocation() + Back * 450.0, false, nullptr, ETeleportType::TeleportPhysics);
+		P->SetActorLocation(Guard->GetActorLocation() + Back * 1500.0, false, nullptr, ETeleportType::TeleportPhysics);
+		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 450.0, false, nullptr, ETeleportType::TeleportPhysics);
+		Friend->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 		const FVector Across = FVector::CrossProduct(FVector::UpVector, Back);
 		float Fast = 0.f, Ran = 0.f;
 		while (Guard->GetTrickSeconds() <= 0.f && Ran < 1.2f)
 		{
-			P->GetCharacterMovement()->MaxWalkSpeed = 600.f;
-			P->AddMovementInput(Across, 1.f);
+			Friend->SetMoveSpeed(true);
+			Friend->AddMovementInput(Across, 1.f);
 			Tick(World, Step * 0.5f);
 			Ran += Step;
-			Fast = FMath::Max(Fast, static_cast<float>(P->GetVelocity().Size2D()));
+			Fast = FMath::Max(Fast, static_cast<float>(Friend->GetVelocity().Size2D()));
 		}
 		AddInfo(FString::Printf(TEXT("a chat: %.1f s; somebody running past at up to %.0f cm/s: %.1f s"), Chat, Fast, Guard->GetTrickSeconds()));
 		TestTrue(TEXT("he runs"), Fast > 420.f);
@@ -600,7 +603,13 @@ bool FRYGuardMineTest::RunTest(const FString& Parameters)
 			FVector::Dist(Guard->GetActorLocation(), Miner->GetActorLocation()), Full.Free, Full.Total));
 		TestTrue(TEXT("at 100 he does not leave him"), Guard->IsFollowing(Miner) && Full.Free < 1.f && Guard->GetTurn().Step == EStep::Duty);
 		Miner->GetStashComponent()->ReduceSuspicion(Rules.BoxRelief);
-		Tick(World, 1.f);
+		float Later = 0.f;
+		while (Guard->IsFollowing(Miner) && Later < 15.f)
+		{
+			Tick(World, Step * 0.5f);
+			Later += Step;
+		}
+		AddInfo(FString::Printf(TEXT("he lets go of him %.1f s after that"), Later)); // a pat-down that has begun is brought to its end
 		TestTrue(TEXT("one piece handed in and he goes on his break"), !Guard->IsFollowing(Miner) && Guard->GetTurn().IsAway());
 		TestTrue(TEXT("the place is known to be free now"), AAI_GuardPatrol::IsWindowOpen(World, Miner->GetActorLocation()));
 

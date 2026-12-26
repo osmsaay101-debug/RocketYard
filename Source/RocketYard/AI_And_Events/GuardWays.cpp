@@ -60,9 +60,12 @@ namespace GuardWaysLocal
 		return K;
 	}
 
-	/** Away from the known ways every step counts half as much again, and nobody goes looking for a place far off */
-	constexpr double OffWay = 1.5;
-	constexpr double Reach = 3500.0;
+	/** What it costs to walk beside the ways. A few steps are fine; farther off nobody has looked at the ground */
+	double OffWay(double Off)
+	{
+		return 1.5 * Off + 3.5 * FMath::Max(0.0, Off - 800.0);
+	}
+	constexpr double Reach = 3500.0; // and nobody goes looking for a place that far off
 }
 
 TConstArrayView<FVector> RYGuardWays::Places()
@@ -117,7 +120,7 @@ void RYGuardWays::FindWay(const FVector& From, const FVector& To, TArray<FVector
 	for (int32 i = 0; i < Num; ++i)
 	{
 		const double Off = FVector::Dist2D(K.Places[i], From);
-		Cost[i] = Off < GuardWaysLocal::Reach ? GuardWaysLocal::OffWay * Off : Never;
+		Cost[i] = Off < GuardWaysLocal::Reach ? GuardWaysLocal::OffWay(Off) : Never;
 	}
 	for (int32 n = 0; n < Num; ++n)
 	{
@@ -146,9 +149,14 @@ void RYGuardWays::FindWay(const FVector& From, const FVector& To, TArray<FVector
 	for (int32 i = 0; i < Num; ++i)
 	{
 		const double Off = FVector::Dist2D(K.Places[i], To);
-		if (Cost[i] < Never && Off < GuardWaysLocal::Reach && Cost[i] + GuardWaysLocal::OffWay * Off < Least)
+		if (Cost[i] < Never && Off < 50.0)
 		{
-			Least = Cost[i] + GuardWaysLocal::OffWay * Off;
+			Last = i; // he is sent to one of the places: all the way along the ways
+			break;
+		}
+		if (Cost[i] < Never && Off < GuardWaysLocal::Reach && Cost[i] + GuardWaysLocal::OffWay(Off) < Least)
+		{
+			Least = Cost[i] + GuardWaysLocal::OffWay(Off);
 			Last = i;
 		}
 	}
