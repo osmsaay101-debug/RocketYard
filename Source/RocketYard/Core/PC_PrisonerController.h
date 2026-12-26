@@ -25,6 +25,17 @@ public:
 	/** Server-only: registers a pending contraband offer (30s timeout) and opens choice UI on owning client. */
 	void OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor = nullptr);
 
+	/** G-174, server: he chooses himself (mouse wheel, one key) between his bag and the guard; without an answer it goes to the guard */
+	void OfferContrabandChoice(const FInventoryItemData& FoundItem, AActor* SourceActor);
+
+	/** G-174: the offer is over (answered or run out) */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
+	void Client_CloseContrabandChoice(int32 OfferId);
+
+	/** How long an offer stands (s), and how far from the place he may be to answer (cm) */
+	static constexpr float FindOfferSeconds = 30.f;
+	static constexpr float FindOfferReach = 1500.f;
+
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 
@@ -122,6 +133,7 @@ protected:
 
 	void ResolveContrabandFindInternal(const FInventoryItemData& Item, bool bHandOverToGuard, bool bTimedOut);
 	void ExpirePendingContrabandFinds();
+	double LastFindAnswer = -10.0;
 
 	RocketYardSessions::TSessionStore<RocketYardSessions::FPendingContrabandFind> PendingContrabandFinds;
 	FTimerHandle ContrabandExpireTimerHandle;

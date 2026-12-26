@@ -542,7 +542,7 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 			HiddenWatch.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, HiddenWatch);
 			HiddenWatch.QuotaValue = 1;
 			HiddenWatch.Quantity = 1;
-			PC->OfferContrabandFind(HiddenWatch, this);
+			PC->OfferContrabandChoice(HiddenWatch, this); // G-174: he chooses: into the bag, or to the guard
 		}
 	}
 }

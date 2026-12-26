@@ -294,7 +294,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	Yard.Wait(0.3f);
 	AddInfo(FString::Printf(TEXT("kick: energy %.1f -> %.1f, the ball went %.0f cm"), Before, Energy->GetCurrentStamina(), FVector::Dist(From, Ball->GetActorLocation())));
 	TestTrue(TEXT("the kick moves the ball"), FVector::Dist(From, Ball->GetActorLocation()) > 50.0);
-	TestTrue(TEXT("the kick costs its price once"), FMath::IsNearlyEqual(Before - Energy->GetCurrentStamina(), Cost, 0.01f));
+	TestTrue(TEXT("the kick costs its price once"), FMath::IsNearlyEqual(Before - Energy->GetCurrentStamina(), UCOMP_Stamina::Costs(Cost), 0.01f));
 	Yard.Wait(1.f);
 
 	Place();

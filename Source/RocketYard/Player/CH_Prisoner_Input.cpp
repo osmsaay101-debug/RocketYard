@@ -306,6 +306,10 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 
 void ACH_Prisoner::HandleWheelUp()
 {
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()); PC && PC->ScrollFindChoice(1))
+	{
+		return; // G-174
+	}
 	if (TactileComponent)
 	{
 		TactileComponent->LocalScroll(1);
@@ -314,6 +318,10 @@ void ACH_Prisoner::HandleWheelUp()
 
 void ACH_Prisoner::HandleWheelDown()
 {
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()); PC && PC->ScrollFindChoice(-1))
+	{
+		return; // G-174
+	}
 	if (TactileComponent)
 	{
 		TactileComponent->LocalScroll(-1);

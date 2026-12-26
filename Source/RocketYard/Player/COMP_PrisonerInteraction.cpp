@@ -10,6 +10,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "Core/RYUseKeys.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketSiteBase.h"
@@ -78,6 +79,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	if (Prisoner()->IsAdminSpectating() || Prisoner()->bIsTased)
 	{
 		return;
+	}
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(Prisoner()->GetController()); PC && PC->ConfirmFindChoice())
+	{
+		return; // G-174: the answer about a find comes before the world behind it
 	}
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{

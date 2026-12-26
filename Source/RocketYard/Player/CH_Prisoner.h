@@ -612,6 +612,9 @@ protected:
 	/** World time this prisoner walked off an edge without jumping (coyote time), or a large negative number */
 	double LeftGroundTime = -100.0;
 
+	/** G-174: when he was told last that he is too tired to jump */
+	double LastTiredHint = -100.0;
+
 	/** Eye height smoothing: the capsule snaps when crouching, the camera follows over a few frames */
 	float CrouchCameraLag = 0.f;
 

@@ -82,6 +82,13 @@ bool URYPrisonerMovementComponent::CanAttemptJump() const
 	return Super::CanAttemptJump();
 }
 
+bool URYPrisonerMovementComponent::IsHeldUp() const
+{
+	// The server hears a guest's moves in bunches: it asks for a little less than his own machine does
+	const bool bGuestHere = CharacterOwner && CharacterOwner->HasAuthority() && !CharacterOwner->IsLocallyControlled();
+	return IsFalling() && HeldUpSeconds >= (bGuestHere ? 0.22f : 0.3f);
+}
+
 bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 {
 	const bool bFromWater = IsSwimming();
@@ -89,6 +96,7 @@ bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 	{
 		return false;
 	}
+	HeldUpSeconds = 0.f;
 	if (bFromWater)
 	{
 		Velocity.Z = FMath::Max<FVector::FReal>(Velocity.Z, WaterJumpZVelocity);
@@ -226,6 +234,27 @@ void URYPrisonerMovementComponent::OnMovementUpdated(float DeltaSeconds, const F
 {
 	Super::OnMovementUpdated(DeltaSeconds, OldLocation, OldVelocity);
 	TimeSinceWaterJump += DeltaSeconds;
+
+	// G-174: a jump is only forgotten when the movement mode changes. A correction from the server puts a guest on the ground and then plays
+	// his own moves from the air again, count and all: he stood there with a jump used up, and the next Space did nothing
+	if (CharacterOwner && !CharacterOwner->bPressedJump && CharacterOwner->JumpCurrentCount > 0 && IsMovingOnGround())
+	{
+		CharacterOwner->ResetJumpState();
+	}
+	if (CharacterOwner && !CharacterOwner->bClientUpdating)
+	{
+		const double Z = UpdatedComponent ? UpdatedComponent->GetComponentLocation().Z : 0.0;
+		constexpr double Still = 3.0; // at the top of a jump he is within these for less than 0.2 s
+		if (!IsFalling() || FMath::Abs(Z - HeldUpZ) > Still)
+		{
+			HeldUpSeconds = 0.f;
+			HeldUpZ = Z;
+		}
+		else
+		{
+			HeldUpSeconds += DeltaSeconds;
+		}
+	}
 
 	// Fell back into the water without leaving it (a short jump out that did not reach the edge): swim again
 	const APhysicsVolume* Volume = GetPhysicsVolume();
