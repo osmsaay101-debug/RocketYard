@@ -65,10 +65,10 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 				const FRYCanteenRow* Row = Canteen->RowOf(i);
 				++Of[static_cast<int32>(Row->Kind)];
 				const bool bTea = Row->Kind == ECanteenKind::Tea; // G-174: it is not sold, it fills a glass
-				TestTrue(Canteen->Ids[i].ToString() + TEXT(" has a mesh, a name and a price"), (bTea ? Row->HandMesh && !Row->Mesh : Row->Mesh && Row->Price > 0) && !Row->DisplayName.IsEmpty());
+				TestTrue(Canteen->Ids[i].ToString() + TEXT(" has a mesh, a name and a price"), Row->Mesh && (bTea ? Row->HandMesh != nullptr : Row->Price > 0) && !Row->DisplayName.IsEmpty());
 				TestTrue(Canteen->Ids[i].ToString() + TEXT(": twenty in a pack"), Row->Kind != ECanteenKind::Cigarette || Row->Uses == 20);
 			}
-			TestTrue(TEXT("four cigarettes, three drinks, a paper roll, the tea stove"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1 && Of[3] == 1);
+			TestTrue(TEXT("four cigarettes, three drinks, a paper roll, tea and four oralets"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1 && Of[3] == 5);
 		}
 		else
 		{
@@ -78,18 +78,19 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		// Its own prices, so that the balance can change
 		Canteen->Table = NewObject<UDataTable>(Canteen);
 		Canteen->Table->RowStruct = FRYCanteenRow::StaticStruct();
-		enum { Smoke, Cola, Roll, Tea };
-		const TCHAR* Names[] = { TEXT("Sigara"), TEXT("Kola"), TEXT("Rulo"), TEXT("Cay") };
-		for (int32 i = 0; i < 4; ++i)
+		enum { Smoke, Cola, Roll, Tea, Kiwi };
+		const TCHAR* Names[] = { TEXT("Sigara"), TEXT("Kola"), TEXT("Rulo"), TEXT("Cay"), TEXT("Kivi") };
+		for (int32 i = 0; i < 5; ++i)
 		{
 			FRYCanteenRow Row;
 			Row.DisplayName = FText::FromString(Names[i]);
-			Row.Kind = static_cast<ECanteenKind>(i);
+			Row.Kind = static_cast<ECanteenKind>(FMath::Min<int32>(i, Tea));
 			Row.Price = 20;
-			Row.Uses = i == Smoke ? 2 : i == Tea ? 3 : 1;
+			Row.Uses = i == Smoke ? 2 : i >= Tea ? 3 : 1;
 			Row.Energy = i == Cola ? 35.f : 0.f;
 			Row.BoostSeconds = i == Cola ? 15.f : 0.f;
 			Row.Place = FVector(60.0, (i - 1) * 44.0, 112.0);
+			if (i >= Tea) { Row.Place = FVector(82.0, i == Tea ? -4.0 : -21.0, 104.0); }
 			Canteen->Table->AddRow(Names[i], Row);
 		}
 		Canteen->FillShelf();
@@ -169,13 +170,19 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		{
 			FVector Eye, End;
 			P->GetInteractionTrace(Eye, End);
-			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Cola)) - Eye).Rotation());
-			TestEqual(TEXT("with it he may point at any drink"), Canteen->ProductAt(P), static_cast<int32>(Tea));
-			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Smoke)) - Eye).Rotation());
-			TestEqual(TEXT("but at a pack for the pack"), Canteen->ProductAt(P), static_cast<int32>(Smoke));
+			auto At = [&](int32 Product) { PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Product)) - Eye).Rotation()); return Canteen->ProductAt(P); };
+			TestTrue(TEXT("with it he gets the tea or the oralet he points at"), At(Tea) == Tea && At(Kiwi) == Kiwi);
+			TestTrue(TEXT("nothing that is for sale is in the way"), Canteen->IsTea(At(Cola)) && Canteen->IsTea(At(Smoke)));
+			Canteen->ShutterUp = 0.f;
+			TestTrue(TEXT("also when the shutter is down"), At(Kiwi) == Kiwi);
+			Canteen->ShutterUp = 1.f;
+			Canteen->ServerBuy(P, Kiwi);
+			TestTrue(TEXT("a kiwi one, for nothing"), Has() == Kiwi && ADormCanteen::TreatOf(P)->UsesLeft == 3 && Coins == 40);
+			TestEqual(TEXT("with a full one he can point at a pack"), At(Smoke), static_cast<int32>(Smoke));
+			Wait(0.6f);
 		}
 		Canteen->ServerBuy(P, Tea);
-		TestTrue(TEXT("filled for nothing"), ADormCanteen::TreatOf(P) && ADormCanteen::TreatOf(P)->UsesLeft == 3 && Coins == 40);
+		TestTrue(TEXT("tea in its place"), Has() == Tea && ADormCanteen::TreatOf(P)->UsesLeft == 3 && Coins == 40);
 		Wait(0.6f);
 		const float Same = P->GetStaminaComponent()->GetCurrentStamina();
 		Canteen->ServerUse(P);

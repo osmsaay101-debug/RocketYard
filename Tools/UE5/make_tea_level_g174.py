@@ -4,10 +4,13 @@ G-174: the tea gets lower in the glasses of the game tables, and a cigarette tha
   /Game/Art/Props/YardTables   M_Yard_TeaLevel, M_Yard_TeaShell: M_Yard_Set and M_Yard_Glass (import_yard_tables_g128.py) for SM_Yard_Tea, whose vertices move.
                                ATableTea puts them on. On the table, per instance: data 0 = how full (0..1), 1 = only the saucer is there. A glass by itself, as
                                primitive data: 0 = how full, 2 = 1: it is one, without its saucer. The surface of the tea stays level when the glass tips.
+                               G-182: instance data 2 3 4, or primitive data 3 4 5 = the colour of an oralet; black: tea.
   /Game/Art/Props/Smoking      M_Cigarette: primitive data 3 = burnt, but cold
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/make_tea_level_g174.py"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/make_tea_level_g174.py [tea]"     tea: only the glasses
 """
+import sys
+
 import unreal
 
 EAL, MEL, TOOLS, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.AssetToolsHelpers.get_asset_tools(), unreal.MaterialProperty
@@ -125,16 +128,26 @@ return float3(way * part * Glass.Wide(z), z) - At;
 """
 
 
+# what is in the glass: its colour, and w = 1 when it is not the tea of the picture; told by where the point is before it moves
+DRINK = """
+float3 c = Alone > 0.5 ? Own : Its;
+return float4(c, length(At.xy) <= 2.45 && At.z >= 1.15 && dot(c, 1) > 0.001 ? 1 : 0);
+"""
+
+
 def tea():
     g, S = Graph("M_Yard_TeaLevel", used_with_instanced_static_meshes=True), unreal.MaterialSamplerType
+    own = g.node("VectorParameter", parameter_name="OwnDrink", default_value=unreal.LinearColor(0, 0, 0, 0), use_custom_primitive_data=True, primitive_data_index=3)
+    its = g.node("PerInstanceCustomData3Vector", data_index=2)
+    drink = g.node("VertexInterpolator", ("", g.custom(DRINK, 4, ("At", g.node("LocalPosition"), ""), ("Own", own, ""), ("Its", its, ""), ("Alone", g.of_glass("Alone", 2), "")), ""))
     for k, kind in (("BC", S.SAMPLERTYPE_COLOR), ("N", S.SAMPLERTYPE_NORMAL), ("ORM", S.SAMPLERTYPE_MASKS)):
         t = g.node("TextureSampleParameter2D", parameter_name=k, texture=unreal.load_asset(DEST + "/T_Yard_Set_" + k), sampler_type=kind)
         for pin, prop in {"BC": (), "N": (("RGB", "NORMAL"),), "ORM": (("R", "AMBIENT_OCCLUSION"), ("G", "ROUGHNESS"), ("B", "METALLIC"))}[k]:
             g.out(t, pin, prop)
         if k == "BC":
             # as in M_Yard_Set
-            g.out(g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * lerp(1, float3(0.52, 0.17, 0.07), Red * (1 - Ember));", 3, ("C", t, "RGB")), "", "BASE_COLOR")
-            hot = g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * (Ember * EmberGlow + Red * TeaGlow);", 3, ("C", t, "RGB"),
+            g.out(g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); float3 Tea = C * lerp(1, float3(0.52, 0.17, 0.07), Red * (1 - Ember)); return lerp(Tea, D.rgb * lerp(0.55, 1.25, saturate(C.r / 0.7)), D.w);", 3, ("C", t, "RGB"), ("D", drink, "")), "", "BASE_COLOR")
+            hot = g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return lerp(C * (Ember * EmberGlow + Red * TeaGlow), D.rgb * TeaGlow, D.w);", 3, ("C", t, "RGB"), ("D", drink, ""),
                            ("EmberGlow", g.scalar("EmberGlow", 0.9), ""), ("TeaGlow", g.scalar("TeaGlow", 0.07), ""))
             g.out(g.node("EyeAdaptationInverse", ("LightValueInput", hot, "")), "", "EMISSIVE_COLOR")
     g.move(TEA, ("Up", g.up(), ""), ("Full", g.node("PerInstanceCustomData", data_index=0, const_default_value=1.0), ""), ("Away", g.node("PerInstanceCustomData", data_index=1, const_default_value=0.0), ""),
@@ -178,5 +191,6 @@ def cigarette():
 
 
 tea()
-cigarette()
+if "tea" not in sys.argv[1:]:
+    cigarette()
 log("DONE")
