@@ -28,13 +28,18 @@ namespace RYCardTable
 	constexpr float TrickOut = 11.5f;       // Batak: from the middle to a card of the trick
 	constexpr float ClosedOut = 3.5f;       // Pisti: so much of every closed card looks out from under the open one
 
-	// The own hand, seen from the seated eye: the pile stays free above it (G-178: for the eye nearer to the table)
-	constexpr float OwnFanPitch = -60.f;
+	// The own hand, seen from the seated eye: the pile stays free above it (G-207: for the eye that looks at the others as well). It stays there while
+	// he looks from above
+	constexpr float OwnFanPitch = -53.5f;
 	constexpr float OwnFanDistance = 57.f;
 	constexpr float OwnFanRadius4 = 26.f;
 	constexpr float OwnFanStep4 = 12.f;
 	constexpr float OwnFanRadius17 = 40.f;
 	constexpr float OwnFanWide17 = 58.f;    // all of them together, degrees
+	// G-209: the card he points at comes so far up (cm) and leans towards him (degrees)
+	constexpr float PointedCardUp = 1.5f;
+	constexpr float PointedCardLean = 9.f;
+	constexpr float HalfCardLong = 5.35f;
 	// The others' hands: in the left hand of Anim_Prisoner_V3_Sit_Cards (from the stool's place on the floor)
 	const FVector BodyFanCentre(23.5f, -5.f, 84.5f);
 	constexpr float BodyFanPitch = -40.f;
@@ -1102,9 +1107,13 @@ FTransform APistiTable::FanCard(const FTransform& Fan, int32 Place, int32 Count,
 	}
 	const float Angle = (Place - (Count - 1) * 0.5f) * Step;
 	const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(Angle));
-	const FVector Out = Turn.RotateVector(FVector((bOwn ? OwnFanRadius() : BodyFanRadius) + Lift * 2.4f, 0.f, 0.f));
-	// The next card to the right lies in front, so that every corner with the number stays free: only the one he points at comes before the others
-	return FTransform(Turn, Out + FVector(0.f, 0.f, Place * 0.09f + FMath::Max(0.f, Lift - 0.5f))) * Fan;
+	const bool bPointed = Lift > 0.99f;
+	const FVector Out = Turn.RotateVector(FVector((bOwn ? OwnFanRadius() : BodyFanRadius) + (bPointed ? PointedCardUp : Lift * 2.4f), 0.f, 0.f));
+	// The next card to the right lies in front, so that every corner with the number stays free: only the one he points at comes before the others, and
+	// its upper end further than the lower one
+	const float Lean = bPointed ? PointedCardLean : 0.f;
+	const float Before = bPointed ? 0.5f + HalfCardLong * FMath::Sin(FMath::DegreesToRadians(Lean)) : 0.f;
+	return FTransform(Turn * FRotator(Lean, 0.f, 0.f).Quaternion(), Out + FVector(0.f, 0.f, Place * 0.09f + Before)) * Fan;
 }
 
 FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) const
@@ -1542,6 +1551,22 @@ FString APistiTable::GetTestState() const
 		}
 	}
 	return FString::Printf(TEXT("%d %d %d %d %d %d %d"), static_cast<int32>(Shown.Phase), LocalSeat, Shown.Turn, Shown.Move, IsMyTurn() ? 1 : 0, Own, Strange);
+}
+
+FString APistiTable::RulesText() const
+{
+	if (!Shown.IsBatak())
+	{
+		const FRYPistiPoints Worth;
+		return FString::Printf(TEXT("Üstteki kartla aynı sayı ya da vale ortadakileri alır.\nTek kartı aynısıyla almak pişti: %d puan, valeyi valeyle %d.\nVale ve as %d, sinek ikili %d, karo onlu %d puan.\nEn çok kartı alana %d puan daha."),
+			Worth.Pisti, Worth.JackPisti, Worth.Jack, Worth.TwoOfClubs, Worth.TenOfDiamonds, Worth.MostCards);
+	}
+	FString Text = TEXT("En çok el almayı söyleyen kozu seçer ve ilk kartı atar.\nYerdeki renge uyulur, elde varsa büyüğü atılır; o renk yoksa koz atılır.\nİhaleyi alan sözünü tutamazsa o kadar puan kaybeder.");
+	if (Shown.IsBury())
+	{
+		Text += TEXT("\nKozu seçen ortadaki 4 kartı alır, elinden 4 kart gömer.");
+	}
+	return Text;
 }
 
 void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const

@@ -14,6 +14,7 @@ G-109: everything of the Okey table except the code. No map is opened or saved. 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/import_okey_g109.py [tile mat table snd anim check]"
 
 M_OkeyTile is always made from nothing. AOkeyTable's class holds it while the editor runs: if it cannot be deleted, delete M_OkeyTile.uasset first.
+tile_matte_g209.py brings LOOK and the shine from here into the material that is there, without deleting it.
 """
 import glob
 import os
@@ -86,13 +87,14 @@ return (Cell + clamp(UV, 0.006, 0.994)) / float2(14, 4);
 """
 LOOK = """
 float Lum = dot(Pic, float3(0.3, 0.59, 0.11));
-Rough = lerp(0.46, 0.34, saturate(Lum * 1.2));                                   // polished by hands, the paint in the cut is duller
+Rough = lerp(0.82, 0.70, saturate(Lum * 1.2));                                   // G-209: dull, no lamp shines in the numbers (it was 0.46 to 0.34)
+float3 Ink = Pic * lerp(0.5, 1.0, smoothstep(0.28, 0.58, Lum));                  // and the numbers darker, with a sharper edge
 float2 Cm = min(UV, 1 - UV) * float2(2.9, 4.0);                                  // from the edge of the tile
 float H = saturate(Highlight);
 float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.06, 0.34, min(Cm.x, Cm.y));
-Glow = H * (Warm * Rim * RimGlow + Pic * float3(1.0, 0.80, 0.55) * FaceGlow);
-Glow += saturate(Read) * ReadGlow * Pic;                                         // his own tiles with the lamp behind the rack: plain, no rim, no tint
-return lerp(Pic * Brightness, Pic * lerp(1, Warm, Rim * 0.9), H);               // the tile he points at: full light and a warm golden rim
+Glow = H * (Warm * Rim * RimGlow + Ink * float3(1.0, 0.80, 0.55) * FaceGlow);
+Glow += saturate(Read) * ReadGlow * Ink;                                         // his own tiles with the lamp behind the rack: plain, no rim, no tint
+return lerp(Ink * Brightness, Ink * lerp(1, Warm, Rim * 0.9), H);               // the tile he points at: full light and a warm golden rim
 """
 
 
@@ -149,7 +151,7 @@ def tile_material():
                   ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 1.0), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
                   ("Brightness", par("Brightness", 0.6), ""), ("ReadGlow", par("ReadGlow", 0.3), ""))
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))                  # the same on the screen by day and by night
-    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", 0.3), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
+    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", 0.15), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
         assert MEL.connect_material_property(n, out, getattr(P, "MP_" + prop)), prop
     MEL.layout_material_expressions(m)
     MEL.recompile_material(m)

@@ -384,7 +384,7 @@ bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FSt
 	return CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
 }
 
-bool URocketYardUIShot::CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName)
+bool URocketYardUIShot::CaptureGuardEye(UObject* WorldContextObject, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	UWBP_GuardEye* Eye = World ? CreateWidget<UWBP_GuardEye>(World, UWBP_GuardEye::StaticClass()) : nullptr;
@@ -393,8 +393,8 @@ bool URocketYardUIShot::CaptureGuardEye(UObject* WorldContextObject, float Suspi
 		return false;
 	}
 	const TSharedRef<SWidget> Kept = Eye->TakeWidget();
-	Eye->ShowForShot(Suspicion, Watched, Noise);
-	return CaptureWidget(World, Eye, OutDir, FileName, 320, 100);
+	Eye->ShowForShot(Watched, Noise);
+	return CaptureWidget(World, Eye, OutDir, FileName, 440, 260, 2.f);
 }
 
 bool URocketYardUIShot::CaptureMatchEnd(UObject* WorldContextObject, int32 Players, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)

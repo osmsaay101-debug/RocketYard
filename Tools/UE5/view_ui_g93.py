@@ -27,8 +27,8 @@ for _ in range(2):                                                          # th
         for i in range(4):
             P.capture_tactile_hud(world, OUT, "tactile%d.png" % i, i)
         W = unreal.RYWatched
-        for i, (level, watched, noise) in enumerate(((0, W.UNSEEN, 0), (30, W.NEAR, 0.2), (55, W.HIDDEN, 0.5), (80, W.SEEN, 0.9), (100, W.SEEN, 0))):
-            P.capture_guard_eye(world, level, watched, noise, OUT, "eye%d.png" % i)
+        for i, (watched, noise) in enumerate(((W.UNSEEN, 0), (W.HIDDEN, 0), (W.UNSEEN, 0.4), (W.NEAR, 0), (W.NEAR, 0.2), (W.NEAR, 0.9), (W.SEEN, 0), (W.SEEN, 0.2))):  # G-194
+            P.capture_guard_eye(world, watched, noise, OUT, "eye%d.png" % i)
     if "all" in ONLY:
         P.capture_upgrade_screen(world, 0, [3, 1, 1, 1, 1], [], 1000, OUT, "upgrade.png")
     if "hud" in ONLY:

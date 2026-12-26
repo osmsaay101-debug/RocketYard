@@ -1,6 +1,8 @@
 // G-115: the dorm canteen without starting the game: pointing at a product, buying one of each kind, and what the server refuses; the
-// cigarettes (G-126), also at a game table (G-142).
+// cigarettes (G-126), also at a game table (G-142); the finger that points at the shelf and the click that buys (G-210).
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Canteen; Quit" -unattended -nosplash -nullrhi
+// With -RenderOffScreen -RYCanteenPictures=<folder> instead of -nullrhi it only writes pictures: his view of every product with the finger on it, and
+// with a drink and with a cigarette in his hand.
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -8,22 +10,146 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/OkeyTable.h"
+#include "AssetCompilingManager.h"
+#include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/PointLight.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "ImageUtils.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
+#include "Player/RYFirstPersonHands.h"
+#include "Player/RYHandPoses.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
 #include "Tactile/RYTactileComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCanteenTest, "RocketYard.Canteen", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace CanteenTestLocal
+{
+	/** G-210: by how many degrees the forefinger, posed bone by bone, misses Target (view axes, hand space); 180 when its tip is out of the picture */
+	double FingerMiss(const FRYHandRig& Arms, const FVector& Target)
+	{
+		constexpr int32 R = FRYHandRig::Right;
+		FVector Wrist;
+		FQuat Turn;
+		URYFirstPersonHands::LayPointer(Arms, Target, FVector(0.0, 6.0, -10.0), 56.0, Wrist, Turn);
+		FQuat Turns[FRYHandRig::NumTurns];
+		for (int32 i = 0; i < FRYHandRig::NumTurns; ++i)
+		{
+			Turns[i] = FRYHandRig::PoseTurn(R, ERYHandPose::Point, i);
+		}
+		TArray<FTransform> Posed = Arms.Ref;
+		Arms.PoseHand(R, Turns, Turn, Wrist, Posed);
+		const int32 (&Finger)[4] = Arms.Sides[R].Finger[1];
+		const FVector Knuckle = Posed[Finger[0]].GetLocation();
+		const FVector Tip = Posed[Finger[3] != INDEX_NONE ? Finger[3] : Finger[2]].GetLocation();
+		if (Tip.X < 25.0 || FMath::Abs(Tip.Y) > 0.9 * Tip.X || FMath::Abs(Tip.Z) > 0.5 * Tip.X)
+		{
+			return 180.0;
+		}
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct((Tip - Knuckle).GetSafeNormal(), (Target - Tip).GetSafeNormal()), -1.0, 1.0)));
+	}
+
+	/** -RYCanteenPictures=<folder>: what he sees, as PNG files */
+	struct FPictures
+	{
+		FString Folder;
+		USceneCaptureComponent2D* Eye = nullptr;
+		UTextureRenderTarget2D* Target = nullptr;
+
+		bool Open(UWorld* World)
+		{
+			if (!FParse::Value(FCommandLine::Get(), TEXT("RYCanteenPictures="), Folder) || !FApp::CanEverRender())
+			{
+				return false;
+			}
+			if (IConsoleVariable* Streaming = IConsoleManager::Get().FindConsoleVariable(TEXT("r.TextureStreaming")))
+			{
+				Streaming->Set(0);
+			}
+			FActorSpawnParameters Always;
+			Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector(300.0, 0.0, 400.0), FRotator(-35.0, 160.0, 0.0), Always);
+			Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+			Sun->GetLightComponent()->SetIntensity(5.f);
+			APointLight* Lamp = World->SpawnActor<APointLight>(FVector(120.0, 0.0, 215.0), FRotator::ZeroRotator, Always);
+			Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			Lamp->PointLightComponent->SetIntensity(2600.f);
+			Lamp->PointLightComponent->SetAttenuationRadius(700.f);
+			ASceneCapture2D* Holder = World->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator, Always);
+			Eye = Holder->GetCaptureComponent2D();
+			Target = NewObject<UTextureRenderTarget2D>(Holder);
+			Target->InitCustomFormat(1280, 720, PF_B8G8R8A8, false);
+			Target->TargetGamma = 2.2f;
+			Eye->TextureTarget = Target;
+			Eye->CaptureSource = SCS_FinalColorLDR;
+			Eye->bCaptureEveryFrame = Eye->bCaptureOnMovement = false;
+			Eye->bAlwaysPersistRenderingState = true;
+			Eye->PostProcessSettings.bOverride_AutoExposureMethod = true;
+			Eye->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+			Eye->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+			Eye->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+			return true;
+		}
+
+		void Shoot(ACH_Prisoner* P, const AActor* Canteen, const FString& Name) const
+		{
+			for (const AActor* Of : { static_cast<const AActor*>(P), Canteen }) // the capture belongs to nobody: show what only the owner sees, hide what he does not
+			{
+				TInlineComponentArray<UPrimitiveComponent*> Parts(Of);
+				for (UPrimitiveComponent* C : Parts)
+				{
+					C->SetHiddenInSceneCapture(C->bOwnerNoSee);
+					C->SetOnlyOwnerSee(false);
+				}
+			}
+			UCameraComponent* View = P->FindComponentByClass<UCameraComponent>();
+			FMinimalViewInfo Now;
+			View->GetCameraView(0.f, Now); // turns it to where he looks
+			Eye->SetWorldLocationAndRotation(View->GetComponentLocation(), View->GetComponentRotation());
+			Eye->FOVAngle = View->FieldOfView;
+			for (int32 i = 0; i < 10; ++i)
+			{
+				Eye->CaptureScene();
+				if (i < 2) // the first ones only ask for the materials
+				{
+					FlushRenderingCommands();
+					FAssetCompilingManager::Get().FinishAllCompilation();
+					if (GShaderCompilingManager) { GShaderCompilingManager->FinishAllCompilation(); }
+				}
+			}
+			FlushRenderingCommands();
+			FImage Picture;
+			if (FImageUtils::GetRenderTargetImage(Target, Picture))
+			{
+				for (FColor& C : Picture.AsBGRA8()) { C.A = 255; }
+				FImageUtils::SaveImageByExtension(*(Folder / Name + TEXT(".png")), Picture);
+			}
+		}
+	};
+}
 
 bool FRYCanteenTest::RunTest(const FString& Parameters)
 {
@@ -42,6 +168,13 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 			++GFrameCounter; // an actor ticks once per frame number
 			World->Tick(LEVELTICK_All, 1.f / 30.f);
 		}
+	};
+
+	auto Close = [World]()
+	{
+		World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
 	};
 
 	AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator, Always);
@@ -69,6 +202,59 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 				TestTrue(Canteen->Ids[i].ToString() + TEXT(": twenty in a pack"), Row->Kind != ECanteenKind::Cigarette || Row->Uses == 20);
 			}
 			TestTrue(TEXT("four cigarettes, three drinks, a paper roll, tea and four oralets"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1 && Of[3] == 5);
+
+			// ---- G-210: from the middle and from both ends of the counter the finger points straight at every product, also when he looks a little past it
+			const USkeletalMesh* ArmMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/Characters/G50/SK_Koca_FPArms.SK_Koca_FPArms"));
+			FRYHandRig Arms;
+			if (TestTrue(TEXT("the arms are there"), ArmMesh && Arms.Init(ArmMesh->GetRefSkeleton())))
+			{
+				double Worst = 0.0;
+				for (int32 i = 0; i < Canteen->Ids.Num(); ++i)
+				{
+					const FVector Product = Canteen->MiddleOf(*Canteen->RowOf(i));
+					for (const double Stands : { -95.0, 0.0, 95.0 })
+					{
+						const FVector From(165.0, Stands, 165.0);
+						for (const double Past : { -10.0, 0.0, 10.0 })
+						{
+							const FTransform Look((Product + FVector(0.0, Past, 0.5 * Past) - From).Rotation(), From);
+							Worst = FMath::Max(Worst, CanteenTestLocal::FingerMiss(Arms, Look.InverseTransformPosition(Product) / 0.55));
+						}
+					}
+				}
+				AddInfo(FString::Printf(TEXT("the finger misses by %.3f degrees at most"), Worst));
+				TestTrue(TEXT("the finger points straight at every product"), Worst < 1.0);
+			}
+
+			CanteenTestLocal::FPictures Pictures;
+			if (Pictures.Open(World))
+			{
+				P->TeleportTo(FVector(165.0, 0.0, P->GetDefaultHalfHeight() + 3.0), FRotator(0.f, 180.f, 0.f), false, true);
+				Wait(0.6f);
+				auto Shoot = [&](int32 Product, const TCHAR* With)
+				{
+					FVector From, To;
+					P->GetInteractionTrace(From, To);
+					PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Product)) - From).Rotation());
+					Wait(1.f);
+					Pictures.Shoot(P, Canteen, FString::Printf(TEXT("%02d_%s%s"), Product, *Canteen->Ids[Product].ToString(), With));
+				};
+				for (int32 i = 0; i < Canteen->Ids.Num(); ++i)
+				{
+					Shoot(i, TEXT(""));
+				}
+				P->GetStashComponent()->PersonalBlackMarketCoins = 100;
+				Canteen->ServerBuy(P, Canteen->NumberOf(TEXT("Kola")));
+				Wait(1.5f);
+				Shoot(0, TEXT("_drink"));
+				Canteen->InHand.Reset();
+				P->GetSmokingComponent()->ServerAdd(TEXT("Samsun"), 4);
+				P->GetSmokingComponent()->HandleKey();
+				Wait(1.5f);
+				Shoot(0, TEXT("_cigarette"));
+				Close();
+				return true;
+			}
 		}
 		else
 		{
@@ -160,6 +346,22 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("it gives its energy and makes him fast"), P->GetStaminaComponent()->GetCurrentStamina() >= Before + 34.9f && P->GetStaminaComponent()->IsBoosted());
 		Wait(2.f);
 		TestTrue(TEXT("the empty can is gone"), Has() == INDEX_NONE);
+
+		// ---- G-210: a click buys what the finger of a free hand shows
+		{
+			FVector Eye, End;
+			P->GetInteractionTrace(Eye, End);
+			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Cola)) - Eye).Rotation());
+			Coins = 60;
+			PC->bShowMouseCursor = false;
+			TestTrue(TEXT("a free hand points"), ADormCanteen::CanPoint(P));
+			TestTrue(TEXT("a click buys what it shows"), ADormCanteen::HandleClick(P) && Has() == Cola && Coins == 40);
+			TestFalse(TEXT("a hand with a can in it does not point"), ADormCanteen::CanPoint(P));
+			Wait(0.6f);
+			Canteen->ServerUse(P);
+			Wait(2.f);
+			TestTrue(TEXT("this one is empty too"), Has() == INDEX_NONE && Coins == 40);
+		}
 
 		// ---- the tea stove (G-174): a glass is filled, nothing is sold
 		Canteen->ServerBuy(P, Tea);
@@ -258,9 +460,7 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("and sits down with it"), Sit() && Smoking->IsLit());
 		}
 	}
-	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down
-	GEngine->DestroyWorldContext(World);
-	World->DestroyWorld(false);
+	Close();
 	return true;
 }
 

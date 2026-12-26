@@ -3,7 +3,9 @@
 // G-128: they stand in the yard, tea and ashtrays on them. Whoever sits there sees the whole table and what he holds in one view that never
 // moves: the mouse moves a pointer over it.
 // G-174: that view looks over his shoulder at the table and at whoever sits round it, no longer straight down. One thin line at the lower edge
-// says what can be done now; the card with the points opens beside the table with [Tab] and closes with it.
+// says what can be done now.
+// G-207: he sits as one sits at a table: his own hand in the lowest third, the others and the tea in the picture. [Tab] held looks at the table from
+// above. G-209: nothing stands beside the table any more; the card with the rules and the points opens and closes with [H].
 #pragma once
 
 #include "CoreMinimal.h"
@@ -60,7 +62,8 @@ public:
 	static ASeatedGameTable* SatOn(const ACH_Prisoner* Prisoner);
 	/** The table seen from a stool: x away from the player, y to his right */
 	static FTransform SeatFrame(int32 Seat);
-	/** Seated: where the eyes are, from the stool's place on the floor, how far down they look and how wide they see (16:9). It stays like that. */
+	/** Seated: where the eyes are, from the stool's place on the floor, how far down they look and how wide they see (16:9). It stays like that: whatever
+	 *  he holds before his eyes (a glass, a cigarette, his cards) stays there too while he looks from above (G-207). */
 	const FVector& GetSeatEye() const { return SeatEye; }
 	float GetSeatViewPitch() const { return SeatViewPitch; }
 	float GetSeatFov() const { return SeatFov; }
@@ -68,9 +71,17 @@ public:
 	FRotator GetSeatLook(const ACH_Prisoner* Prisoner) const;
 	int32 SeatOf(const ACH_Prisoner* Prisoner) const;
 
-	/** G-174, on the machine of whoever sits here ([Tab]): the whole card beside the table, or only the line at the lower edge */
+	/** On the machine of whoever sits here: [Tab] went down (ACH_Prisoner::HandleToggleInventory). G-207: he sees the table from above until he lets go of
+	 *  it. If that came from another key: until it comes again */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|GameTable")
 	void LocalToggleInfo();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GameTable")
+	bool IsFromAbove() const { return bFromAbove; }
+
+	/** G-209, on the machine of whoever sits here ([H]): the card with the rules and the points beside the table, or only the line at the lower edge */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|GameTable")
+	void LocalToggleRules();
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|GameTable")
 	bool IsInfoOpen() const { return bInfoOpen; }
@@ -167,12 +178,19 @@ protected:
 	/** From the middle of the table to a stool: somebody sits on it / it is pushed under the table */
 	float StoolOut = 71.f;
 	float StoolIn = 52.f;
-	/** The view that holds the whole table and the own hand or rack. G-178: the table fills the picture and every pile on it can be read (G-174 looked at
-	 *  it from behind his shoulders, (-39, 0, 146), -32.3 and 84: too far away). Also at 4:3; wider screens see more on both sides. */
-	FVector SeatEye = FVector(-11.f, 0.f, 134.f);
-	float SeatViewPitch = -46.f;
-	float SeatFov = 70.f;
-	/** The panel stays beside the far half of the table: what lies near him on the right is his own */
+	/** The view that holds the whole table and the own hand or rack. G-207: from where his head is, no longer from above it: his rack is in the lowest third,
+	 *  and he sees the faces of the others. (G-174 looked from behind his shoulders, (-39, 0, 146), -32.3 and 84: too far away; G-178 from above the edge of
+	 *  the table, (-11, 0, 134), -46 and 70: nobody was to be seen.) Also at 4:3; wider screens see more on both sides. */
+	FVector SeatEye = FVector(-18.f, 0.f, 128.f);
+	float SeatViewPitch = -33.f;
+	float SeatFov = 85.f;
+	/** G-207: the same while [Tab] is held: the whole cloth with its four corners */
+	FVector TopEye = FVector(26.f, 0.f, 160.f);
+	float TopPitch = -70.f;
+	float TopFov = 78.f;
+	/** So long the way there or back takes */
+	static constexpr float TopSeconds = 0.2f;
+	/** The card with the rules stays beside the far half of the table: what lies near him on the right is his own */
 	static constexpr float PanelHeight = 0.36f;
 	/** G-174: the thin line, above the lower edge of the screen (the hotbar is hidden here): it covers the wood of the table and nothing on it */
 	static constexpr float LineOffset = 12.f;
@@ -274,8 +292,10 @@ protected:
 	static FText KeyRight() { return INVTEXT("Sağ Tık"); }
 	static FText KeyMouse() { return INVTEXT("Fare"); }
 	static FText KeyWheel() { return INVTEXT("Tekerlek"); }
-	/** G-174, last: makes the full panel the thin line, or leaves the card as it is while he has it open */
+	/** G-174, last: makes the full panel the thin line, or a card with the rules while he has it open (G-209) */
 	void TrimHud(FRYTactileHudState& Out) const;
+	/** G-209: the rules of the game that is played here now, in a few short lines */
+	virtual FString RulesText() const { return FString(); }
 	/** True while one still moves */
 	bool UpdateStools(float DeltaSeconds, bool bAtOnce);
 	void WakeUp();
@@ -326,12 +346,19 @@ protected:
 	double TurnMoved = 0.0;
 	/** His view in the world */
 	FRotator ViewNow() const;
+	/** G-207: he looks from above; [Tab] is what he holds for it (otherwise it stays until the key comes again); how far his eyes are on the way, 0..1 */
+	bool bFromAbove = false;
+	bool bTabHeld = false;
+	float TopShare = 0.f;
+	/** Where his eyes are now, from the stool's place on the floor, and how wide they see */
+	FVector EyeNow() const;
+	float FovNow() const;
 	/** For TactileLocalInput: the right button turns the view while it is held. Let go without a move it was a click, and Action becomes that AltPress.
 	 *  False: there is nothing to do for the game. */
 	bool TakeTurnButton(ERYTactileAction& Action);
 	/** He came to the table seeing himself from behind, and gets that view back */
 	bool bWasThirdPerson = false;
-	/** G-174: he has the card with the points open */
+	/** G-209: he has the card with the rules and the points open */
 	bool bInfoOpen = false;
 	/** G-174: his eye is behind his shoulders now: whoever stands there is left out of this one view (nobody else notices) */
 	void KeepViewFree(bool bSits);

@@ -28,7 +28,6 @@ void UCOMP_PrisonerWatch::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, Watched, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, Noise, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, HonestCount, COND_OwnerOnly);
 }
 
 void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -112,7 +111,6 @@ void UCOMP_PrisonerWatch::HonestWork(ACH_Prisoner* Who, float Scale)
 	if (Relief > 0.1f)
 	{
 		Watch->HonestLeft -= Relief;
-		++Watch->HonestCount;
 		Stash->ReduceSuspicion(Relief);
 	}
 }

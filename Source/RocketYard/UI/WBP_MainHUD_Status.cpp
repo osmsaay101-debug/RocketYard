@@ -70,7 +70,6 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	{
 		HS->SetVerticalAlignment(VAlign_Center);
 	}
-	Txt_SuspicionLabel = nullptr;
 
 	// =========================================================================
 	// 2B. TOP-CENTER: CLEAN TEXT-ONLY DAY & TIME (hasBg=false, borderWidth=0)

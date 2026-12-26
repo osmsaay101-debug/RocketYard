@@ -17,7 +17,8 @@ opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 OUT = opt.get("out", unreal.SystemLibrary.get_project_directory() + "Saved/G128")
 TABLES = {"cards": (unreal.PistiTable, unreal.Vector(1900.0, 530.0, 1.6), 7.0), "okey": (unreal.OkeyTable, unreal.Vector(1900.0, 160.0, 1.6), -9.0)}  # YardSpot, SpawnForCellblock
 STOOL = 71.0                                                                # ASeatedGameTable
-VIEW = dict.fromkeys(("cards", "okey"), (-11.0, 134.0, -46.0, 70.0))        # SeatEye x and z, SeatViewPitch, SeatFov (G-178)
+VIEW = dict.fromkeys(("cards", "okey"), (-18.0, 128.0, -33.0, 85.0))        # SeatEye x and z, SeatViewPitch, SeatFov (G-207)
+TOP = (26.0, 160.0, -70.0, 78.0)                                            # TopEye x and z, TopPitch, TopFov: [Tab] held
 if "view" in opt:
     VIEW = dict.fromkeys(VIEW, tuple(float(v) for v in opt["view"].split(",")))
 SPOTS = ((-52, 0), (0, 72), (0, -72), (-45, 60), (-45, -60), (-80, 0), (-20, 105), (-20, -105))   # StandUp
@@ -115,9 +116,9 @@ def shoot(name, eye, turn, fov=90.0):
     log("picture " + name)
 
 
-def stool_view(name, seat):
+def stool_view(name, seat, view=None):
     fwd, right = frame(name, seat)
-    x, z, pitch, fov = VIEW[name]
+    x, z, pitch, fov = view or VIEW[name]
     return base[name] - fwd * STOOL + fwd * x + V(0, 0, z), R(pitch=pitch, yaw=yaw[name] - 90.0 * seat), fov
 
 
@@ -130,7 +131,11 @@ YARD = to(middle + V(40, 420, 165), middle + V(0, 0, 45))
 DOOR = to(V(12150, -16250, 610), middle + V(0, 0, 60))
 if "okey" in ONLY:
     t = table["okey"]
-    for shot, args in (("okey_101_seat0", (True, 4, 30, 0, 5)), ("okey_plain_seat0", (False, 4, 26, 0, 3)), ("okey_plain_seat2", (False, 4, 9, 2, 8)), ("okey_two", (False, 2, 24, 0, 12))):
+    for seat in range(4):                                                   # G-207, G-208: 101 from all four stools, and from above
+        t.lay_out_for_picture(True, 4, 30, seat, 5)
+        shoot("okey_101_seat%d" % seat, *stool_view("okey", seat))
+        shoot("okey_101_top%d" % seat, *stool_view("okey", seat, TOP))
+    for shot, args in (("okey_101_full_rack", (True, 4, 0, 0, 7)), ("okey_plain_seat0", (False, 4, 26, 0, 3)), ("okey_plain_seat2", (False, 4, 9, 2, 8)), ("okey_two", (False, 2, 24, 0, 12))):
         t.lay_out_for_picture(*args)
         shoot(shot, *stool_view("okey", args[3]))
 if "cards" in ONLY:
@@ -139,6 +144,8 @@ if "cards" in ONLY:
                        ("bury_three", (True, 3, 0, int(opt.get("seat", 2)), 5, 0)), ("bury_three_2", (True, 3, 0, int(opt.get("seat", 2)), 5, 2)), ("bury_four_played", (True, 4, 14, 3, 5, 4))):
         t.lay_out_for_picture(*args)
         shoot(shot, *stool_view("cards", args[3]))
+        if shot in ("pisti_four_seat1", "batak_seat0"):
+            shoot(shot + "_top", *stool_view("cards", args[3], TOP))
 if "yard" in ONLY:
     table["okey"].lay_out_for_picture(True, 4, 30, 0, 5)
     table["cards"].lay_out_for_picture(False, 4, 18, 1, 6)

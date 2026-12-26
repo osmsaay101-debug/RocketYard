@@ -1,5 +1,7 @@
 // G-174 without starting the game: what lies open on the okey table can be read from every stool. All the groups are there, none lies on another one,
 // nothing on the table hides them, and they stand upright and large in the picture, on a wide screen and on a narrow one.
+// G-207, G-208, G-209: from each stool his rack is in the lowest third of the picture, the others, the tea and the ashtrays are in it too; from above the
+// whole table is. No tile touches another one, a glass or an ashtray, and all of his tiles stand between the ends of his rack.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Okey.Opened; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -8,9 +10,57 @@
 
 #include "Activities/OkeyTable.h"
 #include "Algo/Reverse.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
+
+namespace RYOkeyOpenedTestLocal
+{
+	constexpr double TileLong = 4.0, TileWide = 2.9, TileThick = 1.1; // SM_OkeyTile
+
+	FBox TileBox() { return FBox(FVector(-TileLong * 0.5, -TileWide * 0.5, 0.0), FVector(TileLong * 0.5, TileWide * 0.5, TileThick)); }
+
+	/** Two tiles as they lie: is one more than a hair inside the other? (separating axes) */
+	bool Touch(const FTransform& A, const FTransform& B)
+	{
+		constexpr double Hair = 0.03;
+		const FTransform* const Both[2] = { &A, &B };
+		FVector Axis[2][3], Middle[2];
+		double Half[2][3];
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const FVector Size = Both[k]->GetScale3D();
+			Middle[k] = Both[k]->TransformPosition(TileBox().GetCenter());
+			for (int32 i = 0; i < 3; ++i)
+			{
+				Axis[k][i] = Both[k]->GetUnitAxis(static_cast<EAxis::Type>(EAxis::X + i));
+				Half[k][i] = TileBox().GetExtent()[i] * Size[i];
+			}
+		}
+		const auto Apart = [&](const FVector& Along)
+		{
+			double Reach = 0.0;
+			for (int32 k = 0; k < 2; ++k)
+			{
+				for (int32 i = 0; i < 3; ++i) { Reach += Half[k][i] * FMath::Abs(FVector::DotProduct(Axis[k][i], Along)); }
+			}
+			return FMath::Abs(FVector::DotProduct(Middle[1] - Middle[0], Along)) > Reach - Hair;
+		};
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Apart(Axis[0][i]) || Apart(Axis[1][i])) { return false; }
+			for (int32 j = 0; j < 3; ++j)
+			{
+				const FVector Cross = FVector::CrossProduct(Axis[0][i], Axis[1][j]);
+				if (Cross.SizeSquared() > 0.0001 && Apart(Cross.GetSafeNormal())) { return false; }
+			}
+		}
+		return true;
+	}
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYOkeyOpenedTest, "RocketYard.Okey.Opened", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -38,7 +88,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	constexpr double Long = 4.0, Wide = 2.95, Thick = 1.1, Cloth = 58.0; // a tile, as in OkeyTable.cpp
 	const FVector2D Eye2D(Table->SeatEye.X - Table->StoolOut, Table->SeatEye.Z - Cloth);
 
-	// ---- any groups at all, in the four places in front of the players and in the middle of the table
+	// ---- any groups at all in the middle of the table, as they lie at 101 and as a finished hand
 	{
 		FRandomStream Random(174);
 		bool bAll = true, bInside = true, bApart = true;
@@ -54,8 +104,8 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 				Sizes.Add(Random.RandRange(2, n % 7 == 0 ? 13 : 5));
 				Num += Sizes.Last();
 			}
-			const FBox2D Area = bHand ? FBox2D(FVector2D(-14.0, -33.0), FVector2D(24.0, 33.0)) : Table->MeldArea(n % 5);
-			const TArray<AOkeyTable::FMeldPiece> Pieces = AOkeyTable::LayOpen(Sizes, Area, Eye2D, bHand ? 2.6f : 1.5f, bHand ? 25.f : 20.f, bHand);
+			const FBox2D Area = AOkeyTable::MeldField();
+			const TArray<AOkeyTable::FMeldPiece> Pieces = AOkeyTable::LayOpen(Sizes, Area, Eye2D, bHand ? 2.6f : 1.6f, bHand ? 25.f : 10.f, bHand);
 			TArray<int32> Seen;
 			Seen.SetNumZeroed(Sizes.Num());
 			TArray<FBox2D> Cells;
@@ -86,6 +136,25 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("no group on another one, no row behind another one"), bApart);
 		AddInfo(FString::Printf(TEXT("smallest tiles: groups of up to 20 tiles %.2f, a hand of up to 14 %.2f"), Least, LeastHand));
 		TestTrue(TEXT("never smaller than the tiles are"), Least >= 1.f && LeastHand >= 1.8f);
+	}
+
+	// ---- G-208: what the group under the pointer is called
+	{
+		using RYOkey::Make;
+		const uint8 Sign = Make(3, 4); // the okey is the yellow 5
+		const auto Name = [Sign](const TArray<uint8>& Group, bool bPair)
+		{
+			FOkeyMeldShown Meld;
+			Meld.Tiles = Group;
+			Meld.bPair = bPair;
+			return AOkeyTable::MeldName(Meld, Sign);
+		};
+		const FString Blue = AOkeyTable::TileName(RYOkey::FaceOf(Make(2, 7)));
+		TestEqual(TEXT("a run by its colour and its numbers"), Name({ Make(2, 7), Make(2, 8), Make(2, 9) }, false), Blue + TEXT("-8-9"));
+		TestEqual(TEXT("an okey in it is the number that is missing"), Name({ Make(2, 7), Make(3, 5), Make(2, 9) }, false), Blue + TEXT("-8-9"));
+		TestTrue(TEXT("12-13-1 of plain okey"), Name({ Make(2, 12), Make(2, 13), Make(3, 5, 1) }, false).EndsWith(TEXT(" 12-13-1")));
+		TestTrue(TEXT("a set by its number"), Name({ Make(0, 7), Make(1, 7), Make(2, 7) }, false).StartsWith(TEXT("7 ")));
+		TestTrue(TEXT("a pair by its tile"), Name({ Make(2, 7), Make(2, 7, 1) }, true).StartsWith(Blue + TEXT(" ")));
 	}
 
 	// ---- real hands, seen by whoever sits on each of the four stools
@@ -119,6 +188,144 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 		return true;
 	};
 	const double HalfHigh = FMath::Tan(FMath::DegreesToRadians(Table->SeatFov * 0.5)) * 9.0 / 16.0; // the height of the picture is the same on every screen
+	// G-207, G-208, G-209: everything on the table as whoever sits at this machine has it. Seat: his stool
+	int32 Tables = 0, Touching = 0, AtGlass = 0, AtTray = 0, AtRack = 0, OffRack = 0, OffTable = 0, RackLow = 0, RackHigh = 0, Lost = 0, LostAbove = 0, Covered = 0, MostOpen = 0;
+	double SmallPile = 1000.0, SmallAbove = 1000.0, SmallOwn = 1000.0;
+	const FBox Tile0 = RYOkeyOpenedTestLocal::TileBox();
+	const auto CheckTable = [&](int32 Seat)
+	{
+		using RYOkeyOpenedTestLocal::Touch;
+		++Tables;
+		const FTransform Frame = AOkeyTable::SeatFrame(Seat);
+		TArray<const AOkeyTable::FTile*> Lying;
+		for (const AOkeyTable::FTile& Tile : Table->Tiles)
+		{
+			if (Tile.Zone != AOkeyTable::EZone::Thrown || Tile.Place >= Table->NumThrown(Tile.Whose) - 4) // the oldest ones have sunk into the pile
+			{
+				Lying.Add(&Tile);
+			}
+		}
+		struct FRound { FVector2D At; double Radius; bool bGlass; };
+		TArray<FRound> Rounds;
+		for (const bool bGlass : { true, false })
+		{
+			const UInstancedStaticMeshComponent* Mesh = bGlass ? Table->Teas : Table->Ashtrays;
+			for (int32 i = 0; i < Mesh->GetInstanceCount(); ++i)
+			{
+				FTransform At;
+				Mesh->GetInstanceTransform(i, At);
+				Rounds.Add({ FVector2D(At.GetLocation()), bGlass ? 5.4 : 4.7, bGlass });
+			}
+		}
+		TArray<FBox> Woods;
+		for (int32 s = 0; s < 4; ++s)
+		{
+			const UStaticMesh* Mesh = Table->Racks[s]->GetStaticMesh();
+			Woods.Add((Mesh ? Mesh->GetBoundingBox() : FBox(FVector(-5.0, -23.5, 0.0), FVector(4.2, 23.5, 7.3))).TransformBy(Table->Racks[s]->GetRelativeTransform()));
+			for (const FRound& Round : Rounds)
+			{
+				const FBox2D Foot(FVector2D(Woods[s].Min), FVector2D(Woods[s].Max));
+				(Round.bGlass ? AtGlass : AtTray) += FMath::Sqrt(Foot.ComputeSquaredDistanceToPoint(Round.At)) < Round.Radius;
+			}
+		}
+		// All from the seat and all from above: the picture is 2 high and 2 * 16 / 9 wide
+		const auto OnScreen = [&Frame, Table](const FVector& At, const FVector& From, float Pitch, float Fov)
+		{
+			const FTransform See(FRotator(Pitch, 0.f, 0.f), From - FVector(Table->StoolOut, 0.0, 0.0));
+			const FVector P = See.InverseTransformPosition(Frame.InverseTransformPosition(At));
+			return P.X > 1.0 ? FVector2D(P.Y / P.X, P.Z / P.X) / (FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)) * 9.0 / 16.0) : FVector2D(9.0, 9.0);
+		};
+		const auto FromSeat = [&](const FVector& At) { return OnScreen(At, Table->SeatEye, Table->SeatViewPitch, Table->SeatFov); };
+		const auto FromTop = [&](const FVector& At) { return OnScreen(At, Table->TopEye, Table->TopPitch, Table->TopFov); };
+		const auto Inside = [](const FVector2D& At, double Wide) { return FMath::Abs(At.X) < Wide && FMath::Abs(At.Y) < 1.0; };
+		const FVector Eye = Frame.TransformPosition(Table->SeatEye - FVector(Table->StoolOut, 0.0, 0.0));
+
+		for (int32 a = 0; a < Lying.Num(); ++a)
+		{
+			const AOkeyTable::FTile& Tile = *Lying[a];
+			const FBox Whole = Tile0.TransformBy(Tile.Now);
+			const FBox2D Foot(FVector2D(Whole.Min), FVector2D(Whole.Max));
+			OffTable += FMath::Max(Foot.Min.GetAbsMax(), Foot.Max.GetAbsMax()) > 46.6;
+			for (int32 b = a + 1; b < Lying.Num(); ++b)
+			{
+				if (FVector::DistSquared(Tile.Now.GetLocation(), Lying[b]->Now.GetLocation()) < 200.0 && Touch(Tile.Now, Lying[b]->Now))
+				{
+					++Touching;
+					if (Touching < 6)
+					{
+						AddInfo(FString::Printf(TEXT("touching: zone %d of %d place %d and zone %d of %d place %d, seen from stool %d"), static_cast<int32>(Tile.Zone), Tile.Whose, Tile.Place,
+							static_cast<int32>(Lying[b]->Zone), Lying[b]->Whose, Lying[b]->Place, Seat));
+					}
+				}
+			}
+			for (const FRound& Round : Rounds)
+			{
+				(Round.bGlass ? AtGlass : AtTray) += FMath::Sqrt(Foot.ComputeSquaredDistanceToPoint(Round.At)) < Round.Radius;
+			}
+			const FVector Face = Tile.Now.TransformPosition(FVector(0.0, 0.0, 1.1));
+			const double High = (FromSeat(Tile.Now.TransformPosition(FVector(2.0, 0.0, 1.1))) - FromSeat(Tile.Now.TransformPosition(FVector(-2.0, 0.0, 1.1)))).Y * 540.0;
+			if (Tile.Zone == AOkeyTable::EZone::Rack)
+			{
+				if (Tile.Whose == Seat)
+				{
+					// Between the ends of his rack (0.9 thick), in the lowest third of the picture and above the line of text at its edge
+					const FTransform Wood = Table->Racks[Seat]->GetRelativeTransform();
+					for (const double Y : { -1.45, 1.45 })
+					{
+						OffRack += FMath::Abs(Wood.InverseTransformPosition(Tile.Now.TransformPosition(FVector(0.0, Y, 0.0))).Y) > 22.6;
+						RackLow += FromSeat(Tile.Now.TransformPosition(FVector(-2.0, Y, 1.1))).Y < -0.9;
+						RackHigh += FromSeat(Tile.Now.TransformPosition(FVector(2.0, Y, 1.1))).Y > -1.0 / 3.0;
+						Lost += !Inside(FromSeat(Tile.Now.TransformPosition(FVector(0.0, Y, 1.1))), 4.0 / 3.0);
+					}
+					SmallOwn = FMath::Min(SmallOwn, High);
+				}
+				continue;
+			}
+			for (const FBox& Wood : Woods)
+			{
+				AtRack += Wood.Intersect(Whole);
+			}
+			if (Tile.Zone == AOkeyTable::EZone::Meld || Tile.Zone == AOkeyTable::EZone::Middle || Tile.Zone == AOkeyTable::EZone::Thrown)
+			{
+				LostAbove += !Inside(FromTop(Face), 4.0 / 3.0);
+				SmallAbove = FMath::Min(SmallAbove, (FromTop(Tile.Now.TransformPosition(FVector(2.0, 0.0, 1.1))) - FromTop(Tile.Now.TransformPosition(FVector(-2.0, 0.0, 1.1)))).Y * 540.0);
+			}
+			// The last tile of every pile, and the indicator: all of its number is to be seen from every stool
+			if (Tile.Zone == AOkeyTable::EZone::Middle || (Tile.Zone == AOkeyTable::EZone::Thrown && Tile.Place == Table->NumThrown(Tile.Whose) - 1))
+			{
+				SmallPile = FMath::Min(SmallPile, High);
+				Lost += !Inside(FromSeat(Face), 4.0 / 3.0);
+				for (const FVector2D& Point : { FVector2D(0.0, 0.0), FVector2D(-1.6, 0.0), FVector2D(1.6, -1.0), FVector2D(1.6, 1.0) })
+				{
+					const FVector Spot = Tile.Now.TransformPosition(FVector(Point.X, Point.Y, 1.12));
+					bool bCovered = false;
+					for (const AOkeyTable::FTile* Other : Lying)
+					{
+						const FVector From = Other->Now.InverseTransformPosition(Eye), To = Other->Now.InverseTransformPosition(Spot);
+						bCovered |= Other != &Tile && FMath::LineBoxIntersection(Tile0, From, To, To - From);
+					}
+					for (int32 i = 0; i < AOkeyTable::NumSorts && Table->Shown.Phase == EOkeyPhase::Play; ++i)
+					{
+						// The strips above his rack
+						const FTransform Strip = AOkeyTable::SortSpot(i) * Table->RackFrame(Seat);
+						const FVector From = Strip.InverseTransformPosition(Eye), To = Strip.InverseTransformPosition(Spot);
+						bCovered |= FMath::LineBoxIntersection(FBox(FVector(-0.9, -3.3, -0.05), FVector(0.9, 3.3, 0.05)), From, To, To - From);
+					}
+					Covered += bCovered;
+				}
+			}
+		}
+		// The tea, the ashtrays, and the faces of the others (hips 45 up on the stool, the face 61 above them, a little over the table)
+		for (const FRound& Round : Rounds)
+		{
+			Lost += !Inside(FromSeat(FVector(Round.At, 60.0)), 16.0 / 9.0);
+			LostAbove += !Inside(FromTop(FVector(Round.At, 60.0)), 16.0 / 9.0);
+		}
+		for (int32 Other = 1; Other < 4; ++Other)
+		{
+			Lost += !Inside(FromSeat(AOkeyTable::SeatFrame((Seat + Other) % 4).TransformPosition(FVector(6.0 - Table->StoolOut, 0.0, 106.0))), 16.0 / 9.0);
+		}
+	};
 	int32 Finished = 0, Laid = 0, LessThan[2] = { 0, 0 }, Hidden = 0, Outside = 0, Askew = 0, Checked = 0;
 	double SmallHand = 1000.0, SmallGroup = 1000.0;
 	for (int32 Hand = 0; Hand < 8 + 12; ++Hand)
@@ -134,6 +341,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 			{
 				continue;
 			}
+			CheckTable(Seat);
 			int32 Expected = 0;
 			for (const FOkeyMeldShown& Meld : Table->Shown.Melds) { Expected += Meld.Tiles.Num(); }
 			const FTransform View(FRotator(Table->SeatViewPitch, AOkeyTable::SeatFrame(Seat).Rotator().Yaw, 0.f),
@@ -176,6 +384,56 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+	// The most that can ever lie there: all four have opened and have laid down all their tiles but one, and there are four in every pile. Then a whole
+	// hand of 101 before anybody has opened, on a rack that is as full as it gets
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		Table->LayOutForPicture(true, 4, 0, Seat, 7);
+		TestEqual(TEXT("a hand of 21 tiles or, for whoever begins, 22"), Table->Rules.GetHand(Seat).Num(), Seat == 0 ? 22 : 21);
+		CheckTable(Seat);
+		FOkeyShown& Shown = Table->Shown;
+		TArray<uint8> Deck;
+		for (int32 i = 0; i < RYOkey::NumTiles; ++i)
+		{
+			if (i != Shown.Indicator) { Deck.Add(static_cast<uint8>(i)); }
+		}
+		Shown.Melds.Reset();
+		for (int32 m = 0; m < 28; ++m)
+		{
+			FOkeyMeldShown& Meld = Shown.Melds.AddDefaulted_GetRef();
+			Meld.Owner = static_cast<uint8>(m % 4);
+			for (int32 i = 0; i < 3; ++i) { Meld.Tiles.Add(Deck.Pop()); }
+		}
+		for (int32 s = 0; s < 4; ++s)
+		{
+			Shown.InHand[s] = s == Seat ? 0 : 1;
+			Shown.Thrown[s].Tiles.Reset();
+			for (int32 i = 0; i < 4; ++i) { Shown.Thrown[s].Tiles.Add(Deck.Pop()); }
+		}
+		for (uint8& Slot : Table->Rack) { Slot = RYOkey::Closed; }
+		Shown.Stock = static_cast<uint8>(Deck.Num() - 3);
+		Table->Settle(false, true);
+		int32 Open = 0;
+		for (const AOkeyTable::FTile& Tile : Table->Tiles) { Open += Tile.Zone == AOkeyTable::EZone::Meld; }
+		MostOpen = FMath::Max(MostOpen, Open);
+		CheckTable(Seat);
+	}
+	AddInfo(FString::Printf(TEXT("%d tables, up to %d open tiles: %d pairs of tiles touch, %d at a glass, %d at an ashtray, %d at a rack, %d off the cloth"), Tables, MostOpen, Touching, AtGlass, AtTray, AtRack, OffTable));
+	AddInfo(FString::Printf(TEXT("his rack: %d off its ends, %d too low, %d too high, smallest tile %.0f of 1080 lines; last tiles thrown away and indicator: %.0f, %d points covered; %d things not in the picture; from above: smallest %.0f, %d not in the picture"),
+		OffRack, RackLow, RackHigh, SmallOwn, SmallPile, Covered, Lost, SmallAbove, LostAbove));
+	TestEqual(TEXT("all that four players can lay down"), MostOpen, 84);
+	TestEqual(TEXT("no tile touches another one"), Touching, 0);
+	TestEqual(TEXT("no tile and no rack touches a glass of tea"), AtGlass, 0);
+	TestEqual(TEXT("or an ashtray"), AtTray, 0);
+	TestEqual(TEXT("no tile on the table touches a rack"), AtRack, 0);
+	TestEqual(TEXT("all of them on the cloth"), OffTable, 0);
+	TestEqual(TEXT("his tiles stand between the ends of his rack"), OffRack, 0);
+	TestTrue(TEXT("his rack is in the lowest third of the picture, above the line of text"), RackLow == 0 && RackHigh == 0);
+	TestEqual(TEXT("his tiles, the piles, the tea, the ashtrays and the faces of the others are in the picture"), Lost, 0);
+	TestEqual(TEXT("nothing covers the last tile of a pile or the indicator"), Covered, 0);
+	TestTrue(TEXT("these can be read"), SmallOwn > 60.0 && SmallPile > 28.0);
+	TestTrue(TEXT("from above all that lies open can be read, up to the corners"), LostAbove == 0 && SmallAbove > 30.0);
+
 	AddInfo(FString::Printf(TEXT("%d open tiles seen from the stools (%d finished hands, %d tables of 101): lowest picture of a tile %.0f and %.0f of 1080 lines; %d points hidden, %d outside, %d askew"),
 		Checked, Finished, Laid, SmallHand, SmallGroup, Hidden, Outside, Askew));
 	TestTrue(TEXT("there were finished hands and groups of 101 to look at"), Finished == 16 && Laid >= 8);

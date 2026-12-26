@@ -93,6 +93,31 @@ struct FRYSawCut
 	float Depth = 0.f;
 };
 
+/** G-212: a trunk on its way down, as a line that turns about its hinge (world, cm). Only arithmetic: the server asks it who is really under the tree */
+struct FRYTrunkFall
+{
+	/** The far edge of the cut, where it hangs until it lies on the ground */
+	FVector Hinge = FVector::ZeroVector;
+	/** Which way it falls: level, length 1 */
+	FVector Dir = FVector::ForwardVector;
+	/** The middle of the wood is so far behind the hinge */
+	double Back = 0.0;
+	double Length = 450.0;
+	/** At the cut; at the thin end it is half of that */
+	double Radius = 27.0;
+
+	/** Its two ends when it leans so far: 0 = it stands, 90 = level */
+	void At(double Degrees, FVector& OutRoot, FVector& OutTip) const;
+	/** Does the wood touch an upright body (middle, half height, radius) anywhere between these two leans? */
+	bool Meets(double FromDegrees, double ToDegrees, const FVector& Middle, double HalfHeight, double BodyRadius) const;
+	/** Level, from the trunk's line to the side on which this point is */
+	FVector SideOf(const FVector& Point) const;
+
+	/** Which way a tree falls: Blows is the sum of all level blow directions, each as long as the wood it took; Last, the direction of the last one, counts LastWeight blows more.
+	 *  Blows that cancel out: the last one decides */
+	static FVector Weigh(const FVector& Blows, const FVector& Last, double LastWeight);
+};
+
 /** Choppable forest tree: swings of the axe cut into the trunk (a blow on the small sparkle counts double, G-68), then it breaks at the cut and falls (knocking players), logs, regrowth */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AChoppableTree : public AActor
@@ -177,6 +202,26 @@ public:
 	void ShakeFromSaw(const FVector& Into, float Strength, bool bLeaves);
 	/** Server: how many logs it drops if it falls now */
 	int32 CountLogs() const;
+
+	// ------------------------------------------------------------ G-212: which way it falls, and who is under it
+
+	/** All blows together say which way it falls; the last one counts for so many more */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting|Fall", meta = (ClampMin = "0"))
+	float LastBlowWeight = 3.f;
+
+	/** So much of its height is trunk that knocks somebody over; the rest is thin twigs and leaves */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting|Fall", meta = (ClampMin = "0.1", ClampMax = "1"))
+	float TrunkPart = 0.75f;
+
+	/** Whoever is under it is thrown aside so fast, and up (cm/s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting|Fall")
+	float PushSide = 430.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting|Fall")
+	float PushUp = 170.f;
+
+	/** ... and is on his feet again after this long (s); the last 1.2 s of it he is getting up (ACH_Prisoner), so he lies there for 1.8 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting|Fall", meta = (ClampMin = "2.5"))
+	float KnockSeconds = 3.f;
 
 	/** One-off hit effects. Kind: 0 a chop, 1 a chop on the sparkle, 3 the felling blow, 4 sawn through */
 	UFUNCTION(NetMulticast, Unreliable)
@@ -270,8 +315,10 @@ private:
 	void StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* Chopper, bool bSaw);
 	/** How high above the ground a tool that hits the trunk there begins the cut (cm) */
 	float CutHeight(const FVector& At, bool bSaw) const;
-	/** Server: through */
-	void Fell(FVector Dir);
+	/** G-212, server: a blow or bite in this direction took so much wood */
+	void NoteBlow(const FVector& Dir, float Wood);
+	/** Server: through. Dir: the last blow */
+	void Fell(const FVector& Dir);
 	/** How far the blade is in at this depth (0 .. 1), in the tree mesh's cm */
 	float CutDepthCm(float Depth) const;
 	/** How steeply the upper and the lower face of the cut open */
@@ -365,12 +412,22 @@ private:
 	void SpawnFallenLogs();
 	/** Lays a log on the ground beside the fallen trunk; both of its ends follow the slope */
 	FTransform LogPlace(const FVector& Dir, int32 Index, float Offset, float Turn) const;
-	void CheckFallingTreeKnockback();
+	/** G-212, server: the trunk as it falls now */
+	FRYTrunkFall TrunkNow() const;
+	/** Server, every frame of the fall: whoever the trunk has come down on since the last one is knocked over, each of them once */
+	void SweepTrunk(float Elapsed);
+	/** The speed that throws him out from under it to where he can lie: not into a wall, another tree or the sea, not over an edge */
+	FVector PushOut(const ACH_Prisoner& Who, const FVector& Aside) const;
 	/** G-03: the stump and the standing trunk have the same footprint, so the stump that appears when the tree
 	 *  starts to fall does not come up inside the prisoners who stand against the trunk (they were thrown on top) */
 	void FitStumpToTrunk();
 
-	bool bKnockbackApplied = false;
+	// ---- G-212, server
+	FVector BlowSum = FVector::ZeroVector;
+	float SweptTo = 0.f;
+	bool bSwept = true;
+	TArray<TWeakObjectPtr<ACH_Prisoner>> Struck;
+
 	bool bVisualsReady = false;
 	float HitWobbleTimer = 0.f;
 	float TrunkSurfaceRadius = 30.f;
@@ -387,4 +444,6 @@ private:
 	bool bCoopFell = false;
 	TArray<TWeakObjectPtr<ACH_Prisoner>> CoopChoppers;
 	int32 LastLogsDropped = 0;
+
+	friend class FRYTreeFallTest;
 };

@@ -33,6 +33,8 @@ namespace RYSeatedTable
 	constexpr double MostYaw = 70.0;
 	constexpr double LowestPitch = -70.0;
 	constexpr double HighestPitch = 10.0;
+	// ARYCameraManager::UpdateViewTargetInternal follows a held view this quickly (FollowSpeed)
+	constexpr double CameraFollows = 6.0;
 }
 
 ASeatedGameTable::ASeatedGameTable()
@@ -708,6 +710,8 @@ void ASeatedGameTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	LocalSitter = Prisoner;
 	LocalSeat = SeatOf(Prisoner);
 	bInfoOpen = false;
+	bFromAbove = bTabHeld = false;
+	TopShare = 0.f;
 	Pointer = FVector2D(0.0, -0.12);
 	ViewTurn = FRotator::ZeroRotator;
 	bTurning = false;
@@ -725,8 +729,34 @@ void ASeatedGameTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecon
 	URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
 	if (Tactile && LocalSeat != INDEX_NONE)
 	{
-		const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
-		Tactile->LocalHoldCloseUp(Seat.TransformPosition(SeatEye), ViewNow(), SeatFov);
+		const APlayerController* PC = Cast<APlayerController>(Prisoner->GetController());
+		if (PC && PC->WasInputKeyJustPressed(EKeys::H))
+		{
+			LocalToggleRules();
+		}
+		if (bTabHeld && !(PC && PC->IsInputKeyDown(EKeys::Tab)))
+		{
+			bFromAbove = bTabHeld = false;
+		}
+		const FVector OldEye = EyeNow();
+		const FRotator OldView = ViewNow();
+		const float OldFov = FovNow();
+		const float OldShare = TopShare;
+		TopShare = FMath::Clamp(TopShare + (bFromAbove ? DeltaSeconds : -DeltaSeconds) / TopSeconds, 0.f, 1.f);
+		FVector Eye = EyeNow();
+		FRotator View = ViewNow();
+		float Fov = FovNow();
+		if (TopShare != OldShare)
+		{
+			// The camera only follows softly, half a second behind: it is sent so far ahead that it is where it should be now
+			const double Ahead = 1.0 / FMath::Clamp(RYSeatedTable::CameraFollows * DeltaSeconds, 0.02, 1.0) - 1.0;
+			Eye += (Eye - OldEye) * Ahead;
+			View.Pitch += (View.Pitch - OldView.Pitch) * Ahead;
+			View.Yaw += (View.Yaw - OldView.Yaw) * Ahead;
+			Fov += (Fov - OldFov) * static_cast<float>(Ahead);
+			TactileLocalLook(Prisoner, FVector2D::ZeroVector); // the pointer stays on the screen
+		}
+		Tactile->LocalHoldCloseUp(SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(Eye), View, FMath::Clamp(Fov, 40.f, 120.f));
 		KeepViewFree(true);
 	}
 }
@@ -778,8 +808,20 @@ FRotator ASeatedGameTable::GetSeatLook(const ACH_Prisoner* Prisoner) const
 
 FRotator ASeatedGameTable::ViewNow() const
 {
+	// From above he sees the table as it is, however he had turned his head
 	const double Yaw = LocalSeat != INDEX_NONE ? SeatPoints[LocalSeat]->GetComponentRotation().Yaw : 0.0;
-	return FRotator(SeatViewPitch + ViewTurn.Pitch, Yaw + ViewTurn.Yaw, 0.f);
+	const double Share = FMath::SmoothStep(0.0, 1.0, static_cast<double>(TopShare));
+	return FRotator(FMath::Lerp(SeatViewPitch + ViewTurn.Pitch, static_cast<double>(TopPitch), Share), Yaw + ViewTurn.Yaw * (1.0 - Share), 0.0);
+}
+
+FVector ASeatedGameTable::EyeNow() const
+{
+	return FMath::Lerp(SeatEye, TopEye, FMath::SmoothStep(0.0, 1.0, static_cast<double>(TopShare)));
+}
+
+float ASeatedGameTable::FovNow() const
+{
+	return FMath::Lerp(SeatFov, TopFov, FMath::SmoothStep(0.f, 1.f, TopShare));
 }
 
 bool ASeatedGameTable::TakeTurnButton(ERYTactileAction& Action)
@@ -824,7 +866,7 @@ bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D&
 		return true;
 	}
 	// Never off the screen: a narrow window shows less of the sides, a wide one more (G-174)
-	const double High = FMath::Tan(FMath::DegreesToRadians(SeatFov * 0.5)) * 9.0 / 16.0;
+	const double High = FMath::Tan(FMath::DegreesToRadians(FovNow() * 0.5)) * 9.0 / 16.0;
 	double Wide = High * 16.0 / 9.0;
 	const APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
 	int32 X = 0, Y = 0;
@@ -848,7 +890,7 @@ FRYTactileAim ASeatedGameTable::PointerAim() const
 	if (LocalSeat != INDEX_NONE)
 	{
 		const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
-		Aim.ViewLoc = Seat.TransformPosition(SeatEye);
+		Aim.ViewLoc = Seat.TransformPosition(EyeNow());
 		Aim.ViewDir = ViewNow().RotateVector(FVector(1.0, Pointer.X, Pointer.Y)).GetSafeNormal();
 		Aim.ViewRot = Aim.ViewDir.Rotation();
 	}
@@ -862,7 +904,7 @@ void ASeatedGameTable::PointAt(const FVector& World)
 		return;
 	}
 	const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
-	const FVector To = ViewNow().UnrotateVector(World - Seat.TransformPosition(SeatEye));
+	const FVector To = ViewNow().UnrotateVector(World - Seat.TransformPosition(EyeNow()));
 	if (To.X > 1.0)
 	{
 		Pointer = FVector2D(To.Y / To.X, To.Z / To.X);
@@ -884,7 +926,8 @@ void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 		Prisoner->ToggleCameraPerspective();
 	}
 	bWasThirdPerson = false;
-	bInfoOpen = false;
+	bInfoOpen = bFromAbove = bTabHeld = false;
+	TopShare = 0.f;
 	bTurning = false;
 	ViewTurn = FRotator::ZeroRotator;
 	KeepViewFree(false);
@@ -895,6 +938,13 @@ void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 
 void ASeatedGameTable::LocalToggleInfo()
 {
+	const APlayerController* PC = LocalSitter.IsValid() ? Cast<APlayerController>(LocalSitter->GetController()) : nullptr;
+	bTabHeld = LocalSeat != INDEX_NONE && PC && PC->IsInputKeyDown(EKeys::Tab);
+	bFromAbove = LocalSeat != INDEX_NONE && (bTabHeld || !bFromAbove);
+}
+
+void ASeatedGameTable::LocalToggleRules()
+{
 	bInfoOpen = LocalSeat != INDEX_NONE && !bInfoOpen;
 }
 
@@ -903,9 +953,16 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 	if (bInfoOpen)
 	{
 		Out.StatusTail = FText::GetEmpty(); // the clock and the points stand on the card
-		const FText Look = INVTEXT("Sağ Tık basılı + Fare: etrafa bak\nT: kamerayı sıfırla"); // G-178
-		Out.Subtitle = Out.Subtitle.IsEmpty() ? Look : FText::Format(INVTEXT("{0}\n{1}"), Out.Subtitle, Look);
-		Out.Info = FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Kapat"));
+		TArray<FString> Lines;
+		for (const FString& Part : { Out.Subtitle.ToString(), RulesText(), FString(TEXT("Tab basılı: tepeden bak\nSağ Tık basılı + Fare: etrafa bak\nT: kamerayı sıfırla")) })
+		{
+			if (!Part.IsEmpty())
+			{
+				Lines.Add(Part);
+			}
+		}
+		Out.Subtitle = FText::FromString(FString::Join(Lines, TEXT("\n")));
+		Out.Info = FRYTactileHudControl(INVTEXT("H"), INVTEXT("Kapat"));
 		return;
 	}
 	Out.bPanelAside = false;
@@ -915,7 +972,7 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 	Out.Progress = -1.f;
 	Out.Meters.Reset();
 	Out.TallyDone = Out.TallyOf = 0;
-	Out.Info = ViewTurn.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Bilgi")) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
+	Out.Info = ViewTurn.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Tepeden bak, H: kurallar")) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
 }
 
 FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)

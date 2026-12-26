@@ -421,6 +421,25 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the pointer reaches each of the four cards"), bRight && Reached.Num() == 4);
 		PointAt(Table->GetActorTransform().TransformPosition(FVector(0.0, 0.0, 58.0)));
 		TestEqual(TEXT("beside the cards it chooses none"), Table->Pointed, static_cast<int32>(INDEX_NONE));
+		{
+			// G-207: from above and back; his cards stay where they are
+			const FVector Low = Table->PointerAim().ViewLoc, FanAt = Fan.GetLocation();
+			Table->LocalToggleInfo();
+			Wait(0.25f);
+			TestTrue(TEXT("he sees the table from above"), Table->IsFromAbove() && Table->PointerAim().ViewLoc.Z > Low.Z + 20.0 && (Table->FanOf(0) * Table->GetActorTransform()).GetLocation().Equals(FanAt, 0.01));
+			Table->LocalToggleInfo();
+			Wait(0.25f);
+			TestTrue(TEXT("and as before"), Table->PointerAim().ViewLoc.Equals(Low, 0.01));
+			// G-209: the card he points at rises 1.5 cm and leans towards him. No card beside the table, the rules open with [H]
+			const FTransform Rest = Table->FanCard(Fan, 1, Hand.Num(), true, 0.f), Chosen = Table->FanCard(Fan, 1, Hand.Num(), true, 1.f);
+			const double Lean = FVector::DotProduct(Chosen.GetUnitAxis(EAxis::X), Rest.GetUnitAxis(EAxis::Z));
+			TestTrue(TEXT("the card under the pointer"), FMath::IsNearlyEqual(FVector::DotProduct(Chosen.GetLocation() - Rest.GetLocation(), Rest.GetUnitAxis(EAxis::X)), 1.5, 0.05) && Lean > 0.1 && Lean < 0.2);
+			FRYTactileHudState Line, Rules;
+			TestTrue(TEXT("one line"), Table->TactileHudState(P[0], Line) && Line.bThin && !Line.bPanelAside);
+			Table->LocalToggleRules();
+			TestTrue(TEXT("the rules"), Table->TactileHudState(P[0], Rules) && Rules.bPanelAside && Rules.Subtitle.ToString().Contains(Table->RulesText()) && Table->RulesText().Len() > 50);
+			Table->LocalToggleRules();
+		}
 		PointAt(Table->FanCard(Fan, 2, Hand.Num(), true, 0.f).TransformPosition(FVector(3.0, -2.0, 0.0)));
 		Wait(0.5f);
 		Camera.Shoot(World, TEXT("4_look_at_card"), P[0]);
