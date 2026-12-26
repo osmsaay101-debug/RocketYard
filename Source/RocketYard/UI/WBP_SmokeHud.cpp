@@ -132,7 +132,7 @@ void UWBP_SmokeHud::Show(const FRYSmokeHud* What)
 			const float Right = Side ? 0.f : 1.f;
 			S->SetAnchors(FAnchors(Right, 1.f, Right, 1.f));
 			S->SetAlignment(FVector2D(Right, 1.0));
-			S->SetPosition(Side ? FVector2D(26.0, -26.0) : FVector2D(-26.0, -112.0)); // the quota of the day is below it
+			S->SetPosition(Side ? FVector2D(26.0, -66.0) : FVector2D(-26.0, -112.0)); // the line of the table is below it, or the quota of the day
 		}
 	}
 }

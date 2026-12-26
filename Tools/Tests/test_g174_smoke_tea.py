@@ -2,11 +2,12 @@
 # away half smoked, sits down at the okey table, taps the ash off, stubs the next one out in the ashtray and drinks a sip. The host does the same before his own
 # eyes for the pictures. His keys go through UCOMP_Smoking::Debug_Key on his own machine, the RPCs over the network.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g174_smoke_tea.py
-import os, sys, unreal
+import os, sys, time, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 V, L = unreal.Vector, unreal.RYTestLibrary
+S = {}
 
 
 def srv(k):
@@ -60,9 +61,28 @@ def table_tea(k):
     return min(T.actors(k, unreal.TableTea), key=lambda t: (t.get_actor_location() - there).length())
 
 
+def clock(k):
+    return T.G.get_time_seconds(T.world(k))
+
+
+def mark():
+    S["clock"], S["wall"] = [clock(k) for k in (0, 1)], time.time()
+
+
+def runs(where):
+    """On 2026-12-26 both worlds stood still from about the first sip to the end of the run (cause not found, the sip itself is not ruled out): what comes after proves nothing then"""
+    wall, gone = time.time() - S["wall"], [clock(k) - S["clock"][k] for k in (0, 1)]
+    T.check("the game clock runs: " + where, min(gone) > wall * 0.5, "%.2f and %.2f s in %.2f s" % (gone[0], gone[1], wall))
+
+
+def at_tray(what, act):
+    """Of the guest, while it happens"""
+    T.check(what, smoking(T.pawn(1)).debug_why().startswith("act %d " % act), smoking(T.pawn(1)).debug_why())
+
+
 def why(label):
     for k in (0, 1):
-        T.log("%s, %s: server %s | own %s | %s" % (label, T.side(k), smoking(srv(k)).debug_state(), smoking(T.pawn(k)).debug_state(), smoking(T.pawn(k)).debug_why()))
+        T.log("clock %.2f, %s, %s: server %s | own %s | %s" % (clock(k), label, T.side(k), smoking(srv(k)).debug_state(), smoking(T.pawn(k)).debug_state(), smoking(T.pawn(k)).debug_why()))
 
 
 def expect(what, state):
@@ -112,8 +132,10 @@ T.run("g174_smoke_tea", [
     (0.3, lambda: place(T.actors(0, unreal.OkeyTable)[0], ((0, -125), (0, 125)), 95.0)), (0.9, lambda: face(unreal.OkeyTable, 30)),
     (0.5, lambda: L.press_use_key(T.pawn(0).get_interaction_component())), (0.8, lambda: face(unreal.OkeyTable, 30)),
     (0.3, lambda: L.press_use_key(T.pawn(1).get_interaction_component())), (1.2, lambda: key("7")), (0.1, lambda: key("7", False)), (3.6, c_table),
-    (0.4, lambda: key("X")), (0.75, lambda: look_at_table("sip")), (1.6, c_tea), (0.1, lambda: look_at_table("one_sip_less")),
-    (0.2, lambda: key("R")), (0.12, lambda: key("R", False)), (0.55, lambda: look_at_table("ash")), (1.4, lambda: expect("the ash is off, it burns on", "0 1 18/20")),
-    (0.2, lambda: key("R")), (0.6, lambda: why("while it is pressed")), (0.2, lambda: key("R", False)), (0.2, lambda: look_at_table("stub")),
-    (1.6, lambda: expect("stubbed out in the ashtray", "255 0 18/20")), (0.2, lambda: look_at_table("after")),
+    (0.2, mark), (0.2, lambda: key("R")), (0.12, lambda: key("R", False)), (0.45, lambda: at_tray("a short press taps the ash off", 7)), (0.1, lambda: look_at_table("ash")),
+    (1.4, lambda: expect("it burns on", "0 1 18/20")),
+    (0.2, lambda: key("R")), (0.75, lambda: at_tray("held, it is pressed out", 8)), (0.1, lambda: key("R", False)), (0.1, lambda: look_at_table("stub")),
+    (1.8, lambda: expect("stubbed out in the ashtray", "255 0 18/20")), (0.1, lambda: runs("before the first sip")),
+    (0.2, mark), (0.2, lambda: key("X")), (0.75, lambda: look_at_table("sip")), (1.6, c_tea), (0.1, lambda: look_at_table("one_sip_less")), (0.5, lambda: runs("after the first sip")),
+    (0.2, mark), (8.0, lambda: runs("ten seconds later")),
 ])
