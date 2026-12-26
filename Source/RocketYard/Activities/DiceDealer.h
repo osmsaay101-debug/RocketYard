@@ -80,6 +80,7 @@ public:
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual bool TactilePutsToolAway() const override { return true; }
+	virtual bool TactileDarkensLamp() const override { return true; }
 
 	/** G-09: which of the casino ship's dice tables this is (set when it is spawned) */
 	UPROPERTY(ReplicatedUsing = OnRep_TableIndex, BlueprintReadOnly, Category = "RocketYard|Dice")

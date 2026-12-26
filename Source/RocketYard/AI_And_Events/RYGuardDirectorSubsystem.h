@@ -22,7 +22,7 @@ enum class EContrabandPocketResult : uint8
 /**
  * G-106: lightweight server-only Alien-style guard director.
  *  - Evaluates 3-tier guard reaction when a prisoner pockets contraband (no 2D choice popup).
- *  - Daytime: periodically sends at most one idle guard to watch one of the 4 work zones (farm, logging, fishing pier, mine entrance).
+ *  - Daytime: sends the road's guard from one work place to the next (G-171), each visit followed by a break somewhere else.
  *  - Night: tracks a Menace Gauge (0..100) outside the safe dorm pier and cellblock; if high for too long, pulls the guard away to avoid camping.
  *  - Tracks fuse-box sabotage count so guards inspect the fuse box more often after 2+ sabotages.
  */
@@ -116,6 +116,7 @@ private:
 	int32 MenaceRetreatCount = 0;
 
 	float NextDayWatchTimer = 25.f;
-	int32 NextDayWatchZoneIndex = 0;
+	/** G-171: when each area of RYGuardWays had its last visit */
+	TArray<double> LastVisits;
 	float NextFuseInspectTimer = 20.f;
 };

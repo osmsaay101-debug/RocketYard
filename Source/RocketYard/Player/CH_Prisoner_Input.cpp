@@ -130,6 +130,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
 		PlayerInputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACH_Prisoner::HandleWheelUp);
 		PlayerInputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACH_Prisoner::HandleWheelDown);
+		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &ACH_Prisoner::HandleStationKey); // G-168
+		PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, this, &ACH_Prisoner::HandleStationKey);
 	}
 }
 
@@ -318,6 +320,14 @@ void ACH_Prisoner::HandleWheelDown()
 	}
 }
 
+void ACH_Prisoner::HandleStationKey(FKey Key)
+{
+	if (TactileComponent)
+	{
+		TactileComponent->LocalKey(Key);
+	}
+}
+
 void ACH_Prisoner::SetMouseSensitivity(float NewSensitivity)
 {
 	MouseSensitivity = FMath::Clamp(NewSensitivity, 0.2f, 2.5f);
@@ -340,7 +350,7 @@ void ACH_Prisoner::SetInvertMouseY(bool bInvert)
 
 void ACH_Prisoner::HandleToggleCamera()
 {
-	if (!ASeatedGameTable::SatOn(this)) // G-128: the view over a game table stands still
+	if (!ASeatedGameTable::SatOn(this) && !(TactileComponent && TactileComponent->LocalKey(EKeys::C))) // G-128: the view over a game table stands still
 	{
 		ToggleCameraPerspective();
 	}

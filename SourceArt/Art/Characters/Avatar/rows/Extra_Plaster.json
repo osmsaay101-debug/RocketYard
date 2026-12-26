@@ -5,21 +5,37 @@
  "colours": [],
  "npc": false,
  "hide_hair": false,
- "tris": 664,
+ "tris": 240,
  "shapes": [
+  "Bulk",
+  "Cheeks",
+  "EyeGap",
+  "EyeSize",
+  "Fat",
   "HeadSize",
-  "HeadWide"
+  "HeadWide",
+  "Jaw",
+  "LidLow",
+  "MouthCurve",
+  "MouthSide",
+  "MouthWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide",
+  "Thin"
  ],
  "box": [
   [
-   0.05299999937415123,
-   -0.13099999725818634,
-   1.621000051498413
+   0.09700000286102295,
+   -0.16099999845027924,
+   1.315000057220459
   ],
   [
-   0.12200000137090683,
-   -0.07400000095367432,
-   1.684999942779541
+   0.15399999916553497,
+   -0.11999999731779099,
+   1.3760000467300415
   ]
  ]
 }

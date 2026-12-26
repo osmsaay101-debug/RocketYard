@@ -118,3 +118,24 @@ float FRYTrade::GetRefusalCost(int32 Asked, int32 Price)
 	const FRYHaggleRow& Haggle = GetHaggle();
 	return Haggle.RefusalCost + Haggle.RefusalCostOver * FMath::Max(0.f, static_cast<float>(Asked) / FMath::Max(1, Price) - 1.f);
 }
+
+bool FRYTrade::IsAbsurd(float Chance)
+{
+	return Chance < GetHaggle().AbsurdBelow;
+}
+
+float FRYTrade::GetPatienceLoss(int32 Asked, int32 Price, float Chance)
+{
+	return GetRefusalCost(Asked, Price) + (IsAbsurd(Chance) ? GetHaggle().AbsurdPatience : 0.f);
+}
+
+float FRYTrade::GetPriceLeft(int32 Strikes)
+{
+	const TArray<float>& Cuts = GetHaggle().AbsurdCuts;
+	float Left = 1.f;
+	for (int32 i = 0; i < FMath::Min(Strikes, Cuts.Num()); ++i)
+	{
+		Left *= 1.f - FMath::Clamp(Cuts[i], 0.f, 1.f);
+	}
+	return Left;
+}

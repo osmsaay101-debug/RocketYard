@@ -14,6 +14,35 @@ namespace RYCasino
 		constexpr double CellX = 118.0, CellY = -30.5, Cell = 13.0;
 		constexpr double DozenY = 8.5, EvenY = 19.5, ClothEnd = 30.5;
 		constexpr double ZeroX = 106.0, RowEnd = 287.0;
+		// G-168: so near to a line a chip lies on it; the outer edge of a street is reached from outside the cloth as well
+		constexpr double NearLine = 2.6, OutsideEdge = 3.0;
+		constexpr int32 SplitsInStreet = 24, SplitsWithoutZero = 57;
+
+		/** G-168: the numbers of a split, a corner or a street, the smallest first; how many */
+		int32 InnerNumbers(int32 Field, int32 (&Out)[4])
+		{
+			if (Field >= FirstStreet)
+			{
+				for (int32 i = 0; i < 3; ++i)
+				{
+					Out[i] = (Field - FirstStreet) * 3 + 1 + i;
+				}
+				return 3;
+			}
+			if (Field >= FirstCorner)
+			{
+				const int32 i = Field - FirstCorner;
+				Out[0] = i / 2 * 3 + i % 2 + 1;
+				Out[1] = Out[0] + 1;
+				Out[2] = Out[0] + 3;
+				Out[3] = Out[0] + 4;
+				return 4;
+			}
+			const int32 i = Field - FirstSplit;
+			Out[0] = i < SplitsInStreet ? i / 2 * 3 + i % 2 + 1 : i < SplitsWithoutZero ? i - SplitsInStreet + 1 : 0;
+			Out[1] = i < SplitsInStreet ? Out[0] + 1 : i < SplitsWithoutZero ? Out[0] + 3 : i - SplitsWithoutZero + 1;
+			return 2;
+		}
 	}
 
 	int32 NumberInPocket(int32 Pocket)
@@ -40,74 +69,152 @@ namespace RYCasino
 		return Number > 0 && ((Number <= 10 || (Number >= 19 && Number <= 28)) ? bOdd : !bOdd);
 	}
 
-	int32 FieldPays(int32 Field, int32 Number)
+	bool FieldCovers(int32 Field, int32 Number)
 	{
 		if (Field < 0 || Field >= NumFields || Number < 0 || Number >= NumPockets)
 		{
-			return 0;
+			return false;
 		}
 		if (Field < NumPockets)
 		{
-			return Field == Number ? 36 : 0;
+			return Field == Number;
+		}
+		if (Field >= FirstSplit)
+		{
+			int32 On[4];
+			for (int32 i = InnerNumbers(Field, On) - 1; i >= 0; --i)
+			{
+				if (On[i] == Number)
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 		if (Number == 0)
 		{
-			return 0;
+			return false;
 		}
 		if (Field < FirstDozen)
 		{
-			return (Number - 1) % 3 == Field - FirstRow ? 3 : 0;
+			return (Number - 1) % 3 == Field - FirstRow;
 		}
 		if (Field < FirstEven)
 		{
-			return (Number - 1) / 12 == Field - FirstDozen ? 3 : 0;
+			return (Number - 1) / 12 == Field - FirstDozen;
 		}
 		const bool bWins[6] = { Number <= 18, Number % 2 == 0, IsRed(Number), !IsRed(Number), Number % 2 == 1, Number >= 19 };
-		return bWins[Field - FirstEven] ? 2 : 0;
+		return bWins[Field - FirstEven];
+	}
+
+	int32 FieldTimes(int32 Field)
+	{
+		return Field < 0 || Field >= NumFields ? 0
+			: Field < NumPockets ? 36
+			: Field < FirstEven ? 3
+			: Field < FirstSplit ? 2
+			: Field < FirstCorner ? 18
+			: Field < FirstStreet ? 9
+			: 12;
+	}
+
+	int32 FieldPays(int32 Field, int32 Number)
+	{
+		return FieldCovers(Field, Number) ? FieldTimes(Field) : 0;
+	}
+
+	FBox2D FieldBox(int32 Field)
+	{
+		const auto Box = [](double X, double Y, double Long, double Wide) { return FBox2D(FVector2D(X, Y), FVector2D(X + Long, Y + Wide)); };
+		if (Field <= 0 || Field >= FirstSplit)
+		{
+			return Box(ZeroX, CellY, CellX - ZeroX, 3.0 * Cell);
+		}
+		if (Field < NumPockets)
+		{
+			return Box(CellX + Cell * ((Field - 1) / 3), CellY + Cell * ((Field - 1) % 3), Cell, Cell);
+		}
+		if (Field < FirstDozen)
+		{
+			return Box(CellX + Cell * 12.0, CellY + Cell * (Field - FirstRow), Cell, Cell);
+		}
+		if (Field < FirstEven)
+		{
+			return Box(CellX + Cell * 4.0 * (Field - FirstDozen), DozenY, Cell * 4.0, EvenY - DozenY);
+		}
+		return Box(CellX + Cell * 2.0 * (Field - FirstEven), EvenY, Cell * 2.0, ClothEnd - EvenY);
 	}
 
 	FVector2D FieldMiddle(int32 Field)
 	{
-		if (Field <= 0 || Field >= NumFields)
+		if (Field < FirstSplit || Field >= NumFields)
 		{
-			return FVector2D(0.5 * (ZeroX + CellX), CellY + 1.5 * Cell);
+			return FieldBox(Field).GetCenter();
 		}
-		if (Field < NumPockets)
-		{
-			return FVector2D(CellX + Cell * ((Field - 1) / 3 + 0.5), CellY + Cell * ((Field - 1) % 3 + 0.5));
-		}
-		if (Field < FirstDozen)
-		{
-			return FVector2D(CellX + Cell * 12.5, CellY + Cell * (Field - FirstRow + 0.5));
-		}
-		if (Field < FirstEven)
-		{
-			return FVector2D(CellX + Cell * 4.0 * (Field - FirstDozen + 0.5), 0.5 * (DozenY + EvenY));
-		}
-		return FVector2D(CellX + Cell * 2.0 * (Field - FirstEven + 0.5), 0.5 * (EvenY + ClothEnd));
+		int32 On[4];
+		const int32 Num = InnerNumbers(Field, On);
+		const FVector2D First = FieldBox(On[0]).GetCenter(), Last = FieldBox(On[Num - 1]).GetCenter();
+		return Num == 3 ? FVector2D(First.X, CellY)      // the outer edge of the street
+			: On[0] == 0 ? FVector2D(CellX, Last.Y)      // the zero's box is not as long as a number's
+			: 0.5 * (First + Last);                      // the line between the two; the corner lies between its first and its fourth
 	}
 
 	int32 FieldAt(const FVector2D& Spot)
 	{
-		if (Spot.X < ZeroX || Spot.X > RowEnd || Spot.Y < CellY || Spot.Y > ClothEnd)
+		if (Spot.X < ZeroX || Spot.X > RowEnd || Spot.Y < CellY - OutsideEdge || Spot.Y > ClothEnd)
 		{
 			return INDEX_NONE;
 		}
 		const int32 Column = FMath::FloorToInt32((Spot.X - CellX) / Cell);
-		if (Spot.Y < DozenY)
+		if (Spot.Y >= DozenY)
 		{
-			const int32 Row = FMath::Clamp(FMath::FloorToInt32((Spot.Y - CellY) / Cell), 0, 2);
-			return Spot.X < CellX ? 0 : Column >= 12 ? FirstRow + Row : Column * 3 + Row + 1;
+			return Column < 0 || Column >= 12 ? INDEX_NONE : Spot.Y < EvenY ? FirstDozen + Column / 4 : FirstEven + Column / 2;
 		}
-		if (Column < 0 || Column >= 12)
+		if (Column >= 0 && Column < 12 && Spot.Y < CellY + NearLine)
+		{
+			return FirstStreet + Column;
+		}
+		if (Spot.Y < CellY)
 		{
 			return INDEX_NONE;
 		}
-		return Spot.Y < EvenY ? FirstDozen + Column / 4 : FirstEven + Column / 2;
+		const int32 Row = FMath::Clamp(FMath::FloorToInt32((Spot.Y - CellY) / Cell), 0, 2);
+		if (Column >= 12)
+		{
+			return FirstRow + Row;
+		}
+		// Line: between two streets (0: between the zero and the first). Seam: between two rows
+		const int32 Line = FMath::RoundToInt32((Spot.X - CellX) / Cell), Seam = FMath::RoundToInt32((Spot.Y - CellY) / Cell);
+		const bool bLine = Line >= 0 && Line < 12 && FMath::Abs(Spot.X - CellX - Line * Cell) < NearLine;
+		const bool bSeam = (Seam == 1 || Seam == 2) && FMath::Abs(Spot.Y - CellY - Seam * Cell) < NearLine;
+		if (bLine && Line == 0)
+		{
+			return FirstSplit + SplitsWithoutZero + Row;
+		}
+		if (Column < 0)
+		{
+			return 0;
+		}
+		if (bLine)
+		{
+			return bSeam ? FirstCorner + (Line - 1) * 2 + Seam - 1 : FirstSplit + SplitsInStreet + (Line - 1) * 3 + Row;
+		}
+		return bSeam ? FirstSplit + Column * 2 + Seam - 1 : Column * 3 + Row + 1;
 	}
 
 	FString FieldName(int32 Field)
 	{
+		if (Field >= FirstSplit && Field < NumFields)
+		{
+			int32 On[4];
+			const int32 Num = InnerNumbers(Field, On);
+			FString Name = FString::FromInt(On[0]);
+			for (int32 i = 1; i < Num; ++i)
+			{
+				Name += FString::Printf(TEXT("/%d"), On[i]);
+			}
+			return Name;
+		}
 		static const TCHAR* Even[] = { TEXT("1-18"), TEXT("Çift"), TEXT("Kırmızı"), TEXT("Siyah"), TEXT("Tek"), TEXT("19-36") };
 		return Field < 0 || Field >= NumFields ? FString()
 			: Field < NumPockets ? FString::FromInt(Field)

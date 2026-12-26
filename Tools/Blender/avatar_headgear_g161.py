@@ -1119,12 +1119,14 @@ def hat_guardcap():
         R = .214 + .100 * step(.030, .110, q[:, 2]) - .006 * np.abs(np.sin(ang(q) * 4)) - .004 * vnoise(q, 14, 5)
         return smax(smax(r - R, q[:, 2] - top + .16 * r * r, .035), .022 - q[:, 2], .01)
     pipe = lambda q: np.hypot(cap_top(q) + .002, q[:, 2] - ctop(q) + .16 * rad(q) ** 2 + .020) - .0052
-    band = lambda q: smax(rad(q) - .2185, np.abs(q[:, 2] - .008) - .032, .006)
+    zp = lambda q: -.016 - .36 * np.clip(-q[:, 1] - .18, -.03, 1) - .50 * q[:, 0] ** 2
+    low = lambda q: -.024 + np.minimum(zp(q) + .024, 0) * step(-.04, -.10, q[:, 1])                    # G-167: the band reaches down to the peak (hair showed between them)
+    band = lambda q: smax(rad(q) - .2185, np.maximum(q[:, 2] - .040, low(q) - q[:, 2]), .006)
 
     def peak(q):
         x, y = q[:, 0], q[:, 1] + .080
         r = (np.sqrt((x / .202) ** 2 + (y / .225) ** 2) - 1) * .20
-        zs = -.020 - .36 * np.clip(-q[:, 1] - .18, -.03, 1) - 1.3 * x ** 2
+        zs = zp(q)
         d = smax(np.maximum(np.abs(q[:, 2] - zs) - .0058, q[:, 1] + .080), r, .006)
         return np.maximum(np.minimum(d, np.maximum(np.hypot(r + .004, q[:, 2] - zs) - .0088, q[:, 1] + .085)), .19 - rad(q))                  # rolled edge
     cord = lambda q: smax(np.hypot(rad(q) - .2215, q[:, 2] + .012) - .0072 + .0016 * np.abs(np.sin(np.arctan2(q[:, 0], q[:, 1]) * 60 + q[:, 2] * 200)), q[:, 1] + .070, .002)
@@ -1161,9 +1163,12 @@ def hat_guardofficer():
     NAVY, NAVY_LT, NAVY_DK = hexc("#1F2C46"), hexc("#4A5E84"), hexc("#0D1422")
     S = Seat((-3, 2.5, 0), 1.045, (0, -.004, .016))
 
+    zp = lambda q: -.014 - .42 * np.clip(-q[:, 1] - .17, -.03, 1) - 1.0 * q[:, 0] ** 2
+
     def cap_(q):
         r = rad(q)
-        bnd = smax(r - .2030, np.abs(q[:, 2] - .012) - .040, .006)
+        low = -.028 + np.minimum(zp(q) + .028, 0) * step(-.04, -.10, q[:, 1])                          # G-167: the band reaches down to the peak (hair showed between them)
+        bnd = smax(r - .2030, np.maximum(q[:, 2] - .052, low - q[:, 2]), .006)
         c0 = .094 - .26 * q[:, 1] * (q[:, 1] < 0) * .8
         top = ell(np.stack([q[:, 0], q[:, 1], q[:, 2] - c0 + .094], 1), (0, .004, .092), (.244, .252, .048)) - .004 * vnoise(q, 18, 3)
         neck__ = smax(r - (.196 + .30 * np.clip(q[:, 2] - .04, 0, .06)), np.abs(q[:, 2] - .07) - .040, .01)
@@ -1186,7 +1191,7 @@ def hat_guardofficer():
 
     def peak(q):
         r = pr(q)
-        zs = -.016 - .42 * np.clip(-q[:, 1] - .17, -.03, 1) - 1.2 * q[:, 0] ** 2
+        zs = zp(q)
         d = smax(np.maximum(np.abs(q[:, 2] - zs) - .0050, q[:, 1] + .095), r, .005)
         return np.maximum(np.minimum(d, np.maximum(np.hypot(r + .004, q[:, 2] - zs) - .0082, q[:, 1] + .097)), .18 - rad(q))                       # bound edge
 

@@ -1,0 +1,29 @@
+{
+ "under_hat": 0.9,
+ "slot": "Hat",
+ "name": "Hat_CardVisor",
+ "title": "Karton Siperlik",
+ "colours": [
+  "#E3B67F",
+  "#B7BEBE"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5248,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.20600000023841858,
+   -0.26499998569488525,
+   1.4539999961853027
+  ],
+  [
+   0.20600000023841858,
+   0.2669999897480011,
+   1.6139999628067017
+  ]
+ ]
+}

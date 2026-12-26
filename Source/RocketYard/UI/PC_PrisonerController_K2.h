@@ -15,6 +15,9 @@ class UWBP_ChoicePromptBase;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
 class UWBP_MatchEndBase;
+class UWBP_NameTags;
+class UWBP_PreGame;
+class UWBP_PreGameHint;
 class UWBP_PrisonMiniGame;
 class UWBP_RocketAssemblyBase;
 class UWBP_TactileHud;
@@ -142,6 +145,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsTactileHudOnScreen() const;
 
+	/** G-170: the names over the other players' heads (null on a remote controller) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	UWBP_NameTags* GetNameTags() const { return NameTags; }
+
+	// ---- G-170, the preparation before the first day (PC_PrisonerController_K2_PreGame.cpp) ----
+
+	/** [Enter] while the game has not begun: opens the preparation window, or closes it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|PreGame")
+	void TogglePreGame();
+
+	/** The player says for himself that he is ready, or not any more */
+	UFUNCTION(Server, Reliable, Category = "RocketYard|PreGame")
+	void Server_SetReady(bool bReady);
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ToggleInventoryUI();
 
@@ -204,6 +221,16 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_TactileHud> TactileHud;
 
+	/** G-170: local player only; the last two only while the game has not begun */
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_NameTags> NameTags;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_PreGame> PreGameWindow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_PreGameHint> PreGameHint;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_AdminPanel> AdminPanel;
 
@@ -222,6 +249,12 @@ private:
 
 	/** G-18: creates the mini-game HUD for the local player, or adds it back to the viewport (seamless travel drops it) */
 	void EnsureTactileHud();
+
+	/** G-170, every frame: shows the preparation window once and its reminder line, and takes both away when the game begins */
+	void UpdatePreGame();
+	bool bPreGameShown = false;
+	/** Server: when he may say it again */
+	double NextReadyTime = 0.0;
 
 	struct FOpenWindow
 	{

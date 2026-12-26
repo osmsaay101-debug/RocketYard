@@ -5,9 +5,10 @@
  "colours": [],
  "npc": false,
  "hide_hair": false,
- "tris": 32348,
+ "tris": 33444,
  "shapes": [
   "Blink",
+  "BrowOne",
   "Bulk",
   "Cheeks",
   "EarOut",
@@ -18,10 +19,15 @@
   "HeadSize",
   "HeadWide",
   "Jaw",
+  "LidLow",
   "LidTilt",
   "LidTop",
   "LipThick",
+  "LookX",
+  "LookY",
   "MouthCurve",
+  "MouthOpen",
+  "MouthSide",
   "MouthWide",
   "NoseHook",
   "NoseLong",
@@ -34,13 +40,13 @@
  "box": [
   [
    -1.0049999952316284,
-   -0.27399998903274536,
-   0.8999999761581421
+   -0.22499999403953552,
+   0.902999997138977
   ],
   [
-   1.027999997138977,
-   0.2720000147819519,
-   1.7410000562667847
+   1.0269999504089355,
+   0.25699999928474426,
+   1.6629999876022339
   ]
  ]
 }

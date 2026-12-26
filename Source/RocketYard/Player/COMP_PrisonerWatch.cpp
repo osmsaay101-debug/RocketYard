@@ -60,7 +60,7 @@ void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			{
 				Is = ERYWatched::Seen;
 			}
-			else if (FVector::DistSquared(It->GetActorLocation(), At) < FMath::Square(NearDistance) && FMath::Abs(It->GetActorLocation().Z - At.Z) < 500.0)
+			else if (FVector::DistSquared(It->GetActorLocation(), At) < FMath::Square(FMath::Min(NearDistance, It->GetHearing())) && FMath::Abs(It->GetActorLocation().Z - At.Z) < 500.0) // G-171: this is the moment
 			{
 				Is = ERYWatched::Near;
 			}
@@ -91,6 +91,10 @@ bool UCOMP_PrisonerWatch::MakeNoise(const UObject* WorldContext, ACH_Prisoner* W
 {
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	URYGuardDirectorSubsystem* Director = World && World->GetNetMode() != NM_Client ? World->GetSubsystem<URYGuardDirectorSubsystem>() : nullptr;
+	if (Director && Kind == ERYNoise::Throw)
+	{
+		AAI_GuardPatrol::CallToTrick(World, EGuardTrick::Throw, Who, Where); // G-171
+	}
 	return Director && Director->AddNoise(Who, Where, FWatchRulesRow::Get().LoudnessOf(Kind) * Scale);
 }
 

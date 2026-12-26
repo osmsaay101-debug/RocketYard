@@ -1,9 +1,17 @@
 #include "Core/GS_IslandState.h"
+#include "Core/COMP_PreGame.h"
+#include "Core/RocketYardScaling.h"
 #include "Net/UnrealNetwork.h"
 
 AGS_IslandState::AGS_IslandState()
 {
 	bReplicates = true;
+	PreGame = CreateDefaultSubobject<UCOMP_PreGame>(TEXT("PreGame")); // G-170
+}
+
+bool AGS_IslandState::IsPreGame() const
+{
+	return PreGame && PreGame->IsWaiting();
 }
 
 void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -28,6 +36,7 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, SharedVaultCoins);
 	DOREPLIFETIME(AGS_IslandState, RocketPartsBuilt);
 	DOREPLIFETIME(AGS_IslandState, RocketProgressPercent);
+	DOREPLIFETIME(AGS_IslandState, PeakPlayers);
 	DOREPLIFETIME(AGS_IslandState, RocketPartsOwned);
 	DOREPLIFETIME(AGS_IslandState, bBlackMarketShipDocked);
 	DOREPLIFETIME(AGS_IslandState, bPirateBoatPresent);
@@ -72,7 +81,7 @@ void AGS_IslandState::SetPhaseTimeRemaining(float NewRemainingSeconds)
 
 void AGS_IslandState::SetPhaseTimerFrozen(bool bFreeze)
 {
-	if (!HasAuthority() || bPhaseTimerFrozen == bFreeze)
+	if (!HasAuthority() || bPhaseTimerFrozen == bFreeze || (!bFreeze && IsPreGame())) // G-170: only the start of the game lets it run
 	{
 		return;
 	}
@@ -111,4 +120,21 @@ void AGS_IslandState::OnRep_SharedVaultCoins()
 void AGS_IslandState::OnRep_RocketProgress()
 {
 	OnRocketProgressUpdated.Broadcast(RocketPartsBuilt, RocketProgressPercent);
+}
+
+bool AGS_IslandState::RaisePeakPlayers(int32 Players)
+{
+	const int32 Wanted = FMath::Min(Players, URocketYardScalingLibrary::MaxPlayers);
+	if (!HasAuthority() || Wanted <= PeakPlayers)
+	{
+		return false;
+	}
+	PeakPlayers = Wanted;
+	OnRep_PeakPlayers();
+	return true;
+}
+
+void AGS_IslandState::OnRep_PeakPlayers()
+{
+	OnRep_RocketProgress(); // the price of the next part is shown with it
 }

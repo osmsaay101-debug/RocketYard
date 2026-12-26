@@ -385,7 +385,7 @@ void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 	switch (NewPhase)
 	{
 	case EDayPhase::Day:
-		PhaseLabel = TEXT("GÜNDÜZ");
+		PhaseLabel = CachedIslandState.IsValid() && CachedIslandState->IsPreGame() ? TEXT("HAZIRLIK") : TEXT("GÜNDÜZ"); // G-170
 		break;
 	case EDayPhase::EveningBridgeCheck:
 		PhaseLabel = TEXT("AKŞAM KONTROLÜ");
@@ -564,7 +564,7 @@ void UWBP_MainHUDBase::HandleRocketProgressUpdated(int32 PartsBuilt, float NewPe
 		const FName Next = ARocketSiteBase::GetPartAt(PartsBuilt + 1);
 		Txt_RocketNext->SetText(FText::FromString(PartsBuilt >= Count
 			? FString(TEXT("ROKET HAZIR: rokete binin"))
-			: FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
+			: FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartPrice(this, Next))));
 		Txt_RocketNext->SetColorAndOpacity(FSlateColor(PartsBuilt >= Count ? Col_CashGreen : Col_SoftSilver));
 	}
 }

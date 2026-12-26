@@ -66,4 +66,5 @@ void UABP_Guard::GatherInputs(FRYAnimInputs& Out) const
 	Out.bInAir = Move && Move->IsFalling();
 	Out.DownPhase = Guard->GetDownPhase();
 	Out.ActIndex = static_cast<int32>(Guard->GetAct()) - 1;
+	Out.Mood = Guard->bIsAlerted ? ERYAvatarMood::Angry : ERYAvatarMood::Calm; // G-167
 }

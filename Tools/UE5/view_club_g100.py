@@ -15,6 +15,7 @@ import unreal
 
 sys.path.insert(0, os.path.join(unreal.SystemLibrary.get_project_directory(), "Tools", "UE5"))
 import import_ship_interiors_g09 as old  # noqa: E402
+import ship_lamps_g169 as lamps  # noqa: E402
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 V, R = unreal.Vector, unreal.Rotator
@@ -109,11 +110,7 @@ for a in list(made):
     if "Counter" in a.static_mesh_component.static_mesh.get_name():
         A.destroy_actor(a)
 for q in J["lights"]:
-    a = A.spawn_actor_from_class(unreal.PointLight, P(q["at"]))
-    k = a.get_component_by_class(unreal.PointLightComponent)
-    k.set_mobility(unreal.ComponentMobility.MOVABLE)
-    k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(q["lumens"]) * EXTRA["lamp_scale"]["Club"], attenuation_radius=float(q["radius"]), cast_shadows=False))
-    k.set_light_color(unreal.LinearColor(*q["color"]))
+    lamps.spawn(A, flat, q, EXTRA["lamp_scale"]["Club"])
 gone = tuple(EXTRA["hidden_riders"]["Club"])
 for a in A.get_all_level_actors():
     m = a.get_component_by_class(unreal.MeshComponent)

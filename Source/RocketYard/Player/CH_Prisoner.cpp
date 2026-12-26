@@ -479,6 +479,10 @@ bool ACH_Prisoner::IsStaminaExhausted() const
 
 void ACH_Prisoner::Jump()
 {
+	if (TactileComponent && TactileComponent->LocalKey(EKeys::SpaceBar))
+	{
+		return; // G-168: at a game table the key has another meaning
+	}
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45
@@ -613,18 +617,18 @@ void ACH_Prisoner::SetAvatar(const FRYAvatar& Look)
 	}
 }
 
-FLinearColor ACH_Prisoner::GetSkinTint() const
+void ACH_Prisoner::OnAvatarDressed()
 {
-	return Avatar.bSet ? AvatarComponent->GetSkinTint() : FLinearColor::White;
+	WearHeadlampOf(*AvatarComponent);
+	RefreshChestCard();
 }
 
-void ACH_Prisoner::OnAvatarDressed()
+void ACH_Prisoner::WearHeadlampOf(const UCOMP_Avatar& Worn)
 {
 	FVector Shift = FVector::ZeroVector;
 	float Scale = 1.f;
-	AvatarComponent->GetHeadlamp(Shift, Scale);
+	Worn.GetHeadlamp(Shift, Scale);
 	PlaceHeadlamp(Shift, Scale);
-	RefreshChestCard();
 }
 
 void ACH_Prisoner::PlaceHeadlamp(const FVector& Shift, float Scale)
@@ -653,7 +657,7 @@ const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 
 UMaterialInterface* ACH_Prisoner::GetArmMaterial() const
 {
-	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own colours the plain arms (GetSkinTint, GetTopColor)
+	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own has arms of its own
 	return Look ? Look->ArmMaterial.Get() : nullptr;
 }
 

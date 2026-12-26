@@ -7,6 +7,8 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/CaveOddity.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYEconomy.h"
+#include "Core/RYTrade.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -528,8 +530,8 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 	SetTreeState(ETreeState::Falling);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
-	// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
-	if (FMath::FRand() <= 0.18f)
+	// A hidden contraband gold watch inside the hollow trunk (G-172: how often is in DT_Economy, its price in DT_TradeGoods)
+	if (FMath::FRand() < FRYEconomyRow::Get().WatchChance)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
 		{
@@ -537,7 +539,7 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 			HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
 			HiddenWatch.DisplayName = FText::FromString(TEXT("Kaçak Altın Saat"));
 			HiddenWatch.Category = EItemCategory::Contraband;
-			HiddenWatch.BaseValue = 180;
+			HiddenWatch.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, HiddenWatch);
 			HiddenWatch.QuotaValue = 1;
 			HiddenWatch.Quantity = 1;
 			PC->OfferContrabandFind(HiddenWatch, this);

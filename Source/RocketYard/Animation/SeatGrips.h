@@ -17,6 +17,8 @@ struct FRYSeatGrips
 	FTransform Seat = FTransform::Identity;
 	/** The steering wheel: -1 all the way to the left .. 1 to the right */
 	float Steer = 0.f;
+	/** G-167: radius of what the fingers close round (cm) */
+	float Radius = 1.5f;
 	/** The hands may lie this far along the bar from At (cm), as the clip has them */
 	float Slide = 0.f;
 	/** Own view: a hand without a grip rests here, beside the hip. The others see it on his knee, but he does not see his own legs:

@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Bottle",
+ "title": "Şişe Dibi Gözlük",
+ "colours": [
+  "#93AF90",
+  "#A34F3A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 3184,
+ "shapes": [
+  "EarSize",
+  "EyeGap",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide"
+ ],
+ "box": [
+  [
+   -0.22200000286102295,
+   -0.210999995470047,
+   1.3619999885559082
+  ],
+  [
+   0.22200000286102295,
+   0.11800000071525574,
+   1.4589999914169312
+  ]
+ ]
+}
