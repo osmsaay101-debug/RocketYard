@@ -127,6 +127,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	{
 		return;
 	}
+	if (!FindUse(Use) && Prisoner()->GetSports()->TryHandPass()) // G-188
+	{
+		return;
+	}
 	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
 	{
 		Server_TakeBall(); // G-95
@@ -547,7 +551,9 @@ float UCOMP_PrisonerInteraction::GetBallCharge() const
 	{
 		return 0.f;
 	}
-	return FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - BallChargeStart) / FMath::Max(0.1f, BallChargeTime), 0.f, 1.f);
+	// G-188: at full strength it goes back down and up again: the right moment counts
+	const float Turns = FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds() - BallChargeStart) / FMath::Max(0.1f, BallChargeTime), 2.f);
+	return Turns > 1.f ? 2.f - Turns : Turns;
 }
 
 FText UCOMP_PrisonerInteraction::GetBallPrompt() const
@@ -560,10 +566,16 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		return Sport; // G-179: a lay-up, a dunk, the ball of the other one
 	}
-	if (GetHeldBall())
+	if (const ASportsBall* Held = GetHeldBall()) // G-188
 	{
-		return FText::FromString(BallChargeStart >= 0.0 ? FString(TEXT("[Sol Tık] Bırak ve At"))
-			: TEXT("[Sol Tık] Basılı Tut: At   -   ") + RYUseKeys::Tag(ERYUse::Take) + TEXT(" Bırak"));
+		if (BallChargeStart >= 0.0)
+		{
+			return FText::FromString(TEXT("[Sol Tık] Bırak ve At"));
+		}
+		const FString Mate = Prisoner()->GetSports()->GetChosenName();
+		FString Line = Held->BallType == ESportsBallType::Basketball ? TEXT("[Sol Tık] Basılı Tut: Şut   -   [Sağ Tık] Sektir   -   ") : TEXT("[Sol Tık] Basılı Tut: At   -   ");
+		Line += RYUseKeys::Tag(ERYUse::Take) + (Mate.IsEmpty() ? FString(TEXT(" Bırak")) : TEXT(" Pas: ") + Mate);
+		return FText::FromString(Line);
 	}
 	if (const ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : FindBallForKey())
 	{
@@ -571,7 +583,13 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 		{
 			return FText::FromString(TEXT("[Sol Tık] Bırak ve Vur"));
 		}
-		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tık] Pas, Basılı Tut: Şut") : TEXT("Topu Al"));
+		if (!MayKick(Ball))
+		{
+			return RYUseKeys::Line(ERYUse::Take, TEXT("Topu Al"));
+		}
+		const FString Mate = Prisoner()->GetSports()->GetChosenName(); // G-188
+		const FString Feet = TEXT("[Sol Tık] Şut   -   [Sağ Tık] ") + (Mate.IsEmpty() ? FString(TEXT("Topu Sür")) : TEXT("Pas: ") + Mate);
+		return ASportsScoreboard::MayPlay(Prisoner(), Ball, true) ? RYUseKeys::Line(ERYUse::Take, *(TEXT("Topu Al   -   ") + Feet)) : FText::FromString(Feet);
 	}
 	return FText::GetEmpty();
 }
@@ -830,6 +848,15 @@ void UCOMP_PrisonerInteraction::Server_TakeBall_Implementation()
 	ASportsScoreboard::NotePlayed(Prisoner(), Ball);
 }
 
+void UCOMP_PrisonerInteraction::ServerCatchBall(ASportsBall* Ball)
+{
+	// Who and how far: ASportsBall::TickPass, whoever the pass was meant for, with free hands
+	Prisoner()->GetCarryComponent()->AttachCheckedActor(Ball);
+	BallHeldSince = GetWorld()->GetTimeSeconds();
+	NextBallTime = BallHeldSince + 0.25;
+	ASportsScoreboard::NotePlayed(Prisoner(), Ball);
+}
+
 void UCOMP_PrisonerInteraction::Server_KickBall_Implementation(float Charge)
 {
 	// Who: the owner, on his feet with empty hands (no tool either, G-113) and energy left. How far: the server looks for the ball itself. How often: every 0.4 s.
@@ -876,7 +903,7 @@ void UCOMP_PrisonerInteraction::Server_ThrowBall_Implementation(float Charge)
 	Multicast_PlayBallAnim(false);
 	// The client measures the hold; the server only lets it be as long as the ball was really held
 	const float MostCharge = static_cast<float>(GetWorld()->GetTimeSeconds() - BallHeldSince) / FMath::Max(0.1f, BallChargeTime) + 0.1f;
-	Ball->Throw(Prisoner(), FMath::Min(Charge, MostCharge));
+	Ball->Throw(Prisoner(), FMath::Min(Charge, MostCharge), Prisoner()->GetSports()->GetContest() * FSportsMatchRow::Get(ERYSport::Basketball).ContestSpread);
 }
 
 void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick)

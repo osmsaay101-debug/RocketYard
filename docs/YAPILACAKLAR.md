@@ -4503,6 +4503,21 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Kullanıcı oyunda gördü.
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Avluya 10 gölgesiz duvar lambası eklendi, bu yüzden `test_f7_07_lights` avluda 28 ışık sayıyor (sınır 20); sınır madende bu işten önce de aşılmıştı (31).
 
+- [ ] **G-188** Futbol ve basketbolda yeni kontroller: şut, pas, sektirme, atış çizgisi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-188-top-kontrol
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Sports/*`, `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerCarry.*`, yeni `UI/WBP_SportsMarks.*`, `DT_SportsMatch`
+  - **Sorun:** (2026-12-26, kullanıcı) "futbolda sol tık şut atsın sağ tık pas atsın, müsait takım arkadaşları gözüksün, tıklayınca pas atsın … basketbolda top sektirme ekle, top elde iken her sağ tık ile sektirme yapsın, sol tık şut. Şut çekerken şeffaf bir çubuk çıksın topun düşeceği yere … sen de ekle gerekli şeyleri".
+  - **Yapılacak:**
+    1. Futbol: sol tık şut (basılı tut: güç), sağ tık pas; müsait arkadaşlar işaretli, pas bakılan arkadaşa ve koşu yoluna gider, basılı tutunca havadan. Koşarken top ayakta kalır.
+    2. Basketbol: sağ tıkla sektirme (basılı tut: sürekli), sol tık şut; şut çekerken topun yolunu ve düşeceği yeri gösteren şeffaf çubuk.
+    3. Eklenenler: basketbolda arkadaşa pas ve havada yakalama, pas isteme, maçta sektirmeden koşana hatalı yürüme, sektirirken top kapmak daha kolay, savunmacı önündeyken şut sapar, asist yazısı.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor, ada açılıyor.
+    - [x] İki oyunculu denemede futbolda şut ve pas, basketbolda sektirme, pas ve şut çalışıyor. (`test_g188_ball` 6/6)
+    - [x] Top, çubuğun gösterdiği yere düşüyor. (12 cm yakınına)
+    - [x] Yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
+    - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kod 5a79c6a4, PR #207. Kullanıcı henüz oyunda denemedi; maçtaki hatalı yürüme, asist, pas isteme ve rakip önündeyken sapma oyunda denenmedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

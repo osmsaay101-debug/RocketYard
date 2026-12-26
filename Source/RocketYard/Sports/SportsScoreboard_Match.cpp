@@ -634,6 +634,11 @@ void ASportsScoreboard::Scored(ERYMatchNews News, int32 Team, const ACH_Prisoner
 		P->Points = static_cast<uint8>(FMath::Min(P->Points + Points, 255));
 	}
 	Multicast_News(News, static_cast<int8>(Team), Name, static_cast<uint8>(Points));
+	const ASportsBall* Ball = GetBall(); // G-188
+	if (const ACH_Prisoner* Helper = Ball ? Ball->GetAssist(Who) : nullptr; Helper && TeamOf(Helper) == Team && TeamOf(Who) == Team)
+	{
+		Multicast_News(ERYMatchNews::Assist, static_cast<int8>(Team), Helper->GetPlayerState(), 0);
+	}
 	int32 Winner = 2;
 	if (Core.IsDecided(bSuddenDeath, Winner))
 	{

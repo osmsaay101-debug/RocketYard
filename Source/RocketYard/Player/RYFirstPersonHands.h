@@ -124,6 +124,10 @@ public:
 	/** G-181, every frame while he holds a wriggling fish */
 	void HoldFish(const FRYFishGrip& Holds);
 
+	/** G-188, every frame while he bounces a ball: the right palm lies on it, the left hand is free. Relative to the eye: the middle of the palm,
+	 *  where it looks and where the fingers point */
+	void HoldBounce(const FVector& At, const FVector& Palm, const FVector& Fingers);
+
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. OnlySide: 0 = the left hand, 1 = the right one; below 0 it takes the free one */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
@@ -240,7 +244,7 @@ protected:
 	float WidestGrip = 38.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat, Fish };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat, Fish, Bounce };
 
 	UPROPERTY(Transient)
 	TObjectPtr<URYFirstPersonSleeve> Sleeve;
@@ -341,6 +345,11 @@ private:
 	void SetPose(FHand& Hand, const FRYFingers& Fingers);
 	void BlendFingers(int32 Side, float DeltaSeconds);
 	void WriteBones(const FVector (&Anchors)[2]);
+
+	FVector BounceAt = FVector::ZeroVector; // G-188
+	FVector BouncePalm = FVector::DownVector;
+	FVector BounceFingers = FVector::ForwardVector;
+	uint64 BounceFrame = 0;
 
 	FRYFishGrip FishGrip; // G-181
 	uint64 FishFrame = 0;

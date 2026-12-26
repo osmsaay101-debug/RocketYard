@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 #include "Props/SportsBall.h"
+#include "Sports/HoopFlight.h"
 
 bool ABasketballScoreboard::FindRing(const UWorld* World, const FVector& Near, FTransform& Out)
 {
@@ -149,6 +150,12 @@ void ABasketballScoreboard::WatchBall(ASportsBall* Ball, float DeltaSeconds)
 			{
 				Match.bTakeOut = !Core.bCleared;
 				Changed();
+			}
+			if (GetRow().TravelRange > 0.f && Ball->GetCarriedWay() > GetRow().TravelRange && !AHoopFlight::Of(Holder)) // G-188
+			{
+				Whistle(false);
+				Multicast_News(ERYMatchNews::Travel, static_cast<int8>(Team), Holder->GetPlayerState(), 0);
+				StopPlay(GetRow().FoulStop * 0.6f, Core.IsAlone() ? INDEX_NONE : 1 - Team, GetStartSpot());
 			}
 		}
 		return;

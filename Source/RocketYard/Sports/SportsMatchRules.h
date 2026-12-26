@@ -160,6 +160,42 @@ struct ROCKETYARD_API FSportsMatchRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
 	float StealRest = 1.2f;
 
+	// ---- G-188: passes, the bounce, the shot ----
+
+	/** A pass reaches this far (cm); an opponent this near to its way covers the team-mate */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Pass")
+	float PassRange = 3200.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Pass")
+	float PassCover = 130.f;
+
+	/** The one who gave the pass gets the assist when it goes in within this time (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Pass")
+	float AssistSeconds = 8.f;
+
+	/** Between two calls for the ball (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Pass")
+	float CallRest = 2.5f;
+
+	/** Out of the hand, on the ground, back in the hand (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
+	float BounceSeconds = 0.55f;
+
+	/** How much more likely the ball is taken from him while it is not in his hands */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
+	float StealBounce = 0.25f;
+
+	/** In a match nobody goes further than this with the ball without a bounce (cm); 0 = as far as he likes */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
+	float TravelRange = 750.f;
+
+	/** An opponent this near before the thrower (cm) puts the throw off by up to so many degrees */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
+	float ContestRange = 210.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Basketball")
+	float ContestSpread = 4.f;
+
 	static const FSportsMatchRow& Get(ERYSport Sport);
 };
 
