@@ -460,10 +460,7 @@ void ATableTea::ShowOnTable(int32 Glass, float Level, bool bGone)
 	UInstancedStaticMeshComponent* Glasses = Table->Teas;
 	if (Glasses->NumCustomDataFloats < 2)
 	{
-		if (Level >= 1.f && !bGone)
-		{
-			return; // full ones look as they always did
-		}
+		// While the table is laid, not at the first sip: the new look of the glasses is not to cost anything in the middle of a game
 		if (LevelLook && ShellLook)
 		{
 			Glasses->SetMaterial(0, LevelLook);
