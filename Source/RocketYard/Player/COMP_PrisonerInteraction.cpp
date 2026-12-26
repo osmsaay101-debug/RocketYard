@@ -91,7 +91,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
 	{
-		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
+		if (!Tactile->LocalUseKey(true)) // G-205
+		{
+			Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
+		}
 		return;
 	}
 	if (ABrakeCart::RiddenBy(Prisoner()) || ABrakeCart::BrakeInHands(Prisoner()))
@@ -210,6 +213,10 @@ void UCOMP_PrisonerInteraction::ReachLocally()
 
 void UCOMP_PrisonerInteraction::HandleInteractRelease()
 {
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalUseKey(false))
+	{
+		return; // G-205
+	}
 	if (ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Server_CartKey(false);

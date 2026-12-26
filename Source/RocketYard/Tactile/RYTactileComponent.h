@@ -104,6 +104,9 @@ public:
 	/** Owning client: the tools' buttons ask this first; true = the station took the input */
 	bool LocalHandleInput(ERYTactileAction Action);
 
+	/** G-205, owning client: [E] went down or up; true = it works like the left button at this station */
+	bool LocalUseKey(bool bDown);
+
 	/** Owning client: step back ([E] / [Esc] while working) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tactile")
 	void LocalRequestEnd();

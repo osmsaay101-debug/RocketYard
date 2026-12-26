@@ -584,6 +584,12 @@ bool URYTactileComponent::LocalHandleInput(ERYTactileAction Action)
 	return true;
 }
 
+bool URYTactileComponent::LocalUseKey(bool bDown)
+{
+	const IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get());
+	return TS && TS->TactileUseKeyWorks() && LocalHandleInput(bDown ? ERYTactileAction::Press : ERYTactileAction::Release);
+}
+
 void URYTactileComponent::LocalRequestEnd()
 {
 	if (AActor* S = LocalStation.Get())

@@ -166,7 +166,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### X-Ray araması
 
-- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu) — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
+- [x] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu) — ✅ 2026-12-27 · Kişi 3 · 24fb8046 · PR #222
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.*`, yeni `XRaySearchMinigame.*` ve testi
   - **Sorun:** Sigorta açıkken kaçakla geçen oyuncunun eşyasına anında el konuyor, yapabileceği bir şey yok.
   - **Yapılacak:**
@@ -177,19 +177,23 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
   - **Not:** Plan `CheckpointWall` dosyalarını gösteriyor ama el koyma `BridgeDetectorGate.cpp` içinde. X-Ray korumalı çanta ve sigorta kapalıyken yapılan elle arama (`SearchAtGate`) bugünkü gibi kalır.
   - **⚠️ Karar:** Kapıda gardiyan yoksa ne olacağı planda yok. Öneri: bugünkü gibi anında el koyma.
   - **Bitti sayılır:**
-    - [ ] Derleme, `RocketYard.Checkpoint` ve yeni arama testi geçiyor.
-    - [ ] İki oyunculu testte başarı ve başarısızlık misafirde de doğru işliyor.
-    - [ ] Arama sırasında bağlantı kopması, bayılma ya da gardiyanın engellenmesi kapıyı kilitli bırakmıyor.
+    - [x] Derleme, `RocketYard.Checkpoint` ve yeni arama testi geçiyor.
+    - [x] İki oyunculu testte başarı ve başarısızlık misafirde de doğru işliyor.
+    - [x] Arama sırasında bağlantı kopması, bayılma ya da gardiyanın engellenmesi kapıyı kilitli bırakmıyor.
+  - **Karar:** Kapının 15 m yakınında boşta gardiyan yoksa, geceyse ya da oyuncu araçtaysa bugünkü gibi anında el konur. `Esc`, uzaklaşma, bayılma, oyundan çıkma ve gardiyanın devre dışı kalması yakalanmak sayılır.
+  - **Kurallar:** 1 parça tek cepte, 2 parça iki cepte, 3 ve üstü üç cepte; 3'ten sonra tarama hızlanır, pencere 0,55 sn'den 0,36 sn'ye iner, dedektör aldatmaca yapar. Erken basış bir kez affedilir. Ayarlar `DT_GuardRules` (`XRay…`).
+  - **Denenen:** `RocketYard.XRaySearch` (1.800 oyunluk kural denemesi ve sekiz ayrı yarıda kesilme), `Tools/Tests/test_g205_xray_search.py` iki oyuncuyla 20/20. Gerçek ağ kopması iki makineyle denenmedi; oyuncunun kontrolü kaybolarak denendi.
 
-- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
+- [x] **G-206** X-Ray aramasının animasyonları ve sesleri — ✅ 2026-12-27 · Kişi 3 · 24fb8046 · PR #222
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** gardiyan animasyonları, `Player/RYFirstPersonHands.*`, el dedektörü modeli, sesler · **Önce:** G-205
   - **Yapılacak:**
     1. Gardiyan: üç aşamalı tarama, yaklaşma, el koyma ve "geç" işareti; elinde 3D dedektör.
     2. Oyuncu: sol el kadraja girip eşyayı kaydırsın, kamera hafif eğilsin, kumaş hışırtısı duyulsun.
     3. Dedektör yaklaştıkça hızlanan bip; yakalanınca uzun bip. Başarılıysa gardiyan "Temiz, yürü git koğuşa" desin.
   - **Bitti sayılır:**
-    - [ ] Resimlerde dedektör elde düzgün duruyor, gövdeye girmiyor.
-    - [ ] Diğer oyuncular da aramayı görüyor.
+    - [x] Resimlerde dedektör elde düzgün duruyor, gövdeye girmiyor.
+    - [x] Diğer oyuncular da aramayı görüyor.
+  - **Not:** "Temiz, yürü git koğuşa" ekranda yazı olarak çıkar, seslendirme yok; ana adaya doğru gidene yalnızca "Temiz, yürü git" der. Sesler üretildi ama kulakla dinlenmedi. Resimler `test_g205_xray_search.py` ile çekilir.
 
 #### Okey ve pişti masası
 

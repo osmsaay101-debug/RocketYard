@@ -13,6 +13,7 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
+#include "AI_And_Events/XRaySearchMinigame.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Activities/ArmWrestleTable.h"
 #include "Activities/DormCanteen.h"
@@ -310,6 +311,10 @@ float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
 		PC->KeepOpenFinds();
+	}
+	if (AXRaySearch* Search = AXRaySearch::Of(Prisoner))
+	{
+		Search->Finish(false); // G-205: leaving in the middle of it saves nothing either
 	}
 	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
 	{

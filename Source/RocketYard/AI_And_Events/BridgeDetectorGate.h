@@ -14,8 +14,8 @@ class ACH_Prisoner;
 
 /**
  * Physical X-Ray Detector Gate at the Main Island bridge checkpoint.
- * - Powered ON: Instantly alarms if prisoner carries exposed contraband in SecretStash
- *   (confiscates + +25% Suspicion + alerts nearest guard with taser).
+ * - Powered ON: alarms if a prisoner carries exposed contraband in SecretStash. G-205: a guard who is near shuts the way and searches him
+ *   (AXRaySearch); without one, or when he is caught: confiscates, +25% suspicion, the guard comes with the taser.
  * - G-174: contraband thrown through it is seen and taken as well, and the walls over and beside the checkpoint (RYCheckpointWall)
  *   leave no other way for bodies and thrown things.
  * - Powered OFF (via XRayFuseBox sabotage): no alarm for a few seconds (DT_GuardRules), but a guard searches by hand.
@@ -40,6 +40,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void DisablePowerForSeconds(float Duration);
+
+	/** G-205, server: the search is over and the way open. By: who searched him (he runs after him himself); null: he got lost meanwhile */
+	void SearchOver(ACH_Prisoner* Prisoner, class AAI_GuardPatrol* By, bool bClean);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayGateFeedback(bool bAlarmTriggered);
@@ -70,6 +73,10 @@ protected:
 	bool bBeaconAlarmActive = false;
 
 	void ScanPrisoner(class ACH_Prisoner* Prisoner);
+
+	/** Takes everything he carries openly; By: the guard who knows already */
+	void TakeEverything(ACH_Prisoner* Prisoner, class AAI_GuardPatrol* By);
+	TWeakObjectPtr<class AXRaySearch> Search;
 
 	/** G-174: a dropped or thrown piece flew into the arch */
 	void ScanPiece(class AItemPickupActor* Piece);

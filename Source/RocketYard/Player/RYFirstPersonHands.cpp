@@ -99,7 +99,7 @@ namespace RYHandsLocal
 	const FPushFit OnBeam = { 35.0, 10.41, 9.5, { { 35.f, 0.f, 8.f }, { 40.f, 0.f, 0.f }, { 35.f, 0.f, 0.f }, { 15.f, 24.f, 8.f } }, { -6.f, -24.f, -4.f, -8.f } };
 	constexpr float OpenBend[4][3] = { { 14.f, 14.f, 8.f }, { 12.f, 16.f, 9.f }, { 14.f, 16.f, 9.f }, { 16.f, 14.f, 8.f } };
 	constexpr float OpenThumb[4] = { 16.f, -40.f, -6.f, 0.f };
-	constexpr float Spread[4] = { 5.f, 1.5f, -2.f, -6.f };
+	constexpr float FingerSpread[4] = { 5.f, 1.5f, -2.f, -6.f };
 	constexpr float DigBend[3] = { 1.5f, 5.f, 7.f };
 
 	/** The axis a finger bone bends about, taken from the fist */
@@ -391,9 +391,9 @@ void URYFirstPersonHands::HoldInFist(const FTransform& InView, float Size, bool 
 	FistFrame = GFrameCounter;
 }
 
-void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView)
+void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView, bool bAlone)
 {
-	Small[Side] = { InView, Pose, GFrameCounter };
+	Small[Side] = { InView, Pose, GFrameCounter, bAlone };
 }
 
 void URYFirstPersonHands::HoldFish(const FRYFishGrip& Holds)
@@ -788,7 +788,7 @@ FQuat URYFirstPersonHands::FingerGoal(int32 Side, int32 Index) const
 	float Bend = FMath::Lerp(OpenBend[f][Joint], FMath::Lerp(OnRim.Bend[f][Joint], OnBeam.Bend[f][Joint], Hand.PushBeam), Close);
 	Bend += DigBend[Joint] * Hand.PushDig * Close * (1.f - Hand.PushBeam) - (Joint == 0 ? Hand.PushRock * Close : 0.f); // the fingers stay where they are while the hand rolls
 	const FQuat Turn(BendAxis(Side, Index), FMath::DegreesToRadians(Bend));
-	return Joint == 0 ? FQuat(Bones1.Palm, S * FMath::DegreesToRadians(Spread[f])) * Turn : Turn;
+	return Joint == 0 ? FQuat(Bones1.Palm, S * FMath::DegreesToRadians(FingerSpread[f])) * Turn : Turn;
 }
 
 bool URYFirstPersonHands::FindHeldThing(FHeld& Out)
@@ -871,8 +871,9 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	{
 		bSmall[s] = !bCards && !bFist && Small[s].Frame != 0 && GFrameCounter - Small[s].Frame <= 1; // G-126
 	}
-	const bool bNoHands = (P->IsSeated() && !bCards && !bFist && !bSmall[0] && !bSmall[1] && !Seat) || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
-		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards);
+	const bool bAlone = (bSmall[0] && Small[0].bAlone) || (bSmall[1] && Small[1].bAlone); // G-206
+	const bool bNoHands = (P->IsSeated() && !bCards && !bFist && !bSmall[0] && !bSmall[1] && !Seat) || P->IsTased() || P->IsGettingUp() || (P->IsHandsUp() && !bAlone) || P->IsAdminSpectating()
+		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards && !bAlone);
 	FHeld Thing;
 	FGoal Goals[2];
 	float Scale = EmptyHandScale;
@@ -916,6 +917,10 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			for (int32 s = 0; s < 2; ++s)
 			{
 				Goals[s] = bSmall[s] ? SmallGoal(s) : EmptyGoal(s);
+				if (bAlone && !bSmall[s])
+				{
+					Goals[s].Wrist = FVector(-60.0, 40.0 * Sign(s), -30.0); // out of his sight
+				}
 			}
 			Scale = 1.f;
 		}
