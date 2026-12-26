@@ -4442,6 +4442,16 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
     - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
 
+- [ ] **G-182** Boş çay bardağı kantinde her durumda doluyor, kivi / oralet / muz / çilek çeşitleri — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-182-cay-dolum
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/TableTea.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `DT_Canteen`, `M_Yard_TeaLevel`, `SM_Canteen_Cay/Kivi/Oralet/Muz/Cilek`
+  - **Sorun:** (2026-12-26, kullanıcı) "çay bitince götürüp kantinden dolduramıyoruz, bir de kivi, oralet, muz, çilek seçenekleri de ekle". Denemede boş elle ve gündüz dolum çalıştı; şu durumlarda çalışmıyor: elde sigara varken bardak alınamıyor, gece kantin kapalı, sigara paketlerine bakınca paket satışı öne geçiyor, tezgâhın altına bakınca hiçbir şey çıkmıyor, iki kişi aynı anda bardak alınca biri alamıyor.
+  - **Yapılacak:** Bardak alınınca sigara kendiliğinden bırakılır. Elinde boş bardak olan, kantinin neresine bakarsa baksın doldurur; gece de. Her bardağın kendi bekleme süresi olur. Tezgâhın önüne çaydanlık ve dört oralet kavanozu konur; hangisine bakılırsa bardağa o dolar, rengi ve adı bardakla birlikte masaya gider. Hepsi bedava, beş yudum.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve kantin / çay testleri geçiyor.
+    - [ ] Sunucu ve misafir gerçek tuşlarla: bardağı alıyor, kantinde dolduruyor, masaya koyuyor; elde sigarayla ve gece de.
+    - [ ] Dört çeşit seçiliyor, rengi iki makinede de aynı.
+    - [ ] Kavanozlar ve bardaktaki renkler resimde düzgün.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
