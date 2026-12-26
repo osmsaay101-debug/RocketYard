@@ -16,8 +16,9 @@ class ACH_Prisoner;
  * Physical X-Ray Detector Gate at the Main Island bridge checkpoint.
  * - Powered ON: Instantly alarms if prisoner carries exposed contraband in SecretStash
  *   (confiscates + +25% Suspicion + alerts nearest guard with taser).
- *   Contraband tossed over the railing passes clean!
- * - Powered OFF (via XRayFuseBox sabotage): Any prisoner crosses undetected for ~6.5s.
+ * - G-174: contraband thrown through it is seen and taken as well, and the walls over and beside the checkpoint (RYCheckpointWall)
+ *   leave no other way for bodies and thrown things.
+ * - Powered OFF (via XRayFuseBox sabotage): no alarm for a few seconds (DT_GuardRules), but a guard searches by hand.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABridgeDetectorGate : public AActor
@@ -69,6 +70,14 @@ protected:
 	bool bBeaconAlarmActive = false;
 
 	void ScanPrisoner(class ACH_Prisoner* Prisoner);
+
+	/** G-174: a dropped or thrown piece flew into the arch */
+	void ScanPiece(class AItemPickupActor* Piece);
+
+	/** G-174: who got through with goods while nobody had his hands free: a guard who comes within GateMemory still stops him */
+	TMap<TWeakObjectPtr<ACH_Prisoner>, float> SlippedThrough;
+	float SlipCheckTimer = 0.f;
+	void TickSlippedThrough(float DeltaSeconds);
 
 	UFUNCTION()
 	void OnDetectorBeginOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
