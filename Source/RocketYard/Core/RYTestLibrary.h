@@ -100,6 +100,9 @@ public:
 	/** G-166, server: a yellow boot onto his foot */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PutBootOnForTest(ACH_Prisoner* Prisoner);
+	/** G-170: his voice comes in on this machine for so many seconds (there is no microphone in a test) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void SpeakForTest(ACH_Prisoner* Prisoner, float Seconds);
 	/** How fast what he wears lets him walk (1 = nothing on his feet) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static float GetJunkPaceForTest(const ACH_Prisoner* Prisoner);

@@ -1,10 +1,17 @@
 #include "Core/GS_IslandState.h"
+#include "Core/COMP_PreGame.h"
 #include "Core/RocketYardScaling.h"
 #include "Net/UnrealNetwork.h"
 
 AGS_IslandState::AGS_IslandState()
 {
 	bReplicates = true;
+	PreGame = CreateDefaultSubobject<UCOMP_PreGame>(TEXT("PreGame")); // G-170
+}
+
+bool AGS_IslandState::IsPreGame() const
+{
+	return PreGame && PreGame->IsWaiting();
 }
 
 void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -74,7 +81,7 @@ void AGS_IslandState::SetPhaseTimeRemaining(float NewRemainingSeconds)
 
 void AGS_IslandState::SetPhaseTimerFrozen(bool bFreeze)
 {
-	if (!HasAuthority() || bPhaseTimerFrozen == bFreeze)
+	if (!HasAuthority() || bPhaseTimerFrozen == bFreeze || (!bFreeze && IsPreGame())) // G-170: only the start of the game lets it run
 	{
 		return;
 	}
