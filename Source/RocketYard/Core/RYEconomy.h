@@ -45,10 +45,6 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 StagesMoreEachNight = 1;
 
-	/** 0..1: a gold watch in a felled tree */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float WatchChance = 0.06f;
-
 	/** Contraband plants in the corn field, and how long a picked one takes to grow again */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 WeedPlants = 8;

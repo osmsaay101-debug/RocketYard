@@ -661,27 +661,16 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 	SetActorEnableCollision(false);
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 
-	if (UCOMP_PrisonerStash* Stash = To->GetStashComponent())
+	if (To->GetStashComponent())
 	{
 		const FInventoryItemData Fish = FishItem(CatchType, WeightKg);
 
-		// F5-06 co-op (server): another prisoner fishing this shore with you -> one more fish, shown on screen
-		AController* Partner = nullptr;
-		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, To->GetController(), EWorkJobType::Fishing, To->GetActorLocation(),
-			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
-		LastFishGiven = bCoop ? 2 : 1;
-		RYStats::Add(To, ERYStat::Fish, LastFishGiven); // G-173
+		RYStats::Add(To, ERYStat::Fish, 1); // G-173; G-195: one fish caught is one fish, also beside a partner
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
 		ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
-		if (bCoop)
-		{
-			const ESeaCatchType More = CatchType == ESeaCatchType::Tuna ? ESeaCatchType::Mullet : CatchType; // a second tuna would be a gift
-			Stash->AddLegalItem(FishItem(More, FRYSeaCatch::RollKg(More))); // G-163: a fish of its own, with its own weight
-		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(To->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), LastFishGiven, *Fish.DisplayName.ToString())
-				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString())), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 %s tuttun!"), *Fish.DisplayName.ToString())), ENotifySeverity::Success);
 		}
 	}
 

@@ -477,7 +477,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
 	if (CurrentHealth <= 0)
 	{
-		Fell(SwingDir, Chopper);
+		Fell(SwingDir);
 	}
 }
 
@@ -518,7 +518,7 @@ void AChoppableTree::StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* 
 	}
 }
 
-void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
+void AChoppableTree::Fell(FVector FallDir)
 {
 
 	FallDir.Z = 0.f;
@@ -531,22 +531,6 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 	bKnockbackApplied = false;
 	SetTreeState(ETreeState::Falling);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
-
-	// A hidden contraband gold watch inside the hollow trunk (G-172: how often is in DT_Economy, its price in DT_TradeGoods)
-	if (FMath::FRand() < FRYEconomyRow::Get().WatchChance)
-	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
-		{
-			FInventoryItemData HiddenWatch;
-			HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
-			HiddenWatch.DisplayName = FText::FromString(TEXT("Kaçak Altın Saat"));
-			HiddenWatch.Category = EItemCategory::Contraband;
-			HiddenWatch.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, HiddenWatch);
-			HiddenWatch.QuotaValue = 1;
-			HiddenWatch.Quantity = 1;
-			PC->OfferContrabandChoice(HiddenWatch, this); // G-174: he chooses: into the bag, or to the guard
-		}
-	}
 }
 
 void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper)
@@ -1378,7 +1362,7 @@ void AChoppableTree::ApplySawCut(ACH_Prisoner* Sawyer, const FVector& ImpactPoin
 	if (CurrentHealth <= 0.f)
 	{
 		Multicast_OnTreeHit(ImpactPoint, 4, Sawyer);
-		Fell(GetActorLocation() - Sawyer->GetActorLocation(), Sawyer);
+		Fell(GetActorLocation() - Sawyer->GetActorLocation());
 	}
 	else
 	{

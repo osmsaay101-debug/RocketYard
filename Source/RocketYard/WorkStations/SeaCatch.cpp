@@ -158,11 +158,6 @@ FInventoryItemData FRYSeaCatch::Spoiled(const FInventoryItemData& Fish)
 	return Item;
 }
 
-float FRYSeaCatch::GemChance(float Ratio)
-{
-	return Ratio <= 1.f ? 0.f : FMath::Min(0.95f, 0.15f + (Ratio - 1.f) * 1.25f);
-}
-
 void FRYSeaCatch::RollGems(const FInventoryItemData& Fish, TArray<FInventoryItemData>& Out)
 {
 	Out.Reset();
@@ -180,7 +175,7 @@ void FRYSeaCatch::RollGems(const FInventoryItemData& Fish, TArray<FInventoryItem
 	{
 		Num = Luck.RandRange(Row.LeastGems, FMath::Max(Row.LeastGems, Row.MostGems)); // the shark has eaten everything
 	}
-	else if (Luck.FRand() < GemChance(Ratio))
+	else if (Row.AverageKg > 0.f && Fish.WeightKg > Row.AverageKg) // as WeightLine: heavy on the scale is heavy here
 	{
 		Num = FMath::Min(Row.MostGems, Ratio >= 1.6f ? 3 : Ratio >= 1.3f ? 2 : 1);
 	}

@@ -129,9 +129,7 @@ struct ROCKETYARD_API FRYSeaCatch
 	/** What is left of it after it was opened */
 	static FInventoryItemData Spoiled(const FInventoryItemData& Fish);
 
-	/** The chance that a fish so much heavier than the average (1 = as heavy) has swallowed something; an average or a lighter one never has */
-	static float GemChance(float Ratio);
-	/** Server: what is inside. The same fish always has the same (its GemSeed), however often somebody lays it down and takes it up again */
+	/** Server: what is inside. G-196: a fish heavier than the average of its kind always has something, an average or a lighter one never. The same fish always has the same (its GemSeed), however often somebody lays it down and takes it up again */
 	static void RollGems(const FInventoryItemData& Fish, TArray<FInventoryItemData>& Out);
 	/** Every ItemId a fish can have inside, always in the same order */
 	static const TArray<FName>& GemIds();

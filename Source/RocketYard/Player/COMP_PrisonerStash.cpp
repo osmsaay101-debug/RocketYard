@@ -719,23 +719,6 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 	}
 }
 
-FInventoryItemData UCOMP_PrisonerStash::MakeTallow()
-{
-	FInventoryItemData TallowItem;
-	TallowItem.ItemId = FName(TEXT("Tallow"));
-	TallowItem.DisplayName = FText::FromString(TEXT("İç Yağı"));
-	TallowItem.Category = EItemCategory::LegalQuota;
-	TallowItem.BaseValue = 18;
-	TallowItem.QuotaValue = 0;
-	TallowItem.Quantity = 1;
-	return TallowItem;
-}
-
-void UCOMP_PrisonerStash::GiveTallow()
-{
-	AddLegalItem(MakeTallow());
-}
-
 void UCOMP_PrisonerStash::ApplyVoicePitchEffect(float Semitones, float DurationSeconds)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority())
