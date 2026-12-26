@@ -27,8 +27,8 @@ namespace
 	constexpr double NozzleZ = 18.0;
 
 	// ---- the smoke: SM_SmokePuff is one quad (cm), its material takes six numbers: opacity, picture 0..7, age 0..1, colour
-	constexpr double QuadSize = 100.0;
-	constexpr int32 NumData = 6;
+	constexpr double PuffQuadSize = 100.0;
+	constexpr int32 PuffNumbers = 6;
 	/** One puff every so many seconds */
 	constexpr double PuffEvery = 0.07, FirstPuff = 0.25;
 	/** What is blown out on the pad lasts longer: it fills the cave and comes out of the crater behind the rocket */
@@ -197,7 +197,7 @@ void ARocketLaunchFXController::StartEffects()
 		SmokeQuads->SetMobility(EComponentMobility::Movable);
 		SmokeQuads->SetStaticMesh(SmokeQuad);
 		SmokeQuads->SetMaterial(0, SmokeQuadMaterial);
-		SmokeQuads->SetNumCustomDataFloats(NumData);
+		SmokeQuads->SetNumCustomDataFloats(PuffNumbers);
 		SmokeQuads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		SmokeQuads->SetCanEverAffectNavigation(false);
 		SmokeQuads->SetCastShadow(false);
@@ -524,15 +524,15 @@ void ARocketLaunchFXController::UpdateSmoke(const FRYFlightState& Flight, const 
 		return;
 	}
 	Places.SetNumUninitialized(Shown, EAllowShrinking::No);
-	Data.SetNumZeroed(Shown * NumData, EAllowShrinking::No);
+	Data.SetNumZeroed(Shown * PuffNumbers, EAllowShrinking::No);
 	for (int32 i = 0; i < Shown; ++i)
 	{
-		float* Its = &Data[i * NumData];
+		float* Its = &Data[i * PuffNumbers];
 		if (i >= Puffs.Num())
 		{
 			// A quad without a puff waits for the next one, too small to be seen
 			Places[i] = FTransform(FQuat::Identity, Fire, FVector::ZeroVector);
-			FMemory::Memzero(Its, sizeof(float) * NumData);
+			FMemory::Memzero(Its, sizeof(float) * PuffNumbers);
 			continue;
 		}
 		const FPuff& P = Puffs[i];
@@ -541,7 +541,7 @@ void ARocketLaunchFXController::UpdateSmoke(const FRYFlightState& Flight, const 
 		const FVector Top = bLong ? P.Along : FQuat(To, P.Roll).RotateVector(EyeUp);
 		// Shorter where one looks along it
 		const double Stretch = bLong ? FMath::Lerp(1.0, P.Long, FMath::Max(FVector::CrossProduct(P.Along, To).Size(), 0.2)) : 1.0;
-		Places[i] = FTransform(FRotationMatrix::MakeFromXZ(To, Top).ToQuat(), P.At, FVector(1.0, P.Size / QuadSize, P.Size * Stretch / QuadSize));
+		Places[i] = FTransform(FRotationMatrix::MakeFromXZ(To, Top).ToQuat(), P.At, FVector(1.0, P.Size / PuffQuadSize, P.Size * Stretch / PuffQuadSize));
 		Its[0] = P.Opacity;
 		Its[1] = P.Look;
 		Its[2] = P.Age;
