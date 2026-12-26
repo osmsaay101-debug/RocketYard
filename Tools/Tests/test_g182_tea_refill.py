@@ -1,12 +1,13 @@
-# G-182 - The way of an empty tea glass, host against guest and with the real keys: both drink theirs up at the okey table, get up ([F]), take the glass ([E]),
-# have it filled at the canteen ([E]) and put it back onto its saucer ([E]).
+# G-182 - The way of a tea glass, host against guest and with the real keys: both drink theirs up at the okey table, get up, light a cigarette and take the empty
+# glass in the same moment (the cigarette goes by itself). At the canteen the host points at the kiwi jar, the guest at the strawberry one; they put the glasses
+# back, and each reads on the other's glass what is in it. Then the same at night, before the shut canteen: banana and tea.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g182_tea_refill.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 V, L = unreal.Vector, unreal.RYTestLibrary
-SIDES = ((0, -125), (0, 125))  # where they stand at the table: they get the stools there
+SIDES = [(0, -125), (0, 125)]  # where they stand at the table; sit() writes down which stool each got
 S = {}
 
 
@@ -43,19 +44,27 @@ def face_table():
         look(k, okey(k).get_actor_location() + V(0, 0, 55))
 
 
-def face_glass():
-    """The one on the saucer of the stool where he sat: before him, on his right"""
+def face_glass(other=False):
+    """The one on the saucer of the stool where he sat, or of the other one's: he stands behind that stool"""
     for k in (0, 1):
         a = okey(k).get_actor_transform()
-        out = V(SIDES[k][0], SIDES[k][1], 0).normal()
+        x, y = SIDES[1 - k if other else k]
+        out = V(x, y, 0).normal()
         f, r = out * -1.0, V(out.y, -out.x, 0)  # forward to the middle, right of it
         look(k, a.transform_location(f * -40.4 + r * 40.4 + V(0, 0, 58 + 5.6)))
 
 
-def face_canteen(down=0):
+JARS = {"cay": -2.0, "kivi": -19.0, "oralet": -33.5, "muz": -48.0, "cilek": -62.5}
+
+
+def face_jar(*jars):
     for k in (0, 1):
-        c = T.actors(k, unreal.DormCanteen)[0].get_actor_transform()
-        look(k, c.transform_location(V(-60, 0, 150 - down)))
+        look(k, T.actors(k, unreal.DormCanteen)[0].get_actor_transform().transform_location(V(82, JARS[jars[k]], 111)))
+
+
+def face_at(x, y, z):
+    for k in (0, 1):
+        look(k, T.actors(k, unreal.DormCanteen)[0].get_actor_transform().transform_location(V(x, y, z)))
 
 
 def key(name, who=(0, 1)):
@@ -63,56 +72,91 @@ def key(name, who=(0, 1)):
         L.press_game_key(T.pc(k), name)
 
 
-def one_by_one(name):
-    """Not in the same moment: a table hands out one glass at a time"""
-    return [(0.1, lambda: key(name, (0,))), (0.7, lambda: key(name, (1,)))]
+def sit():
+    T.check("both sit", srv(0).is_seated() and srv(1).is_seated())
+    for k in (0, 1):
+        at = okey(0).get_actor_transform().inverse_transform_location(srv(k).get_actor_location())
+        SIDES[k] = (0, 125 if at.y > 0 else -125) if abs(at.y) > abs(at.x) else (125 if at.x > 0 else -125, 0)
+    T.log("stools: %s" % SIDES)
+
+
+def smoking(p):
+    return p.get_component_by_class(unreal.COMP_Smoking)
+
+
+def smoke_key(what, down=True):
+    for k in (0, 1):
+        L.call_later(smoking(T.pawn(k)), "Debug_Key %s %s" % (what, "true" if down else "false"), 0.0)
+
+
+def click(down):
+    for k in (0, 1):
+        L.press_primary_use_later(T.pawn(k), down)
+
+
+def smokes(what, wanted):
+    got = [smoking(p).debug_state() for p in (srv(0), srv(1), T.pawn(1))]
+    T.check(what, all(str(g).startswith(wanted) for g in got), " | ".join(map(str, got)))
+
+
+def buy():
+    for k in (0, 1):
+        srv(k).get_stash_component().add_personal_coins(200)
+        L.call_later(T.pawn(k).get_interaction_component(), "Server_CanteenBuy 0", 0.0)
 
 
 def says(k):
-    return str(T.text(k, "Txt_InteractPrompt"))
+    return small(str(T.text(k, "Txt_InteractPrompt")))
 
 
-def levels():
-    return tea(0).get_levels_text(), tea(1).get_levels_text()
+def small(t):
+    """The prompt is in capitals"""
+    return t.replace("\u0130", "i").replace("I", "\u0131").lower()
 
 
-def tell(label):
-    s, c = levels()
-    T.log("%s: server %s, client %s | host reads '%s' | guest reads '%s'" % (label, s, c, says(0), says(1)))
+def reads(what, *words):
+    """words: for the host, for the guest"""
+    for k in (0, 1):
+        T.check("%s, %s reads '%s'" % (what, T.side(k), words[k % len(words)]), small(words[k % len(words)]) in says(k), says(k))
 
 
-def expect(what, wanted, *words):
-    tell(what)
-    s, c = levels()
+def levels(what, wanted):
+    s, c = tea(0).get_levels_text(), tea(1).get_levels_text()
     T.check(what, s == c and sorted(s.split()) == sorted(wanted.split()), "server %s, client %s, wanted %s" % (s, c, wanted))
-    for k in (0, 1):
-        for w in words:
-            T.check("%s, %s reads '%s'" % (what, T.side(k), w), w in says(k), says(k))
 
 
-AT = {"stove": (-67.5, -70, 110), "packs": (45, -64, 115), "keeper": (4, 0, 150), "drinks": (45, 63, 118), "counter": (60, 0, 104), "front": (75, 20, 80)}
+def canteen(k=0):
+    return T.actors(k, unreal.DormCanteen)[0]
 
 
-def probe(name):
-    for k in (0, 1):
-        look(k, T.actors(k, unreal.DormCanteen)[0].get_actor_transform().transform_location(V(*AT[name])))
+BEFORE = ((165, -55), (165, 15))
 
 
-PROBES = [s for n in AT for s in ((0.2, lambda n=n: probe(n)), (0.5, lambda n=n: tell("empty glass, looks at the " + n)))]
-STEPS = [(2.5, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_table), (0.4, lambda: key("F")), (2.0, lambda: T.check("both sit", srv(0).is_seated() and srv(1).is_seated()))]
+def fill(a, b, words, shot):
+    return [(0.2, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_jar(a, b)), (0.7, lambda: reads("before " + shot, *words)), (0.1, lambda: T.shot(0, shot)),
+            (0.2, lambda: key("E")), (2.2, lambda: T.shot(0, shot + "_filled"))]
+
+
+def back(names, shot):
+    return [(0.2, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: reads("before the saucer", "Bardağı Masaya Koy")), (0.1, lambda: key("E")),
+            (1.2, lambda: levels("both glasses are back and full: " + shot, "5 5 5 5")), (0.1, lambda: T.shot(0, shot)),
+            (0.2, lambda: place(okey(0), SIDES[::-1], 95.0)), (1.0, lambda: face_glass(True)), (0.6, lambda: reads("the other one's glass", names[1], names[0])), (0.1, lambda: T.shot(0, shot + "_other"))]
+
+
+STEPS = [(2.5, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_at(45, -64, 115)), (0.4, buy), (1.2, lambda: face_jar("kivi", "kivi")), (0.6, lambda: reads("no glass", "masadaki boş bardağı getir")),
+         (0.1, lambda: T.shot(0, "jars")), (0.2, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_table), (0.4, lambda: key("F")), (2.0, sit)]
 STEPS += [(2.1, lambda: key("X")) for _ in range(5)]
 STEPS += [
-    (2.2, lambda: expect("both have drunk up", "0 0 5 5")), (0.1, lambda: T.shot(0, "empty_seated")),
-    (0.2, lambda: key("F")), (1.5, lambda: T.check("both stand", not srv(0).is_seated() and not srv(1).is_seated())), (0.2, face_glass), (0.6, lambda: tell("before the glass")),
-    (0.1, lambda: T.shot(0, "before_glass")),
-] + one_by_one("E") + [
-    (1.0, lambda: expect("both have taken theirs", "-1 -1 5 5")), (0.1, lambda: T.shot(0, "in_hand")),
-    (0.2, lambda: place(T.actors(0, unreal.DormCanteen)[0], ((165, -35), (165, 45)), 100.0)), (1.2, face_canteen),
-] + PROBES + [
-    (0.2, face_canteen), (0.8, lambda: tell("before the canteen")), (0.1, lambda: T.shot(0, "canteen")),
-    (0.2, lambda: key("E")), (2.0, lambda: tell("after the key at the canteen")), (0.1, lambda: T.shot(0, "filled")),
-    (0.2, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: tell("before the saucer")),
-] + one_by_one("E") + [
-    (1.2, lambda: expect("full ones are back", "5 5 5 5")),
-]
+    (2.2, lambda: levels("both have drunk up", "0 0 5 5")), (0.1, lambda: T.shot(0, "empty_seated")),
+    (0.2, lambda: key("F")), (1.5, lambda: T.check("both stand", not srv(0).is_seated() and not srv(1).is_seated())), (0.2, face_glass),
+    (0.2, lambda: smoke_key("7")), (0.1, lambda: smoke_key("7", False)), (1.6, lambda: click(True)), (0.1, lambda: click(False)), (3.0, lambda: smokes("both smoke", "0 1")),
+    (0.1, lambda: reads("with a cigarette", "Sigarayı Bırak, Boş Bardağı Al")), (0.1, lambda: T.shot(0, "smoking")),
+    (0.1, lambda: key("E")), (1.4, lambda: levels("both have taken theirs, in the same moment", "-1 -1 5 5")), (0.1, lambda: smokes("the cigarettes are gone", "255 0")),
+    (0.2, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_at(45, -64, 115)), (0.6, lambda: reads("looks at the packs", "Doldur")),
+    (0.1, lambda: face_at(75, 20, 80)), (0.6, lambda: reads("looks below the counter", "Doldur")),
+] + fill("kivi", "cilek", ("Kivi Oraleti Doldur", "Çilek Oraleti Doldur"), "day") + back(("Kivi Oraleti", "Çilek Oraleti"), "table_day") + [
+    (0.2, lambda: T.gm().advance_phase()), (0.5, lambda: T.gm().advance_phase()), (9.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))),
+    (0.1, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: reads("full glasses", "Kivi Oraleti Bardağını Al", "Çilek Oraleti Bardağını Al")), (0.1, lambda: key("E")),
+    (1.2, lambda: levels("both have taken theirs at night", "-1 -1 5 5")),
+] + fill("muz", "cay", ("Muz Oraleti Doldur", "Çay Doldur"), "night") + back(("Muz Oraleti", "Çay"), "table_night")
 T.run("g182_tea_refill", STEPS)
