@@ -118,6 +118,7 @@ protected:
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
 	virtual void ServerCutShort() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
 	FRouletteShown Shown;
@@ -216,6 +217,11 @@ private:
 	/** How far the pointer is from the middle of the view over the cloth: right, up (tangents) */
 	FVector2D Pointer = FVector2D::ZeroVector;
 	bool bWasThirdPerson = false;
+	/** Whoever stands on the near side of the table is left out of this player's picture: his head would be between the view and the cloth. Null: all are seen again */
+	void ClearSight(const ACH_Prisoner* Prisoner);
+	TArray<TWeakObjectPtr<AActor>> OutOfSight;
+	TWeakObjectPtr<APlayerController> SightOf;
+	double SightTime = 0.0;
 
 	bool IsBetting() const { return Shown.Phase <= ERoulettePhase::Bets; }
 	/** Server time: the ball lies still */

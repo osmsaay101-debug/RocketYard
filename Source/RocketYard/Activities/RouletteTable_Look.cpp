@@ -33,7 +33,7 @@ namespace RYRouletteLook
 		return Paints[FMath::Clamp(Paint, 0, ARouletteTable::NumPaints - 1)];
 	}
 
-	const FLinearColor Brass(0.62f, 0.36f, 0.09f), Gold(0.97f, 0.55f, 0.09f), Mahogany(0.20f, 0.046f, 0.019f);
+	const FLinearColor Brass(0.62f, 0.36f, 0.09f), Gold(0.97f, 0.55f, 0.09f), Mahogany(0.11f, 0.028f, 0.012f), Baize(0.008f, 0.075f, 0.028f);
 
 	FLinearColor PocketPaint(int32 Number)
 	{
@@ -271,13 +271,13 @@ float ARouletteTable::DrawPile(const FRoulettePlayer& Whose, const FRYRoulettePi
 
 void ARouletteTable::DrawFrame(const FBox2D& Box, float Glow)
 {
-	constexpr double Thick = 0.45, High = 0.3, Inset = 0.9;
+	constexpr double Thick = 0.8, High = 0.5, Inset = 0.9;
 	const FVector2D Half = Box.GetExtent() - FVector2D(Inset), Middle = Box.GetCenter();
 	const double Z = RYRoulette::Felt + 0.35 + 0.5 * High;
 	for (const double Side : { -1.0, 1.0 })
 	{
-		BarsDrawn.Add(FTransform(FQuat::Identity, FVector(Middle.X, Middle.Y + Side * Half.Y, Z), FVector(2.0 * Half.X + Thick, Thick, High) * 0.01), RYRouletteLook::Gold, Glow);
-		BarsDrawn.Add(FTransform(FQuat::Identity, FVector(Middle.X + Side * Half.X, Middle.Y, Z), FVector(Thick, 2.0 * Half.Y - Thick, High) * 0.01), RYRouletteLook::Gold, Glow);
+		BarsDrawn.Add(FTransform(FQuat::Identity, FVector(Middle.X, Middle.Y + Side * Half.Y, Z), FVector(2.0 * Half.X + Thick, Thick, High) * 0.01), RYRouletteLook::Gold, Glow, 1.f);
+		BarsDrawn.Add(FTransform(FQuat::Identity, FVector(Middle.X + Side * Half.X, Middle.Y, Z), FVector(Thick, 2.0 * Half.Y - Thick, High) * 0.01), RYRouletteLook::Gold, Glow, 1.f);
 	}
 }
 
@@ -413,12 +413,12 @@ bool ARouletteTable::DrawTable(double Now)
 		{
 			if (RYCasino::FieldCovers(Pointed, Number))
 			{
-				DrawFrame(RYCasino::FieldBox(Number), bOne ? 0.8f : 0.55f);
+				DrawFrame(RYCasino::FieldBox(Number), bOne ? 1.3f : 1.f);
 			}
 		}
 		if (!bOne && Pointed < RYCasino::FirstSplit)
 		{
-			DrawFrame(RYCasino::FieldBox(Pointed), 0.8f);
+			DrawFrame(RYCasino::FieldBox(Pointed), 1.3f);
 		}
 		const TArray<int32>& Values = Rules().RouletteChips;
 		if (Values.IsValidIndex(ChipChoice))
@@ -428,7 +428,7 @@ bool ARouletteTable::DrawTable(double Now)
 	}
 	else if (bResult && Age > RYRoulette::DollyEnd)
 	{
-		DrawFrame(RYCasino::FieldBox(Shown.Number), 0.75f + 0.25f * Breath);
+		DrawFrame(RYCasino::FieldBox(Shown.Number), 1.2f + 0.4f * Breath);
 	}
 
 	// Everybody at the table has a button of his colour beyond the numbers; it is pushed forward and shines when he waits for nothing more
@@ -452,7 +452,6 @@ bool ARouletteTable::DrawTable(double Now)
 	{
 		ChipsDrawn[Kind].Show(ChipMeshes[Kind]);
 	}
-	BarsDrawn.Show(BarMesh);
 
 	Dolly->SetVisibility(bResult && Age > RYRoulette::DollyStart);
 	if (bResult)
@@ -552,6 +551,9 @@ void ARouletteTable::DrawBoard(double Now)
 		RoundsDrawn.Add(FTransform(FQuat::Identity, Post + FVector(0.f, 0.f, PostTop - 0.3f), Disc(1.6f, 0.7f)), Brass, 0.f, 1.f);
 	}
 
+	// The table's cloth on the wood: red, black and green tags all stand out from it
+	BarsDrawn.Add(FTransform(FQuat::Identity, FVector(0.5f * BoardThick, 0.f, 0.f), FVector(0.3f, BoardLong - 2.4f, BoardHigh - 3.f) * 0.01f) * Frame, Baize);
+
 	const float Way = RYRoulette::Ease(Time - BoardSlideAt, 0.0, SlideTime);
 	const float Face = TagScale * ChipHeight;
 	const int32 Newest = Shown.Round - (bRuns && !bFresh ? 1 : 0);
@@ -580,4 +582,5 @@ void ARouletteTable::DrawBoard(double Now)
 	}
 	TagsDrawn.Show(TagMesh);
 	RoundsDrawn.Show(RoundMesh); // the players' buttons too
+	BarsDrawn.Show(BarMesh);     // and the frames on the cloth
 }

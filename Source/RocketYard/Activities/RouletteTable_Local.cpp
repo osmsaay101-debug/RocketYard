@@ -5,6 +5,8 @@
 #include "Activities/CasinoRules.h"
 #include "Activities/RouletteLayout.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Player/CH_Prisoner.h"
@@ -25,6 +27,8 @@ namespace RYRouletteView
 	/** Degrees of the look that the pointer moves for one degree of the mouse (as in the seated games) */
 	constexpr double PointerSpeed = 1.0;
 	constexpr double SendPause = 0.12;
+	/** On the floor: who stands here has his head between the views and the table */
+	const FBox2D NearSide(FVector2D(-70.f, 20.f), FVector2D(420.f, 260.f));
 }
 
 const FRoulettePlayer* ARouletteTable::Mine() const
@@ -82,6 +86,7 @@ void ARouletteTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	}
 	PointAt(RYRouletteView::ClothMiddle);
 	Pointed = INDEX_NONE;
+	SightTime = GetWorld()->GetTimeSeconds() + 0.2; // the camera is on its way up
 }
 
 void ARouletteTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
@@ -92,11 +97,63 @@ void ARouletteTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 	}
 	bWasThirdPerson = false;
 	Pointed = INDEX_NONE;
+	ClearSight(nullptr);
 	Super::TactileLocalEnd(Prisoner);
+}
+
+void ARouletteTable::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearSight(nullptr);
+	Super::EndPlay(EndPlayReason);
+}
+
+void ARouletteTable::ClearSight(const ACH_Prisoner* Prisoner)
+{
+	if (APlayerController* Before = SightOf.Get())
+	{
+		for (const TWeakObjectPtr<AActor>& Old : OutOfSight)
+		{
+			Before->HiddenActors.Remove(Old.Get());
+		}
+	}
+	OutOfSight.Reset();
+	APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
+	SightOf = PC;
+	if (!PC)
+	{
+		return;
+	}
+	const auto Hide = [this, PC](AActor* Who)
+	{
+		if (Who && !PC->HiddenActors.Contains(Who))
+		{
+			PC->HiddenActors.Add(Who);
+			OutOfSight.Add(Who);
+		}
+	};
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		if (*It != Prisoner && RYRouletteView::NearSide.IsInside(FVector2D(GetActorTransform().InverseTransformPosition(It->GetActorLocation()))))
+		{
+			Hide(*It);
+			TArray<AActor*> Carried;
+			It->GetAttachedActors(Carried, true, true);
+			for (AActor* Thing : Carried)
+			{
+				Hide(Thing);
+			}
+		}
+	}
 }
 
 void ARouletteTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
 {
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (Time >= SightTime)
+	{
+		SightTime = Time + 0.2;
+		ClearSight(Prisoner);
+	}
 	Pointed = INDEX_NONE;
 	FVector Spot;
 	if (IsBetting())

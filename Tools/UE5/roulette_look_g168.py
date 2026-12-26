@@ -12,13 +12,14 @@ import unreal
 EAL, MEL, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 DEST, NAME = "/Game/Art/Ships/Casino", "M_Casino_Tint"
 
-# The chips' vertices carry the kit's colours: the spots and the middle stay ivory, the body becomes the player's; the number printed on the middle
-# has the body's colour, so it is made dark to be read on the ivory. The engine's shapes have white vertices: all colour.
+# The chips' vertices carry the kit's colours: the spots on the edge stay ivory, everything else becomes the player's, with the printed number dark on
+# it (from above an ivory middle made every chip look white). The engine's shapes have white vertices: all colour.
 COLOR = """
 float Shape = step(0.97, min(C.r, min(C.g, C.b)));
 float Ivory = smoothstep(0.36, 0.5, C.g) * (1 - Shape);
-float Print = (1 - Ivory) * (1 - Shape) * step(length(At.xy), 1.45);
-return lerp(Tint * lerp(1, 0.14, Print), C * 0.65, Ivory);
+float Middle = step(length(At.xy), 1.45) * (1 - Shape);
+float Print = (1 - Ivory) * Middle;
+return lerp(Tint * lerp(1, 0.07, Print), C * 0.65, Ivory * (1 - Middle));
 """
 
 
