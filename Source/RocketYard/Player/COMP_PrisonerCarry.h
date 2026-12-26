@@ -75,6 +75,9 @@ public:
 	bool MayDrop() const;
 	/** The key and its words for the prompt card, empty when there is nothing to let go of. bAlone: there is no other line to hang it on */
 	FString GetDropHint(bool bAlone) const;
+	/** G-169, server: the sea takes him (AOpenSeaShark). A fish swims off, finds and balls go back their own way, and any other thing waits on the dry
+	 *  ground at Dry (his feet were there). Tools, money and bag stay with him */
+	void LoseAtSea(const FVector& Dry);
 	/** Dry ground before his feet, never behind a wall; else right below him. False: there is none */
 	static bool FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround);
 
