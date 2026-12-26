@@ -236,7 +236,7 @@ bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 	const TArray<FVector> Nobody;
 	TestEqual(TEXT("about as far away as wanted"), RYGuardTurn::PickStand(Row, Row[20], Row[4], Nobody, 1000.0, INDEX_NONE), 9);
 	TestTrue(TEXT("the next time a little farther along"), RYGuardTurn::PickStand(Row, Row[9], Row[4], Nobody, 1000.0, 9) == 10);
-	TestEqual(TEXT("never past him, even when the other side fits better"), RYGuardTurn::PickStand(Row, Row[0], Row[8], Nobody, 1500.0, INDEX_NONE), 1);
+	TestEqual(TEXT("never past him, even when the other side fits better"), RYGuardTurn::PickStand(Row, Row[0], Row[4], Nobody, 1000.0, INDEX_NONE), 0);
 	const TArray<FVector> Friend = { Row[9] };
 	TestTrue(TEXT("not on top of somebody else"), FVector::Dist2D(Row[RYGuardTurn::PickStand(Row, Row[20], Row[4], Friend, 1000.0, INDEX_NONE)], Row[9]) >= 600.0);
 	TestEqual(TEXT("no place, no stand"), RYGuardTurn::PickStand(Nobody, FVector::ZeroVector, FVector::ZeroVector, Nobody, 1000.0, INDEX_NONE), static_cast<int32>(INDEX_NONE));

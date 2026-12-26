@@ -146,7 +146,7 @@ bool AAI_GuardPatrol::IsInTurnPlace(const FVector& Where) const
 		const int32 i = GuardTurnsLocal::NearestOf(PatrolWaypoints, Where);
 		return i != INDEX_NONE && FMath::Abs(PatrolWaypoints[i].Z - Where.Z) < 500.0 && FVector::Dist2D(PatrolWaypoints[i], Where) < GuardTurnsLocal::MineReach;
 	}
-	return FMath::Abs(TurnPlace.Z - Where.Z) < 900.0 && FVector::Dist2D(TurnPlace, Where) < TurnRadius;
+	return FMath::Abs(TurnPlace.Z - Where.Z) < 500.0 && FVector::Dist2D(TurnPlace, Where) < TurnRadius; // the mine is 8 m below its entrance
 }
 
 ACH_Prisoner* AAI_GuardPatrol::PickWorst() const
@@ -321,7 +321,7 @@ void AAI_GuardPatrol::OnTurnStep()
 			}
 			for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 			{
-				if (!It->IsAdminSpectating() && FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) < 900.0)
+				if (!It->IsAdminSpectating() && FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) < 500.0)
 				{
 					People.Add(It->GetActorLocation());
 				}
