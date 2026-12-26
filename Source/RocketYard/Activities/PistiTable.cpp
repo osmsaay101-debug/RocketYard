@@ -21,17 +21,17 @@ const FVector APistiTable::YardSpot(1900.f, 530.f, 1.6f);
 namespace RYCardTable
 {
 	constexpr float TableTop = 58.f;        // the cloth of SM_Yard_Table
-	const FVector OnTable(1.25f, 1.25f, 1.f); // the cards on the table are larger than the ones in the hands: they are read from further away
-	const FVector OpenOnTable(1.6f, 1.6f, 1.f); // G-174: the open ones in the middle, which everybody has to read
+	const FVector OnTable(1.5f, 1.5f, 1.f); // the cards on the table are larger than the ones in the hands: they are read from further away
+	const FVector OpenOnTable(1.9f, 1.9f, 1.f); // G-174: the open ones in the middle, which everybody has to read
 	constexpr float CardStep = 0.055f;      // from one card of a pile to the next
 	constexpr float CardThick = 0.05f;
-	constexpr float TrickOut = 11.5f;       // Batak: from the middle to a card of the trick
-	constexpr float ClosedOut = 3.5f;       // Pisti: so much of every closed card looks out from under the open one
+	constexpr float TrickOut = 16.f;       // Batak: from the middle to a card of the trick
+	constexpr float ClosedOut = 4.2f;       // Pisti: so much of every closed card looks out from under the open one
 
 	// The own hand, seen from the seated eye: the pile stays free above it (G-207: for the eye that looks at the others as well). It stays there while
 	// he looks from above
-	constexpr float OwnFanPitch = -53.5f;
-	constexpr float OwnFanDistance = 57.f;
+	constexpr float OwnFanPitch = -57.f;
+	constexpr float OwnFanDistance = 60.f;
 	constexpr float OwnFanRadius4 = 26.f;
 	constexpr float OwnFanStep4 = 12.f;
 	constexpr float OwnFanRadius17 = 40.f;
@@ -59,7 +59,7 @@ namespace RYCardTable
 	constexpr double TakeTime = 0.36;
 	constexpr double BuryTime = 0.24;
 	constexpr double BuryPress = 0.115;    // SFX_Card_Bury: the hand comes down this much after its start
-	constexpr float MiddleStep = 6.2f;      // the four closed cards in the middle, side by side
+	constexpr float MiddleStep = 7.5f;      // the four closed cards in the middle, side by side
 
 	constexpr uint8 SentTakeBack = 254;    // SentCard: no card, he asked for the last buried one
 	constexpr float BidStep = 0.055f;       // moving the pointer this much further to the right says one more
@@ -1080,7 +1080,7 @@ int32 APistiTable::StockCorner() const
 
 FTransform APistiTable::CornerSpot(int32 Corner) const
 {
-	return FTransform(FRotator::ZeroRotator, FVector(-26.5f, 26.5f, TableTop + 0.03f)) * SeatFrame(Corner);
+	return FTransform(FRotator::ZeroRotator, FVector(-35.f, 35.f, TableTop + 0.03f)) * SeatFrame(Corner);
 }
 
 float APistiTable::OwnFanRadius() const
@@ -1137,7 +1137,7 @@ FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) con
 		if (!Sitters[Card.Whose & 3] && !bForPicture)
 		{
 			// He got up: his cards lie before his stool, closed, and the server plays them
-			const FVector Before(-30.f, (Place - (Count - 1) * 0.5f) * FMath::Min(2.4f, 18.f / FMath::Max(1, Count)), TableTop + 0.03f + CardThick + Place * CardStep);
+			const FVector Before(-46.f, (Place - (Count - 1) * 0.5f) * FMath::Min(2.4f, 18.f / FMath::Max(1, Count)), TableTop + 0.03f + CardThick + Place * CardStep);
 			return FTransform(FaceDown, Before) * SeatFrame(Card.Whose);
 		}
 		const bool bPointed = bOwn && Pointed != INDEX_NONE && &Card == &Cards[Pointed];
@@ -1171,8 +1171,8 @@ FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) con
 		{
 			// One trick beside the other, so that they can be counted
 			const int32 Trick = (Place - Away) / FMath::Max(1, static_cast<int32>(FMath::CountBits64(Shown.Seats)));
-			At.X += (Trick % 7 - 3) * 1.4f;
-			At.Y += Trick / 7 * 2.4f;
+			At.X += (Trick % 7 - 3) * 1.7f;
+			At.Y += Trick / 7 * 2.9f;
 		}
 		return FTransform(Turn * FaceDown, At) * CornerSpot(TakenCorner(Card.Whose));
 	}
@@ -1197,7 +1197,7 @@ FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) con
 	{
 		const float Apart = static_cast<float>(FMath::Abs(FMath::Sin(Shuffling * UE_TWO_PI)));
 		const bool bUpper = Place >= Count / 2;
-		At.Y += (bUpper ? 5.7f : -5.7f) * Apart;
+		At.Y += (bUpper ? 6.9f : -6.9f) * Apart;
 		At.Z -= bUpper ? Count / 2 * CardStep * Apart : 0.f;
 		At.Z += Apart * 1.2f * (static_cast<float>(Place % (Count / 2 + 1)) / FMath::Max(1, Count / 2));
 	}

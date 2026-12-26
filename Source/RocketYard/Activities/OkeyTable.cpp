@@ -4,7 +4,6 @@
 #include "Animation/AnimSequence.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
@@ -26,6 +25,9 @@ namespace RYOkeyTable
 	constexpr float TileLong = 4.f;         // SM_OkeyTile, the foot of its picture is at -X
 	constexpr float TileWide = 2.95f;       // from one tile to the next
 	constexpr float TileThick = 1.1f;
+	// G-214: every tile is as large as every other one, on the racks, in the stock, laid down and thrown away: they are one set. At this size all that four
+	// players can lay down at 101 still fits before them
+	constexpr float TileScale = 1.5f;
 	constexpr float RackX = -41.f;          // the middle of a rack, from its player's side
 	constexpr float SlotWide = 2.95f;
 	// SM_Okey_Rack: how a tile leans on it, the lower edges of the tiles' backs on the front and the back step
@@ -36,52 +38,42 @@ namespace RYOkeyTable
 	// ---- G-208: the cloth, from whoever looks (x away from him, y to his right). The corners belong to the four piles of thrown tiles, everything between them
 	// to what is laid down, and beyond that, between the two far piles, lie the stock, the indicator and the tile somebody finished with.
 	// OkeyTableTest and OkeyOpenedTest go through every pair of tiles, the tea and the ashtrays: whoever moves something here lets them run
-	const FBox2D Field(FVector2D(-17.f, -35.f), FVector2D(17.f, 35.f));
-	constexpr float MiddleHalf = 11.5f;     // plain okey: the stock, and where he finishes
-	constexpr float RowStep = 4.25f;
+	const FBox2D Field(FVector2D(-24.f, -44.f), FVector2D(24.f, 44.f));
+	// G-214, 101: what everybody has laid down lies before himself, with bare cloth between: from whoever looks, his own, then the one's on his right, the
+	// one's across and the one's on his left
+	const FBox2D MeldPlaces[4] = { FBox2D(FVector2D(-36.f, -30.f), FVector2D(-15.f, 30.f)), FBox2D(FVector2D(-11.f, 3.2f), FVector2D(9.f, 46.2f)),
+		FBox2D(FVector2D(12.f, -40.f), FVector2D(29.5f, 40.f)), FBox2D(FVector2D(-11.f, -46.2f), FVector2D(9.f, -3.2f)) };
+	constexpr float MiddleHalf = 15.f;      // plain okey: the stock, and where he finishes
+	constexpr float RowStep = 4.25f * TileScale;
 	constexpr float MeldGap = 1.f;
 	constexpr int32 StockHigh = 5;
 	constexpr int32 StockWide = 8;
-	constexpr float StockMiddle = 8.6f;     // the first row of stacks
-	constexpr float StockFar = 31.f;        // and when the middle is needed
-	const FVector2D IndicatorSpot(-6.6f, 0.f);
-	const FVector2D IndicatorFar(29.f, 14.5f);
-	const FVector2D LastFar(29.f, -14.5f);
+	constexpr float StockMiddle = 11.f;     // the first row of stacks
+	constexpr float StockFar = 40.f;        // and when the middle is needed
+	const FVector2D IndicatorSpot(-9.f, 0.f);
+	const FVector2D IndicatorFar(38.f, 22.f);
+	const FVector2D LastFar(38.f, -22.f);
 	// Thrown away: every tile on top of the one before. A pile grows this high; after that its oldest tiles sink into the lowest one. So far from the
 	// player that his own rack hides none of the two near ones
-	const FVector2D ThrownPile(-22.f, 22.f);
-	constexpr int32 ThrownHigh = 4;
-	constexpr float PileScale = 2.1f;
-	const FVector2D ThrowFrom(-16.8f, 16.8f); // he lets a tile go anywhere between here and the corner of the table: thrown
+	const FVector2D ThrownPile(-33.f, 34.f);
+	constexpr int32 ThrownHigh = 2;
+	const FVector2D ThrowFrom(-25.f, 26.f); // he lets a tile go anywhere between here and the corner of the table: thrown
 
-	// ---- G-174: larger for the player of this machine
-	// His rack: from its near edge on, and a little to the right: between the ashtray of whoever sits on his left and his own tea. G-209: a fifth larger
-	// than it was (1.18), and it lies so many degrees further back, so that he looks straight at the tiles. Its foot stays on the edge of the table, its back
-	// sinks into the wood, which nobody but him could see
-	constexpr float OwnRack = 1.42f;
-	constexpr float OwnRackBack = 15.f;
-	constexpr float OwnRackRight = 4.8f;
-	constexpr float OwnRackFit = 0.915f;    // the wood alone: as long as the fourteen places
-	const FVector RackFoot(RackX - 5.f, 0.f, Top);
+	// ---- G-214: all four racks are the same for everybody: straight before their players, in the middle of their side, and larger than the model by this.
+	// (G-209 had the own one larger still, leaning back and moved to the right: beside the others it looked crooked)
+	constexpr float RackScale = TileScale;
+	constexpr float RackFit = 0.915f;       // the wood alone: as long as the fourteen places
+	const FVector RackFoot(RackX - 5.f, 0.f, Top); // the near edge of the model, and where it stands on the table
+	const FVector RackStands(-60.5f, 0.f, Top);
 	// The tile he points at: so far up (cm), and leaning towards him
 	constexpr float PointedUp = 1.5f;
 	constexpr float PointedLean = 9.f;
-	// The strips on the upper edge of the rack, as large as the tiles in its space
-	constexpr float SortHigh = 1.8f;
-	constexpr float SortWide = 6.6f;
-	constexpr float SortStep = 7.1f;
-	constexpr float SortUp = 0.55f;         // above the tiles
-	const FLinearColor StripColour(0.62f, 0.52f, 0.34f);
-	const FLinearColor StripLit(1.f, 0.80f, 0.42f);
 	// The indicator and the tile somebody finished with
-	constexpr float SignScale = 1.7f;
-	constexpr float SignTilt = 25.f;
+	constexpr float SignTilt = 10.f;
 	// The groups of 101, and the finished hand of plain okey
-	constexpr float GroupScale = 1.6f;
 	constexpr float GroupTilt = 10.f;
 	constexpr float GroupUp = 1.f;          // the one under the pointer
-	constexpr float HandScale = 2.6f;
-	constexpr float HandTilt = 25.f;
+	constexpr float HandTilt = 10.f;
 	constexpr float RowGap = 0.5f;
 	constexpr double LaidShine = 3.5;       // so long new tiles on the table shine
 
@@ -125,9 +117,6 @@ AOkeyTable::AOkeyTable()
 	SeatPose = ERYSeatPose::Okey;
 	SitWords = TEXT("Okey Masasına Otur");
 	TurnSeconds = 40.f;
-	// G-209: a little further into the corner than on the card table, the larger rack needs the room. Still at hand, still to be clicked
-	TeaSpot = FVector2D(-41.1f, 41.1f);
-	AshtraySpot = FVector2D(-30.8f, 41.6f);
 	CreateTable(TEXT("/Game/Art/Props/YardTables/MI_Yard_Cloth_Red.MI_Yard_Cloth_Red"));
 
 	UStaticMesh* RackMesh = LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/Okey/SM_Okey_Rack.SM_Okey_Rack"));
@@ -152,33 +141,6 @@ AOkeyTable::AOkeyTable()
 	TileMesh->SetNumCustomDataFloats(3); // the face, the shine, how much of its own light the face has
 	TileMesh->SetCullDistances(1500, 2000);
 	TileMesh->bDisableCollision = true;
-
-	UStaticMesh* Strip = LoadQuiet<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane"));
-	StripPaper = LoadQuiet<UMaterialInterface>(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	const FText SortNames[NumSorts] = { INVTEXT("Renk Diz"), INVTEXT("Seri Diz"), INVTEXT("Çift Diz") };
-	for (int32 i = 0; i < NumSorts; ++i)
-	{
-		UStaticMeshComponent* Mesh = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("SortStrip%d"), i));
-		Mesh->SetupAttachment(RootComponent);
-		Mesh->SetStaticMesh(Strip);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetCanEverAffectNavigation(false);
-		Mesh->SetCastShadow(false);
-		Mesh->SetVisibility(false);
-		SortStrips.Add(Mesh);
-
-		UTextRenderComponent* Words = CreateDefaultSubobject<UTextRenderComponent>(*FString::Printf(TEXT("SortWord%d"), i));
-		Words->SetupAttachment(RootComponent);
-		Words->SetHorizontalAlignment(EHTA_Center);
-		Words->SetVerticalAlignment(EVRTA_TextCenter);
-		Words->SetText(SortNames[i]);
-		Words->SetTextRenderColor(FColor(28, 18, 12));
-		Words->SetWorldSize(RYOkeyTable::SortHigh * 0.9f);
-		Words->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Words->SetCastShadow(false);
-		Words->SetVisibility(false);
-		SortWords.Add(Words);
-	}
 
 	AddSound(TileSounds, TEXT("/Game/Audio/Okey/SFX_Okey_Tile_01.SFX_Okey_Tile_01"));
 	AddSound(TileSounds, TEXT("/Game/Audio/Okey/SFX_Okey_Tile_02.SFX_Okey_Tile_02"));
@@ -919,14 +881,7 @@ FTransform AOkeyTable::SlotSpot(int32 Slot)
 FTransform AOkeyTable::RackFrame(int32 Seat) const
 {
 	using namespace RYOkeyTable;
-	const FTransform Frame = SeatFrame(Seat);
-	if (Seat != LocalSeat)
-	{
-		return Frame;
-	}
-	// Round its foot, which stays where it is
-	const FQuat Back = FRotator(-OwnRackBack, 0.f, 0.f).Quaternion();
-	return FTransform(Back, RackFoot + FVector(0.f, OwnRackRight, 0.f) - Back.RotateVector(RackFoot * OwnRack), FVector(OwnRack)) * Frame;
+	return FTransform(FQuat::Identity, RackStands - RackFoot * RackScale, FVector(RackScale)) * SeatFrame(Seat);
 }
 
 void AOkeyTable::PlaceRacks()
@@ -934,53 +889,7 @@ void AOkeyTable::PlaceRacks()
 	using namespace RYOkeyTable;
 	for (int32 i = 0; i < Racks.Num(); ++i)
 	{
-		Racks[i]->SetRelativeTransform(FTransform(FQuat::Identity, FVector(RackX, 0.f, Top), FVector(1.f, i == LocalSeat ? OwnRackFit : 1.f, 1.f)) * RackFrame(i));
-	}
-	for (int32 i = 0; i < SortStrips.Num() && LocalSeat != INDEX_NONE; ++i)
-	{
-		const FTransform Spot = SortSpot(i) * RackFrame(LocalSeat);
-		FTransform Paper = Spot;
-		Paper.SetScale3D(FVector(SortHigh, SortWide, 1.f) * (OwnRack / 100.f));
-		SortStrips[i]->SetRelativeTransform(Paper);
-		// A text looks along its x
-		const FQuat Facing = FRotationMatrix::MakeFromXZ(Spot.GetUnitAxis(EAxis::Z), Spot.GetUnitAxis(EAxis::X)).ToQuat();
-		SortWords[i]->SetRelativeTransform(FTransform(Facing, Spot.GetLocation() + Spot.GetUnitAxis(EAxis::Z) * 0.06f, FVector(OwnRack)));
-	}
-	ShowSorts();
-}
-
-FTransform AOkeyTable::SortSpot(int32 Index)
-{
-	using namespace RYOkeyTable;
-	// Right before his eyes, not in the middle of the rack: so they hide neither of the two near piles
-	const FVector Edge = FVector(RackX, (Index - (NumSorts - 1) * 0.5f) * SortStep - OwnRackRight / OwnRack, Top) + RackEdge[1];
-	return FTransform(FRotationMatrix::MakeFromXZ(RackUp, RackFace).ToQuat(), Edge + RackUp * (TileLong + SortUp + SortHigh * 0.5f) + RackFace * 0.2f);
-}
-
-void AOkeyTable::ShowSorts()
-{
-	const bool bShow = LocalSeat != INDEX_NONE && Shown.Phase == EOkeyPhase::Play && DealAt <= 0.0 && (Shown.Seats & (1 << LocalSeat)) != 0;
-	for (int32 i = 0; i < SortStrips.Num(); ++i)
-	{
-		if (SortStrips[i]->IsVisible() != bShow)
-		{
-			SortStrips[i]->SetVisibility(bShow);
-			SortWords[i]->SetVisibility(bShow);
-		}
-		if (!bShow)
-		{
-			continue;
-		}
-		UMaterialInstanceDynamic* Paper = Cast<UMaterialInstanceDynamic>(SortStrips[i]->GetMaterial(0));
-		if (!Paper && StripPaper)
-		{
-			Paper = UMaterialInstanceDynamic::Create(StripPaper, this);
-			SortStrips[i]->SetMaterial(0, Paper);
-		}
-		if (Paper)
-		{
-			Paper->SetVectorParameterValue(TEXT("Color"), AimAt == EAim::Sort && AimIndex == i ? RYOkeyTable::StripLit : RYOkeyTable::StripColour);
-		}
+		Racks[i]->SetRelativeTransform(FTransform(FQuat::Identity, FVector(RackX, 0.f, Top), FVector(1.f, RackFit, 1.f)) * RackFrame(i));
 	}
 }
 
@@ -995,12 +904,13 @@ FTransform AOkeyTable::Raised(const FVector& At, float Scale, float Tilt, float 
 FTransform AOkeyTable::Flat(const FVector& At, float ExtraYaw, bool bFaceDown) const
 {
 	const FQuat Turn = FRotator(0.f, SeatFrame(ViewSeat()).Rotator().Yaw + ExtraYaw, 0.f).Quaternion();
-	return bFaceDown ? FTransform(Turn * FQuat(FVector::ForwardVector, UE_PI), At + FVector(0.f, 0.f, RYOkeyTable::TileThick)) : FTransform(Turn, At);
+	const FVector Size(RYOkeyTable::TileScale);
+	return bFaceDown ? FTransform(Turn * FQuat(FVector::ForwardVector, UE_PI), At + FVector(0.f, 0.f, RYOkeyTable::TileThick * Size.Z), Size) : FTransform(Turn, At, Size);
 }
 
 FTransform AOkeyTable::Dropped(const FVector& At, float ExtraYaw) const
 {
-	return FTransform(FRotator(0.f, SeatFrame(ViewSeat()).Rotator().Yaw + ExtraYaw, 0.f).Quaternion(), At, FVector(RYOkeyTable::PileScale, RYOkeyTable::PileScale, 1.f));
+	return FTransform(FRotator(0.f, SeatFrame(ViewSeat()).Rotator().Yaw + ExtraYaw, 0.f).Quaternion(), At, FVector(RYOkeyTable::TileScale));
 }
 
 FBox2D AOkeyTable::MeldField()
@@ -1015,19 +925,12 @@ TArray<AOkeyTable::FMeldPiece> AOkeyTable::LayOpen(const TArray<int32>& Sizes, c
 	const float Deep = static_cast<float>(Area.Max.X - Area.Min.X);
 	// How steeply he looks at the far end, the flattest of all: so much of the cloth is hidden behind a tile that leans
 	const float Slope = static_cast<float>(Eye.Y / FMath::Max(1.0, Area.Max.X - Eye.X));
-	/** How high a tile stands in his view, and a little for its width */
-	const auto Reads = [Look = FMath::Atan(Slope)](float Scale, float Tilt) { return Scale * (FMath::Sin(Look + FMath::DegreesToRadians(Tilt)) + 0.15f); };
 
 	TArray<FMeldPiece> Best;
-	float BestReads = 0.f;
 	constexpr int32 Tries = 30;
-	for (int32 k = 0; k <= Tries; ++k)
+	for (int32 k = 0; k <= Tries && Best.Num() == 0; ++k) // G-214: the largest that fits, and rather flat than smaller than the other tiles
 	{
 		const float Scale = MaxScale * (1.f - 0.025f * k);
-		if (Best.Num() > 0 && Reads(Scale, MaxTilt) <= BestReads)
-		{
-			break; // no smaller one is better
-		}
 		const float Step = TileWide * Scale;
 		const int32 InRow = FMath::Max(1, FMath::FloorToInt32(Wide / Step + 0.001f));
 		TArray<FMeldPiece> Pieces;
@@ -1068,16 +971,12 @@ TArray<AOkeyTable::FMeldPiece> AOkeyTable::LayOpen(const TArray<int32>& Sizes, c
 			{
 				continue;
 			}
-			if (Reads(Scale, Tilt) > BestReads)
+			Best = MoveTemp(Pieces);
+			for (int32 i = 0; i < Best.Num(); ++i)
 			{
-				BestReads = Reads(Scale, Tilt);
-				Best = MoveTemp(Pieces);
-				for (int32 i = 0; i < Best.Num(); ++i)
-				{
-					Best[i].Tilt = Tilt;
-					Best[i].First.X = Area.Max.X - (bMiddle ? (Deep - All) * 0.5f : 0.f) - RowOf[i] * (Row + RowGap) - Row;
-					Best[i].First.Y += Area.Min.Y + (bMiddle ? (Wide - Ends[RowOf[i]]) * 0.5f : 0.f);
-				}
+				Best[i].Tilt = Tilt;
+				Best[i].First.X = Area.Max.X - (bMiddle ? (Deep - All) * 0.5f : 0.f) - RowOf[i] * (Row + RowGap) - Row;
+				Best[i].First.Y += Area.Min.Y + (bMiddle ? (Wide - Ends[RowOf[i]]) * 0.5f : 0.f);
 			}
 			break;
 		}
@@ -1091,15 +990,50 @@ void AOkeyTable::LayOutMelds()
 	MeldPieces.Reset();
 	const FVector2D Eye(SeatEye.X - StoolOut, SeatEye.Z - Top);
 	const bool bHand = IsLaidOpen();
-	// G-208: all of them in one place, in the order they were laid down: nothing moves when the next one comes, as long as there is room
-	TArray<int32> Sizes;
-	for (const FOkeyMeldShown& Meld : Shown.Melds)
+	if (bHand)
 	{
-		Sizes.Add(Meld.Tiles.Num());
+		TArray<int32> Sizes;
+		for (const FOkeyMeldShown& Meld : Shown.Melds)
+		{
+			Sizes.Add(Meld.Tiles.Num());
+		}
+		MeldPieces = LayOpen(Sizes, Field, Eye, TileScale, LocalSeat == INDEX_NONE ? 0.f : HandTilt, true);
+		return;
 	}
-	if (Sizes.Num() > 0)
+	// G-214: everybody's before himself, in the order he laid them down: nothing moves when the next one comes, as long as there is room. If one of them has
+	// so many that they have to be smaller, all four are: the tiles on the table are alike
+	float Scale = TileScale;
+	for (int32 Round = 0; Round < 2; ++Round)
 	{
-		MeldPieces = LayOpen(Sizes, Field, Eye, bHand ? HandScale : GroupScale, LocalSeat == INDEX_NONE ? 0.f : bHand ? HandTilt : GroupTilt, bHand);
+		MeldPieces.Reset();
+		float Least = Scale;
+		for (int32 Way = 0; Way < NumSeats; ++Way)
+		{
+			TArray<int32> Sizes, Which;
+			for (int32 i = 0; i < Shown.Melds.Num(); ++i)
+			{
+				if (Shown.Melds[i].Owner % NumSeats == (ViewSeat() + Way) % NumSeats)
+				{
+					Sizes.Add(Shown.Melds[i].Tiles.Num());
+					Which.Add(i);
+				}
+			}
+			if (Sizes.Num() == 0)
+			{
+				continue;
+			}
+			for (FMeldPiece& Piece : LayOpen(Sizes, MeldPlaces[Way], Eye, Scale, LocalSeat == INDEX_NONE ? 0.f : GroupTilt, false))
+			{
+				Piece.Meld = Which[Piece.Meld];
+				Least = FMath::Min(Least, Piece.Scale);
+				MeldPieces.Add(Piece);
+			}
+		}
+		if (Least >= Scale - 0.001f)
+		{
+			break;
+		}
+		Scale = Least;
 	}
 }
 
@@ -1107,7 +1041,7 @@ FVector AOkeyTable::ThrownSpot(int32 Seat, int32 Place, int32 Count) const
 {
 	using namespace RYOkeyTable;
 	const int32 Below = FMath::Max(0, Place - FMath::Max(0, Count - ThrownHigh));
-	return SeatFrame(Seat).TransformPosition(FVector(ThrownPile, Top + 0.02f + Below * TileThick));
+	return SeatFrame(Seat).TransformPosition(FVector(ThrownPile, Top + 0.02f + Below * TileThick * TileScale));
 }
 
 bool AOkeyTable::IsAtThrown(int32 Seat, const FVector& Eye, const FVector& Dir) const
@@ -1115,7 +1049,7 @@ bool AOkeyTable::IsAtThrown(int32 Seat, const FVector& Eye, const FVector& Dir) 
 	using namespace RYOkeyTable;
 	// A little more than the tiles themselves, from the cloth to the top of the pile
 	const FVector Foot = SeatFrame(LocalSeat).InverseTransformPosition(ThrownSpot(Seat, 0, 1));
-	const FVector Half(TileLong * 0.5f * PileScale + 0.5f, TileWide * 0.5f * PileScale + 0.5f, 0.f);
+	const FVector Half(TileLong * 0.5f * TileScale + 0.5f, TileWide * 0.5f * TileScale + 0.5f, 0.f);
 	const FBox Pile(Foot - Half, Foot + Half + FVector(0.f, 0.f, FMath::Clamp(NumThrown(Seat), 1, ThrownHigh) * TileThick + 0.2f));
 	return FMath::LineBoxIntersection(Pile, Eye, Eye + Dir * 300.f, Dir * 300.f);
 }
@@ -1125,8 +1059,8 @@ bool AOkeyTable::IsAtStock(const FVector& Eye, const FVector& Dir) const
 	using namespace RYOkeyTable;
 	const float First = IsStockFar() ? StockFar : StockMiddle;
 	const int32 Stacks = FMath::Max(1, FMath::DivideAndRoundUp<int32>(Shown.Stock, StockHigh));
-	const float Side = StockWide * TileWide * 0.5f + 0.4f;
-	const FBox Box(FVector(First - (Stacks - 1) / StockWide * RowStep - TileLong * 0.5f - 0.4f, -Side, Top), FVector(First + TileLong * 0.5f + 0.4f, Side, Top + FMath::Clamp<int32>(Shown.Stock, 1, StockHigh) * TileThick + 0.2f));
+	const float Side = StockWide * TileWide * TileScale * 0.5f + 0.4f, Half = TileLong * TileScale * 0.5f + 0.4f;
+	const FBox Box(FVector(First - (Stacks - 1) / StockWide * RowStep - Half, -Side, Top), FVector(First + Half, Side, Top + FMath::Clamp<int32>(Shown.Stock, 1, StockHigh) * TileThick * TileScale + 0.2f));
 	return FMath::LineBoxIntersection(Box, Eye, Eye + Dir * 300.f, Dir * 300.f);
 }
 
@@ -1151,10 +1085,10 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 				if (AimAt == EAim::OwnThrown || (AimAt == EAim::Left && Tile.Id == Shown.Taken))
 				{
 					const int32 Whose = AimAt == EAim::OwnThrown ? LocalSeat : LeftOf(LocalSeat);
-					return Raised(ThrownSpot(Whose, NumThrown(Whose), NumThrown(Whose) + 1) + FVector(0.f, 0.f, 2.6f), OwnRack, 0.f);
+					return Raised(ThrownSpot(Whose, NumThrown(Whose), NumThrown(Whose) + 1) + FVector(0.f, 0.f, 2.6f), RackScale, 0.f);
 				}
 				// Under the pointer, and a little nearer to him than the table
-				return Raised(FMath::Lerp(AimSpot, GetActorTransform().InverseTransformPosition(PointerAim().ViewLoc), 0.05f), OwnRack, 0.f);
+				return Raised(FMath::Lerp(AimSpot, GetActorTransform().InverseTransformPosition(PointerAim().ViewLoc), 0.05f), RackScale, 0.f);
 			}
 			if (Tile.Id == SentTile)
 			{
@@ -1163,7 +1097,7 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 					const int32 Whose = AimAt == EAim::OwnThrown ? LocalSeat : LeftOf(LocalSeat);
 					return Dropped(ThrownSpot(Whose, NumThrown(Whose), NumThrown(Whose) + 1));
 				}
-				return Raised(FVector(AimSpot.X, AimSpot.Y, Top + 0.05f), OwnRack, 0.f);
+				return Raised(FVector(AimSpot.X, AimSpot.Y, Top + 0.05f), RackScale, 0.f);
 			}
 			const bool bPointed = Held == RYOkey::Closed && AimAt == EAim::Slot && AimIndex == Tile.Place;
 			const FTransform Slot = SlotSpot(Tile.Place);
@@ -1174,7 +1108,7 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 			// G-209: up from the rack, and its upper end comes towards him
 			const float Lean = FMath::DegreesToRadians(PointedLean);
 			const FVector Up = RackUp * FMath::Cos(Lean) + RackFace * FMath::Sin(Lean), Face = RackFace * FMath::Cos(Lean) - RackUp * FMath::Sin(Lean);
-			return FTransform(FRotationMatrix::MakeFromXZ(Up, Face).ToQuat(), Slot.GetLocation() + RackUp * (PointedUp / OwnRack) + (Up - RackUp) * (TileLong * 0.5f)) * RackFrame(LocalSeat);
+			return FTransform(FRotationMatrix::MakeFromXZ(Up, Face).ToQuat(), Slot.GetLocation() + RackUp * (PointedUp / RackScale) + (Up - RackUp) * (TileLong * 0.5f)) * RackFrame(LocalSeat);
 		}
 		return SlotSpot(Tile.Place) * RackFrame(Tile.Whose);
 	}
@@ -1204,7 +1138,7 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 		}
 		break;
 	case EZone::Middle:
-		return Raised(View.TransformPosition(FVector(Tile.Place != 0 ? LastFar : IsStockFar() ? IndicatorFar : IndicatorSpot, Top + 0.02f)), SignScale, SignTilt);
+		return Raised(View.TransformPosition(FVector(Tile.Place != 0 ? LastFar : IsStockFar() ? IndicatorFar : IndicatorSpot, Top + 0.02f)), TileScale, SignTilt);
 	default:
 		break;
 	}
@@ -1215,14 +1149,14 @@ FTransform AOkeyTable::HomeOf(const FTile& Tile) const
 		// Stirred with both hands: two whirls that turn against each other
 		const float T = static_cast<float>(Time - ShuffleStart);
 		const float Side = Tile.Place % 2 == 0 ? 1.f : -1.f;
-		const float Out = 3.5f + 9.f * FMath::Sqrt(FMath::Abs(Messy(Tile.Place, 7)));
+		const float Out = 4.5f + 11.f * FMath::Sqrt(FMath::Abs(Messy(Tile.Place, 7)));
 		const float Turn = Messy(Tile.Place, 8) * UE_PI + Side * T * (5.2f - Out * 0.2f);
-		const FVector At(FMath::Cos(Turn) * Out + Messy(Tile.Place, 9) * 2.f, Side * 9.f + FMath::Sin(Turn) * Out, Top + 0.05f + Tile.Place % 4 * 1.15f);
+		const FVector At(FMath::Cos(Turn) * Out + Messy(Tile.Place, 9) * 2.f, Side * 11.f + FMath::Sin(Turn) * Out, Top + 0.05f + Tile.Place % 4 * 1.15f * TileScale);
 		return Flat(At, Messy(Tile.Place, 10) * 180.f + Side * T * 170.f, true);
 	}
 	const int32 Stack = Tile.Place / StockHigh;
-	const FVector2D In((IsStockFar() ? StockFar : StockMiddle) - Stack / StockWide * RowStep, (Stack % StockWide - (StockWide - 1) * 0.5f) * TileWide);
-	return Flat(View.TransformPosition(FVector(In, Top + 0.02f + Tile.Place % StockHigh * TileThick)), Messy(Tile.Place, 4) * 0.6f, true);
+	const FVector2D In((IsStockFar() ? StockFar : StockMiddle) - Stack / StockWide * RowStep, (Stack % StockWide - (StockWide - 1) * 0.5f) * TileWide * TileScale);
+	return Flat(View.TransformPosition(FVector(In, Top + 0.02f + Tile.Place % StockHigh * TileThick * TileScale)), Messy(Tile.Place, 4) * 0.6f, true);
 }
 
 void AOkeyTable::UpdateTiles(float DeltaSeconds, bool bAtOnce)
@@ -1385,7 +1319,7 @@ bool AOkeyTable::SyncRack()
 		{
 			Rack[(i < InRow ? RowSlots : 0) + i % InRow + (RowSlots - InRow) / 2] = New[i];
 		}
-		bNextPairs = false;
+		NextSort = ESort::Runs;
 		bChanged = true;
 	}
 	else
@@ -1455,7 +1389,7 @@ void AOkeyTable::ArrangeRack(ESort How)
 	{
 		FRYOkeyGame::Arrange(Shown.bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, Hand, Shown.Indicator, How == ESort::Pairs, Groups, Rest);
 	}
-	bNextPairs = How == ESort::Runs; // what the right button does next
+	NextSort = How == ESort::Runs ? ESort::Pairs : How == ESort::Pairs ? ESort::Colours : ESort::Runs; // G-214: what the right button does next
 	// Every group with a hole beside it; if that does not fit the loose tiles stand close together, and in the end everything does
 	for (int32 Tight = 0; Tight < 3; ++Tight)
 	{
@@ -1662,23 +1596,13 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 		return EAim::Nothing;
 	}
 	const FVector OnTable = Eye + Dir * ((Top + 0.8f - Eye.Z) / Dir.Z);
-	OutSpot = SeatFrame(LocalSeat).TransformPosition(FVector(FMath::Clamp(OnTable.X, -46.f, 46.f), FMath::Clamp(OnTable.Y, -46.f, 46.f), Top));
+	OutSpot = SeatFrame(LocalSeat).TransformPosition(FVector(FMath::Clamp(OnTable.X, -ClothHalf, ClothHalf), FMath::Clamp(OnTable.Y, -ClothHalf, ClothHalf), Top));
 
 	// The rack stands in front of everything. In its own space it is as large and as steep as everybody's
 	const FTransform OwnFrame = RackFrame(LocalSeat) * GetActorTransform();
 	const FVector RackEye = OwnFrame.InverseTransformPosition(Aim.ViewLoc);
 	const FVector RackDir = OwnFrame.InverseTransformVectorNoScale(Aim.ViewDir);
 	const float Toward = FVector::DotProduct(RackDir, RackFace);
-	for (int32 i = 0; i < NumSorts && Toward < -0.05f && Held == RYOkey::Closed && SortStrips.IsValidIndex(i) && SortStrips[i]->IsVisible(); ++i)
-	{
-		const FTransform Strip = SortSpot(i);
-		const FVector On = Strip.InverseTransformPosition(RackEye + RackDir * (FVector::DotProduct(Strip.GetLocation() - RackEye, RackFace) / Toward));
-		if (FMath::Abs(On.X) < SortHigh * 0.5f + 0.1f && FMath::Abs(On.Y) < SortStep * 0.5f)
-		{
-			OutIndex = i;
-			return EAim::Sort;
-		}
-	}
 	for (int32 Row = 0; Row < 2 && Toward < -0.05f; ++Row)
 	{
 		const FVector Edge = SlotEdge(Row, 0) + RackFace * TileThick;
@@ -1696,7 +1620,7 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 	{
 		return EAim::Left;
 	}
-	if ((At.X < ThrowFrom.X && At.X > -49.f && At.Y > ThrowFrom.Y && At.Y < 49.f) || IsAtThrown(LocalSeat, Eye, Dir))
+	if ((At.X < ThrowFrom.X && At.X > -WoodHalf && At.Y > ThrowFrom.Y && At.Y < WoodHalf) || IsAtThrown(LocalSeat, Eye, Dir))
 	{
 		return EAim::OwnThrown;
 	}
@@ -1719,7 +1643,7 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 	{
 		return Held == RYOkey::Closed ? EAim::Stock : EAim::Middle;
 	}
-	return Field.ExpandBy(0.5).IsInside(At) ? EAim::OwnArea : EAim::Nothing;
+	return Field.ExpandBy(0.5).IsInside(At) || MeldPlaces[0].ExpandBy(0.5).IsInside(At) ? EAim::OwnArea : EAim::Nothing;
 }
 
 void AOkeyTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
@@ -1761,7 +1685,6 @@ void AOkeyTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, co
 	{
 		AimAt = FindAim(PointerAim(), AimIndex, AimSpot);
 	}
-	ShowSorts();
 }
 
 bool AOkeyTable::TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up)
@@ -1821,7 +1744,7 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 	}
 	if (Action == ERYTactileAction::AltPress && Held == RYOkey::Closed)
 	{
-		ArrangeRack(bNextPairs ? ESort::Pairs : ESort::Runs);
+		ArrangeRack(NextSort);
 	}
 	else if (Action == ERYTactileAction::Press && SentTile == RYOkey::Closed)
 	{
@@ -1830,9 +1753,6 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 		{
 		case EAim::Slot:
 			Held = Rack[AimIndex];
-			break;
-		case EAim::Sort:
-			ArrangeRack(static_cast<ESort>(AimIndex));
 			break;
 		case EAim::Stock:
 			if (IsMyTurn() && Shown.bMustDraw)
@@ -1957,7 +1877,6 @@ void AOkeyTable::LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int
 	}
 	ArrangeRack(ESort::Runs);
 	Settle(false, true);
-	ShowSorts();
 	UE_LOG(LogTemp, Warning, TEXT("[OKEY] phase %d, stock %d, groups on the table %d, sum on the rack %d, pairs %d"), static_cast<int32>(Shown.Phase), Shown.Stock, Shown.Melds.Num(), RackSum,
 		RackPairs.Num());
 }
@@ -2144,11 +2063,6 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 				: AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: taşı işle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: geri ver")
 				: INVTEXT("Bırak");
 		}
-		else if (AimAt == EAim::Sort)
-		{
-			Does = INVTEXT("Diz");
-			bLit = true;
-		}
 		else if (AimAt == EAim::Stock && bDraw)
 		{
 			Does = INVTEXT("Taş çek");
@@ -2173,7 +2087,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		{
 			Out.Controls.Add(FRYTactileHudControl(KeyMouse(), CanOpen() ? INVTEXT("Ortaya tıkla: aç") : INVTEXT("Atmak için sağ köşeye sürükle"), true));
 		}
-		Out.Controls.Add(FRYTactileHudControl(RMB, bNextPairs ? INVTEXT("Çift diz") : INVTEXT("Seri diz")));
+		Out.Controls.Add(FRYTactileHudControl(RMB, NextSort == ESort::Pairs ? INVTEXT("Çift diz") : NextSort == ESort::Colours ? INVTEXT("Renk diz") : INVTEXT("Seri diz")));
 	}
 	if (Out.Controls.Num() < 3)
 	{
@@ -2197,7 +2111,8 @@ void AOkeyTable::HandNote(int32 Me, FRYTactileHudState& Out) const
 		if (const FMeldPiece* Piece = MeldPieces.FindByPredicate([this](const FMeldPiece& P) { return P.Meld == AimIndex; }))
 		{
 			const FVector Over(Piece->First.X + TileLong * Piece->Scale, Piece->First.Y + (Piece->Num - 1) * 0.5f * TileWide * Piece->Scale, Top + 3.f);
-			Out.Tag = FText::FromString(MeldName(Shown.Melds[AimIndex], Shown.Indicator));
+			const int32 Whose = Shown.Melds[AimIndex].Owner % NumSeats;
+			Out.Tag = FText::FromString((Whose != Me ? NameFor(Whose, Me) + TEXT(": ") : FString()) + MeldName(Shown.Melds[AimIndex], Shown.Indicator));
 			Out.TagTone = ERYTactileHudTone::Neutral;
 			Out.TagAt = (SeatFrame(Me) * GetActorTransform()).TransformPosition(Over);
 			return;
@@ -2244,7 +2159,7 @@ void AOkeyTable::HandNote(int32 Me, FRYTactileHudState& Out) const
 		Out.Status = Out.StatusTail = FText::GetEmpty();
 	}
 	Out.Tag = FText::FromString(FString::Join(Parts, TEXT("   ")));
-	Out.TagAt = (RackFrame(Me) * GetActorTransform()).TransformPosition(FVector(RackX, -OwnRackRight / OwnRack, Top) + RackEdge[1] + RackUp * (TileLong + SortUp + SortHigh + 0.3f));
+	Out.TagAt = (RackFrame(Me) * GetActorTransform()).TransformPosition(FVector(RackX, 0.f, Top) + RackEdge[1] + RackUp * (TileLong + 0.5f));
 }
 
 FString AOkeyTable::MeldName(const FOkeyMeldShown& Meld, uint8 Indicator)

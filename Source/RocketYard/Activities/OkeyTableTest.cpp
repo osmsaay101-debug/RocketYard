@@ -93,7 +93,7 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		bool bFree = true, bOn = true;
 		for (int32 a = 0; a < Things.Num(); ++a)
 		{
-			bOn &= Things[a].At.GetAbsMax() + Things[a].Radius < 46.6;
+			bOn &= Things[a].At.GetAbsMax() + Things[a].Radius < AOkeyTable::ClothHalf + 0.4;
 			for (int32 b = a + 1; b < Things.Num(); ++b)
 			{
 				bFree &= FVector2D::Distance(Things[a].At, Things[b].At) > Things[a].Radius + Things[b].Radius;
@@ -102,8 +102,8 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			{
 				const FVector2D Mine(AOkeyTable::SeatFrame(s).InverseTransformPosition(FVector(Things[a].At, 0.0)));
 				const auto Clear = [&](const FBox2D& Box) { return FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Mine)) > Things[a].Radius; };
-				bFree &= Clear(FBox2D(FVector2D(-46.0, -25.8), FVector2D(-31.6, 35.4)))       // the rack, as large as its own player sees it (G-209)
-					&& Clear(FBox2D(FVector2D(-26.6, 17.4), FVector2D(-17.4, 26.6)))          // the thrown tiles, however whoever looks sees them turned
+				bFree &= Clear(FBox2D(FVector2D(-60.6, -32.4), FVector2D(-46.6, 32.4)))       // the rack
+					&& Clear(FBox2D(FVector2D(-36.3, 30.7), FVector2D(-29.7, 37.3)))          // the thrown tiles, however whoever looks sees them turned
 					&& Clear(AOkeyTable::MeldField());                                        // the groups (OkeyOpenedTest goes through every tile)
 			}
 		}
@@ -207,21 +207,21 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the pointer reaches both ends of both rows of the rack"), bReach);
 
-	// ---- G-209: the strips above the rack, the tile under the pointer, the note and the rules
+	// ---- G-214: the right button arranges the rack, another way every time. G-209: the tile under the pointer, the note and the rules
 	{
 		using ESort = AOkeyTable::ESort;
 		const auto Row = [&]() { TArray<uint8> All; for (int32 i = 0; i < AOkeyTable::NumSlots; ++i) { const uint8 Tile = Table->Rack[(i + AOkeyTable::RowSlots) % AOkeyTable::NumSlots]; if (Tile != RYOkey::Closed) { All.Add(Tile); } } return All; };
 		const int32 Num = Row().Num();
-		bool bStrips = true, bColours = true;
+		bool bSorts = true, bColours = true;
 		for (const ESort How : { ESort::Runs, ESort::Pairs, ESort::Colours })
 		{
-			const int32 Index = static_cast<int32>(How);
-			bStrips &= Table->SortStrips[Index]->IsVisible() && PointAt((AOkeyTable::SortSpot(Index) * Table->RackFrame(0)).GetLocation()) && Table->AimAt == AOkeyTable::EAim::Sort && Table->AimIndex == Index;
-			Press(true);
-			Press(false);
-			bStrips &= Row().Num() == Num && Table->Held == RYOkey::Closed && Table->bNextPairs == (How == ESort::Runs);
+			Table->NextSort = How == ESort::Runs ? ESort::Runs : Table->NextSort;
+			bSorts &= Table->NextSort == How;
+			Mouse->Debug_LocalInput(2);
+			Mouse->Debug_LocalInput(3);
+			bSorts &= Row().Num() == Num && Table->Held == RYOkey::Closed && Table->NextSort != How;
 		}
-		TestTrue(TEXT("three strips arrange the rack, and no tile gets lost"), bStrips);
+		TestTrue(TEXT("right clicks arrange the rack in three ways, and no tile gets lost"), bSorts && Table->NextSort == ESort::Runs);
 		int32 Last = -1;
 		for (const uint8 Tile : Row())
 		{
@@ -324,13 +324,13 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			const FVector At = Pile[i]->Now.GetLocation();
 			bOne &= FVector::Dist2D(At, Pile.Last()->Now.GetLocation()) < 0.6;
 			bUp &= i == 0 || At.Z > Pile[i - 1]->Now.GetLocation().Z - 0.02;
-			Seen += Pile[i]->Now.GetScale3D().X > 2.0; // G-208: as large as the last one
-			bUp &= i < Pile.Num() - 4 || FMath::Abs(Pile[i]->Now.GetUnitAxis(EAxis::Z).Z) > 0.999; // and flat
+			Seen += Pile[i]->Now.GetScale3D().X > 1.49; // G-208: as large as the last one
+			bUp &= i < Pile.Num() - 2 || FMath::Abs(Pile[i]->Now.GetUnitAxis(EAxis::Z).Z) > 0.999; // and flat
 		}
 		AddInfo(FString::Printf(TEXT("pile of stool %d: %d tiles, %d seen, top at %.1f"), Seat, Count, Seen, Pile.Num() > 0 ? Pile.Last()->Now.GetLocation().Z : 0.0));
 		TestTrue(TEXT("all the tiles somebody threw away lie at one place"), bOne);
 		TestTrue(TEXT("every one on top of the one before"), bUp);
-		TestTrue(TEXT("the pile stops growing"), Seen == 4 && Pile.Last()->Now.GetLocation().Z < 58.0 + 4 * 1.1);
+		TestTrue(TEXT("the pile stops growing"), Seen == 2 && Pile.Last()->Now.GetLocation().Z < 58.0 + 2 * 1.65);
 	}
 
 	// ---- up again
