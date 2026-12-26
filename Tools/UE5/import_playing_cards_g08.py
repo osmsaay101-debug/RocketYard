@@ -4,14 +4,14 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
   tex   T_PlayingCards     the sheet of Tools/Blender/build_playing_cards_g08.py, BC7, 4096 x 2048
   mat   M_PlayingCard      instance data 0 = card (suit * 13 + rank, 0..51; anything else shows the back on both sides), 1 = highlight 0..1
                            without instances the parameters CardId and Highlight do the same
-  ship  MI_PlayingCard_Casino   the same card for the casino ship's strong lamps (G-117)
+  ship  MI_PlayingCard_Casino   the same card for the casino ship's strong lamps (G-117), without any shine (G-168)
   mesh  SM_PlayingCard
   snd   SFX_Card_*         Tools/Audio/make_card_sounds_g08.py
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat ship mesh snd]"
   ... import_playing_cards_g08.py SFX_Card_Pisti SFX_Card_Bury"     only the sounds whose names begin so, nothing else (G-140)
 
-A material that is there already only gets the new code, SPECULAR and BRIGHTNESS. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
+A material that is there already only gets the new code, SPECULAR, BRIGHTNESS and RoughMin. For other new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
 import glob
 import os
@@ -72,7 +72,20 @@ return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 SPECULAR = 0.12
 BRIGHTNESS = 0.6                                                                # the dorm's table
 FACE_GLOW = 0.07                                                                # outside at night there is one lamp; the ship's tables have their own: none there
-SHIP_BRIGHTNESS = 0.18                                                          # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
+# the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows. G-168: and nothing of a lamp or a headlamp is mirrored in it
+SHIP = {"Brightness": 0.125, "FaceGlow": 0.0, "RoughMin": 0.94, "Specular": 0.03}
+
+
+def rough_floor(m, look):
+    """G-168: RoughMin, the least roughness an instance allows. 0, the default, leaves the island's cards as they are."""
+    P = unreal.MaterialProperty
+    if isinstance(MEL.get_material_property_input_node(m, P.MP_ROUGHNESS), unreal.MaterialExpressionMax):
+        return
+    least = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -500, 900)
+    least.set_editor_properties({"parameter_name": "RoughMin", "default_value": 0.0})
+    most = MEL.create_material_expression(m, unreal.MaterialExpressionMax, -250, 800)
+    assert MEL.connect_material_expressions(look, "Rough", most, "A") and MEL.connect_material_expressions(least, "", most, "B")
+    assert MEL.connect_material_property(most, "", P.MP_ROUGHNESS)
 
 
 def material():
@@ -88,6 +101,7 @@ def material():
             new = {"Brightness": BRIGHTNESS, "FaceGlow": FACE_GLOW}.get(str(n.get_editor_property("parameter_name"))) if isinstance(n, unreal.MaterialExpressionScalarParameter) else None
             if new is not None:
                 n.set_editor_property("default_value", new)
+        rough_floor(m, look)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
         log("M_PlayingCard: new code")
@@ -132,8 +146,9 @@ def material():
                   ("Brightness", par("Brightness", BRIGHTNESS), ""))
     # the same on the screen by day and by night
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))
-    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", SPECULAR), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
+    for n, out, prop in ((look, "return", "BASE_COLOR"), (par("Specular", SPECULAR), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
         assert MEL.connect_material_property(n, out, getattr(P, "MP_" + prop)), prop
+    rough_floor(m, look)
     MEL.layout_material_expressions(m)
     MEL.recompile_material(m)
     EAL.save_asset(path, only_if_is_dirty=False)
@@ -146,11 +161,12 @@ def ship():
         TOOLS.create_asset("MI_PlayingCard_Casino", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     i = unreal.load_asset(path)
     MEL.set_material_instance_parent(i, unreal.load_asset(DEST + "/M_PlayingCard"))
-    MEL.set_material_instance_scalar_parameter_value(i, "Brightness", SHIP_BRIGHTNESS)
-    MEL.set_material_instance_scalar_parameter_value(i, "FaceGlow", 0.0)
+    for name, value in SHIP.items():
+        MEL.set_material_instance_scalar_parameter_value(i, name, value)
     MEL.update_material_instance(i)
     EAL.save_asset(path, only_if_is_dirty=False)
-    log("MI_PlayingCard_Casino: Brightness %.2f, the dorm's %.2f" % (MEL.get_material_instance_scalar_parameter_value(i, "Brightness"), MEL.get_material_default_scalar_parameter_value(unreal.load_asset(DEST + "/M_PlayingCard"), "Brightness")))
+    dorm = unreal.load_asset(DEST + "/M_PlayingCard")
+    log("MI_PlayingCard_Casino (the dorm's): " + ", ".join("%s %.3f (%.3f)" % (n, MEL.get_material_instance_scalar_parameter_value(i, n), MEL.get_material_default_scalar_parameter_value(dorm, n)) for n in SHIP))
 
 
 def mesh():

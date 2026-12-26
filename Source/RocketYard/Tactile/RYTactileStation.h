@@ -214,6 +214,10 @@ public:
 	/** G-09: the tool in his hands is lowered out of view while he works here (a game table: he needs to see it) */
 	virtual bool TactilePutsToolAway() const { return false; }
 
+	/** G-168: his headlamp is off while he is here and comes back when he leaves (UCOMP_PrisonerTools::ServerRefreshLamp). A game: from
+	 *  this near the beam glares on cards, cloth and print */
+	virtual bool TactileDarkensLamp() const { return false; }
+
 	/** One line under the crosshair while working, e.g. "[LMB] Sik  [E] Birak" */
 	virtual FText TactileHint() const { return FText::GetEmpty(); }
 

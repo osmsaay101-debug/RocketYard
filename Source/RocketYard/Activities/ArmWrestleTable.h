@@ -157,6 +157,7 @@ public:
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
+	virtual bool TactileDarkensLamp() const override { return true; }
 	virtual FText TactileHint() const override;
 	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;

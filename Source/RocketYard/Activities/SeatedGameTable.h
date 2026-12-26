@@ -82,6 +82,7 @@ public:
 	virtual bool TactilePointer(FVector& OutAt) const override;
 	virtual ERYStationScreen TactileScreen() const override { return LocalSeat != INDEX_NONE ? ERYStationScreen::Nothing : ERYStationScreen::Whole; }
 	virtual float TactileRange() const override { return 260.f; }
+	virtual bool TactileDarkensLamp() const override { return true; }
 
 protected:
 	/** Time for one move; who let it run out gets the short one until he plays himself again */
