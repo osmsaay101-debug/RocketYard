@@ -1,6 +1,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
+#include "Activities/TableTea.h"
 #include "Animation/ABP_ClubPerformer.h"
 #include "Animation/AnimSequence.h"
 #include "Components/AudioComponent.h"
@@ -64,6 +65,12 @@ namespace CanteenLocal
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(Text), Severity);
 		}
+	}
+
+	/** G-174: a sip of tea as AClubStage::HoldInHand knows it, only that the glass tips half as far as a can */
+	float TeaSip(float T)
+	{
+		return T < 0.28f ? T * (0.145f / 0.28f) : T < 0.68f ? 0.145f : T < 1.f ? 0.835f + (T - 0.68f) * (0.165f / 0.32f) : T;
 	}
 }
 
@@ -166,6 +173,7 @@ ADormCanteen::ADormCanteen()
 	#undef RY_CANTEEN_SOUND
 	ShutterFar = CanteenLocal::Load<USoundAttenuation>(TEXT("/Game/Audio/Canteen/ATT_Canteen_Shutter.ATT_Canteen_Shutter"));
 	CoinSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_CoinJingle.SFX_Club_CoinJingle"));
+	PourSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_Pour.SFX_Club_Pour"));
 	OpenSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_SodaOpen.SFX_Club_SodaOpen"));
 	GulpSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_Gulp_01.SFX_Club_Gulp_01"));
 	PutDownSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_GlassDown.SFX_Club_GlassDown"));
@@ -265,6 +273,11 @@ int32 ADormCanteen::ProductAt(const ACH_Prisoner* Prisoner) const
 			Best = i;
 		}
 	}
+	// G-174: who brings a glass to be filled need not look for the stove. A pack he can buy all the same: it goes into his pocket
+	if (const FRYCanteenRow* At = RowOf(Best); HoldsGlass(Prisoner) && TreatOf(Prisoner)->UsesLeft < SipsOfTea(this) && !(At && At->Kind == ECanteenKind::Cigarette))
+	{
+		return TeaRow();
+	}
 	return Best;
 }
 
@@ -301,6 +314,87 @@ bool ADormCanteen::TakePaper(ACH_Prisoner* Prisoner)
 	Canteen->InHand.RemoveAt(Canteen->TreatIndex(Prisoner));
 	Canteen->ForceNetUpdate();
 	return true;
+}
+
+int32 ADormCanteen::TeaRow() const
+{
+	for (int32 i = 0; i < Ids.Num(); ++i)
+	{
+		if (IsTea(i))
+		{
+			return i;
+		}
+	}
+	return INDEX_NONE;
+}
+
+bool ADormCanteen::IsTea(int32 Product) const
+{
+	const FRYCanteenRow* Row = RowOf(Product);
+	return Row && Row->Kind == ECanteenKind::Tea;
+}
+
+bool ADormCanteen::HoldsGlass(const ACH_Prisoner* Prisoner)
+{
+	const FCanteenTreat* Mine = TreatOf(Prisoner);
+	return Mine && Get(Prisoner)->IsTea(Mine->Product);
+}
+
+int32 ADormCanteen::SipsOfTea(const UObject* WorldContext)
+{
+	// The tables may be there before the canteen is: then the table of the game says it
+	const ADormCanteen* Canteen = Get(WorldContext);
+	const UDataTable* Rows = (Canteen ? Canteen : GetDefault<ADormCanteen>())->Table;
+	if (Rows && Rows->GetRowStruct() == FRYCanteenRow::StaticStruct())
+	{
+		for (const TPair<FName, uint8*>& Each : Rows->GetRowMap())
+		{
+			const FRYCanteenRow* Row = reinterpret_cast<const FRYCanteenRow*>(Each.Value);
+			if (Row->Kind == ECanteenKind::Tea)
+			{
+				return FMath::Clamp(Row->Uses, 1, 20);
+			}
+		}
+	}
+	return 5;
+}
+
+bool ADormCanteen::ServerGiveGlass(ACH_Prisoner* Prisoner, uint8 Sips)
+{
+	const int32 Tea = TeaRow();
+	if (!HasAuthority() || Tea == INDEX_NONE || !CanHold(Prisoner) || HasFullHand(Prisoner))
+	{
+		return false;
+	}
+	Give(Prisoner, static_cast<uint8>(Tea), Sips);
+	return true;
+}
+
+int32 ADormCanteen::ServerTakeGlass(ACH_Prisoner* Prisoner)
+{
+	const int32 Mine = HasAuthority() && HoldsGlass(Prisoner) ? TreatIndex(Prisoner) : INDEX_NONE;
+	if (Mine == INDEX_NONE)
+	{
+		return INDEX_NONE;
+	}
+	const int32 Sips = InHand[Mine].UsesLeft;
+	InHand.RemoveAt(Mine);
+	ForceNetUpdate();
+	return Sips;
+}
+
+int32 ADormCanteen::NumGlasses() const
+{
+	int32 Count = 0;
+	for (const FCanteenTreat& T : InHand)
+	{
+		Count += IsTea(T.Product) ? 1 : 0;
+	}
+	for (TActorIterator<ACanteenItem> It(GetWorld()); It; ++It)
+	{
+		Count += It->Canteen == this && IsTea(It->Product) ? 1 : 0;
+	}
+	return Count;
 }
 
 bool ADormCanteen::CanHold(const ACH_Prisoner* Prisoner)
@@ -355,8 +449,9 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	// Who: the caller's own body, standing, his hands free unless it goes into the pocket. How far: BuyRange from the body the server
 	// has for him to that product; the client only says which. How often: BuyCooldown, and only by day.
 	const FRYCanteenRow* Row = RowOf(Product);
+	const FVector There = !Row || Row->Kind == ECanteenKind::Tea ? Window->GetComponentLocation() : MiddleOf(*Row); // the stove is behind the keeper
 	if (!HasAuthority() || !Row || !IsValid(Prisoner) || Prisoner->IsSeated() || Prisoner->IsTased() || Prisoner->IsHandsUp()
-		|| FVector::Dist(Prisoner->GetActorLocation(), MiddleOf(*Row)) > BuyRange || !TakeTurn(Prisoner, BuyCooldown))
+		|| FVector::Dist(Prisoner->GetActorLocation(), There) > BuyRange || !TakeTurn(Prisoner, BuyCooldown))
 	{
 		return;
 	}
@@ -365,11 +460,16 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 		CanteenLocal::Tell(Prisoner, TEXT("Kantin kapandı, sabah açılır."));
 		return;
 	}
+	if (Row->Kind == ECanteenKind::Tea)
+	{
+		ServerFill(Prisoner, *Row);
+		return;
+	}
 	const bool bPack = Row->Kind == ECanteenKind::Cigarette;
 	UCOMP_Smoking* Pocket = Prisoner->GetSmokingComponent();
 	if (bPack && !Pocket->HasRoomFor(Ids[Product], Row->Uses))
 	{
-		CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasina yer yok."));
+		CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasına yer yok."));
 		return;
 	}
 	if (!bPack && HasFullHand(Prisoner))
@@ -402,12 +502,32 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	Multicast_Fx(Prisoner, ECanteenFx::Buy, static_cast<uint8>(Product));
 }
 
+void ADormCanteen::ServerFill(ACH_Prisoner* Prisoner, const FRYCanteenRow& Row)
+{
+	const int32 Mine = HoldsGlass(Prisoner) ? TreatIndex(Prisoner) : INDEX_NONE;
+	if (Mine == INDEX_NONE || !CanHold(Prisoner))
+	{
+		CanteenLocal::Tell(Prisoner, TEXT("Masadaki çay bardağını getir, doldurayım."));
+		return;
+	}
+	const uint8 Full = static_cast<uint8>(FMath::Clamp(Row.Uses, 1, 20));
+	if (InHand[Mine].UsesLeft >= Full)
+	{
+		CanteenLocal::Tell(Prisoner, TEXT("Bardağın dolu."));
+		return;
+	}
+	InHand[Mine].UsesLeft = Full;
+	Prisoner->GetInteractionComponent()->Multicast_PlayReachAnim(ERYHandGesture::Grab, false);
+	Multicast_Fx(Prisoner, ECanteenFx::Fill, InHand[Mine].Product);
+	ForceNetUpdate();
+}
+
 void ADormCanteen::ServerUse(ACH_Prisoner* Prisoner)
 {
 	// Who, how far: only what is in his own hand. How often: one sip per UseSeconds.
 	const int32 Mine = TreatIndex(Prisoner);
 	const FRYCanteenRow* Row = Mine != INDEX_NONE ? RowOf(InHand[Mine].Product) : nullptr;
-	if (!HasAuthority() || !Row || Row->Kind != ECanteenKind::Drink || InHand[Mine].UsesLeft == 0 || !CanHold(Prisoner) || !TakeTurn(Prisoner, UseSeconds * 0.9f))
+	if (!HasAuthority() || !Row || (Row->Kind != ECanteenKind::Drink && Row->Kind != ECanteenKind::Tea) || InHand[Mine].UsesLeft == 0 || !CanHold(Prisoner) || !TakeTurn(Prisoner, UseSeconds * 0.9f))
 	{
 		return;
 	}
@@ -426,7 +546,7 @@ bool ADormCanteen::ServerDrop(ACH_Prisoner* Prisoner)
 {
 	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only what is in his own hand, onto the ground before him
 	const int32 Mine = TreatIndex(Prisoner);
-	if (!HasAuthority() || Mine == INDEX_NONE || InHand[Mine].UsesLeft == 0)
+	if (!HasAuthority() || Mine == INDEX_NONE || (InHand[Mine].UsesLeft == 0 && !IsTea(InHand[Mine].Product)))
 	{
 		return false;
 	}
@@ -455,7 +575,7 @@ bool ADormCanteen::ServerLayDown(ACH_Prisoner* Prisoner, uint8 Product, int32 Us
 	}
 	Item->Canteen = this;
 	Item->Product = Product;
-	Item->UsesLeft = static_cast<uint8>(FMath::Clamp(Uses, 1, 255));
+	Item->UsesLeft = static_cast<uint8>(FMath::Clamp(Uses, IsTea(Product) ? 0 : 1, 255)); // an empty glass is still a glass
 	Item->FinishSpawning(At);
 	Multicast_Fx(Prisoner, ECanteenFx::PutDown, Item->Product);
 	ForceNetUpdate();
@@ -479,7 +599,7 @@ void ADormCanteen::ServerTake(ACH_Prisoner* Prisoner, ACanteenItem* Item)
 		const int32 Takes = FMath::Min<int32>(Uses, Prisoner->GetSmokingComponent()->RoomFor(Ids[Product]));
 		if (!Prisoner->GetSmokingComponent()->ServerAdd(Ids[Product], Takes))
 		{
-			CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasina yer yok."));
+			CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasına yer yok."));
 			return;
 		}
 		if (Takes < Uses)
@@ -507,13 +627,15 @@ void ADormCanteen::ServerWatch()
 	for (int32 i = InHand.Num() - 1; i >= 0; --i)
 	{
 		ACH_Prisoner* Who = InHand[i].Who;
-		const bool bGone = !IsValid(Who) || (InHand[i].UsesLeft == 0 && Now >= NextTurn.FindRef(Who));
+		const bool bGlass = IsTea(InHand[i].Product); // that stays when it is empty
+		const bool bGone = !IsValid(Who) || (InHand[i].UsesLeft == 0 && !bGlass && Now >= NextTurn.FindRef(Who));
 		if (!bGone && CanHold(Who) && Who->GetEquippedToolSlot() == 0)
 		{
 			continue;
 		}
-		// Used up; or something else is in his hands, or he was knocked down: it was paid for, so it falls to the ground
-		if (bGone || !ServerDrop(Who))
+		// Used up; or something else is in his hands, or he was knocked down: it was paid for, so it falls to the ground.
+		// G-174: or he has sat down at a game table with his tea
+		if (bGone || (bGlass && ATableTea::ServerPutOn(Who, InHand[i].UsesLeft)) || !ServerDrop(Who))
 		{
 			InHand.RemoveAt(i);
 			ForceNetUpdate();
@@ -579,6 +701,10 @@ FText ADormCanteen::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
 	const FCanteenTreat* Mine = TreatOf(Prisoner);
 	const FRYCanteenRow* Row = Mine ? Get(Prisoner)->RowOf(Mine->Product) : nullptr;
+	if (Row && Row->Kind == ECanteenKind::Tea && Mine->UsesLeft == 0)
+	{
+		return FText::FromString(TEXT("Bardak boş: kantinde doldur ya da masaya koy"));
+	}
 	if (!Row || Mine->UsesLeft == 0 || !CanHold(Prisoner))
 	{
 		return FText::GetEmpty();
@@ -596,6 +722,11 @@ FText ADormCanteen::GetInteractPrompt_Implementation() const
 	if (!IsOpenNow())
 	{
 		return FText::FromString(TEXT("Kantin kapalı, sabah açılır"));
+	}
+	if (Row && Prisoner && Row->Kind == ECanteenKind::Tea)
+	{
+		return !HoldsGlass(Prisoner) ? FText::FromString(TEXT("Çay ocağı: masadaki bardağı getir"))
+			: TreatOf(Prisoner)->UsesLeft >= Row->Uses ? FText::FromString(TEXT("Bardağın dolu")) : RYUseKeys::Line(ERYUse::Use, TEXT("Bardağı Doldur"));
 	}
 	if (!Row || !Prisoner || (TreatOf(Prisoner) && Row->Kind != ECanteenKind::Cigarette))
 	{
@@ -668,7 +799,8 @@ void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx,
 	switch (Fx)
 	{
 	case ECanteenFx::Buy:
-		PlayAt(CoinSound, Chest, 0.7f);
+	case ECanteenFx::Fill:
+		PlayAt(Fx == ECanteenFx::Fill ? PourSound : CoinSound, Chest, 0.7f);
 		if (bDrink)
 		{
 			PlayAt(OpenSound, Chest);
@@ -676,7 +808,7 @@ void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx,
 		KeeperDoes(KeeperServe);
 		ServedTo = Who;
 		ServeAge = 0.f;
-		Served->SetStaticMesh(Row->HandMesh ? Row->HandMesh : Row->Mesh);
+		ShowServed(Row);
 		PlayAt(KeeperYesSounds.Num() > 0 ? KeeperYesSounds[FMath::RandHelper(KeeperYesSounds.Num())].Get() : nullptr, Keeper->GetComponentLocation() + FVector(0.0, 0.0, 160.0), 0.8f);
 		break;
 	case ECanteenFx::NoMoney:
@@ -705,6 +837,17 @@ void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx,
 	case ECanteenFx::PutDown:
 		PlayAt(PutDownSound, Chest, 0.6f);
 		break;
+	}
+}
+
+void ADormCanteen::ShowServed(const FRYCanteenRow* Row)
+{
+	Served->EmptyOverrideMaterials(); // of a glass before it
+	Served->SetCustomPrimitiveDataFloat(0, 0.f);
+	Served->SetStaticMesh(Row ? (Row->HandMesh ? Row->HandMesh.Get() : Row->Mesh.Get()) : nullptr);
+	if (Row && Row->Kind == ECanteenKind::Tea)
+	{
+		ATableTea::DressGlass(Served, 1.f);
 	}
 }
 
@@ -757,7 +900,25 @@ void ADormCanteen::UpdateHeld(float DeltaSeconds)
 		H->Thing->SetVisibility(!bComing);
 		if (!bComing)
 		{
-			AClubStage::HoldInHand(Who, H->Thing.Get(), H->bInView, Row->GripHeight, H->UseAge / FMath::Max(0.1f, UseSeconds));
+			const bool bTea = Row->Kind == ECanteenKind::Tea;
+			const float Sip = H->UseAge / FMath::Max(0.1f, UseSeconds);
+			UStaticMeshComponent* Thing = H->Thing.Get();
+			AClubStage::HoldInHand(Who, Thing, H->bInView, Row->GripHeight, bTea ? CanteenLocal::TeaSip(Sip) : Sip);
+			if (bTea)
+			{
+				// G-174: it gets lower while he swallows; filled again it comes out of the keeper's hand
+				const float Level = FMath::Clamp(static_cast<float>(T.UsesLeft) / FMath::Max(1, Row->Uses), 0.f, 1.f);
+				H->Level = H->Level < Level ? Level : Sip > 0.45f ? FMath::FInterpConstantTo(H->Level, Level, DeltaSeconds, 0.6f) : H->Level;
+				ATableTea::DressGlass(Thing, H->Level);
+				if (URYFirstPersonHands* Hands = H->bInView ? Who->GetFirstPersonHands() : nullptr)
+				{
+					// To the mouth all the same, although it tips less
+					const float Up = FMath::SmoothStep(0.f, 0.28f, Sip) * (1.f - FMath::SmoothStep(0.68f, 1.f, Sip));
+					const FTransform InView(Thing->GetRelativeRotation(), Thing->GetRelativeLocation() + FVector(-1.0, -5.0, 7.0) * Up);
+					Thing->SetRelativeLocation(InView.GetLocation());
+					Hands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(FVector(0.0, 0.0, Row->GripHeight))));
+				}
+			}
 		}
 	}
 }
@@ -782,7 +943,7 @@ FString ADormCanteen::Debug_Picture(float Up, float Chained, UAnimSequence* Clip
 	AtChain = Chained;
 	PutShutter();
 	const FRYCanteenRow* Row = RowOf(Serves);
-	Served->SetStaticMesh(Row ? (Row->HandMesh ? Row->HandMesh : Row->Mesh) : nullptr);
+	ShowServed(Row);
 	ServeAge = Row ? 0.f : 100.f;
 	const bool bWalks = Clip && Clip == KeeperWalk, bPulls = Clip && Clip == KeeperChain;
 	WipeWait = 1000.f;
@@ -1057,6 +1218,10 @@ void ACanteenItem::Tick(float DeltaSeconds)
 		{
 			Thing->SetRelativeLocationAndRotation(FVector(5.0, 0.0, 1.5), FRotator(90.f, 0.f, 0.f)); // the pack lies on its back
 		}
+		else if (Row->Kind == ECanteenKind::Tea)
+		{
+			ATableTea::DressGlass(Thing, static_cast<float>(UsesLeft) / FMath::Max(1, Row->Uses));
+		}
 		SetActorTickEnabled(false);
 	}
 }
@@ -1077,6 +1242,10 @@ FText ACanteenItem::GetInteractPrompt_Implementation() const
 	if (!Row)
 	{
 		return FText::GetEmpty();
+	}
+	if (Row->Kind == ECanteenKind::Tea && UsesLeft == 0)
+	{
+		return RYUseKeys::Line(ERYUse::Take, TEXT("Boş Çay Bardağını Al"));
 	}
 	return RYUseKeys::Line(ERYUse::Take, Row->DisplayName.ToString() + (Row->Kind == ECanteenKind::Cigarette ? FString::Printf(TEXT(" Al (%d sigara)"), static_cast<int32>(UsesLeft)) : TEXT(" Al")));
 }

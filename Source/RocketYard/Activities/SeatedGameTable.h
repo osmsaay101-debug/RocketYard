@@ -44,6 +44,7 @@ UCLASS(Abstract)
 class ROCKETYARD_API ASeatedGameTable : public AActor, public IInteractableInterface, public IRYTactileStation
 {
 	GENERATED_BODY()
+	friend class ATableTea; // G-174: what stands on it
 
 public:
 	ASeatedGameTable();

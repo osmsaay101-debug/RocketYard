@@ -15,8 +15,13 @@ struct ROCKETYARD_API FRYPocketPack
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	FName Brand;
 
+	/** All he has of it, an unlit one in his hand too: one goes when it is lit (G-174) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 Count = 0;
+
+	/** G-174: so many are in a new pack of it. 0 = saved before that, when a pack held only a few: it becomes one full pack */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 PackSize = 0;
 };
 
 /** F6-01: what a prisoner keeps when they leave and come back (and what the morning save writes for them) */

@@ -24,7 +24,9 @@ enum class ECanteenKind : uint8
 	Cigarette,
 	Drink,
 	/** A toilet paper roll for an empty holder (ADormFixture) */
-	Paper
+	Paper,
+	/** G-174: the tea stove. Nothing is sold there: it fills the glass that he brings from a game table (ATableTea) */
+	Tea
 };
 
 /** G-115: one row of DT_Canteen */
@@ -108,7 +110,9 @@ enum class ECanteenFx : uint8
 	Use,
 	PutDown,
 	/** He has not got the money: the keeper shrugs */
-	NoMoney
+	NoMoney,
+	/** G-174: his glass is full again */
+	Fill
 };
 
 /**
@@ -142,6 +146,17 @@ public:
 	static bool HoldsPaper(const ACH_Prisoner* Prisoner);
 	/** Server: the roll leaves his hand for good; false = he has none */
 	static bool TakePaper(ACH_Prisoner* Prisoner);
+
+	// ---- G-174: the tea glasses of the game tables
+	/** He has one in his hand, full or empty */
+	static bool HoldsGlass(const ACH_Prisoner* Prisoner);
+	/** Sips in a full one */
+	static int32 SipsOfTea(const UObject* WorldContext);
+	/** Server; ATableTea checks who, how far and how often. Into his hand (false: it cannot be), and out of it for good (its sips, INDEX_NONE: he has none) */
+	bool ServerGiveGlass(ACH_Prisoner* Prisoner, uint8 Sips);
+	int32 ServerTakeGlass(ACH_Prisoner* Prisoner);
+	/** Server: so many are in somebody's hand or lie on the ground */
+	int32 NumGlasses() const;
 
 	/** Owning client, [E]: buys what he points at. False: he points at nothing here */
 	static bool HandleUseKey(ACH_Prisoner* Prisoner);
@@ -299,6 +314,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
 	TObjectPtr<USoundBase> CoinSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundBase> PourSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
 	TObjectPtr<USoundBase> OpenSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
 	TObjectPtr<USoundBase> GulpSound;
@@ -319,6 +336,13 @@ private:
 	/** The server's clock for this prisoner; true once per Seconds */
 	bool TakeTurn(ACH_Prisoner* Prisoner, float Seconds);
 	void Give(ACH_Prisoner* Prisoner, uint8 Product, uint8 Uses);
+	/** G-174: the row of the tea stove (INDEX_NONE: the table has none) */
+	int32 TeaRow() const;
+	bool IsTea(int32 Product) const;
+	/** Fills the glass in his hand; ServerBuy has looked at the rest */
+	void ServerFill(ACH_Prisoner* Prisoner, const FRYCanteenRow& Row);
+	/** What the keeper has in his hand */
+	void ShowServed(const FRYCanteenRow* Row);
 	int32 TreatIndex(const ACH_Prisoner* Prisoner) const;
 	void ServerWatch();
 
@@ -377,6 +401,8 @@ private:
 		float UseAge = 100.f;
 		/** It hangs on the own view, not on the body */
 		bool bInView = false;
+		/** G-174, a glass of tea: how full it looks (-1: not known yet) */
+		float Level = -1.f;
 	};
 	TArray<FHeld> Held;
 	FHeld* HeldBy(const ACH_Prisoner* Who);

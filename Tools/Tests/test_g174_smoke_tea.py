@@ -1,0 +1,106 @@
+# G-174 - A pack of twenty cigarettes and the tea of the game tables, host against guest: the guest buys a pack, lights one (19/20 on both machines), throws it
+# away half smoked, sits down at the okey table, taps the ash off, stubs the next one out in the ashtray and drinks a sip. The host does the same before his own
+# eyes for the pictures. His keys go through UCOMP_Smoking::Debug_Key on his own machine, the RPCs over the network.
+#   Tools/Tests/run_pie_test.sh Tools/Tests/test_g174_smoke_tea.py
+import os, sys, unreal
+sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
+import ry_pie as T
+
+V, L = unreal.Vector, unreal.RYTestLibrary
+
+
+def srv(k):
+    host = T.pawn(0)
+    return host if k == 0 else [p for p in T.actors(0, unreal.CH_Prisoner) if p != host and p.get_controller()][0]
+
+
+def smoking(p):
+    return p.get_component_by_class(unreal.COMP_Smoking)
+
+
+def seen():
+    """The guest as the server has him, and as his own machine does: product in his hand (255: none), burning, pack"""
+    return smoking(srv(1)).debug_state(), smoking(T.pawn(1)).debug_state()
+
+
+def key(what, down=True, who=(0, 1)):
+    for k in who:
+        L.call_later(smoking(T.pawn(k)), "Debug_Key %s %s" % (what, "true" if down else "false"), 0.0)  # not by hand: python would run the RPCs here
+
+
+def click(down):
+    for k in (0, 1):
+        L.press_primary_use_later(T.pawn(k), down)
+
+
+def place(actor, spots, height):
+    a = actor.get_actor_transform()
+    for k in (0, 1):
+        at = a.transform_location(V(spots[k][0], spots[k][1], height))
+        L.move_later(srv(k), at, 0.0)
+        if k:
+            L.move_later(T.pawn(k), at, 0.0)
+
+
+def face(cls, up):
+    for k in (0, 1):
+        eye = T.pawn(k).get_actor_location() + V(0, 0, 64)
+        T.pc(k).set_control_rotation(unreal.MathLibrary.find_look_at_rotation(eye, T.actors(k, cls)[0].get_actor_location() + V(0, 0, up)))
+
+
+def buy():
+    for k in (0, 1):
+        L.call_later(T.pawn(k).get_interaction_component(), "Server_CanteenBuy 0", 0.0)
+
+
+def table_tea(k):
+    """The glasses of the table where they sit"""
+    there = T.pawn(0).get_actor_location()
+    return min(T.actors(k, unreal.TableTea), key=lambda t: (t.get_actor_location() - there).length())
+
+
+def c_bought():
+    s, c = seen()
+    T.check("the guest has a pack of twenty in his pocket", s == "255 0 20/20" and c == s, "server %s, client %s" % (s, c))
+
+
+def c_out():
+    s, c = seen()
+    T.check("one is out, it costs nothing yet", s == "0 0 20/20" and c == s, "server %s, client %s" % (s, c))
+    T.shot(0, "pack")
+
+
+def c_lit():
+    s, c = seen()
+    T.check("lit: 19/20 on the server and on his machine", s == "0 1 19/20" and c == s, "server %s, client %s" % (s, c))
+
+
+def c_gone(what, pack):
+    s, c = seen()
+    T.check(what, s == "255 0 " + pack and c == s, "server %s, client %s" % (s, c))
+
+
+def c_table():
+    s, c = seen()
+    T.check("both sit at the okey table, the guest smokes the next one", srv(0).is_seated() and srv(1).is_seated() and s == "0 1 18/20" and c == s, "server %s, client %s" % (s, c))
+    T.shot(0, "table")
+
+
+def c_tea():
+    s, c = table_tea(0).get_levels_text(), table_tea(1).get_levels_text()
+    T.check("two glasses of four are a sip lower, on both machines", s == c and sorted(s.split()) == ["4", "4", "5", "5"], "server %s, client %s" % (s, c))
+
+
+STAND = lambda: place(T.actors(0, unreal.DormCanteen)[0], ((165, -35), (165, 45)), 100.0)
+T.run("g174_smoke_tea", [
+    (2.5, STAND), (0.8, lambda: face(unreal.DormCanteen, 120)), (0.2, lambda: [srv(k).get_stash_component().add_personal_coins(200) for k in (0, 1)]),
+    (0.4, buy), (1.2, c_bought), (0.2, lambda: key("7")), (0.1, lambda: key("7", False)), (1.6, c_out), (0.3, lambda: click(True)), (0.1, lambda: click(False)), (2.0, c_lit),
+    (0.4, lambda: click(True)), (0.8, lambda: click(False)), (0.5, lambda: key("Q")), (0.45, lambda: T.shot(0, "flicked")),
+    (0.9, lambda: c_gone("thrown away half smoked, it has cost one", "19/20")),
+    (0.3, lambda: place(T.actors(0, unreal.OkeyTable)[0], ((0, -125), (0, 125)), 95.0)), (0.9, lambda: face(unreal.OkeyTable, 30)),
+    (0.5, lambda: L.press_use_key(T.pawn(0).get_interaction_component())), (0.8, lambda: face(unreal.OkeyTable, 30)),
+    (0.3, lambda: L.press_use_key(T.pawn(1).get_interaction_component())), (1.2, lambda: key("7")), (0.1, lambda: key("7", False)), (3.6, c_table),
+    (0.4, lambda: key("X")), (0.75, lambda: T.shot(0, "sip")), (1.6, c_tea),
+    (0.2, lambda: key("R")), (0.12, lambda: key("R", False)), (0.5, lambda: T.shot(0, "ash")), (1.4, lambda: T.check("the ash is off, it burns on", seen()[0] == "0 1 18/20", str(seen()))),
+    (0.2, lambda: key("R")), (0.8, lambda: key("R", False)), (0.25, lambda: T.shot(0, "stub")), (1.6, lambda: c_gone("stubbed out in the ashtray", "18/20")), (0.2, lambda: T.shot(0, "after")),
+])

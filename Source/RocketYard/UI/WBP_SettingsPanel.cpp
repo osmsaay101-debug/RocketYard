@@ -168,7 +168,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddKeyRow(PageControls, TEXT("Key_Drop"), TEXT("Elindekini Yere At"), RYUseKeys::DropKey().ToString());
 	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 3, 5, 6, 8"));
 	AddKeyRow(PageControls, TEXT("Key_Lamp"), TEXT("Kafa Lambası"), TEXT("T"));
-	AddKeyRow(PageControls, TEXT("Key_Smoke"), TEXT("Sigara Çıkar / At"), TEXT("7"));
+	AddKeyRow(PageControls, TEXT("Key_Smoke"), TEXT("Sigara Çıkar / Fırlat / Küllük"), FString::Printf(TEXT("7 / %s / R"), *RYUseKeys::DropKey().ToString()));
 	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Çanta / Envanter"), TEXT("TAB"));
 	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konuş"), TEXT("V"));
 	AddKeyRow(PageControls, TEXT("Key_Pause"), TEXT("Duraklat"), TEXT("ESC"));
