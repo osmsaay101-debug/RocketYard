@@ -7,6 +7,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Activities/OkeyTable.h"
+#include "Algo/Reverse.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
@@ -88,15 +89,51 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- real hands, seen by whoever sits on each of the four stools
+	using RYOkey::Make;
+	const TArray<TArray<uint8>> Winning = { // the last one of each is the tile he finishes with
+		{ Make(0, 1), Make(0, 2), Make(0, 3), Make(0, 4), Make(1, 9), Make(1, 10), Make(1, 11), Make(1, 12), Make(0, 7), Make(1, 7), Make(2, 7), Make(0, 13), Make(2, 13), Make(3, 13), Make(3, 5) },
+		{ Make(0, 1), Make(0, 2), Make(0, 3), Make(0, 4), Make(0, 5), Make(2, 6), Make(2, 7), Make(2, 8), Make(2, 9), Make(2, 10), Make(0, 9), Make(1, 9), Make(2, 9, 1), Make(3, 9), Make(1, 2) },
+		{ Make(0, 1), Make(0, 1, 1), Make(1, 4), Make(1, 4, 1), Make(2, 7), Make(2, 7, 1), Make(3, 10), Make(3, 10, 1), Make(0, 12), Make(0, 12, 1), Make(1, 13), Make(1, 13, 1), Make(2, 2), Make(2, 2, 1),
+			Make(3, 5) },
+		{ Make(3, 1), Make(3, 2), Make(3, 3), Make(3, 4), Make(3, 5), Make(3, 6), Make(3, 7), Make(3, 8), Make(3, 9), Make(3, 10), Make(0, 12), Make(1, 12), Make(2, 12), Make(3, 12), Make(1, 2) } };
+	/** The player of stool 0 has finished with this hand, and whoever sits on this machine's stool looks at it */
+	const auto Finish = [&](const TArray<uint8>& Hand, int32 Seat)
+	{
+		TArray<uint8> Deck = Hand;
+		for (int32 i = 0; i < RYOkey::NumTiles; ++i) { Deck.AddUnique(static_cast<uint8>((i * 37 + 31) % RYOkey::NumTiles)); }
+		Algo::Reverse(Deck);
+		Table->LayOutForPicture(false, 4, 0, Seat, 1); // he sits there, with any hand
+		if (!Table->Rules.StartWith(ERYOkeyMode::Plain, 4, 0, Deck, FRYOkeyPoints()) || Table->Rules.Finish(0, Hand.Last()) != ERYOkeyNo::Yes)
+		{
+			return false;
+		}
+		Table->Shown.Phase = EOkeyPhase::Result;
+		Table->Shown.MoveKind = EOkeyMove::Finish;
+		Table->Shown.MoveTile = Hand.Last();
+		Table->Publish(false);
+		for (int32 i = 0; i < AOkeyTable::NumSlots; ++i)
+		{
+			Table->Rack[i] = Seat != 0 && Table->Rules.GetHand(Seat).IsValidIndex(i) ? Table->Rules.GetHand(Seat)[i] : RYOkey::Closed;
+		}
+		Table->Settle(false, true);
+		return true;
+	};
 	const double HalfHigh = FMath::Tan(FMath::DegreesToRadians(Table->SeatFov * 0.5)) * 9.0 / 16.0; // the height of the picture is the same on every screen
 	int32 Finished = 0, Laid = 0, LessThan[2] = { 0, 0 }, Hidden = 0, Outside = 0, Askew = 0, Checked = 0;
 	double SmallHand = 1000.0, SmallGroup = 1000.0;
-	for (int32 Hand = 0; Hand < 16; ++Hand)
+	for (int32 Hand = 0; Hand < 8 + 12; ++Hand)
 	{
-		const bool bHundred = Hand % 2 == 1;
+		const bool bHundred = Hand % 2 == 1 || Hand >= 8;
 		for (int32 Seat = 0; Seat < 4; ++Seat)
 		{
-			Table->LayOutForPicture(bHundred, 4, bHundred ? 8 + Hand * 3 : 200, Seat, 500 + Hand);
+			if (bHundred)
+			{
+				Table->LayOutForPicture(true, 4, 8 + Hand * 3, Seat, 500 + Hand);
+			}
+			else if (!TestTrue(TEXT("the hand can be finished"), Finish(Winning[Hand / 2 % Winning.Num()], Seat)))
+			{
+				continue;
+			}
 			int32 Expected = 0;
 			for (const FOkeyMeldShown& Meld : Table->Shown.Melds) { Expected += Meld.Tiles.Num(); }
 			const FTransform View(FRotator(Table->SeatViewPitch, AOkeyTable::SeatFrame(Seat).Rotator().Yaw, 0.f),
@@ -141,7 +178,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d open tiles seen from the stools (%d finished hands, %d tables of 101): lowest picture of a tile %.0f and %.0f of 1080 lines; %d points hidden, %d outside, %d askew"),
 		Checked, Finished, Laid, SmallHand, SmallGroup, Hidden, Outside, Askew));
-	TestTrue(TEXT("there were finished hands and groups of 101 to look at"), Finished >= 8 && Laid >= 8);
+	TestTrue(TEXT("there were finished hands and groups of 101 to look at"), Finished == 16 && Laid >= 8);
 	TestTrue(TEXT("all the tiles that everybody may see lie there"), LessThan[0] == 0 && LessThan[1] == 0);
 	TestTrue(TEXT("upright for whoever looks"), Askew == 0);
 	TestTrue(TEXT("all of them in the picture, also at 4 : 3"), Outside == 0);
