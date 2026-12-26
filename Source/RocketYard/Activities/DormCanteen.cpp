@@ -916,7 +916,7 @@ void ADormCanteen::UpdateHeld(float DeltaSeconds)
 					const float Up = FMath::SmoothStep(0.f, 0.28f, Sip) * (1.f - FMath::SmoothStep(0.68f, 1.f, Sip));
 					const FTransform InView(Thing->GetRelativeRotation(), Thing->GetRelativeLocation() + FVector(-1.0, -5.0, 7.0) * Up);
 					Thing->SetRelativeLocation(InView.GetLocation());
-					Hands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(FVector(0.0, 0.0, Row->GripHeight))));
+					Hands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(FVector(0.0, 0.0, Row->GripHeight))), 1.f, false, 1.9f); // its waist
 				}
 			}
 		}

@@ -125,9 +125,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Released, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKeyUp); // G-156: held = thrown
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleKey); // G-126
 		PlayerInputComponent->BindKey(EKeys::Seven, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleKeyRelease); // G-142
-		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleAshKey); // G-174: the ashtray
-		PlayerInputComponent->BindKey(EKeys::R, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleAshKeyRelease);
-		PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, SmokingComponent.Get(), &UCOMP_Smoking::HandleTeaKey); // G-174: a sip at a game table
+		PlayerInputComponent->BindKey(EKeys::R, IE_Released, SmokingComponent.Get(), &UCOMP_Smoking::HandleAshKeyRelease); // G-174: pressed: HandleStationKey
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
@@ -325,9 +323,18 @@ void ACH_Prisoner::HandleWheelDown()
 
 void ACH_Prisoner::HandleStationKey(FKey Key)
 {
-	if (TactileComponent)
+	if (TactileComponent && TactileComponent->LocalKey(Key))
 	{
-		TactileComponent->LocalKey(Key);
+		return;
+	}
+	// G-174: no station wants it: the ashtray, or a sip of tea at a game table
+	if (SmokingComponent && Key == EKeys::R)
+	{
+		SmokingComponent->HandleAshKey();
+	}
+	else if (SmokingComponent && Key == EKeys::X)
+	{
+		SmokingComponent->HandleTeaKey();
 	}
 }
 
