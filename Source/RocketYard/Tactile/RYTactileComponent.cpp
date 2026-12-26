@@ -1055,6 +1055,12 @@ void URYTactileComponent::LocalScroll(int32 Up)
 	}
 }
 
+bool URYTactileComponent::LocalKey(const FKey& Key)
+{
+	IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get());
+	return TS && TS->TactileLocalKey(Prisoner(), Key);
+}
+
 FString URYTactileComponent::Debug_LocalTaskState() const
 {
 	return LocalTask ? FString::Printf(TEXT("%d %d %d"), LocalTask->StepIndex, LocalTask->Outcome, LocalTask->Grade) : FString();

@@ -146,6 +146,9 @@ public:
 	/** G-139, owning client: a notch of the wheel; the station decides what it chooses (nothing is sent) */
 	void LocalScroll(int32 Up);
 
+	/** G-168, owning client: a key was pressed; true = the station took it (IRYTactileStation::TactileLocalKey) */
+	bool LocalKey(const FKey& Key);
+
 	/** Tests: the rules' own bot plays the hand game; the state as "step outcome grade" (empty: none); one input */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
 	void Debug_SetTaskBot(bool bOn) { bLocalTaskBot = bOn; }

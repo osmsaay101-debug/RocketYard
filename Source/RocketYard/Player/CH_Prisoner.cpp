@@ -479,6 +479,10 @@ bool ACH_Prisoner::IsStaminaExhausted() const
 
 void ACH_Prisoner::Jump()
 {
+	if (TactileComponent && TactileComponent->LocalKey(EKeys::SpaceBar))
+	{
+		return; // G-168: at a game table the key has another meaning
+	}
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45

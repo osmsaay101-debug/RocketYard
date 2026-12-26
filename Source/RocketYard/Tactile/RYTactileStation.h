@@ -11,6 +11,7 @@
 
 class ACH_Prisoner;
 class APC_PrisonerController;
+struct FKey;
 
 /** What the player did with the hands */
 UENUM(BlueprintType)
@@ -242,6 +243,9 @@ public:
 
 	/** G-139, owning client: one notch of the mouse wheel, +1 away from him, -1 towards him. True: something was chosen with it */
 	virtual bool TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up) { return false; }
+
+	/** G-168, owning client: a key a game may use for itself (Space, C, R, X, left Ctrl). True: it does not do what it does elsewhere */
+	virtual bool TactileLocalKey(ACH_Prisoner* Prisoner, const FKey& Key) { return false; }
 
 	/** G-139, owning client: what stays of the screen's own displays (quota, clock, tools, bars, money) while he works here */
 	virtual ERYStationScreen TactileScreen() const { return ERYStationScreen::Whole; }
