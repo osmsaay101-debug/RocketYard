@@ -119,7 +119,7 @@ private:
 	int32 GetVaultCoins() const;
 	TArray<FGoods> ListGoods() const;
 	const FGoods* FindChosen() const;
-	int32 GetMostAsked(int32 Price) const;
+	int32 GetMostAsked(const FGoods& G) const;
 
 	/** Reads the goods again; the cards change only when something did */
 	void RefreshGoods(bool bForce = false);

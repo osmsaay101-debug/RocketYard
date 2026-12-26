@@ -153,7 +153,7 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 		{
 			for (int32 Level = 1; Level <= MaxToolLevel; ++Level)
 			{
-				const FString Path = FString::Printf(TEXT("/Game/Art/Tools/Levels/SM_Tool_%s_L%d.SM_Tool_%s_L%d"), Name, Level, Name, Level);
+				const FString Path = FString::Printf(TEXT("/Game/Art/Tools/Levels/SM_Tool_%s_L%d.SM_Tool_%s_L%d"), Name, GetModelNumber(Level), Name, GetModelNumber(Level));
 				Out.Add(ConstructorHelpers::FObjectFinder<UStaticMesh>(*Path).Object);
 			}
 		};
@@ -708,7 +708,8 @@ void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
 {
 	if (Prisoner()->HasAuthority())
 	{
-		// G-91: a save from before was pick, hoe, rod, lamp and, since G-82, axe, basket. The hoe is gone, the rest keep their levels
+		// G-91: a save from before was pick, hoe, rod, lamp and, since G-82, axe, basket. The hoe is gone, the rest keep their levels.
+		// G-203: the fifth level of an older save is the fourth now, which is just as strong
 		static const int32 Before[NumLevels] = { 0, 4, 2, 3, 5 };
 		const bool bBefore = Levels.Num() == 4 || Levels.Num() == 6;
 		TArray<int32> Now;
@@ -752,7 +753,7 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 	{
 		return;
 	}
-	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the four steps costs money
+	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the three steps costs money
 	if (Prisoner()->bIsTased || !AToolBench::IsAtBench(Prisoner()) || !RequireTool(ToolIndex)) // G-150: only what he has
 	{
 		return;
@@ -790,7 +791,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 		const float Mult = GetFlashlightRangeMultiplier();
 		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightBrightness(Prisoner()->IsLocallyControlled()));
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
-		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(Lamp) - 1) * 5.f, 36.f, 58.f));
+		Prisoner()->FlashlightBeam->SetOuterConeAngle(FlashlightCone + (GetToolLevel(Lamp) - 1) * FlashlightConePerLevel);
 	}
 	RefreshEquippedToolVisuals();
 }

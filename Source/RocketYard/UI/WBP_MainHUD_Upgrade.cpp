@@ -187,9 +187,9 @@ namespace RYUpgrade
 			Add(TEXT("Aldığı Balık"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
 			break;
 		default: // the headlamp: what its beam does with these levels
-			Add(TEXT("Işık Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * 0.35f) / 100.f); });
+			Add(TEXT("Işık Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * FTools::FlashlightRangePerLevel) / 100.f); });
 			Add(TEXT("Parlaklik"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * (1.f + (Lv - 1) * FTools::FlashlightBrightnessPerLevel)); });
-			Add(TEXT("Koni Açısı"), TEXT(""), TEXT("°"), [](int32 Lv) { return 36 + (Lv - 1) * 5; });
+			Add(TEXT("Koni Açısı"), TEXT(""), TEXT("°"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightCone + (Lv - 1) * FTools::FlashlightConePerLevel); });
 			break;
 		}
 		return Stats;

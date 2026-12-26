@@ -86,6 +86,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
 	float GetChance(const APlayerState* Who, const FInventoryItemData& Item, int32 Asked) const;
 
+	/** G-202: the highest price for one piece that is worth asking him for: at the next dollar he never says yes */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
+	int32 GetMostAsked(const FInventoryItemData& Item) const;
+
 	/** G-172: the absurd offers he has had for this good tonight */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
 	int32 GetStrikes(FName ItemId) const;

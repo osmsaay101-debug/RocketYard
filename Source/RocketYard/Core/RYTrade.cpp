@@ -97,7 +97,16 @@ int32 FRYTrade::GetPriceToday(const UWorld* World, FName Buyer, const FInventory
 	return Pay < 1.f && Price > 0 ? FMath::Max(1, FMath::RoundToInt(Price * Pay)) : Price;
 }
 
-float FRYTrade::GetChance(int32 Asked, int32 Price, float Patience)
+float FRYTrade::GetMostOver(FName Buyer, FName ItemId)
+{
+	const FRYHaggleRow& Haggle = GetHaggle();
+	const FRYTradeGoodsRow* Row = FindGoods(ItemId);
+	const int32* More = Row ? Row->BuyerPrices.Find(Buyer) : nullptr;
+	const float Pays = More && Row->Value > 0 ? static_cast<float>(*More) / Row->Value : 1.f;
+	return FMath::Max(0.f, FMath::Min(Haggle.MostOver, Haggle.MostTimesValue / FMath::Max(0.01f, Pays) - 1.f));
+}
+
+float FRYTrade::GetChance(int32 Asked, int32 Price, float Patience, float MostOver)
 {
 	if (Price <= 0 || Patience <= 0.f)
 	{
@@ -109,7 +118,7 @@ float FRYTrade::GetChance(int32 Asked, int32 Price, float Patience)
 	{
 		return 1.f;
 	}
-	const float Left = 1.f - Over / FMath::Max(0.01f, Haggle.MostOver);
+	const float Left = 1.f - Over / FMath::Max(0.001f, MostOver);
 	return Left <= 0.f ? 0.f : FMath::Pow(Left, Haggle.Fall) * (1.f - Haggle.MoodShare * (1.f - FMath::Min(1.f, Patience)));
 }
 

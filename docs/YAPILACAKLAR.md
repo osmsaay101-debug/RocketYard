@@ -41,7 +41,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
 
 #### Gardiyan göstergesi
 
-- [ ] **G-194** Sol alttaki gardiyan göstergesi hapishane damgası (stencil) görünümünde olsun
+- [ ] **G-194** Sol alttaki gardiyan göstergesi hapishane damgası (stencil) görünümünde olsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/WBP_GuardEye.*`, `Player/COMP_PrisonerWatch.*`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_MainHUD_Pause.cpp`
   - **Sorun:** Göz beş fotoğraf katmanından oluşuyor, rastgele sağa sola bakıyor, kırpıyor, "AFERİN" yazıyor. Duyma için ayrı yazı yok.
   - **Yapılacak:**
@@ -83,41 +83,44 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
   - **Sorun:** Balık kıyıya geldikten sonra çekişme, oyuncu oltayı kaldırana ya da tuşu basılı tutana kadar sürüyor; bu sırada "yukarı bak", "sola yatır" yazıları kalabiliyor. Elde tokatlanan balık garip açılara dönüyor.
   - **Yapılacak:** Balık iskeleye ya da karaya ulaştığı anda çekişme bitsin, yönlendirme yazıları kapansın. Tokatta balık avuç içindeki sabit bir noktadan tutulsun, kısa ve temiz sarsılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.FishFight` testi geçiyor.
+    - [x] Derleme ve `RocketYard.FishFight` testi geçiyor.
     - [ ] Karadaki balıkta çekişme yazısı görünmüyor (iskele ve kıyı ayrı ayrı).
-    - [ ] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
+    - [x] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
+  - ⚠️ Kısmen: kod ve resimler tamam (PR #220); iskelede ve kıyıda yazının kapandığı oyunda henüz denenmedi.
 
 - [ ] **G-198** Orkinos sırta iple asılsın, kotada 4 balık sayılsın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/QuotaDropoffActor.*`, `Content/Data/DT_SeaCatch.*`
   - **Sorun:** Orkinos sepete zaten sığmıyor ama elde taşınıyor. Kotada 3 balık sayılıyor.
   - **Yapılacak:** Bayıltılan orkinos iple sırta asılsın, eli meşgul etmesin; diğer oyuncular ve gölge de görsün. Tartıda ve kotada 4 sayılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] İki oyuncuda da orkinos sırtta görünüyor, eller boş kalıyor.
     - [ ] Teslim edince kota 4 artıyor.
     - [ ] Bayılma, tuk tuk, yüzme ve oyundan çıkma sırasında orkinos kaybolmuyor ya da çoğalmıyor.
+  - ⚠️ Kısmen: orkinos sırtta asılıyor, tabloda 4 sayılıyor, resimlerde düzgün (PR #220); iki oyuncuyla, teslimde, bayılmada, tuk tukta, yüzerken ve oyundan çıkarken denenmedi.
 
 - [ ] **G-199** Balıkçı kulübesinin yanına yem öğütücü — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 3 (model ve yer), Kişi 2 (kod) · **Boyut:** M · **Dosyalar:** `WorkStations/BaitGrinder.*` (yeni), `Map_Island_Main.umap`
   - **Sorun:** Mundar balık kotaya geçmiyor, hiçbir işe yaramıyor ve yerde birikiyor.
   - **Yapılacak:** Etkileşimli bir öğütücü. Mundar balık `[E]` ile atılınca kısa ses ve efekt oynasın, oyuncu $3–$8 alsın. Yem verilmez. Tutar tablodan okunur, sunucu verir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Mundar balık kabul ediliyor, sağlam balık edilmiyor; para bir kez veriliyor.
     - [ ] Misafir de makineyi çalışırken görüyor ve duyuyor.
+  - ⚠️ Kısmen: öğütücü kulübenin yanında, resimlerde balığı öğütüyor (PR #220); parayı bir kez verdiği ve misafirin gördüğü oyunda denenmedi.
 
-- [ ] **G-200** İskeledeki ipler kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
+- [x] **G-200** İskeledeki ipler kalksın — ✅ 2026-12-27 · Kişi 3 · ff6d3a9d · PR #220
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main.umap`, iskele modelleri, `Tools/UE5/dorm_pier_layout_g28.json`
   - **Yapılacak:** Ana adanın iskelesindeki ipleri kaldır: ayrı nesneyse haritadan sil, modelin parçasıysa modelden temizleyip yeniden içe aktar.
   - **⚠️ Karar:** Plan hangi iskele olduğunu yazmıyor; balıkçı iskelesi varsayıldı. Koğuş adasının iskelesinde de ip var (`SM_Dorm_Pier_RopeCoil`).
   - **Bitti sayılır:**
-    - [ ] Önce ve sonra resminde ip kalmadı, iskelede boşluk ya da görünmez engel yok.
+    - [x] Önce ve sonra resminde ip kalmadı, iskelede boşluk ya da görünmez engel yok.
 
 #### Ekonomi
 
 Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-203, G-204.
 
-- [ ] **G-201** Mal fiyatları dört kademeye insin
+- [x] **G-201** Mal fiyatları dört kademeye insin — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_TradeGoods.*`, `DT_Economy.*`, `DT_WorkDrops.*`, `Core/RYEconomy.*`, `EconomyTest.cpp`
   - **Sorun:** En ucuz ot 25, zümrüt 650; alıcı zümrüte 1300 veriyor.
   - **Yapılacak:**
@@ -127,38 +130,42 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     4. Nadir (zümrüt, elmas): $240–$380.
   - **⚠️ Karar:** Volkan elması (350), altın saat, altın kolye, kaçak rom, altın diş ve gümüş planda yok; en yakın kademeye konmalı.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy` testleri geçiyor.
-    - [ ] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
+    - [x] Derleme ve `RocketYard.Economy` testleri geçiyor.
+    - [x] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
+  - **Karar:** Gümüş, altın diş, rom ve altın saat düşük; altın kolye orta; volkan elması nadir kademede. Sahte elmas şaka olduğu için kademesiz (2 $). `DT_CaveLuck` da yeni fiyatlara çekildi.
 
-- [ ] **G-202** Gece alıcıları en çok 1,5 kat ödesin
+- [x] **G-202** Gece alıcıları en çok 1,5 kat ödesin — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_TradeGoods.*` (`BuyerPrices`), `DT_Haggle.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.cpp`
   - **Sorun:** En iyi alıcı malın değerinin yaklaşık 2 katını, ikincisi 1,4 katını veriyor. Pazarlıkla bunun da üstü istenebiliyor.
   - **Yapılacak:** Alıcı fiyatı değerin 1,25–1,50 katı olsun. Pazarlıkla varılan fiyat 1,70 katı geçmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
-    - [ ] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
+    - [x] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
+    - [x] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
+  - **Not:** 1,70 sınırı malın düz değerine göre; en iyi alıcıda pazarlık payı bu yüzden en çok yaklaşık %13. `DT_Haggle.MostTimesValue` ile ayarlanır.
 
-- [ ] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650
+- [x] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650 — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_ToolUpgrades.*`, `DT_QuotaDayScaling.*`, `Player/COMP_PrisonerTools.*`
   - **Sorun:** Bugün ilk seviyenin üstünde dört yükseltme var: 100, 250, 500, 900.
   - **Yapılacak:** Kazma, balta, olta ve sepet için üç yükseltme. Her biri hızda ya da kapasitede hissedilir bir sıçrama versin ve artan kotaya yetişsin.
   - **⚠️ Karar:** En üst seviyenin gücü bugünkü 5. seviyeye mi, 4. seviyeye mi denk gelecek? Eski kayıtlardaki 5. seviye alet de yeni sınıra çekilmeli.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
-    - [ ] Eski kayıt açılınca alet seviyesi bozulmuyor.
+    - [x] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
+    - [x] Eski kayıt açılınca alet seviyesi bozulmuyor.
+  - **Karar:** En üst (4.) seviye bugünkü 5. seviye kadar güçlü; eski kayıttaki 5. seviye 4 olur. Fener de üç yükseltmeye indi. Oyunda gözle denenmedi.
 
-- [ ] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün
+- [x] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/RYEconomy.*`, `Core/RocketYardScaling.cpp`, `Content/Data/DT_Economy.*`, `DT_DailyQuotas.*`, `DT_RocketParts.*`, `EconomyTest.cpp`
   - **Sorun:** Bugün elle yazılmış sayılar kullanılıyor: 1 kişi 0,4 · 2 kişi 0,65 · 4 kişi 1,0 · 8 kişi 1,65.
   - **Yapılacak:** `1 + 0,65 × (oyuncu − 1)`: 1 kişi 1,0 · 2 kişi 1,65 · 4 kişi 2,95 · 8 kişi 5,55.
   - **⚠️ Karar:** Bugünkü kota ve roket fiyatları 4 kişiye göre yazılı. Formül olduğu gibi konursa 4 kişinin kotası ve roketi neredeyse 3 katına çıkar. Bu yüzden tablodaki sayılar da tek kişilik değere indirilmeli.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy.Team` testi geçiyor.
-    - [ ] 1, 2, 4 ve 8 kişi için kota ve toplam roket maliyeti tablo olarak PR'a yazıldı.
+    - [x] Derleme ve `RocketYard.Economy.Team` testi geçiyor.
+    - [x] 1, 2, 4 ve 8 kişi için kota ve toplam roket maliyeti tablo olarak PR'a yazıldı.
+  - **Karar:** Kota (20/10/16/7) ve roket (toplam 3.185) tek kişilik değere indirildi; 4 kişi eskisiyle aynı kaldı. Tablo `docs/tasarim/ekonomi_g172.md` bölüm 7.
 
 #### X-Ray araması
 
-- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu)
+- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu) — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.*`, yeni `XRaySearchMinigame.*` ve testi
   - **Sorun:** Sigorta açıkken kaçakla geçen oyuncunun eşyasına anında el konuyor, yapabileceği bir şey yok.
   - **Yapılacak:**
@@ -173,7 +180,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] İki oyunculu testte başarı ve başarısızlık misafirde de doğru işliyor.
     - [ ] Arama sırasında bağlantı kopması, bayılma ya da gardiyanın engellenmesi kapıyı kilitli bırakmıyor.
 
-- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri
+- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** gardiyan animasyonları, `Player/RYFirstPersonHands.*`, el dedektörü modeli, sesler · **Önce:** G-205
   - **Yapılacak:**
     1. Gardiyan: üç aşamalı tarama, yaklaşma, el koyma ve "geç" işareti; elinde 3D dedektör.
@@ -187,7 +194,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 Çay, oralet, küllük ve sigara (eski G-182) masada kalır, elin altında ve tıklanabilir olur. Bu, üç madde için de geçerli.
 
-- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış
+- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `OkeyOpenedTest.cpp`, `PistiTest.cpp`
   - **Sorun:** Oyuncu masaya 46° aşağı bakarak oturuyor.
   - **Yapılacak:** Otururken 32–38°; ıstaka ekranın alt üçte birinde, karşıdakiler, çay ve küllük görünür. Tuş basılıyken 0,2 saniyede yaklaşık 70° tepeden bakış; bırakınca geri dönüş.
@@ -197,7 +204,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Dört sandalyeden alınan resimde ıstaka, karşıdakiler ve çay kadrajda.
     - [ ] Tepeden bakışta ortadaki perler ve dört köşedeki taşlar okunuyor.
 
-- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun
+- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `OkeyTableTest.cpp`, `OkeyOpenedTest.cpp`
   - **Yapılacak:**
     1. Her oyuncunun sağ köşesinde düz ve iri atık taş alanı; son atılan en üstte, dört sandalyeden okunur.
@@ -207,7 +214,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Derleme ve okey testleri geçiyor.
     - [ ] En kalabalık açılışta hiçbir taş başka bir taşa, çaya ya da küllüğe değmiyor.
 
-- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin
+- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 (ekran), Kişi 3 (malzeme) · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/SeatedGameTable.*`, taş ve kart malzemeleri, `Animation/SeatGrips.cpp`
   - **Yapılacak:**
     1. Taşları %20–25 büyüt, ıstakada 15–20° geriye yatır, parlamayı bitir (pürüzlülük en az 0,65), sayıları koyu ve net yap.
@@ -221,7 +228,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Kantin
 
-- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin
+- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Activities/DormCanteen.*`, `Player/RYFirstPersonHands.*`, `CanteenTest.cpp`
   - **Sorun:** Ürüne bakarken el görünmüyor; yalnız satın alırken uzanıp alıyor.
   - **Yapılacak:** Tezgâhta ürüne bakınca sağ el kalksın, işaret parmağı ürünü yumuşakça izlesin. Ürün vurgulansın, adı ve fiyatı yazsın. `Sol Tık` ya da `E` gösterilen ürünü alsın.
@@ -241,7 +248,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Testte kesilen 200 ağaçtan yalnız odun çıkıyor.
   - ⚠️ Kısmen: kod bitti (PR #218), ağaç kesme oyunda denenmedi.
 
-- [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün
+- [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/CH_Prisoner.*`
   - **Sorun:** Ağaç zaten son vuruşun yönüne devriliyor, altındakini de ileri fırlatıp "AĞAÇ ÜSTÜNE DÜŞTÜ!" yazıyor. Eksikler: yalnız son vuruşa bakıyor, fırlatma gövdenin gerçek yerine değil sabit bir dikdörtgene göre, oyuncu yere düşmüyor.
   - **Yapılacak:**
@@ -256,7 +263,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Kapanış
 
-- [ ] **G-213** Planın toplu denemesi ve raporu
+- [ ] **G-213** Planın toplu denemesi ve raporu — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Önce:** G-194…G-212
   - **Yapılacak:** Tam derleme. Şu testler: `RocketYard.Economy`, `Checkpoint`, `Okey`, `Pisti`, `Canteen`, `FishFight`, `IslandSea`. Değişen her sistem için kısa Türkçe özet ve editörde gözle bakılacak yerlerin listesi.
   - **Bitti sayılır:**

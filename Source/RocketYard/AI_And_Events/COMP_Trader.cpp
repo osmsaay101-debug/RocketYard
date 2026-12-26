@@ -48,7 +48,13 @@ int32 UCOMP_Trader::GetPrice(const FInventoryItemData& Item) const
 
 float UCOMP_Trader::GetChance(const APlayerState* Who, const FInventoryItemData& Item, int32 Asked) const
 {
-	return RefusesGood(Item.ItemId) ? 0.f : FRYTrade::GetChance(Asked, GetPrice(Item), GetPatience(Who));
+	return RefusesGood(Item.ItemId) ? 0.f : FRYTrade::GetChance(Asked, GetPrice(Item), GetPatience(Who), FRYTrade::GetMostOver(BuyerId, Item.ItemId));
+}
+
+int32 UCOMP_Trader::GetMostAsked(const FInventoryItemData& Item) const
+{
+	const int32 Price = GetPrice(Item);
+	return FMath::Max(Price, FMath::FloorToInt(Price * (1.f + FRYTrade::GetMostOver(BuyerId, Item.ItemId))));
 }
 
 int32 UCOMP_Trader::GetStrikes(FName ItemId) const
@@ -140,7 +146,7 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 	}
 
 	const int32 Price = GetPrice(*Item);
-	const float Chance = FRYTrade::GetChance(Asked, Price, Mood ? Mood->Patience : 1.f);
+	const float Chance = FRYTrade::GetChance(Asked, Price, Mood ? Mood->Patience : 1.f, FRYTrade::GetMostOver(BuyerId, ItemId));
 	if (Chance < 1.f && FMath::FRand() >= Chance) // FRand can give 1 itself: a sure "yes" is not rolled
 	{
 		if (!Mood)
@@ -154,7 +160,7 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 		return Mood->Patience <= 0.f ? ERYSaleAnswer::FedUp : No;
 	}
 
-	// With a yes the price is below the end of the haggling (FRYHaggleRow::MostOver), so this fits an int
+	// With a yes the price is below the end of the haggling (FRYTrade::GetMostOver), so this fits an int
 	OutPaid = Asked * Stash->TakeItem(true, ItemId, Quantity);
 	RYStats::AddSale(Seller, ItemId, OutPaid / Asked, OutPaid); // G-173
 	if (!bToVault)

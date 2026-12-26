@@ -16,7 +16,7 @@ class URYBentRod;
 class USkeletalMesh;
 class UStaticMesh;
 
-/** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3... Level1 = what everybody starts with */
+/** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3, Level4. Level1 = what everybody starts with */
 USTRUCT(BlueprintType)
 struct FToolUpgradeRow : public FTableRowBase
 {
@@ -63,7 +63,10 @@ public:
 
 	UCOMP_PrisonerTools();
 
-	static constexpr int32 MaxToolLevel = 5;
+	/** G-203: three upgrades. The best level is as strong as the fifth was before; a save with a fifth level gets it (RestoreLevels) */
+	static constexpr int32 MaxToolLevel = 4;
+	/** The models are SM_Tool_..._L1 to L5: the best level has the fifth one */
+	static constexpr int32 GetModelNumber(int32 Level) { return Level >= MaxToolLevel ? 5 : Level; }
 	/** What has a level of its own (index into ToolLevels). G-91: the first four are the belt's slots 1, 2, 3 and T; the basket is not in the belt */
 	enum : int32 { Pick, Axe, Rod, Lamp, Basket, NumLevels };
 	/** G-91: where the reel (SM_Tool_Reel_L1..5, it turns about its own X axis) sits on the rod */
@@ -74,7 +77,11 @@ public:
 	static constexpr float FlashlightBrightness = 24.f;
 	static constexpr float FlashlightFalloff = 6.f;
 	/** G-01: the level grows the reach, the brightness only a little */
-	static constexpr float FlashlightBrightnessPerLevel = 0.1f;
+	static constexpr float FlashlightBrightnessPerLevel = 0.4f / (MaxToolLevel - 1);
+	static constexpr float FlashlightRangePerLevel = 1.4f / (MaxToolLevel - 1);
+	static constexpr float FlashlightConePerLevel = 20.f / (MaxToolLevel - 1);
+	/** The outer angle of the first level's beam */
+	static constexpr float FlashlightCone = 36.f;
 	static constexpr float FlashlightRadius = 1800.f;
 	/** F7-11: other prisoners' beams are drawn this much dimmer on each screen, so eight beams on one spot do not wash it out */
 	static constexpr float OtherPlayersFlashlightScale = 0.35f;
@@ -216,8 +223,8 @@ public:
 	/** G-91: the model of this tool at this level; the basket has one model and pieces that are put on it */
 	static UStaticMesh* GetToolMesh(int32 ToolIndex, int32 Level);
 	static UStaticMesh* GetReelMesh(int32 Level);
-	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(Pick) - 1) * 0.30f; }
-	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(Lamp) - 1) * 0.35f; }
+	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(Pick) - 1) * 1.2f / (MaxToolLevel - 1); }
+	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(Lamp) - 1) * FlashlightRangePerLevel; }
 	/** G-01: the beam's brightness on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
 	float GetFlashlightBrightness(bool bOwnBeam) const
 	{
@@ -313,7 +320,7 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
 
-	/** G-77: rows Level2..Level5 */
+	/** G-77: rows Level1..Level4 */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> UpgradeTable;
 

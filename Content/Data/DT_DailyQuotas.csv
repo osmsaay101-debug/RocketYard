@@ -1,5 +1,5 @@
 Name,ResourceId,DisplayName,BaseTargetAmount
-Wood,Wood,"Odun",60
-Stone,Stone,"Taş",30
-Hay,Hay,"Mısır",48
-Fish,Fish,"Balık",22
+Wood,Wood,"Odun",20
+Stone,Stone,"Taş",10
+Hay,Hay,"Mısır",16
+Fish,Fish,"Balık",7
