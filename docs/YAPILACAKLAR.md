@@ -4404,6 +4404,21 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
 
+- [ ] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-179-maclar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Props/FootballScoreboard.*`, `Props/SportsBall.*`, `Props/Sports*` (yeni), `UI/WBP_SportsMatch.*` (yeni), `Player/COMP_PrisonerInteraction.*`, `Content/Data/DT_SportsMatch`, karakter hareketleri
+  - **Sorun:** (2026-12-26, kullanıcı) "basketbol ve futbolu geliştirmek istiyorum": basketbol sahasında sayaç yok; iki sahada da kurallı bir maç başlatılamıyor; basketbolda yalnız topu atmak var.
+  - **Yapılacak:**
+    1. Basketbol sahasına da bir sayaç koy; giren basket sayılsın.
+    2. İki sayaçta da "Maç Başlat" seçeneği olsun; açılan ekranda kaç kişiye kaç kişi, oyun tarzı ve takımlar seçilsin, sonra maç başlasın.
+    3. Maçı bir gardiyan yönetsin: düdük, sayı, ihlal, bitiş.
+    4. Basketbola turnike ve smaç ekle. Smaçtan sonra karakter iki kolunu kaldırıp pazılarını göstersin (kendi karakterimiz ve kendi hareketimiz; gerçek oyuncu, forma, logo yok).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, ada açılıyor.
+    - [ ] Motor resminde basketbol sayacı, maç ekranı, hakem ve smaç pozu düzgün.
+    - [ ] Maç kuralları otomatik testten geçiyor (sayı, süre, takım, ihlal, bitiş).
+    - [ ] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
+    - [ ] Kullanıcı oyunda denedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
