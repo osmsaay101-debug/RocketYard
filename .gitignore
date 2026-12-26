@@ -25,3 +25,4 @@ Build/
 # Content/ThirdPartyAssets/
 __pycache__/
 Tools/Office/.env
+Tools/Office/.ofis_son_id.json
