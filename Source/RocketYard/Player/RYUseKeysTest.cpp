@@ -269,7 +269,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	};
 	auto Holds = [&] { return P->GetCarriedActor() == Ball; };
 	Place();
-	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Pas, Basılı Tut: Şut")));
+	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Şut   -   [Sağ Tık] Topu Sür")));
 	Yard.PressE();
 	TestTrue(TEXT("E takes the football"), Holds());
 	AddInfo(FString::Printf(TEXT("with the ball: %s"), *Yard.Hands->GetBallPrompt().ToString()));

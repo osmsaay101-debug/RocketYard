@@ -51,11 +51,33 @@ public:
 	/** The prisoner that has the ball in the hands (every machine), or null */
 	ACH_Prisoner* GetHolder() const;
 
-	/** Server: a kick where the prisoner faces, from a pass (0) to a hard shot (1); looking up lifts the ball */
+	/** Server: a shot where the prisoner faces, from a soft one (0) to a hard one (1); looking up lifts the ball */
 	void Kick(const ACH_Prisoner* Kicker, float Charge);
 
-	/** Server: throws the held ball where the prisoner looks, harder with Charge (0..1) */
-	void Throw(ACH_Prisoner* Thrower, float Charge);
+	/** Server: throws the held ball where the prisoner looks, harder with Charge (0..1). G-188: Spread: put off by up to so many degrees */
+	void Throw(ACH_Prisoner* Thrower, float Charge, float Spread = 0.f);
+
+	// ---- G-188 ----
+	/** Every machine: how it leaves the hands or the foot of this prisoner with this charge, as Throw and Kick do it */
+	void GetThrow(const ACH_Prisoner* Thrower, float Charge, FVector& OutFrom, FVector& OutVelocity) const;
+	FVector GetKick(const ACH_Prisoner* Kicker, float Charge) const;
+	/** Every machine: the way through the air from there until it meets something. False: it meets nothing */
+	bool TracePath(const FVector& From, const FVector& Velocity, const AActor* Ignored, TArray<FVector>& OutPath, FHitResult& OutEnd) const;
+
+	/** Server: to this team-mate, before him when he runs; out of the hands to his chest, with the foot along the ground or (bHigh) over the others.
+	 *  To null: a touch forward */
+	void PassTo(ACH_Prisoner* From, ACH_Prisoner* To, bool bHigh);
+	/** Server: who gave the pass out of which this one plays, as long as nobody else has touched it */
+	ACH_Prisoner* GetAssist(const ACH_Prisoner* Scorer) const;
+
+	/** Every machine: the holder bounces it once on the ground; while it is on its way the next one is kept */
+	void ShowBounce();
+	/** The bounces go on for less than this (s); 0 = it is in the hands */
+	float GetBounceLeft() const;
+	/** Server: he has asked for a bounce */
+	void ServerBounce();
+	/** Every machine: how far he has gone with it in his hands since the last bounce (cm) */
+	float GetCarriedWay() const { return CarriedWay; }
 
 	/** G-151, server: puts a free ball on this spot of the ground, where it lies still */
 	void PutOnSpot(const FVector& Ground);
@@ -106,9 +128,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float KickSpeed = 2300.f;
 
-	/** G-179: a short tap: a pass */
+	/** G-188: the softest shot, after a short tap */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
-	float PassSpeed = 950.f;
+	float SoftShotSpeed = 1250.f;
+
+	/** G-188: a touch forward when there is nobody to pass to */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float TouchSpeed = 780.f;
+
+	/** G-188: so fast a rolling pass still is when it gets there, and how fast one out of the hands flies (cm/s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float PassArrival = 480.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float HandPassSpeed = 1250.f;
+
+	/** G-188: whoever a pass out of the hands is meant for catches it this near (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float CatchRange = 125.f;
+
+	/** G-188: how firmly a football stays at the feet of who runs with it (1/s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
+	float CloseControl = 8.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float MinThrowSpeed = 280.f;
@@ -181,6 +221,22 @@ private:
 	bool CanKeepHolding(const ACH_Prisoner* Holder) const;
 	/** Bodies push, carry along and stop the ball */
 	void TouchBodies();
+	/** G-188: the football goes along at the feet of whoever runs with it */
+	void KeepAtFeet(float DeltaSeconds);
+	/** G-188: a pass on its way: bends a little to whom it is meant for; one out of the hands ends in his */
+	void TickPass(float DeltaSeconds);
+	bool CanCatch(const ACH_Prisoner* Who) const;
+	/** Out of the hands, a little before the face */
+	void LeaveHands(ACH_Prisoner* Holder, const FVector& From);
+	/** Somebody has touched it; ends a pass that was meant for another one */
+	void NoteTouch(ACH_Prisoner* Who);
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Bounce();
+	/** 1 = in the hand that bounces it, 0 = on the ground; OutHand: how high the hand is */
+	static float BounceHeight(float Part, float& OutHand);
+	void TickBounce(const ACH_Prisoner* Holder);
+	/** Every machine: the middle of the ball beside him while he bounces it, and the palm on it (world). bOwnView: further ahead, where he can see it */
+	void GetBouncePlace(const ACH_Prisoner* Holder, bool bOwnView, FVector& OutBall, FVector& OutPalm) const;
 	/** The rope net slows a ball that falls through the ring (the net itself has no collision) */
 	void PassThroughNet(float DeltaSeconds);
 	void SetBallVelocity(const FVector& Velocity);
@@ -222,6 +278,24 @@ private:
 	/** True while it flies along Lob */
 	bool TickLob(float DeltaSeconds);
 	double NextSoundTime = 0.0;
+
+	/** G-188, server: whose feet it is at; a pass, who gave it and when */
+	TWeakObjectPtr<ACH_Prisoner> Dribbler;
+	TWeakObjectPtr<ACH_Prisoner> PassFrom;
+	TWeakObjectPtr<ACH_Prisoner> PassFor;
+	double PassAt = -100.0;
+	/** It is still on its way to him */
+	bool bPassFlies = false;
+	bool bPassByHand = false;
+
+	/** G-188, every machine: when the bounce that is shown began, below 0 = none; the next one is asked for already; 0..1 how far it is beside him */
+	double BounceFrom = -1.0;
+	bool bNextBounce = false;
+	bool bBounceHeard = false;
+	float BounceSide = 0.f;
+	float CarriedWay = 0.f;
+	FVector CarriedAt = FVector::ZeroVector;
+
 	float LostTime = 0.f;
 	/** Where the holder was last, also when he has left the game */
 	FVector HolderSpot = FVector::ZeroVector;

@@ -309,6 +309,14 @@ void URYFirstPersonHands::HoldBetweenHands(const FTransform& InView, const FVect
 	HeldFrame = GFrameCounter;
 }
 
+void URYFirstPersonHands::HoldBounce(const FVector& At, const FVector& Palm, const FVector& Fingers)
+{
+	BounceAt = At;
+	BouncePalm = Palm;
+	BounceFingers = Fingers;
+	BounceFrame = GFrameCounter;
+}
+
 void URYFirstPersonHands::TickBeforeHandsOf(AActor& Thing, TWeakObjectPtr<ACH_Prisoner>& BeforeHandsOf, ACH_Prisoner* Prisoner)
 {
 	ACH_Prisoner* Old = BeforeHandsOf.Get();
@@ -873,6 +881,18 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		{
 			Goals[0] = FishGoal(0);
 			Goals[1] = FishGoal(1);
+			Scale = 1.f;
+		}
+		else if (BounceFrame != 0 && GFrameCounter - BounceFrame <= 1) // G-188
+		{
+			constexpr int32 R = FRYHandRig::Right;
+			Goals[FRYHandRig::Left] = EmptyGoal(FRYHandRig::Left);
+			FGoal& Goal = Goals[R];
+			Goal.Mode = EMode::Bounce;
+			Goal.Fingers = ERYHandPose::Flat;
+			Goal.Anchor = ShoulderAnchor;
+			Goal.Turn = Rig.TurnByPalm(R, BouncePalm, BounceFingers);
+			Goal.Wrist = BounceAt - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(R, ERYHandPose::Flat));
 			Scale = 1.f;
 		}
 		else if (FindHeldThing(Thing))

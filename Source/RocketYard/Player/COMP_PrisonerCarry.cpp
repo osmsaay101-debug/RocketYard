@@ -554,6 +554,13 @@ void UCOMP_PrisonerCarry::SwingHoldingHand(int32 Side, const FVector& At, const 
 	Swing = { Side, At, Palm, Fingers, Weight, GFrameCounter + 1 };
 }
 
+void UCOMP_PrisonerCarry::BounceInBodyHand(const FVector& Palm, float Weight)
+{
+	BouncePalm = Prisoner()->GetMesh()->GetComponentTransform().InverseTransformPosition(Palm);
+	BounceWeight = Weight;
+	BounceFrame = GFrameCounter + 1;
+}
+
 void UCOMP_PrisonerCarry::HoldInBodyHandsAt(const FVector& Half, const FVector& Middle)
 {
 	HoldHalf = Half;
@@ -606,6 +613,18 @@ bool UCOMP_PrisonerCarry::FillBodyHold(FRYAnimInputs& Out) const
 		At = FMath::Lerp(At, HoldMiddle + OnBody(Swing.At), Weight);
 		Out.HoldPalm[Swing.Side] = FMath::Lerp(Out.HoldPalm[Swing.Side], OnBody(Swing.Palm), Weight).GetSafeNormal();
 		Out.HoldFingers[Swing.Side] = FMath::Lerp(Out.HoldFingers[Swing.Side], OnBody(Swing.Fingers), Weight).GetSafeNormal();
+	}
+	if (BounceFrame != 0 && GFrameCounter <= BounceFrame) // G-188
+	{
+		const double Weight = BounceWeight;
+		const auto Turn = [Weight](FVector& From, const FVector& To) { From = FMath::Lerp(From, To, Weight).GetSafeNormal(); };
+		Out.HoldAt[1] = FMath::Lerp(Out.HoldAt[1], BouncePalm, Weight);
+		Turn(Out.HoldPalm[1], Forward * 0.1 - Up);
+		Turn(Out.HoldFingers[1], Forward * 0.95 - Right * 0.25);
+		// The left forearm before the belly, between the ball and whoever wants it
+		Out.HoldAt[0] = FMath::Lerp(Out.HoldAt[0], Forward * 34.0 - Right * 24.0 + Up * 98.0, Weight);
+		Turn(Out.HoldPalm[0], Right * 0.5 - Up * 0.6 + Forward * 0.4);
+		Turn(Out.HoldFingers[0], Forward * 0.8 + Right * 0.4 + Up * 0.3);
 	}
 	Out.bHold = true;
 	return true;

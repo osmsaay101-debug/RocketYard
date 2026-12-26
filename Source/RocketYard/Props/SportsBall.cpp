@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Environment/SeaWaterVolume.h"
@@ -205,31 +206,34 @@ void ASportsBall::Kick(const ACH_Prisoner* Kicker, float Charge)
 	{
 		return;
 	}
-	const FRotator Look = Kicker->GetControlRotation();
-	// Looking down at the ball keeps it low, straight ahead lifts it a little, looking up lobs it
 	const float Strength = FMath::Clamp(Charge, 0.f, 1.f);
-	const float Lift = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch) + FMath::Lerp(8.f, 14.f, Strength), FMath::Lerp(1.f, 5.f, Strength), 42.f);
-	const FVector Dir = FRotator(Lift, Look.Yaw, 0.f).Vector();
-	const FVector Run = Kicker->GetVelocity() * FVector(0.3f, 0.3f, 0.f);
+	const FVector Velocity = GetKick(Kicker, Charge);
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	IgnoredBody = Kicker;
 	IgnoreUntil = Now + 0.4;
 	LastTouchTime = Now;
 	LetGoBy = nullptr;
-	LastBy = const_cast<ACH_Prisoner*>(Kicker);
-	SetBallVelocity(Dir * FMath::Lerp(PassSpeed, KickSpeed, Strength) + Run);
+	Dribbler = nullptr;
+	bPassFlies = false;
+	NoteTouch(const_cast<ACH_Prisoner*>(Kicker));
+	SetBallVelocity(Velocity);
 	// rolls forward about the axis across the kick
-	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal() * FMath::Lerp(700.f, 1400.f, Strength));
-	Multicast_Sound(static_cast<uint8>(EBallSound::Kick), FMath::Lerp(0.5f, 1.f, Strength));
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Velocity).GetSafeNormal() * FMath::Lerp(700.f, 1400.f, Strength));
+	Multicast_Sound(static_cast<uint8>(EBallSound::Kick), FMath::Lerp(0.6f, 1.f, Strength));
 }
 
-void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
+FVector ASportsBall::GetKick(const ACH_Prisoner* Kicker, float Charge) const
 {
-	if (!HasAuthority() || !Thrower || GetHolder() != Thrower)
-	{
-		return;
-	}
+	const FRotator Look = Kicker->GetControlRotation();
+	// Looking down at the ball keeps it low, straight ahead lifts it a little, looking up lobs it
+	const float Strength = FMath::Clamp(Charge, 0.f, 1.f);
+	const float Lift = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch) + FMath::Lerp(8.f, 14.f, Strength), FMath::Lerp(1.f, 5.f, Strength), 42.f);
+	return FRotator(Lift, Look.Yaw, 0.f).Vector() * FMath::Lerp(SoftShotSpeed, KickSpeed, Strength) + Kicker->GetVelocity() * FVector(0.3, 0.3, 0.0);
+}
+
+void ASportsBall::GetThrow(const ACH_Prisoner* Thrower, float Charge, FVector& OutFrom, FVector& OutVelocity) const
+{
 	const FVector Eye = Thrower->GetActorLocation() + FVector(0.f, 0.f, Thrower->BaseEyeHeight);
 	const FVector Dir = Thrower->GetControlRotation().Vector();
 
@@ -243,24 +247,45 @@ void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
 	{
 		From = Wall.bStartPenetrating ? Eye : FVector(Wall.Location);
 	}
-
-	Thrower->GetCarryComponent()->Server_DropCarriedActor();
-	SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
-	NoteShot(Thrower, ERYShot::Throw, Thrower->GetActorLocation());
-
 	const float Speed = FMath::Lerp(MinThrowSpeed, MaxThrowSpeed, FMath::Clamp(Charge, 0.f, 1.f));
+	OutFrom = From;
+	OutVelocity = Dir * Speed + FVector(0.f, 0.f, Speed * ThrowLift) + Thrower->GetVelocity() * FVector(0.5f, 0.5f, 0.f);
+}
+
+void ASportsBall::LeaveHands(ACH_Prisoner* Holder, const FVector& From)
+{
+	Holder->GetCarryComponent()->Server_DropCarriedActor();
+	SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
 	const double Now = GetWorld()->GetTimeSeconds();
-	IgnoredBody = Thrower;
+	IgnoredBody = Holder;
 	IgnoreUntil = Now + 0.5;
 	LastTouchTime = Now;
-	SetBallVelocity(Dir * Speed + FVector(0.f, 0.f, Speed * ThrowLift) + Thrower->GetVelocity() * FVector(0.5f, 0.5f, 0.f));
+}
+
+void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge, float Spread)
+{
+	if (!HasAuthority() || !Thrower || GetHolder() != Thrower)
+	{
+		return;
+	}
+	FVector From, Velocity;
+	GetThrow(Thrower, Charge, From, Velocity);
+	LeaveHands(Thrower, From);
+	NoteShot(Thrower, ERYShot::Throw, Thrower->GetActorLocation());
+	if (Spread > 0.f)
+	{
+		Velocity = FMath::VRandCone(Velocity.GetSafeNormal(), FMath::DegreesToRadians(Spread)) * Velocity.Size();
+	}
+	SetBallVelocity(Velocity);
 	// back spin, as a real shot has
-	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal() * 500.f);
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(Velocity, FVector::UpVector).GetSafeNormal() * 500.f);
 }
 
 void ASportsBall::NoteShot(ACH_Prisoner* By, ERYShot Kind, const FVector& From)
 {
-	LastBy = LetGoBy = By;
+	LetGoBy = By;
+	bPassFlies = false;
+	NoteTouch(By);
 	Shot.By = By;
 	Shot.Kind = Kind;
 	Shot.From = From;
@@ -418,7 +443,10 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 		LastTouchTime = Now;
 		LostTime = 0.f;
 		HolderSpot = Holder->GetActorLocation();
-		LetGoBy = LastBy = Holder;
+		LetGoBy = Holder;
+		NoteTouch(Holder);
+		Dribbler = nullptr;
+		bPassFlies = false;
 		Lob.Time = -1.f;
 		if (!CanKeepHolding(Holder))
 		{
@@ -441,7 +469,13 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 
 	if (!TickLob(DeltaSeconds))
 	{
+		TickPass(DeltaSeconds);
+		if (GetAttachParentActor())
+		{
+			return; // caught
+		}
 		TouchBodies();
+		KeepAtFeet(DeltaSeconds);
 		PassThroughNet(DeltaSeconds);
 	}
 
@@ -499,6 +533,8 @@ void ASportsBall::PutOnSpot(const FVector& Ground)
 	LastTouchTime = GetWorld()->GetTimeSeconds();
 	LetGoBy = LastBy = nullptr;
 	Shot.By = nullptr;
+	Dribbler = PassFrom = PassFor = nullptr;
+	bPassFlies = false;
 	Lob.Time = -1.f;
 	SetActorLocationAndRotation(Ground + FVector(0.f, 0.f, BallRadius + 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	SetBallVelocity(FVector::ZeroVector);
@@ -545,8 +581,22 @@ void ASportsBall::TouchBodies()
 		const float Into = (Velocity - PersonVelocity) | Normal;
 		FVector Wanted = Velocity;
 		const bool bAtWall = Now - WallTime < 0.12;
-		if (PersonSpeed > 30.f && (PersonDir | Normal) > 0.1f)
+		ACH_Prisoner* Prisoner = const_cast<ACH_Prisoner*>(Cast<ACH_Prisoner>(Person));
+		if (BallType == ESportsBallType::Football && Prisoner && bPassFlies && PassFor == Prisoner)
 		{
+			// G-188: the pass was for him: it stops at his feet
+			bPassFlies = false;
+			Dribbler = Prisoner;
+			Wanted = PersonVelocity * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, FMath::Min(Velocity.Z, -60.0));
+			Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+			Multicast_Sound(static_cast<uint8>(EBallSound::Bounce), 0.3f);
+		}
+		else if (PersonSpeed > 30.f && (PersonDir | Normal) > 0.1f)
+		{
+			if (Prisoner && Prisoner->GetEquippedToolSlot() == 0)
+			{
+				Dribbler = Prisoner;
+			}
 			// Walking into it: the ball goes along, mostly where the body goes, a bit faster than the body
 			const FVector Dir = (PersonDir * 0.65f + Normal.GetSafeNormal2D() * 0.35f).GetSafeNormal2D();
 			const float Speed = PersonSpeed * DribbleLead + 40.f;
@@ -582,9 +632,13 @@ void ASportsBall::TouchBodies()
 		{
 			LastTouchTime = Now;
 			LetGoBy = nullptr;
-			if (const ACH_Prisoner* Who = Cast<ACH_Prisoner>(Person))
+			if (Prisoner)
 			{
-				LastBy = const_cast<ACH_Prisoner*>(Who);
+				NoteTouch(Prisoner);
+			}
+			if (Dribbler != Prisoner)
+			{
+				Dribbler = nullptr;
 			}
 			SetBallVelocity(Wanted);
 		}
@@ -680,6 +734,7 @@ void ASportsBall::UpdateVisual()
 {
 	ACH_Prisoner* Holder = GetHolder();
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	TickBounce(Holder);
 	URYFirstPersonHands::TickBeforeHandsOf(*this, BeforeHandsOf, bOwnView ? Holder : nullptr);
 	// G-55: the living hands hold it; the static pair is only the stand-in while their mesh is missing
 	URYFirstPersonHands* LivingHands = bOwnView && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
@@ -726,12 +781,24 @@ void ASportsBall::UpdateVisual()
 		{
 			At = FMath::Lerp(Eye, At, FMath::Max(Wall.Time, 0.6f)); // close to a wall: the ball is held nearer, not inside it
 		}
+		FVector Palm = At;
+		if (BounceSide > 0.f)
+		{
+			FVector Beside;
+			GetBouncePlace(Holder, true, Beside, Palm);
+			At = FMath::Lerp(At, Beside, static_cast<double>(FMath::SmoothStep(0.f, 1.f, BounceSide)));
+		}
 		const FTransform InView(FRotator(14.f * Charge, 0.f, 0.f).Quaternion(), View.InverseTransformPosition(At));
 		// G-148: on the camera as it still stands. It turns to where he looks only after all ticks and takes along what hangs on it, the hands and this
 		const USceneComponent* Camera = Holder->GetFirstPersonHands() ? Holder->GetFirstPersonHands()->GetAttachParent() : nullptr;
 		const FTransform Drawn = InView * FTransform(Camera ? Camera->GetComponentQuat() : View.GetRotation(), Eye);
 		Visual->SetWorldLocationAndRotation(Drawn.GetLocation(), Drawn.GetRotation() * FRotator(0.f, 35.f, 0.f).Quaternion());
-		if (LivingHands)
+		if (LivingHands && BounceSide > 0.45f)
+		{
+			LivingHands->HoldBounce(View.InverseTransformPosition(Palm), View.InverseTransformVectorNoScale(FVector::DownVector),
+				View.InverseTransformVectorNoScale(FRotator(-12.0, Holder->GetControlRotation().Yaw - 12.0, 0.0).Vector())); // G-188
+		}
+		else if (LivingHands)
 		{
 			LivingHands->HoldBetweenHands(InView, FVector(BallRadius), 1.f, true);
 		}
@@ -746,6 +813,368 @@ void ASportsBall::UpdateVisual()
 	}
 	else if (Holder->GetMesh())
 	{
-		Visual->SetWorldTransform(Holder->GetCarryComponent()->HoldInBodyHands(FVector(BallRadius))); // G-61
+		FTransform At = Holder->GetCarryComponent()->HoldInBodyHands(FVector(BallRadius)); // G-61
+		if (BounceSide > 0.f) // G-188
+		{
+			const float Part = FMath::SmoothStep(0.f, 1.f, BounceSide);
+			FVector Beside, Palm;
+			GetBouncePlace(Holder, false, Beside, Palm);
+			At.SetLocation(FMath::Lerp(At.GetLocation(), Beside, static_cast<double>(Part)));
+			Holder->GetCarryComponent()->BounceInBodyHand(Palm, Part);
+		}
+		At.SetScale3D(Visual->GetComponentScale());
+		Visual->SetWorldTransform(At);
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-188: passes
+
+namespace BallPassLocal
+{
+	/** A pass that has not come to him after this long is nobody's any more (s) */
+	constexpr double Longest = 4.0;
+	/** Of a ball that rolls without sliding: its own damping and that of its spin (1/s) */
+	constexpr double RollLoss = 0.42;
+
+	/** The speed with which it is at To after Time, falling and slowed down by Damping all the way */
+	FVector FlyTo(const FVector& From, const FVector& To, double Time, double Damping, double Gravity)
+	{
+		const double Left = (1.0 - FMath::Exp(-Damping * Time)) / Damping;
+		FVector Speed = (To - From) / Left;
+		Speed.Z = (To.Z - From.Z + Gravity * Time / Damping) / Left - Gravity / Damping;
+		return Speed;
+	}
+}
+
+void ASportsBall::NoteTouch(ACH_Prisoner* Who)
+{
+	LastBy = Who;
+	if (Who != PassFor && Who != PassFrom)
+	{
+		PassFrom = PassFor = nullptr;
+		bPassFlies = false;
+	}
+}
+
+ACH_Prisoner* ASportsBall::GetAssist(const ACH_Prisoner* Scorer) const
+{
+	const float Within = FSportsMatchRow::Get(BallType == ESportsBallType::Football ? ERYSport::Football : ERYSport::Basketball).AssistSeconds;
+	return Scorer && PassFor == Scorer && GetWorld()->GetTimeSeconds() - PassAt < Within ? PassFrom.Get() : nullptr;
+}
+
+void ASportsBall::PassTo(ACH_Prisoner* From, ACH_Prisoner* To, bool bHigh)
+{
+	using namespace BallPassLocal;
+	const bool bHand = From && GetHolder() == From;
+	if (!HasAuthority() || !From || (!bHand && (GetAttachParentActor() || !Body->IsSimulatingPhysics())) || (bHand && !To))
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds(), Damping = Body->GetLinearDamping(), Gravity = -GetWorld()->GetGravityZ();
+	FVector Velocity;
+	if (bHand)
+	{
+		const FVector Eye = From->GetActorLocation() + FVector(0.0, 0.0, From->BaseEyeHeight);
+		const FVector Chest = To->GetActorLocation() + FVector(0.0, 0.0, 28.0);
+		FVector Start, Unused;
+		GetThrow(From, 0.f, Start, Unused);
+		Start = FVector(Start.X, Start.Y, FMath::Min(Start.Z, Eye.Z));
+		double Time = FMath::Clamp(FVector::Dist(Start, Chest) / HandPassSpeed, 0.25, 1.6);
+		const FVector Goal = Chest + To->GetVelocity() * FVector(1.0, 1.0, 0.0) * Time;
+		Time = FMath::Clamp(FVector::Dist(Start, Goal) / HandPassSpeed, 0.25, 1.6);
+		LeaveHands(From, Start);
+		LetGoBy = From;
+		Shot.By = nullptr; // a pass is no throw at the ring
+		Velocity = FlyTo(Start, Goal, Time, Damping, Gravity);
+	}
+	else
+	{
+		const FVector Here = GetActorLocation();
+		IgnoredBody = From;
+		IgnoreUntil = Now + 0.4;
+		LastTouchTime = Now;
+		LetGoBy = nullptr;
+		if (!To)
+		{
+			Velocity = FRotator(0.0, From->GetControlRotation().Yaw, 0.0).Vector() * (TouchSpeed + 0.4 * From->GetVelocity().Size2D());
+		}
+		else
+		{
+			const FVector Feet = To->GetActorLocation() - FVector(0.0, 0.0, To->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - BallRadius);
+			const FVector Runs = To->GetVelocity() * FVector(1.0, 1.0, 0.0);
+			FVector Goal = Feet;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const double Way = FVector::Dist2D(Here, Goal);
+				if (bHigh)
+				{
+					const double Time = FMath::Clamp(0.75 + Way / 2600.0, 0.8, 1.9);
+					Goal = Feet + Runs * Time;
+					Velocity = FlyTo(Here, Goal, Time, Damping, Gravity);
+				}
+				else
+				{
+					const double Speed = FMath::Min(PassArrival + RollLoss * Way, static_cast<double>(KickSpeed));
+					Goal = Feet + Runs * (FMath::Loge(Speed / PassArrival) / RollLoss) * 0.9;
+					Velocity = (Goal - Here).GetSafeNormal2D() * Speed;
+				}
+			}
+		}
+		Multicast_Sound(static_cast<uint8>(EBallSound::Kick), bHigh ? 0.7f : 0.5f);
+	}
+	Dribbler = nullptr;
+	LastBy = PassFrom = From;
+	PassFor = To;
+	PassAt = Now;
+	bPassFlies = To != nullptr;
+	bPassByHand = bHand;
+	SetBallVelocity(Velocity);
+	// It rolls from the start: no speed is lost to sliding
+	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Velocity).GetSafeNormal();
+	Body->SetPhysicsAngularVelocityInRadians(Axis * (bHand ? -6.0 : Velocity.Size2D() / FMath::Max(1.f, BallRadius) * (bHigh ? -0.3 : 1.0)));
+	ForceNetUpdate();
+}
+
+bool ASportsBall::CanCatch(const ACH_Prisoner* Who) const
+{
+	const URYTactileComponent* Tactile = Who->GetTactileComponent();
+	return !Who->GetCarriedActor() && Who->GetEquippedToolSlot() == 0 && !Who->IsTased() && !Who->IsGettingUp() && !Who->IsSeated() && !Who->IsHandsUp()
+		&& !Who->IsAdminSpectating() && !Who->GetHeldFloppingFish() && !(Tactile && Tactile->GetActiveStation()) && ASportsScoreboard::MayPlay(Who, this, true);
+}
+
+void ASportsBall::TickPass(float DeltaSeconds)
+{
+	ACH_Prisoner* For = PassFor.Get();
+	if (!bPassFlies)
+	{
+		return;
+	}
+	if (!For || GetWorld()->GetTimeSeconds() - PassAt > BallPassLocal::Longest)
+	{
+		bPassFlies = false;
+		return;
+	}
+	const FVector To = For->GetActorLocation() - GetActorLocation();
+	if (bPassByHand && To.Size() < CatchRange && CanCatch(For))
+	{
+		bPassFlies = false;
+		For->GetInteractionComponent()->ServerCatchBall(this);
+		return;
+	}
+	// The last metres it bends to where he is now, no more than a good pass would
+	const FVector Velocity = Body->GetPhysicsLinearVelocity();
+	const FVector Flat = Velocity * FVector(1.0, 1.0, 0.0), Way = To.GetSafeNormal2D();
+	if (To.Size2D() < 700.0 && Flat.SizeSquared() > FMath::Square(150.0) && (Flat.GetSafeNormal() | Way) > 0.5)
+	{
+		const FVector New = FMath::VInterpNormalRotationTo(Flat.GetSafeNormal(), Way, DeltaSeconds, 70.f) * Flat.Size();
+		SetBallVelocity(FVector(New.X, New.Y, Velocity.Z));
+	}
+}
+
+void ASportsBall::KeepAtFeet(float DeltaSeconds)
+{
+	const ACH_Prisoner* Who = Dribbler.Get();
+	if (BallType != ESportsBallType::Football || !Who)
+	{
+		return;
+	}
+	const FVector Here = GetActorLocation(), Middle = Who->GetActorLocation();
+	const UCapsuleComponent* Capsule = Who->GetCapsuleComponent();
+	const FVector Velocity = Body->GetPhysicsLinearVelocity();
+	const double Up = Here.Z - (Middle.Z - Capsule->GetScaledCapsuleHalfHeight());
+	if (LastBy != Dribbler || Who->GetEquippedToolSlot() != 0 || Who->GetCarriedActor() || Who->IsTased() || Who->IsGettingUp() || Who->IsSeated()
+		|| !Who->GetCharacterMovement()->IsMovingOnGround() || FVector::Dist2D(Here, Middle) > 190.0 || Up > 75.0 || Velocity.Size2D() > 1100.0)
+	{
+		Dribbler = nullptr;
+		return;
+	}
+	const FVector Runs = Who->GetVelocity() * FVector(1.0, 1.0, 0.0);
+	FVector Wanted = FVector::ZeroVector;
+	if (Runs.SizeSquared() > FMath::Square(60.0))
+	{
+		// A step before his toes, where he goes now; round him, never through him
+		const FVector Ahead = Runs.GetSafeNormal();
+		FVector Spot = Middle + Ahead * (Capsule->GetScaledCapsuleRadius() + BallRadius + 26.0);
+		const FVector From = Here - Middle;
+		if ((From | Ahead) < 0.0)
+		{
+			const FVector Aside = (From - Ahead * (From | Ahead)).GetSafeNormal2D();
+			Spot = Middle + (Aside.IsNearlyZero() ? FVector(-Ahead.Y, Ahead.X, 0.0) : Aside) * (Capsule->GetScaledCapsuleRadius() + BallRadius + 14.0);
+		}
+		Wanted = Runs + ((Spot - Here) * FVector(1.0, 1.0, 0.0) * 5.0).GetClampedToMaxSize2D(380.0);
+	}
+	if (const double IntoWall = Wanted | WallNormal; GetWorld()->GetTimeSeconds() - WallTime < 0.12 && IntoWall < 0.0)
+	{
+		Wanted -= WallNormal * IntoWall;
+	}
+	const FVector New = FMath::VInterpTo(Velocity * FVector(1.0, 1.0, 0.0), Wanted, DeltaSeconds, CloseControl);
+	LastTouchTime = GetWorld()->GetTimeSeconds();
+	SetBallVelocity(FVector(New.X, New.Y, Velocity.Z));
+}
+
+bool ASportsBall::TracePath(const FVector& From, const FVector& Velocity, const AActor* Ignored, TArray<FVector>& OutPath, FHitResult& OutEnd) const
+{
+	OutPath.Reset();
+	OutPath.Add(From);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallPath), false, Ignored);
+	Params.AddIgnoredActor(this);
+	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	const FCollisionShape Shape = FCollisionShape::MakeSphere(BallRadius * 0.96f);
+	const double Damping = Body->GetLinearDamping(), Gravity = GetWorld()->GetGravityZ();
+	constexpr double Step = 1.0 / 30.0;
+	const double Left = FMath::Exp(-Damping * Step), Mean = (1.0 - Left) / Damping;
+	FVector Here = From, Speed = Velocity;
+	for (int32 i = 0; i < 120; ++i)
+	{
+		const FVector Next(Here.X + Speed.X * Mean, Here.Y + Speed.Y * Mean, Here.Z + (Speed.Z - Gravity / Damping) * Mean + Gravity / Damping * Step);
+		if (GetWorld()->SweepSingleByObjectType(OutEnd, Here, Next, FQuat::Identity, Solid, Shape, Params) && !OutEnd.bStartPenetrating)
+		{
+			OutPath.Add(OutEnd.Location);
+			return true;
+		}
+		Speed = FVector(Speed.X * Left, Speed.Y * Left, (Speed.Z - Gravity / Damping) * Left + Gravity / Damping);
+		Here = Next;
+		OutPath.Add(Here);
+	}
+	return false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-188: the bounce. For the rules the ball stays in his hands; only the drawn one goes down and up again
+
+void ASportsBall::ServerBounce()
+{
+	CarriedWay = 0.f;
+	Multicast_Bounce();
+}
+
+void ASportsBall::Multicast_Bounce_Implementation()
+{
+	CarriedWay = 0.f;
+	if (const ACH_Prisoner* Holder = GetHolder(); Holder && !Holder->IsLocallyControlled()) // his own machine has shown it already
+	{
+		ShowBounce();
+	}
+}
+
+void ASportsBall::ShowBounce()
+{
+	CarriedWay = 0.f;
+	if (BounceFrom >= 0.0)
+	{
+		bNextBounce = true;
+		return;
+	}
+	BounceFrom = GetWorld()->GetTimeSeconds();
+	bBounceHeard = false;
+}
+
+float ASportsBall::GetBounceLeft() const
+{
+	const float Length = FSportsMatchRow::Get(ERYSport::Basketball).BounceSeconds;
+	return BounceFrom < 0.0 ? 0.f : FMath::Max(0.f, Length - static_cast<float>(GetWorld()->GetTimeSeconds() - BounceFrom)) + (bNextBounce ? Length : 0.f);
+}
+
+float ASportsBall::BounceHeight(float Part, float& OutHand)
+{
+	constexpr float Leaves = 0.16f, Down = 0.46f, Back = 0.86f, Low = 0.84f; // of the whole time; the hand presses it down as far as Low
+	float Ball;
+	if (Part < Leaves)
+	{
+		Ball = FMath::Lerp(1.f, Low, FMath::Square(Part / Leaves));
+	}
+	else if (Part < Down)
+	{
+		const float T = (Part - Leaves) / (Down - Leaves);
+		Ball = Low * (1.f - T * (0.75f + 0.25f * T));
+	}
+	else if (Part < Back)
+	{
+		const float T = (Part - Down) / (Back - Down);
+		Ball = 0.93f * (1.f - FMath::Square(1.f - T));
+	}
+	else
+	{
+		Ball = FMath::Lerp(0.93f, 1.f, FMath::SmoothStep(Back, 1.f, Part));
+	}
+	// The hand waits a little lower than it ends, then takes the ball up again
+	OutHand = FMath::Max(Ball, Part < Down ? Low : FMath::Lerp(Low, 0.92f, FMath::SmoothStep(Down, Back, Part)));
+	return Ball;
+}
+
+void ASportsBall::TickBounce(const ACH_Prisoner* Holder)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	const bool bFlight = Holder && AHoopFlight::Of(Holder) != nullptr;
+	if (!Holder || bFlight || BallType != ESportsBallType::Basketball)
+	{
+		BounceFrom = -1.0;
+		bNextBounce = false;
+		BounceSide = 0.f;
+		CarriedWay = 0.f;
+		CarriedAt = Holder ? Holder->GetActorLocation() : FVector::ZeroVector;
+		return;
+	}
+	const FVector Here = Holder->GetActorLocation();
+	if (const double Went = FVector::Dist2D(Here, CarriedAt); !CarriedAt.IsZero() && Went < 150.0)
+	{
+		CarriedWay += static_cast<float>(Went);
+	}
+	CarriedAt = Here;
+
+	const bool bCharges = Holder->IsLocallyControlled() && Holder->GetInteractionComponent()->GetBallCharge() > 0.f;
+	if (bCharges)
+	{
+		BounceFrom = -1.0; // both hands take it for the throw
+		bNextBounce = false;
+	}
+	const float Length = FMath::Max(0.2f, FSportsMatchRow::Get(ERYSport::Basketball).BounceSeconds);
+	if (BounceFrom >= 0.0)
+	{
+		const float Part = static_cast<float>(Now - BounceFrom) / Length;
+		if (Part >= 0.46f && !bBounceHeard)
+		{
+			bBounceHeard = true;
+			if (GetNetMode() != NM_DedicatedServer && BounceSounds.Num() > 0)
+			{
+				FVector Ball, Palm;
+				GetBouncePlace(Holder, false, Ball, Palm);
+				UGameplayStatics::PlaySoundAtLocation(this, BounceSounds[FMath::RandHelper(BounceSounds.Num())], Ball, 0.5f, FMath::FRandRange(0.96f, 1.05f), 0.f, SoundAttenuation);
+			}
+		}
+		if (Part >= 1.f)
+		{
+			BounceFrom = bNextBounce ? BounceFrom + Length : -1.0;
+			if (Now - BounceFrom > Length)
+			{
+				BounceFrom = bNextBounce ? Now : -1.0; // a long hitch
+			}
+			bNextBounce = false;
+			bBounceHeard = false;
+		}
+	}
+	BounceSide = FMath::FInterpConstantTo(BounceSide, BounceFrom >= 0.0 ? 1.f : 0.f, Dt, BounceFrom >= 0.0 ? 9.f : 5.f);
+}
+
+void ASportsBall::GetBouncePlace(const ACH_Prisoner* Holder, bool bOwnView, FVector& OutBall, FVector& OutPalm) const
+{
+	const float Part = BounceFrom >= 0.0
+		? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - BounceFrom) / FMath::Max(0.2f, FSportsMatchRow::Get(ERYSport::Basketball).BounceSeconds), 0.f, 1.f) : 1.f;
+	float Hand;
+	const float Ball = BounceHeight(Part, Hand);
+	const FQuat Yaw = FRotator(0.0, bOwnView ? Holder->GetControlRotation().Yaw : Holder->GetActorRotation().Yaw, 0.0).Quaternion();
+	const FVector Feet = Holder->GetActorLocation() - FVector(0.0, 0.0, Holder->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	FVector Eye = Holder->GetActorLocation() + FVector(0.0, 0.0, Holder->BaseEyeHeight), Unused;
+	if (bOwnView)
+	{
+		Holder->GetInteractionTrace(Eye, Unused);
+	}
+	// In his own view higher and further ahead than a body does it, or he would never see his hand at the ball
+	const FVector Beside = Yaw.RotateVector(bOwnView ? FVector(62.0, 25.0, 0.0) : FVector(44.0, 30.0, 0.0));
+	const double Top = bOwnView ? Eye.Z - 33.0 - BallRadius : Feet.Z + 92.0 - BallRadius, Low = Feet.Z + BallRadius;
+	const FVector2D At = FVector2D(bOwnView ? Eye : Feet) + FVector2D(Beside);
+	OutBall = FVector(At, FMath::Lerp(Low, Top, static_cast<double>(Ball)));
+	OutPalm = FVector(At, FMath::Lerp(Low, Top, static_cast<double>(Hand)) + BallRadius + 1.0);
 }

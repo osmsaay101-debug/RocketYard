@@ -14,6 +14,7 @@
 
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
+#include "Sports/COMP_Sports.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AIController.h"
 #include "Animation/AnimSequence.h"
@@ -851,6 +852,10 @@ void UCOMP_PrisonerTools::HandleSecondaryUse()
 	{
 		return; // G-174: the find in his hands goes into the bag
 	}
+	if (!Prisoner()->bIsTased && Prisoner()->GetSports()->HandleAltPress())
+	{
+		return; // G-188: a pass, a bounce, a call for the ball
+	}
 	Prisoner()->GetSmokingComponent()->HandleAltPress(); // G-126: a ring, another brand
 }
 
@@ -860,6 +865,7 @@ void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
 	{
 		Tactile->LocalHandleInput(ERYTactileAction::AltRelease);
 	}
+	Prisoner()->GetSports()->HandleAltRelease(); // G-188
 }
 
 void UCOMP_PrisonerTools::HandlePrimaryUse()
