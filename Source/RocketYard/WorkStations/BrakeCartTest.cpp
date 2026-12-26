@@ -92,6 +92,7 @@ struct FRYBrakeCartProbe
 			FMiner& New = Miners.AddDefaulted_GetRef();
 			New.PC = Spawn<APC_PrisonerController>(FVector::ZeroVector);
 			New.Who = Spawn<ACH_Prisoner>(Cart->GetPushPlace(true, 200.f + 120.f * Miners.Num()));
+			New.PC->SetAsLocalPlayerController(); // else his body waits for the moves of another machine
 			New.PC->Possess(New.Who);
 		}
 	}
