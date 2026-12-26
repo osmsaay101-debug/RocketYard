@@ -4424,6 +4424,24 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
     - [ ] Kullanıcı oyunda denedi.
 
+- [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
+  - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
+  - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
+  - ⚠️ Kısmen: PR #201. Derleme geçti; hata oyunda yeniden üretilmedi ve düzeltme iki oyuncuyla denenmedi, kullanıcı deneyecek.
+
+- [ ] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-181-balik-tokat
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerCarry.*`
+  - **Sorun:** (2026-12-26, kullanıcı) "balık tutma mekaniğinde animasyon ekle balığı gerçekten iki defa sağlı sollu tokatlayalım". Şu an sol tıkta yalnız ses çıkıyor ve balık biraz sallanıyor, el hareket etmiyor. İkinci tokatta balık hemen mala dönüştüğü için o tokat hiç görünmüyor.
+  - **Yapılacak:** Canlı balık başı yukarıda tutulur. İlk tokat sağ elle sağdan, ikincisi sol elle soldan iner; öteki el balığı tutmaya devam eder. Balığın başı vurulan yöne savrulur, ses ve damlalar temas anında çıkar. İkinci tokattan sonra balık kısa süre baygın sarkar, sonra ele geçer. Diğer oyuncular da tokadı gövdede görür. Sayımı yine sunucu yapar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
+    - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

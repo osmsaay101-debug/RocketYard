@@ -13,6 +13,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -388,14 +389,17 @@ bool AArmWrestleTable::PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const
 		return false; // a prisoner in another seat (the rocket) gets up there first
 	}
 	// G-20: nobody is pushed aside: when another body stands where the seated one would be (on the stool, in the
-	// knee room) the join is refused. Seated bodies have no collision: they never block this.
+	// knee room) the join is refused. Seated capsules have no collision: they never block this. G-180: only a body's capsule
+	// counts: the arms and knees of the one already sitting reach over the table and kept the second player off his stool
 	const float Radius = Prisoner->GetCapsuleComponent() ? Prisoner->GetCapsuleComponent()->GetScaledCapsuleRadius() : 34.f;
 	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(ArmWrestleSeat), false, Prisoner);
 	Params.AddIgnoredActor(this);
 	const FVector SeatAt = Seat->GetComponentLocation() + FVector(0.f, 0.f, HalfHeight);
-	if (World->OverlapAnyTestByObjectType(SeatAt, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
-		FCollisionShape::MakeCapsule(Radius * 0.8f, HalfHeight * 0.8f), Params))
+	TArray<FOverlapResult> Found;
+	World->OverlapMultiByObjectType(Found, SeatAt, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeCapsule(Radius * 0.8f, HalfHeight * 0.8f), Params);
+	if (Found.ContainsByPredicate([](const FOverlapResult& Hit) { return Cast<UCapsuleComponent>(Hit.GetComponent()) != nullptr; }))
 	{
 		return false;
 	}
