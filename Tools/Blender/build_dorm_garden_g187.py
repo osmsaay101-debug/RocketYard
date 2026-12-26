@@ -1,4 +1,5 @@
 """
+G-189: the plants are not in the game any more (the user did not want them), only SM_Dorm_WallLamp is.
 Dorm yard garden (G-187): planted tyres, a drum, wall beds, hedge, ivy, a pallet box, edging stones, a wild tuft and the wall lamp.
 
   blender --background --factory-startup --python Tools/Blender/build_dorm_garden_g187.py -- [TyreA BedB Lamp ...] [tex=512] [nolod]

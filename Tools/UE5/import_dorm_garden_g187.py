@@ -1,4 +1,5 @@
 """
+G-189: the plants are not in the game any more (the user did not want them), only SM_Dorm_WallLamp is.
 G-187: brings the plants and the wall lamp of the dorm yard into the project (models: Tools/Blender/build_dorm_garden_g187.py).
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/import_dorm_garden_g187.py [SM_ names]"
