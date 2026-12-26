@@ -551,9 +551,8 @@ float UCOMP_PrisonerInteraction::GetBallCharge() const
 	{
 		return 0.f;
 	}
-	// G-188: at full strength it goes back down and up again: the right moment counts
-	const float Turns = FMath::Fmod(static_cast<float>(GetWorld()->GetTimeSeconds() - BallChargeStart) / FMath::Max(0.1f, BallChargeTime), 2.f);
-	return Turns > 1.f ? 2.f - Turns : Turns;
+	// G-193: once full it stays full
+	return FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - BallChargeStart) / FMath::Max(0.1f, BallChargeTime), 0.f, 1.f);
 }
 
 FText UCOMP_PrisonerInteraction::GetBallPrompt() const
