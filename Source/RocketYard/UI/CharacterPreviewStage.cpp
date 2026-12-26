@@ -111,6 +111,7 @@ void ACharacterPreviewStage::SetStageActive(bool bActive)
 	}
 	SceneCapture->ShowOnlyActors = { this };
 	Avatar->SetLeader(CharacterMesh);
+	Avatar->Viewer = SceneCapture; // he looks at who dresses him
 	Yaw = YawNow = 18.f;
 	Eye = FVector2D::ZeroVector;
 	PlaceCamera(0.f);

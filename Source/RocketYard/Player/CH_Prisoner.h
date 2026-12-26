@@ -296,9 +296,8 @@ public:
 	/** G-161: his looks. Server: puts them on for everybody */
 	void SetAvatar(const FRYAvatar& Look);
 	class UCOMP_Avatar* GetAvatarComponent() const { return AvatarComponent; }
-
-	/** G-161: the skin of arms that are not his body's own (arm wrestling) is multiplied by this */
-	FLinearColor GetSkinTint() const;
+	/** The headlamp goes where it belongs on this head and hat */
+	void WearHeadlampOf(const class UCOMP_Avatar& Worn);
 
 	/** G-55: the hands of the own first-person view (they do nothing on other machines) */
 	class URYFirstPersonHands* GetFirstPersonHands() const { return FirstPersonHands; }

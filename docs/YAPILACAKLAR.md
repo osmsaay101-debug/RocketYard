@@ -4007,15 +4007,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     5. El ve kol modeli yeni karaktere uyar (3. şahıs ve 1. şahıs).
     6. Bütün hareketler tek tek denenir; iç içe geçen, çarpılan ve sert duranlar düzeltilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor; ada ekransız açılıyor, çökme yok.
-    - [ ] Oyuncu, gardiyanlar ve satıcılar yeni görünüşle motor resminde düzgün.
-    - [ ] Bütün giyilebilirler yeni yüz ve bedende motor resminde oturuyor; oyuncunun seçenekleri mahkûm işi duruyor.
-    - [ ] Zayıf, orta ve iri bedende düzenleyici seçenekleri çalışıyor.
-    - [ ] Bütün hareketler ölçüldü (kol ve elin gövdeye, kafaya, bacağa girmesi; bilek ve dirsek burulması), bozuk olanlar düzeltildi, sonuç tablosu `docs/test/g167/` içinde.
-    - [ ] 1. şahıs el pozları motor resminde düzgün.
-    - [ ] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor; ada ekransız açılıyor, çökme yok.
+    - [x] Oyuncu, gardiyanlar ve satıcılar yeni görünüşle motor resminde düzgün.
+    - [x] Bütün giyilebilirler yeni yüz ve bedende motor resminde oturuyor; oyuncunun seçenekleri mahkûm işi duruyor.
+    - [x] Zayıf, orta ve iri bedende düzenleyici seçenekleri çalışıyor.
+    - [x] Bütün hareketler ölçüldü (kol ve elin gövdeye, kafaya, bacağa girmesi; bilek ve dirsek burulması), bozuk olanlar düzeltildi, sonuç tablosu `docs/test/g167/` içinde.
+    - [x] 1. şahıs el pozları motor resminde düzgün.
+    - [x] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kullanıcı oyunda henüz denemedi. Ağzın mikrofonla oynaması kodda bağlı, mikrofonla denenmedi; oyunda elde eşyayla iki kişi denenmedi. Bilinen küçük kusurlar `docs/test/g167/hareketler.md` ve `birinci_sahis.md` içinde.
 
 #### Gece paketi (2026-12-26, kullanıcı istedi: G-168 … G-177)
 

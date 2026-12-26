@@ -29,6 +29,23 @@ enum class ERYAvatarShape : uint8
 	NoseSize, NoseWide, NoseLong, NoseHook, NoseUp,
 	MouthWide, MouthCurve, LipThick,
 	EarSize, EarOut,
+	/** G-167: a crooked grin, one raised eyebrow, the lower lids */
+	MouthSide, BrowOne, LidLow,
+	Num UMETA(Hidden)
+};
+
+/** G-167: what a face shows for a while on top of its own shape (UCOMP_Avatar) */
+UENUM(BlueprintType)
+enum class ERYAvatarMood : uint8
+{
+	Calm, Smile, Laugh, Shock, Angry,
+	/** Lifting, pushing: clenched teeth */
+	Strain,
+	/** Knocked down */
+	Dizzy,
+	Sleep,
+	/** Lips round a cigarette or a glass */
+	Puff,
 	Num UMETA(Hidden)
 };
 
@@ -53,7 +70,7 @@ UENUM(BlueprintType)
 enum class ERYAvatarPalette : uint8 { Skin, Eyes, Hair, Cloth };
 
 /**
- * G-161: how somebody looks, in 60 bytes: codes into DT_AvatarParts and DT_AvatarColors and small numbers. Travels over the network and lies in the player's
+ * G-161: how somebody looks, in 63 bytes: codes into DT_AvatarParts and DT_AvatarColors and small numbers. Travels over the network and lies in the player's
  * settings, so codes never change their meaning. Not set (bSet false): the one who dresses him picks a preset.
  */
 USTRUCT(BlueprintType)
@@ -135,6 +152,10 @@ struct ROCKETYARD_API FRYAvatarPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	TSoftObjectPtr<USkeletalMesh> OwnSleeves;
 
+	/** Tops: the sleeves reach past the elbows. The drawn arms of the arm wrestling table wear one then, else they are bare */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
+	bool bLongSleeves = false;
+
 	/** Guards' uniforms and the traders' own clothes: a player who asks for them does not get them */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	bool bNpcOnly = false;
@@ -170,7 +191,7 @@ struct ROCKETYARD_API FRYAvatarPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	TArray<FVector> CardMoves;
 
-	/** Hats: where the headlamp's strap goes round them, against its place on the bare head (rest pose, cm), and its size */
+	/** Hats, and hair without a hat: where the headlamp's strap goes round them, against its place on the bare head (rest pose, cm), and its size */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	FVector HeadlampShift = FVector::ZeroVector;
 

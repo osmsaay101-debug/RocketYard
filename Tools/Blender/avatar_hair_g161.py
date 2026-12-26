@@ -464,7 +464,7 @@ def curls(name, title, env, ln, colour, tips=None, tris=4000, lump=1.45, small=0
 def curly():
     env = lambda P: smin(base.skull(P) - F(.010) - F(.020) * step(1.42, 1.60, P[:, 2]), ell(P, (0, .040, 1.665), (.196, .206, .130)), .05)
     ln = hairline([(0, 1.606), (24, 1.612), (38, 1.602), (50, 1.574), (62, 1.530), (72, 1.480), (76, 1.440), (92, 1.436), (95, 1.466), (106, 1.474), (115, 1.440), (122, 1.380), (134, 1.345), (180, 1.325)], .004)
-    return lined(curls("Curly", "Kıvırcık", env, ln, ("#2E211B",), tris=3600), ln)
+    return lined(curls("Curly", "Kıvırcık", env, ln, ("#2E211B",), tris=3600), ln, h=.0028)
 
 
 def flattop():
@@ -538,7 +538,22 @@ def fall(rows):
     return lambda P: smin(base.skull(P) - F(.008), smax(lo(P), P[:, 2] - rows[-1][0], .06), .05)
 
 
-EAR = lambda P, k=1.: ell((mx(P) - A(ES[0] + .012, ES[1] - .004, ES[2] + .004)) @ ER_, (0, 0, 0), (.060 * k, .056 * k, .073 * k))          # keeps the ear free
+def EAR(P, side=False):
+    """< 0 on the outer side of the ear, within its outline: hair is cut away there and goes on right behind it, so nothing gapes round the ear.
+    The ear is taken where the new look has it, seen from the hair (which does not go with the ears).
+    side: the outline as one sees it from the side, for thick hair in front of the ear (cut along the ear's own axis it would be hollow there)."""
+    q, d = mx(P), np.full(len(P), 1., F)
+    m = norm(q - A(.259, .093, 1.420)) < .14
+    if m.any():
+        t = q[m] + LOOK.rest(q[m], "Hair")
+        b = t.copy()
+        for _ in range(4):
+            b = t - LOOK.rest(b, "Body")
+        p = (b - A(*ES)) @ ER_
+        if side:
+            p[:, 1:] -= p[:, :1] * (ER_[0, 1:] / ER_[0, 0])[None]
+        d[m] = smax((np.hypot(p[:, 1] / F(.0540), (p[:, 2] - .002) / F(.0710)) - 1) * F(.058), -(p[:, 0] + .001), .007)
+    return d
 
 
 def bun():
@@ -605,7 +620,8 @@ def long_():
 def bob():
     """The casino trader's bob with a fringe; the ears look out."""
     env = fall([(1.22, .235, -.08, .245), (1.30, .262, -.12, .276), (1.38, .272, -.14, .296), (1.46, .270, -.14, .300), (1.54, .252, -.13, .290), (1.62, .21, -.12, .25)])
-    env_ = lambda P: smin(env(P) - F(.010) * step(1.52, 1.64, P[:, 2]), ell(P, (0, .055, 1.655), (.150, .160, .117)), .04)
+    ear_ = lambda P: np.exp(-(((P[:, 1] - .055) / .060) ** 2 + ((P[:, 2] - 1.418) / .078) ** 2)) * step(.12, .18, X(P))      # flat round the ears
+    env_ = lambda P: smin(env(P) - F(.010) * step(1.52, 1.64, P[:, 2]), ell(P, (0, .055, 1.655), (.150, .160, .117)), .04) + F(.017) * ear_(P)
     ln = hairline([(0, 1.596), (30, 1.592), (44, 1.574), (53, 1.522), (58, 1.460), (60, 1.380), (62, 1.290), (180, 1.290)], .004)
     W = (0, .070, 1.80)
 
@@ -618,7 +634,7 @@ def bob():
     L = lambda P: reach(env_, P, flow, lambda Q: mix(low(Q), F(1.580) + .35 * np.maximum(X(Q) - .12, 0), fr(Q))) + .010
     M = Tress(comb(env_, R, flow, L, .0235, lambda t: .006 + .003 * np.sin(math.pi * t), 6, n=10, vary=.03, tuck=.026, over=.25), 1.75, 330, 5, .0014)
     cap = lambda P: smax(smax(env_(P) - F(.002), -env_(P) - F(.028), .010), np.maximum(ln(P), low(P) + .014 - P[:, 2]), .008)
-    return lined(haircut("Bob", "Küt Kesim", "#7A2F2C", M, cap, 3600, box_=((-.33, -.25, 1.25), (.33, .35, 1.80)), cut=lambda P: -EAR(P), paint=mane_paint(M, .52)), ln)
+    return lined(haircut("Bob", "Küt Kesim", "#7A2F2C", M, cap, 3600, box_=((-.33, -.25, 1.25), (.33, .35, 1.80)), cut=lambda P: -EAR(P, True), paint=mane_paint(M, .52)), ln)
 
 
 def dreads():
@@ -644,6 +660,19 @@ def dreads():
             j = rnd.randint(int(len(C) * .62), len(C) - 3)
             u = ba[j] / np.sqrt((ba[j] ** 2).sum())
             BD.append((C[j], C[j] + u * F(rnd.choice((.013, .013, .030))), M.it[i][4][j] + .0050))
+    hairy = lambda P: np.minimum(M.sdf(P), under(ln, .009)(P))
+
+    def free(a, b, r):
+        """Share of a bead's outside that stands clear of the hair: one buried in the mass would only show as a painted patch."""
+        w = (b - a) / norm((b - a)[None])[0]
+        u = np.cross(w, A(0, 1, 0) if abs(w[1]) < .9 else A(1, 0, 0))
+        u /= norm(u[None])[0]
+        v, t = np.cross(w, u), np.linspace(0, TAU, 24, endpoint=False)
+        ring = (np.cos(t)[:, None] * u + np.sin(t)[:, None] * v) * F(r)
+        return (hairy(np.concatenate([a + (b - a) * F(k) + ring for k in (.1, .5, .9)]).astype(F)) > .0012).mean()
+    share = [free(*q) for q in BD]
+    print("[hair] beads", len(BD), "free:", " ".join("%.2f" % q for q in sorted(share)), flush=True)
+    BD = [(a, b, r + F(.0015)) for (a, b, r), w in zip(BD, share) if w > .66]
     bead = lambda P: np.minimum.reduce([smax(norm(np.cross(P - a, (b - a) / norm((b - a)[None])[0])) - F(r), np.abs((P - (a + b) / 2) @ (b - a) / norm((b - a)[None])[0]) - F(norm((b - a)[None])[0] / 2), .004) for a, b, r in BD])
     fuzz = lambda P: .0045 * (vnoise(P, (60, 60, 46), 3) - .4) + .0022 * (vnoise(P, (150, 150, 120), 5) - .5)
 
@@ -656,7 +685,7 @@ def dreads():
         d, k, t, al, w = M.near(c.P)
         s = np.clip((c.h - .0006) / .0034, 0, 1)
         r = shade(c, s, M.tones(k), step(.5, 1, t), .8 * step(.004, .009, d), .82)
-        on = step(.0034, .0028, bead(c.P))
+        on = step(.0008, -.0004, bead(c.P) - (h(c.P) - fuzz(c.P)))                                  # only where the bead itself is the surface
         r["col"] = mix(r["col"], (.74 + .16 * vnoise(c.P, 160, 3))[:, None] * WARM, on)
         r["rough"] = mix(r["rough"], F(.42), on)
         r["M"] = np.stack([1 - on, on, 0 * on], 1).astype(F)
@@ -685,8 +714,45 @@ CHEEK = [(81, 1.476), (75, 1.424), (66, 1.382), (56, 1.352), (45, 1.334), (34, 1
 JAWLINE = [(-9, 1.262), (-9, 1.05), (40, 1.05), (62, 1.205), (76, 1.250), (87, 1.310), (92, 1.380), (91, 1.436), (86, 1.468)]
 
 
-def beard(name, title, colour, M, cap, tris=2700, vox=.0036, box_=None, mouth=lips, paint=None, k=.006):
-    av = Avatar("Beard_" + name)
+def chin_all(P, out=.034, down=.012, wide=.062, z0=1.224):
+    """LOOK.chin for what hangs from the chin: from its tip down everything goes with it (the face's own bend ends 3 cm lower and leaves the rest behind)."""
+    z = P[:, 2]
+    w = np.exp(-(P[:, 0] / np.maximum(wide, wide + .35 * (z0 - z))) ** 2) * np.where(z > z0, np.exp(-((z - z0) / .032) ** 2) * step(.02, -.05, P[:, 1]), step(-.05, -.13, P[:, 1]))
+    return np.stack([0 * w, -out * w, -down * w], 1).astype(F)
+
+
+class Tuft(Avatar):
+    """A beard on the chin alone: goes along with chin_all()."""
+    def build(self, *a, **k):
+        old = LOOK.REST
+        LOOK.REST = [((f, tuple(s for s in sl if s != "Beard")) if f is LOOK.chin else (f, sl)) for f, sl in old] + [(chin_all, ("Beard",))]
+        try:
+            return super().build(*a, **k)
+        finally:
+            LOOK.REST = old
+
+
+class LongTash(Avatar):
+    """A moustache whose ends lie beside the chin: they go down with it when the mouth opens."""
+    def _shapes(self, V, pid, parts):
+        out = super()._shapes(V, pid, parts)
+        if "MouthOpen" in out:
+            out["MouthOpen"] = LOOK.m_open(V, "Beard")
+        return out
+
+
+class SkinBeard(Avatar):
+    """A short beard that lies on the skin: it goes down with the chin exactly like the skin under it (the shape for hanging beards let the chin come through)."""
+    def _shapes(self, V, pid, parts):
+        out = super()._shapes(V, pid, parts)
+        if "MouthOpen" in out:
+            w = np.exp(-(V[:, 0] / F(.08)) ** 2) * step(1.250, 1.215, V[:, 2]) * step(-.02, -.075, V[:, 1])      # the skin under the chin swells forward (measured on the finished body: 14 mm)
+            out["MouthOpen"] = (LOOK.m_open(V, "Beard") + np.stack([0 * w, -.016 * w, -.006 * w], 1)).astype(F)
+        return out
+
+
+def beard(name, title, colour, M, cap, tris=2700, vox=.0036, box_=None, mouth=lips, paint=None, k=.006, cls=Avatar):
+    av = cls("Beard_" + name)
     av.title, av.colours = title, (colour,) if isinstance(colour, str) else colour
 
     def sdf(P):
@@ -711,10 +777,10 @@ def short_beard():
     env = lambda P: visage(P) - F(.002)
     R = roots(env, lambda P: rg(P) + .010, .0215, 3, low=-.97)
     M = Tress(comb(env, R, jaw_flow, .062, .0155, lambda t: .002 + .004 * t, 4, vary=.15), 1.55, 330, 4, .0016)
-    return beard("Short", "Kısa Sakal", BROWN, M, lambda P: smax(visage(P) - F(.0085), rg(P), .009), 2600)
+    return beard("Short", "Kısa Sakal", BROWN, M, lambda P: smax(visage(P) - F(.0085), rg(P), .009), 2600, cls=SkinBeard)
 
 
-def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1.272, tail=.05, flat=1.3, curl=0., side=1.):
+def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1.272, tail=.05, flat=1.3, curl=0., side=1., skin=.005, top=1.50, clear=None):
     """Heavy locks that run from the cheeks to their own tips. cheeks: thickness of the mass along the jaw; end: [ellipsoid] the lower ends hang round;
     floor(P): height of the tips."""
     rg = region(CHEEK + JAWLINE, .006)
@@ -727,15 +793,19 @@ def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1
             d = smin(d, ell(q, c, e), .05)
         fr = P[:, 1] < -.10
         return smax(d, np.where(fr, .5 * (P[:, 2] - mid - 2.2 * np.maximum(X(P) - .075, 0)), -1).astype(F), .010)
-    env = lambda P: smin(visage(P) - F(.005), mass(P), .03)
+    env = lambda P: smin(visage(P) - F(skin), mass(P), .03)
 
     def flow(P, t):
         x, low = P[:, 0], step(1.27, 1.12, P[:, 2])
         return np.stack([-side * x / F(.2) * low, -.42 * step(.10, .20, np.abs(x)) * (1 - low) - .06, np.full(len(P), -1, F)], 1).astype(F)
     R = roots(env, lambda P: np.maximum(rg(P) + .012, np.maximum(1.175 - P[:, 2], P[:, 1] - .03)), gap, seed, low=-.95)
+    R = R[((R[:, 2] > 1.215) | (R[:, 1] < -.085)) & (R[:, 2] < top)]                                 # none hangs loose at the neck
     row = seat(env, np.stack([np.linspace(-.070, .070, 8), np.full(8, -.20), 1.256 + .010 * (np.arange(8) % 2)], 1).astype(F), 6)       # the row under the lip
     R = np.concatenate([row, R[np.linalg.norm(R[:, None] - row[None], axis=2).min(1) > .8 * gap]])
-    it = comb(env, R, flow, lambda P: reach(env, P, flow, floor), r, lambda t: .001 + .010 * np.sin(math.pi * np.minimum(t * 1.2, 1)) + curl * t ** 5, seed + 1, vary=.13, wave=wave, n=9)
+    thin = lambda R: F(r) * (.44 + .56 * step(1.462, 1.345, R[:, 2]))                                # at the sideburn the locks are fine and come out of the skin
+    it = comb(env, R, flow, lambda P: reach(env, P, flow, floor), thin, lambda t: .001 + .010 * np.sin(math.pi * np.minimum(t * 1.2, 1)) + curl * t ** 5, seed + 1, vary=.13, wave=wave, n=9, tuck=.011, over=.13)
+    back = lambda Q: clear is not None and bool(((Q[:, 1] > end[-1][0][1] + clear) & (Q[:, 2] < floor(Q) + tail - .004)).any())      # lower than the mass is hairy behind: they would hang there alone
+    it = [i for i in it if float(env(np.array(i[0], F)).max()) < .022 + curl and not back(np.array(i[0], F))]
     M = Tress(it, flat, 300, 6, .0016)
     low = lambda P: smax(env(P) + F(.004), np.maximum(np.where(visage(P) < .022, rg(P), -.02).astype(F), floor(P) + tail - P[:, 2]), .012)
     return beard(name, title, colour, M, low, 2820)
@@ -744,34 +814,37 @@ def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1
 def full_beard():
     """Koca's: a big sculpted beard, straight heavy locks."""
     return big_beard("Full", "Gür Sakal", "#2B2422", [.006, .022, .044, .056], [((0, -.150, 1.205), (.130, .080, .085)), ((0, -.142, 1.120), (.112, .070, .125))],
-                     lambda P: 1.075 + 2.6 * P[:, 0] ** 2, .0300, .0230, .22, 5)
+                     lambda P: 1.075 + 2.6 * P[:, 0] ** 2, .0300, .0230, .22, 5, clear=.035)
 
 
 def long_beard():
     """Falls to the chest and ends in a point."""
     return big_beard("Long", "Uzun Sakal", "#8C8378", [.005, .017, .034, .048], [((0, -.152, 1.200), (.104, .070, .095)), ((0, -.150, 1.080), (.070, .054, .150)), ((0, -.150, .985), (.026, .030, .060))],
-                     lambda P: .965 + 6.0 * P[:, 0] ** 2, .0300, .0215, .26, 7, tail=.07, side=1.5)
+                     lambda P: .965 + 6.0 * P[:, 0] ** 2, .0300, .0215, .26, 7, tail=.07, side=1.5, skin=.0085)
 
 
 def sailor():
     """The drunkard's: round, white, wavy, curled tips, joined to the sideburns."""
     return big_beard("Sailor", "Denizci Sakalı", "#D8D0C2", [.011, .030, .052, .058], [((0, -.150, 1.215), (.142, .080, .075)), ((0, -.145, 1.160), (.140, .072, .080))],
-                     lambda P: 1.098 + 1.9 * P[:, 0] ** 2, .0330, .0250, .50, 9, curl=.030, side=.5)
+                     lambda P: 1.098 + 1.9 * P[:, 0] ** 2, .0330, .0250, .50, 9, curl=.030, side=.5, top=1.436, skin=.0075, clear=.018)
 
 
 def goatee():
-    """A tuft on the chin that ends in a point."""
-    rg = region([(-15, 1.225), (-9, 1.250), (0, 1.262), (5, 1.260), (10, 1.249), (15, 1.225), (15, 1.05), (-15, 1.05)], .003)
-    env = lambda P: smin(visage(P) - F(.004), ell(P, (0, -.150, 1.212), (.046, .040, .050)), .035)
-    flow = lambda P, t: np.stack([-2.2 * P[:, 0] / F(.1) * F(t), np.full(len(P), -.10, F), np.full(len(P), -1, F)], 1).astype(F)
-    R = roots(env, lambda P: np.maximum(rg(P) + .008, np.maximum(1.190 - P[:, 2], P[:, 1] + .08)), .0170, 3, low=-.97)
-    it = comb(env, R, flow, .060, .0135, lambda t: .002 + .006 * t, 4, vary=.2, tuck=.010, over=.3)
-    rnd = random.Random(5)
-    for i, (x, y) in enumerate(((0, -.186), (.018, -.180), (-.018, -.181), (.032, -.166), (-.031, -.167), (.010, -.160), (-.012, -.158))):
-        L = .112 - 1.2 * abs(x) + rnd.uniform(-.010, .010)
-        it.append(([(x, y + .006, 1.232), (x * 1.02, y - .008, 1.205), (x * .55 + .003 * (-1) ** i, y * .35 - .180 * .65, 1.205 - L * .55), (x * .16 + .002, -.178, 1.205 - L)], .0165, (x * 14, -1, 0)))
-    M = Tress(it, 1.2, 330, 6, .0016)
-    return beard("Goatee", "Keçi Sakalı", BROWN, M, lambda P: smax(env(P), np.where(visage(P) < .014, rg(P), -.02).astype(F), .016), 1700, vox=.0028, box_=((-.10, -.25, 1.05), (.10, -.02, 1.30)))
+    """From under the lip over the chin, together in a point below it."""
+    rg0 = region([(-6, 1.273), (0, 1.275), (6, 1.273), (11, 1.254), (15, 1.232), (17, 1.205), (17, 1.05), (-17, 1.05), (-17, 1.205), (-15, 1.232), (-11, 1.254)], .002)
+    rg = lambda P: np.maximum(rg0(P), P[:, 1] + .120)
+    tip = A(.002, -.176, 1.108)
+    core = lambda P: chain(P, [(0, -.158, 1.216), (0, -.166, 1.178), (.001, -.172, 1.145), (.002, -.176, 1.118)], [.036, .029, .017, .005], .02)
+    env = lambda P: smin(visage(P) - F(.0045), core(P), .022)
+
+    def flow(P, t):
+        d = tip - P + A(0, 0, -.02)
+        return (d / norm(d)[:, None]).astype(F)
+    R = roots(env, lambda P: np.maximum(rg(P) + .007, 1.200 - P[:, 2]), .0165, 3, low=-.97)
+    it = comb(env, R, flow, lambda R: np.clip(norm(tip - R) * 1.02, .05, .17), .0125, lambda t: .0015 + .0045 * np.sin(math.pi * t), 4, vary=.10, tuck=.008, over=.25, n=8)
+    M = Tress(it, 1.25, 330, 6, .0016)
+    return beard("Goatee", "Keçi Sakalı", BROWN, M, lambda P: smax(env(P) + F(.0015), np.where(visage(P) < .014, rg(P), -.02).astype(F), .010), 1700, vox=.0028, box_=((-.12, -.26, 1.07), (.12, -.06, 1.31)),
+                 mouth=lambda P: lips(P, dn=1.2735), cls=Tuft)
 
 
 def chops():
@@ -783,14 +856,14 @@ def chops():
         fw = step(1.44, 1.36, P[:, 2])
         return np.stack([-.2 * np.sign(P[:, 0]), -.15 - .95 * fw, np.full(len(P), -.9, F)], 1).astype(F)
     R = roots(env, lambda P: rg(P) + .010, .0260, 3, low=-.97)
-    M = Tress(comb(env, R, flow, .072, .0200, lambda t: .002 + .009 * t ** 1.5, 4, vary=.2, wave=.25, tuck=.008), 1.55, 320, 4, .0016)
-    return beard("Chops", "Favori", "#6B4428", M, lambda P: smax(env(P) - F(.005), rg(P), .010), 2700, box_=((-.29, -.24, 1.16), (.29, .08, 1.52)))
+    M = Tress(comb(env, R, flow, .064, .0190, lambda t: .002 + .0065 * np.sin(math.pi * t) - .006 * t ** 3, 4, vary=.2, wave=.25, tuck=.008), 1.55, 320, 4, .0016)
+    return beard("Chops", "Favori", "#6B4428", M, lambda P: smax(env(P) - F(.004), rg(P), .010), 2700, box_=((-.29, -.24, 1.16), (.29, .08, 1.52)))
 
 
 # ================================================================================================ moustaches
-def moustache(name, title, colour, pts, rad, rows=None, seed=5, lift=.016, tris=1350, flat=1.15, droop=36, flare=.016, fat=.34, core=.72, vox=.0025, gap=None, extra=()):
+def moustache(name, title, colour, pts, rad, rows=None, seed=5, lift=.016, tris=1350, flat=1.15, droop=36, flare=.016, fat=.34, core=.72, vox=.0025, gap=None, extra=(), cls=Avatar):
     """pts: middle line of his left half seen from the front (x, z), rad: its thickness; rows: tash()."""
-    av = Avatar("Moustache_" + name)
+    av = cls("Moustache_" + name)
     av.title, av.colours = title, (colour,)
     C3 = on_front(visage, [q[:2] for q in pts], lift)
     for i, q in enumerate(pts):
@@ -828,7 +901,7 @@ ITEMS = dict(
     Moustache_Handlebar=lambda: moustache("Handlebar", "Burma Bıyık", "#4A2F1F", [(.004, 1.330), (.040, 1.332), (.082, 1.316), (.118, 1.312), (.146, 1.336), (.144, 1.366), (.126, 1.368)], [.013, .021, .018, .0125, .0090, .0060, .0030], ((.0, .55, 6), (.18, .55, 5), (.40, .58, 3)), 5, .015, 1400, droop=16, flare=.002, fat=.42, core=.80),
     Moustache_Pencil=lambda: moustache("Pencil", "Kalem Bıyık", "#2A2220", [(.004, 1.3215), (.026, 1.3245), (.052, 1.3190), (.072, 1.3050)], [.0052, .0078, .0064, .0018], None, 5, .003, 700, vox=.0018, gap=.0035),
     Moustache_Chevron=lambda: moustache("Chevron", "Kalın Bıyık", BROWN, [(.004, 1.336), (.038, 1.333), (.070, 1.318), (.094, 1.296)], [.018, .0245, .0215, .0095], ((.0, .50, 6), (.20, .50, 6), (.45, .50, 5)), 8, .010, 1300, droop=60, flare=.006),
-    Moustache_Horseshoe=lambda: moustache("Horseshoe", "At Nalı Bıyık", BROWN, [(.004, 1.332), (.044, 1.330), (.082, 1.312), (.098, 1.278), (.100, 1.238), (.098, 1.206)], [.0165, .0215, .0205, .0190, .0165, .0080], ((.0, .42, 6), (.22, .42, 6), (.46, .46, 6)), 7, .009, 1400, droop=22, flare=.004, fat=.38),
+    Moustache_Horseshoe=lambda: moustache("Horseshoe", "At Nalı Bıyık", BROWN, [(.004, 1.332), (.044, 1.330), (.082, 1.312), (.098, 1.278), (.100, 1.238), (.098, 1.206)], [.0165, .0215, .0205, .0190, .0165, .0080], ((.0, .42, 6), (.22, .42, 6), (.46, .46, 6)), 7, .009, 1400, droop=22, flare=.004, fat=.38, cls=LongTash),
 )
 
 if __name__ == "__main__":

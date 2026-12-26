@@ -1109,7 +1109,7 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 		FVector Eye, Unused;
 		Holder->GetInteractionTrace(Eye, Unused);
 		const FTransform Grip(At.GetRotation(), At.TransformPosition(FVector(0.0, 0.0, GripLift())));
-		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
+		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize(), 1.f, Info.bBall);
 	}
 	if (bArms)
 	{

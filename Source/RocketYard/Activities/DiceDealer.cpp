@@ -609,7 +609,7 @@ void ADiceDealer::ShakeDice(const ACH_Prisoner* Who)
 	if (View && Who->GetFirstPersonHands())
 	{
 		const FTransform InView(FRotator(14.0 * Swing, -8.0, 6.0), FVector(38.0, 9.0, -14.0 + 2.6 * Swing));
-		Who->GetFirstPersonHands()->HoldInFist(InView);
+		Who->GetFirstPersonHands()->HoldInFist(InView, 1.f, false, 1.2f);
 		Palm = InView * View->GetComponentTransform();
 	}
 	else if (const USkeletalMeshComponent* Body = Who->GetMesh())

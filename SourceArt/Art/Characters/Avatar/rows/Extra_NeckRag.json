@@ -1,0 +1,34 @@
+{
+ "slot": "Extra",
+ "name": "Extra_NeckRag",
+ "title": "Boyun Bezi",
+ "colours": [
+  "#B4AE9F",
+  "#56616C"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 4374,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "OverCoat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.18400000035762787,
+   -0.1550000011920929,
+   0.9739999771118164
+  ],
+  [
+   0.18299999833106995,
+   0.24400000274181366,
+   1.2079999446868896
+  ]
+ ]
+}

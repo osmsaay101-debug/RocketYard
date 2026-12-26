@@ -20,6 +20,7 @@ THE WAIST, so that every top fits every trousers (heights z in metres, distances
   tucked top   ends at z .668 behind the belt, at +.003 .. +.012 there.
   loose top    hangs over the belt: at least +.030 between z .64 and .71; hem anywhere between z .50 and .62.
 THE NECK: skin of the neck and upper chest is the body's. A closed collar stays outside base.neck(P) - .006. THE WRIST: sleeves end at |x| .66 or before.
+THE NEW LOOK (G-167): everything here is still built on the base above; when a part is written, avatar_look_g167.apply() sends it to the new face and build. picture() shows that.
 THE HEAD: hats stand on base.hat (inner radius .208 at the band, crown over z 1.752 inside); hair follows base.skull and gets the shape UnderHat by itself.
 """
 import json
@@ -181,6 +182,7 @@ def _trunk(P, kx, kf, kb, legs, arm, neck, legz=(.14, .20, .30, .42, .56)):
     low = step(.62, .49, z)                                                                         # legs take over from the trunk
     q = base.axes(P)
     wa = step(.215, .415, ax) * step(.27, .10, np.hypot(q[:, 1], q[:, 2])) * step(.70, .86, z)      # the arm takes over from the trunk: only near its own axis
+    wa = np.maximum(wa, step(.42, .50, ax) * step(.70, .86, z))                                     # G-167: past the elbow all is arm: the thumb stands too far from its axis
     w = (1 - wa) * (1 - low) * step(1.34, 1.16, z)
     fr = step(.06, -.06, y - .07)
     ky = _amp(z, ZS, kf) * fr + _amp(z, ZS, kb) * (1 - fr)
@@ -292,7 +294,7 @@ def _lid(P, turn, reach_=72., lower=0.):
     q = mx(P) - A(*E)
     r = norm(q)
     el = np.degrees(np.arctan2(q[:, 2], np.maximum(-q[:, 1], 1e-4)))
-    on = step(.082, .070, r) * (r > ER - .006) * (q[:, 1] < .012)
+    on = step(.082, .070, r) * (r > ER - .006) * step(.016, .002, q[:, 1])
     up = on * step(6., 16., el) * step(reach_, 30., el)
     dn = on * step(-16., -26., el) * step(-70., -36., el)
     a = np.radians(-turn * up + lower * dn)
@@ -433,8 +435,17 @@ WARPS = dict(
     NoseSize=(w_nosesize, ("Body", "Moustache", "Glasses", "Beard")), NoseWide=(w_nosewide, ("Body", "Moustache")), NoseLong=(w_noselong, ("Body",)), NoseHook=(w_nosehook, ("Body",)), NoseUp=(w_noseup, ("Body",)),
     MouthWide=(w_mouthwide, ("Body", "Beard", "Moustache")), MouthCurve=(w_mouthcurve, ("Body", "Beard", "Moustache")), LipThick=(w_lipthick, ("Body",)),
     EarSize=(w_earsize, ("Body",)), EarOut=(w_earout, ("Body",)), UnderHat=(w_underhat, ("Hair",)), UnderSleeve=(w_undersleeve, ("Body",)))
-ONE_WAY = ("Fat", "Thin", "Bulk", "Belly", "Blink", "UnderHat", "UnderSleeve")
-LIDS = ("LidTop", "LidTilt", "Blink")                                                               # the eyeballs do not turn with the lids
+# G-167, mimics (avatar_look_g167.py): the mouth opens, a crooked grin, the lower lids come up, one eyebrow, the eyes look aside and up
+WARPS.update(MouthOpen=(lambda P: LOOK.m_open(P), ("Body", "Beard", "Moustache")), MouthSide=(lambda P: LOOK.m_side(P), ("Body", "Beard", "Moustache")), LidLow=(lambda P: LOOK.m_lidlow(P), ("Body",)),
+             BrowOne=(lambda P: LOOK.m_browone(P), ("Body", "Brows")), LookX=(lambda P: LOOK.m_lookx(P), ("Body",)), LookY=(lambda P: LOOK.m_looky(P), ("Body",)), Blink=(lambda P: LOOK.m_blink(P), ("Body",)))
+ONE_WAY = ("Fat", "Thin", "Bulk", "Belly", "Blink", "UnderHat", "UnderSleeve", "MouthOpen")
+LIDS = ("LidTop", "LidTilt", "Blink", "LidLow", "BrowOne")                                          # the eyeballs do not turn with the lids
+EYES, INNER = ("LookX", "LookY"), ("teethU", "teethL", "tongue")                                    # shapes of the eyeballs alone; parts inside the mouth
+
+
+def shape_of(n, slot, P):
+    """How far shape n moves points of this slot (old base)."""
+    return LOOK.m_open(P, slot) if n == "MouthOpen" else LOOK.m_browone(P, slot) if n == "BrowOne" else WARPS[n][0](P)
 
 
 def warp(P, shapes):
@@ -487,19 +498,26 @@ class Avatar(LongArms):
     def _shapes(self, V, pid, parts):
         """{shape: moved points} of the shapes this slot follows; ones that move nothing are left out."""
         out = {}
-        eyes = np.zeros(len(V), bool)
-        for i, p in enumerate(parts):
-            if p.name == "eyes":
-                eyes |= pid == i
+        of = np.array([p.name for p in parts])[pid]
+        eyes, inner = of == "eyes", np.isin(of, INNER)
         for n, (f, slots) in WARPS.items():
             if self.slot not in slots:
                 continue
             if self.slot == "Beard" and n in ("Fat", "Thin", "Bulk"):
                 d = self._with_chin(V, n)
             else:
-                d = np.concatenate([f(V[i:i + 40000]) for i in range(0, len(V), 40000)]) if n != "BrowThick" else f(V)
+                d = np.concatenate([shape_of(n, self.slot, V[i:i + 40000]) for i in range(0, len(V), 40000)]) if n != "BrowThick" else f(V)
             if n in LIDS:
                 d[eyes] = 0
+            if n in EYES:
+                d[~eyes] = 0
+            if n.startswith("Mouth") or n in ("LipThick", "Cheeks", "NoseSize", "NoseWide", "NoseUp", "NoseLong", "NoseHook"):
+                d[inner] = d[inner] * F(.5) * A(1, 0, 0) if n == "MouthWide" else 0
+            if n == "MouthOpen":
+                d[eyes] = 0
+                for part, k in (("teethL", .74), ("tongue", .42)):                                  # the lower teeth go down with the chin, the tongue half as far
+                    low = of == part
+                    d[low, 2] = LOOK._jaw(V[low] * A(1, 0, 1) - A(0, .15, 0)) * F(k)
             if np.abs(d).max() > 2e-4:
                 out[n] = d
                 bad = {w: self._folded(V, d * F(w)) for w in ((1, -1) if n not in ONE_WAY else (1,))}
@@ -540,18 +558,34 @@ class Avatar(LongArms):
             me.loops.foreach_get("vertex_index", T_)
             T_ = T_.reshape(-1, 3)
             pf = np.concatenate([np.full(len(g[1]), i) for i, g in enumerate(self.geo)])
+        if self.slot == "Body":                                                                     # edges where the mouth opens
+            me.attributes.new("pid", "INT", "FACE").data.foreach_set("value", pf.astype(np.int32))
+            LOOK.split_mouth(ob, self.cx)
+            V, T_, pf = np.empty(len(me.vertices) * 3, F), np.empty(len(me.loops), np.int32), np.empty(len(me.polygons), np.int32)
+            me.vertices.foreach_get("co", V)
+            me.loops.foreach_get("vertex_index", T_)
+            me.attributes["pid"].data.foreach_get("value", pf)
+            V, T_ = V.reshape(-1, 3) - A(self.cx, 0, 0), T_.reshape(-1, 3)
+            me.attributes.remove(me.attributes["pid"])
+            me.polygons.foreach_set("use_smooth", np.ones(len(T_), bool))
+            print("[G167] mouth: %d tris more" % (len(T_) - self.tris))
+            self.tris = len(T_)
         pid = np.zeros(len(V), np.int32)
         pid[T_.ravel()] = np.repeat(pf, 3)
         ob.shape_key_add(name="Basis", from_mix=False)
         self.T = T_
         moved_ = self._shapes(V, pid, [g[3] for g in self.geo])
+        if self.slot in ("Top", "Pants", "Body"):                                                   # the skin under a shirt must go with the shirt: a thigh in it pulled it out through the back
+            self._waist(ob, V)
+        fixed = np.isin(np.array([g[3].name for g in self.geo])[pid], ("eyes",) + INNER) if self.slot == "Body" else None
+        V, moved_ = LOOK.apply(V, self.slot, self.short, moved_, fixed)                             # G-167: from the base it was built on to the new look
+        me.vertices.foreach_set("co", (V + A(self.cx, 0, 0)).astype(F).ravel())
+        ob.data.shape_keys.key_blocks[0].data.foreach_set("co", (V + A(self.cx, 0, 0)).astype(F).ravel())
         for n, d in moved_.items():
             k = ob.shape_key_add(name=n, from_mix=False)
             k.slider_min = -1
             k.data.foreach_set("co", (V + d + A(self.cx, 0, 0)).astype(F).ravel())
         self.V, self.T, self.pid = V, T_, pid
-        if self.slot in ("Top", "Pants"):
-            self._waist(ob, V)
         if self.arms_only:
             self.export_arms("Av_FPArms" if self.slot == "Body" else "Av_FP_" + self.short)
             return ob
@@ -560,10 +594,8 @@ class Avatar(LongArms):
         self._export(ob, self.fbx)
         row = dict(self.notes, slot=self.slot, name=self.short, title=self.title, colours=list(self.colours), npc=self.npc, hide_hair=self.hide_hair, tris=self.tris, shapes=sorted(moved_), box=[np.round(V.min(0), 3).tolist(), np.round(V.max(0), 3).tolist()])
         if self.card:
-            c, n, u = self.card.face
-            row.update(self.look(card=self.card.face))
-            row["card_moves"] = {s: [self.ue_dir(warp(A(*p)[None], {s: 1.})[0] - A(*p)) for p in (c, c + A(*u) * F(.03), c + A(*np.cross(u, n)) * F(.03))]
-                                 for s in ("Fat", "Thin", "Bulk", "Belly")}
+            row.update(self.look(card=LOOK.card(self.card.face)))
+            row["card_moves"] = {s: [self.ue_dir(p) for p in m] for s, m in LOOK.card_moves(self.card.face, ("Fat", "Thin", "Bulk", "Belly")).items()}
         d = SAVE if clay or only else ROWS
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "%s.json" % self.short), "w", encoding="utf8", newline="\n") as f:
@@ -600,7 +632,7 @@ class Avatar(LongArms):
         arms = {v.index: v for v in ob.vertex_groups if any(w in v.name for w in ("Shoulder", "Arm", "Hand"))}
         keep = step(.80, .95, V[:, 2])
         for v in ob.data.vertices:
-            if keep[v.index] > .999:
+            if keep[v.index] > .999 or abs(V[v.index, 0]) > .30:                                    # (a thumb may hang as low)
                 continue
             old = [(q.group, q.weight) for q in v.groups if q.group in arms and q.weight > 0]
             lost = sum(w for _, w in old) * float(1 - keep[v.index])
@@ -634,6 +666,8 @@ class Avatar(LongArms):
         return [round(float(v) * 100, 3) for v in (d[0], -d[1], d[2])]
 
     def _export(self, ob, path):
+        if "_FP" in os.path.basename(path):
+            clean_cut(ob, self.cx, "_FPArms" in path)
         bpy.ops.object.select_all(action="DESELECT")
         self.arm.select_set(True)
         ob.select_set(True)
@@ -650,7 +684,7 @@ class Avatar(LongArms):
         bpy.context.scene.collection.objects.link(o2)
         o2.parent = self.arm
         me = o2.data
-        keep = (X(self.V)[self.T] > root).all(1)
+        keep = (X(self.V)[self.T] > min(root, CUT - .070)).all(1)                                    # long triangles must not leave gaps in the cut
         # of that only what goes round an arm: no ears, no flank, no edge of a waistcoat
         at = [A(*(self.arm.matrix_world @ self.arm.data.bones[K.PRE + b].head_local)) - A(self.cx, 0, 0) for b in ("LeftArm", "LeftForeArm", "LeftHand")]
         lab = np.arange(len(self.V))
@@ -677,6 +711,12 @@ class Avatar(LongArms):
         bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.where(~keep)[0]], context="FACES")
         bm.to_mesh(me)
         bm.free()
+        for k in list(me.shape_keys.key_blocks[1:]) if me.shape_keys else []:                       # the face's shapes do nothing here
+            p, q = np.empty(len(me.vertices) * 3, F), np.empty(len(me.vertices) * 3, F)
+            k.data.foreach_get("co", p)
+            me.shape_keys.key_blocks[0].data.foreach_get("co", q)
+            if np.abs(p - q).max() < 2e-4:
+                o2.shape_key_remove(k)
         g = {v.name: v.index for v in o2.vertex_groups}
         body_ = [i for k, i in g.items() if not any(q in k for q in ("LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"))]
         for v in me.vertices:
@@ -687,6 +727,77 @@ class Avatar(LongArms):
                     o2.vertex_groups[i].remove([v.index])
         self._export(o2, os.path.join(AV_OUT, "SK_%s.fbx" % name))
         print("[G161] SK_%s: %d tris, %d shapes" % (name, len(me.polygons), len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0))
+
+
+CUT = .285                                                                                          # where the owner's own arms end
+
+
+def drop_scraps(bm, s, cx, least=.36):
+    """After the cut: what no longer hangs on the arm (the hem of a wide shirt) floated in his view."""
+    seen, gone = set(), []
+    for v0 in bm.verts:
+        if v0 in seen or (v0.co.x - cx) * s <= 0:
+            continue
+        piece, todo = [], [v0]
+        seen.add(v0)
+        while todo:
+            v = todo.pop()
+            piece.append(v)
+            for e in v.link_edges:
+                o = e.other_vert(v)
+                if o not in seen:
+                    seen.add(o)
+                    todo.append(o)
+        if max((v.co.x - cx) * s for v in piece) < least:
+            gone += piece
+    if gone:
+        print("[G167] scraps dropped: %d verts" % len(gone))
+        bmesh.ops.delete(bm, geom=gone, context="VERTS")
+
+
+def clean_cut(ob, cx, cap, rim=.0085, deep=.050):
+    """G-167: his arms end in a straight cut at |x| = CUT (teeth of triangles stood there). A sleeve's edge turns in by the cloth's thickness and has an inside for the
+    first centimetres; the bare arm gets a lid (cap)."""
+    me, bm = ob.data, bmesh.new()
+    co = np.empty(len(me.vertices) * 3, F)
+    me.vertices.foreach_get("co", co)
+    if np.abs(co[::3] - cx).min() > CUT - 5e-4:
+        bm.free()
+        return                                                                                      # cut already
+    bm.from_mesh(me)
+    layers = [bm.verts.layers.shape[k] for k in bm.verts.layers.shape.keys()]
+
+    def shift(v, d):
+        v.co += d
+        for l in layers:
+            v[l] = v[l] + d
+    for s in (1, -1):
+        side = [f for f in bm.faces if (f.calc_center_median().x - cx) * s > 0]
+        r = bmesh.ops.bisect_plane(bm, geom=list({v for f in side for v in f.verts}) + list({e for f in side for e in f.edges}) + side, dist=1e-5,
+                                   plane_co=(cx + s * CUT, 0, 0), plane_no=(s, 0, 0), clear_inner=True)
+        drop_scraps(bm, s, cx)
+        edge = [e for e in r["geom_cut"] if e.is_valid and isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
+        vs = list({v for e in edge for v in e.verts})
+        if len(vs) < 6:
+            continue
+        c = sum((v.co for v in vs), Vector()) / len(vs)
+        for lap in ((0,) if cap else (0, 1)):
+            r = bmesh.ops.extrude_edge_only(bm, edges=edge)["geom"]
+            new = {v for v in r if isinstance(v, bmesh.types.BMVert)}
+            for v in new:
+                q = Vector((0, c.y - v.co.y, c.z - v.co.z))
+                shift(v, q * .999 if cap else q.normalized() * min(rim, q.length * .5) if lap == 0 else Vector((s * deep, 0, 0)))
+            for f in (q for q in r if isinstance(q, bmesh.types.BMFace)):
+                f.smooth = lap == 1
+                f.normal_update()
+                m = f.calc_center_median()
+                if f.normal.dot(Vector((-s, 0, 0)) if lap == 0 else Vector((0, c.y - m.y, c.z - m.z))) < 0:
+                    f.normal_flip()
+            edge = [e for e in r if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1 and all(v in new for v in e.verts)]
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    print("[G167] clean cut: %d tris" % len(bm.faces))
+    bm.to_mesh(me)
+    bm.free()
 
 
 # ================================================================================================ paint helpers for tinted surfaces
@@ -874,3 +985,6 @@ def run(items):
         if av.arms_only and (av.npc or av.slot != "Top"):
             continue
         av.build(clay="clay" in a, reuse="paint" in a, tex=int(opt["tex"]) if "tex" in opt else None, only=opt["only"].split(",") if "only" in opt else None)
+
+
+import avatar_look_g167 as LOOK  # noqa: E402  (at the end: it needs what stands above)

@@ -246,7 +246,9 @@ void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName
 	LastSaleTime = Now;
 
 	int32 Paid = 0;
-	switch (Trader->Offer(this, ItemId, Quantity, Asked, bToVault, Paid))
+	const ERYSaleAnswer Answer = Trader->Offer(this, ItemId, Quantity, Asked, bToVault, Paid);
+	Trader->Multicast_React(Answer); // G-167
+	switch (Answer)
 	{
 	case ERYSaleAnswer::Sold:
 		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Anlaştık! $%d %s girdi."), Paid, bToVault ? TEXT("kasaya") : TEXT("cebine"))), ENotifySeverity::Success);

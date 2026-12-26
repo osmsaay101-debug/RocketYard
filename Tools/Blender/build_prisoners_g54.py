@@ -462,7 +462,7 @@ def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, t
             d = (shape(P) if shape else b.arms(P, rad)) - bulge(P)
             m = P[:, 0] * s > .52 + o
             if m.any():
-                d[m] = smin(d[m], H.hand_local(sd.local(P[m])) * F(H.HK), .016)
+                d[m] = smin(d[m], H.hand_local(sd.local(P[m]), not shape) * F(H.HK), .016)         # G-167: the shared body has its nails in the paint and the relief
             return smax(d, root - P[:, 0] * s, .003)
 
         def lines(P, sd=sd, s=s, o=o):
@@ -482,6 +482,8 @@ def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, t
         def paint(c, sd=sd, s=s, o=o):
             P, x = c.P, np.abs(c.P[:, 0])
             col, shine = T.skin(c, SK, seed), np.zeros(len(P), F)
+            if shape:                                                                               # G-167: healthy arms: half the blotches
+                col = mix(col, (SK * (1 + .05 * (vnoise(P, 95, seed + 31) - .5))[:, None]).astype(F), .5)
             col = mix(col, SK * A(.80, .82, .88), veins(P) * .20)
             m = P[:, 0] * s > .545 + o
             if m.any():
@@ -490,7 +492,7 @@ def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, t
             hr = hairs(q[:, 0], np.arctan2(q[:, 1], q[:, 2]) * .045, seed) * step(-.35, .35, c.S @ sd.B[:, 2].astype(F))
             hr = hr * np.maximum(step(.045, .005, q[:, 0]), .5 * bell(q[:, 0], .128, .012)) * (.45 + .55 * step(.3, .6, vnoise(P, 60, 31)))
             col = mix(col, hexc("#33211A"), hr * hairy)
-            r = extra(c, dict(col=T.grime(col, c, np.full(len(P), .07, F), SK * .5, 30), rough=.50 - .24 * shine + .05 * vnoise(P, 160, 3)))
+            r = extra(c, dict(col=T.grime(col, c, np.full(len(P), .035 if shape else .07, F), SK * .5, 30), rough=.50 - .24 * shine + .05 * vnoise(P, 160, 3)))
             on = step(xc + .0010, xc - .0010, x) * step(x0 - .0010, x0 + .0010, x)
             k = cuff(c)
             col = mix(r["col"], SK * A(.52, .40, .34), np.maximum(bell(x, xc + .003, .007) * (x > xc), bell(x, x0 - .003, .007) * (x < x0)) * .55)
@@ -514,6 +516,8 @@ def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, t
                 W[:, ix[n + "Arm"]] += W[:, away].sum(1)
                 W[:, away] = 0
             t = step(-.040, .012, q[:, 0])
+            if shape:                                                                               # G-167: a turned hand twists a longer piece of the forearm (there is no twist bone)
+                t = .35 * step(-.105, -.02, q[:, 0]) + .65 * step(-.036, .012, q[:, 0])
             low = P[:, 0] * sd.s > (.56 if shape else .50)                                                             # below the strap only the forearm and the hand
             W[low] = 0
             W[low, fore] = 1

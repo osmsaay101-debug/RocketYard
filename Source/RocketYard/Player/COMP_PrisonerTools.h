@@ -374,6 +374,8 @@ private:
 	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
+	/** G-167: the blow as the own view shows it. Only looks: when he may strike again and when it lands is not decided here */
+	void ShowBlow(float DeltaSeconds);
 	/** G-158: the rod gives under the line; made when the first line goes out. Every machine for itself */
 	void UpdateRodBend(float DeltaSeconds);
 	UPROPERTY(Transient)
@@ -419,6 +421,12 @@ private:
 	bool bToolOnBody = false;
 	float ToolSwingTimer = 0.f;
 	static constexpr float FirstPersonSwingRecovery = 0.1f;
+	float BlowTime = -1.f; // s since it began, < 0: none
+	int32 BlowSlot = 0;
+	int32 ShownSlot = 0;     // the tool he sees in his own hands
+	bool bDrawsTool = false; // it only comes up into the view
+	FVector BlowFromLoc = FVector::ZeroVector;
+	FRotator BlowFromTurn = FRotator::ZeroRotator;
 	double LastServerSwingTime = -10.0;
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;

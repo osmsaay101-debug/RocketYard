@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerStash.h"
 
 UCOMP_Trader::UCOMP_Trader()
@@ -163,4 +164,20 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 		GM->ContributeToSharedVault(OutPaid);
 	}
 	return ERYSaleAnswer::Sold;
+}
+
+void UCOMP_Trader::Multicast_React_Implementation(ERYSaleAnswer Answer)
+{
+	TArray<UCOMP_Avatar*> Dressed;
+	GetOwner()->GetComponents(Dressed);
+	for (UCOMP_Avatar* Him : Dressed)
+	{
+		switch (Answer)
+		{
+		case ERYSaleAnswer::Sold:    Him->Show(ERYAvatarMood::Laugh, 1.8f, .75f); break;
+		case ERYSaleAnswer::TooDear: Him->Show(ERYAvatarMood::Angry, 1.8f, .7f); break;
+		case ERYSaleAnswer::FedUp:   Him->Show(ERYAvatarMood::Angry, 6.f); break;
+		default: break;
+		}
+	}
 }

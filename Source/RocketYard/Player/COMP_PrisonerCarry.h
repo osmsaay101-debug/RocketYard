@@ -134,7 +134,7 @@ private:
 
 	/** How far before the middle of the body the belly ends (cm) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry")
-	float BellyFront = 27.f;
+	float BellyFront = 24.f;
 
 	/** Farthest a palm reaches before the middle of the body (cm) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry")

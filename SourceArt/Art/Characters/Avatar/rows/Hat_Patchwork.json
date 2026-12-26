@@ -1,0 +1,28 @@
+{
+ "slot": "Hat",
+ "name": "Hat_Patchwork",
+ "title": "Kırkyama Bere",
+ "colours": [
+  "#FC822F",
+  "#A5ADB1"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5868,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.2199999988079071,
+   -0.1850000023841858,
+   1.5190000534057617
+  ],
+  [
+   0.24300000071525574,
+   0.3019999861717224,
+   1.7400000095367432
+  ]
+ ]
+}
