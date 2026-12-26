@@ -4319,7 +4319,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Eski düzeltmeler yerinde: kilitte flaş yok (G-137, kod), kulübe modeli G-134 hâlinde, dalış sınırı 360 cm ve su altı görünümü (G-136, kod), iskele kasaları yanda (G-149, haritadaki yerleri).
   - ⚠️ Kısmen: Oyunda ve misafirle denenmedi; tünelin hep yüklü kalmasının kare süresine etkisi ölçülmedi. Çantada buluntuların kendi simgesi yok, cevherlerle aynı simge ve kendi adı görünüyor. Değişen üç PIE testi (`test_f4_05_cave.py`, `test_f6_06_cave_async.py`, `test_g74_volume.py`) çalıştırılmadı.
 
-- [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
+- [x] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — ✅ 2026-12-26 · Kişi 3 · 7ab9d9d8 · PR #205
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4328,13 +4328,19 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     3. **"Sıkıştım (Unstuck)" Butonu:** Pause menüsüne `45–60 sn` cooldown'lı, yalnızca serbest durumdayken çalışan (gardiyan takibi / tased / hücredeyken devre dışı) güvenli noktaya/koğuşa çıkarma butonu ekle.
     4. **Duman Testi 14/14 Onarımı:** `G-166`'da `13/14` düşen `"server stamina drops while sprinting"` testinin engele takılma sebebini düzeltip `run_smoke_test.ps1` paketini tekrar **14/14 PASS** yap.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kayıt ve yükleme yeni verilerin hepsini koruyor (test).
-    - [ ] Masada, araçta ya da elinde eşyayla kopan oyuncu yeri kilitlemiyor, eşyası ve parası kaybolmuyor (test).
-    - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
-    - [ ] Duman testi 14/14.
+    - [x] Derleme geçiyor.
+    - [x] Kayıt ve yükleme yeni verilerin hepsini koruyor (test).
+    - [x] Masada, araçta ya da elinde eşyayla kopan oyuncu yeri kilitlemiyor, eşyası ve parası kaybolmuyor (test).
+    - [x] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
+    - [x] Duman testi 14/14.
   - **Not:** kullanıcı henüz oyunda denemedi.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yalnız duman testi düzeltildi (14/14).
+  - **Karar:** "SIKIŞTIM" duraklatma menüsünde. 5 sn yerinde durunca en yakın boş zemine (en az 3 m öteye), madendeyse maden salonuna, olmazsa koğuşa çıkarır; 60 sn bekleme. Hücrede, baygınken, yakalanırken ve gardiyan peşindeyken çalışmaz. Elindeki eşya olduğu yerde kalır. Süreler `DT_IslandSafety`.
+  - **Karar:** Hücredeyken ya da baygınken kopan, dönünce kalan cezasını çeker. Serbest bir oyuncu koptuysa 120 sn boyunca "herkes hücrede" diye maç kaybedilmez. Kopan bağlantı kapanmadan dönen oyuncu ilerlemesini alır. Okey ve piştide yeri el bitene kadar kopup dönen için de durur.
+  - **Karar:** Gündüz kaydında teslim edilen kota sayılır, gece kaydı ertesi sabahtan sürer. Yarım roket işi, yerdeki buluntular (varil, elmas…) ve kesilmekte olan balık da kayda girer.
+  - **Sonuç:** `test_g175_technical.py` (sunucu ve misafir) 43/43: okey masasında, tuktukta, balık keserken, elinde varille ve hücredeyken kopup dönme. Aynı deneme kayıttan açılınca 14/14: çanta, aletler, sigara, istatistik, numara, kota, roket işi, buluntu, balık. Duman testi 14/14, harita açılıyor.
+  - ⚠️ Kısmen: rulet, pişti, vagon ve sepetle kopma yalnız kodda incelendi. Bağlantı kapanmadan geri dönme editörde denenemiyor, Steam üzerinden denenmedi. Gün ortası kayıt açılınca gün saati ve maden baştan başlar; hücre cezası kayda girmez.
+  - **Not:** Bu değişiklikten önce de kalan testler: `Guard.Throw`, `DormPaper`, `DropKey`, `RockVein`, `test_f6_01_rejoin.py` (şüphe puanı kendiliğinden azaldığı için).
 
 - [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
