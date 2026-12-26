@@ -123,6 +123,8 @@ void UWBP_SportsHUD::Add(ERYMatchNews News, int32 Team, const APlayerState* Who,
 	case ERYMatchNews::KeeperTooLong: Say(FString::Printf(TEXT("%s topu elinde çok tuttu."), *Name), Tone::Warn, 2.5f); break;
 	case ERYMatchNews::Steal:         Say(FString::Printf(TEXT("%s topu kaptı!"), *Name), Tone::Neutral, 2.f); break;
 	case ERYMatchNews::Block:         Say(FString::Printf(TEXT("BLOK! %s"), *Name), Tone::Neutral, 2.5f); break;
+	case ERYMatchNews::Assist:        Say(FString::Printf(TEXT("%s   Asist: %s"), *Line, *Name), Tone::Good, 3.5f); break;
+	case ERYMatchNews::Travel:        Say(FString::Printf(TEXT("Hatalı yürüme! %s topu sektirmedi."), *Name), Tone::Warn, 3.f); break;
 	case ERYMatchNews::GoldenNext:    Say(TEXT("Süre bitti, berabere. Sonraki sayı kazandırır!"), Tone::Warn, 4.f); break;
 	case ERYMatchNews::Ends:
 		Say(bAlone ? FString(TEXT("Antrenman bitti.")) : Team == 2 ? FString(TEXT("Berabere bitti.")) : FString(Team == 0 ? TEXT("KIRMIZI KAZANDI!") : TEXT("MAVİ KAZANDI!")), Tone::Good, 9.f);

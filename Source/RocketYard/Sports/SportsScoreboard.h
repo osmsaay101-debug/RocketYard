@@ -55,6 +55,10 @@ enum class ERYMatchNews : uint8
 	KeeperTooLong,
 	Steal,
 	Block,
+	/** G-188: behind the news of the basket or goal */
+	Assist,
+	/** G-188: too far with the ball without a bounce */
+	Travel,
 	GoldenNext,
 	Ends,
 	Cancelled

@@ -94,6 +94,8 @@ public:
 	/** G-181, in the same frame after HoldInBodyHands: one of the two hands (FRYHandRig::Left, Right) lets go and slaps what the other one holds.
 	 *  Palm: its middle, from the middle of the thing; all three along the body's forward, right and up */
 	void SwingHoldingHand(int32 Side, const FVector& At, const FVector& Palm, const FVector& Fingers, float Weight);
+	/** G-188, in the same frame after HoldInBodyHands: the right palm lies on a ball that he bounces (Palm: world), the left hand is out of the way */
+	void BounceInBodyHand(const FVector& Palm, float Weight);
 	/** ... measured on a mesh that hangs before him */
 	void HoldMeshInBodyHands(const UStaticMeshComponent* Mesh);
 	/** For the body's animation; false when nothing was held in this or the last frame */
@@ -160,6 +162,10 @@ private:
 		uint64 Frame = 0;
 	};
 	FSwing Swing;
+	/** G-188: BounceInBodyHand */
+	FVector BouncePalm = FVector::ZeroVector; // the body mesh's space
+	float BounceWeight = 0.f;
+	uint64 BounceFrame = 0;
 	FVector CarryPointRest = FVector::ZeroVector;
 	bool bCarryPointMoved = false;
 	TWeakObjectPtr<AActor> MeasuredActor;

@@ -168,6 +168,9 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayBallAnim(bool bKick);
 
+	/** G-188, server: a pass has come into his hands */
+	void ServerCatchBall(class ASportsBall* Ball);
+
 	/** G-124, the left mouse button at the gym of the dorm yard: a repetition on the bars and the bench, a punch at the bag; with a
 	 *  dumbbell in the hand a short click is a curl, a held one a throw. True = the button is used up */
 	bool HandleGymPress();
@@ -258,6 +261,7 @@ protected:
 	float KickContactTime = 0.2f;
 
 private:
+	friend class UCOMP_Sports; // G-188: the right mouse button and the passes
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
 	double NextWorkTurn = 0.0;
