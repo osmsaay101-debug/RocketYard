@@ -698,7 +698,7 @@ void ASeatedGameTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	LocalSeat = SeatOf(Prisoner);
 	bInfoOpen = false;
 	Pointer = FVector2D(0.0, -0.12);
-	Turned = FRotator::ZeroRotator;
+	ViewTurn = FRotator::ZeroRotator;
 	bTurning = false;
 	bWasThirdPerson = Prisoner && Prisoner->IsThirdPerson();
 	if (bWasThirdPerson)
@@ -762,13 +762,13 @@ void ASeatedGameTable::KeepViewFree(bool bSits)
 FRotator ASeatedGameTable::GetSeatLook(const ACH_Prisoner* Prisoner) const
 {
 	const bool bOwn = Prisoner && Prisoner == LocalSitter.Get();
-	return FRotator(SeatViewPitch, 0.f, 0.f) + (bOwn ? Turned : FRotator::ZeroRotator);
+	return FRotator(SeatViewPitch, 0.f, 0.f) + (bOwn ? ViewTurn : FRotator::ZeroRotator);
 }
 
 FRotator ASeatedGameTable::ViewNow() const
 {
 	const double Yaw = LocalSeat != INDEX_NONE ? SeatPoints[LocalSeat]->GetComponentRotation().Yaw : 0.0;
-	return FRotator(SeatViewPitch + Turned.Pitch, Yaw + Turned.Yaw, 0.f);
+	return FRotator(SeatViewPitch + ViewTurn.Pitch, Yaw + ViewTurn.Yaw, 0.f);
 }
 
 bool ASeatedGameTable::TakeTurnButton(ERYTactileAction& Action)
@@ -795,7 +795,7 @@ bool ASeatedGameTable::TactileLocalKey(ACH_Prisoner* Prisoner, const FKey& Key)
 	{
 		return false;
 	}
-	Turned = FRotator::ZeroRotator; // the camera glides back by itself
+	ViewTurn = FRotator::ZeroRotator; // the camera glides back by itself
 	return true;
 }
 
@@ -807,8 +807,8 @@ bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D&
 		if (TurnMoved >= RYSeatedTable::ClickDegrees)
 		{
 			// The pointer stays where it is on the screen
-			Turned.Yaw = FMath::Clamp(Turned.Yaw + Move.X * TurnSpeed, -RYSeatedTable::MostYaw, RYSeatedTable::MostYaw);
-			Turned.Pitch = FMath::Clamp(Turned.Pitch + Move.Y * TurnSpeed, RYSeatedTable::LowestPitch - SeatViewPitch, RYSeatedTable::HighestPitch - SeatViewPitch);
+			ViewTurn.Yaw = FMath::Clamp(ViewTurn.Yaw + Move.X * TurnSpeed, -RYSeatedTable::MostYaw, RYSeatedTable::MostYaw);
+			ViewTurn.Pitch = FMath::Clamp(ViewTurn.Pitch + Move.Y * TurnSpeed, RYSeatedTable::LowestPitch - SeatViewPitch, RYSeatedTable::HighestPitch - SeatViewPitch);
 		}
 		return true;
 	}
@@ -875,7 +875,7 @@ void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 	bWasThirdPerson = false;
 	bInfoOpen = false;
 	bTurning = false;
-	Turned = FRotator::ZeroRotator;
+	ViewTurn = FRotator::ZeroRotator;
 	KeepViewFree(false);
 	LocalSitter.Reset();
 	LocalSeat = INDEX_NONE;
@@ -904,7 +904,7 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 	Out.Progress = -1.f;
 	Out.Meters.Reset();
 	Out.TallyDone = Out.TallyOf = 0;
-	Out.Info = Turned.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Bilgi")) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
+	Out.Info = ViewTurn.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Bilgi")) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
 }
 
 FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)

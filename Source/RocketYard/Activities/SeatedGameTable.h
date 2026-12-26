@@ -318,7 +318,7 @@ protected:
 	/** Where the mouse has moved the pointer: to the right and up, one before the eye */
 	FVector2D Pointer = FVector2D::ZeroVector;
 	/** G-178: how far he has turned his view away from the one that shows the table (pitch and yaw). [T] takes it back */
-	FRotator Turned = FRotator::ZeroRotator;
+	FRotator ViewTurn = FRotator::ZeroRotator;
 	/** The right button is down, and so many degrees the mouse has moved since */
 	bool bTurning = false;
 	double TurnMoved = 0.0;
