@@ -101,6 +101,8 @@ private:
 		FLinearColor MoonColor = FLinearColor(0.45f, 0.65f, 1.0f);
 
 		float SkyIntensity = 1.05f;
+		/** G-187: the sky light has no walls to stop it: what is left of it in the mine, so that the mine stays as dark as it was */
+		float CaveSkyScale = 0.8f;
 		FLinearColor SkyTint = FLinearColor(0.88f, 0.95f, 1.0f);
 		float FogDensity = 0.008f;
 		FLinearColor FogColor = FLinearColor(0.45f, 0.65f, 0.85f);
