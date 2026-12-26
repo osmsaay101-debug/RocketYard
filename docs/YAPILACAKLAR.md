@@ -4217,7 +4217,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
   - **Not:** kullanıcı henüz oyunda denemedi.
 
-- [ ] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-177-balik-tempo
+- [x] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — ✅ 2026-12-26 · Kişi 3 · 44385aa6 · PR #193
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste; listede G-167 idi, o numara karakter yenilemeye verildiği için G-177 oldu) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4235,13 +4235,23 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     4. **Balık Tutma Süresi Kısaltma:**
        - Mevcut dövüş mekaniğini koruyarak `DT_FishFight` içindeki çekme hızları (`ReelRest`, `ReelSlack`, `ReelRun`), `TireSeconds` ve bekleme aralığını (`BiteMin`/`BiteMax`) dengeli şekilde biraz kısalt (aşırı zorlayıcı ve uzun olmasın).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tokatlama yalnızca sol tıkla; ikinci tokattan sonra elde tek balık var, neşter kazara açılmıyor.
-    - [ ] Misafir ağır balığı neşterle açabiliyor.
-    - [ ] Çöp takılınca dümdüz çekiliyor, kopmuyor.
-    - [ ] Çekme ve bekleme süreleri kısaldı; eski ve yeni süre burada yazılı.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Tokatlama yalnızca sol tıkla; ikinci tokattan sonra elde tek balık var, neşter kazara açılmıyor.
+    - [x] Misafir ağır balığı neşterle açabiliyor.
+    - [x] Çöp takılınca dümdüz çekiliyor, kopmuyor.
+    - [x] Çekme ve bekleme süreleri kısaldı; eski ve yeni süre burada yazılı.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Çırpınan balık eldeyken `[E]` hiçbir şey yapmaz; tokat yalnız `[Sol Tık]`, bırakma `[Q]`. Balık elden çıkınca 0,35 sn sol tık kilidi hem oyuncunun makinesinde hem sunucuda (`IsSlapLocked`) tutulur.
+  - **Karar:** Misafirin balığı açamamasının asıl nedeni ortak el oyunu bileşenindeydi: `Client_TaskBegin`, aynı karede doğan `AFishSurgery` aktöründen önce varıyor ve reddediliyordu (kod okunarak bulundu, eski kodla oyunda denenmedi). `URYTactileComponent` artık istasyonu en çok 4 sn bekler; maddedeki `SpawnActorDeferred` + `PendingPrisoner` + `OnRep_Fish` de yapıldı.
+  - **Karar:** `DT_FishFight`'a `bStraightReel` sütunu geldi (8 çöp türü ve kolye). Çöp hep dinlenme fazında kalır, gerilim 0'dır; 180 sn hiç çekilmezse misina toplanır. HUD şeridi: "Direnmiyor, dümdüz çek".
+  - **Sonuç:** Dövüş süresi, `RocketYard.FishFight` (tür başına 200 dövüş, dikkatli oyuncu, ilk olta), eski → yeni sn: İstavrit 9,2 → 6,9 · Uskumru 10,5 → 7,8 · Balon Balığı 11,2 → 8,2 · Kefal 11,9 → 8,7 · Mercan 15,4 → 11,5 · Levrek 16,6 → 12,3 · Orkinos 17,9 → 13,6 · Köpekbalığı 18,0 → 13,8. Zorluk sırası aynı.
+  - **Sonuç:** Çöp, eski → yeni sn: Sabun ve Çorap 6,2 → 3,3 · Takma Diş 6,3 → 3,3 · Don ve Can Simidi 6,9 → 3,6 · Sarı Çizme 6,9 → 4,0 · Mayın 7,3 → 5,0 · Dalgıç Başlığı 7,2 → 5,0. Tuşa basılı tutunca kopma: Mayın ve Başlık 200/200'den, Can Simidi 58/200'den 0'a indi.
+  - **Sonuç:** Ortalama bekleme, eski → yeni sn: İstavrit 3,4 → 2,6 · Uskumru, Kefal ve çöp 4,0 → 3,0 · Balon, Mercan ve Levrek 4,5 → 3,4 · Orkinos ve Köpekbalığı 4,9 → 3,7.
+  - **Sonuç:** 2 oyunculu PIE (`test_g166_fish_polish.py`) 37/37: `[E]` tokatlamıyor, ikinci tokattan sonra elde tek balık var, fazla tık neşter açmıyor, misafir 1,37 kg'lık uskumruyu kesip mücevheri alıyor, misafirin çizmesi 4,3 sn'de dümdüz geliyor. İlk koşu 36/37 idi: test eli yeşil organın altındaki organı tutmaya çalışıyordu, yalnız test düzeltildi.
+  - ⚠️ Kısmen: Oyunda görülmedi: "Balığı kesmek için düz zeminde dur." uyarısı, çöpün HUD şeridi ve olta bükülmesi, gerçek ağ gecikmesi, misafirin köpekbalığı ameliyatı.
+  - **Sonuç:** Duman testi 14/14 (2026-12-26 05:01, birleşik kodla).
+  - ⚠️ Kısmen: Aynı sürede yaklaşık %28 daha çok av çıkıyor (hesap: atış ve tokat için 5 sn eklenerek); balık fiyatları ve kotalar buna göre ayarlanmadı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
