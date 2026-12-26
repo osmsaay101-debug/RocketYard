@@ -252,7 +252,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 
 	// ---- 2. The real track: a steep and fairly straight piece of it, with room for ten metres either way
 	float Slope = 0.f;
-	float Best = -1.f;
+	float Best = -1.e9f;
 	for (float A = 1300.f; A < Mine.Cave->GetPlan()->TrackLength - 1700.f; A += 50.f)
 	{
 		float Least = 1000.f;
