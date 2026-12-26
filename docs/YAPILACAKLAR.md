@@ -4562,9 +4562,10 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     1. Göz yeniden çizilsin: köşelerinden kapanan kapaklar, ayrı kaş, büyüyüp küçülen göz bebeği.
     2. Hareket yeniden yazılsın: göz kırpma, bakış ve kaş ayrı ayrı; titreme ve yanıp sönme olmasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motorun ekran resminde göz bütün hâllerinde düzgün.
+    - [x] Derleme geçiyor.
+    - [x] Motorun ekran resminde göz bütün hâllerinde düzgün.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: oyunda denenmedi; hareket yalnız kodda, resimler durağan (altı hâl ve oyun ekranı).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
