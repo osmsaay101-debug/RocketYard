@@ -179,7 +179,7 @@ void UWBP_PreGame::Refresh()
 	const bool bHost = PC->IsHostAdmin();
 	const bool bHostAlone = bHost && Here.Num() <= 1;
 	const float Countdown = PreGame->GetCountdown();
-	Texts.Set(Txt_Status, Countdown >= 0.f ? FString::Printf(TEXT("Herkes hazır. Gün %d saniyede başlıyor."), FMath::Max(1, FMath::CeilToInt(Countdown)))
+	Texts.Set(Txt_Status, Countdown >= 0.f ? FString::Printf(TEXT("Herkes hazır. Gün %d saniye sonra başlıyor."), FMath::Max(1, FMath::CeilToInt(Countdown)))
 		: bHostAlone ? FString(TEXT("Saat duruyor. Oyunu başlatınca gün başlar."))
 		: FString::Printf(TEXT("Saat duruyor. %d / %d hazır, herkes hazır olunca gün başlar."), Ready, Here.Num()));
 	Txt_Status->SetColorAndOpacity(FSlateColor(Countdown >= 0.f ? RYStyle::Good : RYStyle::TextDim));
