@@ -240,22 +240,48 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const int32 Confiscated = Stash->ConfiscateContraband();
 	Stash->ResetSuspicion();
-	Stash->bIsInSolitaryCell = true;
 	RYStats::Add(Prisoner, ERYStat::Caught); // G-173
+	PutInside(Prisoner, SentenceSeconds);
 
+	const int32 Seconds = FMath::CeilToInt(SentenceSeconds);
+	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
+		? FString::Printf(TEXT("Hücreye atıldın, %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Confiscated, Seconds)
+		: FString::Printf(TEXT("Hücreye atıldın. Kilidi kurcala ya da %d sn bekle."), Seconds), ENotifySeverity::Danger);
+}
+
+float ASolitaryCell::GetSentence()
+{
+	return SentenceSeconds;
+}
+
+void ASolitaryCell::LockUpAgain(ACH_Prisoner* Prisoner, float Seconds)
+{
+	if (!HasAuthority() || Seconds <= 0.f || !IsValid(Prisoner) || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->bIsInSolitaryCell)
+	{
+		return;
+	}
+	PutInside(Prisoner, Seconds);
+	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), FString::Printf(TEXT("Cezan kaldığı yerden sürüyor: %d sn."), FMath::CeilToInt(Seconds)), ENotifySeverity::Danger);
+}
+
+float ASolitaryCell::GetTimeLeft(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Index = FindInmate(Prisoner);
+	return bLocked && Index != INDEX_NONE ? FMath::Max(0.f, Sitting[Index].Left) : 0.f;
+}
+
+void ASolitaryCell::PutInside(ACH_Prisoner* Prisoner, float Seconds)
+{
+	Prisoner->GetStashComponent()->bIsInSolitaryCell = true;
 	const FVector Spot = GetActorTransform().TransformPosition(InsideFromHinge + FVector(Sitting.Num() % 2 ? -110.f : 0.f, 0.f, 0.f));
 	Prisoner->TeleportTo(Spot, GetActorRotation(), false, true);
 	const int32 Old = FindInmate(Prisoner);
 	FRYInmate& Inmate = Old == INDEX_NONE ? Sitting.AddDefaulted_GetRef() : Sitting[Old];
 	Inmate.Who = Prisoner;
-	Inmate.Left = SentenceSeconds;
-	Inmate.Seconds = FMath::CeilToInt(SentenceSeconds);
+	Inmate.Left = Seconds;
+	Inmate.Seconds = FMath::CeilToInt(Seconds);
 	SecondsLeft = FMath::Max(SecondsLeft, Inmate.Seconds);
 	bLocked = true;
-
-	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
-		? FString::Printf(TEXT("Hücreye atıldın, %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Confiscated, Inmate.Seconds)
-		: FString::Printf(TEXT("Hücreye atıldın. Kilidi kurcala ya da %d sn bekle."), Inmate.Seconds), ENotifySeverity::Danger);
 }
 
 void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* Opener)

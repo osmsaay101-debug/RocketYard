@@ -4319,7 +4319,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Eski düzeltmeler yerinde: kilitte flaş yok (G-137, kod), kulübe modeli G-134 hâlinde, dalış sınırı 360 cm ve su altı görünümü (G-136, kod), iskele kasaları yanda (G-149, haritadaki yerleri).
   - ⚠️ Kısmen: Oyunda ve misafirle denenmedi; tünelin hep yüklü kalmasının kare süresine etkisi ölçülmedi. Çantada buluntuların kendi simgesi yok, cevherlerle aynı simge ve kendi adı görünüyor. Değişen üç PIE testi (`test_f4_05_cave.py`, `test_f6_06_cave_async.py`, `test_g74_volume.py`) çalıştırılmadı.
 
-- [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
+- [x] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — ✅ 2026-12-26 · Kişi 3 · 7ab9d9d8 · PR #205
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4328,13 +4328,19 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     3. **"Sıkıştım (Unstuck)" Butonu:** Pause menüsüne `45–60 sn` cooldown'lı, yalnızca serbest durumdayken çalışan (gardiyan takibi / tased / hücredeyken devre dışı) güvenli noktaya/koğuşa çıkarma butonu ekle.
     4. **Duman Testi 14/14 Onarımı:** `G-166`'da `13/14` düşen `"server stamina drops while sprinting"` testinin engele takılma sebebini düzeltip `run_smoke_test.ps1` paketini tekrar **14/14 PASS** yap.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kayıt ve yükleme yeni verilerin hepsini koruyor (test).
-    - [ ] Masada, araçta ya da elinde eşyayla kopan oyuncu yeri kilitlemiyor, eşyası ve parası kaybolmuyor (test).
-    - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
-    - [ ] Duman testi 14/14.
+    - [x] Derleme geçiyor.
+    - [x] Kayıt ve yükleme yeni verilerin hepsini koruyor (test).
+    - [x] Masada, araçta ya da elinde eşyayla kopan oyuncu yeri kilitlemiyor, eşyası ve parası kaybolmuyor (test).
+    - [x] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
+    - [x] Duman testi 14/14.
   - **Not:** kullanıcı henüz oyunda denemedi.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yalnız duman testi düzeltildi (14/14).
+  - **Karar:** "SIKIŞTIM" duraklatma menüsünde. 5 sn yerinde durunca en yakın boş zemine (en az 3 m öteye), madendeyse maden salonuna, olmazsa koğuşa çıkarır; 60 sn bekleme. Hücrede, baygınken, yakalanırken ve gardiyan peşindeyken çalışmaz. Elindeki eşya olduğu yerde kalır. Süreler `DT_IslandSafety`.
+  - **Karar:** Hücredeyken ya da baygınken kopan, dönünce kalan cezasını çeker. Serbest bir oyuncu koptuysa 120 sn boyunca "herkes hücrede" diye maç kaybedilmez. Kopan bağlantı kapanmadan dönen oyuncu ilerlemesini alır. Okey ve piştide yeri el bitene kadar kopup dönen için de durur.
+  - **Karar:** Gündüz kaydında teslim edilen kota sayılır, gece kaydı ertesi sabahtan sürer. Yarım roket işi, yerdeki buluntular (varil, elmas…) ve kesilmekte olan balık da kayda girer.
+  - **Sonuç:** `test_g175_technical.py` (sunucu ve misafir) 43/43: okey masasında, tuktukta, balık keserken, elinde varille ve hücredeyken kopup dönme. Aynı deneme kayıttan açılınca 14/14: çanta, aletler, sigara, istatistik, numara, kota, roket işi, buluntu, balık. Duman testi 14/14, harita açılıyor.
+  - ⚠️ Kısmen: rulet, pişti, vagon ve sepetle kopma yalnız kodda incelendi. Bağlantı kapanmadan geri dönme editörde denenemiyor, Steam üzerinden denenmedi. Gün ortası kayıt açılınca gün saati ve maden baştan başlar; hücre cezası kayda girmez.
+  - **Not:** Bu değişiklikten önce de kalan testler: `Guard.Throw`, `DormPaper`, `DropKey`, `RockVein`, `test_f6_01_rejoin.py` (şüphe puanı kendiliğinden azaldığı için).
 
 - [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
@@ -4425,14 +4431,13 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Kullanıcı oyunda denedi.
   - ⚠️ Kısmen: kullanıcı daha oynamadı. İki oyunculu denemede basketbol maçı, hakem, smaç ve turnike çalıştı; futbol maçı, kartlar, blok ve top kapma gerçek oyunda denenmedi.
 
-- [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
+- [x] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — ✅ 2026-12-26 · Kişi 3 · 5529997f · PR #201
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
   - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
   - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
-  - ⚠️ Kısmen: PR #201. Derleme geçti; hata oyunda yeniden üretilmedi ve düzeltme iki oyuncuyla denenmedi, kullanıcı deneyecek.
+    - [x] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor. (Kullanıcı oyunda denedi: "Oturabiliyor". İkisi de oturunca maç kodda kendiliğinden başlıyor.)
 
 - [ ] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-181-balik-tokat
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerCarry.*`
@@ -4491,11 +4496,12 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     2. Gündüz gölgede kalan yerler görünsün; gece avlunun her köşesine ışık düşsün. (G-186'nın koğuş arkası kaçış yeri loş kalır, simsiyah olmaz.)
     3. Bütün gemilerde güverte, içerisi ve merdivenler aydınlansın; ışık bir lambadan çıksın.
   - **Bitti sayılır:**
-    - [ ] Avlunun gündüz ve gece resimlerinde simsiyah yer yok; peyzaj yere düzgün oturuyor.
-    - [ ] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil.
-    - [ ] Yürüyüş, sahalar ve gardiyan yolu açık.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Avlunun gündüz ve gece resimlerinde simsiyah yer yok; peyzaj yere düzgün oturuyor. (36 resim; koğuş arkası %87 → %27, doğu şeridi %89 → %20, gerisi %0–10 koyu)
+    - [x] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil. (102 resim, gardiyan gemisi gündüz 20 resim; ör. Kara Borsa köşkü %97 → %14, kumarhane merdiveni %49 → %2)
+    - [x] Yürüyüş, sahalar ve gardiyan yolu açık. (kutular karşılaştırıldı, avlu gardiyanı gündüz turunu attı)
+    - [x] Kare süresi önce ve sonra ölçüldü. (gece orta saha 11,2 → 9,0 ms, kantin 10,0 → 9,8 ms, kapı 9,7 → 8,0 ms)
     - [ ] Kullanıcı oyunda gördü.
+  - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Avluya 10 gölgesiz duvar lambası eklendi, bu yüzden `test_f7_07_lights` avluda 28 ışık sayıyor (sınır 20); sınır madende bu işten önce de aşılmıştı (31).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

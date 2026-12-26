@@ -8,6 +8,7 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "PC_PrisonerController.generated.h"
 
+class ACH_Prisoner;
 class APlayerState;
 class AWorkNodeBase;
 class ABlackMarketShipBase;
@@ -21,6 +22,9 @@ class ROCKETYARD_API APC_PrisonerController : public APlayerController
 
 public:
 	APC_PrisonerController();
+
+	/** G-175, server: he is leaving with the choice still open (OfferContrabandChoice): it goes into his bag */
+	void KeepOpenFinds();
 
 	/** Server-only: registers a pending contraband offer (30s timeout) and opens choice UI on owning client. */
 	void OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor = nullptr);
@@ -76,6 +80,18 @@ public:
 	UFUNCTION(Server, Reliable, Category = "RocketYard|Avatar")
 	void Server_SetAvatar(const FRYAvatar& Look);
 
+	/** G-175: "Sıkıştım" in the pause menu. Who: the owner of this controller, for himself, while he is free (GetUnstuckRefusal). How far: the server
+	 *  picks the place itself; it is no short cut, on the main island he stays there and what he carries stays behind. How often: DT_IslandSafety,
+	 *  UnstuckEvery */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
+	void Server_Unstuck();
+	/** The menu shows how long he has to wait for the next time */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
+	void Client_UnstuckWait(float Seconds);
+	/** Owning client: seconds until the button works again, 0 = now */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Gameplay")
+	float GetUnstuckWait() const;
+
 	/** On-screen notification; Severity sets its colour. The text itself is never inspected (F2-03). */
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_ShowStatusMessage(const FText& Message, ENotifySeverity Severity = ENotifySeverity::Info);
@@ -121,6 +137,17 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	/** G-175, server: why he may not be moved now; empty: he may */
+	FText GetUnstuckRefusal() const;
+	/** Server: he has stood still long enough */
+	void FinishUnstuck();
+	/** Server: a safe place on the island he is on */
+	FVector FindUnstuckPlace(const ACH_Prisoner& Who) const;
+	/** Server: the next time he may; on his own machine what Client_UnstuckWait said */
+	double NextUnstuckAt = 0.0;
+	FVector StuckAt = FVector::ZeroVector;
+	FTimerHandle UnstuckTimer;
 
 	/** Server: when Server_SetAvatar came last */
 	double LastAvatarAt = -10.0;

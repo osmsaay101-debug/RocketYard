@@ -25,6 +25,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(RY_HUDTick); // F7-10: the HUD's own per-frame work in Insights
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	TickUnstuckButton(); // G-175
 
 	TickNotifications(InDeltaTime);
 	TickFeedback(InDeltaTime);

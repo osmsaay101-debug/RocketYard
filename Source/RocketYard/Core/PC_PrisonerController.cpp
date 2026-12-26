@@ -62,6 +62,19 @@ void APC_PrisonerController::OfferContrabandChoice(const FInventoryItemData& Fou
 	Client_OpenContrabandChoiceUI(OfferId, FoundItem);
 }
 
+void APC_PrisonerController::KeepOpenFinds()
+{
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (!HasAuthority() || !Prisoner || !Prisoner->GetStashComponent())
+	{
+		return;
+	}
+	for (const RocketYardSessions::FPendingContrabandFind& Find : PendingContrabandFinds.PruneExpired(TNumericLimits<double>::Max()))
+	{
+		Prisoner->GetStashComponent()->AddContrabandItem(Find.Item);
+	}
+}
+
 void APC_PrisonerController::ExpirePendingContrabandFinds()
 {
 	if (!HasAuthority() || !GetWorld())

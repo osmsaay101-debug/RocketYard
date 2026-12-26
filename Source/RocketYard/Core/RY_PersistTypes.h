@@ -99,6 +99,9 @@ struct ROCKETYARD_API FRYPrisonerRecord
 
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;
+
+	/** G-175: he left while he sat in the solitary cell or was being taken there: so many seconds wait for him (not saved to disk) */
+	float SolitaryLeft = 0.f;
 };
 
 /** F6-02: one row of DT_QuotaPenalty (row "Default"); what a missed daily quota costs (GDD section 2, decision K3) */
@@ -186,6 +189,18 @@ struct ROCKETYARD_API FRYSavedGoods
 	/** G-103: a bought tool somebody let go of (its slot); 0 = goods or a basket */
 	UPROPERTY()
 	uint8 ToolSlot = 0;
+
+	/** G-175: a find that is no goods (row of DT_CaveOddities: the drum, the disco ball, a diamond); none = goods. Older saves have none of them */
+	UPROPERTY()
+	FName FindRow = NAME_None;
+
+	/** ... which one of DT_CaveLuck it is; 255 = not from there */
+	UPROPERTY()
+	uint8 FindLuck = 255;
+
+	/** ... and its cracks (G-156) */
+	UPROPERTY()
+	uint8 FindWear = 0;
 };
 
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */

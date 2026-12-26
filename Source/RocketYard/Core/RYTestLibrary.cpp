@@ -30,6 +30,10 @@
 #include "InputKeyEventArgs.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
+#include "Activities/SolitaryCell.h"
+#include "Escape/RocketSiteBase.h"
+#include "WorkStations/FishSurgery.h"
+#include "WorkStations/SeaCatch.h"
 #include "WorkStations/FishingBobber.h"
 #include "Player/COMP_SeaJunk.h"
 #include "Animation/ABP_Prisoner.h"
@@ -667,6 +671,131 @@ void URYTestLibrary::GiveToolsForTest(ACH_Prisoner* Prisoner)
 	{
 		Prisoner->GetToolsComponent()->GiveTools(UCOMP_PrisonerTools::AllTools);
 	}
+#endif
+}
+
+AActor* URYTestLibrary::PopFindForTest(UObject* WorldContext, FName Row, FVector Where, int32 Wear)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (ACaveOddity* Find = World ? ACaveOddity::Pop(World, Row, Where, FVector::ZeroVector) : nullptr)
+	{
+		Find->SetWear(Wear);
+		return Find;
+	}
+#endif
+	return nullptr;
+}
+
+TArray<FString> URYTestLibrary::ListPiecesForTest(UObject* WorldContext)
+{
+	TArray<FString> Out;
+#if !UE_BUILD_SHIPPING
+	for (TActorIterator<ACaveOddity> It(WorldContext ? WorldContext->GetWorld() : nullptr); It; ++It)
+	{
+		FInventoryItemData Goods;
+		It->AsGoods(Goods);
+		Out.Add(FString::Printf(TEXT("%s %d %d %d %s %s %.2f %s"), *It->GetRow().ToString(), It->IsLoot() ? 1 : 0, It->GetLootLuck(), It->GetWear(), *Goods.ItemId.ToString(),
+			*Goods.Variant.ToString(), Goods.WeightKg, *It->GetActorLocation().ToCompactString()));
+	}
+#endif
+	return Out;
+}
+
+FString URYTestLibrary::RecordForTest(ACH_Prisoner* Prisoner, bool bFill)
+{
+	FString Out;
+#if !UE_BUILD_SHIPPING
+	APS_Prisoner* PS = Prisoner && Prisoner->HasAuthority() ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	AGM_PrisonIsland* GM = PS ? Prisoner->GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
+	if (!GM)
+	{
+		return Out;
+	}
+	FRYPrisonerRecord Now = PS->BuildRecord(Prisoner->GetStashComponent());
+	if (bFill)
+	{
+		Now.bHasXRayProofBag = Now.bHasSoilVacuum = Now.bHasChainSaw = Now.bHasFishingNet = true;
+		Now.OwnedTools = 0xFF;
+		for (int32& Level : Now.ToolLevels)
+		{
+			Level = 2;
+		}
+		FRYPocketPack Pack;
+		Pack.Brand = TEXT("Maltepe"); // DT_Canteen
+		Pack.Count = 13;
+		Pack.PackSize = 20;
+		Now.Cigarettes = { Pack };
+		int32 Value = 3;
+		for (TFieldIterator<FIntProperty> It(FRYMatchStats::StaticStruct()); It; ++It)
+		{
+			It->SetPropertyValue_InContainer(&Now.Stats, Value++);
+		}
+		FInventoryItemData Fish = FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(0), 1.75f);
+		Fish.bWeighed = true;
+		Fish.GemSeed = 4711;
+		Fish.Quantity = 1;
+		Now.SecretStash = { Fish };
+		PS->Stats = Now.Stats; // as AGM_PrisonIsland::AttachRecord does
+		PS->SetPendingRecord(Now);
+		GM->RestorePrisoner(Prisoner);
+		Now = PS->BuildRecord(Prisoner->GetStashComponent());
+	}
+	Now.Suspicion = 0.f; // sinks by itself
+	FRYPrisonerRecord::StaticStruct()->ExportText(Out, &Now, nullptr, nullptr, PPF_None, nullptr);
+#endif
+	return Out;
+}
+
+float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	for (TActorIterator<ASolitaryCell> It(Prisoner ? Prisoner->GetWorld() : nullptr); It; ++It)
+	{
+		return It->GetTimeLeft(Prisoner);
+	}
+#endif
+	return 0.f;
+}
+
+FString URYTestLibrary::RocketWorkForTest(UObject* WorldContext, const TArray<uint8>& Put, int32 Look)
+{
+	FString Out;
+#if !UE_BUILD_SHIPPING
+	for (TActorIterator<ARocketSiteBase> It(WorldContext ? WorldContext->GetWorld() : nullptr); It; ++It)
+	{
+		if (Put.Num() > 0)
+		{
+			It->ApplyLoadedWork(Put, Look);
+		}
+		TArray<uint8> Work;
+		int32 Its = 0;
+		It->SaveWork(Work, Its);
+		Out = FString::Printf(TEXT("%d:"), Its);
+		for (const uint8 V : Work)
+		{
+			Out += FString::Printf(TEXT(" %d"), V);
+		}
+		break;
+	}
+#endif
+	return Out;
+}
+
+void URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)
+{
+#if !UE_BUILD_SHIPPING
+	// Later: called from Python itself the messages to his machine would stay on this one
+	RunLater(Prisoner ? Prisoner->GetWorld() : nullptr, 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner), Kind, Kg]()
+	{
+		for (int32 i = 0; Who.IsValid() && i < static_cast<int32>(ESeaCatchType::Count); ++i)
+		{
+			if (FRYSeaCatch::RowName(static_cast<ESeaCatchType>(i)) == Kind)
+			{
+				AFishSurgery::BeginWithFish(Who.Get(), FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(i), Kg));
+			}
+		}
+	});
 #endif
 }
 

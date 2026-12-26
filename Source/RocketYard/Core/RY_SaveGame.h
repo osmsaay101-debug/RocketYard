@@ -42,6 +42,13 @@ public:
 	UPROPERTY()
 	TArray<FRYSavedChair> RocketChairs;
 
+	/** G-175: the task at hand of the next part as far as it is (FRocketKeptWork::Data), and what the tasks look like (older saves: -1, a new one) */
+	UPROPERTY()
+	TArray<uint8> RocketWork;
+
+	UPROPERTY()
+	int32 RocketTaskLook = -1;
+
 	/** Version 1 (the five-part rocket) only: its stage, seats and tasks done in the stage. Upgrade() reads them */
 	UPROPERTY()
 	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
@@ -66,6 +73,10 @@ public:
 	/** G-119: what that morning's quota was multiplied by for the team's tools (old saves: 1) */
 	UPROPERTY()
 	float QuotaToolMultiplier = 1.f;
+
+	/** G-175: saved in the middle of a day: what was delivered already and which of the goods have paid. Empty: a morning, or an older save */
+	UPROPERTY()
+	TArray<FResourceQuotaEntry> Delivered;
 
 	/** Missing amounts carried into this day's targets */
 	UPROPERTY()

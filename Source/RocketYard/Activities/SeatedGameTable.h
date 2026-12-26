@@ -303,8 +303,10 @@ protected:
 	/** Who came when: the first one still here may change the game when nobody minds */
 	uint32 SatAs[NumSeats] = { 0, 0, 0, 0 };
 	uint32 SatLast = 0;
-	/** Who got up in the middle of the hand: he may have his stool back until it ends */
-	TWeakObjectPtr<const UObject> KeptFor[NumSeats];
+	/** Who sits there, or got up in the middle of the hand: he may have his stool back until it ends. APS_Prisoner::GetPlayerKey: so also one whose
+	 *  connection broke and who is back (G-175) */
+	FString KeptFor[NumSeats];
+	static FString SeatKeyOf(const APC_PrisonerController* PC);
 	/** Server time: not before that may he ask for another game again */
 	float AskAgainAt[NumSeats] = { 0.f, 0.f, 0.f, 0.f };
 	FTimerHandle TurnTimer;

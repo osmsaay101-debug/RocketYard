@@ -149,7 +149,15 @@ void AFishSurgery::Finish()
 		}
 		if (bCutBegun && bOpen && Who && Who->GetStashComponent())
 		{
-			Who->GetStashComponent()->GiveTallow();
+			if (Who->GetController())
+			{
+				Who->GetStashComponent()->GiveTallow();
+			}
+			else
+			{
+				// G-175: he is leaving, his bag is packed already: beside the fish
+				ACaveOddity::PopGoods(GetWorld(), UCOMP_PrisonerStash::MakeTallow(), GetActorLocation() + FVector(0.0, 0.0, 25.0), FVector::ZeroVector);
+			}
 		}
 	}
 	OnOver.Broadcast(bCutBegun);
@@ -171,6 +179,12 @@ void AFishSurgery::Tick(float DeltaSeconds)
 	{
 		Finish();
 	}
+}
+
+bool AFishSurgery::GetLeftFish(FInventoryItemData& Out) const
+{
+	Out = bCutBegun ? FRYSeaCatch::Spoiled(Fish) : Fish;
+	return !bOver && !IsShark() && !Fish.ItemId.IsNone();
 }
 
 void AFishSurgery::EndPlay(const EEndPlayReason::Type Reason)

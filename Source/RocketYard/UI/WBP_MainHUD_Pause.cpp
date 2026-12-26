@@ -68,6 +68,10 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	BtnLobby->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenLobbyClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnLobby, 8.f);
 
+	Btn_Unstuck = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseUnstuck"), TEXT("SIKIŞTIM"), Col_SteelRim); // G-175
+	Btn_Unstuck->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseUnstuckClicked);
+	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, Btn_Unstuck, 8.f);
+
 	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("ANA MENÜYE DÖN"), Col_SteelRim);
 	BtnReturnMenu->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseReturnMenuClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnReturnMenu, 8.f);
@@ -292,6 +296,34 @@ void UWBP_MainHUDBase::HandlePauseOpenLobbyClicked()
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetOwningPlayer()))
 	{
 		PC->OpenLobbyOnly();
+	}
+}
+
+void UWBP_MainHUDBase::HandlePauseUnstuckClicked()
+{
+	SetPauseOpen(false); // the answer is a notice, and he watches where he goes
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetOwningPlayer()))
+	{
+		PC->Server_Unstuck();
+	}
+}
+
+void UWBP_MainHUDBase::TickUnstuckButton()
+{
+	const APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetOwningPlayer());
+	if (!bIsPauseOpen || !Btn_Unstuck || !PC)
+	{
+		return;
+	}
+	const int32 Wait = FMath::CeilToInt32(PC->GetUnstuckWait());
+	if (Wait != ShownUnstuckWait)
+	{
+		ShownUnstuckWait = Wait;
+		Btn_Unstuck->SetIsEnabled(Wait <= 0);
+		if (UTextBlock* Label = Cast<UTextBlock>(Btn_Unstuck->GetContent()))
+		{
+			Label->SetText(FText::FromString(Wait > 0 ? FString::Printf(TEXT("SIKIŞTIM (%d sn)"), Wait) : FString(TEXT("SIKIŞTIM"))));
+		}
 	}
 }
 

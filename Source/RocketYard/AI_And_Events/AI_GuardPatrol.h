@@ -114,6 +114,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	bool CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const;
 
+	/** G-175, server: one of the guards is running after him right now */
+	static bool IsAnyoneAfter(const ACH_Prisoner* Prisoner);
+
 	/** F2-09: 3D distance, <= TaseMaxHeightDiff, and ECC_Visibility line-of-sight check before tasing. */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	bool CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const;

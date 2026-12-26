@@ -7,6 +7,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
 #include "Core/RYUseKeys.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
@@ -282,7 +283,7 @@ void ASeatedGameTable::Interact_Implementation(AController* Interactor)
 		// Only whoever got up in this hand may come back to his place in it; anybody else joins with the next one
 		for (int32 i = 0; i < NumSeats; ++i)
 		{
-			Kept = !Sitters[i] && IsInHand(i) && KeptFor[i].IsValid() && KeptFor[i].Get() == KeyOf(Player) ? i : Kept;
+			Kept = !Sitters[i] && IsInHand(i) && !KeptFor[i].IsEmpty() && KeptFor[i] == SeatKeyOf(Player) ? i : Kept;
 		}
 		if (Kept == INDEX_NONE)
 		{
@@ -339,6 +340,7 @@ bool ASeatedGameTable::SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* P
 	}
 	Sitters[Seat] = Prisoner;
 	SeatPlayer[Seat] = Player;
+	KeptFor[Seat] = SeatKeyOf(Player); // should his connection break, there is nobody left to ask
 	bAway[Seat] = false;
 	AutoMoves[Seat] = 0;
 	SatAs[Seat] = ++SatLast;
@@ -366,7 +368,10 @@ void ASeatedGameTable::Leave(int32 Seat)
 	ACH_Prisoner* Prisoner = Sitters[Seat];
 	APC_PrisonerController* Player = SeatPlayer[Seat].Get();
 	const FString Name = SitterName(Prisoner);
-	KeptFor[Seat] = IsInHand(Seat) ? KeyOf(Player) : nullptr;
+	if (Player || !IsInHand(Seat))
+	{
+		KeptFor[Seat] = IsInHand(Seat) ? SeatKeyOf(Player) : FString(); // without a player it stays whose it was when he sat down
+	}
 	// Out of the books first: ending the session below comes back here
 	Sitters[Seat] = nullptr;
 	SeatPlayer[Seat].Reset();
@@ -613,6 +618,12 @@ void ASeatedGameTable::Announce(const FString& Message, float In)
 			}
 		}
 	}), FMath::Max(0.05f, In), false);
+}
+
+FString ASeatedGameTable::SeatKeyOf(const APC_PrisonerController* PC)
+{
+	const APS_Prisoner* PS = PC ? PC->GetPlayerState<APS_Prisoner>() : nullptr;
+	return PS ? PS->GetPlayerKey() : PC ? PC->GetPathName() : FString();
 }
 
 const UObject* ASeatedGameTable::KeyOf(const APC_PrisonerController* PC)
