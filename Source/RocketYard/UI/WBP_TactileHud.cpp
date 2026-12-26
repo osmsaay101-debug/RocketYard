@@ -31,6 +31,7 @@ namespace
 	constexpr float MarkerWidth = 6.f;
 	constexpr float PointerSize = 15.f; // G-128
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
+	constexpr float EdgeLineWidth = 1000.f;    // G-174: a line at the lower edge never breaks before that
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
 	constexpr float PopSeconds = 0.28f;
@@ -111,6 +112,11 @@ namespace
 		S.bPanelAside = false;
 		S.AsideHeight = 0.6f;
 		S.bThin = false;
+		S.BottomOffset = -1.f;
+		S.StatusTail = FText::GetEmpty();
+		S.Info = FRYTactileHudControl();
+		S.Tag = FText::GetEmpty();
+		S.TagTone = ERYTactileHudTone::Neutral;
 	}
 }
 
@@ -273,6 +279,8 @@ void UWBP_TactileHud::BuildLayout()
 	{
 		BuildControlRow(i);
 	}
+	BuildInfoRow();
+	BuildTag();
 }
 
 void UWBP_TactileHud::BuildMeterRow(int32 Index)
@@ -386,6 +394,55 @@ void UWBP_TactileHud::BuildControlRow(int32 Index)
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
+}
+
+void UWBP_TactileHud::BuildInfoRow()
+{
+	UWidgetTree* Tree = WidgetTree;
+	InfoRow.Root = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_Info"));
+	if (UWrapBoxSlot* S = ControlBox->AddChildToWrapBox(InfoRow.Root))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	InfoRow.Root->SetVisibility(ESlateVisibility::Collapsed);
+	InfoRow.Root->SetRenderOpacity(0.72f);
+
+	USizeBox* CapSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_Info_CapSize"));
+	CapSize->SetMinDesiredWidth(26.f);
+	CapSize->SetHeightOverride(22.f);
+	InfoRow.CapBox = CapSize;
+	InfoRow.Cap = RYScrap::KeyTag(Tree, TEXT("TactileHud_Info_Cap"), FString(), 10);
+	InfoRow.CapText = Cast<UTextBlock>(InfoRow.Cap->GetContent());
+	CapSize->SetContent(InfoRow.Cap);
+	if (UHorizontalBoxSlot* S = InfoRow.Root->AddChildToHorizontalBox(CapSize))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
+	}
+	InfoRow.Action = RYScrap::Text(Tree, TEXT("TactileHud_Info_Action"), 14, RYScrap::InkDim);
+	if (UHorizontalBoxSlot* S = InfoRow.Root->AddChildToHorizontalBox(InfoRow.Action))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+}
+
+void UWBP_TactileHud::BuildTag()
+{
+	UWidgetTree* Tree = WidgetTree;
+	TagTape = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_Tag"));
+	TagTape->SetBrush(RYScrap::Tape());
+	TagTape->SetPadding(FMargin(20.f, 3.f, 22.f, 5.f));
+	TagTape->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	TagTape->SetRenderTransformAngle(-0.6f);
+	TagText = RYScrap::Text(Tree, TEXT("TactileHud_TagText"), 15, RYScrap::Ink, true);
+	TagTape->SetContent(TagText);
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(TagTape))
+	{
+		S->SetAlignment(FVector2D(0.5f, 1.f));
+		S->SetAutoSize(true);
+		S->SetZOrder(2); // under the pointer
+	}
+	TagTape->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 // ------------------------------------------------------------------ state
@@ -553,15 +610,20 @@ void UWBP_TactileHud::ApplyState()
 	const FRYTactileHudState& S = PolledState;
 
 	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
-	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied)) && PanelRoot)
+	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied) || S.BottomOffset != BottomOffsetApplied) && PanelRoot)
 	{
 		if (UCanvasPanelSlot* CS = Cast<UCanvasPanelSlot>(PanelRoot->Slot))
 		{
 			bPanelAsideApplied = S.bPanelAside;
 			AsideHeightApplied = S.AsideHeight;
+			BottomOffsetApplied = S.BottomOffset;
 			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, S.AsideHeight, 1.f, S.AsideHeight) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
 			CS->SetAlignment(bPanelAsideApplied ? FVector2D(1.f, 0.5f) : FVector2D(0.5f, 1.f));
-			CS->SetPosition(bPanelAsideApplied ? FVector2D(-24.f, 0.f) : FVector2D(0.f, -PanelBottomOffset));
+			CS->SetPosition(bPanelAsideApplied ? FVector2D(-24.f, 0.f) : FVector2D(0.f, -(S.BottomOffset >= 0.f ? S.BottomOffset : PanelBottomOffset)));
+			// G-174: at the edge everything stands in one line, however wide the line was before
+			const bool bOneLine = !bPanelAsideApplied && S.BottomOffset >= 0.f;
+			ControlBox->SetWrapSize(bOneLine ? EdgeLineWidth : GetDefault<UWrapBox>()->GetWrapSize());
+			ControlBox->SetExplicitWrapSize(bOneLine);
 		}
 	}
 
@@ -621,12 +683,16 @@ void UWBP_TactileHud::ApplyState()
 		}
 	}
 
-	// status: pops when the text changes, on paint of its tone; a thin line has it stuck over its edge
-	if (!StatusText->GetText().ToString().Equals(S.Status.ToString(), ESearchCase::CaseSensitive))
+	// status: pops when the text changes (not with the clock behind it), on paint of its tone; a thin line has it stuck over its edge
+	const bool bNews = !LastStatus.Equals(S.Status.ToString(), ESearchCase::CaseSensitive);
+	if (bNews || !LastTail.Equals(S.StatusTail.ToString(), ESearchCase::CaseSensitive))
 	{
-		StatusText->SetText(S.Status);
-		ThinNewsText->SetText(S.Status);
-		if (!S.Status.IsEmpty())
+		LastStatus = S.Status.ToString();
+		LastTail = S.StatusTail.ToString();
+		const FText Line = LastTail.IsEmpty() ? S.Status : FText::FromString(LastStatus + TEXT("   ") + LastTail);
+		StatusText->SetText(Line);
+		ThinNewsText->SetText(Line);
+		if (bNews && !S.Status.IsEmpty())
 		{
 			StatusPop = 0.f;
 			bPopDone = false;
@@ -653,7 +719,18 @@ void UWBP_TactileHud::ApplyState()
 			ApplyControl(Row, S.Controls[i]);
 		}
 	}
-	SetShown(ControlBox, ShownControls > 0);
+	SetShown(InfoRow.Root, !S.Info.Key.IsEmpty());
+	if (!S.Info.Key.IsEmpty())
+	{
+		ApplyControl(InfoRow, S.Info);
+	}
+	SetTextIfChanged(TagText, S.Tag);
+	if (TagTone != S.TagTone)
+	{
+		TagTone = S.TagTone;
+		TagText->SetColorAndOpacity(FSlateColor(TagTone == ERYTactileHudTone::Good ? RYScrap::Green : TagTone == ERYTactileHudTone::Bad ? RYScrap::Red : RYScrap::Ink));
+	}
+	SetShown(ControlBox, ShownControls > 0 || !S.Info.Key.IsEmpty());
 	const FMargin ControlPad(0.f, S.bThin && S.Subtitle.IsEmpty() && !bMarks ? 0.f : S.bThin ? 6.f : 12.f, 0.f, 0.f);
 	if (ControlSlot->GetPadding() != ControlPad)
 	{
@@ -787,26 +864,45 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 	MovePointer(Station);
 	Animate(InDeltaTime);
+	MoveTag();
+}
+
+bool UWBP_TactileHud::ScreenPart(const FVector& World, FVector2D& OutPart) const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	FVector2D Pixel = FVector2D::ZeroVector;
+	if (!PC || !PC->ProjectWorldLocationToScreen(World, Pixel, true))
+	{
+		return false;
+	}
+	int32 X = 0, Y = 0;
+	PC->GetViewportSize(X, Y);
+	OutPart = X > 0 && Y > 0 ? FVector2D(Pixel.X / X, Pixel.Y / Y) : FVector2D::ZeroVector;
+	return X > 0 && Y > 0;
 }
 
 void UWBP_TactileHud::MovePointer(const AActor* Station)
 {
 	const IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
-	const APlayerController* PC = GetOwningPlayer();
 	FVector At;
-	FVector2D Pixel = FVector2D::ZeroVector;
-	int32 X = 0, Y = 0;
-	bool bShow = TS && PC && TS->TactilePointer(At) && PC->ProjectWorldLocationToScreen(At, Pixel, true);
-	if (bShow)
-	{
-		PC->GetViewportSize(X, Y);
-		bShow = X > 0 && Y > 0;
-	}
+	FVector2D Part;
+	const bool bShow = TS && TS->TactilePointer(At) && ScreenPart(At, Part);
 	SetShown(PointerDot, bShow);
 	if (UCanvasPanelSlot* S = bShow ? Cast<UCanvasPanelSlot>(PointerDot->Slot) : nullptr)
 	{
-		const FVector2D Part(Pixel.X / X, Pixel.Y / Y);
 		S->SetAnchors(FAnchors(Part.X, Part.Y, Part.X, Part.Y));
+	}
+}
+
+void UWBP_TactileHud::MoveTag()
+{
+	FVector2D Part;
+	const bool bShow = bWantVisible && !PolledState.Tag.IsEmpty() && ScreenPart(PolledState.TagAt, Part);
+	SetShown(TagTape, bShow);
+	if (UCanvasPanelSlot* S = bShow ? Cast<UCanvasPanelSlot>(TagTape->Slot) : nullptr)
+	{
+		S->SetAnchors(FAnchors(Part.X, Part.Y, Part.X, Part.Y));
+		TagTape->SetRenderOpacity(EaseOut(ShowAlpha));
 	}
 }
 
@@ -916,4 +1012,9 @@ FString UWBP_TactileHud::GetShownSubtitle() const
 FString UWBP_TactileHud::GetShownStatus() const
 {
 	return StatusText ? StatusText->GetText().ToString() : FString();
+}
+
+FString UWBP_TactileHud::GetShownTag() const
+{
+	return TagTape && TagTape->GetVisibility() != ESlateVisibility::Collapsed ? TagText->GetText().ToString() : FString();
 }

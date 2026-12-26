@@ -685,6 +685,7 @@ void ASeatedGameTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	LocalSitter = Prisoner;
 	LocalSeat = SeatOf(Prisoner);
+	bInfoOpen = false;
 	Pointer = FVector2D(0.0, -0.12);
 	bWasThirdPerson = Prisoner && Prisoner->IsThirdPerson();
 	if (bWasThirdPerson)
@@ -702,12 +703,52 @@ void ASeatedGameTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecon
 	{
 		const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
 		Tactile->LocalHoldCloseUp(Seat.TransformPosition(SeatEye), FRotator(SeatViewPitch, Seat.Rotator().Yaw, 0.f), SeatFov);
+		KeepViewFree(true);
+	}
+}
+
+void ASeatedGameTable::KeepViewFree(bool bSits)
+{
+	const UWorld* World = GetWorld();
+	if (!World || (bSits && World->GetTimeSeconds() < NextLook))
+	{
+		return;
+	}
+	NextLook = bSits ? World->GetTimeSeconds() + 0.25 : 0.0; // four times a second is soon enough
+	if (APlayerController* Before = LeftOutFor.Get())
+	{
+		for (const TWeakObjectPtr<AActor>& One : LeftOut)
+		{
+			Before->HiddenActors.Remove(One.Get());
+		}
+	}
+	LeftOut.Reset();
+	APlayerController* PC = LocalSitter.IsValid() ? Cast<APlayerController>(LocalSitter->GetController()) : nullptr;
+	LeftOutFor = PC;
+	if (!bSits || !PC || LocalSeat == INDEX_NONE)
+	{
+		return;
+	}
+	// From a step behind the eye to the own back, a stool wide
+	const FTransform Seat = SeatFrame(LocalSeat) * GetActorTransform();
+	TArray<FOverlapResult> Near;
+	World->OverlapMultiByObjectType(Near, Seat.TransformPosition(FVector(-112.f, 0.f, 100.f)), Seat.GetRotation(), FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeBox(FVector(36.f, 34.f, 80.f)));
+	for (const FOverlapResult& Hit : Near)
+	{
+		AActor* Who = Hit.GetActor();
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Who);
+		if (Who && Who != LocalSitter.Get() && !(Prisoner && SeatOf(Prisoner) != INDEX_NONE) && !PC->HiddenActors.Contains(Who))
+		{
+			LeftOut.Add(Who);
+			PC->HiddenActors.Add(Who);
+		}
 	}
 }
 
 bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
 {
-	// Never off the screen: a narrow window shows less of the sides
+	// Never off the screen: a narrow window shows less of the sides, a wide one more (G-174)
 	const double High = FMath::Tan(FMath::DegreesToRadians(SeatFov * 0.5)) * 9.0 / 16.0;
 	double Wide = High * 16.0 / 9.0;
 	const APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
@@ -718,7 +759,7 @@ bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D&
 	}
 	if (X > 0 && Y > 0)
 	{
-		Wide = FMath::Min(Wide, High * X / Y);
+		Wide = High * X / Y;
 	}
 	Pointer += Move * (FMath::DegreesToRadians(static_cast<double>(PointerSpeed)) * High * 16.0 / 9.0);
 	Pointer.X = FMath::Clamp(Pointer.X, -Wide * 0.97, Wide * 0.97);
@@ -769,9 +810,34 @@ void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 		Prisoner->ToggleCameraPerspective();
 	}
 	bWasThirdPerson = false;
+	bInfoOpen = false;
+	KeepViewFree(false);
 	LocalSitter.Reset();
 	LocalSeat = INDEX_NONE;
 	WakeUp();
+}
+
+void ASeatedGameTable::LocalToggleInfo()
+{
+	bInfoOpen = LocalSeat != INDEX_NONE && !bInfoOpen;
+}
+
+void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
+{
+	if (bInfoOpen)
+	{
+		Out.StatusTail = Out.Meters.Num() > 0 ? FText::GetEmpty() : Out.StatusTail; // the clock stands on the card
+		Out.Info = FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Kapat"));
+		return;
+	}
+	Out.bPanelAside = false;
+	Out.bThin = true;
+	Out.BottomOffset = LineOffset;
+	Out.Subtitle = Out.ProgressText = FText::GetEmpty();
+	Out.Progress = -1.f;
+	Out.Meters.Reset();
+	Out.TallyDone = Out.TallyOf = 0;
+	Out.Info = FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Bilgi"));
 }
 
 FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)
@@ -862,14 +928,14 @@ bool ASeatedGameTable::AskHud(int32 Me, FRYTactileHudState& Out) const
 	Out.Status = FText::FromString(Line);
 	Out.StatusTone = ERYTactileHudTone::Warn;
 	Out.Controls.Reset();
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), bMine ? INVTEXT("Vazgeç") : INVTEXT("Olmaz"), !bYes));
+	Out.Controls.Add(FRYTactileHudControl(KeyLeft(), bMine ? INVTEXT("Vazgeç") : INVTEXT("Olmaz"), !bYes));
 	if (!bYes)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Olur"), true));
+		Out.Controls.Add(FRYTactileHudControl(KeyRight(), INVTEXT("Olur"), true));
 	}
 	else if (bMine && NumGameKinds() > 2)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Başka oyun")));
+		Out.Controls.Add(FRYTactileHudControl(KeyRight(), INVTEXT("Başka oyun")));
 	}
 	Out.Controls.Add(UpControl());
 	return true;

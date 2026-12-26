@@ -101,9 +101,10 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			{
 				const FVector2D Mine(AOkeyTable::SeatFrame(s).InverseTransformPosition(FVector(Things[a].At, 0.0)));
 				const auto Clear = [&](const FBox2D& Box) { return FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Mine)) > Things[a].Radius; };
-				bFree &= Clear(FBox2D(FVector2D(-46.0, -23.0), FVector2D(-36.0, 23.0)))       // the rack
-					&& Clear(FBox2D(FVector2D(-43.7, 25.9), FVector2D(-39.3, 29.3)))          // the thrown tiles
-					&& Clear(FBox2D(FVector2D(-35.0, -34.5), FVector2D(-12.0, 11.5)));        // the groups
+				bFree &= Clear(FBox2D(FVector2D(-46.0, -24.2), FVector2D(-34.2, 30.1)))       // the rack, as large as its own player sees it (G-174)
+					&& Clear(FBox2D(FVector2D(-39.3, 30.3), FVector2D(-33.7, 34.5)))          // the thrown tiles: the last one is large and stands upright
+					&& Clear(FBox2D(FVector2D(-38.6, 29.6), FVector2D(-34.4, 35.2)))          // for whoever looks, along the table or across it
+					&& Clear(FBox2D(FVector2D(-34.0, -34.0), FVector2D(-12.0, 11.5)));        // the groups
 			}
 		}
 		TestTrue(TEXT("they stand on the cloth"), bOn);
@@ -162,7 +163,7 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 	auto Ready = [&]() { Wait(FMath::Max(0.f, Shown.ReadyAt - Table->ServerNow()) + 0.1f); };
 	auto Other = [&](int32 Choice) { P[1]->GetTactileComponent()->Server_StationChoice_Implementation(Table, Choice); Ready(); };
 	auto SlotOf = [&](uint8 Tile) { for (int32 i = 0; i < AOkeyTable::NumSlots; ++i) { if (Table->Rack[i] == Tile) { return i; } } return static_cast<int32>(INDEX_NONE); };
-	auto OnSlot = [&](int32 Slot) { return AOkeyTable::SlotSpot(Slot).TransformPosition(FVector(0.0, 0.0, 1.1)); };
+	auto OnSlot = [&](int32 Slot) { return (AOkeyTable::SlotSpot(Slot) * Table->RackFrame(0)).TransformPosition(FVector(0.0, 0.0, 1.1)); };
 	auto PileTop = [&](int32 Seat) { return Table->ThrownSpot(Seat, Table->NumThrown(Seat) - 1, Table->NumThrown(Seat)) + FVector(0.0, 0.0, 1.1); };
 
 	Ready();
