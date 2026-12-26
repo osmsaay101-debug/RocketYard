@@ -7,6 +7,8 @@ G-163: imports the seven kinds of fish and the shark, closed and cut open (Tools
 Head at +X, back at +Z, origin in the middle of the body. Slot 0 = MI_Fish_<Name> (the shark: MI_Shark), slot 1 of the open ones = MI_Fish_Flesh, one for all.
 The materials are instances of M_Goods_Baked (G-98). M_Shark is the same look and bends the body sideways: its points move along the model's own Y by
 Swing (cm, 0 = straight) x t x t, where t is 0 at 30 % of BodyLength (cm) behind the nose and 1 at the tip of the tail. The model's middle is its origin.
+G-169: Jaw (degrees, 0 = half open, as it was modelled) turns what is below the line of its mouth down round the corner of the mouth, and the snout a third of
+that up; below 0 it closes. Only this material: import_fish_g163.shark_master() from another script.
 """
 import json
 import os
@@ -101,8 +103,16 @@ def shark_master():
     rim = node("VectorParameter", -1100, 700, parameter_name="Rim", default_value=unreal.LinearColor(0.07, 0.11, 0.15, 1))
     glow = custom("return (BC * Lift + Rim * Edge) * saturate(1.45 - ORM.g * 2.2) * ORM.r;", -500, 500, "Rim and lift of smooth faces",
                   BC=(bc, "RGB"), ORM=(orm, "RGB"), Lift=(scalar("Lift", 0.05, -1100, 600), ""), Rim=(rim, "RGB"), Edge=(edge, ""))
-    swing = custom("float t = saturate((0.5 * BodyLength - At.x - 0.3 * BodyLength) / max(0.7 * BodyLength, 1.0));\nreturn float3(0.0, Swing * t * t, 0.0);", -800, 1150, "The body swings",
-                   At=(node("LocalPosition", -1100, 1100), ""), Swing=(scalar("Swing", 0.0, -1100, 1200), ""), BodyLength=(scalar("BodyLength", 250.0, -1100, 1300), ""))
+    swing = custom("""float t = saturate((0.5 * BodyLength - At.x - 0.3 * BodyLength) / max(0.7 * BodyLength, 1.0));
+float Line = -2.0 - 0.44 * (At.x - 75.0);
+float Low = 1.0 - smoothstep(Line - 1.0, Line + 1.0, At.z);
+float Turn = radians(Jaw) * smoothstep(62.0, 80.0, At.x) * lerp(-0.35, 1.0, Low);
+float2 Hinge = float2(72.0, -2.0);
+float2 Off = float2(At.x, At.z) - Hinge;
+float2 To = float2(Off.x * cos(Turn) + Off.y * sin(Turn), Off.y * cos(Turn) - Off.x * sin(Turn));
+return float3(To.x - Off.x, Swing * t * t, To.y - Off.y);""", -800, 1150, "The body swings, the jaw opens",
+                   At=(node("LocalPosition", -1100, 1100), ""), Swing=(scalar("Swing", 0.0, -1100, 1200), ""), BodyLength=(scalar("BodyLength", 250.0, -1100, 1300), ""),
+                   Jaw=(scalar("Jaw", 0.0, -1100, 1400), ""))
     way = node("Transform", -500, 1150, ("", swing, ""), transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
                transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     for src, out, prop in ((bc, "RGB", P.MP_BASE_COLOR), (n, "RGB", P.MP_NORMAL), (orm, "R", P.MP_AMBIENT_OCCLUSION), (orm, "G", P.MP_ROUGHNESS), (orm, "B", P.MP_METALLIC),

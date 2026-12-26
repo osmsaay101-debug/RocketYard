@@ -1,10 +1,10 @@
 """
 G-136: the sea seen from inside (URYUnderwaterView switches it on while the camera is under water).
   M_UnderwaterView  post process before the depth of field, so at the render resolution and smoothed with everything else.
-                    Scalars SurfaceZ (height of the water, cm), Light (0 night .. 1 day), Reach (cm: how far one sees), colours Deep, Mid, Up, Glint
+                    Scalars SurfaceZ (height of the water, cm), Light (0 night .. 1 day), Reach (cm: how far one sees), Soft (G-174: the blue light in the shadows), colours Deep, Mid, Up, Glint
   M_UnderwaterHush  takes the see-through things out of the picture: light beams, foam and smoke are drawn after the first one
 
-  To change them, delete the two .uasset files and run this again (URYUnderwaterView holds them from the start of the engine, so their
+  To change one of them, delete its .uasset file and run this again (URYUnderwaterView holds them from the start of the engine, so their
   nodes cannot be replaced; it only warns when they are missing).
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/make_underwater_g136.py"
 """
@@ -82,6 +82,8 @@ else
 	float Below = max(SurfaceZ - Hit.z, 0.0);
 	float3 Thing = Scene * lerp(float3(1.0, 1.0, 1.0), float3(0.42, 0.80, 1.05), saturate(Far / 420.0));
 	Thing *= 1.0 + 1.5 * Light * Sea.Net((Hit.xy + Lean * Below) / 64.0, Time * 1.1) * exp(-Below / 700.0) * saturate(Far / 60.0);
+	// G-174: blue light from all sides, more of it from above. What lies in the shadow of a ship or of the island is blue down here, never black
+	Thing += Base * lerp(Deep, Mid, saturate(0.35 + 0.65 * Normal.z)) * Soft * Day * Inv;
 	float Fog = 1.0 - exp(-pow(Far / Reach, 1.6));
 	Fog = lerp(Fog, 1.0, 0.55 * (1.0 - Light) * saturate(Far / 220.0)); // at night the things themselves are black: the water in front of them still is blue
 	Out = lerp(Thing, Water * Inv, Fog);
@@ -150,14 +152,20 @@ def make_view():
         ("UV", node("ScreenPosition", -1200, 0), "ViewportUV"), ("Time", time, ""), ("Amount", node("ScalarParameter", -1200, 160, parameter_name="Wobble", default_value=0.0011), "")))
     scene = node("SceneTexture", -800, -300, scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     depth = node("SceneTexture", -800, -120, scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH)
-    link(uv, "", scene, "")
-    link(uv, "", depth, "")
+    base = node("SceneTexture", -800, -660, scene_texture_id=unreal.SceneTextureId.PPI_BASE_COLOR)
+    normal = node("SceneTexture", -800, -480, scene_texture_id=unreal.SceneTextureId.PPI_WORLD_NORMAL)
+    for looked_up in (scene, depth, base, normal):
+        link(uv, "", looked_up, "")
     rgb = node("ComponentMask", -600, -300, r=True, g=True, b=True, a=False)
     z = node("ComponentMask", -600, -120, r=True, g=False, b=False, a=False)
+    base_rgb = node("ComponentMask", -600, -660, r=True, g=True, b=True, a=False)
+    normal_rgb = node("ComponentMask", -600, -480, r=True, g=True, b=True, a=False)
     link(scene, "Color", rgb, "")
+    link(base, "Color", base_rgb, "")
+    link(normal, "Color", normal_rgb, "")
     link(depth, "Color", z, "")
     code = custom(node, -300, 0, unreal.CustomMaterialOutputType.CMOT_FLOAT3, CODE, "Underwater", (
-        ("Scene", rgb, ""), ("Depth", z, ""), ("ToEye", node("CameraVectorWS", -800, 60), ""), ("Eye", node("CameraPositionWS", -800, 140), ""),
+        ("Scene", rgb, ""), ("Base", base_rgb, ""), ("Normal", normal_rgb, ""), ("Soft", scalar("Soft", 1.4, 1340), ""), ("Depth", z, ""), ("ToEye", node("CameraVectorWS", -800, 60), ""), ("Eye", node("CameraPositionWS", -800, 140), ""),
         ("Inv", node("EyeAdaptationInverse", -800, 220), ""), ("Time", time, ""),
         ("SurfaceZ", scalar("SurfaceZ", 65.0, 300), ""), ("Light", scalar("Light", 1.0, 380), ""), ("Reach", scalar("Reach", 620.0, 460), ""),
         ("Night", scalar("Night", 0.27, 540), ""), ("Rays", scalar("Rays", 0.55, 620), ""),
@@ -183,5 +191,6 @@ def done(mat):
     unreal.log_warning("VV %s: %d pixel instructions, %d texture samples" % (mat.get_name(), s.num_pixel_shader_instructions, s.num_pixel_texture_samples))
 
 
-make_view()
-make_hush()
+for name, make in (("M_UnderwaterView", make_view), ("M_UnderwaterHush", make_hush)):
+    if not Assets.does_asset_exist(DIR + "/" + name):
+        make()
