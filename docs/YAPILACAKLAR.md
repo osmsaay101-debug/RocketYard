@@ -4389,7 +4389,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Duman testi 14/14 (2026-12-26 05:01, birleşik kodla).
   - ⚠️ Kısmen: Aynı sürede yaklaşık %28 daha çok av çıkıyor (hesap: atış ve tokat için 5 sn eklenerek); balık fiyatları ve kotalar buna göre ayarlanmadı.
 
-- [ ] **G-178** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-178-maclar
+- [ ] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-179-maclar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Props/FootballScoreboard.*`, `Props/SportsBall.*`, `Props/Sports*` (yeni), `UI/WBP_SportsMatch.*` (yeni), `Player/COMP_PrisonerInteraction.*`, `Content/Data/DT_SportsMatch`, karakter hareketleri
   - **Sorun:** (2026-12-26, kullanıcı) "basketbol ve futbolu geliştirmek istiyorum": basketbol sahasında sayaç yok; iki sahada da kurallı bir maç başlatılamıyor; basketbolda yalnız topu atmak var.
   - **Yapılacak:**
