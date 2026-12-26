@@ -106,6 +106,9 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
 	void Server_SlapHeldFish();
+	/** G-181, his own machine: the slap is seen at once, the server counts it */
+	void SlapHeldFish();
+	USceneComponent* GetCatchParent() const;
 
 	/** G-177: the moment after the wriggling fish left his hands (AfterSlapSeconds): a click that was meant as one more slap does nothing else.
 	 *  The server asks it as well (UCOMP_PrisonerInteraction::Server_UseOddity) */
@@ -293,7 +296,7 @@ protected:
 	double LampDarkUntil = 0.0;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
 	double LastFlashlightToggleTime = -1.0;
-	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.2 s apart
+	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.3 s apart
 	double LastCastTime = -1.0;
 	double LastReelTapTime = -1.0;
 	double LastSlapTime = -1.0;
@@ -368,7 +371,6 @@ private:
 	bool ShouldShowToolOnBody() const;
 	/** Relative to the body's right hand bone */
 	FTransform ToolInBodyHand(int32 ToolIdx) const;
-	USceneComponent* GetCatchParent() const;
 	void UpdateFirstPersonArm(float DeltaSeconds);
 	/** G-55: the living hands of the own view, on the tool or free */
 	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);

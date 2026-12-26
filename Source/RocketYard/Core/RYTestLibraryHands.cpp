@@ -16,6 +16,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/RYHandPoses.h"
+#include "WorkStations/CaughtSeaActor.h"
 #include "Rendering/SkeletalMeshModel.h"
 #include "MeshDescription.h"
 
@@ -287,6 +288,68 @@ FString URYTestLibrary::OwnViewForTest(ACH_Prisoner* Prisoner, const FRYOwnViewC
 	return OwnHandsReport(Prisoner, Case);
 #else
 	return FString();
+#endif
+}
+
+FTransform URYTestLibrary::SlapViewForTest(ACH_Prisoner* Prisoner, ESeaCatchType Kind, int32 Index, float Seconds, bool bOwnView)
+{
+#if WITH_EDITOR
+	using namespace RYOwnViewTest;
+	UCameraComponent* Camera = nullptr;
+	if (!Ready(Prisoner, Camera))
+	{
+		return FTransform::Identity;
+	}
+	UWorld* World = Prisoner->GetWorld();
+	if (bOwnView && !Prisoner->Controller)
+	{
+		Prisoner->Controller = World->SpawnActor<AAIController>(); // not possessed: only the view is needed
+		Prisoner->Controller->SetFlags(RF_Transient);
+	}
+	GFrameCounter = FMath::Max<uint64>(GFrameCounter, 1);
+	const FRotator Eyes(-8.f, Prisoner->GetActorRotation().Yaw, 0.f);
+	USkeletalMeshComponent* Body = Prisoner->GetMesh();
+	if (bOwnView)
+	{
+		Body->SetVisibility(false, true);
+		Prisoner->Controller->SetControlRotation(Eyes);
+		Camera->SetWorldRotation(Eyes);
+		Prisoner->GetFirstPersonHands()->SetOnlyOwnerSee(false);
+	}
+	Prisoner->GetToolsComponent()->Debug_Equip(0);
+	ACaughtSeaActor* Fish = Prisoner->GetHeldFloppingFish();
+	if (!Fish)
+	{
+		Fish = World->SpawnActor<ACaughtSeaActor>(Prisoner->GetActorLocation(), FRotator::ZeroRotator);
+		Fish->CatchType = Kind;
+		Fish->CatchState = ECaughtSeaState::HeldInHand;
+		Fish->HoldingPrisoner = Prisoner;
+		Prisoner->PickupFloppingFish(Fish);
+		Fish->DispatchBeginPlay();
+	}
+	constexpr float Step = 1.f / 60.f;
+	const int32 Before = bOwnView ? 120 : 20, // without a controller the fish falls after a second
+		 After = FMath::Max(0, FMath::RoundToInt(Seconds / Step));
+	for (int32 i = 0; i < Before + After; ++i)
+	{
+		if (i == Before)
+		{
+			Fish->Multicast_PlayCatchSFX_Implementation(static_cast<uint8>(2 + Index), FVector::ZeroVector);
+		}
+		Fish->Tick(Step);
+		if (bOwnView)
+		{
+			Prisoner->GetToolsComponent()->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+		else
+		{
+			Body->TickAnimation(Step, false);
+			Body->RefreshBoneTransforms();
+		}
+	}
+	return FTransform(Eyes, Camera->GetComponentLocation());
+#else
+	return FTransform::Identity;
 #endif
 }
 

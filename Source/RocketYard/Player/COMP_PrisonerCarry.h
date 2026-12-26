@@ -88,6 +88,9 @@ public:
 	FTransform HoldInBodyHands(const FVector& Half);
 	/** The same for something that has a place of its own (Middle, world): only the hands go there */
 	void HoldInBodyHandsAt(const FVector& Half, const FVector& Middle);
+	/** G-181, in the same frame after HoldInBodyHands: one of the two hands (FRYHandRig::Left, Right) lets go and slaps what the other one holds.
+	 *  Palm: its middle, from the middle of the thing; all three along the body's forward, right and up */
+	void SwingHoldingHand(int32 Side, const FVector& At, const FVector& Palm, const FVector& Fingers, float Weight);
 	/** ... measured on a mesh that hangs before him */
 	void HoldMeshInBodyHands(const UStaticMeshComponent* Mesh);
 	/** For the body's animation; false when nothing was held in this or the last frame */
@@ -143,6 +146,17 @@ private:
 	FVector HoldHalf = FVector::ZeroVector;
 	FVector HoldMiddle = FVector::ZeroVector; // the body mesh's space
 	uint64 HoldFrame = 0; // the frame after the last call; 0: never
+	/** G-181: SwingHoldingHand */
+	struct FSwing
+	{
+		int32 Side = INDEX_NONE;
+		FVector At = FVector::ZeroVector;
+		FVector Palm = FVector::RightVector;
+		FVector Fingers = FVector::UpVector;
+		float Weight = 0.f;
+		uint64 Frame = 0;
+	};
+	FSwing Swing;
 	FVector CarryPointRest = FVector::ZeroVector;
 	bool bCarryPointMoved = false;
 	TWeakObjectPtr<AActor> MeasuredActor;
