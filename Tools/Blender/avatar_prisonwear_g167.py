@@ -43,7 +43,8 @@ class Avatar(Avatar):
             side = [f for f in bm.faces if (f.calc_center_median().x - self.cx) * s > 0]
             r = bmesh.ops.bisect_plane(bm, geom=list({v for f in side for v in f.verts}) + list({e for f in side for e in f.edges}) + side, dist=1e-5,
                                        plane_co=(self.cx + s * self.CUT, 0, 0), plane_no=(s, 0, 0), clear_inner=True)
-            edge = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
+            drop_scraps(bm, s, self.cx)
+            edge = [e for e in r["geom_cut"] if e.is_valid and isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
             vs = list({v for e in edge for v in e.verts})
             if len(vs) < 6:
                 continue

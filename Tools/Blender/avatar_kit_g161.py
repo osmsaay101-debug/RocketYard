@@ -732,6 +732,29 @@ class Avatar(LongArms):
 CUT = .285                                                                                          # where the owner's own arms end
 
 
+def drop_scraps(bm, s, cx, least=.36):
+    """After the cut: what no longer hangs on the arm (the hem of a wide shirt) floated in his view."""
+    seen, gone = set(), []
+    for v0 in bm.verts:
+        if v0 in seen or (v0.co.x - cx) * s <= 0:
+            continue
+        piece, todo = [], [v0]
+        seen.add(v0)
+        while todo:
+            v = todo.pop()
+            piece.append(v)
+            for e in v.link_edges:
+                o = e.other_vert(v)
+                if o not in seen:
+                    seen.add(o)
+                    todo.append(o)
+        if max((v.co.x - cx) * s for v in piece) < least:
+            gone += piece
+    if gone:
+        print("[G167] scraps dropped: %d verts" % len(gone))
+        bmesh.ops.delete(bm, geom=gone, context="VERTS")
+
+
 def clean_cut(ob, cx, cap, rim=.0085, deep=.050):
     """G-167: his arms end in a straight cut at |x| = CUT (teeth of triangles stood there). A sleeve's edge turns in by the cloth's thickness and has an inside for the
     first centimetres; the bare arm gets a lid (cap)."""
@@ -752,7 +775,8 @@ def clean_cut(ob, cx, cap, rim=.0085, deep=.050):
         side = [f for f in bm.faces if (f.calc_center_median().x - cx) * s > 0]
         r = bmesh.ops.bisect_plane(bm, geom=list({v for f in side for v in f.verts}) + list({e for f in side for e in f.edges}) + side, dist=1e-5,
                                    plane_co=(cx + s * CUT, 0, 0), plane_no=(s, 0, 0), clear_inner=True)
-        edge = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
+        drop_scraps(bm, s, cx)
+        edge = [e for e in r["geom_cut"] if e.is_valid and isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
         vs = list({v for e in edge for v in e.verts})
         if len(vs) < 6:
             continue

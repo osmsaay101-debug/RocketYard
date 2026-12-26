@@ -13,6 +13,7 @@ Oynanış, sunucu kodu ve RPC zamanları da değişmedi.
 - **Kart:** Parmak uçları kartın içinden çıkıyordu.
 - **Vuruş:** Kazma ve balta geri çekilmeden ileri dürtülüyordu.
 - **Boş eller:** Dururken ekranın altında yalnızca ten rengi iki tümsek vardı. Yürürken sadece boğumlar görünüyordu. Kol sallanması adımlardan hızlıydı.
+
 ## Ne değişti
 
 - **Kol artık elin peşinden gidiyor.** Önce el eşyaya oturuyor, sonra dirsek yerini buluyor. Bilek en çok 46 derece bükülüyor.
@@ -39,12 +40,13 @@ Resimler: `el_aletler.jpg`, `el_tasima.jpg`, `el_gunluk.jpg`. Hepsinde solda esk
 
 ## Bilinen eksikler
 
+- En iri bedende kapitone mont giyen oyuncu bench press sırasında aşağı bakarsa montun kol ucu ekranın kenarında biraz görünüyor. Diğer kıyafetlerde görünmüyor.
 - Kutu gibi düz yanlı eşyada avuç hâlâ yaklaşık 1,5 cm içeri giriyor. Oyuncunun baktığı yerden belli olmuyor.
 - Bench press'in bir aşamasında ve dips'te eller ekranın dışında kalıyor.
-- 110 derece görüş açısında kazma vururken sol kolun ucu biraz görünüyor. Uç kapalı, içi boş görünmüyor. Oyunda görüş açısı şu an 90 derece, orada görünmüyor.
+- 110 derece görüş açısında kazma vururken sol kolun ucu biraz görünüyor. Uç kapalı, içi boş görünmüyor. Oyunda görüş açısı şu an 90 derece. Mahkûm tulumuyla orada hiçbir durumda görünmüyor.
 
 ## Denenmeyen
 
-- Gerçek oyunda elle oynanmadı. İki oyunculu deneme de yapılmadı.
+- Gerçek oyunda elle oynanmadı. İki oyunculu otomatik test (doğma, yürüme, koşma, zıplama) 14/14 geçti, ama elde eşyayla iki kişi denenmedi.
 - Oltayı fırlatma ve balığı çekme anının resmi çekilmedi.
 - 110 derece görüş açısı resimle denendi. 4:3 ekran yalnızca hesapla kontrol edildi.
