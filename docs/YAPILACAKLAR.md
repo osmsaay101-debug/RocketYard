@@ -4225,7 +4225,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
-  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarındaydı; aynı gün kullanıcının isteğiyle bitirildi.
 
 - [x] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — ✅ 2026-12-26 · Kişi 3 · d721349e · PR #198
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`

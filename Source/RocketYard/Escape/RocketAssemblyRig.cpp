@@ -744,6 +744,15 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 	{
 		URYTactileFX::Sound(this, Asset, Sfx, At, Volume, Pitch);
 	};
+	// G-173: the bits of a puff are opaque; so close to the eye they stay small, or they cover the board
+	auto Near = [](FRYBurstParams Puff)
+	{
+		Puff.Count *= 2;
+		Puff.SizeCm = 0.7f;
+		Puff.EndSizeScale = 1.8f;
+		Puff.Life = 0.7f;
+		return Puff;
+	};
 	switch (Event.Id)
 	{
 	case RYRocket::EvTaskStart:
@@ -785,7 +794,7 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		const RYRocket::FSeamPoint& P = Work.Seam[FMath::Clamp(Index, 0, RYRocket::NumSeam - 1)];
 		const FVector Hole = Rig.TransformPosition(RocketRig::OnBoard(RocketRig::MiddleBoard, P.X, P.Y, 1.0));
 		Play(BoltStripSound, ERYProcSfx::Hiss, Hole, 0.8f, 1.3f);
-		URYTactileFX::Burst(this, Hole, FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 6), WeldSmokeFX);
+		URYTactileFX::Burst(this, Hole, FVector::UpVector, Near(FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 6)), WeldSmokeFX);
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.2f, 0.f, 0.3f));
 		Note(TEXT("Delindi! Tek yerde durma."), ERYTactileHudTone::Bad);
 		break;
@@ -811,7 +820,7 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		break;
 	case RYRocket::EvSetback:
 		Play(BoltStripSound, ERYProcSfx::Crack, Here, 1.f, 0.7f);
-		URYTactileFX::Burst(this, Here, Front, FRYBurstParams::Smoke(FLinearColor(0.3f, 0.27f, 0.24f), 8));
+		URYTactileFX::Burst(this, Here, Front, Near(FRYBurstParams::Smoke(FLinearColor(0.3f, 0.27f, 0.24f), 8)));
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.6f, 0.f, 0.8f), FRotator(0.f, 0.f, 1.4f));
 		Note(TEXT("Sarsıntı işin yarısını söktü!"), ERYTactileHudTone::Bad);
 		break;

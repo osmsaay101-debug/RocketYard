@@ -15,6 +15,22 @@
 
 namespace RocketTaskView
 {
+	/** The worker's eye is half a metre away: the puffs of URYTactileFX are opaque balls of 10-20 cm and would cover all he sees. Rust falls down in crumbs */
+	FRYBurstParams Grit(const FLinearColor& Color, int32 Count)
+	{
+		FRYBurstParams P = FRYBurstParams::Dust(Color, Count * 2);
+		P.bSpheres = false; P.Speed = 70.f; P.Gravity = 700.f; P.Drag = 0.8f; P.Life = 0.5f; P.SizeCm = 0.6f; P.EndSizeScale = 0.4f;
+		return P;
+	}
+
+	/** The same for the steam of a valve */
+	FRYBurstParams Whiff(int32 Count)
+	{
+		FRYBurstParams P = FRYBurstParams::Steam(Count);
+		P.Speed = 150.f; P.Life = 0.5f; P.SizeCm = 0.8f; P.EndSizeScale = 2.2f;
+		return P;
+	}
+
 	// The models of Tools/Blender/build_rocket_tasks_g173.py are made for these places (pictures_a and pictures_b there show the same)
 	const TCHAR* const Models[] = {
 		TEXT("RivetSheet"), TEXT("Rivet"), TEXT("Hammer"), TEXT("PanelFrame"), TEXT("Arrow"), TEXT("Panel"), TEXT("Bubble"), TEXT("Peg"), TEXT("Glove"), TEXT("SandPlate"),
@@ -595,7 +611,7 @@ void ARocketTaskView::TaskEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Even
 		if (Kind == RYRocket::TaskValves)
 		{
 			Play(Site ? Site->FuelOverflowSound.Get() : nullptr, ERYProcSfx::Hiss, 0.4f, 1.3f);
-			URYTactileFX::Burst(this, There, FVector::UpVector, FRYBurstParams::Steam(5));
+			URYTactileFX::Burst(this, There, FVector::UpVector, RocketTaskView::Whiff(5));
 		}
 		else if (Kind != RYRocket::TaskSpark)
 		{
@@ -613,7 +629,7 @@ void ARocketTaskView::TaskEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Even
 		if (Kind == RYRocket::TaskValves)
 		{
 			Play(Site ? Site->FuelOverflowSound.Get() : nullptr, ERYProcSfx::Hiss, 1.f, 0.8f);
-			URYTactileFX::Burst(this, There, FVector::UpVector, FRYBurstParams::Steam(12));
+			URYTactileFX::Burst(this, There, FVector::UpVector, RocketTaskView::Whiff(12));
 		}
 		else if (Kind == RYRocket::TaskCables || Kind == RYRocket::TaskSpark || Kind == RYRocket::TaskRivets)
 		{
@@ -621,7 +637,7 @@ void ARocketTaskView::TaskEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Even
 		}
 		else
 		{
-			URYTactileFX::Burst(this, There, Front, FRYBurstParams::Dust(FLinearColor(0.42f, 0.26f, 0.16f), 6));
+			URYTactileFX::Burst(this, There, Front, RocketTaskView::Grit(FLinearColor(0.42f, 0.26f, 0.16f), 6));
 		}
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.3f, 0.3f, 0.f), FRotator(0.f, 0.f, 1.f));
 		Say(Words[Kind], ERYTactileHudTone::Bad);
@@ -634,7 +650,7 @@ void ARocketTaskView::TaskEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Even
 			Play(nullptr, ERYProcSfx::Rustle, 0.4f, 0.8f + 0.5f * static_cast<float>(Event.B));
 			if (Event.A > 0)
 			{
-				URYTactileFX::Burst(this, There, (Front + FVector(0.f, 0.f, -0.5f)).GetSafeNormal(), FRYBurstParams::Dust(FLinearColor(0.40f, 0.20f, 0.10f), 3));
+				URYTactileFX::Burst(this, There, (Front + FVector(0.f, 0.f, -0.5f)).GetSafeNormal(), RocketTaskView::Grit(FLinearColor(0.40f, 0.20f, 0.10f), 3));
 			}
 			break;
 		case RYRocket::TaskValves: Play(Ratchet, ERYProcSfx::Ratchet, 0.35f, 0.6f + 0.4f * static_cast<float>(Event.B)); break;
@@ -697,7 +713,7 @@ void ARocketTaskView::TaskPulse(int32 Kind)
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Where, 0.7f, 0.75f * Pitch);
 		break;
 	case RYRocket::WorkScrape:
-		URYTactileFX::Burst(this, Where, Front, FRYBurstParams::Dust(FLinearColor(0.40f, 0.20f, 0.10f), 4));
+		URYTactileFX::Burst(this, Where, Front, RocketTaskView::Grit(FLinearColor(0.40f, 0.20f, 0.10f), 4));
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, Where, 0.6f, Pitch);
 		break;
 	case RYRocket::WorkChain:
