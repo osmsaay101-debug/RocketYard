@@ -58,7 +58,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
 
 #### Balıkçılık
 
-- [ ] **G-195** Tutulan balıktan bir tane gelsin, kesilen balıktan yağ gelmesin
+- [ ] **G-195** Tutulan balıktan bir tane gelsin, kesilen balıktan yağ gelmesin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-195-kisa-duzeltmeler
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.cpp`, `WorkStations/FishSurgery.cpp`
   - **Sorun:** Yanında balık tutan biri varken ikinci tokattan sonra fazladan bir balık veriliyor. Bu, birlikte çalışma ödülü olarak konmuştu ama kopya gibi görünüyor. Balık kesilince iç yağı da veriliyor.
   - **Yapılacak:** Fazladan balığı, "+2 tuttun" yazısını ve istatistiğe iki yazılmasını kaldır. `GiveTallow()` çağrısını ve el doluyken yere düşen yağı kaldır.
@@ -68,7 +68,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     - [ ] İki kişi yan yana balık tutunca herkese bir balık geliyor.
     - [ ] Kesimden sonra elde, çantada ve yerde yağ yok.
 
-- [ ] **G-196** Ortalamadan ağır balıktan kesin mücevher çıksın
+- [ ] **G-196** Ortalamadan ağır balıktan kesin mücevher çıksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-195-kisa-duzeltmeler
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_FishGems.*`, `WorkStations/SeaCatch.cpp` (`GemChance`, `RollGems`)
   - **Sorun:** Ortalamanın biraz üstündeki balıkta mücevher şansı %15'ten başlıyor, en çok %95. Çıkanların çoğu gümüş (pay 60).
   - **Yapılacak:** Ağırlık türünün ortalamasını geçince en az bir mücevher kesin çıksın. Gümüşü tablodan çıkar. Paylar: inci 35, altın 30, yakut 20, zümrüt 10, elmas 5.
@@ -231,7 +231,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Odunculuk
 
-- [ ] **G-211** Ağaçtan yalnız odun çıksın
+- [ ] **G-211** Ağaçtan yalnız odun çıksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-195-kisa-duzeltmeler
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.cpp` (`Fell`), `WorkStations/TreeDebris.*`, `Content/Data/DT_Economy.*` (`WatchChance`), `DT_WorkDrops.*` (`WoodGoldWatch`)
   - **Sorun:** Devrilen ağaçtan %6 olasılıkla kaçak altın saat çıkıyor.
   - **Yapılacak:** Ağaçtan değerli eşya ve kaçak çıkmasını kaldır.
