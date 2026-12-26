@@ -78,7 +78,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     - [x] Derleme geçiyor.
     - [x] Testte ortalamanın üstündeki 1000 balığın hepsinden mücevher çıkıyor, paylar tabloya uyuyor.
 
-- [ ] **G-197** Balık karaya gelince çekişme bitsin, tokatlarken balık bükülmesin
+- [ ] **G-197** Balık karaya gelince çekişme bitsin, tokatlarken balık bükülmesin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/FishFight.*`, `WorkStations/CaughtSeaActor.*`, `Player/COMP_PrisonerTools.cpp`, `FishFightTest.cpp`
   - **Sorun:** Balık kıyıya geldikten sonra çekişme, oyuncu oltayı kaldırana ya da tuşu basılı tutana kadar sürüyor; bu sırada "yukarı bak", "sola yatır" yazıları kalabiliyor. Elde tokatlanan balık garip açılara dönüyor.
   - **Yapılacak:** Balık iskeleye ya da karaya ulaştığı anda çekişme bitsin, yönlendirme yazıları kapansın. Tokatta balık avuç içindeki sabit bir noktadan tutulsun, kısa ve temiz sarsılsın.
@@ -87,7 +87,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     - [ ] Karadaki balıkta çekişme yazısı görünmüyor (iskele ve kıyı ayrı ayrı).
     - [ ] Tokat resimlerinde balık elde düzgün duruyor (küçük ve büyük balık).
 
-- [ ] **G-198** Orkinos sırta iple asılsın, kotada 4 balık sayılsın
+- [ ] **G-198** Orkinos sırta iple asılsın, kotada 4 balık sayılsın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/QuotaDropoffActor.*`, `Content/Data/DT_SeaCatch.*`
   - **Sorun:** Orkinos sepete zaten sığmıyor ama elde taşınıyor. Kotada 3 balık sayılıyor.
   - **Yapılacak:** Bayıltılan orkinos iple sırta asılsın, eli meşgul etmesin; diğer oyuncular ve gölge de görsün. Tartıda ve kotada 4 sayılsın.
@@ -97,7 +97,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     - [ ] Teslim edince kota 4 artıyor.
     - [ ] Bayılma, tuk tuk, yüzme ve oyundan çıkma sırasında orkinos kaybolmuyor ya da çoğalmıyor.
 
-- [ ] **G-199** Balıkçı kulübesinin yanına yem öğütücü
+- [ ] **G-199** Balıkçı kulübesinin yanına yem öğütücü — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 3 (model ve yer), Kişi 2 (kod) · **Boyut:** M · **Dosyalar:** `WorkStations/BaitGrinder.*` (yeni), `Map_Island_Main.umap`
   - **Sorun:** Mundar balık kotaya geçmiyor, hiçbir işe yaramıyor ve yerde birikiyor.
   - **Yapılacak:** Etkileşimli bir öğütücü. Mundar balık `[E]` ile atılınca kısa ses ve efekt oynasın, oyuncu $3–$8 alsın. Yem verilmez. Tutar tablodan okunur, sunucu verir.
@@ -106,7 +106,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
     - [ ] Mundar balık kabul ediliyor, sağlam balık edilmiyor; para bir kez veriliyor.
     - [ ] Misafir de makineyi çalışırken görüyor ve duyuyor.
 
-- [ ] **G-200** İskeledeki ipler kalksın
+- [ ] **G-200** İskeledeki ipler kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-197-balikcilik
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main.umap`, iskele modelleri, `Tools/UE5/dorm_pier_layout_g28.json`
   - **Yapılacak:** Ana adanın iskelesindeki ipleri kaldır: ayrı nesneyse haritadan sil, modelin parçasıysa modelden temizleyip yeniden içe aktar.
   - **⚠️ Karar:** Plan hangi iskele olduğunu yazmıyor; balıkçı iskelesi varsayıldı. Koğuş adasının iskelesinde de ip var (`SM_Dorm_Pier_RopeCoil`).
