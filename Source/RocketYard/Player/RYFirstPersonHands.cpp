@@ -352,6 +352,12 @@ void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransfo
 	Small[Side] = { InView, Pose, GFrameCounter };
 }
 
+void URYFirstPersonHands::HoldFish(const FRYFishGrip& Holds)
+{
+	FishGrip = Holds;
+	FishFrame = GFrameCounter;
+}
+
 void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarget, int32 OnlySide)
 {
 	const ACH_Prisoner* P = Prisoner();
@@ -359,7 +365,7 @@ void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarge
 	{
 		return;
 	}
-	const bool bBusy = Hands[FRYHandRig::Right].Mode == EMode::Between;
+	const bool bBusy = Hands[FRYHandRig::Right].Mode == EMode::Between || Hands[FRYHandRig::Right].Mode == EMode::Fish;
 	const bool bBoth = Gesture == ERYHandGesture::Throw && bBusy;
 	if (bBusy && !bBoth)
 	{
@@ -472,6 +478,34 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FH
 	Goal.Turn = FRYHandRig::TurnLying(Side, Goal.Fingers, Palm, Fingers);
 	Goal.Wrist = Touch - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Fingers));
 	return Goal;
+}
+
+URYFirstPersonHands::FGoal URYFirstPersonHands::FishGoal(int32 Side) const
+{
+	FGoal Goal;
+	Goal.Mode = EMode::Fish;
+	Goal.Anchor = Mirror(HeldAnchor, Side);
+	Goal.Fingers = FRYHandRig::RoundHandle(FishGrip.Radius);
+	Goal.Turn = Rig.TurnOnShaft(Side, Goal.Fingers, FishGrip.Along, Mirror(FVector(0.93, -0.30, 0.20), Side));
+	const FVector At = FishGrip.Grip + FishGrip.Along * (4.6 * Sign(Side)) + Mirror(FVector(0.0, FishGrip.Apart, 0.0), Side); // the right hand above the left one
+	Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Fingers));
+	return Goal;
+}
+
+FRYFingers URYFirstPersonHands::ApplySlap(int32 Side, const FRYFingers& Fingers)
+{
+	FHand& Hand = Hands[Side];
+	if (Hand.Mode != EMode::Fish || FishGrip.SlapSide != Side || FishGrip.SlapWeight <= 0.f)
+	{
+		return Fingers;
+	}
+	const double Weight = FishGrip.SlapWeight;
+	const FQuat Turn = Rig.TurnByPalm(Side, FishGrip.SlapPalm, FishGrip.SlapFingers);
+	const FVector Wrist = FishGrip.SlapAt - Turn.RotateVector(FRYHandRig::HoldCentre(Side, ERYHandPose::Flat));
+	Hand.GestureWeight = FishGrip.SlapWeight; // the arm comes from further back, as with every gesture
+	Hand.Pos = FMath::Lerp(Hand.BasePos, Wrist, Weight);
+	Hand.Turn = FQuat::Slerp(Hand.BaseTurn, Turn, Weight).GetNormalized();
+	return Weight > 0.35 ? FRYFingers(ERYHandPose::Flat) : Fingers;
 }
 
 URYFirstPersonHands::FGoal URYFirstPersonHands::PropGoal(const FTransform& Rel, float Radius) const
@@ -835,6 +869,12 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			Goals[1] = SeatGoal(1, *Seat, Eye);
 			Scale = 1.f;
 		}
+		else if (FishFrame != 0 && GFrameCounter - FishFrame <= 1 && P->GetHeldFloppingFish()) // G-181
+		{
+			Goals[0] = FishGoal(0);
+			Goals[1] = FishGoal(1);
+			Scale = 1.f;
+		}
 		else if (FindHeldThing(Thing))
 		{
 			Goals[0] = BetweenGoal(0, Thing);
@@ -872,7 +912,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			Goals[s].Pole = Mirror(ElbowPole, s);
 		}
 		ApplyGoal(s, Goals[s], Dt);
-		SetPose(Hands[s], ApplyGesture(s, Goals[s].Fingers, Dt));
+		SetPose(Hands[s], ApplySlap(s, ApplyGesture(s, Goals[s].Fingers, Dt)));
 		BlendFingers(s, Dt);
 		// The arm of a reaching hand comes from further back: seen along the forearm, with the fingers beyond it instead of behind it
 		const FVector Reaching = Hands[s].Gesture == ERYHandGesture::Punch ? PunchAnchor : GestureAnchor;

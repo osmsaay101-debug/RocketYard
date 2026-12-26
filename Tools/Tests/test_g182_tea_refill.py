@@ -1,6 +1,6 @@
 # G-182 - The way of a tea glass, host against guest and with the real keys: both drink theirs up at the okey table, get up, light a cigarette and take the empty
 # glass in the same moment (the cigarette goes by itself). At the canteen the host points at the kiwi jar, the guest at the strawberry one; they put the glasses
-# back, and each reads on the other's glass what is in it. Then the same at night, before the shut canteen: banana and tea.
+# back, and each reads on the other's glass what is in it. Then the same at night, before the shut canteen: banana and plain oralet.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g182_tea_refill.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -114,6 +114,12 @@ def small(t):
     return t.replace("\u0130", "i").replace("I", "\u0131").lower()
 
 
+def no_guards():
+    """At night they come and tase whoever stands about in the yard, and who lies on the ground takes no glass"""
+    for g in T.actors(0, unreal.AI_GuardPatrol):
+        g.destroy_actor()
+
+
 def reads(what, *words):
     """words: for the host, for the guest"""
     for k in (0, 1):
@@ -155,8 +161,8 @@ STEPS += [
     (0.2, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_at(45, -64, 115)), (0.6, lambda: reads("looks at the packs", "Doldur")),
     (0.1, lambda: face_at(75, 20, 80)), (0.6, lambda: reads("looks below the counter", "Doldur")),
 ] + fill("kivi", "cilek", ("Kivi Oraleti Doldur", "Çilek Oraleti Doldur"), "day") + back(("Kivi Oraleti", "Çilek Oraleti"), "table_day") + [
-    (0.2, lambda: T.gm().advance_phase()), (0.5, lambda: T.gm().advance_phase()), (9.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))),
+    (0.1, no_guards), (0.2, lambda: T.gm().advance_phase()), (0.5, lambda: T.gm().advance_phase()), (9.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))),
     (0.1, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: reads("full glasses", "Kivi Oraleti Bardağını Al", "Çilek Oraleti Bardağını Al")), (0.1, lambda: key("E")),
     (1.2, lambda: levels("both have taken theirs at night", "-1 -1 5 5")),
-] + fill("muz", "cay", ("Muz Oraleti Doldur", "Çay Doldur"), "night") + back(("Muz Oraleti", "Çay"), "table_night")
+] + fill("muz", "oralet", ("Muz Oraleti Doldur", "Oralet Doldur"), "night") + back(("Muz Oraleti", "Oralet Bardağını Al"), "table_night")
 T.run("g182_tea_refill", STEPS)

@@ -4438,9 +4438,10 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sorun:** (2026-12-26, kullanıcı) "balık tutma mekaniğinde animasyon ekle balığı gerçekten iki defa sağlı sollu tokatlayalım". Şu an sol tıkta yalnız ses çıkıyor ve balık biraz sallanıyor, el hareket etmiyor. İkinci tokatta balık hemen mala dönüştüğü için o tokat hiç görünmüyor.
   - **Yapılacak:** Canlı balık başı yukarıda tutulur. İlk tokat sağ elle sağdan, ikincisi sol elle soldan iner; öteki el balığı tutmaya devam eder. Balığın başı vurulan yöne savrulur, ses ve damlalar temas anında çıkar. İkinci tokattan sonra balık kısa süre baygın sarkar, sonra ele geçer. Diğer oyuncular da tokadı gövdede görür. Sayımı yine sunucu yapar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
+    - [x] Derleme geçiyor.
+    - [x] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
     - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
+  - ⚠️ Kısmen: iki tokat motorun içinden alınan karelerde kendi görüşünde ve gövdede kontrol edildi (kefal, kirpi balığı). Gerçek oyunda, iki oyuncuyla denenmedi.
 
 - [ ] **G-182** Boş çay bardağı kantinde her durumda doluyor, kivi / oralet / muz / çilek çeşitleri — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-182-cay-dolum
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/TableTea.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `DT_Canteen`, `M_Yard_TeaLevel`, `SM_Canteen_Cay/Kivi/Oralet/Muz/Cilek`

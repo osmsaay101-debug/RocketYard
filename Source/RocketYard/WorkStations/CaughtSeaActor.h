@@ -26,6 +26,8 @@ enum class ECaughtSeaState : uint8
  * Physical catch spawned on shore when reeling succeeds:
  * - The fish flops toward the ocean and escapes if not picked up in time.
  * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] only, G-177) turns it into goods (FRYSeaCatch::FishItem).
+ * - G-181: it is held upright, head up. The first slap comes from the right, the second one from the left (FRYFishSlap); after that it hangs limp
+ *   for a moment before it is his.
  * G-163: junk is a thing of its own (UCOMP_SeaJunk::Land), the shark too (ASeaShark).
  */
 UCLASS(Blueprintable)
@@ -68,6 +70,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
 
+	/** G-181, the holder's own machine: he clicked. Shows the slap at once and returns true when the server is to be told; a click while the last
+	 *  slap is still on its way is kept and comes right after it */
+	bool WantSlap();
+
 	/** Server: the holder lets go (tased, knocked down): the fish falls at its feet and flops again.
 	 *  G-103: bOnPurpose = the drop key: anybody may take it from then on, and it lies there for StillSecondsEach before it makes
 	 *  for the sea; false = there is no dry ground, he keeps it */
@@ -92,7 +98,7 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayCatchSFX(uint8 SfxMode, const FVector& Loc);
-	// SfxMode: 0 = Catch, 1 = SplashEscape, 2 = FishSlap
+	// SfxMode: 0 = Catch, 1 = SplashEscape, 2 = the first slap begins, 3 = the second one (G-181: heard when the hand is there)
 
 	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	ESeaCatchType CatchType = ESeaCatchType::Mackerel;
@@ -136,6 +142,21 @@ private:
 	/** G-158, server: who held it is gone (he left the game): it falls down where it is and is everybody's */
 	void DropByItself();
 	float HeldByNobody = 0.f;
+	// ---- G-181: the slaps, on every machine; nothing here decides anything
+	void StartSlap(int32 Index);
+	void UpdateSlap(float DeltaTime);
+	/** Between his hands: upright, the head thrown aside by a slap */
+	void ShowInHands();
+	/** The slap that is shown (0, 1), and since when; long ago = none */
+	int32 SlapIndex = INDEX_NONE;
+	float SlapTime = 100.f;
+	bool bSlapWanted = false;
+	/** Server: knocked out, his in a moment */
+	FTimerHandle KnockedOutTimer;
+	void GiveKnockedOut();
+	/** Server: it gets away in that moment: awake again, one more slap */
+	void WakeUp();
+
 	/** Server: he has it now, as goods; this one is gone */
 	void GiveFishTo(ACH_Prisoner* To);
 	/** G-177, server: he has it. It is given once, whoever slaps or reaches for it in the frame it goes */
@@ -149,7 +170,6 @@ private:
 	float FlightAlpha = 0.f;
 	float FlopClock = 0.f;
 	float FlopTotalTime = 0.f;
-	float SlapRecoilTimer = 0.f;
 	/** G-86: so long it stays where it fell */
 	float StillFor = 0.f;
 	/** G-86: fish that came with it, itself too; 0 = another one tells the angler */

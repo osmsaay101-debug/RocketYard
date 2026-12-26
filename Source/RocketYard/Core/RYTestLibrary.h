@@ -5,6 +5,7 @@
 #include "Core/RocketYardTypes.h"
 #include "Core/RYAvatarTypes.h"
 #include "Core/RY_PersistTypes.h"
+#include "WorkStations/SeaCatch.h"
 #include "RYTestLibrary.generated.h"
 
 class APrisonMiniGameActor;
@@ -215,6 +216,11 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static FString OwnHandsReport(ACH_Prisoner* Prisoner, const FRYOwnViewCase& Case);
+
+	/** G-181, pictures in the editor: he holds a wriggling fish of this kind and slaps it, Index 0 from the right, 1 from the left; the picture is Seconds
+	 *  after the click (below 0: no slap). bOwnView: his own hands and view, else the body the others see. Returns the camera's place */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FTransform SlapViewForTest(ACH_Prisoner* Prisoner, ESeaCatchType Kind, int32 Index, float Seconds, bool bOwnView);
 
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))

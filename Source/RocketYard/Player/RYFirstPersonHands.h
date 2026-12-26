@@ -44,6 +44,23 @@ struct FRYPushGrip
 	bool bTub = true;
 };
 
+/** G-181: a wriggling fish held upright with both hands, and the hand that slaps it meanwhile; camera space (cm) */
+struct FRYFishGrip
+{
+	/** The place between the two hands, and which way its head is from there */
+	FVector Grip = FVector::ZeroVector;
+	FVector Along = FVector::UpVector;
+	/** How thick it is there; a very thick one keeps the hands this far from its middle */
+	double Radius = 4.0;
+	double Apart = 0.0;
+	/** FRYHandRig::Left, Right, or none: the middle of its palm, where it looks and where the fingers point. Weight 0 = it still holds the fish */
+	int32 SlapSide = INDEX_NONE;
+	FVector SlapAt = FVector::ZeroVector;
+	FVector SlapPalm = FVector::RightVector;
+	FVector SlapFingers = FVector::UpVector;
+	float SlapWeight = 0.f;
+};
+
 /**
  * G-55: the two living hands of the own first-person view.
  *
@@ -103,6 +120,9 @@ public:
 	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter.
 	 *  InView: +Z along it, +X its front; the hand turns with it */
 	void HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView);
+
+	/** G-181, every frame while he holds a wriggling fish */
+	void HoldFish(const FRYFishGrip& Holds);
 
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. OnlySide: 0 = the left hand, 1 = the right one; below 0 it takes the free one */
@@ -220,7 +240,7 @@ protected:
 	float WidestGrip = 38.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat, Fish };
 
 	UPROPERTY(Transient)
 	TObjectPtr<URYFirstPersonSleeve> Sleeve;
@@ -300,6 +320,10 @@ private:
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
 	FGoal CardsGoal() const;
+	/** G-181: both hands closed round the fish, one above the other */
+	FGoal FishGoal(int32 Side) const;
+	/** ... and the one that slaps. Returns what its fingers should do */
+	FRYFingers ApplySlap(int32 Side, const FRYFingers& Fingers);
 	/** G-102: on the steering wheel, the handle or the rail, at their real place; without one the hand rests beside the hip */
 	FGoal SeatGoal(int32 Side, const FRYSeatGrips& Grips, const FTransform& Eye) const;
 	/** G-73: the palm against the outer side of the edge, the fingers over it. Fixed to the cart, not to the view. */
@@ -317,6 +341,9 @@ private:
 	void SetPose(FHand& Hand, const FRYFingers& Fingers);
 	void BlendFingers(int32 Side, float DeltaSeconds);
 	void WriteBones(const FVector (&Anchors)[2]);
+
+	FRYFishGrip FishGrip; // G-181
+	uint64 FishFrame = 0;
 
 	FTransform CardsFan;
 	FVector CardsShoulder = FVector::ZeroVector;
