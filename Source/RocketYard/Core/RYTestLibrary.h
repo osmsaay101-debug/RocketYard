@@ -19,6 +19,7 @@ class UButton;
 class UUserWidget;
 class UWidget;
 class APC_PrisonerController;
+class APlayerController;
 class ACH_Prisoner;
 class UCOMP_PrisonerInteraction;
 
@@ -39,6 +40,10 @@ public:
 	/** Moves Target to Location (no sweep, so overlaps fire) after DelaySeconds (0 = next tick) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void MoveLater(AActor* Target, FVector Location, float DelaySeconds = 0.f);
+
+	/** G-168, next tick: Player presses and lets go of a key; it goes the way of the real one, through his input bindings */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressGameKey(APlayerController* Player, FName KeyName);
 
 	/** On the next tick, gives Target a key press as if it had keyboard focus (runs its own key handler).
 	 *  A real key press through Slate is not used: in PIE the editor takes ESC to stop the session. */

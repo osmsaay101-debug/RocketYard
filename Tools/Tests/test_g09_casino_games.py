@@ -2,7 +2,7 @@
 #   1 the ship has seven slot machines, the wheel, the roulette and the blackjack table; both machines have them at the same places
 #   2 host and guest play different machines at the same time; the money is right to the coin, both see the same reels
 #   3 the wheel takes its price and pays the number it shows
-#   4 roulette: both put chips down by looking at the cloth, both say "ready", the ball lies on the same number, payouts by the rules,
+#   4 roulette: both put chips down by pointing at the cloth (G-168: the view stands still), both say "ready", the ball lies on the same number, payouts by the rules,
 #     a chip taken back is money back, no chip once the ball rolls
 #   5 blackjack: both at one table; only the one whose turn it is can act; the croupier's closed card is not known to the guest;
 #     payouts by what lies on the table
@@ -233,8 +233,8 @@ def c_roulette():
 
 
 def bet(k, field):
-    return [(0.25, lambda: look(k, one(k, unreal.RouletteTable).get_field_spot(field))), (0.35, lambda: S.__setitem__("pointed", st(one(k, unreal.RouletteTable))[5])),
-            (0.0, lambda: T.check("%s looks at field %d" % (WHO[k], field), S["pointed"] == field, "%d" % S["pointed"])), (0.0, lambda: click(k))]
+    return [(0.25, lambda: one(k, unreal.RouletteTable).point_for_test(field)), (0.35, lambda: S.__setitem__("pointed", st(one(k, unreal.RouletteTable))[5])),
+            (0.0, lambda: T.check("%s points at field %d" % (WHO[k], field), S["pointed"] == field, "%d" % S["pointed"])), (0.0, lambda: click(k))]
 
 
 def c_chips():
@@ -250,7 +250,7 @@ def c_back():
 
 def look_wheel():
     for k in (0, 1):
-        look(k, at(one(k, unreal.RouletteTable), 72, 0, 92))
+        one(k, unreal.RouletteTable).point_for_test(1000)
 
 
 def ready():
@@ -261,7 +261,7 @@ def ready():
 def c_spin():
     a = st(table())
     T.check("all are ready: the ball runs at once", a[0] == 2, "%s" % a)
-    look(0, one(0, unreal.RouletteTable).get_field_spot(20))
+    one(0, unreal.RouletteTable).point_for_test(20)
 
 
 def c_late():
@@ -377,7 +377,7 @@ steps = [
     (0.3, s_roulette), (0.8, s_roulette_use), (1.0, c_roulette),
 ] + bet(0, 45) + bet(0, 17) + bet(1, 41) + bet(1, 30) + [
     (0.8, c_chips), (0.1, lambda: T.shot(1, "roulette_chips")),
-] + [(0.25, lambda: click(1, alt=True))] * 4 + [(0.4, lambda: click(1)), (0.8, c_back), (0.2, look_wheel), (0.4, ready), (1.2, c_spin),
+    (0.4, lambda: click(1, alt=True)), (0.8, c_back), (0.2, look_wheel), (0.4, ready), (1.2, c_spin),
     (0.4, lambda: click(0)), (0.8, c_late), (0.6, look_wheel), (0.6, lambda: T.shot(0, "roulette_ball")),
     ("until", 9.0, lambda: st(table())[0] == 3, "the ball lies still"), (0.7, c_number), (0.8, lambda: T.shot(0, "roulette_result")),
     (0.5, s_blackjack), (0.8, s_blackjack_go), (0.8, s_blackjack_use), (1.0, c_blackjack), (0.2, pull), (0.7, c_bets),

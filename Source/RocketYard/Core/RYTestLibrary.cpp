@@ -27,6 +27,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
 #include "Net/VoiceConfig.h"
+#include "InputKeyEventArgs.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FishingBobber.h"
@@ -59,6 +60,25 @@ void URYTestLibrary::ClickLater(UButton* Button)
 				Clicked->OnClicked.Broadcast();
 			}
 		});
+	}
+#endif
+}
+
+void URYTestLibrary::PressGameKey(APlayerController* Player, FName KeyName)
+{
+#if !UE_BUILD_SHIPPING
+	if (UWorld* World = Player ? Player->GetWorld() : nullptr)
+	{
+		for (const EInputEvent Event : { IE_Pressed, IE_Released })
+		{
+			RunLater(World, Event == IE_Pressed ? 0.f : 0.1f, [Weak = TWeakObjectPtr<APlayerController>(Player), KeyName, Event]()
+			{
+				if (APlayerController* PC = Weak.Get())
+				{
+					PC->InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, FKey(KeyName), Event, FPlatformTime::Cycles64()));
+				}
+			});
+		}
 	}
 #endif
 }

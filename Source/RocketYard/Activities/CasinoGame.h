@@ -93,6 +93,8 @@ struct ROCKETYARD_API FCasinoRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wheel") TArray<int32> WheelPrizes = { 10, 5, 50, 2, 20, 5, 100, 0 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") TArray<int32> RouletteChips = { 5, 10, 25, 50 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") int32 RouletteMaxPerField = 200;
+	/** G-168: one player's chips lie on so many places at most */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") int32 RouletteMaxFields = 12;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") float RouletteBetSeconds = 18.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") TArray<int32> BlackjackChips = { 10, 25, 50, 100 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") int32 BlackjackMaxStake = 200;
