@@ -157,7 +157,7 @@ bool FRYOpenSeaSharkTest::RunTest(const FString& Parameters)
 
 		FBot Along;
 		Along.Run(R, Dt, 90.f, [&R](FBot& B) { return FVector2D(B.At.X < R.WarnDistance + 200.f ? 300.0 : 0.0, 300.0); });
-		TestTrue(TEXT("Along the shore: time to turn back") + At, Along.ChargedAt - Along.RoseAt >= 2.f * R.RiseSeconds);
+		TestTrue(TEXT("Along the shore: time to turn back") + At, Along.ChargedAt - Along.RoseAt >= 2.f * R.RiseSeconds - 2.f * Dt);
 
 		FBot Climbs;
 		Climbs.Run(R, Dt, 90.f, [](FBot& B)

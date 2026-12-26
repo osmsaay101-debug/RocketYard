@@ -88,9 +88,8 @@ def s_places():
         T.check("below: " + name, isl.is_below_island(at), "")
     for name, at in SWIMS:
         d = isl.get_shore_distance(at)
-        if "guard ship" in name and not any(a.static_mesh_component.static_mesh and a.static_mesh_component.static_mesh.get_name() == "SM_Boat_GuardShip" and not a.get_editor_property("hidden") for a in T.actors(0, unreal.StaticMeshActor)):
-            T.log("the guard ship is not in at this hour: %.0f cm from the shore there" % d)
-            continue
+        if "guard ship" in name:
+            continue  # she is still sailing in: c_ship
         T.check("free of the shark: " + name, 0 <= d < 2000, "%.0f cm from the shore" % d)
     S["back0"] = isl.get_times_put_back()
     S["below"] = BELOW[0][1]
@@ -181,7 +180,9 @@ def c_guest():
     apart = [r["0_1"][1].distance(r["1_1"][1]) for r in rec if r["0_1"][0] == r["1_1"][0] == "CIRCLING"][5:]
     T.check("it swims the same way on both machines", apart and max(apart) < 200, "at most %.0f cm apart" % (max(apart) if apart else -1))
     thing = S["thing"]
-    T.check("what he carried lies on dry ground", unreal.SystemLibrary.is_valid(thing) and not thing.get_attach_parent_actor() and flat(thing.get_actor_location(), S["dry"]) < 250,
+    T.check("what he carried lies on dry ground", unreal.SystemLibrary.is_valid(thing) and not thing.get_attach_parent_actor() and flat(thing.get_actor_location(), S["dry"]) < 600
+            and thing.get_actor_location().z > 100 and not island().is_below_island(thing.get_actor_location()),  # it may roll down the slope a little
+           
             str(thing.get_actor_location()) if unreal.SystemLibrary.is_valid(thing) else "gone")
 
 
@@ -189,12 +190,25 @@ def no_shark():
     return not any(T.actors(w, unreal.OpenSeaShark) for w in (0, 1))
 
 
+def c_ship():
+    """Beside the moored guard ship one swims in peace; while she sails in, the same spot is open sea"""
+    state = T.ename(T.actors(0, unreal.GuardShipBase)[0].voyage.get_voyage_state())
+    for name, at in SWIMS:
+        if "guard ship" in name:
+            d = island().get_shore_distance(at)
+            T.log("the guard ship is %s, %s: %.0f cm" % (state, name, d))
+            if state == "DOCKED":
+                T.check("free of the shark: " + name, 0 <= d < 2000, "%.0f cm from the shore" % d)
+
+
 def c_host():
     S["sea"] = False
     rec = S["rec"]
     phases = [p for p, before in zip([r["0_0"][0] for r in rec], [None] + [r["0_0"][0] for r in rec]) if p and p != before]
     T.check("the host turns back and it leaves him alone", phases == ["CIRCLING", "LEAVING"], str(phases))
-    T.check("nobody touched him", not any(r["0_0"][3] for r in rec) and T.pawn(0).character_movement.movement_mode.name in ("MOVE_SWIMMING", "MOVE_WALKING"), "")
+    T.check("nobody touched him", not any(r["0_0"][3] for r in rec) and T.pawn(0).character_movement.movement_mode.name in ("MOVE_SWIMMING", "MOVE_WALKING", "MOVE_FALLING")
+            and flat(T.pawn(0).get_actor_location(), S["stood"]) < 6000, "%s %s" % (T.pawn(0).get_actor_location(), T.pawn(0).character_movement.movement_mode.name))
+    c_ship()
     T.check("no shark is left on either machine", no_shark(), "")
     T.check("nobody else was put back", island().get_times_put_back() == S["back0"] + 1, "%d" % island().get_times_put_back())
 

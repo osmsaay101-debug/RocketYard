@@ -4151,6 +4151,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Birleşik kodla (2026-12-26 06:06): Guard.Awning, Bands, Road, Tricks, Turn, Ways geçti; duman testi 14/14. `DT_GuardRules` yeni rüşvet fiyatlarıyla içe aktarıldı.
   - ⚠️ Kısmen: `RocketYard.Guard.Mine` ("he sees the miner") ve `RocketYard.Guard.Throw` ("he runs", koşarak oyalama) kalıyor: `Source/RocketYard/AI_And_Events/GuardTurnTest.cpp`.
   - ⚠️ Kısmen: `RocketYard.DormEvening` "evening 5 (quota complete, rushed): the guard leaves the yard" kalıyor. Aynı hata G-171 olmadan, yalnız G-172 dalında da var; nedeni bulunmadı.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; kalan üç test yukarıda.
 
 - [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
@@ -4201,6 +4202,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
 
 - [ ] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-174-cila
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`
@@ -4235,6 +4237,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Uzun gün ve gece G-172 ile, tente G-171 ile, deniz tabanı G-169 ile geldi. Yarım kod `feat/k3-g-174-masa`, `-sigara`, `-arac` dallarında; main'e alınmadı. Kalanlara başlanmadı.
 
 - [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
@@ -4251,6 +4254,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
     - [ ] Duman testi 14/14.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yalnız duman testi düzeltildi (14/14).
 
 - [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
@@ -4267,6 +4271,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Duman testi 14/14.
     - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; başlanmadı.
 
 - [x] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — ✅ 2026-12-26 · Kişi 3 · 44385aa6 · PR #193
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`
