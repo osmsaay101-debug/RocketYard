@@ -38,18 +38,22 @@ bool FRYRockVeinTest::RunTest(const FString& Parameters)
 		{
 			const FPositionVertexBuffer& Points = Drawn->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
 			int32 Near = 0;
+			int32 Turned = 0;
 			int32 All = 0;
+			const double Close = n < 2 ? 4.0 : 8.0; // a step of the table is about 4 cm on a medium stone and 8 cm on a large one
 			for (uint32 i = 0; i < Points.GetNumVertices() && Points.GetVertexData(); ++i)
 			{
 				const FVector P(Points.VertexPosition(i));
 				if (P.Z > 20.0)
 				{
 					++All;
-					Near += FVector::Dist(Shape->Surface(Shape->WayTo(P)), P) < 4.0 ? 1 : 0;
+					Near += FVector::Dist(Shape->Surface(Shape->WayTo(P)), P) < Close ? 1 : 0;
+					const FVector Other(-P.Y, P.X, P.Z);
+					Turned += FVector::Dist(Shape->Surface(Shape->WayTo(Other)), Other) < Close ? 1 : 0;
 				}
 			}
-			AddInfo(FString::Printf(TEXT("%s%d of %d corners of the drawn stone lie on the table's surface"), *Name, Near, All));
-			TestTrue(Name + TEXT("the table is the drawn stone"), All == 0 || Near > 0.8f * All);
+			AddInfo(FString::Printf(TEXT("%s%d of %d corners of the drawn stone lie on the table's surface, %d when it is turned"), *Name, Near, All, Turned));
+			TestTrue(Name + TEXT("the table is the drawn stone"), All == 0 || (Near > 0.8f * All && Near > 1.5f * Turned));
 		}
 
 		// The place a blow meets: on the surface, on the side it came from

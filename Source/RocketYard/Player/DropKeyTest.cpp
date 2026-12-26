@@ -287,6 +287,13 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 		Yard.Wait(Fish ? 0.1f : 1.f);
 		FVector Middle, Half;
 		Lies->GetActorBounds(true, Middle, Half);
+		if (Fish)
+		{
+			// G-163: the ball around it that [E] meets reaches into the ground; the fish itself must not
+			const FBoxSphereBounds Seen = Fish->FindComponentByClass<UStaticMeshComponent>()->Bounds;
+			Middle = Seen.Origin;
+			Half = Seen.BoxExtent;
+		}
 		FVector Off = Lies->GetActorLocation() - HostAt;
 		AddInfo(FString::Printf(TEXT("%s: lies %.0f before and %.0f beside him, underside %.1f above the ground"), Kind.Name, Off.X, Off.Y, Middle.Z - Half.Z));
 		TestTrue(Name + TEXT(": it lies before him"), Off.X > 20.0 && Off.X < 200.0 && FMath::Abs(Off.Y) < 60.0);

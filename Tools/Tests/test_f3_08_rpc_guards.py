@@ -182,10 +182,48 @@ def check_swings():
     T.check("five swing requests in one frame count as one (swing cooldown)", 0.5 < d5 < 1.5 * d1, "one: %.1f, five: %.1f" % (d1, d5))
 
 
+# G-176: contraband is not carried past the bars in the hands, and nothing leaves the bag of somebody who is knocked down
+def s_carry_contraband():
+    S["near_server"].set_editor_property("is_contraband", True)
+    S["near_server"].set_actor_location(server_copy().get_actor_location() + server_copy().get_actor_forward_vector() * 110.0, False, True)
+
+
+def s_send_contraband():
+    near = min(T.actors(CLIENT, unreal.ItemPickupActor), key=lambda a: (a.get_actor_location() - me().get_actor_location()).length())
+    send(me().get_carry_component(), "Server_AttachCarriedActor %s" % near.get_path_name())
+
+
+def bag():
+    return [str(i.item_id) for i in server_copy().get_stash_component().get_editor_property("secret_stash")]
+
+
+def s_tased():
+    it = unreal.InventoryItemData()
+    for key, value in (("item_id", "Diamond"), ("display_name", "Elmas"), ("category", unreal.ItemCategory.CONTRABAND), ("quantity", 1)):
+        it.set_editor_property(key, value)
+    server_copy().get_stash_component().add_contraband_item(it)
+    server_copy().apply_taser_stun(2.0)
+
+
+def s_drop_from_bag():
+    slot_of = [i.slot_index for i in server_copy().get_stash_component().get_editor_property("secret_stash") if str(i.item_id) == "Diamond"]
+    S["dropped"] = slot_of[0]
+    send(me().get_stash_component(), "Server_DropItemFromSlot %d 1" % slot_of[0])
+
+
+def check_bag(has, what):
+    def go():
+        T.check(what, ("Diamond" in bag()) == has, str(bag()))
+    return go
+
+
 steps = [(3.0, s_setup), (1.5, s_carry_far), (1.0, check_not_carried("an item 9 m away")),
          (0.0, s_carry_guard), (1.0, check_not_carried("a guard (not carryable)")),
          (0.0, s_carry_near), (1.0, check_carried), (1.0, s_slot(99)), (0.8, check_slot(99, 4)), (0.0, s_slot(-5)), (0.8, check_slot(-5, 0)),
          (0.0, s_upgrade(0)), (0.8, check_upgrade(0)), (0.0, s_upgrade(7)), (0.8, check_upgrade(7)),
-         (0.0, s_slot(1)), (3.0, s_swings(1)), (0.25, measure_swings(1)), (3.0, s_swings(5)), (0.25, measure_swings(5)), (0.0, check_swings)]
+         (0.0, s_slot(1)), (3.0, s_swings(1)), (0.25, measure_swings(1)), (3.0, s_swings(5)), (0.25, measure_swings(5)), (0.0, check_swings),
+         (0.0, s_carry_contraband), (1.0, s_send_contraband), (1.0, check_not_carried("contraband")),
+         (0.0, s_tased), (0.6, s_drop_from_bag), (0.8, check_bag(True, "knocked down he cannot throw it out of his bag")),
+         (8.0, s_drop_from_bag), (1.0, check_bag(False, "standing again he can (normal use still works)"))]
 
 T.run("f3_08_rpc_guards", steps)

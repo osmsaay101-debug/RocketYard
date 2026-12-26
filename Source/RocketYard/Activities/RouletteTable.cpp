@@ -182,7 +182,7 @@ void ARouletteTable::ServerSpin()
 	Shown.Phase = ERoulettePhase::Spin;
 	Shown.SpinAt = ServerNow() + RYRoulette::PushTime;
 	Shown.PhaseEnd = Shown.SpinAt + RYRoulette::BallTime + RYRoulette::SettleTime;
-	++Shown.Round;
+	Shown.Round = FMath::Max<uint8>(1, Shown.Round + 1); // 0 = no ball yet
 	const RYRouletteBets::FLaw Law = HouseLaw();
 	for (FRoulettePlayer& Player : Shown.Players)
 	{
