@@ -4111,7 +4111,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
 
-- [ ] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-172-ekonomi
+- [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4124,12 +4124,22 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Şans faktörlü pazarlık korunsun; makul pazarlık reddinde (kabul şansı `>= %35`) mevcut gibi sadece normal sabır (`Patience`) düşsün.
        - **Düşük şanslı / absürt yüksek teklif reddedildiğinde (kabul şansı `< %35`):** NPC satıcı katılaşsın — ekstra sabır kaybına ek olarak o mal için verdiği baz/tavan fiyatı aşağı kırsın (örn. 1. absürt redde `%12–15` fiyat kırımı + tepki repliği, 2. absürt redde `%20–25` ek kırım veya o gece o malı almayı reddetme).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Birim testi: 1, 2, 4, 6 ve 8 kişide ekip hedefi katsayıları doğru, kişisel giderler sabit.
-    - [ ] Birim testi: absürt teklif satıcıyı katılaştırıyor, makul teklif yalnız sabır düşürüyor.
-    - [ ] Denge formülü ve saatlik gelir/gider tablosu docs/ içinde.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Birim testi: 1, 2, 4, 6 ve 8 kişide ekip hedefi katsayıları doğru, kişisel giderler sabit.
+    - [x] Birim testi: absürt teklif satıcıyı katılaştırıyor, makul teklif yalnız sabır düşürüyor.
+    - [x] Denge formülü ve saatlik gelir/gider tablosu docs/ içinde.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Ekip çarpanı 1–8 kişi için 0,40 / 0,65 / 0,825 / 1,00 / 1,175 / 1,35 / 1,50 / 1,65 (yeni tablo `DT_Economy`). Roket parçalarını ve günlük kotayı, oyunda aynı anda görülen en yüksek oyuncu sayısına göre çarpar (`PeakPlayers`: sunucuda, kayıtlı, hiç düşmez, bot sayılmaz). Alet, sepet, kantin, sandalye ve kaçakçının diğer malları herkeste aynı.
+  - **Karar:** Gündüz 12 → 36 dk, gece 7 → 14 dk, akşam 1 dk (G-174 madde 1). Uzun günde eski "gelişte 3 parça" kuralı oyunu 5–6 saate çıkarırdı: kaçakçı ilk gece 2 aşama, sonraki her gece bir aşama fazla getirir ve daha sık gelir (ağırlık 25 → 100).
+  - **Karar:** Roketin 12 parçası toplam 3.150 → 9.400 (4 kişi), sandalye 75 → 150. Kota tabanı 50/25/39/20 → 60/30/48/22; ödül gece 150 yerine dolan her ürün için hemen 40, gece 60.
+  - **Karar:** Mal fiyatları, madendeki şans ve kaçak ot (42 → 8 bitki) düşürüldü; elmas 500/700/1000 aynı kaldı. G-177 balığı yaklaşık %28 hızlandırdığı için balıktan çıkan taşlarda gümüş payı arttı. Bütün eski ve yeni sayılar `docs/tasarim/ekonomi_g172.md` dosyasında.
+  - **Karar:** Pazarlık (`DT_Haggle`): şansı %35'in altındaki teklifin reddi %10 ek sabır götürür, o malın fiyatını önce %13, sonra kalanından %22 kırar; ikincide %40 ihtimalle, üçüncüde kesin o malı o gece almaz. Kırgınlık tezgâhtaki herkes için geçerlidir, ertesi gece sıfırlanır.
+  - **Sonuç:** Model (`Tools/Tests/economy_g172.py --check`): normal ekip 1, 2, 4, 6, 8 kişiyle 3:23, 3:01, 3:17, 3:02, 2:56 oynar, ilk alet 9–15. dakikada gelir. Bu bir hesaptır: iş süreleri koddan tahmin edildi, oyuncuyla ölçülmedi.
+  - **Sonuç:** Birim testleri 12/12 geçti: yeni `Economy.Team` ve `Economy.Haggling`, ayrıca QuotaDays, QuotaSurplus, ToolBench, NightBoats, FindWear, Saves, Canteen, Casino.Money, MineNewDay, CornPull. `audit_item_tables.py` geçti.
+  - ⚠️ Kısmen: Ticaret penceresinin yeni yazıları (kırmızı fiyat, "Almıyor", "Saçma teklif!") derlendi ama ekranda görülmedi; 2 oyunculu pazarlık denenmedi.
+  - **Sonuç:** Birleşik kod derlendi, duman testi 14/14 (2026-12-26 05:41). Bir önceki koşu 10/14 idi: bilgisayar yüklüyken tek uzun kare koşu adımını yutmuştu; test düzeltildi (G-175).
+  - ⚠️ Kısmen: Rüşvet (`DT_GuardRules`: 75 + parça başı 60) ucuzlayan mallara göre pahalı kaldı; tablo G-171'in olduğu için değiştirilmedi. Öneri: 45 ve 20.
 
 - [ ] **G-173** Roket Detayı, Uzaya Kadar Uçuş & Oyun Sonu İstatistik Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-173-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssembly*`, `Environment/RocketLaunchFXController.*`, `Core/PS_Prisoner.*`, `Core/GS_IslandState.*`, `UI/WBP_MatchEndBase.*`, `UI/WBP_RocketAssemblyBase.*`
