@@ -18,24 +18,24 @@
 - **Oyuncular:** 2 ve 3 kişi; listen server, biri host. Önce PIE'de, sonra F6'da gerçek Steam'de.
 - **Gün:** 1. gün, yeni oyun.
 - **Başlangıç:** başlangıç paketi kapalı (`ry.DevStarterKit 0`, varsayılan). Zula boş, para 0.
-- **Süreler** (kodda `GM_PrisonIsland`, değişirse buradaki tablo da güncellenir):
+- **Süreler** (`DT_Economy`, değişirse buradaki tablo da güncellenir):
 
 | Faz | Kod adı | Süre |
 | :--- | :--- | :--- |
-| Gündüz | `EDayPhase::Day` | 720 sn (12 dk) |
+| Gündüz | `EDayPhase::Day` | 2160 sn (36 dk) |
 | Akşam geçişi | `EDayPhase::EveningBridgeCheck` | 60 sn (1 dk) |
-| Gece | `EDayPhase::Night` | 420 sn (7 dk) |
-| **Toplam** | | **20 dk** (Karar K1) |
+| Gece | `EDayPhase::Night` | 840 sn (14 dk) |
+| **Toplam** | | **51 dk** (G-172 / G-174; önce 20 dk, Karar K1) |
 
 - **1. gün kotası:**
-  - Taban değerler `DT_DailyQuotas`: Odun 50, Taş 20, Saman 30, Balık 15. Her gün sırasıyla +10 / +5 / +5 / +5 artar.
-  - Bu değerler oyuncu çarpanıyla çarpılır: 1 kişi ×0,50, sonra kişi başına +0,15 (`GetQuotaMultiplier`).
+  - Taban değerler `DT_DailyQuotas`: Odun 60, Taş 30, Mısır 48, Balık 22. Sonraki günlerin çarpanı `DT_QuotaDayScaling` tablosunda.
+  - Bu değerler ekip çarpanıyla çarpılır (`DT_Economy`): oyunda aynı anda görülen en yüksek oyuncu sayısı belirler (`tasarim/ekonomi_g172.md`).
 
-| Oyuncu | Çarpan | Odun | Taş | Saman | Balık |
+| Oyuncu | Çarpan | Odun | Taş | Mısır | Balık |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 0,50 | 25 | 10 | 15 | 8 |
-| 2 | 0,65 | 33 | 13 | 20 | 10 |
-| 3 | 0,80 | 40 | 16 | 24 | 12 |
+| 1 | 0,40 | 24 | 12 | 19 | 9 |
+| 2 | 0,65 | 39 | 20 | 31 | 14 |
+| 3 | 0,825 | 50 | 25 | 40 | 18 |
 
 ---
 
@@ -60,7 +60,7 @@
 - [ ] Gardiyan gemisi sabah iskeleye geliyor ve bunu iki oyuncu da görüyor. (F5-01)
 - [ ] Yeni oyuncu ilk 30 sn içinde en az bir iş bölgesinin yönünü ekranda görüyor: tabela, işaret ya da ipucu. (F2-13)
 
-## Adım 2 — Gündüz işi: dört iş kolu (12 dk)
+## Adım 2 — Gündüz işi: dört iş kolu (36 dk)
 
 **Oyuncu ne görür, duyar, ne kazanır**
 - Oyuncu dört işten birini seçer:
@@ -153,7 +153,7 @@
 
 **Oyuncu ne görür, duyar, ne kazanır**
 - Gece başlayınca kota sonucu herkese gösterilir:
-  - **Tutarsa:** herkese +$150 ve −%20 şüphe.
+  - **Tutarsa:** herkese +$60 ve −%20 şüphe. Dolan her ürün gündüz ayrıca hemen $40 verir (`DT_Economy`).
   - **Tutmazsa:** herkese +%15 şüphe. Ayrıca seriye göre ceza (Karar K3, GDD 2):
     - 1. gün: eksik kalan miktar ertesi günün kotasına eklenir.
     - 2 gün üst üste: ödül kesilir (gece gemisi daha az öder ya da Kara Borsa pahalanır).
@@ -171,7 +171,7 @@
 - [ ] Yoklamada adada olmayan oyuncuya kişisel uyarı gidiyor ve şüphesi 30 artıyor. Bu, istemci tarafında da görülüyor.
 - [ ] Şüphe değeri HUD'da görülebiliyor; değiştiğinde oyuncu fark ediyor.
 
-## Adım 7 — Gece gemisi: satış (7 dk)
+## Adım 7 — Gece gemisi: satış (14 dk)
 
 **Oyuncu ne görür, duyar, ne kazanır**
 - O gecenin teması belli bir gemi (Mafya, Dansöz, Hippi, Alkolik) açık denizden gelir ve ışıklarıyla uzaktan görülür.
