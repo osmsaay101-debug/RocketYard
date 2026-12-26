@@ -29,13 +29,15 @@ Sayılar `Tools/Tests/economy_g172.py` ile bulundu. Betik tabloları (`Content/D
 | İş | Eski, 1. seviye | Yeni, 1. seviye | Yeni, 3. | Yeni, 5. | Sınırı |
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | Odun | 12.280 | 2.047 | 2.374 | 2.826 | yok |
-| Balık | 10.426 | 2.687 | 4.114 | 5.617 | yok |
+| Balık | 10.426 | 2.703 | 4.056 | 5.461 | yok |
 | Tarladaki kaçak otlar | 44.244 | 2.671 | – | – | günde 20 bitki, bütün ekibe 1.202 |
 | Maden, 1 kişi | 26.395 | 5.385 | – | – | günde bir kez 1.526 (17 dk) |
 | Maden, 4 kişi | 14.119 | 2.549 | – | – | günde bir kez 1.855 (44 dk) |
 | Maden, 8 kişi | 12.561 | 2.312 | – | – | günde bir kez 2.526 (66 dk) |
 
 Kota işi bu geliri böler: buluntuların bir kısmı kota için çalışırken de çıkar.
+
+G-177 balık tutmayı yaklaşık %28 hızlandırdı. Fiyatlar aynı kalsaydı balık saatte 3.252 $ getirir, 8 kişilik oyun 2:49'a inerdi. Bu yüzden balıktan daha çok gümüş, daha az değerli taş çıkar; gelir hızlanmadan önceki yerinde kaldı.
 
 ## 3. Gider ($)
 
@@ -48,7 +50,7 @@ Kota işi bu geliri böler: buluntuların bir kısmı kota için çalışırken 
 | Sandalyeler (kişi başı 150) | 150 | 300 | 600 | 900 | 1.200 |
 | **Toplam** | **3.910** | **6.420** | **10.000** | **13.600** | **16.720** |
 | Kişi başı | 3.910 | 3.210 | 2.500 | 2.267 | 2.090 |
-| Kişi başı, oyun saati başına | 1.052 | 993 | 758 | 731 | 713 |
+| Kişi başı, oyun saati başına | 1.156 | 1.064 | 761 | 747 | 713 |
 | *Eski toplam* | *3.225* | *3.300* | *3.450* | *3.600* | *3.750* |
 
 Aletler ve sepet (değişmedi, hepsi kişisel): 100, 250, 500, 900.
@@ -56,8 +58,8 @@ Aletler ve sepet (değişmedi, hepsi kişisel): 100, 250, 500, 900.
 | 1. günün kotası | 1 | 2 | 4 | 6 | 8 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Odun / taş / mısır / balık | 24/12/19/9 | 39/20/31/14 | 60/30/48/22 | 81/41/65/30 | 99/50/79/36 |
-| Ekibin iş gününden aldığı pay, 1. gün | %43 | %35 | %27 | %24 | %22 |
-| 4. gün | %68 | %55 | %42 | %38 | %35 |
+| Ekibin iş gününden aldığı pay, 1. gün | %40 | %32 | %25 | %22 | %20 |
+| 4. gün | %63 | %51 | %39 | %36 | %33 |
 | *Eski pay, 1. gün* | *%140* | *%89* | *%66* | *%58* | *%54* |
 
 ## 4. Oyun süresi (saat:dakika)
@@ -65,9 +67,9 @@ Aletler ve sepet (değişmedi, hepsi kişisel): 100, 250, 500, 900.
 | Oyuncu | 1 | 2 | 4 | 6 | 8 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Hızlı ekip (+%20 iş) | 2:47 | 2:47 | 2:47 | 2:47 | 2:47 |
-| **Normal ekip** | **3:43** | **3:14** | **3:18** | **3:06** | **2:56** |
-| Yavaş ekip (−%25 iş) | 5:02 | 4:55 | 4:19 | 3:54 | 3:51 |
-| İlk alet | 10 dk | 12 dk | 13 dk | 17 dk | 11 dk |
+| **Normal ekip** | **3:23** | **3:01** | **3:17** | **3:02** | **2:56** |
+| Yavaş ekip (−%25 iş) | 4:57 | 4:55 | 4:08 | 3:53 | 3:51 |
+| İlk alet | 9 dk | 11 dk | 11 dk | 15 dk | 9 dk |
 
 - En erken kalkış 4. günün sabahıdır (2:47): kaçakçı bütün parçaları en erken 3. gece getirir.
 - Eskiden süreyi para değil kaçakçının ziyaret sayısı belirliyordu: herkes yaklaşık 2:22'de, 8. günde bitiriyordu.
@@ -104,7 +106,8 @@ Aletler ve sepet (değişmedi, hepsi kişisel): 100, 250, 500, 900.
 | Küçük ekibin madenindeki taş payı (1, 2, 3 kişi) | 0,45, 0,65, 0,80 | 0,70, 0,75, 0,85 |
 | Ağaçtan altın saat | %18 | %6 |
 | Tarladaki kaçak ot | 42 bitki, 85 sn'de yeniden | 8 bitki, 20 dk'da yeniden |
-| Balıktan elmas, zümrüt | %4, %1 | %1, %0,3 |
+| Balıktan çıkan taşlarda gümüş, altın, yakut, inci | %30, 25, 20, 15 | %60, 18, 7, 3,5 |
+| Balıktan çıkan taşlarda altın diş, elmas, zümrüt | %5, 4, 1 | %10,7, 0,6, 0,2 |
 | Köpek balığından taş | 4–8 | 3–6 |
 | Oltanın nadir balık artışı (2.–5. seviye) | 0,09–0,36 | 0,06–0,24 |
 | Kota tabanı (odun, taş, mısır, balık) | 50, 25, 39, 20 | 60, 30, 48, 22 |

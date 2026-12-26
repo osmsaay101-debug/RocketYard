@@ -29,7 +29,8 @@ TIMES = {
     "cob": 2.6,          # pull one cob and go to the next stalk
     "cob_way": 16.0,     # one basket to the tuktuk or the box, shared by the cobs in it
     "weed": 22.0,        # look for one plant between the rows and pull it
-    "bite": 7.0, "fight": 15.0, "land": 5.0, "open": 7.0,  # one fish; opening it is an average: only the heavy ones are opened
+    "bite": 6.0, "fight": 10.5, "land": 4.6, "open": 7.0,  # one fish (G-177: 7 + 15 + 5 before, a catch 28 % faster); opening it is an
+                                                           # average: only the heavy ones are opened
     "mine_solo": 17 * 60.0,  # all of the mine's soil alone (about 900 blows), and what comes out of it carried to the cart
     "stone": 9.0,        # one stone of the quota
     "assembly": 80.0,    # fit one rocket part; one after the other, there is one bench
