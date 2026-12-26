@@ -26,6 +26,8 @@ public:
 
 	/** Server: he stands on his feet and works nowhere else */
 	static bool CanBegin(const ACH_Prisoner* Who);
+	/** G-177: what he is told when he cannot */
+	static FString WhyNot();
 	/** Server: he lays the fish of his hands on its back before his feet. The fish is this actor's from now on: it comes back out whole or opened */
 	static AFishSurgery* BeginWithFish(ACH_Prisoner* Who, const FInventoryItemData& Fish);
 	/** Server: a shark that lies on its back on the shore. OnItsBack = where the mesh of DT_SeaCatch's row Shark lies (whoever calls hides his own until OnOver) */
@@ -77,6 +79,8 @@ private:
 	/** So many cm of the world is one cm of the rules */
 	float Scale() const;
 	void ShowFish();
+	/** G-177, his own machine: the session was here before the fish it is about was: now it has both */
+	void BeginLate();
 	/** Server: the fish goes back to him, whole or as a carcass; this actor goes */
 	void Finish();
 
@@ -91,6 +95,8 @@ private:
 
 	// ---- his own machine ----
 	UPROPERTY(Transient) TObjectPtr<AFishBellyView> View;
+	/** G-177: he works here, but which fish it is has not reached this machine yet */
+	TWeakObjectPtr<ACH_Prisoner> PendingPrisoner;
 	FVector2D Hand = FVector2D::ZeroVector;
 	bool bPressing = false;
 	/** His own copy of the rules has opened it: he does not wait for the server to see it */

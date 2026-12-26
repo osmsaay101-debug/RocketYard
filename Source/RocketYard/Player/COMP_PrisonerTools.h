@@ -100,6 +100,10 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
 	void Server_SlapHeldFish();
 
+	/** G-177: the moment after the wriggling fish left his hands (AfterSlapSeconds): a click that was meant as one more slap does nothing else.
+	 *  The server asks it as well (UCOMP_PrisonerInteraction::Server_UseOddity) */
+	bool IsSlapLocked() const;
+
 	/** G-91: only at the bench (AToolBench::IsAtBench; G-105: in front of the x-ray building) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
 	void Server_UpgradeTool(int32 ToolIndex);
@@ -284,6 +288,9 @@ protected:
 	double LastCastTime = -1.0;
 	double LastReelTapTime = -1.0;
 	double LastSlapTime = -1.0;
+	/** G-177: when the wriggling fish left his hands, on the server and on his own machine (each by its own clock): IsSlapLocked */
+	double FishGoneTime = -1.0;
+	static constexpr double AfterSlapSeconds = 0.35;
 	float ReelHeldBudget = 8.f;
 	double LastReelHeldTime = 0.0;
 	static constexpr double FlashlightToggleCooldown = 0.2;

@@ -109,6 +109,9 @@ public:
 	/** His own machine: the drop key, once */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressDropKeyLater(ACH_Prisoner* Prisoner);
+	/** G-177, his own machine: the use key itself, once (PressUseKey goes past his machine, straight to the server) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressInteractLater(ACH_Prisoner* Prisoner);
 
 	/** F7-08/F7-09: opens (bBegin) or closes a named Insights timing region, so a test can export just that stretch */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

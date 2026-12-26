@@ -259,6 +259,12 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		{
 			const FFishFight& Fight = Bobber->GetFight();
 			const EFishPhase Phase = Fight.GetPhase();
+			if (Fight.GetRow().bStraightReel)
+			{
+				SetStatus(INVTEXT("Direnmiyor, dümdüz çek"), ERYTactileHudTone::Neutral); // G-177: junk: one button, nothing to lean against
+				AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), true);
+				return true;
+			}
 			if (Phase == EFishPhase::Shore)
 			{
 				SetStatus(INVTEXT("Kıyıda! Fareyi hızla yukarı çek"), ERYTactileHudTone::Good);
@@ -831,6 +837,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 		Server_SlapHeldFish();
 		return;
 	}
+	if (IsSlapLocked())
+	{
+		return; // G-177: one slap too many does not open the fish
+	}
 	if (Prisoner()->GetInteractionComponent()->HandleOddityPress())
 	{
 		return; // G-52: a find in the hands, or the golden toilet
@@ -1087,11 +1097,18 @@ void UCOMP_PrisonerTools::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 	Fish->SetActorRelativeRotation(FRotator(0.f, -85.f, 0.f));
 }
 
+bool UCOMP_PrisonerTools::IsSlapLocked() const
+{
+	const UWorld* World = GetWorld();
+	return World && FishGoneTime >= 0.0 && World->GetTimeSeconds() - FishGoneTime < AfterSlapSeconds;
+}
+
 void UCOMP_PrisonerTools::ClearHeldFloppingFish(ACaughtSeaActor* Fish)
 {
 	if (HeldFloppingFish == Fish)
 	{
 		HeldFloppingFish = nullptr;
+		FishGoneTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0;
 		RefreshEquippedToolVisuals();
 	}
 }
@@ -1101,6 +1118,10 @@ void UCOMP_PrisonerTools::OnRep_HeldFloppingFish()
 	if (HeldFloppingFish)
 	{
 		AttachCatchMeshToView(HeldFloppingFish);
+	}
+	else
+	{
+		FishGoneTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.0; // G-177: on his own machine from the moment he sees it
 	}
 	RefreshEquippedToolVisuals();
 }

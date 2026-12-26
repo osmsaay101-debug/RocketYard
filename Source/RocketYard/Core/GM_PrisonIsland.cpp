@@ -9,6 +9,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "Core/RocketYardScaling.h"
+#include "Core/RYEconomy.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
@@ -104,6 +105,11 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 void AGM_PrisonIsland::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+
+	const FRYEconomyRow& Economy = FRYEconomyRow::Get(); // G-172
+	DayDuration = Economy.DaySeconds;
+	EveningBridgeDuration = Economy.EveningSeconds;
+	NightDuration = Economy.NightSeconds;
 
 	// F6-02: read the save before anyone logs in (the host logs in before BeginPlay)
 	UGameInstance* GI = GetGameInstance();
@@ -307,6 +313,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->SavedAt = FDateTime::Now();
 	Save->Day = GS->CurrentDay;
 	Save->SharedVaultCoins = GS->SharedVaultCoins;
+	Save->PeakPlayers = GS->PeakPlayers;
 	Save->RocketPartsBuilt = GS->RocketPartsBuilt;
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
@@ -360,6 +367,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	}
 	GS->CurrentDay = FMath::Max(1, PendingLoad->Day);
 	GS->SharedVaultCoins = PendingLoad->SharedVaultCoins;
+	GS->RaisePeakPlayers(PendingLoad->PeakPlayers > 0 ? PendingLoad->PeakPlayers : PendingLoad->Players.Num()); // G-172
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
 	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
@@ -383,7 +391,6 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
 	ApplyEnergyCut();
 	bLoadedFromSave = true;
-	LoadedDay = GS->CurrentDay;
 	PendingLoad = nullptr;
 }
 
@@ -675,7 +682,7 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		{
 			if (bComplete)
 			{
-				Stash->AddPersonalCoins(QuotaRewardCash);
+				Stash->AddPersonalCoins(FRYEconomyRow::Get().QuotaNightPay);
 				Stash->ReduceSuspicion(20.f);
 			}
 			else
@@ -685,7 +692,7 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		}
 	}
 	TellEveryone(bComplete
-		? FString::Printf(TEXT("Günlük kota TAMAM! Herkese $%d ve -%%20 şüphe. Bu gece koğuşun kapısı açık, avlu serbest."), QuotaRewardCash)
+		? FString::Printf(TEXT("Günlük kota TAMAM! Herkese $%d ve -%%20 şüphe. Bu gece koğuşun kapısı açık, avlu serbest."), FRYEconomyRow::Get().QuotaNightPay)
 		: FString::Printf(TEXT("Kota tutmadı (%d/%d). Müdür kızgın: herkese +%%15 şüphe. Eksik kalan yarına eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 
@@ -896,8 +903,14 @@ void AGM_PrisonIsland::ApplyPlayerCountScaling()
 
 	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
 	{
-		// the targets follow the player count until the first delivery of day 1, or of the day a save opened on (F6-02)
-		if ((IslandState->CurrentDay == 1 || IslandState->CurrentDay == LoadedDay) && IslandState->DailyQuotaCurrent == 0)
+		int32 Prisoners = 0;
+		for (const APlayerState* PS : IslandState->PlayerArray)
+		{
+			Prisoners += PS && !PS->IsABot() && !PS->IsOnlyASpectator() ? 1 : 0;
+		}
+		// G-172: a bigger team than ever before. What is left of the rocket gets dearer at once, today's quota only while nothing
+		// has been delivered; else the next morning brings the new one
+		if (IslandState->RaisePeakPlayers(Prisoners) && IslandState->DailyQuotaCurrent == 0 && IslandState->CurrentPhase != EDayPhase::Night)
 		{
 			InitializeDailyQuotas();
 		}
@@ -918,6 +931,7 @@ void AGM_PrisonIsland::Tick(float DeltaSeconds)
 	if (SolitaryCheckTimer >= 1.f)
 	{
 		SolitaryCheckTimer = 0.f;
+		ApplyPlayerCountScaling(); // G-172: also those who came along with the host from another map
 		CheckAllInSolitary(); // F6-02
 		if (IslandState->bMatchLost)
 		{
@@ -1011,7 +1025,7 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	IslandState->DailyQuotas.Empty();
 	IslandState->DailyQuotaCurrent = 0;
 	int32 TotalTarget = 0;
-	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetActivePlayerCount(this))
+	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetTeamSize(this))
 		* URocketYardScalingLibrary::GetDayQuotaMultiplier(GetQuotaDayScaling(), IslandState->CurrentDay) * QuotaToolMultiplier;
 
 	if (DailyQuotasTable)
@@ -1041,10 +1055,10 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	else
 	{
 		auto Scaled = [QuotaScale](int32 Val) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Val) * QuotaScale)); };
-		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(50) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(25) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(39) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(20) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(60) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(30) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(48) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(22) });
 
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
 		{
@@ -1128,17 +1142,31 @@ void AGM_PrisonIsland::RecountQuota()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
 	const bool bWasComplete = IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget;
+	const FRYEconomyRow& Economy = FRYEconomyRow::Get();
 	IslandState->DailyQuotaCurrent = 0;
-	for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+	for (FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
 	{
 		IslandState->DailyQuotaCurrent += Entry.CurrentAmount;
+		// G-172: each of the goods pays as soon as it is full, so the first better tool does not have to wait for the evening
+		if (!Entry.bPaid && Entry.CurrentAmount >= Entry.TargetAmount && IslandState->CurrentPhase != EDayPhase::Night)
+		{
+			Entry.bPaid = true;
+			for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+			{
+				if (UCOMP_PrisonerStash* Stash = It->GetStashComponent())
+				{
+					Stash->AddPersonalCoins(Economy.QuotaGoodPay);
+				}
+			}
+			TellEveryone(FString::Printf(TEXT("%s kotası doldu! Herkese $%d."), *Entry.DisplayName.ToString(), Economy.QuotaGoodPay), ENotifySeverity::Success);
+		}
 	}
 	IslandState->OnDailyQuotasUpdated.Broadcast(IslandState->DailyQuotas);
 	IslandState->OnQuotaUpdated.Broadcast(IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget);
 
 	if (!bWasComplete && IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget)
 	{
-		TellEveryone(TEXT("Günlük kota doldu! Ödül gece yoklamasında dağıtılacak."), ENotifySeverity::Success);
+		TellEveryone(FString::Printf(TEXT("Günlük kota doldu! Gece yoklamasında herkese $%d daha."), Economy.QuotaNightPay), ENotifySeverity::Success);
 	}
 }
 

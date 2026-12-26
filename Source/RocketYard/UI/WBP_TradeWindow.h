@@ -79,7 +79,7 @@ private:
 		FInventoryItemData Item; // with the name shown and how many there are
 		int32 Price = 0;
 		bool bFromVault = false; // buying: the vault pays, not the pocket
-		bool bTaken = false;     // buying: sold out, or he has it already
+		bool bTaken = false;     // buying: sold out, or he has it already; selling: the trader has had enough of it (G-172)
 
 		bool operator==(const FGoods& O) const
 		{
