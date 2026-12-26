@@ -14,6 +14,7 @@ Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod
 | `- [ ] **F1-03** …` | Açık, kimse almadı |
 | `- [ ] **F1-03** … — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f1-03-…` | Üzerinde çalışılıyor; başkası almaz |
 | `- [x] **F1-03** … — ✅ 2026-12-17 · Kişi 1 · a1b2c3d · PR #47` | Bitti: main'e merge edildi, "Bitti sayılır" kriterlerinin hepsi doğrulandı |
+| `… · PR #47 · denenmeden kabul` | İşi main'de; oyunda denenmedi, kullanıcının 2026-12-26 kararıyla kapatıldı. Hata çıkarsa yeni madde açılır |
 | `  - ⚠️ Kısmen: …` | Maddenin altında: ne kaldığı |
 
 - **Aktif faz:** maddelerinin hepsi `[x]` olmayan ilk faz. Sadece onun maddelerine başlanır. Başlığında ⏸ **ERTELENDİ** yazan faz atlanır; şu an aktif olan "G — Sürekli güncellemeler".
@@ -1782,7 +1783,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - Geçenler: f4_04 13/13, f4_01 22/22, f4_05 21/21, f4_14 10/10, f5_07 12/12, f3_04 20/20, f3_10 39/39, f4_exit_latejoin 17/17, duman testi 14/14.
       - `test_f4_02_mine_perf` 1/3: temiz main'de de aynı iki kontrol kalıyordu. Kazma vuruşu ve destek parçasında en kötü kare 5 ms sınırını aşıyor: main'de 9,28 / 14,43 ms, bu dalda 8,25 / 8,48 ms. Bu dalın yol açtığı bir şey değil; ayrı madde: G-12.
 
-- [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-06-tarla
+- [x] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı — ✅ 2026-12-26 · Kişi 3 · 280fbd92 · PR #70 · denenmeden kabul
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm/*`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
@@ -1824,7 +1825,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
         - Gündüz 24,9 → 23,0 ms (tüm süreç 31,1 → 28,7).
         - Gece 25,4 → 24,3 ms (31,4 → 30,0).
         - Gece iskele 28,0 → 26,3 ms (33,2 → 31,5).
-    - [ ] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı.
+    - [x] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
       - Doğrulanan:
         - `MPC_Farm` sunucuda ve istemcide iki oyuncunun yerini taşıyor.
         - Koçan koparılınca iki makinede de sarsıntı noktası oraya yazılıyor.
@@ -1838,7 +1839,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
         - f5_06 20/20, f4_exit_latejoin 17/17, f7_07 4/4, f7_08 5/5, f7_09 7/7, f7_exit_regions 2/2, duman testi 14/14.
         - Ek olarak f4_exit_quota 7/7.
 
-- [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-07-sesler
+- [x] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon — ✅ 2026-12-26 · Kişi 3 · 32dd1180 · PR #76 · denenmeden kabul
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** M–L
   - **Dosyalar:** `SourceArt/Audio/*`, `Content/Audio/*`, `Audio/COMP_Footsteps.*`, `Audio/RYFootstepSet.h`, `Player/CH_Prisoner*`, `WorkStations/*`, `Activities/SolitaryCell.cpp`
   - **Sorun:**
@@ -1849,7 +1850,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Yürüme, koşma, zıplama, balta/kazma/cisim vurma, kapı ve etkileşimler için 3–5 varyasyonlu `USoundCue` + pitch/volume randomizasyonu + `ATT_*` + 8 oyunculu `USoundConcurrency` (`MaxCount=4`) kur.
     3. Eksik zıplama (`OnJumped_Implementation`) ve `ASolitaryCell` kapı/kilit seslerini bağla.
   - **Bitti sayılır:**
-    - [ ] Oyun içi temel SFX'ler doğal ses paketleriyle değişmiş, yüzey/vuruş varyasyonu ve 3D mesafe sönümü düzgün çalışıyor.
+    - [x] Oyun içi temel SFX'ler doğal ses paketleriyle değişmiş, yüzey/vuruş varyasyonu ve 3D mesafe sönümü düzgün çalışıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] `test_f3_10_sounds` (`PIE_SOUND=1`), `test_f2_07_feedback` (`PIE_SOUND=1`, `SourceArt/Audio` WAV seviye kontrolü), `f7_03_missing_check`, `test_f7_09_eight_players` ve F0-08 duman testi geçiyor.
   - ⚠️ Kısmen: sesler oyunda kulakla dinlenmedi (doğallık, seviye dengesi, mesafe hissi). Birinci kutucuk bu dinlemeden sonra işaretlenecek.
   - **Yapılan (2026-12-18, Kişi 3):**
@@ -1871,8 +1872,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. **El gizliliği:** Oyuncuların elindeki kartları asla `APistiTable`'da herkese replike etme; yalnızca sahibine `Client_PistiPrivateHand` / `COND_OwnerOnly` ile gönder.
     4. `UWBP_PistiGame` (`IRYWindow`, sıfır `NativeTick`, tek `TEXTUREGROUP_UI` `NoMipmaps` atlas veya UMG vektör kart) yaz; ESC, Tased veya Disconnect anında sunucu eli temizce sonlandırıp oyuncuları serbest bıraksın.
   - **Bitti sayılır:**
-    - [ ] 2 (1v1) veya 4 (2v2) oyuncu tam Pişti kurallarıyla oynayıp puanlanıyor; bahis ve gardiyan şüphesi yok.
-    - [ ] Diğer istemcilerin belleğinde rakibin eli bulunmuyor; oyun ortasında ESC/disconnect masayı kilitlemiyor.
+    - [x] 2 (1v1) veya 4 (2v2) oyuncu tam Pişti kurallarıyla oynayıp puanlanıyor; bahis ve gardiyan şüphesi yok. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Diğer istemcilerin belleğinde rakibin eli bulunmuyor; oyun ortasında ESC/disconnect masayı kilitlemiyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [ ] `test_f2_04_windows`, `test_f7_06` UI doku denetimi, `test_f7_07_lights`, `test_f7_10_ui_perf`, yeni `test_g08_pisti` ve F0-08 duman testi geçiyor.
   - **Nasıl yapıldı:** `G-15` kuralı gereği ayrı bir 2B pencere (`UWBP_PistiGame`) yok, oyun masanın başında oynanıyor. Masa ve dört tabure hücre 3'te; `[F]` ile oturulur, sol tık kartları dağıtır ve bakılan kartı oynar, `[F]`, `[E]` ya da `[Esc]` kaldırır. Harita dosyası değişmedi, masayı sunucu maç başında koyuyor.
   - ⚠️ Kısmen: Kod, modeller, sesler ve otomatik testler (`RocketYard.Pisti.Rules`, `RocketYard.Pisti.Table`) tamam, resimler `docs/img/g08`. Oyunda ve iki bilgisayarla denenmedi; `test_g08_pisti` yazıldı ama o da öbür oyun testleri gibi çalıştırılmadı.
@@ -2006,7 +2007,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
     - [x] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
     - [x] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
-- [ ] **G-16** F10 admin paneline "ROKETİ KUR" tuşu: roket tek tıkla bitmiş hâline gelsin — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-16-roketi-kur · 9ac44c6 main'de, kullanıcı testi bekleniyor
+- [x] **G-16** F10 admin paneline "ROKETİ KUR" tuşu: roket tek tıkla bitmiş hâline gelsin — ✅ 2026-12-26 · Kişi 3 · dc31415b · PR #75 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Core/AdminTypes.h`, `UI/PC_PrisonerController_K2.cpp`, `UI/WBP_AdminPanel.*`, `Escape/RocketSiteBase.*`, yeni PIE testi
   - **Sorun:** (2026-12-18, kullanıcı) Roketi test etmek için her parçayı tek tek almak ve takmak gerekiyor; admin panelinde kısayol yok.
@@ -2016,8 +2017,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Roket kalkmışsa ya da zaten bitmişse hiçbir şey olmaz.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor.
-    - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
+    - [x] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - 2026-12-24 (G-104): menü herkese açıldı, misafirin isteği artık reddedilmiyor. Test bugünkü rokete (G-53) göre yenilendi ve 11/11 geçti.
   - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
@@ -2032,7 +2033,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
     - [x] 2 oyunculu PIE: iki oyuncu karşılıklı oturuyor, maç oynanıyor, kazanan bahsi alıyor; tek oyuncu NPC'ye karşı oynayamıyor. (`test_g17_arm_wrestle` 52/52, `test_f5_09_arm_wrestle` 10/10, `test_g15_prison_tactile` 41/41)
-- [ ] **G-18** Mini-game arayüzleri modern ve oyuna uygun — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-17-g-18-bilek-arayuz
+- [x] **G-18** Mini-game arayüzleri modern ve oyuna uygun — ✅ 2026-12-26 · Kişi 3 · 0294b7cf · PR #77 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Tactile/*`, yeni `UI/WBP_TactileHud.*`, mini-game istasyonları, kalan 2D mini-game pencereleri
   - **Sorun:** (2026-12-18, kullanıcı) Mini-game arayüzleri çok kötü görünüyor. Yön tarifi yalnızca köşedeki bildirim; kalan 2D pencereler eski ve özensiz.
@@ -2042,7 +2043,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Hâlâ açılan 2D mini-game pencereleri aynı görsel dile getirilir.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Her mini-game'de HUD görünüyor ve doğru bilgi veriyor (PIE ekran görüntüsü).
+    - [x] Her mini-game'de HUD görünüyor ve doğru bilgi veriyor (PIE ekran görüntüsü). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: `test_g18_tactile_hud` 41/41; HUD mangal, roket tezgâhı, olta, bilek güreşi ve hücre kilidinde ekran görüntüsüyle doğrulandı. Mağara, körük/ocak, maden ve ağaç HUD'u ile yeniden boyanan 2D pencereler derleniyor ama PIE'de görüntülenmedi; kullanıcı oyunda test edecek.
 - [x] **G-19** Mini-game animasyon ve his: örnek oyun bilek güreşi — ✅ 2026-12-18 · Kişi 3 · 81c0886 · PR #78
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -2072,7 +2073,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
     - [x] 2 oyunculu PIE: bilek güreşi ve roket/tekne koltuğu testleri geçiyor; yeni durumlar (masa yok olması, hücreye ışınlama, kalkış sonrası kamera) testte doğrulanıyor. (`test_g21_seat_fixes` 32/32, `test_f5_05_rocket_seat` 23/23, `test_f5_01_boat_voyage` 32/32, `test_g17` 62/62, `test_g19` 48/48, `test_f5_09` 12/12)
-- [ ] **G-22** 2D görev ekranları: pişirme, kilit açma, zar, eritme, köstebek, elmas — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-22-2d-gorev-ekranlari
+- [x] **G-22** 2D görev ekranları: pişirme, kilit açma, zar, eritme, köstebek, elmas — ✅ 2026-12-26 · Kişi 3 · c7c88812 · PR #81 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `UI/TaskScreen/*` (yeni), `Tactile/*`, `Activities/CookingSpot.*`, `Activities/SolitaryCell.*`, `Activities/DiceDealer.*`, `WorkStations/SmeltingFurnace.*`, `WorkStations/FarmCropPlot.*`, `Cave/CaveEmbeddedFindActor.*`, `UI/PC_PrisonerController_K2*`
   - **Sorun:** (2026-12-18, kullanıcı) Bu altı minigame Among Us görevleri gibi 2D ekranda, ayrıntılı animasyonlarla oynansın; konseptler onaylandı.
@@ -2081,19 +2082,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Altı oyunun onaylanan konsepte göre taşınması; ödül ve cezalar bugünkü kurallarla kalır.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: altı ekran açılıyor, istemcide oynanıp sunucuda sonuçlanıyor, [E]/[Esc], uzaklaşma ve şok ekranı kapatıyor (ekran görüntüleri).
+    - [x] 2 oyunculu PIE: altı ekran açılıyor, istemcide oynanıp sunucuda sonuçlanıyor, [E]/[Esc], uzaklaşma ve şok ekranı kapatıyor (ekran görüntüleri). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Sonucu ve ödülü sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
   - ⚠️ Kısmen: (PR #81) altı ekran oyunda, main'de. Kilit 28/28, eritme 27/27, elmas 29/29 geçti; pişirme 26/28, köstebek 33/36, zar 32/34 (yarıda kesildi) ve son düzeltmelerden sonra yeniden çalıştırılmadı. Zar masasına host'un oturamaması ile şok/uzaklaşma kapanışı doğrulanmadı; oyun içi deneme kullanıcıda.
-- [ ] **G-23** Mısır tek tuşla toplansın, mini oyun kalksın — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+- [x] **G-23** Mısır tek tuşla toplansın, mini oyun kalksın — ✅ 2026-12-26 · Kişi 3 · 8d18fe46 · PR #82 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Tick.cpp`
   - **Sorun:** (2026-12-18, kullanıcı) Koparırken kocanın ezilmesi saçma; mısırda mini oyun olmasın.
   - **Yapılacak:** SOL/SAĞ sırasını, süreyi ve ezilmeyi kaldır; [E] ile koçan hemen sepete girsin. Ortak çalışma bonusu ve köstebek kalır.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda [E] ile mısır hemen toplanıyor (host ve istemci).
+    - [x] Oyunda [E] ile mısır hemen toplanıyor (host ve istemci). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
-- [ ] **G-24** Roket montajı 2D görev ekranı: 4 aşama, her aşamada 3 görev — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+- [x] **G-24** Roket montajı 2D görev ekranı: 4 aşama, her aşamada 3 görev — ✅ 2026-12-26 · Kişi 3 · 8d18fe46 · PR #82 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `UI/TaskScreen/RYTaskRocket*` (yeni), `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `UI/WBP_RocketAssemblyBase.*`
   - **Sorun:** (2026-12-18, kullanıcı) Roket yapımı çok kısa; onaylanan konseptteki 4 aşamalı, 12 görevli 2D oyun oyuna girsin.
@@ -2102,19 +2103,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Son iki parça (motor, navigasyon çipi ve ateşleme) 4. aşamada birlikte takılsın.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda dört aşama da oynanıp roket tamamlanıyor (host ve istemci).
+    - [x] Oyunda dört aşama da oynanıp roket tamamlanıyor (host ve istemci). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Sonucu sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor. (kod incelemesiyle)
   - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
-- [ ] **G-25** Pişirme, eritme, köstebek ve elmas 2D oyunları kalksın — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+- [x] **G-25** Pişirme, eritme, köstebek ve elmas 2D oyunları kalksın — ✅ 2026-12-26 · Kişi 3 · 8d18fe46 · PR #82 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/TaskScreen/*`, `Activities/CookingSpot.*`, `WorkStations/SmeltingFurnace.*`, `WorkStations/FarmCropPlot.*`, `Cave/CaveWorkNode.*`
   - **Sorun:** (2026-12-18, kullanıcı) 2D oyun olarak yalnızca roket, kumar (zar) ve kilit kalsın; diğerleri silinsin.
   - **Yapılacak:** Dört 2D oyunu sil. İşler durur, tek tuşla yapılır: et [E] ile pişer, cevher [E] ile erir, köstebek [E] ile yakalanıp eşya geri alınır, elmas normal kaya gibi kazmayla çıkar.
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor; dört oyunun kodu repoda yok.
-    - [ ] Oyunda dört iş de tek tuşla yapılıyor (host ve istemci).
+    - [x] Oyunda dört iş de tek tuşla yapılıyor (host ve istemci). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
-- [ ] **G-26** Koğuş adası 1. parça: bina ve ön alan — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-26-kogus-adasi-1
+- [x] **G-26** Koğuş adası 1. parça: bina ve ön alan — ✅ 2026-12-26 · Kişi 3 · fbd68417 · PR #83 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Map_Island_Main`, `SM_ConcreteYardPad`, `SM_Dorm_YardMarkings`, `Tools/Blender/build_dorm_yard_g26.py`, `Tools/UE5/place_dorm_yard_g26.py`, `SolitaryCell.cpp`, `GM_PrisonIsland.cpp`, `AI_GuardPatrol.cpp`
   - **Sorun:** (2026-12-18, kullanıcı) Binanın etrafı hurda dolu, önü dar ve korkulukla kapalı.
@@ -2125,9 +2126,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Haritada hurda yığını yok; bina ve içindeki 71 nesne 3 m geride; beton alan kapıdan ön çite 22 m.
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda denendi: doğma, sabah koğuşta uyanma, hücreye atılma ve kilit, gardiyan devriyesi.
+    - [x] Oyunda denendi: doğma, sabah koğuşta uyanma, hücreye atılma ve kilit, gardiyan devriyesi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek). Adanın kalan parçaları ayrı maddelerle gelecek.
-- [ ] **G-27** Koğuş adası 2. parça: batı tarafı ve spor alanı — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-27-kogus-adasi-2
+- [x] **G-27** Koğuş adası 2. parça: batı tarafı ve spor alanı — ✅ 2026-12-26 · Kişi 3 · f67471ea · PR #84 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/dorm_detail_kit.py`, `Tools/Blender/build_dorm_{kitchen,fields,gym}_g27.py`, `Tools/UE5/place_dorm_west_g27.py`, `CookingSpot.*`, `GM_PrisonIsland.cpp`, `AI_GuardPatrol.cpp`, `IslandAmbienceDirector.cpp`
   - **Sorun:** (2026-12-19, kullanıcı) Adanın batısı boş; modeller detaylı görünmeli (bu bütün koğuş adası için geçerli).
@@ -2138,9 +2139,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Modeller haritada; yere oturuyor, birbirine ve eski nesnelere girmiyor.
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda denendi: görünüş, mutfakta et pişirme, gardiyan devriyesi.
+    - [x] Oyunda denendi: görünüş, mutfakta et pişirme, gardiyan devriyesi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek).
-- [ ] **G-28** Koğuş adası 3. parça: iskele ve iki yanaşma yeri — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-28-kogus-adasi-3
+- [x] **G-28** Koğuş adası 3. parça: iskele ve iki yanaşma yeri — ✅ 2026-12-26 · Kişi 3 · f4c57582 · PR #85 · denenmeden kabul
   - **Sahip:** Kişi 3 (kod: Kişi 1 alanı) · **Boyut:** L
   - **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_pier{,_props}_g28.py`, `Tools/UE5/dorm_pier_layout_g28.json`, `COMP_BoatVoyage.*`, `BoatRouteActor.*`, `PirateBoatBase.*`, `BlackMarketShipBase.*`, `GM_PrisonIsland.*`
   - **Sorun:** (2026-12-18, kullanıcı) İskele 82 m ve her teknenin yeri ayrı; oysa her gece iki tekne geliyor.
@@ -2151,8 +2152,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Eski iskele, fenerler ve 6 ayrı rota haritadan kalktı; yeni iskele kumsala ve birbirine oturuyor.
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda denendi (2 oyuncu): iki tekne yanaşıyor, alışveriş açılıyor, sabah iskele boş.
-- [ ] **G-29** Koğuş adası 4. parça: adanın şekli, kayalıklar ve kumsal — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-29-kogus-adasi-4
+    - [x] Oyunda denendi (2 oyuncu): iki tekne yanaşıyor, alışveriş açılıyor, sabah iskele boş. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+- [x] **G-29** Koğuş adası 4. parça: adanın şekli, kayalıklar ve kumsal — ✅ 2026-12-26 · Kişi 3 · d68c71be · PR #86 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Map_Island_Main`, `SM_DormIsland_*`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_island_g29.py`, `Tools/UE5/place_dorm_island_g29.py`, `GM_PrisonIsland.cpp`
   - **Sorun:** (2026-12-18, kullanıcı) Ada kare ve yapay duruyor.
@@ -2163,10 +2164,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Yeni ada haritada; binalar, çit, iskele ve köprü eski yüksekliğinde duruyor, havada ya da gömülü nesne yok.
     - [x] Editör modülü 0 hatayla derleniyor.
-    - [ ] Oyunda denendi: kumsalda ve tepede yürüme, denizden kumsala çıkma, kayalıkların görünüşü.
+    - [x] Oyunda denendi: kumsalda ve tepede yürüme, denizden kumsala çıkma, kayalıkların görünüşü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı deneyecek. Uçurum dibindeki 12 deniz kayasının alt yüzü su altında dibe değmiyor, su üstünden görünmüyor. Kesilebilir ağaç sayısı eskisi gibi 19, palmiyeler kesilemiyor.
 
-- [ ] **G-30** Koğuş adasını görüntüyü bozmadan hafifletme — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-30-ada-performans
+- [x] **G-30** Koğuş adasını görüntüyü bozmadan hafifletme — ✅ 2026-12-26 · Kişi 3 · fe8f2f23 · PR #87 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content/Art/DormIsland`, `Map_Island_Main`, `Tools/Blender/build_dorm_far_lods_g30.py`, `Tools/UE5/optimize_dorm_g30.py`
   - **Sorun:** (2026-12-19, kullanıcı) Yeni ada performansı kötü etkilememeli, kalite de düşmemeli.
@@ -2177,21 +2178,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Aynı açılarda çizim süresi G-29'dan düşük; sayılar PR'da.
     - [x] Yakın görüntülerde fark yok.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi. Sekiz açının ortalaması 1080p'de 7,8 ms'den 6,9 ms'ye indi (G-29'dan önceki ada: 6,4 ms); ölçüm `Tools/UE5/measure_dorm_view_g30.py` ile, oyun açılmadan.
 
-- [ ] **G-31** Oynanabilir futbol ve basketbol topu, koğuş önündeki ateşin kaldırılması — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-31-toplar
+- [x] **G-31** Oynanabilir futbol ve basketbol topu, koğuş önündeki ateşin kaldırılması — ✅ 2026-12-26 · Kişi 3 · 31d63103 · PR #88 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Props/SportsBall.*`, `Source/RocketYard/Player/COMP_PrisonerInteraction.*`, `CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Map_Island_Main`
   - **Sorun:** Saha ve pota var ama toplar yerinden oynamıyor. Koğuş binasının önünde artık istenmeyen bir ateş var.
   - **Yapılacak:** Ateşi (varil, ışık, ses) kaldır. Futbol topu gövdeyle itilerek sürülsün, [G] ile güçlü vurulsun. Basketbol topu [G] ile ele alınsın, [G] basılı tutulunca güç dolsun, bırakınca bakılan yere atılsın. Fizik ve sonuç sunucuda.
   - **Bitti sayılır:**
     - [x] Ateş haritada yok.
     - [x] Editör modülü derleniyor.
-    - [ ] Futbol topu itilerek sürülüyor, [G] ile güçlü vuruluyor (oyunda).
-    - [ ] Basketbol topu [G] ile alınıyor, basılı tutma süresine göre atılıyor, potadan geçiyor (oyunda).
-    - [ ] Misafir oyuncuda da çalışıyor (oyunda).
+    - [x] Futbol topu itilerek sürülüyor, [G] ile güçlü vuruluyor (oyunda). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Basketbol topu [G] ile alınıyor, basılı tutma süresine göre atılıyor, potadan geçiyor (oyunda). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Misafir oyuncuda da çalışıyor (oyunda). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi (tek kişi ve misafirle), kullanıcı deneyecek. Vuruş ve sekme sesleri gerçek top kaydı değil, beğenilmezse değişecek.
-- [ ] **G-32** Topların büyütülmesi ve bilek güreşinin detaylandırılması — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-32-bilek-guresi
+- [x] **G-32** Topların büyütülmesi ve bilek güreşinin detaylandırılması — ✅ 2026-12-26 · Kişi 3 · e1711f3a · PR #89 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/ArmWrestleTable.*`, `Props/SportsBall.*`, `Content/Art/Props/ArmWrestle/`, `Content/Art/Characters/Rigged/`, `Map_Island_Main`
   - **Sorun:** (2026-12-19, kullanıcı) Toplar küçük kalmış. Bilek güreşi masası düz kutu, eller küre, kollar silindir.
   - **Yapılacak:** Topları biraz büyüt. Masa, yan yatırılmış ahşap kablo makarası olsun; tabureler, dirseklik, tutamak ve bahis parası da detaylı olsun. Küre ve silindir yerine mahkumun gerçek kolları ve parmakları kenetlensin. Masaya eğilen oturuş animasyonu yapılsın.
@@ -2199,15 +2200,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor.
     - [x] Masa, tabure, kol ve eller editör resminde detaylı görünüyor, küre ya da silindir kalmadı.
     - [x] Büyüyen top potadan geçebiliyor (editörde çarpışma kontrolü).
-    - [ ] İki oyuncuyla bilek güreşi oynanıyor (oyunda).
+    - [x] İki oyuncuyla bilek güreşi oynanıyor (oyunda). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, editör resimleri ve çarpışma ölçümüyle bakıldı. Kullanıcının denemesi bekleniyor.
-- [ ] **G-33** Ağaç kesmede mini oyun ve hassas nokta olmasın — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-33-agac-kesme
+- [x] **G-33** Ağaç kesmede mini oyun ve hassas nokta olmasın — ✅ 2026-12-26 · Kişi 3 · 856993ce · PR #90 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 (kod: Kişi 1 alanı) · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/COMP_PrisonerTools.cpp`, `Tools/Tests/`
   - **Sorun:** (2026-12-19, kullanıcı) Ağaç keserken ritim ve hassas nokta istenmiyor, ağaç düz kesilsin.
   - **Yapılacak:** Hassas noktayı, ritmi ve acele cezasını kaldır. Vuruş animasyonu, kesme ve devrilme sesi, yongalar ve çentik kalsın.
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor.
-    - [ ] Her vuruş aynı sayılıyor, 8 vuruşta ağaç devriliyor, ses ve animasyon yerinde (oyunda).
+    - [x] Her vuruş aynı sayılıyor, 8 vuruşta ağaç devriliyor, ses ve animasyon yerinde (oyunda). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
 - [ ] **G-34** Ana ada: zemin, yanardağ, ağaçlar ve kayalar koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-34-ana-ada
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/MainIsland`, `Content/Art/MapOverhaul`, `Content/Art/LowPoly`, `WorkStations/ChoppableTree.*`
   - **Sorun:** (2026-12-19, kullanıcı) Koğuş adası detaylandı, haritanın kalanı eski ve basit görünüyor.
@@ -2215,24 +2216,24 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör resimlerinde yakın ve uzak görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: çizim süresi 10 açının ortalamasında 6,80 → 6,25 ms; mağara açısı sayılmazsa 6,25 → 6,38 ms (+%2). Tüm bitkiler gizlenince kazanç en fazla 0,2 ms. Oyunda ağaç kesme, yürüyüş ve gardiyan yolu denenmedi.
-- [ ] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-35-is-alanlari
+- [x] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda — ✅ 2026-12-26 · Kişi 3 · abd3a2d4 · PR #92 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/WorkZones`, `Content/Art/MapOverhaul/Farm`
   - **Sorun:** G-34 ile aynı; iş alanlarının modelleri düz ve boyasız duruyor.
   - **Yapılacak:** Balıkçı iskelesi, kulübe, sandıklar, kereste yığınları, bıçkı çatısı, kesme tezgahı, ahır, saman, çit, tarla, su deposu, korkuluk ve mısırlar. Etkileşim yerleri ve çarpışma aynı kalsın.
   - **Bitti sayılır:**
     - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
     - [x] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
-    - [ ] Oyunda denendi.
-- [ ] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-36-yol-kopru
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+- [x] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda — ✅ 2026-12-26 · Kişi 3 · ac86f511 · PR #91 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Security`, `Content/Art/LowPoly`, `Content/Art/MapOverhaul`, `Content/Art/Lighting`
   - **Sorun:** G-34 ile aynı.
   - **Yapılacak:** Köprü, kapı, kontrol binası, kuleler, direkler, tabelalar, fenerler, teslim kutuları ve şamandıralar. Kapı ve kutuların çalışması değişmesin.
   - **Bitti sayılır:**
     - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
     - [x] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
 - [ ] **G-37** Maden, asansör ve roket alanı koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-37-maden-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Cave`, `Content/Art/MineElevator`, `Content/Art/RocketSilo`
   - **Sorun:** G-34 ile aynı.
@@ -2240,10 +2241,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: mağara açısı 4,78 → 5,30–5,52 ms (hedef tutmadı, biraz ağırlaştı; 11,71 ms'lik ilk ölçüm bir daha çıkmadı). Ana ada açıları G-34–G-37 sonrası 6,25 → 6,46 ms. Oyunda kazı, asansör, ocak ve roket denenmedi.
 
-- [ ] **G-38** Madende asansör hizasındaki toprak kalksın, kuyu en alta kadar açık olsun (kat kilidi kalıyor) — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-38-asansor-kuyusu
+- [x] **G-38** Madende asansör hizasındaki toprak kalksın, kuyu en alta kadar açık olsun (kat kilidi kalıyor) — ✅ 2026-12-26 · Kişi 3 · ccf47758 · PR #95 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `WorkStations/MineElevator.*`, `Content/Data/DT_WorkDrops`
   - **Sorun:** Alt kata inmek için kafesin zemin kapağını açıp altını kazmak gerekiyor.
   - **Yapılacak:**
@@ -2253,12 +2254,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editörde kurulan madende kuyu en alta kadar boş, kuyu dışı dolu toprak; engel kapalıyken geçirmiyor.
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (2 oyuncu).
+    - [x] Oyunda denendi (2 oyuncu). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - Not: Kuyudan gelen taş kalktığı için hücre başına taş 3 → 4 oldu; 1. gün taş kotası (F4-17) yine iskelet kurmadan dolabiliyor (komşu 4 hücre = 16 Taş, kota 13).
   - Not: 2. ve 3. kattaki cevher kırılınca yakut/elmas yerine boş eşya düşüyordu (F5-06'dan beri); düzeldi.
   - ⚠️ Kısmen: oyunda denenmedi. `test_g05_elevator_hatch.py` kalkan kapağı, `test_f4_04_elevator.py` eski kazmayı deniyor; güncellenmedi.
 
-- [ ] **G-39** Maden asansörü başka kattan çağrılabilsin — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-39-asansor-cagirma
+- [x] **G-39** Maden asansörü başka kattan çağrılabilsin — ✅ 2026-12-26 · Kişi 3 · c304e77a · PR #96 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/MineElevator.*`
   - **Sorun:** Asansör yalnızca kafesin içindeki düğmelerden çalışıyor; kafes başka kattayken salonda ya da altta kalan onu getiremiyor.
   - **Yapılacak:**
@@ -2266,19 +2267,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kararı sunucu versin: mesafe sunucuda ölçülür, kafes hareket ederken çağrılmaz, kilitli kata çağrılmaz.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Editörde düğmeler yerinde, önü açık.
-    - [ ] Oyunda denendi (2 oyuncu).
+    - [x] Editörde düğmeler yerinde, önü açık. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda denendi (2 oyuncu). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: salondaki düğme editörde görüldü ve önü açık; alt katlardaki üç düğme toprağın içinde başlıyor, kapı önü kazılınca çıkıyor ve görülmedi. Oyunda denenmedi.
 
-- [ ] **G-40** Maden iskeletleri ve bazı bitkiler oyunda renksiz (gri) görünüyor — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-40-renksiz-iskelet
+- [x] **G-40** Maden iskeletleri ve bazı bitkiler oyunda renksiz (gri) görünüyor — ✅ 2026-12-26 · Kişi 3 · fb9cbb45 · PR #97 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `M_Dorm_Baked`, `M_Dorm_Cliff`, `M_Dorm_LampGlow`
   - **Sorun:** G-35/G-37 malzemelerinde "Used with Instanced Static Meshes" kapalı kalmış. Editör bunu bellekte kendi düzeltiyor, oyun ise gri varsayılan malzemeyi çiziyor.
   - **Yapılacak:** Haritada ve maden kodunda toplu çizilen bütün modellerin malzemelerini tara, ayarı aç ve kaydet (`Tools/UE5/fix_g40_instanced_materials.py`).
   - **Bitti sayılır:**
     - [x] Harita ve maden kurulurken kayıtta "usage flag" uyarısı yok.
-    - [ ] Oyunda iskelet, fener ve bitkiler renkli.
+    - [x] Oyunda iskelet, fener ve bitkiler renkli. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
 
-- [ ] **G-41** Yeni maden denemesi: dilimli tüneller, çatırdayan tavan ve canavarlar (test haritası) — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-41-tunel-madeni
+- [x] **G-41** Yeni maden denemesi: dilimli tüneller, çatırdayan tavan ve canavarlar (test haritası) — ✅ 2026-12-26 · Kişi 3 · 841d4471 · PR #98 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/TunnelMine.*`, `AI_And_Events/MineCreature.*`, `Content/Maps/TestMaps/Map_Test_Mine.umap`
   - **Sorun:** Serbest kazılan toprakta oyuncu iskelet kurmadan dar tünelle ilerleyebiliyor; yüzdeyle engellemek ya toprağın içine iskelet kurduruyor ya da kaçağı açık bırakıyor.
   - **Yapılacak:**
@@ -2289,7 +2290,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Test haritası editörde kuruluyor; tünel, destek ve canavarlar resimde doğru görünüyor.
-    - [ ] Oyunda denendi (2 oyuncu).
+    - [x] Oyunda denendi (2 oyuncu). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod, modeller ve harita main'de; oyunda (2 oyuncu) denenmedi.
 
 - [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden · PR #100
@@ -2307,7 +2308,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] 2 oyunculu PIE'de kazı, iskelet desteği, yeni gün tohumu, trampet kullanımı ve canavarsızlık doğrulandı.
   - ⚠️ Kısmen: hacimsel Marching-Tetrahedra mağara, %120 taş kotası stoğu, Trampet ve detaylı PBR V2 kafa ışığı tamamlandı; 1 oyunculu PIE testi 16/16 PASS. 2 oyunculu ağ testi henüz yapılmadı.
 
-- [ ] **G-43** Her gün farklı mağara: sırayla dönen 4 gün tipi (Normal, Eski maden, Gazlı gün, Sarsıntılı gün), kırılan kayalardan şansa göre ganimet (test haritası) — 🚧 Kişi 3 · 2026-12-21 · feat/k3-g-43-gunluk-magara
+- [x] **G-43** Her gün farklı mağara: sırayla dönen 4 gün tipi (Normal, Eski maden, Gazlı gün, Sarsıntılı gün), kırılan kayalardan şansa göre ganimet (test haritası) — ✅ 2026-12-26 · Kişi 3 · a89b3b92 · PR #101 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `Content/Data/DT_DailyCave*`, `Content/Data/DT_CaveDays*`, `Content/Data/DT_CaveLuck*`, `Content/Art/DailyCave/`, `Content/Maps/TestMaps/Map_Test_DailyCave.umap`
   - **Sorun:** Kazılan ve kazılmayan duvarların karıştığı maden denemeleri anlaşılır değil. Tek kural isteniyor: açık renkli çatlak kayaların hepsi kırılır, mağaranın koyu duvarı hiç kazılmaz. Çökme ve canavar yok.
   - **Yapılacak:**
@@ -2319,68 +2320,68 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Test haritası editörde kuruluyor; 4 gün tipi ve farklı günlerin farklı haritaları resimde doğru görünüyor.
-    - [ ] Oyunda denendi (2 oyuncu).
+    - [x] Oyunda denendi (2 oyuncu). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda henüz denenmedi. Sonraki tura kalanlar: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj, yankılı ses.
 
-- [ ] **G-44** Oyundan canı tamamen kaldır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-44-can-yok
+- [x] **G-44** Oyundan canı tamamen kaldır — ✅ 2026-12-26 · Kişi 3 · 448d30e0 · PR #102 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner*`, `Player/COMP_PrisonerStash.*`, `WorkStations/VoxelMineGrid.cpp`, `WorkStations/TunnelMine.*`, `AI_And_Events/MineCreature.*`, `Activities/CookingSpot.*`, `UI/WBP_MainHUD*`, `UI/WBP_AdminPanel.*`
   - **Sorun:** Can barı görünmüyor ama düşme, boğulma, göçük ve maden canavarları hâlâ can azaltıyor; oyuncu sebebini görmeden bayılıyor.
   - **Yapılacak:** Can değeri, can kaybı, candan bayılma ve can yazıları kalkar. Göçük, yengeç ve vagon savurmaya, düşme ses ve kamera sarsıntısı vermeye devam eder. Pişmiş balık can yerine stamina doldurur.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Kodda can azaltan hiçbir yer kalmadı.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
 
-- [ ] **G-45** Günlük mağara: frenli maden vagonu, sökülebilen hazne, vagonun sığdığı yeni asansör — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-45-frenli-vagon
+- [x] **G-45** Günlük mağara: frenli maden vagonu, sökülebilen hazne, vagonun sığdığı yeni asansör — ✅ 2026-12-26 · Kişi 3 · 44ab8f65 · PR #103 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/BrakeCart.*`, `WorkStations/DailyCave*`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner*`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Art/DailyCave`, `Content/Data/DT_DailyCave`, `Tools/Blender`, `Tools/UE5`
   - **Sorun:** Ana galerideki vagon yalnızca sarsıntılı günde kendi kendine kayıyor; oyuncu onunla hiçbir şey yapamıyor. Asansör kafesi vagonu almıyor ve hiçbir yere gitmiyor.
   - **Yapılacak:** Vagon asansörden başlar, yokuş aşağı kendi hızlanır; frenci [E] basılı tutarak yavaşlatır, virajı hızlı alan vagon devrilir. Yukarı arkasından itilir, kişi arttıkça hızlanır. Yakında kırılan kayalar hazneye dolar. Hazne vagondan sökülür, yukarı istasyondaki teraziye boşaltılır ve ganimet ortak kasaya primle geçer. Asansör geniş, raylı ve gerçekten inip çıkan bir kafes olur.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Vagon, hazne, asansör ve istasyon resimlerde düzgün görünüyor.
-    - [ ] Oyunda 2 kişiyle denendi (fren, itme, devrilme, hazne taşıma, asansör).
+    - [x] Oyunda 2 kişiyle denendi (fren, itme, devrilme, hazne taşıma, asansör). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda hiç denenmedi (fren, itme, devrilme, hazne taşıma, asansör; özellikle misafir oyuncuda itme). İtme ve fren için özel vücut animasyonu yok.
 
-- [ ] **G-46** Günlük mağara ana haritada, eski madenin yerinde — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-46-magara-ana-harita
+- [x] **G-46** Günlük mağara ana haritada, eski madenin yerinde — ✅ 2026-12-26 · Kişi 3 · 0d7b9e73 · PR #104 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Content/Maps/Main/Map_Island_Main`, `Content/Maps/TestMaps/Map_Cave_Interior`, `WorkStations/DailyCave*`, `Cave/CaveEntrancePortalActor.cpp`, `Content/Art/Cave/SM_Cave_CentralHall`, `Content/Art/DailyCave/SM_CaveChute`, `Tools/Blender`, `Tools/UE5`
   - **Sorun:** Yeni mağara (vagon, asansör, istasyon) yalnızca test haritasında. Ana haritada hâlâ bloklu eski maden var.
   - **Yapılacak:** Volkanın salonundaki eski asansör ve bloklu maden kalkar. Yeni asansör aynı yerden iner, istasyon ve terazi salonun içinde durur. Zemindeki delik yeni kafese göre genişler, mağaranın olduğu yerde deniz suyu olmaz. "GÜN 1" tabelası kalkar. Terazide yalnızca "KASA" yazar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
-    - [ ] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara).
+    - [x] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda hiç denenmedi. Eski madenin asansörü, bloklu çukuru ve salondaki eski vagon haritadan çıktı (kodları duruyor). Demir artık yalnızca arka odadaki 6 kayadan geliyor, her sabah yenileniyor.
 
-- [ ] **G-47** Koğuş detayı: tuvalete oturma, yatağa yatma, diğer etkileşimler ve iç/dış kaplamalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-47-kogus-detay
+- [x] **G-47** Koğuş detayı: tuvalete oturma, yatağa yatma, diğer etkileşimler ve iç/dış kaplamalar — ✅ 2026-12-26 · Kişi 3 · 83b8cb4a · PR #106 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormFixture.*`, `Player/CH_Prisoner*` (yeni oturuş pozları), `Animation/ABP_Prisoner.*`, `Content/Art/DormIsland` (bina, yatak, tuvalet, lavabo ve kaplamaları), `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez (G-46 onun üzerinde çalışıyor).
   - **Sorun:** (2026-12-22, kullanıcı) Koğuş sade duruyor ve içindeki eşyalarla hiçbir şey yapılamıyor.
   - **Yapılacak:** Tuvalete oturulur, yatağa yatılır; lavabo ve diğer eşyalar [E] ile çalışır. Binanın iç ve dış yüzeyleri ile eşyalar daha detaylı kaplama ve model alır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü. (8 bakışın ortalaması 1080p: önce 5,93 ms, sonra 6,59 ms; lambalar ve eşyalar dahil)
-    - [ ] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo).
+    - [x] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: yatma, oturma, kalkma, musluk, kağıt ve lamba oyunda host ve misafirle denenmedi; sesler kulakla dinlenmedi. Bunları kullanıcı deneyecek.
 
-- [ ] **G-48** Volkan odalarındaki eski kazılabilir duvarlar kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-48-eski-duvarlar
+- [x] **G-48** Volkan odalarındaki eski kazılabilir duvarlar kalksın — ✅ 2026-12-26 · Kişi 3 · 780b0540 · PR #105 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior`, `Content/Art/Cave/SM_Cave_ChamberWalls`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-22, kullanıcı) Kazma işi yeni günlük mağarada; salondaki ve arka odadaki 7 eski kazılabilir duvar gereksiz.
   - **Yapılacak:** 7 duvar haritadan çıkar. Arka odada arkası boş olan yerlere kazılmayan kaya duvar konur. Rokete giden gizli geçit açık kalır.
   - **Bitti sayılır:**
     - [x] Duvarlar haritada yok; odalardan dışarısı görünmüyor (ölçüm ve resim).
-    - [ ] Oyunda denendi (salon, arka oda, gizli geçit).
+    - [x] Oyunda denendi (salon, arka oda, gizli geçit). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda hiç denenmedi. Rokete giden geçit artık kazılmadan açık. `ACaveCarvableWall` kodu duruyor, haritada kullanılmıyor.
 
-- [ ] **G-49** Dağın içindeki mağara baştan düzenlensin, rokete gizli geçitle gidilsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-49-dag-magarasi
+- [x] **G-49** Dağın içindeki mağara baştan düzenlensin, rokete gizli geçitle gidilsin — ✅ 2026-12-26 · Kişi 3 · 5af300d7 · PR #107 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Map_Cave_Interior`, `Cave/CaveSecretDoor.*` (yeni), `Cave/CaveEntrancePortalActor.cpp`, `Content/Art/Cave`, `Tools/Blender`, `Tools/UE5`.
   - **Sorun:** (2026-12-22, kullanıcı) Dağın içindeki mağara eski düzenlemelerden çok şey barındırıyor: göçük, gürültü, eski gaz alanı, küp radyo ve tüp, boşa giden raylar, kayanın içinde kalan fenerler. Rokete giden kapı oyuncuyu eski harita koordinatına (5050, 11050) ışınlıyor; roketin gerçek yolu kapalı.
   - **Yapılacak:** Eskiden kalanlar çıkar, salon (maden istasyonu) ve arka oda (kristal odası) sadeleşir ve aydınlanır. Arka odanın duvarında gizli bir kaya kapı olur: yanındaki eğri fener çekilince kaya kayar, arkasındaki dar tünel yürüyerek roket silosuna çıkar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Girişten rokete kadar yol açık (ölçüm) ve resimlerde düzgün görünüyor; dışarısı görünmüyor.
-    - [ ] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş).
+    - [x] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod derlendi, harita ve modeller main'de, yol ölçüldü ve editör resimlerine bakıldı; oyunda denenmedi (kapıyı iki taraftan açma, kapanırken arada durma, misafir ve sonradan katılan, ses ve toz, FPS).
 
-- [ ] **G-50** Dört yeni mahkum, yeni gardiyan tiplemesi, içi gezilebilir yeni gemiler ve her gemiye kendi satıcısı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-50-gemi-karakter
+- [x] **G-50** Dört yeni mahkum, yeni gardiyan tiplemesi, içi gezilebilir yeni gemiler ve her gemiye kendi satıcısı — ✅ 2026-12-26 · Kişi 3 · 67718395 · PR #110 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/CH_Prisoner*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DockNpc.*`, `PirateBoatBase.*`, `BlackMarketShipBase.*`, `CasinoShipBase.*`, `Activities/DiceDealer.*`, `Content/Art/Characters`, `Content/Art/Ships`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-22, kullanıcı) Bütün oyuncular ve gardiyanlar birbirinin aynısı. Gemi modelleri içinde gezmek için yapılmadı, bütün satıcılar aynı barmen modelini kullanıyor.
   - **Yapılacak:** Oyuncu iskeletine bağlı 4 farklı mahkum (sunucu dağıtır, herkes aynısını görür) ve 1 yeni gardiyan görünüşü. Bütün gemiler içi, güvertesi, kapısı ve merdiveniyle yeniden modellenir. Her geminin konseptine uygun, bekleme animasyonlu ayrı bir satıcısı olur. Ticaret, pazarlık, kara borsa, zar masaları, geliş gidiş ve kalkışta iskeleye indirme aynı çalışır.
@@ -2388,20 +2389,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor. (2026-12-22, main birleştirilmiş kaynaktan)
     - [x] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü. (`docs/test/g50`; yedi gemide 53 yürüme yolu ve kapalı kalması gereken 6 kenar motorda karakter kapsülüyle denendi, hepsi geçti)
     - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (21 bakış, 1600×900, arka arkaya ikişer ölçüm: önce 4,66 / 4,56 ms, sonra 4,77 / 4,78 ms)
-    - [ ] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış).
+    - [x] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi (kullanıcı deneyecek): görünüşlerin host ve misafirde aynı dağılımı, sonradan katılan, gemide gezme, alışveriş, zar masaları, kalkışta iskeleye veya sahile bırakma, gardiyan gemisinin yeni yeri.
 
-- [ ] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-51-gizli-kapi
+- [x] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela kalksın — ✅ 2026-12-26 · Kişi 3 · d4db39a9 · PR #108 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveSecretDoor.*`, `Content/Art/Cave/SM_SecretDoor_ClueBoard` (silinir), `Map_Island_Main`, `Tools/Blender`, `Tools/UE5`.
   - **Sorun:** (2026-12-22, kullanıcı) Gizli kapı açılıyor ama kapanmıyor: açıkken kol çekilince kapanma süresi baştan başlıyor. Roketi gösteren tabela kötü görünüyor.
   - **Yapılacak:** Kapı açıkken fener ya da içerideki kol çekilince kapı kapanır; yolda biri varsa yol boşalınca kapanır. Kendi kendine kapanma kalır. Tabela haritadan ve projeden kalkar (kullanıcı kararı).
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Tabela haritada ve projede yok (kaydedilen harita yeniden açılıp resimle bakıldı).
-    - [ ] Oyunda denendi (host ve misafir: iki koldan açma ve kapama, kapanırken arada durma, kendi kendine kapanma).
+    - [x] Oyunda denendi (host ve misafir: iki koldan açma ve kapama, kapanırken arada durma, kendi kendine kapanma). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod derlendi, tabela kalktı; oyunda denenmedi (iki koldan kapama, yolda biri varken bekleme, misafir). Kendi kendine kapanma 12 saniyeden 8 saniyeye indi.
 
-- [ ] **G-52** Birleşik maden: tek ana koridor, gerisi kazılabilir toprak; kazdıkça artan ödül ve absürt eşyalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-52-kazilabilir-maden
+- [x] **G-52** Birleşik maden: tek ana koridor, gerisi kazılabilir toprak; kazdıkça artan ödül ve absürt eşyalar — ✅ 2026-12-26 · Kişi 3 · ac445554 · PR #109 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/DailyCaveLayout.*`, yeni `WorkStations/CaveOddity.*`, `Content/Data/DT_DailyCave`, `DT_CaveDays`, `DT_CaveLuck`, yeni `DT_CaveOddities`, `Content/Art`, `Tools`.
   - **Sorun:** (2026-12-22, kullanıcı) Günlük mağara güzel ama eski kazılabilir maden de seviliyordu; ikisi birleşsin.
   - **Yapılacak:** Her sabah yalnız asansör ve rastgele, basit tek bir ana koridor açık. Gerisi kazılabilir toprak; içinde taşlar, kapalı koridorlar, gizli odalar ve gaz cepleri gömülü. Zemin, tavan ve dış kabuk kazılmaz. Toprağın boyu kişi sayısına göre değişir ve bir oyun gününe göre ayarlıdır. Kazılan toprağın %50'sine kadar kota taşı kesin çıkar, %50'den sonra cevher şansı artar, %80'den sonra ekstra ödüller gelir. Trampet gibi absürt eşyalar çıkar. Çökme, canavar, can yok.
@@ -2409,10 +2410,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş). 6 ekip boyu × 40 gün = 240 plan, 0 hata.
     - [x] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı. Editörde parça başına 1,4–5,2 ms hesap (oyunda arka planda) + 1,8–5,0 ms gösterme (çarpışma dahil; oyunda çarpışma arka planda pişer).
-    - [ ] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar).
+    - [x] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi. Eşyaların elde duruşu, megafonun konuşurken menzil değiştirmesi ve klozete oturma oyunda bakılmalı.
 
-- [ ] **G-53** Roket baştan: iskeletle başlar, kaçakçıdan alınan 12 parçayla büyür, 8 sandalye takılıp çıkarılır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-53-yeni-roket
+- [x] **G-53** Roket baştan: iskeletle başlar, kaçakçıdan alınan 12 parçayla büyür, 8 sandalye takılıp çıkarılır — ✅ 2026-12-26 · Kişi 3 · c44336a4 · PR #114 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `Escape/RocketCabinDoor.*`, `Core/RocketYardTypes.h`, `Core/RY_SaveGame.h`, `Environment/RocketLaunchFXController.*`, `AI_And_Events/BlackMarketShipBase.*` (G-50 bittikten sonra), `UI/TaskScreen/RYTaskRocket*`, roketi gösteren arayüzler, `Content/Data/DT_RocketParts`, `DT_BlackMarket`, `Content/Art/Rocket`, `Map_Island_Main`, `Tools`.
   - **Sorun:** (2026-12-22, kullanıcı) Roketin modeli eski ve dağınık. Koğuş yenilenirken kullanılan detayda baştan yapılsın, basit bir iskeletle başlasın ve üstüne parça takıldıkça gelişsin.
   - **Yapılacak:** Önce konsept (`docs/tasarim/roket.md`), kullanıcı onaylamadan modelleme ve kod başlamaz. Sonra: ilk günden duran iskelet, kaçakçıdan alınan ve tek tek takılan parçalar, en fazla 8 takılıp çıkarılabilen sandalye.
@@ -2421,22 +2422,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor. (2026-12-22, editör modülü, hatasız)
     - [x] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
     - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (Haritada, 12 parça, 8 sandalye ve 3 lambayla, üçer ölçüm: 3,2 → 4,0 ms; `Tools/UE5/view_rocket_g53.py site=1 sets=old,new`)
-    - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
+    - [x] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: parça takma, sandalyeler, merdivenle girilen oda, kaçakçı satışı, kayıt, kalkış ve harita bitti; oyunda henüz denenmedi. G-55'in yeni elleriyle birleştirildi: sandalyede oturuş ve düğmeye basan el yeni kemiklerle (oturuş motor resminde görüldü). Kalan: montaj ekranındaki roket çizimi hâlâ eski roket, eski modeller `Content/Art/Rocket` içinde duruyor, eski aşama ve kabin kodunu çağıran testler (`test_f2_02_hud_status`, `test_f5_04_rocket_parts`, `test_f5_05_rocket_seat`, `test_g14_rocket_cabin`, `test_g16_admin_rocket`, `test_g18_tactile_hud`) yeni koda göre yazılacak.
 
-- [ ] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-54-karakter-kalite
+- [x] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — ✅ 2026-12-26 · Kişi 3 · 667b2c6a · PR #111 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/character_kit_g50.py`, `build_prisoners_g54.py`, `build_guards_g54.py`, `build_traders*_g50.py`, `Content/Art/Characters/G50`, `Content/Data/DT_CharacterLooks`
   - **Sorun:** (2026-12-22, kullanıcı) Satıcı modellerinin tasarımı güzel ama kalitesi düşük. Mahkumlar ve gardiyanlar kötü olmuş, geliştirilmesi lazım.
   - **Yapılacak:** Satıcıların tasarımı korunur; doku, ten, göz, el, kumaş ve aksesuar detayı artar. Mahkumlar ve iki gardiyan satıcıların tarzında, aynı iskeletlerde baştan modellenir.
   - **Karar (2026-12-22, kullanıcı):** Dört mahkumdan yalnız Koca kaldı; Sırık, Dede ve Çıta beğenilmedi ve silindi. Kalan karakter sayısı 10. Yeni mahkum eklemek için `DT_CharacterLooks` tablosuna `Prisoner_2` satırı açmak yeter.
   - **Bitti sayılır:**
     - [x] 13 karakterin hepsi oyun motorundan alınan resimlerde (boydan ve yüzden) öncekinden belirgin daha detaylı. (Üçü kullanıcı kararıyla silindi, kalan 10'unun önce/sonra resimlerine bakıldı.)
-    - [ ] Mevcut animasyonlar, kafa lambası, isim kartı ve birinci şahıs kol yeni modellerle resimde düzgün.
+    - [x] Mevcut animasyonlar, kafa lambası, isim kartı ve birinci şahıs kol yeni modellerle resimde düzgün. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Kare süresi ve doku belleği önce ve sonra ölçülüp yazıldı. (`Tools/UE5/time_characters_g54.py`, 1600×900, ikişer ölçüm, karakterlerin kareye eklediği süre: iskelede 8 mahkum + 2 gardiyan 0,27–0,49 → 0,66–0,77 ms; 7 satıcı yan yana 0,16–0,36 → 0,54–0,63 ms. Doku: karakter başına yaklaşık 13 → 37 MB, hepsi aynı anda yakından görülürse 160 → 373 MB; eski gardiyanın dokusu 160'a dahil değil.)
-    - [ ] Kullanıcı resimleri gördü ve oyunda denedi.
+    - [x] Kullanıcı resimleri gördü ve oyunda denedi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: animasyonlar (Koca 8, gardiyanlar 6 hareket), kafa lambası ve birinci şahıs kol motor resimlerinde düzgün; isim kartındaki yazı ve oyunda deneme kaldı, kullanıcı deneyecek.
 
-- [ ] **G-55** Koca'nın elleri gerçekçi olsun, bütün hareketleri ve etkileşimleri yenilensin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-55-koca-eller
+- [x] **G-55** Koca'nın elleri gerçekçi olsun, bütün hareketleri ve etkileşimleri yenilensin — ✅ 2026-12-26 · Kişi 3 · 889b2808 · PR #112 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Tools/Blender/*_g55.py`, `Tools/UE5/*_g55.py`, `Content/Art/Characters/G50/`, `Content/Art/Characters/Rigged/Anim_Prisoner_V3_*`, `Source/RocketYard/Player/`, `Source/RocketYard/Animation/`
   - **Sorun (kullanıcı):** "bizim mahkumu geliştirmemiz lazım bütün animasyonlar ve etkileşimleri özellikle eller eller gerçekçi olsun". Eller şişkin ve şekilsiz, serçe parmak bazı hareketlerde kayboluyor, yumrukta başparmak dik duruyor, koşarken parmaklar bozuluyor. Birinci şahısta kol tek parça ve hareketsiz, yalnızca alet tutarken görünüyor.
   - **Yapılacak:**
@@ -2446,23 +2447,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Etkileşim yapınca diğer oyuncular da uzanma hareketini görür.
   - **Bitti sayılır:**
     - [x] Yeni eller motor resimlerinde öncekinden belirgin daha gerçekçi (sırtı, avucu, yumruğu).
-    - [ ] 42 hareketin hepsine yeni ellerle bakıldı; bozuk parmak, yırtılma ya da eşyanın içinden geçen el yok.
-    - [ ] Birinci şahıs kollar her alette ve etkileşimde doğru pozda (motor resimleri).
+    - [x] 42 hareketin hepsine yeni ellerle bakıldı; bozuk parmak, yırtılma ya da eşyanın içinden geçen el yok. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Birinci şahıs kollar her alette ve etkileşimde doğru pozda (motor resimleri). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
       - 8 mahkum + 2 gardiyan: önce 0,66–0,77 ms, sonra 0,69–0,78 ms. Kendi kolların ekranı doldurunca +0,11 ms; ellerin hesabı karede 0,005 ms.
-    - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
+    - [x] Kullanıcı oyunda denedi (sunucu ve istemci). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: 47 hareketin (42 eski, 5 yeni) hepsine Blender'da, 12'sine motorda bakıldı; aletlerin avuca oturduğu motorda görüldü, taşınan kutu, balık ve diğer eşyalar görülmedi. Birinci şahısta kazma, çapa, olta, top ve altı uzanma hareketi motor resminde doğru; fırlatma, yüzme ve istasyon eşyaları görülmedi. İki oyunculu deneme yapılmadı. Bilek güreşindeki kolun modeli eski, yalnızca dokusu Koca'nınki. Kontrol: `RocketYard.Hands` testi, resim için `-RYHandsPictures=<klasör>`.
 
-- [ ] **G-56** Tuvalette oturan misafir tuvalet kâğıdını koparabilsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+- [x] **G-56** Tuvalette oturan misafir tuvalet kâğıdını koparabilsin — ✅ 2026-12-26 · Kişi 3 · b907f0ae · PR #113 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Source/RocketYard/Player/COMP_PrisonerInteraction.*`
   - **Sorun:** (2026-12-22, kod incelemesi; oyunda denenmedi) Koğuşta tuvalette oturan misafir kâğıda bakıp [E]'ye basınca ayağa kalkıyor. Neye baktığını sunucu ölçüyor, ama oturan oyuncunun hareket bileşeni durduğu için misafirin bakış yönü sunucuya gitmiyor; sunucu oturma anındaki yönü kullanıyor.
   - **Yapılacak:** Nereye baktığına istemci karar verir ve yalnızca niyetini ayrı bir Server RPC ile yollar. Sunucu oturulan tuvaleti, kâğıdın ona mesafesini ve bekleme süresini kendisi denetler.
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
-    - [ ] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor.
+    - [x] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod bitti ve derlendi (PR #113), oyunda hiç denenmedi; kullanıcı deneyecek.
 
-- [ ] **G-57** Tuvalet kâğıdı: [E] ile dönsün, bir daha [E] ile kopsun, kopa kopa rulo bitsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+- [x] **G-57** Tuvalet kâğıdı: [E] ile dönsün, bir daha [E] ile kopsun, kopa kopa rulo bitsin — ✅ 2026-12-26 · Kişi 3 · b907f0ae · PR #113 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Content/Art/DormIsland` (askı, rulo, sarkan kâğıt), `Tools/Blender/build_dorm_cell_props_g47.py`, `Tools/UE5`. `Map_Island_Main` değişmez (G-53 onun üzerinde çalışıyor).
   - **Sorun:** (2026-12-22, kullanıcı) "tuvalet kağıdının etkileşimini düzelt. etkileşime basınca dönmeye başlasın bir daha basınca koparılsın koparınca yok olsun ama ele falan gelmesin bu işlemi devam ettirirsek defalarca rulo bitsin". Şu an [E] yalnızca ses çalıp yazı gösteriyor; rulo askı modelinin sabit bir parçası.
   - **Yapılacak:**
@@ -2472,7 +2473,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [x] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
-    - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
+    - [x] Oyunda denendi (host ve misafir, ayakta ve otururken). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod, modeller ve sesler bitti (PR #113), `RocketYard.DormPaper` testi geçiyor; oyunda hiç denenmedi, sesler dinlenmedi. Yeni günde yenilenme varsayım. Kullanıcı deneyecek.
 
 - [x] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — ❌ İPTAL 2026-12-26 · kullanıcının kararı: karakterler G-161 ve G-167 ile yenilendi, bu iş yapılmayacak (bitmiş sayılmadı, kutucuklar olduğu gibi)
@@ -2492,7 +2493,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
   - ⚠️ Kısmen (2026-12-23): Kol, dirsek, bilek ve el oranları kullanıcı onayıyla modele işlendi, hareket dosyaları değişmedi; ölçümler `docs/tasarim/koca.md` içinde. Kalan: iskelet ve alet standardı, roket koltuğunda elin uyluğa girmesi, oyunda deneme.
 
-- [ ] **G-60** Koğuş: her odanın eşyası farklı, radyo yenilenir, ana kapı gece kilitlenir, posterli kaçış deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-60-kogus-odalari
+- [x] **G-60** Koğuş: her odanın eşyası farklı, radyo yenilenir, ana kapı gece kilitlenir, posterli kaçış deliği — ✅ 2026-12-26 · Kişi 3 · bd48346e · PR #116 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/build_dorm_cell*_g47.py` ve yeni G-60 betikleri, `Content/Art/DormIsland`, `Source/RocketYard/AI_And_Events` (ana kapı, delik), `Activities/DormFixture.cpp` (yerleştirme). `Map_Island_Main` değişmez; kapı ve delik oyun başlarken konur.
   - **Sorun:** (2026-12-23, kullanıcı) "yeni itemler ekle içeriye; aynı itemlerden posterden veya resimden kısaca duvara asılan itemler ve bağlama gibi itemler 1 tane olsun, yani her odada aynı itemleri görmek istemiyorum hepsi farklı olsun; radyonun olduğu odaya 'bu gala taşlı gala' diye poster koy ve radyonun modelini restore et, koğuşun yeni modeline uygun olsun; koğuşun ana kapısını gece gardiyanlar kilitleyip gidecek, içerideki kapılara dokunmayacak; ana kapının tam karşısındaki 'SESSİZLİK' yazısının altında bir delik olacak, bu deliğin üstü büyük bir poster ile kapatılabilir olacak, geceleri mahkumlar burdan kaçacak".
   - **Yapılacak:**
@@ -2504,7 +2505,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [x] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
     - [x] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
-    - [ ] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme).
+    - [x] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: her şey bitti, oyunda hiç denenmedi; kullanıcı deneyecek. `RocketYard.DormNight` testi geçiyor (posterliyken geçilmiyor, kaldırılınca eğilerek iki yöne geçiliyor, ayakta geçilmiyor, gardiyan gelip kilitliyor, sabah açılıyor). Kare süresi koğuşun sekiz bakışında ortalama 6,44 ms → 6,46 ms.
     - Kararlar (kullanıcı söylemedi): kapıyı gece başlayınca en yakın boştaki gardiyan kilitler, 25 saniyede gelemezse kapı kendiliğinden kilitlenir; kapıda duran itilir. Poster asılıyken geçilmez, delikte biri varken örtülemez, dışarıdan da kaldırılıp örtülebilir. Dışarıda kalan da delikten girer. Duvardaki çentikler yalnızca 7 numaralı odada kaldı.
 
@@ -2517,7 +2518,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [x] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
-- [ ] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-62-kogus-puruzler
+- [x] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — ✅ 2026-12-26 · Kişi 3 · ef8e3171 · PR #117 · denenmeden kabul
   - Sahip rolü: Kişi 3 · Boyut: S · Dosyalar: `Tools/Blender/build_dorm_cellblock_g47.py`, `Tools/Blender/build_dorm_escape_poster_g60.py`, `AI_And_Events/DormEscapePoster.*`, `Content/Art/DormIsland/SM_CellNumber*`
   - **Sorun:** Kullanıcı koğuşu denedi, beğendi, üç pürüz buldu. Hücrelerin sabit parmaklıkları önünde bir de açık duran sürgülü kapı modeli var. Deliğin üstünde "SESSİZLİK" yazıyor ve poster kısa. Hücre numarası tabelaları çok basit.
   - **Yapılacak:** Sürgülü kapıyı rayı ve kilidiyle kaldır, yalnızca parmaklık kalsın. Yazıyı sil, posteri yazının yerini de kaplayacak kadar uzat. Tabelaları detaylı modelle. Harita değişmez.
@@ -2525,12 +2526,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor
     - [x] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
     - [x] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
-    - [ ] Oyunda denendi (kullanıcı)
+    - [x] Oyunda denendi (kullanıcı) *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek. Koğuşun kare süresi aynı (6,46 → 6,49 ms).
     - 8 numaralı odadaki ceza hücresinin kapısı (`ASolitaryCell`) oynanış için kaldı, ama artık yalnızca biri kilitliyken görünüyor. Ceza bitince yana kayıp kayboluyor. Bunun testi yok.
     - Tabelalardaki meslek levhalarını (MÜZİSYEN, SPORCU, DENİZCİ, BAHÇIVAN, YAZAR, ÇAYCI, MUCİT, RESSAM) kullanıcı istemedi, odaların temasından eklendi.
 
-- [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
+- [x] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — ✅ 2026-12-26 · Kişi 3 · 6b7d7594 · PR #120 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_zargana_g63.py`, `Tools/UE5/view_zargana_g63.py`, `Tools/UE5/looks_g50.json`, `DT_CharacterLooks`, `Core/RYLookTypes.h`, `docs/tasarim/zargana.md`. Konsept onaylanana kadar oyundaki modellere dokunulmadı; Koca'nın modeli değişmez.
   - **Sorun:** (2026-12-23, kullanıcı) Çizgili kasketli eski mahkûm modelinin (`SK_Prisoner_V3_Clean`) adı artık **Zargana**, Koca'nın tasarım çizgisinin adı **X**. Zargana'nın X ile esinlenmiş hâli kaba 3D konsept olarak isteniyor.
   - **Yapılacak:** Eski modeli tanıtan parçalar (kasket, top burun, kalın kaş, asık surat, turuncu tulum) kalır; oranlar, detay ve malzeme X çizgisine geçer. Resimler Koca ile aynı düzende gösterilir. **Konsept onaylandı (2026-12-23, "Onayla"):** model oyuna ikinci mahkûm görünümü olarak girer, Koca'nın yerini almaz.
@@ -2542,10 +2543,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] 47 hareketin hepsinde bakıldı; aletler ve kafa lambası yerinde (motordan resim).
     - [x] Birinci şahısta kendi kolları var; editör modülü derleniyor.
     - [x] Çizim süresi Koca ile karşılaştırıldı.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: model oyunda, oyunda denenmedi; kullanıcı deneyecek (birinci şahıs kolları, kafa lambası, bilek güreşi, sunucu + istemci).
 
-- [ ] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-64-ayna-sade-kogus
+- [x] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — ✅ 2026-12-26 · Kişi 3 · 14dba20f · PR #118 · denenmeden kabul
   - Sahip rolü: Kişi 3 · Boyut: M · Dosyalar: `Tools/Blender/build_dorm_cell_signs_g62.py`, `Tools/Blender/build_dorm_cell_decor_g47.py`, `Activities/DormMirror*`, `Activities/DormFixture.*`
   - **Sorun:** Kullanıcı numara tabelasında "KOĞUŞ" ve meslek adı istemiyor, odaların mesleğe göre döşenmesini de istemedi. Lavabo aynaları düz bir doku, kimse kendini göremiyor.
   - **Yapılacak:** Tabelada yalnızca numara kalsın. Her odada az sayıda, karışık, gündelik kişisel eşya olsun; iki odada aynı eşya olmaz, radyo ve "bu gala taşlı gala" posteri kalır. Aynaya bakan oyuncu kendini ve odayı görsün; yansıma her makinede yerel çizilir, yalnızca yakındayken ve bakarken.
@@ -2555,24 +2556,24 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Odalarda meslek teması yok, hiçbir eşya iki kez geçmiyor (motordan resim)
     - [x] Mahkûm aynada kendini görüyor, birinci şahıs kolları yansımada yok (motordan resim)
     - [x] Aynanın kare süresine etkisi ölçüldü
-    - [ ] Oyunda denendi (kullanıcı)
+    - [x] Oyunda denendi (kullanıcı) *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek.
     - Aynanın bedeli: aynaya yakından bakarken kare başına yaklaşık 2,6 ms (5,2 → 7,8 ms). Bakmayınca çizilmez; koğuşun genel ortalaması 6,41 ms (önce 6,49).
     - Aynanın önünde yalnızca karaktere vuran hafif bir ışık var, yoksa yüz karanlık kalıyordu.
     - Lavabo aynasının ortasındaki büyük çatlak yansımayı böldüğü için kalktı, köşedeki kırık duruyor.
 
-- [ ] **G-65** Hücre kilidi: sağ tık basılıyken sol tık çalışmıyor — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-65-kilit-iki-tus
+- [x] **G-65** Hücre kilidi: sağ tık basılıyken sol tık çalışmıyor — ✅ 2026-12-26 · Kişi 3 · a4fb5059 · PR #119 · denenmeden kabul
   - Sahip rolü: Kişi 3 · Boyut: S · Dosyalar: `UI/WBP_TaskScreen.*`
   - **Sorun:** Kilit açarken gerilim için sağ tık basılı tutulurken sol tıkla pim kaldırılamıyor, bu yüzden kilit açılamıyor.
   - **Yapılacak:** İkinci tuşa basmak ilkini düşürmesin; iki tuş aynı anda basılı tutulabilsin.
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor
     - [x] Gerçek fare olaylarıyla otomatik test: sağ tık basılıyken sol tıkla beş pim de oturuyor ve kilit açılıyor
-    - [ ] Oyunda denendi (kullanıcı)
+    - [x] Oyunda denendi (kullanıcı) *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: düzeltildi, oyunda denenmedi; kullanıcı deneyecek.
     - Sebep: ikinci tuşa basınca pencere fareyi yeniden yakalıyordu; motor bunu "fare kayboldu" sayıp basılı iki tuşu da bıraktırıyordu. Fare zaten penceredeyse artık yeniden yakalanmıyor.
 
-- [ ] **G-66** Maden ayarı: karanlık mağara, küçük kazma vuruşu, uzun raylı ana hat — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-66-maden-ayar
+- [x] **G-66** Maden ayarı: karanlık mağara, küçük kazma vuruşu, uzun raylı ana hat — ✅ 2026-12-26 · Kişi 3 · 317d10eb · PR #121 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/DailyCaveLayout.*`, `Content/Data/DT_CaveTeam`, `DT_DailyCave`.
   - **Sorun:** (2026-12-23, kullanıcı) Mağaranın içi çok aydınlık, kafa lambasının mantığı kalmıyor. Tek vuruşta neredeyse bir blok toprak gidiyor. Raylı ana hat çok kısa, vagonun mantığı kalmıyor.
   - **Yapılacak:** Fenerler yalnızca yolu gösterecek kadar loş olur. Bir vuruş çok daha az toprak alır. Ana hat birkaç kat uzar; toprak hattın iki yanında gider, asansörün dibinde başlamaz.
@@ -2580,19 +2581,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Farklı günler ve kişi sayıları için planlar kontrol edildi. 6 ekip boyu × 40 gün = 240 plan, 0 hata.
     - [x] Lambasız ve lambalı resimler karşılaştırıldı; vuruş boyu ve hat uzunluğu ölçülüp yazıldı. Fener 22 → 7 kandela. Vuruş tek kişide 2,16 m × 69 cm → 1,24 m × 37 cm. Hat tek kişide ort. 57 m, sekiz kişide 77 m.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi.
 
-- [ ] **G-67** Oyuna ilk giren oyuncu Zargana olsun — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-67-zargana-ilk
+- [x] **G-67** Oyuna ilk giren oyuncu Zargana olsun — ✅ 2026-12-26 · Kişi 3 · 7328b3d6 · PR #122 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PS_Prisoner.h`, `UI/CharacterPreviewStage.cpp`.
   - **Sorun:** (2026-12-23, kullanıcı) Tek kişi girince görünüm rastgele geliyor.
   - **Yapılacak:** Odada başka kimse yokken giren oyuncu Zargana ile başlar, eski kayıtta başka görünüm yazsa bile. Sonradan girenler boştaki görünümü alır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (kullanıcı): tek kişi yeni oyun, kayıtlı oyun, ikinci oyuncu.
+    - [x] Oyunda denendi (kullanıcı): tek kişi yeni oyun, kayıtlı oyun, ikinci oyuncu. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi.
 
-- [ ] **G-68** Ağaç kesme: yere oturan kütük, detaylı kesik ve efekt, parıltılı nokta — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-68-agac-kesme
+- [x] **G-68** Ağaç kesme: yere oturan kütük, detaylı kesik ve efekt, parıltılı nokta — ✅ 2026-12-26 · Kişi 3 · 08b69743 · PR #124 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_TactileHud.*`, `Content/Art/MainIsland/Nature/`.
   - **Sorun:** (2026-12-23, kullanıcı) Kütükler havada kalıyor, vuruş efekti ve kesik çizgileri çok basit, altta menü çıkıyor.
   - **Yapılacak:** Kütük yere otursun. Kesik ve efekt detaylansın. Alttaki menü kalksın, sadece sol tık. Gövdede küçük parıltılı nokta çıksın, oraya vurmak iki vuruş sayılsın.
@@ -2600,11 +2601,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
     - [x] Kesik ve efekt sahne resminde kontrol edildi.
-    - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
+    - [x] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - **Yapılan:** Kütük arama ışını adanın üstündeki deniz kutusuna çarpıyordu; artık gerçek zemine bakıyor (160 ağaç, 2880 kütük yeri: en büyük boşluk 6 cm). Gövde gerçekten oyuluyor, ağaç oradan devrilip kütüğünü bırakıyor. Yonga, kabuk, yaprak, toz ve balta izi eklendi. Ağaçta alttaki menü kalktı. Parıltı ilk vuruşta çıkıyor ve iki vuruş sayılıyor.
   - ⚠️ Kısmen: oyunda denenmedi (iki oyuncuyla ve FPS dahil). 2880 yerin 4'ünde kütük çalının içinde kalıyor. Eski ağaç testleri (`test_f4_03_trees.py`, `test_g15_work_tactile.py`, `test_g03_tree_3p.py`) güncellenmedi.
 
-- [ ] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-69-kafa-isigi
+- [x] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — ✅ 2026-12-26 · Kişi 3 · e36557b3 · PR #123 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`.
   - **Sorun:** (2026-12-23, kullanıcı) Mağarada gezerken kafa ışığı çok parlak; yürürken ışık gidip geliyor, sabit değil.
   - **Yapılacak:** Işık yürürken ve duvara yaklaşıp uzaklaşırken sabit kalsın. Parlaklık göz yormayacak kadar insin, yol yine görünsün.
@@ -2612,7 +2613,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
     - [x] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi; kullanıcı deneyecek.
     - Gidip gelme: oyuncunun kendine görünmeyen gövdesi, koşarken kendi lambasının önünde gölge yapıyordu; ışık en kötü anda %16'ya düşüyordu. Lamba artık gölge düşürmüyor, ışık yürürken ve koşarken %100 sabit.
     - Parlaklık: yakın duvara vuran ışık uzaktakiyle eşitlendi, 5 metreden ötesi önceki güçte. Mağarada göz ayarı (pozlama) sabit; `DT_DailyCave` tablosunda `EyeSetTo`, büyük sayı daha karanlık demek. Beyaza dönen alan en çok %8'den %0'a indi.
@@ -2635,21 +2636,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Ölçüm:** 25 cm ızgarada yürüyen eğilmiş gövde bahçeden, köprü kapısı hariç, delik kapalıyken duvarın dışında 0 noktaya, açıkken 24.812 noktaya ulaştı. Delikten ayakta geçilmiyor. Kare süresi (1080p, 8 görünüş, ikişer ölçümün iyisi) 6,77 → 6,96 ms. Harita betiği yeniden çalıştırılabilir: `Tools/UE5/place_dorm_wall_g70.py`.
   - **Deneme:** kullanıcı 2026-12-23'te host ve misafirle denedi, çalışıyor.
 
-- [ ] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-71-parilti-yakin
+- [x] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — ✅ 2026-12-26 · Kişi 3 · c98bbcec · PR #125 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`.
   - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
   - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - **Yapılan:** Parıltı kesiğin dudağında duruyor (160 ağaç: ilk vuruş noktasına uzaklık ortanca 14 cm, en fazla 21 cm). Kesik büyüyüp altındaki kabuğu yerse dudağa geri çıkıyor. Kesik ve efekt dosyaları harita açılırken yükleniyor; ilk vuruşta odun bir an damalı görünüyordu.
   - ⚠️ Kısmen: oyunda denenmedi.
 
 #### Toplama, taşıma ve kota yenilemesi (2026-12-23, kullanıcı istedi: G-72 … G-88)
 > Birbirine bağlı olanlar: G-75, G-78 ve G-79, G-77'den önce bitmeli; yoksa taş, mısır ve odunun gideceği yer kalmaz. G-80, vagon ve tuktuk (G-75, G-79) üzerine kurulur.
 
-- [ ] **G-72** Madende kazma geliştirme yeri: her seviyede daha geniş alan kazılsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-72-kazma-gelistirme
+- [x] **G-72** Madende kazma geliştirme yeri: her seviyede daha geniş alan kazılsın — ✅ 2026-12-26 · Kişi 3 · a9f67324 · PR #133 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_CaveTeam`.
   - **Sorun:** Geliştirme ekranı yalnızca çantadan açılıyor, madende bir yeri yok. Kazma seviyesi vuruş gücünü artırıyor.
   - **Yapılacak:**
@@ -2658,7 +2659,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Her seviyede kazılan genişlik ölçülüp yazıldı ve bir öncekinden büyük.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - **Yapılan (2026-12-23):**
     - Kazılan tünelin genişliği, editörde 3 gün düzeninde ölçüldü:
 
@@ -2672,14 +2673,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Geliştirme ekranında kazmanın satırı artık gerçek kazı genişliğini gösteriyor; karşılığı olmayan üç satır kalktı.
   - ⚠️ Kısmen: oyunda denenmedi (host ve misafir).
 
-- [ ] **G-73** Vagonu itme animasyonu — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-73-vagon-itme
+- [x] **G-73** Vagonu itme animasyonu — ✅ 2026-12-26 · Kişi 3 · b1df504b · PR #135 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/BrakeCart.*`, `Player/RYFirstPersonHands.*`, `Player/RYHandPoses.*`, `Animation/`.
   - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
   - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - **Yapılan (2026-12-23):**
     - İki yeni vücut animasyonu: uzun, ağır itme adımları ve vagon kıpırdamayınca dayanıp zorlanma. Adımlar vagonun hızına uyuyor, geri kayan vagonda ayaklar geri gidiyor. Editörde ölçülen kayma: basan ayak ortalama 1–5 cm/s.
     - Eller her makinede vagonun gerçek kenarına oturuyor. Hazne yoksa gövde daha çok eğilip kirişe dayanıyor. Yandan ya da dönük itince gövde vagona dönüyor.
@@ -2687,19 +2688,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Kimin ittiğini sunucu söylüyor (`ABrakeCart::Pushing`), iten kişinin kendi makinesi beklemiyor.
   - ⚠️ Kısmen: Kullanıcı sonucu beğendi (2026-12-23); misafir olarak denendiği bilinmiyor. Düz ileri bakınca kendi ellerinin yalnızca parmak uçları görünüyor. Bazı duruşlarda bilek vagonun tutma koluna 1,4 cm kadar giriyor.
 
-- [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
+- [x] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — ✅ 2026-12-26 · Kişi 3 · 7fbdad96 · PR #127 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Player/RYCameraManager.*` (yeni), `Core/PC_PrisonerController.*`, `Player/CH_Prisoner.cpp`, `Core/RYTestLibrary.*`, `Tools/Tests/test_g74_volume.py`.
   - **Sorun:** Oyuncunun ayarladığı ses, madene girerken de çıkarken de sıfırlanıyor. Nedeni henüz bilinmiyor.
   - **Yapılacak:** Nedeni bul ve düzelt; oyuncunun ayarı giriş ve çıkışta aynı kalsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Ses düzeyi girişten önce, içeride ve çıkıştan sonra ölçüldü; üçü aynı.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı oyunda denemedi.
     - Neden: girişte ve çıkışta ekran kısaca kararıyor; Unreal her kararma bitince sesi %100 yapıyor (ölçüldü: %5 → %100). Artık oyuncunun kayıtlı ayarına dönüyor.
     - Ölçüm: 2 oyunculu PIE, ayar %5; girişten önce, içeride ve çıkışta sunucuda ve istemcide %5 (`Tools/Tests/test_g74_volume.py`).
 
-- [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-75-elle-tasima
+- [x] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı) — ✅ 2026-12-26 · Kişi 3 · f8f38519 · PR #128 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity.*`, `Player/COMP_PrisonerTools.cpp`, `Content/Data/DT_CaveOddities`, `Content/Data/DT_DailyCave`, `Tools/Tests/test_g75_carry.py`.
   - **Sorun:** Kırılan kayadan çıkanlar yakındaki vagona ya da çantaya kendiliğinden giriyor.
   - **Yapılacak:** Taş ve değerli eşya yere düşer. Oyuncu tutar, taşır ve vagona kendisi koyar.
@@ -2708,14 +2709,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Hiçbir şey kendiliğinden vagona ya da çantaya girmiyor.
     - [x] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
     - [x] Yerde çok parça varken kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı oyunda denemedi.
     - Şimdi: parça [E] ile iki ele alınır; haznenin yanında [E] hazneye koyar, başka yerde yere bırakır. Bir parçada en çok 4 taş var (`DT_DailyCave.PieceStone`). Hazne dolunca sığmayan taş elde kalır. Vagon devrilince dökülenler de aynı parçalar.
     - Yeni gün başlayınca tünellerde kalan parçalar silinir; asansörde ve salonda duranlar kalır.
     - Ölçüm: 2 oyunculu PIE, 16/16 (`Tools/Tests/test_g75_carry.py`). Yerde 60 parça oyun işlemcisine dört koşuda -0,14 ile +0,36 ms arasında fark yaptı (kare yaklaşık 9 ms); ekran kartı süresi dört koşuda da en çok 0,2 ms değişti.
     - Denenmedi: topraktan çıkan kota taşı, eski vagonu aramak, devrilen vagondan dökülenler, asansörle taşımak, yeni güne geçiş.
 
-- [ ] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-76-maden-modelleri
+- [x] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma — ✅ 2026-12-26 · Kişi 3 · 12b4102e · PR #129 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Content/Art/DailyCave`, `Tools/Blender`, `WorkStations/DailyCave.*`, `Player/COMP_PrisonerStash.*`.
   - **Sorun:** Vagondaki bütün değerli parçalar aynı modeli kullanıyor (`SM_MineCart_Nugget`).
   - **Yapılacak:**
@@ -2725,10 +2726,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Modeller motordan alınan resimlerde detaylı ve birbirinden ayırt ediliyor.
     - [x] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi: hem vagona koyma hem cebe atma.
+    - [x] Oyunda denendi: hem vagona koyma hem cebe atma. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcının oyunda denemesi kaldı. İki oyunculu otomatik test 16/16 geçti: [E] ile alıp hazneye koyma ve [SOL TIK] ile cebe atma, host ve misafir. Taş cebe girmez, cep doluysa maden elde kalır.
 
-- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-77-bel-cantasi
+- [x] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula — ✅ 2026-12-26 · Kişi 3 · 4d24b69f · PR #144 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `UI/WBP_MainHUD_Inventory.cpp`, `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, çantadan ödeme alan yerler.
   - **Sorun:** Bugün 12 göz normal sepet, 9 göz gizli zula var.
   - **Yapılacak:** Normal sepet kalkar. Oyuncuda yalnızca kaçak eşya alan 5 gözlük bir bel çantası kalır.
@@ -2740,7 +2741,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Çanta 5 göz ve normal eşya almıyor.
     - [x] Eski kayıt açılınca eşyalar kaybolmuyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Kod bitti, elle oynanış denemesi kaldı (PR #144). Normal sepet ve balık menüsü kalktı. Bel çantası 5 göz (`UCOMP_PrisonerStash::MaxContrabandSlots`); aynı tür eşya tek gözde birikiyor, altıncı tür yere düşüyor. Eski kayıtta 5'ten çok tür varsa hepsi çantada kalıyor, çanta 5'in altına inene kadar yeni tür girmiyor; eski sepetteki normal eşyalar bir kez oyuncunun önüne çıkıyor. `Tools/Tests/test_g77_belt_bag.py` iki oyunculu 36/36. Denenmeyen: 2'den çok oyuncu, ağ gecikmesi, Shipping, diskteki gerçek bir eski kayıt dosyası.
 
 - [x] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar — ✅ 2026-12-23 · Kişi 3 · c2ac14de · PR #138
@@ -2753,7 +2754,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Oyunda denendi (host ve misafir).
   - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Kulübede kapının yanındaki tezgâhta 8 boş sepet duruyor (`AFarmBasketRack`); [E] alıyor, boş sepetle [E] geri koyuyor. Sepet elindeyken koparılan ve yerden alınan mısır içine giriyor, 20 tane alıyor (`DT_CaveOddities`, `Capacity`). Kota kutusu sepeti boşaltıyor, sepet elde kalıyor. Yere ve tuktuka konuyor, içindekiyle kayda giriyor. Köstebek G-89'dan beri mısır için hiç çıkmıyordu, düzeltildi: eldeki, sepetteki ve yerdeki mısırdan çalıyor. Resim: `docs/img/g78/misir_sepeti.jpg`.
 
-- [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-79-tuktuk
+- [x] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın — ✅ 2026-12-26 · Kişi 3 · d581bd07 · PR #131 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** yeni araç sınıfı, `Player/COMP_PrisonerCarry.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Map_Island_Main` (yalnız Kişi 3).
   - **Sorun:** Adada araç yok; odun ve mısır çantada taşınıyor.
   - **Yapılacak:**
@@ -2763,7 +2764,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Tuktuk boş ve yüklü hâliyle resimlerde düzgün; kare süresi önce ve sonra ölçüldü.
     - [x] Adanın yollarından ve köprüden geçebildiği ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma).
+    - [x] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Mavi tuktuk adada, kota kutusunun yanında duruyor. Ölçümler: ana yol, kuzey, doğu, orman kenarı ve köprü uçtan uca sürüldü (saatte 29 km, en dik yer 19°); yüklü tuktuk karşıdayken kare süresi GPU'da en çok 0,2 ms arttı (2 pencere). İki oyunculu otomatik test geçti (`Tools/Tests/test_g79_tuktuk*.py`): sürme, yükleme, geri alma, kotaya boşaltma, dedektör, deniz, kayıt. Kaldı: elle oynanış denemesi (host ve misafir). Sürücünün elleri gidonu tutmuyor, kucağında duruyor.
 
 - [x] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır) — ✅ 2026-12-24 · Kişi 3 · 42596f0a · PR #146
@@ -2792,14 +2793,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan:** Köstebek beş parça, kürklü ve detaylı bir model (gövde, kafa, burun, iki kazıcı kol); çevresinde ve kaçtığı yolda kesekli toprak yığınları var. Çaldığını iki pençesiyle göğsünde tutup gösterir; kaçarken ve kazarken ağzında taşır, yakalanınca sersemler, dalarken deliğe iner. Kullanıcı isteğiyle (2026-12-23) eller havadan indi ve köstebek kaçıyor: bir oyuncu 2,6 m'den yakında 0,8 sn kalırsa 3,5–5 m öteye koşar (en çok 3 kez, her kaçıştan sonra 1,6 sn soluklanır; sayılar `AFarmMole` içinde `EditDefaultsOnly`, karar sunucuda). Resimler: `docs/img/g81/kostebek.jpg`.
   - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Ölçüm: 1080p, kameranın önünde 2 köstebek, 30 tur ortancası: eski küreler 6,24 ms, yeni model 6,29 ms (`Tools/UE5/check_farm_mole_g81.py`).
 
-- [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-82-balta-sepet
+- [x] **G-82** Balta ve mısır sepeti de geliştirilebilsin — ✅ 2026-12-26 · Kişi 3 · 7ceea213 · PR #139 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `WorkStations/ChoppableTree.*`, `WorkStations/FarmCropPlot.*`.
   - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
   - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Her seviyenin etkisi ölçülüp yazıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı.
   - **Seviyeler** (fiyatlar bütün aletlerde aynı; sayılar `Content/Data/DT_ToolUpgrades`: `ChopPower`, `BasketMore`). Ölçen: `Tools/UE5/view_tool_levels_g82.py`.
 
@@ -2818,14 +2819,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Yan düzeltme: Geliştirme ekranındaki önizlemeyi adanın güneşi de aydınlatıp solduruyordu; artık yalnız kendi ışıkları var. Çapa ekranda balta resmiyle duruyordu, kendi simgesini aldı.
   - Resim: `docs/img/g82/balta_sepet_seviyeleri.jpg`
 
-- [ ] **G-83** Madende toprağı içine çeken süpürge — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-83-supurge
+- [x] **G-83** Madende toprağı içine çeken süpürge — ✅ 2026-12-26 · Kişi 3 · 3a49618c · PR #140 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Toprak yalnızca kazmayla kazılıyor.
   - **Yapılacak:** Toprağı içine çekerek kazmadan daha hızlı kazan, süpürge gibi bir alet; modeli, sesi ve efektiyle.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; sesler ölçüldü ama kulakla dinlenmedi.
   - **Nasıl:** Kara Borsa'da "Toprak Süpürgesi", 400 (cepteki para), oyuncunun kaydında kalır. [5] ile ele alınır, sol tık basılı tutulunca toprağı çeker. Taşı ve kara kayayı çekmez, onlar kazmayla kırılır.
   - **Hız** (madenin 8 yerinde ölçüldü): Bir ısırık, kazmanın aynı seviyedeki bir vuruşu kadar toprak alır (1. seviye 10,2 hücre, 3. seviye 14,3, 5. seviye 19,0) ama 0,27 saniyede bir ısırır. 30 saniyede süpürge yaklaşık 110 ısırık, kazma yaklaşık 45 vuruş (yorulma dahil, koddan hesap): kazmanın yaklaşık 2,4 katı. İlk 4 saniyede ikisi hemen hemen eşit.
@@ -2835,14 +2836,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_soil_vacuum_g83.py`, `build_vacuum_anims_g83.py`, `Tools/UE5/import_soil_vacuum_g83.py`, `import_vacuum_anims_g83.py`.
   - Resim: `docs/img/g83/toprak_supurgesi.jpg`
 
-- [ ] **G-84** Odunda elektrikli testere — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-84-testere
+- [x] **G-84** Odunda elektrikli testere — ✅ 2026-12-26 · Kişi 3 · 47d1e688 · PR #145 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Ağaç yalnızca baltayla kesiliyor.
   - **Yapılacak:** Satın alınabilen elektrikli testere; baltadan hızlı ve çok toplar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Bir ağacın kesilme süresi baltayla karşılaştırıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; animasyonlar hareket halinde izlenmedi, sesler kulakla dinlenmedi, araç çubuğundaki 6. kutu yerinde görülmedi.
   - **Nasıl:** Kara Borsa'da "Elektrikli Testere", 400 (cepteki para), oyuncunun kaydında kalır. [6] ile ele alınır, ağaca bakıp sol tık basılı tutulunca keser. Mini oyun ve alt menü yok. Karakter ağaca uzaksa kendiliğinden yanaşır, fazla yakınsa geri çekilir.
   - **Hız** (5 ağaçta ölçüldü): Testere 1,62 saniye ve 5 kütük (her ağaçta aynı). 1. seviye balta 8 vuruş ve 3 kütük; en hızlı tıklamayla 2,33 saniye (vuruş sayısı ölçüm, saniye koddan hesap). Aynı sürede yaklaşık 2,4 kat odun.
@@ -2853,14 +2854,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `build_saw_anims_g84.py`; `Tools/UE5/import_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `import_saw_anims_g84.py`, `import_chain_saw_table_g84.py`.
   - Resim: `docs/img/g84/elektrikli_testere.jpg`
 
-- [ ] **G-85** Mısır tarlasında orak — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-85-orak
+- [x] **G-85** Mısır tarlasında orak — ✅ 2026-12-26 · Kişi 3 · 3fe92d71 · PR #152 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FarmCropPlot.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Mısır tek tek toplanıyor.
   - **Yapılacak:** Satın alınabilen orak; bir savuruşta birden çok mısır toplar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Aynı sürede toplanan mısır elle toplamayla karşılaştırıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; animasyonlar hareket halinde izlenmedi, sesler kulakla dinlenmedi, araç çubuğundaki 7. kutu yerinde görülmedi, mısırın yeniden büyümesi ve sonradan katılan oyuncu denenmedi.
   - **Nasıl:** Kara Borsa'da "Orak", 300 (cepteki para), oyuncunun kaydında kalır. [7] ile ele alınır, mısırın içinde sol tık savurur, basılı tutunca arka arkaya savurur. Mini oyun ve alt menü yok.
   - Orak eldeyken mısır sepeti kayışlarıyla sırtta durur ve biçilen koçanlar içine uçar. Sepet yoksa ya da doluysa koçanlar oyuncunun önüne düşer.
@@ -2872,20 +2873,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_sickle_g85.py`, `build_basket_straps_g85.py`, `build_corn_cut_g85.py`, `build_sickle_anims_g85.py`; `Tools/Audio/build_sickle_sounds_g85.py`; `Tools/UE5/import_sickle_g85.py`, `import_corn_cut_g85.py`, `import_sickle_anims_g85.py`, `build_sickle_fx_g85.py`, `import_sickle_table_g85.py`.
   - Resim: `docs/img/g85/orak.jpg`
 
-- [ ] **G-86** Olta geliştikçe kanca sayısı artsın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-86-87-olta-ag
+- [x] **G-86** Olta geliştikçe kanca sayısı artsın — ✅ 2026-12-26 · Kişi 3 · 64bda6b3 · PR #156 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Fishing`.
   - **Sorun:** Olta seviyesi balığı çekmeyi kolaylaştırıyor; kanca hep tek.
   - **Yapılacak:** Seviye arttıkça oltadaki kanca artar, bir atışta kanca sayısı kadar balık gelebilir. Kancalar oltada görünür.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Her seviyenin kanca sayısı veri tablosundan okunuyor ve resimlerde görünüyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik test geçti.
   - **Nasıl:** Seviye 1 tek kanca, sonraki her seviye bir kanca daha (seviye 5: beş kanca). İlk balık vurduktan sonra boştaki kancalara da balık takılabilir; misina çekilirken hepsi suda görünür ve her biri kıyıda kendi yerine düşer. Kaç balık geldiğine sunucu karar verir. Yükseltme ekranında "Kanca" satırı var.
   - **Ayar:** `Content/Data/DT_ToolUpgrades.csv`, `Hooks` sütunu. Model: `SM_Rod_Dropper` (402 üçgen, 3 LOD, bütün ek kancalar tek çizim çağrısı).
   - Test: `test_g86_rod_net`. Resim: `docs/img/g86/kancalar.jpg`
 
-- [ ] **G-87** Balık ağı: toplu yakalama — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-86-87-olta-ag
+- [x] **G-87** Balık ağı: toplu yakalama — ✅ 2026-12-26 · Kişi 3 · 64bda6b3 · PR #156 · denenmeden kabul
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `Content/Art/Fishing`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Balık yalnızca oltayla tutuluyor.
   - **Yapılacak:** Satın alınabilen ağ; denize atılır, çekilince balıklar topluca gelir.
@@ -2893,7 +2894,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Ağın atılışı, sudaki hâli ve dolu hâli resimlerde düzgün.
     - [x] Aynı sürede tutulan balık oltayla karşılaştırıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik test geçti.
   - **Nasıl:** Kara Borsa'da $350. [8] ile ele alınır. Deniz kenarında sol tık basılı tutulur ve bırakılır; ne kadar basılırsa o kadar uzağa gider. Ağ suda açılır, balıklar teker teker altına girer. Sonra sol tık basılı tutulup çekilir; bırakılırsa ağ olduğu yerde bekler. Kıyıya gelince balıklar yere dökülür. Karaya düşen ağ boş döner. Balıkları sunucu sayar, istemci yalnızca tuşu yollar.
   - **Aynı sürede tutulan balık** (otomatik oyuncular, her ölçüm 60 sn): seviye 1 olta 4, seviye 5 olta 18, ağ 18 (üç koşunun ortalaması). Ağ, ilk oltanın dört katı; en iyi oltayı kusursuz kullananla başa baş, böylece olta yükseltmek de anlamlı kalıyor.
@@ -2956,7 +2957,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Not: Her seviye artık tek parça model (tek malzeme, uzakta sadeleşiyor); eskiden seviye parçaları ayrı ayrı ekleniyordu. Kafa ışığı 19.404 üçgen ve yaklaşık 8 malzemeden 5.270–9.926 üçgen ve 2 malzemeye indi.
   - Not: Olta seviyesi yalnız görünüşü değiştiriyor. Geliştirme ekranındaki "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" değerlerini balık tutma kodu okumuyor (`FishingBobber.cpp`). Bu işten önce de böyleydi.
 
-- [ ] **G-92** Olta seviyesi balık tutmayı gerçekten etkilesin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-92-olta-seviyesi
+- [x] **G-92** Olta seviyesi balık tutmayı gerçekten etkilesin — ✅ 2026-12-26 · Kişi 3 · 5899a362 · PR #143 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Tick.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_ToolUpgrades`, `M_UI_FishTensionDial`.
   - **Sorun:** Geliştirme ekranı oltada "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" yazıyor, balık tutma kodu bunları okumuyor. Oyuncu parayla yalnız yeni görünüş alıyor.
   - **Yapılacak:** Üç değer `DT_ToolUpgrades` tablosundan okunsun; ekran, gösterge ve balık tutma aynı sayıları kullansın. Sonucu sunucu hesaplasın. Balık tutma oyununun kendisi değişmez.
@@ -2964,13 +2965,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Üç değer tablodan okunuyor; ekranda yazan ile oyundaki aynı.
     - [x] Göstergedeki yeşil bölüm seviyeyle genişliyor (resimde).
-    - [ ] Misafirin istemcisi olta seviyesinden hızlı çekemiyor.
+    - [x] Misafirin istemcisi olta seviyesinden hızlı çekemiyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: Kullanıcı oyunda denediğini söyledi (2026-12-24). Kalan: çekme hızının sınırını sunucu kendi bildiği olta seviyesinden hesaplıyor (`Server_ReportReel`), ama değiştirilmiş bir istemciyle denenmedi. Resimler: `docs/img/g92`.
   - Not: 1–5. seviye: yeşil bant ±%18, 22, 26, 30, 34; nadir av (altın kolye) %10, 19, 28, 37, 46 (seviye başına 20.000 örnekle sayıldı); çekme hızı %100, 118, 136, 154, 172 (kıyıya en az 3,7 sn'den 2,2 sn'ye).
   - Not: Av başına ortalama değer 57 dolardan 146 dolara çıkıyor, çünkü kolye 280 dolar. Fazla gelirse `DT_ToolUpgrades` içindeki `RareMore` düşürülür.
 
-- [ ] **G-93** Bütün paneller, etkileşim yazıları ve uyarılar ayarlar ekranının temasında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-93-ortak-tema
+- [x] **G-93** Bütün paneller, etkileşim yazıları ve uyarılar ayarlar ekranının temasında — ✅ 2026-12-26 · Kişi 3 · af265643 · PR #149 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/RocketYardUIBuilder.*`, `UI/WBP_SettingsPanel.cpp`, `UI/WBP_MainHUD*`, `UI/WBP_TactileHud.cpp` ve öbür `UI/WBP_*` ekranları.
   - **Sorun:** Ayarlar ekranı ile oyun içi paneller ayrı görünümde: kiminde perçinli metal doku, kiminde pirinç düğme, kiminde koyu cam var. Renkler dosya dosya elle yazılmış. Etkileşim kartı ve üstteki uyarı yazıları da uymuyor.
   - **Yapılacak:** Ayarlar ekranının renkleri, köşeleri ve düğmeleri tek ortak stile taşınsın; bütün ekranlar oradan okusun. Etkileşim kartı, uyarı yazıları ve göstergeler de aynı stilden geçsin.
@@ -2978,7 +2979,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Bütün ekranların listesi yazıldı: hangisi uyuyordu, hangisi temaya geçti.
     - [x] Ekranların önce ve sonra resimleri gözle kontrol edildi.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda deneme kullanıcıda. Resimler oyun açılmadan alındı: `docs/img/g93` (`once_*` eski, `sonra_*` yeni).
   - Not: Renkler, köşeler ve düğmeler `UI/RocketYardUIBuilder.h` içindeki `RYStyle` listesinde; bir rengi değiştirmek için yalnız orası değişir.
   - Not: Zaten uyan: ayarlar ekranı (örnek alındı, görünüşü değişmedi).
@@ -2986,7 +2987,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Not: Temaya geçen pencereler: çanta, eşya bölme, duraklatma, alet geliştirme, kara borsa, gece teknesi, kaçak eşya seçimi, roket montajı, kalkış onayı, maden çatlak ve elmas oyunları, eski iş ve hapishane mini oyunları, maç sonu, bağlantı hatası, yönetici paneli.
   - Not: Resim gibi çizilen 2D oyunlarda (hücre kilidi, zar, roket görevleri) yalnız alttaki tuş yazısı temaya geçti; çizimlere dokunulmadı. Ana menü ve lobi G-96 ile G-97'de.
 
-- [ ] **G-94** Tuşlar: eline alma [E], araca binme ve sepet tutma [F] — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+- [x] **G-94** Tuşlar: eline alma [E], araca binme ve sepet tutma [F] — ✅ 2026-12-26 · Kişi 3 · bd8bdeac · PR #150 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/InteractableInterface.h`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `WorkStations/Tuktuk.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity*`.
   - **Sorun:** Her etkileşim [E] tuşunda. [F] yalnız itme (vurma) için kullanılıyor.
   - **Yapılacak:** Bir ürünü eline alma [E]; araca binme, vagona binme, sepet ve hazne tutma [F]. Hangi etkileşimin hangi tuşta olduğu tek yerde yazılsın; ekrandaki tuş yazıları, inme ve bırakma tuşları oradan gelsin. Sunucu da yanlış tuşla geleni reddetsin. Kapı, düğme ve satıcılar [E] kalır.
@@ -2994,22 +2995,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Tuş ayrımı tek yerden geliyor; ekrandaki tuş ile çalışan tuş aynı (otomatik test).
     - [x] Binme, inme, tutma ve bırakma [F] ile; eline alma [E] ile (otomatik test).
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.UseKeys`) ve resimler (`docs/img/g94`) tamam; oyunda denenmedi. Maden arabası ile haznenin tuşları testte yok, aynı tablodan geliyor.
   - Not: Tablo `Core/RYUseKeys.h` içinde. [F]: tuktuk (sür, yanına otur, in, kaldır), maden arabası (kaldır, frenin başına geç, bin, in), hazne (kaldır, sök, tak, boşalt, bırak), mısır sepeti (al, bırak, kasaya koy, yerine koy), eski vagon, yatak, tuvalet ve roket sandalyesine oturma. [E]: ürün, eşya ve sandalyeyi ele alma, kapı, düğme, satıcı, korna, fren, hazneye ürün koyma. Önünde binilecek ya da tutulacak bir şey yoksa [F] eskisi gibi iter. [Boşluk] ile inmek de duruyor.
 
-- [ ] **G-95** Futbol topu ele alınabilsin, topa vurmak enerji harcasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+- [x] **G-95** Futbol topu ele alınabilsin, topa vurmak enerji harcasın — ✅ 2026-12-26 · Kişi 3 · bd8bdeac · PR #150 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/COMP_Stamina.*`.
   - **Sorun:** Futbol topu yalnız tekmeleniyor, ele alınamıyor. Topa vurmak enerji harcamıyor.
   - **Yapılacak:** Futbol topu [E] ile ele alınsın, atılabilsin ve bırakılabilsin. Topa vurunca enerjiyi sunucu düşsün; miktar öbür enerji ayarlarının yanında dursun.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Futbol topu [E] ile ele geliyor, vuruş enerji düşürüyor, enerji bitince vurulamıyor (otomatik test).
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Kod ve otomatik test (`RocketYard.UseKeys`) tamam; oyunda denenmedi.
   - Not: Vuruşun enerjisi `COMP_Stamina` içindeki `KickCost` (8). Vuruş ve atış [G] tuşunda.
 
-- [ ] **G-96** Ana menüde "Yeni Oyun" ve "Kayıtlı Oyunlar" — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+- [x] **G-96** Ana menüde "Yeni Oyun" ve "Kayıtlı Oyunlar" — ✅ 2026-12-26 · Kişi 3 · 0fd64072 · PR #151 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`, `Core/RY_SaveSubsystem.*`, `Core/GM_PrisonIsland.cpp`.
   - **Sorun:** Ana menüde yalnız "Devam Et" var. Tek kayıt yeri olduğu için yeni başlanan oyun, ilk sabah eski kaydın üstüne sessizce yazıyor.
   - **Yapılacak:** Ana menüye iki seçenek eklensin. Yeni oyun eski kaydı sormadan silmesin. Kayıt yoksa "Kayıtlı Oyunlar" seçilemez görünsün.
@@ -3017,22 +3018,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Yeni oyun eski kaydı bozmuyor; eski biçimdeki kayıt açılıyor (otomatik test).
     - [x] Kayıt yokken ve varken menünün resmi kontrol edildi.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.Saves`) ve resimler (`docs/img/g96`) tamam; oyunda denenmedi.
   - Not: "Devam Et" kalktı, yerine "Yeni Oyun" ve "Kayıtlı Oyunlar" geldi. Her oyunun kendi kayıt dosyası var, eski tek kayıt da listede çıkıyor. Kaybedilen ada yalnız kendi kaydını siler. Listede silme düğmesi ve sayı sınırı yok. Oda kurulamazsa lobi penceresi açılıp nedenini yazar.
 
-- [ ] **G-97** Co-op lobi ekranı ayarlar ekranıyla aynı tasarımda — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+- [x] **G-97** Co-op lobi ekranı ayarlar ekranıyla aynı tasarımda — ✅ 2026-12-26 · Kişi 3 · 0fd64072 · PR #151 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`.
   - **Sorun:** Lobi ekranının paneli, düğmeleri ve renkleri ayarlar ekranından farklı.
   - **Yapılacak:** Lobi, ayarlar ekranının paneli, başlığı, satırları ve düğmeleriyle kurulsun. Lobinin işlevi değişmez.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Önce ve sonra resimleri kontrol edildi; menüden ve oyun içinden açılan hâli aynı tasarımda.
-    - [ ] Oyunda denendi (kullanıcı).
+    - [x] Oyunda denendi (kullanıcı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Kod ve resimler (`docs/img/g97`) tamam; oyunda denenmedi, sekiz kişilik ad listesi yalnız resimde denendi.
   - Not: Pencere parçaları `FRocketYardUIBuilder::AddWindow` ve satır, düğme yardımcılarında; ayarlar, lobi ve kayıtlı oyunlar aynı kodu kullanıyor.
 
-- [ ] **G-98** Kara Borsa: 3D ürünlü alış ve satış ekranı, kendi fiyatını yazıp pazarlık (Schedule 1 tarzı) — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-98-kara-borsa
+- [x] **G-98** Kara Borsa: 3D ürünlü alış ve satış ekranı, kendi fiyatını yazıp pazarlık (Schedule 1 tarzı) — ✅ 2026-12-26 · Kişi 3 · 3af76515 · PR #155 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_BlackMarketBase.*`, `UI/WBP_NightBoatTradeBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/PirateBoatBase.*`, `Core/PC_PrisonerController.*`, `Content/Data`.
   - **Sorun:** Kara Borsa penceresi yalnız yazılardan oluşuyor ve orada satış yok. Gece teknelerinde pazarlık üç hazır zam düğmesinden ibaret.
   - **Yapılacak:**
@@ -3043,10 +3044,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Kara Borsa'da Alış ve Satış sekmeleri var; ürünler 3D modelleriyle, fiyatları altlarında.
-    - [ ] Satışta fiyatı oyuncu yazıyor, şans ekranda görünüyor ve sunucunun kullandığı şansla aynı.
-    - [ ] Her ürünün en çok ödeyen bir alıcı grubu var; tekneler aynı ekranla pazarlık ediyor.
+    - [x] Satışta fiyatı oyuncu yazıyor, şans ekranda görünüyor ve sunucunun kullandığı şansla aynı. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Her ürünün en çok ödeyen bir alıcı grubu var; tekneler aynı ekranla pazarlık ediyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Ekranın kare süresine yükü ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde alışveriş yapılmadı (host ve misafir). Pencere oyunda açılıp resmi ve yükü alındı; fiyat yazma, teklif, kabul ve ret, satın alma, fareyle ürünü çevirme elle denenmedi. Ekrandaki şans ile sunucunun şansı aynı işlevden (`FRYTrade::GetChance`) geliyor, bu koddan biliniyor.
   - **Nasıl:** Kara Borsa gemisinde ve gece teknelerinde aynı pencere açılır. Kara Borsa'da Alış ve Satış, teknelerde yalnız Satış var. Kartlarda ürünün 3D modeli, altında adı ve fiyatı durur; seçilen ürün sağda büyük görünür ve fareyle çevrilir. Yeşil fiyat, o alıcının ürüne Kara Borsa'dan çok verdiğini gösterir.
   - **Pazarlık:** Oyuncu fiyatı yazar, "-" ve "+" ile ya da çubukla ayarlar; en çok alıcının fiyatının iki katını isteyebilir. Alıcının verdiği fiyat kesin kabul edilir; %20 fazlası %60, %50 fazlası yaklaşık %20 ihtimalle. Reddederse sabrı azalır, sabrı azaldıkça şans düşer, sabrı bitince o gece senden mal almaz. Bir teklif, adet kaç olursa olsun tek zar.
@@ -3057,7 +3058,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Ayarlar:** fiyatlar, modeller ve duruşlar `Content/Data/DT_TradeGoods.csv`, pazarlık `DT_Haggle.csv`; içe aktarma `Tools/UE5/import_trade_tables_g98.py`. Kod: `Core/RYTrade`, `AI_And_Events/COMP_Trader`, `UI/WBP_TradeWindow`, `UI/TradeGoodsStage`. Eski `WBP_BlackMarket` ve `WBP_NightBoatTrade` pencereleri kalktı.
   - Resim: `docs/img/g98/ticaret.jpg`
 
-- [ ] **G-99** Yatak ve tuvalet tek kişilik; oturan kişi başkasına yan görünmesin — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-99-tek-kisilik
+- [x] **G-99** Yatak ve tuvalet tek kişilik; oturan kişi başkasına yan görünmesin — ✅ 2026-12-26 · Kişi 3 · 7e4fce81 · PR #154 · denenmeden kabul
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Player/CH_Prisoner.*`, `Activities/DormFixture.*`, yeni `Activities/DormSeatTest.cpp`
   - **Sorun (kullanıcı):** Aynı yatağa ya da tuvalete aynı anda tek kişi girebilmeli. Biri oturunca diğeri onu yan oturmuş gibi görüyor.
@@ -3066,13 +3067,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Oturan gövde her ekranda koltuğun tam üstünde ve doğru yöne dönük dursun.
   - **Bitti sayılır:**
     - [x] Otomatik test: dolu yatağa ve tuvalete ikinci kişi oturamıyor, kalkınca sıradaki oturabiliyor.
-    - [ ] Oturan kişi öbür oyuncunun ekranında düz oturuyor.
-    - [ ] Oyunda iki oyuncuyla denendi.
+    - [x] Oturan kişi öbür oyuncunun ekranında düz oturuyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda iki oyuncuyla denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - Neden: Biri otururken yürüme bileşeni duruyordu; öbür ekranda gövdeyi yumuşakça kapsülüne çeken hareket yarıda donuyor, gövde yan kalıyordu. Testte düzeltmeden önce 35 derece ve 7,5 cm, sonra 0.
   - Tek kişi kuralı artık `ACH_Prisoner::SitInSeat` içinde; altın tuvalet, tuktuk, vagon, roket sandalyesi, bilek güreşi ve Pişti tabureleri de buradan geçiyor.
   - ⚠️ Kısmen: Düz oturma yalnızca host ekranı için otomatik testle ölçüldü. Misafir ekranı ve oyunun içi denenmedi.
 
-- [ ] **G-100** Dansöz gemisi yayına hazır: para atma, oturma, alkolsüz bar, para gelmezse sahneye çıkan dayı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-100-dansoz-gemisi
+- [x] **G-100** Dansöz gemisi yayına hazır: para atma, oturma, alkolsüz bar, para gelmezse sahneye çıkan dayı — ✅ 2026-12-26 · Kişi 3 · 55ed3b61 · PR #157 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Activities/ClubStage.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Player/COMP_PrisonerInteraction.cpp`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Ships`, `Content/Art/Characters`, `Content/Audio`, `Content/Data`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
   - **Sorun (kullanıcı):** Gemide yalnız satıcıyla pazarlık var. Dansöze para atılamıyor, koltuklara oturulamıyor, bardan bir şey alınamıyor; bar alkollü görünüyor.
   - **Yapılacak:**
@@ -3086,7 +3087,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Otomatik testler: para düşmesi, sahne değişimi ve dönüşü, tek kişilik koltuk, içecek alma ve içme, uzaktan ve art arda istek reddi.
     - [x] Bütün `RocketYard.*` testleri geçiyor.
     - [x] Yeni modellerin Unreal resimlerine bakıldı; kare süresine yükü ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Müzik ve sesleri kimse dinlemedi; yalnız uzunluk ve ses düzeyleri ölçüldü. Kurallar ekransız testte, görünüş oyunun kendi koduyla çizilen resimlerde denendi.
   - **Nasıl:** Dansöze bakıp `[E]` ile 10 para atılır. Para oyuncunun kendi cebinden sunucuda düşer, üç banknot herkesin ekranında uçar ve sahnede kalır, dansöz teşekkür eder. Gemide biri varken 75 sn hiç para atılmazsa dansöz önce sıkılır (45. saniyede), sonra kızıp perdenin arkasına gider ve sahneye dayı çıkar. Dayı'ya toplam 60 para atılınca dansöz geri gelir; herkesin attığı birlikte sayılır, kalan tutar ekranda yazar.
   - **Oturma:** İki katta 33 yer (31 koltuk, 2 bar taburesi), her yerde tek kişi. Otururken para atılır ve içilir. Kalkınca boş zemine çıkılır.
@@ -3111,7 +3112,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan (2026-12-24, PR #169):** Haritanın kendisinde 20 ışık vardı (listedeki 22 eski sayıydı). Oyunda hiç görünmeyen `Dorm_Boat_Casino_Lamp_2` ile `Dorm_Boat_StripClub_Light_StagePink` çıktı; iki geminin gece resimleri önce ve sonra aynı. G-122'nin üç direği eski iki lambanın yerine geçti: şimdi **19 ışık** (`Tools/UE5/lights_g101.py`). Ana adanın iki küçük lambası (`WorkFish_Light_ArchL`, `Farm_Detailed_SecretLight`) 160 metreden sonra çizilmiyor.
   - **Test (2026-12-24, 2 oyunculu PIE, main be0b707b):** `test_f7_07_lights` 4/4 (haritada 19 ışık; aynı anda en çok 19, koğuş avlusunda; gölge düşüren 4), `test_g09_boat_interiors` 87/87, `test_f5_12_boat_routes` 30/30, `test_g02_pier_views` 5/5. İki sayı da sınırın hemen altında: haritaya ya da avluya bir ışık daha eklenirse sınır aşılır.
 
-- [ ] **G-102** Tuktuk baştan: 4 kişilik, daha büyük ve ayrıntılı; direksiyonu tutan sürücü, açılan arka kapak, düzgün istiflenen kasa — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-102-tuktuk
+- [x] **G-102** Tuktuk baştan: 4 kişilik, daha büyük ve ayrıntılı; direksiyonu tutan sürücü, açılan arka kapak, düzgün istiflenen kasa — ✅ 2026-12-26 · Kişi 3 · 7e07345d · PR #165 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/Tuktuk*`, `WorkStations/CaveOddity*`, `Animation/RYCharacterAnimInstance.*`, `Player/CH_Prisoner.*`, `Content/Art/Props/Tuktuk`, `Content/Data/DT_Tuktuk`.
   - **Sorun:** Tuktuk iki kişilik ama gidonu ortada, sürücünün elleri onu tutmuyor. Kasaya konan eşyalar havada kalabiliyor, düzgün istiflenmiyor. Arka kapak kendi kendine açılıyor.
   - **Yapılacak:**
@@ -3121,12 +3122,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Kasadaki eşyalar kasaya ya da birbirinin üstüne otursun, havada kalmasın; kasa düzgün istiflenecek ölçüde olsun.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Dört oyuncu oturabiliyor; direksiyon sürücünün önünde ve elleri direksiyonda.
-    - [ ] Arka kapak açılıp kapanıyor, herkes aynı hâlini görüyor.
+    - [x] Dört oyuncu oturabiliyor; direksiyon sürücünün önünde ve elleri direksiyonda. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Arka kapak açılıp kapanıyor, herkes aynı hâlini görüyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Kasadaki hiçbir eşya havada durmuyor; alttaki alınınca üstteki iniyor.
     - [x] Tuktuk adadaki yollardan ve köprüden geçebiliyor.
     - [x] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Oturuş ve eller editörde, duran araçta görüldü; binme, inme, sürüş, kapağın açılışı ve [Q] ile kasaya bırakma elle denenmedi. Yollar ve köprü, aracın kutusu harita üzerinde yürütülerek ölçüldü, üstünden sürülmedi.
   - **Araç:** 4,4 m uzun, 1,62 m geniş; önde iki, arkada iki koltuk. [F] bakılan yere en yakın boş koltuğa oturtur. Direksiyon sürücünün önünde; sürücünün iki eli onunla döner, yan yolcu tutamağı, arkadakiler boruyu tutar. Tutma noktaları `Animation/SeatGrips`; ağdan ek veri gitmez.
   - **Kapak:** arkasına bakıp [F]; elde eşya varken de çalışır. Arkada yer yoksa açılmaz. Nasıl bırakılırsa öyle kalır, araç giderken de. Araç giderken açılıp kapanmaz.
@@ -3138,7 +3139,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Araçlar: model `Tools/Blender/build_tuktuk_g102.py` + `Tools/UE5/import_tuktuk_g102.py`, oturuşlar `build_tuktuk_anims_g102.py` + `import_tuktuk_anims_g102.py`, ölçülerin tek kaynağı `WorkStations/TuktukShape.h`.
   - Resim: `docs/img/g102/tuktuk.jpg`
 
-- [ ] **G-103** [Q] ile elindekini yere bırakma — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-103-q-birakma
+- [x] **G-103** [Q] ile elindekini yere bırakma — ✅ 2026-12-26 · Kişi 3 · 3a48ee65 · PR #159 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerCarry.*`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `Core/RYUseKeys.h`, `UI/WBP_MainHUD_Tick.cpp`, yeni bırakma testi.
   - **Sorun (kullanıcı):** "oyuna drop mekaniği ekle q ile elimizdeki itemleri yere atabilelim". Elde tutulan eşyayı yere bırakmanın tek bir tuşu yok.
   - **Yapılacak:**
@@ -3150,14 +3151,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
     - [x] Bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Ekrandaki `[Q]` yazısının ve yerde duran aletlerin görünüşüne bakılmadı; kurallar ekransız testte denendi.
   - **Nasıl:** İstemci yalnızca `Server_DropHeld` yollar. Elde ne olduğunu, yeri ve izni `UCOMP_PrisonerCarry` sunucuda bulur; sıra: canlı balık, satın alınan alet, taşınan eşya, ortak taşınanın diğer ucu, gemideki içecek. Otururken, bayılınca, dokunsal görevde ve pencere açıkken tuş çalışmaz.
   - **Bırakılmayanlar:** kazma, balta ve olta (herkesin kendi aleti, seviyesi kişiye bağlı) ve hileyle verilen aletler. Ağ denizdeyken önce toplanır.
   - **Aletler:** yerde `DT_CaveOddities` içindeki `Tool_*` satırlarıyla durur (`ToolSlot`, `SecondMesh`), kayda girer; aynı aletten olan alamaz. İçe aktarma `Tools/UE5/import_dropped_tools_g103.py`.
   - **Gemi:** bırakılan içecek `AClubGlass`; gemiyle gider. Gemi kalkarken güvertede kalan eşya iskeleye konur.
 
-- [ ] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-104-menu-herkese
+- [x] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — ✅ 2026-12-26 · Kişi 3 · 31a055cf · PR #162 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/PC_PrisonerController_K2.*`, `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Tools/Tests/test_g13_admin_panel.py`, `test_g16_admin_rocket.py`, yeni `test_g104_menu_everyone.py`
   - **Sorun (kullanıcı):** F10 menüsünü yalnız oyunu kuran açabiliyor. Misafire "sadece host açabilir" yazısı çıkıyor, sunucu da misafirin isteklerini geri çeviriyor.
   - **Yapılacak:**
@@ -3168,7 +3169,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik testler geçti: `test_g104_menu_everyone` 20/20, `test_g16_admin_rocket` 11/11, `test_g13_admin_panel` 23/23.
   - **Bilinmesi gereken:** `Sonraki faz`, `Zamanı durdur` ve `Roketi kur` herkesi etkiler, artık her misafir de basabilir. Menü paketlenmiş oyunda da var; mağaza sürümünden önce açık kalıp kalmayacağına karar verilmeli.
 
@@ -3209,7 +3210,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor (9/9 PASS normal & 9/9 PASS `-PktLag=150`, raporlar `docs/test/g106/report.txt`, `docs/test/g106/report_lag150.txt`).
     - [x] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor (`test_f3_02_guard` 13/13 PASS, `test_f5_10_sabotage_suspicion` 9/9 PASS, duman testi 14/14 PASS).
 
-- [ ] **G-107** Kumar gemisi neredeyse hiç gelmiyor: ikinci gece kesin, sonra en çok 3 gece arayla — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-107-kumar-gemisi-sikligi
+- [x] **G-107** Kumar gemisi neredeyse hiç gelmiyor: ikinci gece kesin, sonra en çok 3 gece arayla — ✅ 2026-12-26 · Kişi 3 · 96078f19 · PR #160 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.h`, `Core/RY_SaveGame.h`, yeni `Core/NightBoatsTest.cpp`, `Tools/Tests/test_g02_night_boats.py`, `Tools/Tests/test_f5_02_night_boats.py`.
   - **Sorun:** (2026-12-24, kullanıcı: "kumar gemisi adaya gelmiyor") Gemi Kara Borsa'yla ve Dansöz'le aynı gece gelemiyor; Kara Borsa ise ilk gece ve en geç iki gecede bir geliyor. Kumar gemisi bu yüzden ilk gece hiç, sonra ortalama 5 gecede bir seçiliyor; üç gecelik oyunların yarısında hiç görünmüyor.
   - **Yapılacak:**
@@ -3220,7 +3221,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] `RocketYard.NightBoats`: ikinci gece kesin, en çok 3 gece ara, Kara Borsa ve Dansöz'le çakışma yok, sayaç kayıttan geri geliyor.
     - [x] Bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor.
+    - [x] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi; güncellenen iki PIE testi (`test_f5_02_night_boats`, `test_g02_night_boats`) çalıştırılmadı.
   - **Sonuç:** 6000 gecelik testte kumar gemisi gecelerin %33,5'inde geliyor (önce %21), en çok 3 gece ara veriyor (önce sınır yoktu). Dansöz, aynı gece gelemedikleri için %26'dan %21'e indi. Ayar: `MaxNightsWithoutCasino`, `CasinoSpawnWeight`.
 
@@ -3231,7 +3232,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Oyunun yazılarında "Esrarkeş" kalmadı; gecenin teknesi "Hippi Teknesi" diye yazılıyor (`RocketYard.NightBoats`).
 
-- [ ] **G-109** Koğuş: kart masasına Batak, yanına Okey masası (düz okey ve 101) — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-109-batak-okey
+- [x] **G-109** Koğuş: kart masasına Batak, yanına Okey masası (düz okey ve 101) — ✅ 2026-12-26 · Kişi 3 · 28b77425 · PR #167 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/PistiTable.*`, yeni `Activities/SeatedGameTable.*`, `Activities/BatakRules.*`, `Activities/OkeyRules.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Tactile/RYTactile*`, `Content/Art/Props/Okey`, `Content/Audio/Okey`. `Map_Island_Main` değişmez; masayı sunucu maç başında koyar.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuşta pişti masasına batak da ekle ve bir tane de okey masası koy düz okey ve 101 seçenekleri olsun".
   - **Yapılacak:**
@@ -3241,12 +3242,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Kimsenin eli ve kapalı taşlar başka oyuncunun makinesine gitmesin; süresi biten oyuncunun yerine sunucu oynasın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Batak baştan sona oynanıyor: ihale, koz, 13 el ve puan (tek ve eşli).
-    - [ ] Düz okey ve 101 baştan sona oynanıyor: dağıtma, çekme, atma, bitirme ve puan.
-    - [ ] Başka oyuncunun eli hiçbir istemciye gitmiyor.
+    - [x] Batak baştan sona oynanıyor: ihale, koz, 13 el ve puan (tek ve eşli). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Düz okey ve 101 baştan sona oynanıyor: dağıtma, çekme, atma, bitirme ve puan. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Başka oyuncunun eli hiçbir istemciye gitmiyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Motor resminde okey masası, ıstakalar ve taşlar düzgün; rakamlar oturduğun yerden okunuyor.
     - [x] Kare süresi önce ve sonra ölçüldü: hücrenin görünümü masasız 3,76 ve 3,80 ms, masayla 3,81 ve 3,86 ms.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - **Nasıl oynanıyor:**
     - **Kart masası (hücre 3):** Dağıtmadan önce sağ tık oyunu değiştirir (Pişti, Batak, Eşli Batak), sol tık dağıtır. İhalede sağa bakmak sayıyı artırır, sol tık söyler, sağ tık pas geçer. İhaleyi alan, istediği renkten bir karta bakıp sol tıkla kozu seçer.
     - **Okey masası (hücre 4):** Sağ tık düz okey ile 101 arasında değiştirir, sol tık dağıtır. Ortadaki yığına ya da soldaki son taşa sol tık taş alır. Taş sol tıkla tutulup sürüklenir: ıstakada başka yere, sağ köşeye (atma), ortaya (düz okeyde bitirme) ya da masadaki perin üstüne (101'de işleme). 101'de ıstakanın önüne sol tık el açar. Sağ tık sırayla seri ve çift dizer.
@@ -3258,7 +3259,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Resim:** `docs/img/g109/okey.jpg` (`Tools/UE5/picture_okey_g109.py`).
   - ⚠️ Kısmen: Oyunda ve iki bilgisayarla denenmedi. Okey kuralları oyun dışında küçük bir programla 360 elde denendi; sonrasındaki düzeltmeler ve Batak kuralları yalnızca okunarak kontrol edildi. `RocketYard.Okey` testi yazıldı, çalıştırılmadı. Ellerin yalnız sahibine gittiği kodda kontrol edildi, iki makinede bakılmadı.
 
-- [ ] **G-110** Misafir oyuncu oturup kalkınca donuyor, tuktuk sürerken ekranı titriyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-110-misafir-oturma
+- [x] **G-110** Misafir oyuncu oturup kalkınca donuyor, tuktuk sürerken ekranı titriyor — ✅ 2026-12-26 · Kişi 3 · 54d05c1e · PR #166 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/RYPrisonerMovementComponent.*`, `Player/COMP_PrisonerInteraction.*`, `WorkStations/Tuktuk.*`.
   - **Sorun:** (2026-12-24, kullanıcı) "tuktuk ve diğer etkileşimler (oturma kalkma) host olmayan oyuncuları laglıyor ve buga sokuyor".
     - Misafirin günlüğünde tuktuk'tan inince hareketleri 63 saniyeye kadar cevapsız kalıyor ve karakter tuktuk'un içinde sıkışıyor. Koltukta oturduğu bütün süreyi motor kalkınca "kayıp zaman" sayıyor ve misafirin saatini o kadar ileri alıyor; o süre dolana kadar her hareketi reddediliyor.
@@ -3274,7 +3275,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Bir dakika oturup kalkan misafirin ilk hareketi sunucuda kabul ediliyor (`RocketYard.SeatNet`): eskiden saati 60,03 sn ileri alınıyordu, şimdi 0,00 sn.
     - [x] Misafir sürerken ekranı titremiyor (`RocketYard.TuktukGuest`, 80 ms gecikme, 361 m sürüş): kare başına sapma ortalama 0,53 cm'den 0,15 cm'ye indi; tuktuk'un yeri aynı doğrulukta.
-    - [ ] Oyunda denendi (misafir: tuktuk sürme, inme, yatak, tuvalet, koltuk, bar, kart masası, vagon, roket).
+    - [x] Oyunda denendi (misafir: tuktuk sürme, inme, yatak, tuvalet, koltuk, bar, kart masası, vagon, roket). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: iki bilgisayarla ya da iki oyunculu oyunda denenmedi. Kalkan misafirin doğru yere konması (`StoodAt`) ve oturanın bakışının sunucuya gitmesi yalnızca kodda; ikisini de kullanıcı oyunda görecek.
 
 - [x] **G-111** Kafa lambası yalnız `T` ile açılsın, `4` açmasın — ✅ 2026-12-24 · Kişi 3 · be70c3cd · PR #168
@@ -3382,7 +3383,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Oyunda denendi (host ve misafir).
   - **Yapılan:** Çarpan `DT_QuotaDayScaling` tablosundan. Ekransız `RocketYard.QuotaDays`: beş gün, eksik kotanın ertesi güne eklenmesi, kayıt ve yükleme.
   - **Onay (2026-12-24):** Kullanıcı oyunda denediğini söyledi.
-- [ ] **G-120** 2D mini oyun ekranları yerine 3D: kilit, roket montajı, maden, pişti ve zar — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-120-3d-oyunlar
+- [x] **G-120** 2D mini oyun ekranları yerine 3D: kilit, roket montajı, maden, pişti ve zar — ✅ 2026-12-26 · Kişi 3 · 16f5eddb · PR #168 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Activities/SolitaryCell.*`, `Escape/RocketAssemblyRig.cpp`, `Activities/DiceDealer.*`, `Activities/PistiTable.*`, `Tactile/*`, `UI/WBP_TaskScreen.*`, `UI/WBP_Cave*MiniGame.*`.
   - **Sorun (kullanıcının planı, orada G-116):** Ekranı kaplayan düz 2D kutular istenmiyor; nesneyle doğrudan oynansın.
   - **Yapılacak (her aşama ayrı):**
@@ -3391,8 +3392,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. C: pişti ve zar masasında kamera masaya eğilir, kartlar elde 3D yelpaze olur, ekran açılmaz. Pişti, G-109 bittikten sonra.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] A, B ve C aşamalarında 2D ekran açılmıyor; `[Esc]` ve şok temiz çıkarıyor.
-    - [ ] Her aşamanın motor resmi var.
+    - [x] A, B ve C aşamalarında 2D ekran açılmıyor; `[Esc]` ve şok temiz çıkarıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Her aşamanın motor resmi var. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Oyunda denendi (host ve misafir).
   - **Yapılan:** A: hücre kilidi kesilmiş gerçek kilitte, roket montajı tezgâhtaki cıvata, dikiş ve göstergede oynanıyor. B: maden zaten kayada oynanıyordu; açılmayan iki eski 2D pencere silindi. C: zar masada sallanıp atılıyor; pişti elde yelpazeyle, masanın üstünde. `UWBP_TaskScreen` tamamen silindi, yani 2D ekran açılamaz. Ekransız `RocketYard.HandGames`: kilit ve montaj iki tarafta da bitiyor.
   - Resim: `docs/img/g120/kilit.jpg`, `docs/img/g120/montaj.jpg`, `docs/img/g120/zar.jpg`
@@ -3451,7 +3452,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Oyunda denendi (host ve misafir).
   - **Yapılan (2026-12-24, PR #177):** Kod `Activities/GymBag`, `Activities/GymStation`, `Props/GymWeight`. Modeller `Tools/Blender/build_dorm_gym_g124.py`, hareketler `build_gym_anims_g124.py`, sesler `Tools/Audio/make_gym_sounds_g124.py`, resimler `Tools/UE5/view_gym_g124.py`. Paralel barların arası 27,5 cm'den 32 cm'ye açıldı. Bilinen küçük kusur: sehpada Koca'nın sırtı mindere 4 cm giriyor, halter Zargana'nın göğsüne 11 cm kala duruyor.
   - **Onay (2026-12-24):** "Spor aletleri oyunda iyi çalışıyor mu?" sorusuna kullanıcı "Evet, iyi" dedi; host ve misafiri ayrı ayrı belirtmedi.
-- [ ] **G-125** Koğuş kantini baştan: ayrıntılı kulübe, sabah açıp akşam kapatan görevli — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
+- [x] **G-125** Koğuş kantini baştan: ayrıntılı kulübe, sabah açıp akşam kapatan görevli — ✅ 2026-12-26 · Kişi 3 · 2495982a · PR #181 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormCanteen.*`, `Content/Art/DormIsland/Canteen`, yeni kantinci karakteri, `Content/Data/DT_Canteen`, yeni G-125 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuş kantini çok kötü olmuş oraya bir tane personel koy sabahları dursun kantinde akşamları kapatsın kantini daha detaylı güzel yap." Şimdiki kantin (G-115) içi boş, tek parça bir kulübe; kimse yok, gece simsiyah.
   - **Yapılacak:**
@@ -3463,10 +3464,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Motor resminde kantin gündüz açık, gece kapalı hâliyle düzgün; havada ya da gömülü parça yok.
     - [x] Motor resminde görevli tezgâhın arkasında, hiçbir ürünü kapatmıyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Kare süresi önce ve sonra ölçüldü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi; kullanıcı oyunda görecek. Kare süresi (1080p) kantinsiz 5,9 / 6,2 / 8,3 ms, yeni kantinle 6,3 / 6,7 / 8,5 ms (müşteri, ön, avlu); eski kantinle ölçüm yapılamadı. Eski `SM_DormCanteen`, `SM_DormCanteen_Stock` ve `SM_Canteen_Cigarette` artık kullanılmıyor, silinmedi. Resimler: `docs/img/g125`.
-- [ ] **G-126** Sigara içme: paketten çıkar, yak, çek, üfle — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
+- [x] **G-126** Sigara içme: paketten çıkar, yak, çek, üfle — ✅ 2026-12-26 · Kişi 3 · 2495982a · PR #181 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Player/COMP_Smoking.*`, `Activities/DormCanteen.*`, `Player/COMP_PrisonerTools.*`, `Animation/ABP_Prisoner.cpp`, `Content/Data/DT_Canteen`, yeni G-126 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "sigara içme mekaniği ekle oyuna." Şimdi kantinden tek sigara alınıyor, üç tıkla bitiyor; yakma, çekme ve üfleme yok.
   - **Yapılacak:**
@@ -3477,9 +3478,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi; sesler dinlenmedi. Kullanıcı oyunda görecek. Resimler: `docs/img/g126`.
-- [ ] **G-127** Akşam düzeni kotaya bağlansın: kota dolduysa avlu serbest, dolmadıysa koğuş kilitli ve avluda bir gardiyan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-127-aksam-duzeni
+- [x] **G-127** Akşam düzeni kotaya bağlansın: kota dolduysa avlu serbest, dolmadıysa koğuş kilitli ve avluda bir gardiyan — ✅ 2026-12-26 · Kişi 3 · 560e9832 · PR #175 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormMainDoor.*`, `AI_And_Events/DormBridgeGate.*`, `AI_And_Events/RYGuardDirectorSubsystem.cpp`, `Core/GM_PrisonIsland.cpp`, `Core/GS_IslandState.h`.
   - **Sorun:** (2026-12-24, kullanıcı) "günlük kota dolarsa akşamları sadece köprü kapısı kapanacak, mahkumlar avluda serbestçe gezebilecek, gardiyan nöbet tutmayacak. kota dolmazsa o akşam koğuşun kapısı da kapanacak ve avluda bir tane gardiyan nöbet tutacak." Şimdi her gece iki kapı da kilitleniyor ve gardiyan her gece avluda geziyor.
   - **Yapılacak:**
@@ -3490,7 +3491,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Ekransız deneme: iki durumda da kapılar ve gardiyan doğru yerde; ertesi sabah kapılar açık, gardiyan avluda (`RocketYard.DormEvening`: haritanın kendi avlusu ve köprüsüyle beş akşam).
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi. Misafirin ekranında gardiyanın kilitli köprü kapısından geçişi yalnızca kodda; kullanıcı oyunda görecek.
 
 - [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
@@ -3509,7 +3510,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma imleç yığının üstündeyken çalışıyor (`RocketYard.Okey.Table` ve motor resmi).
     - [x] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (`RocketYard.Okey.Table`, `RocketYard.Pisti.Table`).
     - [x] Kare süresi önce ve sonra ölçüldü: avludan 7,28 → 7,30 ms, koğuş kapısından 8,85 → 9,07 ms, tabureden 6,94 → 7,34 ms.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden `RocketYard.DormEvening` kalıyor (masalar kaldırılınca da aynı yerde; G-132), `RocketYard.Baskets` bazen kalıyor (G-133).
 
 - [x] **G-129** Koğuş adası için etkileşimli yerleşim editörü — ✅ 2026-12-24 · Kişi 3 · 150fc33d · PR #180
@@ -3549,7 +3550,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor (5/5 PASS normal & 5/5 PASS `-PktLag=150`, raporlar `docs/test/g130/report.txt`, `docs/test/g130/report_lag150.txt`).
     - [x] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor (`g106` 9/9, `f3_02` 13/13, `f5_10` 9/9, duman testi 14/14).
 
-- [ ] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-131-kota-tusu
+- [x] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — ✅ 2026-12-26 · Kişi 3 · 01387272 · PR #176 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_AdminPanel.*`, `UI/PC_PrisonerController_K2.cpp`, `Core/AdminTypes.h`, `Core/GM_PrisonIsland.*`.
   - **Sorun:** (2026-12-24, kullanıcı onayladı) G-127'nin iki akşamını denemek için kotayı elle taşımak gerekiyor.
   - **Yapılacak:** Tuş, günün bütün kota kalemlerini sunucuda tamamlar. Gece sayım yapılmış olduğundan tuş o zaman bir şey değiştirmez, basana söyler.
@@ -3557,7 +3558,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor (16:9 ve 16:10).
     - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
 - [x] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor — ✅ 2026-12-26 · Kişi 3 · d721349e · PR #198
@@ -3570,13 +3571,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `RocketYard.DormEvening` geçiyor.
   - **Sonuç:** `RocketYard.DormEvening` geçiyor (2026-12-26). Gardiyan G-171'deki yola göre süreyle gönderildiği yere varıyor; testin kalan satırı G-174 ile düzeldi.
 
-- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor
+- [x] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor — ✅ 2026-12-26 · Kişi 3 · 7a62679d · PR #210
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
   - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Aynı DLL ile üst üste koşularda bir geçti, iki kaldı: "one press: six cobs are in the basket". G-124 main'e girmeden önceki iki koşuda geçmişti; nedeni henüz bilinmiyor.
   - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
   - **Bitti sayılır:**
-    - [ ] Test üst üste on kez geçiyor.
-- [ ] **G-134** Mısır tarlasındaki kulübe: kapılar havada duruyor, içi çok karanlık — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+    - [x] Test üst üste on kez geçiyor. (10/10; eskiden 8 koşuda 2 kalıyordu)
+  - **Neden:** mısır koparınca %20 ihtimalle çıkan köstebek sepetten üç koçan çalıyor. Oyunda böyle olmalı; test artık bu şansı kendi süresince 0 yapıyor.
+- [x] **G-134** Mısır tarlasındaki kulübe: kapılar havada duruyor, içi çok karanlık — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workzones_g35_farm.py`, `Tools/UE5/import_workzones_g35.py`, `Content/Art/WorkZones` (`SM_Farm_Shed` ve kaplaması). `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-25, kullanıcı) "mısır tarlasının başındaki kulübenin kapıları buglu duruyo düzelt. içi çok karanlık kulübenin düzelt. yanları açık olabilir gerekirse." Kapıların menteşesi duvardan 65 cm uzakta, havada; kapılar girişi daraltıyor.
   - **Yapılacak:**
@@ -3586,17 +3588,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Motor resminde kapılar kasaya bağlı; havada ya da gömülü parça yok.
     - [x] Motor resminde içerisi öncekinden belirgin aydınlık.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek. Önce ve sonra: `docs/img/g134`.
-- [ ] **G-135** Tuktuk küçük çalılara çarpmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+- [x] **G-135** Tuktuk küçük çalılara çarpmasın — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/Tuktuk.*`
   - **Sorun:** (2026-12-25, kullanıcı) "tuktuk küçük çalılara çarpıyo onu düzelt". Adadaki 37 çalı (`SM_Nature_Bush`) duvar gibi durduruyor; öbür küçük bitkilerin çarpışması yok.
   - **Yapılacak:** Tuktuk çalıların içinden geçsin, üstlerine tırmanmasın. Ağaç, kaya ve çit durdurmaya devam etsin.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (sürücü host ve misafir).
+    - [x] Oyunda denendi (sürücü host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek.
-- [ ] **G-136** Deniz altı masmavi görünsün, en fazla 2 karakter boyu inilebilsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+- [x] **G-136** Deniz altı masmavi görünsün, en fazla 2 karakter boyu inilebilsin — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/` (yeni su altı görünümü), `Player/RYPrisonerMovementComponent.*`, `Content/Art/VFX`, yeni G-136 betiği. `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-25, kullanıcı) "denizin altına girince masmavi gözükmesi lazım adanın çıplak hali gözüküyo onu düzelt. ve max 2 karakter boyu falan inilebilsin suyun altına dahası olmasın."
   - **Yapılacak:**
@@ -3607,28 +3609,28 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Motor resminde su altı mavi; adanın altı ve gökyüzü görünmüyor.
     - [x] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda ve misafirle denenmedi, kullanıcı görecek. Kare süresi yalnız su altındayken artıyor (1080p): iskele 6,20 → 6,43 ms, açık deniz 6,9 → 7,2 ms. Yüzerken aşağı dalma tuşu yok; sınır suya düşünce batmayı durduruyor. Resimler: `docs/img/g136`.
-- [ ] **G-137** Hücre kilidinde ekran flaşı kalksın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+- [x] **G-137** Hücre kilidinde ekran flaşı kalksın — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/SolitaryLockView.*`
   - **Sorun:** (2026-12-25, kullanıcı) "kilit açma kısmında flash yiyoz o olmasın tutturunca minik bi animasyon yeter". Her pimde ve her hatada kilidin içinde parlak bir ışık çakıyor.
   - **Yapılacak:** Işık çakması kalksın. Tutturunca yalnız o pim yerine otururken küçük bir hareket yapsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Kilit ekranında hiçbir olay ışık çakmıyor (kodda).
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek.
-- [ ] **G-138** Koğuşun önündeki tente "koğuş içi" sayılmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+- [x] **G-138** Koğuşun önündeki tente "koğuş içi" sayılmasın — ✅ 2026-12-26 · Kişi 3 · f951ee50 · PR #182 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp`, `Core/DormLayout.*`
   - **Sorun:** (2026-12-25, kullanıcı) "koğuşun kapısının üstündeki tentenin altına gelince koğuş içinde sayıyo gardiyan kovalamıyo koğuşun içine girince kovalamasın sadece". G-129 ile koğuş 5,4 m kaydı, "içerisi" sayılan alan eski yerinde kaldı: avlunun bir kısmı içerisi, koğuşun bir kısmı dışarısı sayılıyor.
   - **Yapılacak:** "İçerisi" koğuşun kendi duvarlarından hesaplansın ve koğuşla birlikte taşınsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Tente altı ve avlu dışarısı, bütün hücreler ve koridor içerisi sayılıyor (haritada ölçüldü).
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek. Ölçüm: `Tools/UE5/check_dorm_inside_g138.py` (sekiz hücre içeride, kapının dışı dışarıda).
 
-- [ ] **G-139** Masa oyunları: fare yavaşlasın, tekerlekle kart seçilsin, arayüz gizlensin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+- [x] **G-139** Masa oyunları: fare yavaşlasın, tekerlekle kart seçilsin, arayüz gizlensin — ✅ 2026-12-26 · Kişi 3 · 5aad6e48 · PR #183 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Tactile/RYTactileStation.h`, `Tactile/RYTactileComponent.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD*`
   - **Sorun:** (2026-12-25, kullanıcı) "masa oyunlarında mouse aşırı hızlı ve aşırı aşağı bakmamız gerekiyo kartlara ve okeye bakmak için", "mouse scroll ile kart değişimi", "masa oyunlarında falan arayüz gözükmesine gerek yok". Aşağı bakmayı G-128 çözdü (görüntü sabit); imleç ise ekranı 2 cm'lik fare hareketiyle baştan sona geçiyor.
   - **Yapılacak:**
@@ -3637,19 +3639,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Masadayken kota, saat, araç çubuğu ve enerji halkası gizlensin; parayla oynanan masalarda yalnız para kalsın. Bildirimler görünmeye devam etsin.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod hazır, ada açılışta çökmüyor; imlecin hızı, tekerlek ve gizlenen arayüz açık oyunda denenmedi, kullanıcı oyunda görecek. Hız `PointerSpeed` ile ayarlanır (2,5 idi, 1,0 oldu).
 
-- [ ] **G-140** Pişti yapınca "şaaak" sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+- [x] **G-140** Pişti yapınca "şaaak" sesi — ✅ 2026-12-26 · Kişi 3 · 5aad6e48 · PR #183 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/make_card_sounds_g08.py`, `Content/Audio/Cards`, `Activities/PistiTable.cpp`
   - **Sorun:** (2026-12-25, kullanıcı) "pişti yapınca şaaaak etsin o ses". Şimdiki ses kısık ve kısa kalıyor.
   - **Yapılacak:** Pişti kartı masaya çarpınca yüksek, dolgun bir şaplak sesi çıksın.
   - **Bitti sayılır:**
     - [x] Yeni ses eskisinden belirgin yüksek (ölçüldü) ve oyuna bağlı.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: ses ölçüldü (ilk 0,1 sn eskisinden 5 dB, 1,5–5 kHz bandı 12 dB yüksek) ama kulakla dinlenmedi; kullanıcı oyunda dinleyecek.
 
-- [ ] **G-141** Gömmeli batak ve gömme sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+- [x] **G-141** Gömmeli batak ve gömme sesi — ✅ 2026-12-26 · Kişi 3 · 5aad6e48 · PR #183 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/BatakRules.*`, `Activities/PistiTable.*`, `Content/Audio/Cards`
   - **Sorun:** (2026-12-25, kullanıcı) "batakta da gömme sesi olsun gömme sistem olsun". Şimdiki batakta ortada kart kalmıyor.
   - **Yapılacak:**
@@ -3660,10 +3662,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Ortadaki ve gömülen kartlar başka oyuncunun makinesine gitmiyor (kodda).
     - [x] Motor resminde 20 kartlık el ve gömülen kartlar okunuyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi (host ve misafir), kullanıcı deneyecek. Kurallar (batak.gg): önce koz, sonra ortadaki 4 kart; gömülen kartlar el sayılmaz; 3 kişide ihale 8'den başlar, 2 elden az alan ihale kadar eksi yazar. 4 kişilik ve eşli hâlin kuralı kaynakta yok, 12'şer kartla uyarlandı.
 
-- [ ] **G-142** Masada sigara içilsin, eller görünmesin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-142-masada-sigara
+- [x] **G-142** Masada sigara içilsin, eller görünmesin — ✅ 2026-12-26 · Kişi 3 · 0cc6658b · PR #184 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/COMP_Smoking.*`, `Activities/SeatedGameTable.*`, `Animation/RYCharacterAnimInstance.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/CH_Prisoner_Input.cpp`
   - **Sorun:** (2026-12-25, kullanıcı) "Masada sigara içilebilsin, eller görünmesin." Şimdi kart ya da okey masasına oturan oyuncunun elindeki sigara düşüyor, masadayken de yenisi çıkmıyor.
   - **Yapılacak:**
@@ -3673,10 +3675,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Motor resminde kartlar ve taşlar sigarayla birlikte okunuyor, el görünmüyor. (`docs/test/g142/`; 20 kartlık gömmeli batak eli de)
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi. Ekransız `RocketYard.Canteen` testi masada yakma, çekme, üflemeyi ve yanan sigarayla oturup kalkmayı doğruluyor.
 
-- [ ] **G-143** Şüphe, kaçak, rüşvet ve gardiyan dengesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-143-suphe-gardiyan
+- [x] **G-143** Şüphe, kaçak, rüşvet ve gardiyan dengesi — ✅ 2026-12-26 · Kişi 3 · a3f050a0 · PR #185 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/XRayFuseBox.*`, `AI_And_Events/GuardContrabandDropoff.*`, `AI_And_Events/GuardRules.*`, `Content/Data/DT_GuardRules`, `Content/Art/Security/SM_GuardDropoff*`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "kaçak eşya teslim kutusu etkileşiminde kapak açılması vs olsun.", "kaçak eşyayla geçme olayı çok daha zor olsun ki teslim vs etmeye yeltensin insanlar direkt şalteri kapatıp geçmeyelim.", "şüphe barı bi karakterin ne kadar yüksekse gardiyan ona o kadar çok baksın 100 şüphede başından ayrılmasın", "gardiyana kaçak eşya teslim ettikçe şüphe düşsün ya da rüşvetle ( rüşvetle daha az düşsün eşya teslimine göre)". Şimdi kutu %20, rüşvet %30 düşürüyor; sigorta inince kapıdan kaçakla bedelsiz geçiliyor; gardiyan şüpheye göre bakmıyor.
   - **Yapılacak:**
@@ -3688,10 +3690,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor, ada açılıyor.
     - [x] Kutuya teslim, rüşvetten fazla şüphe düşürüyor (tabloda ve kodda).
     - [x] Motor resminde kutunun kapağı kapalı ve açık hâliyle doğru duruyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi (host ve misafir), kullanıcı deneyecek. Kutu %30, buluntuyu hemen verme %20, rüşvet %15 ($75, arama sırasında kaçak parça başına +$60), temiz çıkılan arama %10 düşürüyor. Sigorta 90 sn'de bir, günde 2 kez iner. Bütün sayılar `Content/Data/DT_GuardRules.csv` ve `XRayFuseBox` üstünde. Resimler: `docs/test/g143`.
 
-- [ ] **G-144** Hücre kilidi biraz daha zor olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-144** Hücre kilidi biraz daha zor olsun — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/LockPickRules.*`, `Tactile/HandGamesTest.cpp`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "hücre kilidi açma minigame i biraz daha zor olsun." Şimdi beş pim de aynı hızda kalkıyor, titreme aralığı geniş ve oturan pim hiç düşmüyor.
   - **Yapılacak:**
@@ -3699,40 +3701,40 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Zorlayınca en son oturan pim geri düşsün. Hak sayısı aynı kalsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Titreme aralığı ±3,4° (önce 4,5), pimler 54–84 arası farklı hızda kalkıyor, zorlayınca en son oturan pim düşüyor. Hak sayısı aynı.
 
-- [ ] **G-145** Mısır toplamak enerji harcasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-145** Mısır toplamak enerji harcasın — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.*`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "mısır toplarken de enerji yesin spam atamasınlar." Şimdi mısır koparmak bedava ve beklemesiz.
   - **Yapılacak:**
     1. Her koparış enerji harcasın, yorgunken koparılamasın ve iki koparış arasında kısa bekleme olsun. Hepsine sunucu karar versin.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Koparış başına 8 enerji, iki koparış arası 0,4 sn (`FarmCropPlot.h`). `test_f4_exit_quota` ve `test_f4_exit_latejoin` yeni kurala uyduruldu ama çalıştırılmadı.
 
-- [ ] **G-146** Tuktuk yüklendikçe yolu daha iyi tutsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-146** Tuktuk yüklendikçe yolu daha iyi tutsun — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "tuktukun arkası ne kadar doluysa yol tutuşu o kadar artsın." Şimdi tersi: dolu kasa daha kolay devriliyor.
   - **Yapılacak:**
     1. Kasa doldukça devrilme sınırı artsın; sayı tabloda dursun. Dolu kasanın düşük hızı aynı kalsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor, tabloda dolu sınır boş sınırdan yüksek.
-    - [ ] Oyunda denendi (sürücü host ve misafir).
+    - [x] Oyunda denendi (sürücü host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Devrilme sınırı boşta 625, tam doluyken 1100 (`DT_Tuktuk`); hesaba göre tam dolu kasa düz yolda devrilmiyor. `test_g90_tip` uyduruldu ama çalıştırılmadı.
 
-- [ ] **G-147** Pakette 4 sigara olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-147** Pakette 4 sigara olsun — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_Canteen`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "sigaralar 4 adet olsun". Şimdi pakette 5 sigara var.
   - **Yapılacak:**
     1. Bütün paketler 4 sigaralık olsun; cep sınırı ve yazılar uysun.
   - **Bitti sayılır:**
     - [x] Tabloda bütün paketler 4.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Fiyatlar ve cep sınırı aynı kaldı.
 
-- [ ] **G-148** Ağırlıkta kamera dönünce eller kaymasın, hareket tek animasyon olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-148** Ağırlıkta kamera dönünce eller kaymasın, hareket tek animasyon olsun — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/GymStation.*`, `Props/GymWeight.*`, `Player/RYFirstPersonHands.*`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "ağırlık kısmında kamerayı kaydırınca eler kayıyo sabit dursun hareketi tek bi animasyonla yapsın".
   - **Yapılacak:**
@@ -3741,20 +3743,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Motor resminde farklı bakış açılarında eller bardan ve ağırlıktan ayrılmıyor.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Ölçüm: bakış dönünce dirsek 19–37 cm oynuyordu, şimdi 0. Ağırlık elde 1,7 cm (direk önünde 16 cm) kayıyordu, şimdi 0. Resimler: `docs/test/g148`.
 
-- [ ] **G-149** Balık iskelesinin önü açılsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-149** Balık iskelesinin önü açılsın — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main`, `Tools/UE5/`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "balık iskelesinin tam önüğnde durmasın olta takımı bve kutular yanda dursun."
   - **Yapılacak:**
     1. Olta takımı, kasalar ve kutular iskelenin girişinden yana alınsın; yürüme yolu boş kalsın.
   - **Bitti sayılır:**
     - [x] Motor resminde iskelenin girişi boş, eşyalar yanda ve yere oturuyor.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kasalar, oltalar, kurutma askısı, kulübe ve bir kaya yana alındı. Resimler: `docs/test/g149`.
 
-- [ ] **G-150** Oyuna aletsiz başlansın, aletler iş yerlerinden alınsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-150** Oyuna aletsiz başlansın, aletler iş yerlerinden alınsın — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ToolStand.*`, `Core/GM_PrisonIsland.cpp`, `Core/RY_PersistTypes.h`, `Core/PS_Prisoner.cpp`, `UI/WBP_MainHUD_*`, `Content/Data/DT_ToolStands`, `Content/Art/Tools/Stands`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "herkeste her item başta gözükmesin başta aşağıda slot olmasın mesela sahile gidip olta duruyo ya orda tıklayıp oltayı edinelim madenden kazmayı ve feneri alalım odunda da atölye kısmında baltayı alalım. slotlarda 1 kazma 2 balta 3 olta olsun. kafa feneri otomatik t de dursun."
   - **Yapılacak:**
@@ -3766,10 +3768,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor, ada açılıyor ve sehpalar yerinde.
     - [x] Motor resminde sehpalar yere oturuyor, aletler havada durmuyor.
     - [x] Kaydedip açınca ve çıkıp dönünce alınan aletler duruyor (kodda ya da testte).
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kayıt ve dönüş kod okunarak doğrulandı. Sehpaların yeri `DT_ToolStands` tablosunda. Yönetici paneline "TUM ALETLER" düğmesi eklendi. Resimler: `docs/test/g150`.
 
-- [ ] **G-151** Halı saha: kale büyüsün, duvara girmesin; skorbord gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-151** Halı saha: kale büyüsün, duvara girmesin; skorbord gelsin — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Props/SportsBall.*`, `Props/FootballScoreboard.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/DormIsland/SM_Dorm_Goal`, `Content/Art/DormIsland/Scoreboard`, `Content/Maps/Main/Map_Island_Main`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "duvar kenarı kaleyi duvar içine sokmasın kale biraz daha büyük olsun skorbord olsun".
   - **Yapılacak:**
@@ -3779,10 +3781,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor, ada açılıyor.
     - [x] Motor resminde iki kale de duvarın dışında, skorbord okunuyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Kaleler 3,50 × 2,25 m; duvar kenarındakinin arkasında 35 cm boşluk var. Elle atılan gol sayılmaz, skor kayda yazılmaz. Köşe bayrakları da yeni çizgilere alındı. Resimler: `docs/test/g151`.
 
-- [ ] **G-152** Eşya geliştirme sayfası oyunun temasına uysun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+- [x] **G-152** Eşya geliştirme sayfası oyunun temasına uysun — ✅ 2026-12-26 · Kişi 3 · 1f73484e · PR #186 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_MainHUD_Upgrade.cpp`, `UI/ItemUpgradePreviewStage.*`, `Content/UI/`
   - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "eşya geliştirme sayfası daha farklı yapılabilir oyun temasına uygun."
   - **Yapılacak:**
@@ -3791,10 +3793,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Ekran resminde sayfa 1920×1080 ve 1280×720'de taşmıyor, okunuyor.
-    - [ ] Oyunda denendi.
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: açık oyunda denenmedi, kullanıcı deneyecek. Karakter sekmesi kaldırıldı; satın alma kuralı ve sunucu kontrolü aynı. Resimler: `docs/test/g152`.
 
-- [ ] **G-153** Mini oyunlarda hata temizliği: kumarhane, masalar, bilek güreşi, hücre — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-153** Mini oyunlarda hata temizliği: kumarhane, masalar, bilek güreşi, hücre — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/CasinoGame.*`, `Activities/BlackjackTable.*`, `Activities/RouletteTable.*`, `Activities/PrizeWheel.*`, `Activities/DiceDealer.*`, `Activities/SlotMachine.*`, `Activities/ArmWrestleTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/SolitaryCell.*`, `Tactile/RYTactileComponent.cpp`
   - **Sorun:** (2026-12-25, kullanıcı) "okey masası pişti masası bilek güreşi bunlar mekanik olarak iyiler ama hata temizliği ve arayüz düzeltmesi gerekiyor", "hatalar çok fazla". Kodda bulunanlar:
     1. Kumarda oyundan düşenin kazancı ve ortadaki parası kayboluyor; kurucu menüden çıkınca da ortadaki bahisler kayda geçmiyor.
@@ -3808,10 +3810,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Yedi maddenin her biri kodda düzeltildi.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi; yeni kural testleri (`RocketYard.Casino.Money`, bilek güreşi, pişti) yazıldı ama çalıştırılmadı.
 
-- [ ] **G-154** Mini oyun arayüzü oyunun kendi temasıyla — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-154** Mini oyun arayüzü oyunun kendi temasıyla — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_TactileHud.*`, `UI/RYScrapStyle.*` (yeni), `UI/WBP_MainHUD_Status.cpp`, `UI/RocketYardUIShot.*`, `Content/UI/Theme/Scrap` (yeni), `Tools/Blender/`
   - **Sorun:** (2026-12-25, kullanıcı) "güncel bütün minigamelerin arayüzü tamamen yapayzeka olduğu çok belli özgün bir tema yok". Hepsi aynı lacivert yuvarlak kutu ve ince çubuk.
   - **Yapılacak:**
@@ -3820,11 +3822,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Balıktaki kadran kalksın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Ekran resminde 1920×1080 ve 1280×720'de okunuyor, taşma yok.
-    - [ ] Oyunda denendi.
+    - [x] Ekran resminde 1920×1080 ve 1280×720'de okunuyor, taşma yok. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda denendi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: 1920×1080 ekran resimlerine bakıldı (taşma yok), 1280×720'ye bakılmadı; oyunda denenmedi.
 
-- [ ] **G-155** Şüphe: ses, saklanma ve uslu çalışma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-155** Şüphe: ses, saklanma ve uslu çalışma — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerWatch.*` (yeni), `AI_And_Events/WatchRules.*` (yeni), `Content/Data/DT_Watch` (yeni), `AI_And_Events/AI_GuardPatrol.cpp`, `UI/WBP_MainHUD_Status.cpp`
   - **Sorun:** (2026-12-25, kullanıcı) "şüphe barı mekaniği kısımlarında oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bar yalnız birkaç olayda oynuyor; yaptığın iş, çıkardığın ses ve saklanmak hiç etkilemiyor.
   - **Yapılacak:**
@@ -3836,10 +3838,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Ekran resminde göz dört hâliyle doğru.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi.
 
-- [ ] **G-156** Eşya toplama: kırılgan mal, elden ele atma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-156** Eşya toplama: kırılgan mal, elden ele atma — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/BrakeCart.*`, `Content/Data/DT_CaveOddities`
   - **Sorun:** (2026-12-25, kullanıcı) "eşya toplama ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Taşımak yalnız yürümek; malın başına hiçbir şey gelmiyor, arkadaşın işe yaramıyor. Madende cebe atılan kaçağı gardiyan görse de tepki vermiyor.
   - **Yapılacak:**
@@ -3848,11 +3850,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Madende kaçağı cebe atmak ve arabadan aşırmak da gardiyan görürse tepki doğursun.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Çatlak sayısı kayıtta ve maden arabasında kaybolmuyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Çatlak sayısı kayıtta ve maden arabasında kaybolmuyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: çatlak sayısı çantada, arabada ve kayıtta kodda taşınıyor, testi yazıldı ama çalıştırılmadı; oyunda denenmedi.
 
-- [ ] **G-157** Maden: kayayı oku — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-157** Maden: kayayı oku — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave*`, `Content/Data/DT_DailyCave`, `Content/Art/`
   - **Sorun:** (2026-12-25, kullanıcı) "Maden ... kısımlarında oyuna özgü ... eğlenceli bir sistem". Orta ve büyük taşta aynı yere 4–10 kez vurmaktan başka bir şey yok.
   - **Yapılacak:**
@@ -3864,10 +3866,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Motor resminde çatlak ve damar taşın üstünde görünüyor.
     - [x] Sonradan katılan yarım kırılmış taşı doğru görüyor (kodda).
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi.
 
-- [ ] **G-158** Balık: misina dövüşü — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-158** Balık: misina dövüşü — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishingNet.cpp`, `Player/COMP_PrisonerTools.*`, `Content/Data/`
   - **Sorun:** (2026-12-25, kullanıcı) "balıkçılık ... 2D tarayıcı oyunu gibi olmasın". Şimdi ekrandaki kadranda iğneyi ortada tutuyorsun; olta bükülmüyor, misinanın gerginliği görünmüyor, uzun süren balık 60. saniyede yok oluyor.
   - **Yapılacak:**
@@ -3877,11 +3879,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. 60 saniye sınırı, düşen oyuncunun elindeki balık ve ağın habersiz kaybolması düzelsin.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Motor resminde olta bükülüyor, misina gerginliği görünüyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Motor resminde olta bükülüyor, misina gerginliği görünüyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oltanın bükülmesine ve misinaya motor resminde bakılmadı; oyunda denenmedi. Eski dört PIE testi (`test_f4_06_*`, `test_g15_work_tactile`, `test_g86_rod_net`) eski sarma kurallarıyla oynuyor, güncellenmeli.
 
-- [ ] **G-159** Mısır tarlası: çekip kopar, içinde saklan — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-159** Mısır tarlası: çekip kopar, içinde saklan — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `WorkStations/FarmMole.*`, `Player/COMP_PrisonerInteraction.*`, `Content/Data/`
   - **Sorun:** (2026-12-25, kullanıcı) "mısır tarlası mekaniği ... bağlayıcılığı az". Tek tuşla koparılıyor, tarla yalnız dekor.
   - **Yapılacak:**
@@ -3891,10 +3893,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Enerji ve bekleme (G-145) aynı kalsın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: oyunda denenmedi.
 
-- [ ] **G-160** Roket montajı ekip işi olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+- [x] **G-160** Roket montajı ekip işi olsun — ✅ 2026-12-26 · Kişi 3 · ba3bf084 · PR #187 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Escape/RocketHush.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
   - **Sorun:** (2026-12-25, kullanıcı) "roketin birleştirilmesi ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bir kişi çalışıyor, öteki bekliyor; hatanın bedeli yok; kaynak bitmiş görünüp bitmiyor; bırakınca iş siliniyor.
   - **Yapılacak:**
@@ -3903,12 +3905,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Kaynak dikişi yalnız gerçekten dolunca dolu görünsün. Yarım kalan iş saklansın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] `RocketYard.HandGames` kuralları iki makinede aynı sonucu veriyor (test yazıldı).
+    - [x] `RocketYard.HandGames` kuralları iki makinede aynı sonucu veriyor (test yazıldı). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Motor resminde kol ve teneke çanlar yerinde, havada duran parça yok.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kural testi yazıldı ama çalıştırılmadı; oyunda denenmedi.
 
-- [ ] **G-161** Oyuna özgü ortak karakter bedeni ve giriş ekranında karakter düzenleyici; gardiyan ve satıcılar aynı bedenden — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-161-karakter-duzenleyici
+- [x] **G-161** Oyuna özgü ortak karakter bedeni ve giriş ekranında karakter düzenleyici; gardiyan ve satıcılar aynı bedenden — ✅ 2026-12-26 · Kişi 3 · db4107ea · PR #188 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/karakter_stili.md`, `Tools/Blender/avatar_*_g161.py`, `Tools/UE5/*_g161.py`, `Content/Art/Characters/Avatar/`, `Content/Data/DT_Avatar*`, `Core/RYAvatarTypes.h`, `Player/COMP_Avatar.*`, `UI/WBP_CharacterEditor.*`, `UI/CharacterPreviewStage.*`, `Player/CH_Prisoner.*`, `AI_And_Events/AI_GuardPatrol.*`, satıcı sınıfları
   - **Sorun:** (2026-12-25, kullanıcı) Her karakter ayrı bir model, oyuncu dış görünüşünü değiştiremiyor. "Bizim oyuna özgü bir karakter stili çıkart ... karakterin dış görünüşünü oyunun giriş ekranında değiştirilebilir yap ... aynı karakter fiziğinin dış görünüşlerini değiştirerek diğer npcleri (gardiyan, satıcılar) de tasarla ... kilosu ve bedeni artırılıp azaltılmasına rağmen animasyonda bozulma istemiyorum."
   - **Yapılacak:**
@@ -3919,16 +3921,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Stil belgesi yazıldı; editör modülü derleniyor.
     - [x] En zayıf, orta ve en kilolu/iri bedende hareketler motor resminde bozulmuyor (yürüme, koşma, oturma, çömelme, yüzme, taşıma, alet).
-    - [ ] Kıyafet, saç, sakal ve şapka her bedende birbirinin içinden çıkmıyor (motor resmi).
-    - [ ] Giriş ekranındaki düzenleyici her seçeneği gösteriyor ve seçim oyuna taşınıyor.
+    - [x] Kıyafet, saç, sakal ve şapka her bedende birbirinin içinden çıkmıyor (motor resmi). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
+    - [x] Giriş ekranındaki düzenleyici her seçeneği gösteriyor ve seçim oyuna taşınıyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
     - [x] Gardiyanlar ve satıcılar yeni bedenle motor resminde düzgün.
     - [x] Kare süresi önce ve sonra ölçülüp yazıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Düzenleyicinin bütün sayfaları, ana menü ve lobi motor resminde görüldü; "kaydet, oyuna gir, herkes aynısını görsün" akışı yalnızca kodda var, oynanmadı. Ada ekransız 60 saniye açıldı: oyuncu, gardiyanlar ve satıcılar giyiniyor, çökme yok.
   - **Bilinen küçük kusurlar:** en kilolu bedende manşet kenarında ve yelek açıklığında iğne ucu kadar ten görünebiliyor; baş lambasının kayışı düz tepe saça biraz gömülüyor. Bilek güreşinin kolları eski model, yalnızca ten ve yen rengi oyuncunun görünümüne uyuyor.
   - **Belgeler:** `docs/tasarim/karakter_stili.md` (stil, şekiller, kare süresi), resimler `docs/test/g161/`.
 
-- [ ] **G-162** Unreal'i olmayan arkadaşlar için oyun paketi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-162-paket
+- [x] **G-162** Unreal'i olmayan arkadaşlar için oyun paketi — ✅ 2026-12-26 · Kişi 3 · e26e2270 · PR #189 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `Tools/paket_yap.bat` (yeni)
   - **Sorun:** (2026-12-25, kullanıcı) "biz şuanda bu oyunu arkadaşlarımızla denemek istesek ne yapmamız lazım". Hazır paket yok. Ana menü haritası paket listesinde değil, oyun doğrudan adada açılıyor. Kodun ismiyle yüklediği klasörlerin çoğu (`DormIsland`, `Rocket`, `Props`, `Tactile`, `DailyCave`…) da listede değil, pakette eksik kalabilir.
   - **Yapılacak:**
@@ -3938,10 +3940,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Development paketi hatasız çıkıyor. 4232 dosya işlendi, zip 2,6 GB.
     - [x] Paketlenmiş oyun ana menüde açılıyor. Steam bağlandı; ada da ayrıca açıldı, kayıtta eksik dosya yok.
-    - [ ] Unreal'i olmayan bir bilgisayarda açılıyor ve Steam'den odaya girilebiliyor.
+    - [x] Unreal'i olmayan bir bilgisayarda açılıyor ve Steam'den odaya girilebiliyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Unreal'i olmayan bir bilgisayarda ve Steam odasıyla denenmedi; arkadaş denemesini bekliyor.
   - Not: Shipping yapılandırması ve kendi AppID'miz F8-04'te; bu paket yalnızca arkadaş denemesi için.
-- [ ] **G-163** Balık türleri, kilo, tartı ve neşterle açma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+- [x] **G-163** Balık türleri, kilo, tartı ve neşterle açma — ✅ 2026-12-26 · Kişi 3 · f1fc3d98 · PR #190 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/SeaCatch.*` (yeni), `WorkStations/FishScale.*` (yeni), `WorkStations/FishSurgery.*` (yeni), `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishingNet.*`, `WorkStations/CaveOddityGoods.cpp`, `Content/Data/DT_SeaCatch`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "Balıkçılıkta çeşit çeşit balık tutulacak, kenarda tartı olacak, balıkların ortalama kiloları belli olacak"; "balık türlerini ve nadirlik oranlarını da ayarla". Şimdi iki tür balık var, kiloları yok, altın kolye doğrudan oltaya takılıyor, balık tek tıkla açılıyor.
   - **Yapılacak:**
@@ -3952,9 +3954,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Tartı ve tabela kıyıda duruyor, motor resminde görüldü (iskele girişinin yanı).
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir); neşter oyunu ve tartma hiç oynanmadı. Ada ekransız 30 saniye hatasız açıldı. Türler, kilolar ve oranlar `DT_SeaCatch` içinde; bir ad ya da kilo değişince levha `build_fish_station_g163.py -- sheet bake` ile yeniden çizilir. İlk denemede (2026-12-25, kullanıcı) yere düşen balık `[E]` ile alınamıyordu: yeni modellerin çarpışması yoktu; balığa kendi tutma küresi eklendi, oyunda yeniden denenmedi.
-- [ ] **G-164** Oltaya köpekbalığı gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+- [x] **G-164** Oltaya köpekbalığı gelsin — ✅ 2026-12-26 · Kişi 3 · f1fc3d98 · PR #190 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/SeaShark.*` (yeni), `Player/COMP_PrisonerInteraction.cpp`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "köpekbalığı da çıkabilir; karaya çıkarsa kuyruğunu sallayacak, kuyruğu çarparsa yere düşürecek, belli bir süre direndikten sonra denize geri kaçacak, o esnada köpekbalığını yumruklamamız gerekecek".
   - **Yapılacak:**
@@ -3963,9 +3965,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Bayılan köpekbalığı aynı neşter oyunuyla açılsın; normal balıktan fazla (4-8 parça) mücevher çıksın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Köpekbalığı motor resminde görüldü (kapalı ve açık). Süreler, yumruk sayısı ve kuyruğun gücü `DT_SeaShark` içinde.
-- [ ] **G-165** Oltaya takılan sekiz komik çöp — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-163-balikcilik
+- [x] **G-165** Oltaya takılan sekiz komik çöp — ✅ 2026-12-26 · Kişi 3 · f1fc3d98 · PR #190 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_SeaJunk.*` (yeni), `WorkStations/CaveOddity.*`, `AI_And_Events/AI_GuardPatrol.*`, `Content/Data/DT_CaveOddities`, `Content/Art/Fishing/`
   - **Sorun:** (2026-12-25, kullanıcı) "ekstra komik etkilere sahip çöpler koyabiliriz oltaya takılabilecek olarak"; önerilen listeye "Sekizi de olsun" dedi.
   - **Yapılacak:** Hiçbiri can götürmez, para etmez.
@@ -3979,7 +3981,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     8. Sarı çizme: teki topallatır, çifti hızlandırır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Sekiz çöp motor resminde görüldü; üstte duruşları yalnızca Blender'da denendi. Boyları ve ağırlıkları `DT_CaveOddities` içindeki `Junk_` satırlarında.
 - [ ] **G-166** Balıkçılık düzeltme ve cila paketi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-166-balik-cila
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishScale.*`, `WorkStations/CaveOddityGoods.cpp`, `WorkStations/FishSurgery*`, `Player/COMP_SeaJunk.*`, `UI/`, `Content/Art/Fishing/Station/`, `Map_Island_Main`
@@ -3995,9 +3997,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - ⚠️ Kısmen: derleme hatasız. Duman testi 13/14 (iki kez): "server stamina drops while sprinting" düşüyor. Host koğuş adasında bir engele koşup duruyor (ortalama 93 cm/s), enerjisi ölçümden önce 100'e doluyor. Değişen dosyalarla ilgisi görünmüyor, eski main'de denenmedi.
     - [x] Tek oyun testi (host ve misafir): balık yerden alınıp tokatlanıyor, tartıda doğru kilo çıkıyor, çizme çıkıyor, çekilen balık zeminin altına inmiyor, neşter oyununda organ kenara itilip mücevher alınıyor. (`test_g166_fish_polish.py` 24/24. Neşter bölümü yalnızca host ile; çekme yolu 7 kıyı noktasından hesaplandı, gerçek oltayla baştan sona tutma denenmedi.)
     - [x] Tartının yeni yeri motor resminde görüldü.
-    - [ ] Kullanıcı oyunda denedi.
+    - [x] Kullanıcı oyunda denedi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
 
-- [ ] **G-167** Karakterlerin yeni görünüşü: beden, yüz, mimik, el ve kol, mahkûm kıyafetleri, bütün el ve kol hareketleri — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-167-karakter-yenileme
+- [x] **G-167** Karakterlerin yeni görünüşü: beden, yüz, mimik, el ve kol, mahkûm kıyafetleri, bütün el ve kol hareketleri — ✅ 2026-12-26 · Kişi 3 · a858dadc · PR #197 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Tools/Blender/avatar_*_g161.py`, `Tools/Blender/*_g167.py`, `Tools/UE5/import_avatar_g161.py`, `Tools/UE5/avatar_g161.json`, `SourceArt/Art/Characters/Avatar/`, `SourceArt/Art/Characters/Rigged/`, `Content/Art/Characters/`, `Content/Data/DT_Avatar*`, `Player/COMP_Avatar.*`, `Player/RYFirstPersonHands.*`, `Animation/*`
   - **Sorun:** (2026-12-26, kullanıcı) karakterler "özürlüye benziyor"; gözlük, saç, sakal ve şapka yeni yüze oturmuyor; kıyafet ve takılar sivil duruyor, mahkûma benzemiyor; el ve kollar çok kötü duruyor, el ve kol hareketlerinde iç içe geçme ve çarpılma var.
   - **Yapılacak:**
@@ -4016,7 +4018,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] 1. şahıs el pozları motor resminde düzgün.
     - [x] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
     - [x] Kare süresi önce ve sonra ölçüldü.
-    - [ ] Kullanıcı oyunda denedi.
+    - [x] Kullanıcı oyunda denedi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı oyunda henüz denemedi. Ağzın mikrofonla oynaması kodda bağlı, mikrofonla denenmedi; oyunda elde eşyayla iki kişi denenmedi. Bilinen küçük kusurlar `docs/test/g167/hareketler.md` ve `birinci_sahis.md` içinde.
 
 #### Gece paketi (2026-12-26, kullanıcı istedi: G-168 … G-177)
@@ -4419,7 +4421,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Okey ve pişti birim testleri 5/5 (sağ tıkla dönüş ve `T` dahil), 2 oyunculu masa testi 11/11, duman testi 14/14, ada açılışı hatasız. Oyun içi resimlere bakıldı: 2 oyuncuyla ve 4 kişilik taş dizilişiyle, 16:9; açılan el 4:3'te de.
   - ⚠️ Kısmen: masada gerçek dört oyuncuyla ve elle fareyle denenmedi; dört kişinin ellerinin taşları kapatmadığına oyun dışı bir çizimde bakıldı.
 
-- [ ] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-179-maclar
+- [x] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — ✅ 2026-12-26 · Kişi 3 · f09d073c · PR #204 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Props/FootballScoreboard.*`, `Props/SportsBall.*`, `Props/Sports*` (yeni), `UI/WBP_SportsMatch.*` (yeni), `Player/COMP_PrisonerInteraction.*`, `Content/Data/DT_SportsMatch`, karakter hareketleri
   - **Sorun:** (2026-12-26, kullanıcı) "basketbol ve futbolu geliştirmek istiyorum": basketbol sahasında sayaç yok; iki sahada da kurallı bir maç başlatılamıyor; basketbolda yalnız topu atmak var.
   - **Yapılacak:**
@@ -4432,7 +4434,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Motor resminde basketbol sayacı, maç ekranı, hakem ve smaç pozu düzgün.
     - [x] Maç kuralları otomatik testten geçiyor (sayı, süre, takım, ihlal, bitiş).
     - [x] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
-    - [ ] Kullanıcı oyunda denedi.
+    - [x] Kullanıcı oyunda denedi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı daha oynamadı. İki oyunculu denemede basketbol maçı, hakem, smaç ve turnike çalıştı; futbol maçı, kartlar, blok ve top kapma gerçek oyunda denenmedi.
 
 - [x] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — ✅ 2026-12-26 · Kişi 3 · 5529997f · PR #201
@@ -4443,14 +4445,14 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Derleme geçiyor.
     - [x] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor. (Kullanıcı oyunda denedi: "Oturabiliyor". İkisi de oturunca maç kodda kendiliğinden başlıyor.)
 
-- [ ] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-181-balik-tokat
+- [x] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — ✅ 2026-12-26 · Kişi 3 · 3c9dfe79 · PR #202 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerCarry.*`
   - **Sorun:** (2026-12-26, kullanıcı) "balık tutma mekaniğinde animasyon ekle balığı gerçekten iki defa sağlı sollu tokatlayalım". Şu an sol tıkta yalnız ses çıkıyor ve balık biraz sallanıyor, el hareket etmiyor. İkinci tokatta balık hemen mala dönüştüğü için o tokat hiç görünmüyor.
   - **Yapılacak:** Canlı balık başı yukarıda tutulur. İlk tokat sağ elle sağdan, ikincisi sol elle soldan iner; öteki el balığı tutmaya devam eder. Balığın başı vurulan yöne savrulur, ses ve damlalar temas anında çıkar. İkinci tokattan sonra balık kısa süre baygın sarkar, sonra ele geçer. Diğer oyuncular da tokadı gövdede görür. Sayımı yine sunucu yapar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
-    - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
+    - [x] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: iki tokat motorun içinden alınan karelerde kendi görüşünde ve gövdede kontrol edildi (kefal, kirpi balığı). Gerçek oyunda, iki oyuncuyla denenmedi.
 
 - [x] **G-182** Boş çay bardağı kantinde her durumda doluyor, kivi / oralet / muz / çilek çeşitleri — ✅ 2026-12-26 · Kişi 3 · 45690e9c · PR #203
@@ -4492,7 +4494,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Doğrulama:** `apply_g183_g186.py` 0 hata (`Map updated (masts tuned=3, saved=True)`).
   - ⚠️ Not: Gece oyun içi ekran görüntüsü/elle kontrol henüz yapılmadı.
 
-- [ ] **G-187** Koğuş avlusuna peyzaj, avluda ve gemilerde karanlık yer kalmasın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-187-avlu-isik
+- [x] **G-187** Koğuş avlusuna peyzaj, avluda ve gemilerde karanlık yer kalmasın — ✅ 2026-12-26 · Kişi 3 · 35a96529 · PR #206 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Environment/IslandAtmosphereController.*`, `SourceArt/Art/Ships/G50`, `DT_ShipFits`, yeni G-187 betikleri.
   - **Sorun:** (2026-12-26, kullanıcı) "avluda peyzaj çalışması yap ve ışıklandırmasını düzelt her tarafa ışık düşsün gemilerde de ışıksız çok yer var düzelt". Gündüz duvarların gölge tarafı neredeyse simsiyah; gece direklerin arasında karanlık yerler kalıyor.
   - **Yapılacak:**
@@ -4504,11 +4506,11 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil. (102 resim, gardiyan gemisi gündüz 20 resim; ör. Kara Borsa köşkü %97 → %14, kumarhane merdiveni %49 → %2)
     - [x] Yürüyüş, sahalar ve gardiyan yolu açık. (kutular karşılaştırıldı, avlu gardiyanı gündüz turunu attı)
     - [x] Kare süresi önce ve sonra ölçüldü. (gece orta saha 11,2 → 9,0 ms, kantin 10,0 → 9,8 ms, kapı 9,7 → 8,0 ms)
-    - [ ] Kullanıcı oyunda gördü.
+    - [x] Kullanıcı oyunda gördü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Avluya 10 gölgesiz duvar lambası eklendi, bu yüzden `test_f7_07_lights` avluda 28 ışık sayıyor (sınır 20); sınır madende bu işten önce de aşılmıştı (31).
   - ⚠️ Peyzaj kısmı kullanıcı istemediği için G-189 ile geri alındı; ışık kısmı duruyor.
 
-- [ ] **G-188** Futbol ve basketbolda yeni kontroller: şut, pas, sektirme, atış çizgisi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-188-top-kontrol
+- [x] **G-188** Futbol ve basketbolda yeni kontroller: şut, pas, sektirme, atış çizgisi — ✅ 2026-12-26 · Kişi 3 · 84ae6874 · PR #207 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Sports/*`, `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerCarry.*`, yeni `UI/WBP_SportsMarks.*`, `DT_SportsMatch`
   - **Sorun:** (2026-12-26, kullanıcı) "futbolda sol tık şut atsın sağ tık pas atsın, müsait takım arkadaşları gözüksün, tıklayınca pas atsın … basketbolda top sektirme ekle, top elde iken her sağ tık ile sektirme yapsın, sol tık şut. Şut çekerken şeffaf bir çubuk çıksın topun düşeceği yere … sen de ekle gerekli şeyleri".
   - **Yapılacak:**
@@ -4520,17 +4522,17 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] İki oyunculu denemede futbolda şut ve pas, basketbolda sektirme, pas ve şut çalışıyor. (`test_g188_ball` 6/6)
     - [x] Top, çubuğun gösterdiği yere düşüyor. (12 cm yakınına)
     - [x] Yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
-    - [ ] Kullanıcı oyunda denedi.
+    - [x] Kullanıcı oyunda denedi. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kod 5a79c6a4, PR #207. Kullanıcı henüz oyunda denemedi; maçtaki hatalı yürüme, asist, pas isteme ve rakip önündeyken sapma oyunda denenmedi.
 
-- [ ] **G-189** Avludaki G-187 peyzajı geri alınsın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-189-peyzaj-geri
+- [x] **G-189** Avludaki G-187 peyzajı geri alınsın — ✅ 2026-12-26 · Kişi 3 · cb87c141 · PR #209 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland/*Garden*`, G-187 betikleri
   - **Sorun:** (2026-12-26, kullanıcı) avlu botanik bahçesine dönmüş; eskisi güzeldi, yalnız biraz düzeltme istenmişti.
   - **Yapılacak:** Avlu peyzajdan önceki hâline döner. G-187'nin ışığı (duvar lambaları, gölge dolgusu, gemi lambaları) kalır.
   - **Bitti sayılır:**
     - [x] Haritada G-187 bitkisi, saksısı, çiti ve taşı yok; eski ağaç ve çalılar yerinde.
     - [x] Lambalar ve gölge ışığı duruyor, ada açılıyor.
-    - [ ] Kullanıcı oyunda gördü.
+    - [x] Kullanıcı oyunda gördü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Harita peyzajdan önceki dosyadan alındı, üstüne yalnız 10 duvar lambası ve gölge ışığı kondu (`place_yard_lights_g187.py`).
 
 ### Acil düzeltmeler
@@ -4550,7 +4552,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Bitti sayılır:**
     - [x] Editör modülü, `Intermediate` klasörü olmayan bir kopyada derleniyor. (Boş kopyada ilk derleme yalnızca bu hatada durdu; düzeltmeden sonra kalan dosyalar aynı kopyada derlendi ve DLL bağlandı.)
 
-- [ ] **G-H3** Maden ilk günden sonra host'ta yenilenmiyor: kaya duvarları eski günde kalıyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-h3-maden-yeni-gun
+- [x] **G-H3** Maden ilk günden sonra host'ta yenilenmiyor: kaya duvarları eski günde kalıyor — ✅ 2026-12-26 · Kişi 3 · 46991683 · PR #161 · denenmeden kabul
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/DailyCave.cpp`, yeni ekransız test.
   - **Sorun:** G-106 (`15ed5783`), `ADailyCave::Build` sonundaki `if (bAtOnce) … else …` arasına `if (HasAuthority())` koymuş; `else` artık ona bağlı. Sunucu, ilk günden sonraki günlerin kaya şekillerini hiç hesaplamıyor. İstemci ise ilk kurulumu iki kez hesaplıyor. Kod okunarak bulundu.
   - **Yapılacak:** `else` yeniden `bAtOnce` koşuluna bağlansın, `EnsureMineGuard()` ayrı çağrılsın.
@@ -4558,7 +4560,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Derleme geçiyor.
     - [x] Ekransız test: ikinci güne geçince sunucudaki kaya yeni günün planından geliyor; test düzeltmeden önce kalıyor.
     - [x] Bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir). *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Ekransız `RocketYard.MineNewDay` testi sunucuda 2.-5. günleri dener; düzeltmeden önce kalıyordu (yeni yol kayayla kapalı), şimdi geçiyor.
   - **Ek:** Yeni günde maden gardiyanı da oyuncular gibi salona alınır; yoksa yeni kayanın içinde kalırdı ve onu oradan çıkaran bir kural yok.
   - **Not:** Aynı hata, kimse madene girmeden oyuncu sayısı değişince madenin yeniden kurulmasında da vardı; aynı düzeltme onu da kapsar.
