@@ -78,6 +78,10 @@ public:
 	/** F6-01: a player coming back to the island gets what they had (called when their new pawn is possessed) */
 	void RestorePrisoner(ACH_Prisoner* Prisoner);
 
+	/** G-175, server: his body is leaving him (a broken connection too). What is open is settled while his stash can still take it. Returns the
+	 *  seconds in the solitary cell that wait for him */
+	float SettleBeforeLeaving(ACH_Prisoner* Prisoner);
+
 	/** F6-01 test: records of players who left, by player key */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	TArray<FRYPrisonerRecord> GetOfflineRecords() const;
@@ -217,6 +221,12 @@ private:
 	float MeasureToolQuota() const;
 
 	void AttachRecord(APS_Prisoner* PS);
+
+	/** G-175: he is back before the server has given up his broken connection: that one ends now, and Out is what he had there */
+	bool TakeOverBrokenConnection(APS_Prisoner* PS, FRYPrisonerRecord& Out);
+
+	/** G-175: for so long a free prisoner who lost his connection keeps the game from being lost with everybody else in the cell (s) */
+	static constexpr double RejoinGrace = 120.0;
 	int32 PickFreePrisonerNumber() const;
 	void ApplyLoadedSave();
 	void ApplyEnergyCut();

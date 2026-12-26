@@ -247,6 +247,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Combat")
 	bool IsGettingUp() const { return bGettingUp; }
+	bool IsFlung() const { return bFlung; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
 	float GetStaminaPercent() const;

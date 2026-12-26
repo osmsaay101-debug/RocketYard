@@ -19,6 +19,7 @@
 #include "Core/DormLayout.h"
 #include "Activities/DiceDealer.h"
 #include "Activities/SolitaryCell.h"
+#include "GameFramework/GameSession.h"
 #include "Activities/WashedBarrel.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
@@ -219,6 +220,10 @@ void AGM_PrisonIsland::AttachRecord(APS_Prisoner* PS)
 		bFound = true;
 		OfflineRecords.Remove(Key);
 	}
+	else if (TakeOverBrokenConnection(PS, Found)) // G-175
+	{
+		bFound = true;
+	}
 	else if (!PS->HasStableOnlineId())
 	{
 		// No Steam id (PIE, LAN): ids change between launches, so a loaded save matches by join order (host = 0)
@@ -266,6 +271,15 @@ void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
 	{
 		if (PS->ApplyPendingRecord(Prisoner->GetStashComponent()))
 		{
+			if (const float Left = PS->TakeSolitaryLeft(); Left > 0.f && SolitaryCell)
+			{
+				// G-175: a moment later, when he stands where he was put
+				FTimerHandle Later;
+				GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(Prisoner, [this, Prisoner, Left]()
+				{
+					SolitaryCell->LockUpAgain(Prisoner, Left);
+				}), 0.5f, false);
+			}
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
 				// a moment later: a joining client builds its HUD after the pawn arrives
@@ -287,9 +301,71 @@ void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
 	}
 }
 
+float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
+{
+	if (GetWorld()->bIsTearingDown)
+	{
+		return 0.f;
+	}
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+	{
+		PC->KeepOpenFinds();
+	}
+	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
+	{
+		Canteen->ServerDrop(Prisoner); // paid for: it stays where he was
+	}
+	if (!SolitaryCell)
+	{
+		return 0.f;
+	}
+	if (Prisoner->IsArrestPending())
+	{
+		// Stunned, the guard was about to take him: leaving is no way out
+		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+		Stash->ConfiscateContraband();
+		Stash->ResetSuspicion();
+		RYStats::Add(Prisoner, ERYStat::Caught);
+		return SolitaryCell->GetSentence();
+	}
+	return SolitaryCell->GetTimeLeft(Prisoner);
+}
+
+bool AGM_PrisonIsland::TakeOverBrokenConnection(APS_Prisoner* PS, FRYPrisonerRecord& Out)
+{
+	const AGameStateBase* GS = GetGameState<AGameStateBase>();
+	const FString Key = PS->GetPlayerKey();
+	if (!GS || !PS->GetUniqueId().IsValid()) // by an id only: two guests may well have the same name
+	{
+		return false;
+	}
+	for (APlayerState* Other : TArray<APlayerState*>(GS->PlayerArray))
+	{
+		APS_Prisoner* Old = Cast<APS_Prisoner>(Other);
+		APlayerController* OldPC = Old && Old != PS && !Old->bSuperseded && Old->GetPlayerKey() == Key ? Cast<APlayerController>(Old->GetOwner()) : nullptr;
+		if (!OldPC || OldPC->IsLocalController())
+		{
+			continue;
+		}
+		if (APawn* Body = OldPC->GetPawn())
+		{
+			Body->Destroy(); // as when he leaves: his things stay there, his stash goes into the record
+		}
+		Out = Old->BuildRecord(nullptr);
+		Old->bSuperseded = true;
+		UE_LOG(LogTemp, Log, TEXT("RY rejoin: %s is back before his old connection was given up"), *Key);
+		if (GameSession)
+		{
+			GameSession->KickPlayer(OldPC, FText::FromString(TEXT("Başka bir bağlantıdan girdin.")));
+		}
+		return true;
+	}
+	return false;
+}
+
 void AGM_PrisonIsland::Logout(AController* Exiting)
 {
-	if (APS_Prisoner* PS = Exiting ? Exiting->GetPlayerState<APS_Prisoner>() : nullptr)
+	if (APS_Prisoner* PS = Exiting ? Exiting->GetPlayerState<APS_Prisoner>() : nullptr; PS && !PS->bSuperseded)
 	{
 		const ACH_Prisoner* Pawn = Cast<ACH_Prisoner>(Exiting->GetPawn());
 		FRYPrisonerRecord Rec = PS->BuildRecord(Pawn ? Pawn->GetStashComponent() : nullptr);
@@ -313,7 +389,14 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	ACasinoGame::ServerRefundAll(GetWorld(), OfflineRecords); // G-153: no money may lie on a table or wait for a player who left
 	URY_SaveGame* Save = NewObject<URY_SaveGame>(this);
 	Save->SavedAt = FDateTime::Now();
-	Save->Day = GS->CurrentDay;
+	// G-175: from the pause menu it can be any time. Loading begins with a morning; at night the day is over and settled (EvaluateDailyQuota), so it
+	// is the next one, else the quota would be paid or missed twice
+	const bool bNight = GS->CurrentPhase == EDayPhase::Night;
+	Save->Day = GS->CurrentDay + (bNight ? 1 : 0);
+	if (!bNight && GS->DailyQuotaCurrent > 0)
+	{
+		Save->Delivered = GS->DailyQuotas;
+	}
 	Save->SharedVaultCoins = GS->SharedVaultCoins;
 	Save->PeakPlayers = GS->PeakPlayers;
 	Save->RocketPartsBuilt = GS->RocketPartsBuilt;
@@ -321,12 +404,13 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->NightsSinceCasino = GS->NightsSinceCasino;
-	Save->QuotaToolMultiplier = QuotaToolMultiplier;
+	Save->QuotaToolMultiplier = bNight ? MeasureToolQuota() : QuotaToolMultiplier;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		Save->RocketPartsBuilt = It->PartsBuilt;
 		Save->RocketChairs = It->SaveChairs();
+		It->SaveWork(Save->RocketWork, Save->RocketTaskLook);
 		break;
 	}
 	for (const APlayerState* PSBase : GS->PlayerArray)
@@ -379,6 +463,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
+		It->ApplyLoadedWork(PendingLoad->RocketWork, PendingLoad->RocketTaskLook);
 	}
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{
@@ -390,6 +475,22 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds, PendingLoad->CartFindWear);
 	}
 	InitializeDailyQuotas();
+	if (PendingLoad->Delivered.Num() > 0)
+	{
+		// G-175: not through RecountQuota: what has paid does not pay again
+		GS->DailyQuotaCurrent = 0;
+		for (FResourceQuotaEntry& Entry : GS->DailyQuotas)
+		{
+			if (const FResourceQuotaEntry* Old = PendingLoad->Delivered.FindByPredicate([&Entry](const FResourceQuotaEntry& E) { return E.ResourceId == Entry.ResourceId; }))
+			{
+				Entry.bPaid = Old->bPaid;
+				Entry.CurrentAmount = Old->bPaid ? Entry.TargetAmount : FMath::Clamp(Old->CurrentAmount, 0, Entry.TargetAmount);
+			}
+			GS->DailyQuotaCurrent += Entry.CurrentAmount;
+		}
+		GS->OnDailyQuotasUpdated.Broadcast(GS->DailyQuotas);
+		GS->OnQuotaUpdated.Broadcast(GS->DailyQuotaCurrent, GS->DailyQuotaTarget);
+	}
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
 	ApplyEnergyCut();
 	bLoadedFromSave = true;
@@ -453,6 +554,14 @@ void AGM_PrisonIsland::CheckAllInSolitary()
 		if (const UCOMP_PrisonerStash* Stash = It->GetStashComponent())
 		{
 			Locked += Stash->bIsInSolitaryCell ? 1 : 0;
+		}
+	}
+	for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+	{
+		// G-175: somebody free has just lost his connection: the game is not lost over that, he may be back in a moment
+		if (Pair.Value.OfflineSince > 0.0 && Pair.Value.SolitaryLeft <= 0.f && GetWorld()->GetTimeSeconds() - Pair.Value.OfflineSince < RejoinGrace)
+		{
+			return;
 		}
 	}
 	if (Active >= Pen.AllInSolitaryLoseMinPlayers && Locked == Active)

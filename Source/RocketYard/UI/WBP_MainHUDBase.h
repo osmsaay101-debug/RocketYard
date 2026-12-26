@@ -255,6 +255,12 @@ private:
 	UFUNCTION()
 	void HandlePauseReturnMenuClicked();
 
+	/** G-175 */
+	UFUNCTION()
+	void HandlePauseUnstuckClicked();
+	/** Its label counts down until it works again */
+	void TickUnstuckButton();
+
 	UFUNCTION()
 	void HandlePauseQuitClicked();
 
@@ -624,6 +630,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> PauseSettingsVBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_Unstuck;
+	int32 ShownUnstuckWait = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_PausePhaseBadge;

@@ -95,6 +95,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	ECaughtSeaState GetCatchState() const { return CatchState; }
+	ESeaCatchType GetCatchType() const { return CatchType; }
+	float GetWeightKg() const { return WeightKg; }
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayCatchSFX(uint8 SfxMode, const FVector& Loc);

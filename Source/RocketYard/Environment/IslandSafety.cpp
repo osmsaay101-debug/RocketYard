@@ -398,7 +398,7 @@ bool URYIslandSafety::HasRoom(const ACH_Prisoner& Who, const FVector& Feet) cons
 		FCollisionShape::MakeCapsule(Body->GetScaledCapsuleRadius() - 1.f, Half - 1.f), Params);
 }
 
-bool URYIslandSafety::FindGroundNear(const FVector& At, FVector& OutFeet) const
+bool URYIslandSafety::FindGroundNear(const FVector& At, FVector& OutFeet, double From) const
 {
 	constexpr float Radius = 34.f, Half = 88.f;
 	constexpr double Ring = 150.0;
@@ -410,7 +410,7 @@ bool URYIslandSafety::FindGroundNear(const FVector& At, FVector& OutFeet) const
 		Sky = Kept.IsValid() ? FMath::Max(Sky, Kept->Bounds.GetBox().Max.Z) : Sky;
 	}
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(IslandGroundNear), false);
-	for (double Far = 0.0; Far <= Rules.SearchRange; Far += Ring)
+	for (double Far = From; Far <= Rules.SearchRange; Far += Ring)
 	{
 		const int32 Num = FMath::Clamp(FMath::CeilToInt32(Far * UE_DOUBLE_TWO_PI / 250.0), 1, 48);
 		for (int32 i = 0; i < Num; ++i)

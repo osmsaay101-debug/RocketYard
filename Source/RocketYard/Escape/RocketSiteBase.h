@@ -297,6 +297,9 @@ public:
 	/** F6-02: server; the rocket and the chairs as the save left them */
 	void ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSavedChair>& InChairs);
 	TArray<FRYSavedChair> SaveChairs() const;
+	/** G-175: the work kept at the rig (KeptWork), and TaskLook; after ApplyLoadedRocket */
+	void SaveWork(TArray<uint8>& OutWork, int32& OutLook) const;
+	void ApplyLoadedWork(const TArray<uint8>& InWork, int32 InLook);
 
 	/** G-16 server (admin panel): the rocket is finished at once, with a chair for everyone tied down.
 	 *  False if the rocket is already finished or has launched */
@@ -524,6 +527,8 @@ protected:
 	/** G-173: how this rocket's boards are laid out (RYRocket::PaLook): the server throws it once, all see the same rivets and cables */
 	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
 	uint8 TaskLook = 0;
+	/** G-175, server: it came with the save */
+	bool bLookLoaded = false;
 	UFUNCTION()
 	void OnRep_TaskLook();
 	/** What lies on the middle board, and the show before the launch: each machine has its own */

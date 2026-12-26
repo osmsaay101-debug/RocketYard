@@ -45,6 +45,11 @@ public:
 
 	/** Server: searches the prisoner, puts them in the cell and starts their clock (nobody else's) */
 	void LockUp(ACH_Prisoner* Prisoner);
+	/** G-175, server: he left the game while he sat (or was about to) and is back: the rest of his time, nothing is searched or counted again */
+	void LockUpAgain(ACH_Prisoner* Prisoner, float Seconds);
+	/** Server: seconds he still has to sit; 0: he is not locked up */
+	float GetTimeLeft(const ACH_Prisoner* Prisoner) const;
+	static float GetSentence();
 
 	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::LockPick; }
 	virtual bool CanPlay(const APC_PrisonerController* Player) const override;
@@ -103,6 +108,9 @@ protected:
 
 	/** G-153: Prisoner's place in Sitting; INDEX_NONE: he is not locked up here (every machine) */
 	int32 FindInmate(const ACH_Prisoner* Prisoner) const;
+
+	/** Server: behind the door, for so long */
+	void PutInside(ACH_Prisoner* Prisoner, float Seconds);
 
 	/** Server: he lets go of the lock */
 	void EndLockSession(const ACH_Prisoner* Prisoner);

@@ -420,7 +420,7 @@ void ARocketSiteBase::BeginPlay()
 	FlightTable = FRocketFlightRow::Table();
 	if (HasAuthority())
 	{
-		TaskLook = static_cast<uint8>(FMath::RandRange(0, 250)); // G-173
+		TaskLook = bLookLoaded ? TaskLook : static_cast<uint8>(FMath::RandRange(0, 250)); // G-173; the game mode has put a save in before this
 	}
 	ShowParts();
 	UpdateCrates();

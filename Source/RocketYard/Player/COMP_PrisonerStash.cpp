@@ -713,7 +713,7 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 	}
 }
 
-void UCOMP_PrisonerStash::GiveTallow()
+FInventoryItemData UCOMP_PrisonerStash::MakeTallow()
 {
 	FInventoryItemData TallowItem;
 	TallowItem.ItemId = FName(TEXT("Tallow"));
@@ -722,7 +722,12 @@ void UCOMP_PrisonerStash::GiveTallow()
 	TallowItem.BaseValue = 18;
 	TallowItem.QuotaValue = 0;
 	TallowItem.Quantity = 1;
-	AddLegalItem(TallowItem);
+	return TallowItem;
+}
+
+void UCOMP_PrisonerStash::GiveTallow()
+{
+	AddLegalItem(MakeTallow());
 }
 
 void UCOMP_PrisonerStash::ApplyVoicePitchEffect(float Semitones, float DurationSeconds)
