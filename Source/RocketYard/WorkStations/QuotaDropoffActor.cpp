@@ -1,4 +1,5 @@
 #include "WorkStations/QuotaDropoffActor.h"
+#include "AI_And_Events/CheckpointWall.h"
 #include "Algo/Reverse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -74,6 +75,14 @@ void AQuotaDropoffActor::BeginPlay()
 		DropoffMesh->SetMobility(EComponentMobility::Movable);
 		DropoffMesh->SetStaticMesh(StandMesh);
 		DropoffMesh->EmptyOverrideMaterials();
+	}
+	// G-174: nobody gets up on its roof, and from there onto the checkpoint; whoever jumps below it feels nothing
+	if (StandMesh)
+	{
+		FBox Over = StandMesh->GetBoundingBox();
+		Over.Min.Z = RYCheckpointWall::Under - 400.0; // the stand's floor lies at 400
+		Over.Max.Z = RYCheckpointWall::Top - 400.0;
+		RYCheckpointWall::Add(this, Over);
 	}
 	if (GetNetMode() != NM_DedicatedServer)
 	{
