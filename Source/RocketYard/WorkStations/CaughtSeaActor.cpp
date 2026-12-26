@@ -2,9 +2,12 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYMatchStats.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishSlap.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/Tuktuk.h"
@@ -19,6 +22,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Environment/SeaWaterVolume.h"
 #include "GameFramework/PlayerState.h"
+#include "Tactile/RYTactileFX.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -200,10 +205,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	FlopClock += DeltaTime;
-	if (SlapRecoilTimer > 0.f)
-	{
-		SlapRecoilTimer = FMath::Max(0.f, SlapRecoilTimer - DeltaTime);
-	}
+	UpdateSlap(DeltaTime);
 
 	// G-158: it does not stay in the air for ever when its holder leaves the game
 	if (HasAuthority() && CatchState == ECaughtSeaState::HeldInHand)
@@ -225,24 +227,9 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		{
 			CatchMesh->SetVisibility(bSeen);
 		}
-		if (HoldingPrisoner)
+		if (HoldingPrisoner && CatchMesh->IsVisible())
 		{
-			const float WriggleYaw = FMath::Sin(FlopClock * 16.f) * 14.f;
-			const float WriggleRoll = FMath::Cos(FlopClock * 21.f) * 18.f;
-			const float SlapKick = (SlapRecoilTimer > 0.f) ? FMath::Sin((SlapRecoilTimer / 0.25f) * PI) * 48.f : 0.f;
-			const FRotator Wriggle(SlapKick, -85.f + WriggleYaw, WriggleRoll);
-			UCOMP_PrisonerCarry* Hands = HoldingPrisoner->GetCarryComponent();
-			if (Hands->IsShownOnBody() && CatchMesh->GetStaticMesh() && CatchMesh->GetAttachParent() == HoldingPrisoner->GetMesh())
-			{
-				// G-61: everybody else sees it struggle between both hands, lying across
-				const FBox Box = CatchMesh->GetStaticMesh()->GetBoundingBox();
-				const FTransform Lies(FRotator(0.f, -90.f, 0.f).Quaternion(), FVector::ZeroVector, GetActorScale3D());
-				const FTransform Middle = Hands->HoldInBodyHands(Box.TransformBy(Lies).GetExtent());
-				const FQuat Turn = Middle.GetRotation() * Wriggle.Quaternion();
-				SetActorLocationAndRotation(Middle.GetLocation() - Turn.RotateVector(Box.GetCenter() * GetActorScale3D()), Turn);
-				return;
-			}
-			SetActorRelativeRotation(Wriggle);
+			ShowInHands();
 		}
 		return;
 	}
@@ -416,6 +403,149 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// G-181: slapped from the right and from the left
+
+bool ACaughtSeaActor::WantSlap()
+{
+	if (CatchState != ECaughtSeaState::HeldInHand)
+	{
+		return false;
+	}
+	if (SlapTime < FRYFishSlap::Length)
+	{
+		bSlapWanted = SlapIndex == 0;
+		return false;
+	}
+	// The count of the server may still be on its way: what was shown just now has happened. When it did not count there, the next click repeats it
+	const int32 Index = FMath::Max(2 - SlapsRemaining, SlapTime < 1.2f ? SlapIndex + 1 : 0);
+	bSlapWanted = false;
+	if (Index > 1)
+	{
+		return false; // it is out already
+	}
+	StartSlap(Index);
+	return true;
+}
+
+void ACaughtSeaActor::StartSlap(int32 Index)
+{
+	SlapIndex = Index;
+	SlapTime = 0.f;
+}
+
+void ACaughtSeaActor::UpdateSlap(float DeltaTime)
+{
+	const float Before = SlapTime;
+	SlapTime = FMath::Min(100.f, SlapTime + DeltaTime);
+	if (CatchState != ECaughtSeaState::HeldInHand || !IsValid(HoldingPrisoner))
+	{
+		bSlapWanted = false;
+		return;
+	}
+	if (Before < FRYFishSlap::Contact && SlapTime >= FRYFishSlap::Contact && URYTactileFX::ShowsCosmetics(this))
+	{
+		const float Side = static_cast<float>(FRYFishSlap::Sign(FRYFishSlap::SideOf(SlapIndex)));
+		const FVector Right = HoldingPrisoner->GetActorRightVector();
+		const FVector Head = GetActorTransform().TransformPosition(CatchMesh->GetStaticMesh() ? FVector(CatchMesh->GetStaticMesh()->GetBoundingBox().Max.X * 0.6, 0.0, 0.0) : FVector::ZeroVector);
+		if (SlapSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, SlapSound, Head, 1.0f, SlapIndex == 0 ? FMath::FRandRange(1.2f, 1.35f) : FMath::FRandRange(1.05f, 1.15f));
+		}
+		FRYBurstParams Drops = FRYBurstParams::Splash(9);
+		Drops.SizeCm = 0.8f; // right before the eyes
+		Drops.Speed = 170.f;
+		URYTactileFX::Burst(this, Head, -Right * Side + FVector(0.0, 0.0, 0.5), Drops);
+		if (HoldingPrisoner->IsLocallyControlled())
+		{
+			URYTactileFX::CameraKick(HoldingPrisoner, FVector(0.0, -0.7 * Side, 0.0), FRotator(0.f, -0.8f * Side, -1.1f * Side));
+			URYTactileFX::FovPunch(HoldingPrisoner, SlapIndex == 0 ? -1.2f : -2.f);
+		}
+	}
+	if (bSlapWanted && SlapTime >= FRYFishSlap::Length && HoldingPrisoner->IsLocallyControlled())
+	{
+		HoldingPrisoner->GetToolsComponent()->SlapHeldFish();
+	}
+}
+
+void ACaughtSeaActor::ShowInHands()
+{
+	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
+	UCOMP_PrisonerCarry* Carry = HoldingPrisoner->GetCarryComponent();
+	const bool bOnBody = Carry->IsShownOnBody();
+	if (!Mesh || CatchMesh->GetAttachParent() != HoldingPrisoner->GetToolsComponent()->GetCatchParent())
+	{
+		return; // UCOMP_PrisonerTools hangs it there in a moment
+	}
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Scale = GetActorScale3D(), Middle = Box.GetCenter() * Scale, Half = Box.GetExtent() * Scale;
+	// Everything here in the holder's directions: x ahead, y to the right, z up. The model: head +X, back +Z.
+	// The hands hold it at its lower third, and it turns about that place
+	constexpr double Low = 0.39, Cheek = 0.5; // parts of half its length, as in UCOMP_PrisonerCarry::HoldInBodyHands
+	const FVector Pivot(Middle.X - Low * Half.X, Middle.Y, Middle.Z);
+
+	const bool bSlapped = SlapIndex != INDEX_NONE && SlapTime < 1.5f; // still here after that: awake again
+	const bool bOut = bSlapped && SlapIndex == 1 && SlapTime >= FRYFishSlap::Contact;
+	const int32 Side = FRYFishSlap::SideOf(FMath::Max(0, SlapIndex));
+	const double S = FRYFishSlap::Sign(Side);
+	const double Thrown = bSlapped ? FMath::DegreesToRadians(FRYFishSlap::Thrown(SlapTime, SlapIndex == 1)) : 0.0;
+	const double Alive = bOut ? FMath::Exp(-14.0 * (SlapTime - FRYFishSlap::Contact)) : 1.0;
+
+	// Its belly to him and its face a little towards him, so that the slaps meet its cheeks
+	const FQuat Upright = FRotationMatrix::MakeFromXZ(FVector(-0.22, 0.0, 0.97), FVector(0.97, 0.0, 0.22)).ToQuat();
+	const FVector Along = Upright.GetAxisX();
+	const FQuat Wriggle = FQuat(FVector::ForwardVector, Alive * 0.13 * FMath::Sin(FlopClock * 16.0)) * FQuat(FVector::RightVector, Alive * 0.07 * FMath::Sin(FlopClock * 11.0))
+		* FQuat(Along, 0.3 + Alive * 0.26 * FMath::Cos(FlopClock * 21.0));
+	const FQuat Turn = FQuat(FVector::ForwardVector, S * Thrown) * FQuat(Along, -S * Thrown * 0.6) * Wriggle * Upright;
+
+	const FRYSlapHand Slap = bSlapped ? FRYFishSlap::Hand(Side, SlapTime) : FRYSlapHand();
+	const FVector FromGrip = Along * ((Low + Cheek) * Half.X) + FVector(0.0, S * 0.8 * Half.Y, 0.0) + Slap.Offset; // the palm, from the pivot
+	if (bOnBody)
+	{
+		// G-61: everybody else sees it in the hands of the body
+		const FTransform At = Carry->HoldInBodyHands(FVector(Half.Z, Half.Y, Half.X));
+		const FQuat World = At.GetRotation() * Turn;
+		const FVector Grip(0.0, 0.0, -Low * Half.X);
+		SetActorLocationAndRotation(At.TransformPosition(Grip) - World.RotateVector(Pivot), World);
+		if (Slap.Weight > 0.f)
+		{
+			Carry->SwingHoldingHand(Side, Grip + FromGrip, Slap.Palm, Slap.Fingers, Slap.Weight);
+		}
+		return;
+	}
+	const FVector Grip(45.0, 3.0, -20.0);
+	SetActorRelativeLocation(Grip - Turn.RotateVector(Pivot));
+	SetActorRelativeRotation(Turn);
+	if (URYFirstPersonHands* Hands = HoldingPrisoner->GetFirstPersonHands())
+	{
+		FRYFishGrip Holds;
+		Holds.Grip = Grip;
+		Holds.Along = FQuat(FVector::ForwardVector, S * Thrown * 0.65).RotateVector(Along); // the hand that holds it gives way
+		Holds.Radius = FMath::Clamp(0.4 * (Half.Y + Half.Z), 2.0, 7.5);
+		Holds.Apart = FMath::Max(0.0, 0.8 * Half.Y - Holds.Radius);
+		Holds.SlapSide = Slap.Weight > 0.f ? Side : INDEX_NONE;
+		Holds.SlapAt = Grip + FromGrip;
+		Holds.SlapPalm = Slap.Palm;
+		Holds.SlapFingers = Slap.Fingers;
+		Holds.SlapWeight = Slap.Weight;
+		Hands->HoldFish(Holds);
+	}
+}
+
+void ACaughtSeaActor::GiveKnockedOut()
+{
+	if (CatchState == ECaughtSeaState::HeldInHand && IsValid(HoldingPrisoner) && HoldingPrisoner->GetController() && HoldingPrisoner->GetHeldFloppingFish() == this)
+	{
+		GiveFishTo(HoldingPrisoner);
+	}
+}
+
+void ACaughtSeaActor::WakeUp()
+{
+	GetWorldTimerManager().ClearTimer(KnockedOutTimer);
+	SlapsRemaining = FMath::Max(1, SlapsRemaining);
+}
+
 void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
 {
 	CatchState = ECaughtSeaState::HeldInHand;
@@ -463,6 +593,7 @@ void ACaughtSeaActor::GrabFromLine(ACH_Prisoner& Friend)
 
 void ACaughtSeaActor::DropByItself()
 {
+	WakeUp();
 	FVector At = GetActorLocation();
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(FishFalls), false, this);
@@ -495,14 +626,13 @@ void ACaughtSeaActor::DropByItself()
 
 void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 {
-	if (!HasAuthority() || bGiven || IsActorBeingDestroyed() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
+	if (!HasAuthority() || bGiven || IsActorBeingDestroyed() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand || SlapsRemaining <= 0)
 	{
 		return;
 	}
 
-	SlapsRemaining = FMath::Max(0, SlapsRemaining - 1);
-	SlapRecoilTimer = 0.25f;
-	Multicast_PlayCatchSFX(2, Holder->GetActorLocation());
+	--SlapsRemaining;
+	Multicast_PlayCatchSFX(SlapsRemaining > 0 ? 2 : 3, Holder->GetActorLocation());
 
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Holder->GetController());
 
@@ -515,7 +645,8 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 		return;
 	}
 
-	GiveFishTo(Holder); // the second slap knocked it out
+	// The second slap knocks it out. G-181: it is his as soon as everybody has seen that
+	GetWorldTimerManager().SetTimer(KnockedOutTimer, this, &ACaughtSeaActor::GiveKnockedOut, FRYFishSlap::KnockedOut, false);
 }
 
 void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
@@ -565,6 +696,12 @@ bool ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose)
 	{
 		return false;
 	}
+	if (SlapsRemaining <= 0 && bOnPurpose)
+	{
+		GiveFishTo(Holder); // G-181: knocked out already, it is his; the next press puts it down as goods
+		return true;
+	}
+	WakeUp();
 	FVector Drop;
 	if (UCOMP_PrisonerCarry::FindGroundBefore(*Holder, 45.f, this, Drop))
 	{
@@ -618,12 +755,12 @@ void ACaughtSeaActor::Multicast_PlayCatchSFX_Implementation(uint8 SfxMode, const
 	{
 		return;
 	}
-	if (SfxMode == 2)
+	if (SfxMode >= 2)
 	{
-		SlapRecoilTimer = 0.25f;
-		if (SlapSound)
+		// G-181: who slaps has seen it start with his click
+		if (const int32 Index = SfxMode - 2; SlapIndex != Index || SlapTime > 1.2f)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, SlapSound, Loc, 1.0f, FMath::FRandRange(1.15f, 1.35f));
+			StartSlap(Index);
 		}
 	}
 	else if (SfxMode == 1 && SplashSound)

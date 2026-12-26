@@ -4389,6 +4389,26 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Duman testi 14/14 (2026-12-26 05:01, birleşik kodla).
   - ⚠️ Kısmen: Aynı sürede yaklaşık %28 daha çok av çıkıyor (hesap: atış ve tokat için 5 sn eklenerek); balık fiyatları ve kotalar buna göre ayarlanmadı.
 
+- [x] **G-178** Okey ve pişti masasında yakın kamera, herkesin gördüğü atılan taşlar, fareyle bakış — ✅ 2026-12-26 · Kişi 3 · af63cf93 · PR #200
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `Player/COMP_PrisonerTools.cpp`
+  - **Sorun:** (kullanıcı, 2026-12-26) G-174'ün kamerası masadan çok uzak; sağa atılan taşların bir kısmı ellerin arkasında kalıyor.
+  - **Yapılacak:**
+    1. Kamerayı masaya yaklaştır.
+    2. Herkesin sağa attığı taşı masadaki herkes görebilsin.
+    3. Kamera açısı fareyle çevrilebilsin; `T` açıyı sıfırlasın.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Masa ekranı dolduruyor; ıstaka, eldeki kartlar ve ortası 16:9 ve 4:3 ekranda görünüyor.
+    - [x] Dört oyuncunun attığı son taş her tabureden okunuyor.
+    - [x] Fareyle açı değişiyor, `T` sıfırlıyor (masada kafa lambasını açmıyor).
+    - [x] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Okey, pişti ve batakta göz masaya yaklaştı (tabureden -39/146 cm yerine -11/134 cm, eğim -46°, görüş açısı 70°). Masa ekranı dolduruyor.
+  - **Karar:** Atılan taşlar örtünün köşesinde, ıstakaların ve ellerin önünde duruyor; son taş 1,8 kat büyük ve bakana dönük. Yığın en çok 4 taş yükseliyor (12'ydi), eskiler alttakinin içinde kalıyor.
+  - **Karar:** Kamera yalnız sağ tık basılıyken fareyle dönüyor (yana 70°, yukarı ufkun 10° üstüne kadar); bırakınca orada kalıyor, `T` geri getiriyor. Sağ tıkın eski işi (diz, pas, oyun değiştir) fare oynatılmadan basıp bırakınca çalışıyor. Sebep: 2026-12-24'te kullanıcı farenin sürekli kamerayı çevirmesinden baş dönmesi yaşadığını söylemişti.
+  - **Sonuç:** Okey ve pişti birim testleri 5/5 (sağ tıkla dönüş ve `T` dahil), 2 oyunculu masa testi 11/11, duman testi 14/14, ada açılışı hatasız. Oyun içi resimlere bakıldı: 2 oyuncuyla ve 4 kişilik taş dizilişiyle, 16:9; açılan el 4:3'te de.
+  - ⚠️ Kısmen: masada gerçek dört oyuncuyla ve elle fareyle denenmedi; dört kişinin ellerinin taşları kapatmadığına oyun dışı bir çizimde bakıldı.
+
 - [ ] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-179-maclar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Props/FootballScoreboard.*`, `Props/SportsBall.*`, `Props/Sports*` (yeni), `UI/WBP_SportsMatch.*` (yeni), `Player/COMP_PrisonerInteraction.*`, `Content/Data/DT_SportsMatch`, karakter hareketleri
   - **Sorun:** (2026-12-26, kullanıcı) "basketbol ve futbolu geliştirmek istiyorum": basketbol sahasında sayaç yok; iki sahada da kurallı bir maç başlatılamıyor; basketbolda yalnız topu atmak var.
@@ -4403,6 +4423,40 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Maç kuralları otomatik testten geçiyor (sayı, süre, takım, ihlal, bitiş).
     - [ ] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
     - [ ] Kullanıcı oyunda denedi.
+
+- [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
+  - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
+  - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
+  - ⚠️ Kısmen: PR #201. Derleme geçti; hata oyunda yeniden üretilmedi ve düzeltme iki oyuncuyla denenmedi, kullanıcı deneyecek.
+
+- [ ] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-181-balik-tokat
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerCarry.*`
+  - **Sorun:** (2026-12-26, kullanıcı) "balık tutma mekaniğinde animasyon ekle balığı gerçekten iki defa sağlı sollu tokatlayalım". Şu an sol tıkta yalnız ses çıkıyor ve balık biraz sallanıyor, el hareket etmiyor. İkinci tokatta balık hemen mala dönüştüğü için o tokat hiç görünmüyor.
+  - **Yapılacak:** Canlı balık başı yukarıda tutulur. İlk tokat sağ elle sağdan, ikincisi sol elle soldan iner; öteki el balığı tutmaya devam eder. Balığın başı vurulan yöne savrulur, ses ve damlalar temas anında çıkar. İkinci tokattan sonra balık kısa süre baygın sarkar, sonra ele geçer. Diğer oyuncular da tokadı gövdede görür. Sayımı yine sunucu yapar.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Kendi görüşünde sağ ve sol tokat görünüyor, balığın başı vurulan yöne gidiyor.
+    - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
+  - ⚠️ Kısmen: iki tokat motorun içinden alınan karelerde kendi görüşünde ve gövdede kontrol edildi (kefal, kirpi balığı). Gerçek oyunda, iki oyuncuyla denenmedi.
+
+- [x] **G-182** Boş çay bardağı kantinde her durumda doluyor, kivi / oralet / muz / çilek çeşitleri — ✅ 2026-12-26 · Kişi 3 · 45690e9c · PR #203
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/TableTea.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `DT_Canteen`, `M_Yard_TeaLevel`, `SM_Canteen_Cay/Kivi/Oralet/Muz/Cilek`
+  - **Sorun:** (2026-12-26, kullanıcı) "çay bitince götürüp kantinden dolduramıyoruz, bir de kivi, oralet, muz, çilek seçenekleri de ekle". Denemede boş elle ve gündüz dolum çalıştı; şu durumlarda çalışmıyor: elde sigara varken bardak alınamıyor, gece kantin kapalı, sigara paketlerine bakınca paket satışı öne geçiyor, tezgâhın altına bakınca hiçbir şey çıkmıyor, iki kişi aynı anda bardak alınca biri alamıyor.
+  - **Yapılacak:** Bardak alınınca sigara kendiliğinden bırakılır. Elinde boş bardak olan, kantinin neresine bakarsa baksın doldurur; gece de. Her bardağın kendi bekleme süresi olur. Tezgâhın önüne çaydanlık ve dört oralet kavanozu konur; hangisine bakılırsa bardağa o dolar, rengi ve adı bardakla birlikte masaya gider. Hepsi bedava, beş yudum.
+  - **Bitti sayılır:**
+    - [x] Derleme ve kantin / çay testleri geçiyor.
+    - [x] Sunucu ve misafir gerçek tuşlarla: bardağı alıyor, kantinde dolduruyor, masaya koyuyor; elde sigarayla ve gece de.
+    - [x] Dört çeşit seçiliyor, rengi iki makinede de aynı.
+    - [x] Kavanozlar ve bardaktaki renkler resimde düzgün.
+  - **Karar:** Boş bardak elde sigara varken de alınıyor, sigara kendiliğinden bırakılıyor. Elinde boş bardak olan, kantinin neresine bakarsa baksın doldurur; satılık ürünler araya girmez. Gece kepenk kapalıyken de dolar, çünkü kavanozlar kepengin önünde duruyor.
+  - **Karar:** Çaydanlık ve dört kavanoz (kivi, oralet, muz, çilek) tezgâhın önünde; hangisine en yakın bakılırsa o dolar. Hepsi bedava, beş yudum. Dolu bardak başka çeşide de çevrilebilir. Çeşitler `DT_Canteen` satırı, renkleri `DrinkColor`.
+  - **Karar:** Çay bitince masadaki ipucu artık "[F] Kalk, boş bardağı alıp kantinde doldur" diyor. İki kişi aynı anda bardak alınca ikisi de alıyor.
+  - **Sonuç:** `RocketYard.Canteen` ve `RocketYard.Smoking.Pack` geçti. `test_g182_tea_refill.py` (sunucu ve misafir, gerçek tuşlar; sigarayla, gündüz ve gece, dört çeşit) 32/32; gece bölümünde gardiyanlar kaldırıldı, çünkü avluda duranı yere yıkıyorlar. Duman testi 14/14. Oyun içi resimlere bakıldı.
+  - ⚠️ Kısmen: elle ve internet üzerinden oynanmadı; kullanıcının takıldığı tam durumun hangisi olduğu bilinmiyor, bulunan durumların hepsi düzeltildi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

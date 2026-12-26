@@ -62,6 +62,10 @@ ATableTea::ATableTea()
 	{
 		Level = 1;
 	}
+	for (uint8& Drink : Drinks)
+	{
+		Drink = 0;
+	}
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -93,6 +97,7 @@ void ATableTea::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ATableTea, Table);
 	DOREPLIFETIME(ATableTea, Levels);
+	DOREPLIFETIME(ATableTea, Drinks);
 }
 
 void ATableTea::BeginPlay()
@@ -161,6 +166,10 @@ void ATableTea::LayOn(ASeatedGameTable* On)
 		{
 			Level = static_cast<uint8>(ADormCanteen::SipsOfTea(On));
 		}
+		for (uint8& Drink : Tea->Drinks)
+		{
+			Drink = static_cast<uint8>(FMath::Max(0, ADormCanteen::FirstDrink(On)));
+		}
 		Tea->FinishSpawning(At);
 	}
 }
@@ -201,6 +210,19 @@ bool ATableTea::CanSip(const ACH_Prisoner* Prisoner)
 	const ASeatedGameTable* On = ASeatedGameTable::SatOn(Prisoner);
 	const ATableTea* Tea = Of(On);
 	return SipsBefore(Prisoner) > 0 && Tea->Shown[On->SeatOf(Prisoner)].SipAge >= Tea->SipSeconds;
+}
+
+FString ATableTea::NameBefore(const ACH_Prisoner* Prisoner)
+{
+	const ASeatedGameTable* On = ASeatedGameTable::SatOn(Prisoner);
+	const FRYCanteenRow* Row = SipsBefore(Prisoner) != INDEX_NONE ? ADormCanteen::DrinkRow(On, Of(On)->Drinks[On->SeatOf(Prisoner)]) : nullptr;
+	return Row ? Row->DisplayName.ToString() : FString(TEXT("Çay"));
+}
+
+FLinearColor ATableTea::ColorOf(int32 Glass) const
+{
+	const FRYCanteenRow* Row = ADormCanteen::DrinkRow(this, Drinks[Glass]);
+	return Row ? Row->DrinkColor : FLinearColor::Black;
 }
 
 bool ATableTea::FindAshtray(const ACH_Prisoner* Prisoner, FTransform& OutTray)
@@ -257,9 +279,9 @@ ATableTea::EDo ATableTea::WhatFor(const ACH_Prisoner* Who, int32& OutGlass) cons
 	{
 		return bHolds ? EDo::Put : EDo::Nothing;
 	}
-	// Nobody takes a full one from under the nose of whoever sits there
+	// Nobody takes a full one from under the nose of whoever sits there. G-182: a cigarette is no hindrance, it goes out of his hand by itself
 	const bool bTakes = !bHolds && (Levels[OutGlass] == 0 || !Table->Sitters[OutGlass]) && ADormCanteen::Get(this) && ADormCanteen::CanHold(Who)
-		&& !ADormCanteen::TreatOf(Who) && !AClubStage::DrinkOf(Who) && !UCOMP_Smoking::Smokes(Who);
+		&& !ADormCanteen::TreatOf(Who) && !AClubStage::DrinkOf(Who);
 	return bTakes ? EDo::Take : EDo::Nothing;
 }
 
@@ -278,12 +300,23 @@ ERYHandGesture ATableTea::GetHandGesture_Implementation(APawn* Who, const FHitRe
 FText ATableTea::GetInteractPrompt_Implementation() const
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const ACH_Prisoner* Who = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 	int32 Glass;
-	switch (WhatFor(PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr, Glass))
+	switch (WhatFor(Who, Glass))
 	{
-	case EDo::Take: return RYUseKeys::Line(ERYUse::Take, Levels[Glass] == 0 ? TEXT("Boş Bardağı Al (kantinde doldurulur)") : TEXT("Çayı Al"));
+	case EDo::Take:
+	{
+		const FRYCanteenRow* Row = ADormCanteen::DrinkRow(this, Drinks[Glass]);
+		return RYUseKeys::Line(ERYUse::Take, (UCOMP_Smoking::Smokes(Who) ? FString(TEXT("Sigarayı Bırak, ")) : FString())
+			+ (Levels[Glass] == 0 ? FString(TEXT("Boş Bardağı Al (kantinde doldurulur)")) : (Row ? Row->DisplayName.ToString() : FString(TEXT("Çay"))) + TEXT(" Bardağını Al")));
+	}
 	case EDo::Put:  return RYUseKeys::Line(ERYUse::Take, TEXT("Bardağı Masaya Koy"));
-	default:        return IsValid(Table) ? IInteractableInterface::Execute_GetInteractPrompt(Table) : FText::GetEmpty();
+	default:
+		if (Glass != INDEX_NONE && Levels[Glass] == 0 && (ADormCanteen::TreatOf(Who) || AClubStage::DrinkOf(Who)))
+		{
+			return FText::FromString(ADormCanteen::HoldsGlass(Who) ? TEXT("Elinde zaten bir bardak var") : TEXT("Bardağı almak için önce elindekini bitir ya da bırak"));
+		}
+		return IsValid(Table) ? IInteractableInterface::Execute_GetInteractPrompt(Table) : FText::GetEmpty();
 	}
 }
 
@@ -322,7 +355,7 @@ void ATableTea::ServerSip(ACH_Prisoner* Prisoner)
 	Changed();
 }
 
-bool ATableTea::ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips)
+bool ATableTea::ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips, uint8 Drink)
 {
 	// Who, how far, how often: ADormCanteen::ServerWatch asks for whoever sits there with a glass in his hand
 	const ASeatedGameTable* On = ASeatedGameTable::SatOn(Prisoner);
@@ -330,10 +363,11 @@ bool ATableTea::ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips)
 	const int32 Seat = Tea && Tea->HasAuthority() ? On->SeatOf(Prisoner) : INDEX_NONE;
 	for (int32 i = 0; Seat != INDEX_NONE && i < NumGlasses; ++i)
 	{
-		uint8& Level = Tea->Levels[(Seat + i) % NumGlasses]; // his own saucer first
-		if (Level == Away)
+		const int32 Glass = (Seat + i) % NumGlasses; // his own saucer first
+		if (Tea->Levels[Glass] == Away)
 		{
-			Level = Sips;
+			Tea->Levels[Glass] = Sips;
+			Tea->Drinks[Glass] = Drink;
 			Tea->Changed();
 			return true;
 		}
@@ -344,7 +378,7 @@ bool ATableTea::ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips)
 void ATableTea::Interact_Implementation(AController* Interactor)
 {
 	// Who: the caller's own body on its feet, with free hands or a glass in them. How far: Reach from the body the server has; which glass the
-	// server finds on its own line of sight. How often: twice a second.
+	// server finds on its own line of sight. How often: each glass twice a second.
 	ACH_Prisoner* Prisoner = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
 	int32 Glass = INDEX_NONE;
 	const EDo Do = HasAuthority() ? WhatFor(Prisoner, Glass) : EDo::Nothing;
@@ -358,20 +392,21 @@ void ATableTea::Interact_Implementation(AController* Interactor)
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	ADormCanteen* Canteen = ADormCanteen::Get(this);
-	if (!Canteen || Now < NextTake || FVector::Dist(Prisoner->GetActorLocation(), Boxes[Glass]->GetComponentLocation()) > Reach)
+	if (!Canteen || Now < NextTake[Glass] || FVector::Dist(Prisoner->GetActorLocation(), Boxes[Glass]->GetComponentLocation()) > Reach)
 	{
 		return;
 	}
-	NextTake = Now + 0.5;
+	NextTake[Glass] = Now + 0.5;
 	if (Do == EDo::Take)
 	{
-		if (Canteen->ServerGiveGlass(Prisoner, Levels[Glass]))
+		Prisoner->GetSmokingComponent()->ServerFreeHand();
+		if (Canteen->ServerGiveGlass(Prisoner, Levels[Glass], Drinks[Glass]))
 		{
 			Levels[Glass] = Away;
 			Changed();
 		}
 	}
-	else if (const int32 Sips = Canteen->ServerTakeGlass(Prisoner); Sips != INDEX_NONE)
+	else if (const int32 Sips = Canteen->ServerTakeGlass(Prisoner, &Drinks[Glass]); Sips != INDEX_NONE)
 	{
 		Levels[Glass] = static_cast<uint8>(Sips);
 		Changed();
@@ -421,7 +456,7 @@ void ATableTea::PlayAt(USoundBase* Sound, const FVector& At, float Volume) const
 	}
 }
 
-void ATableTea::DressGlass(UStaticMeshComponent* Glass, float Level)
+void ATableTea::DressGlass(UStaticMeshComponent* Glass, float Level, const FLinearColor& Color)
 {
 	const ATableTea* Mine = GetDefault<ATableTea>();
 	if (!Glass || !Mine->GlassMesh || Glass->GetStaticMesh() != Mine->GlassMesh)
@@ -434,10 +469,11 @@ void ATableTea::DressGlass(UStaticMeshComponent* Glass, float Level)
 		Glass->SetMaterial(1, Mine->ShellLook);
 	}
 	const TArray<float>& Old = Glass->GetCustomPrimitiveData().Data;
-	if (Old.Num() < 3 || Old[2] != 1.f || FMath::Abs(Old[0] - Level) > 0.002f)
+	if (Old.Num() < 6 || Old[2] != 1.f || FMath::Abs(Old[0] - Level) > 0.002f || Old[3] != Color.R || Old[4] != Color.G || Old[5] != Color.B)
 	{
 		Glass->SetCustomPrimitiveDataFloat(0, Level);
 		Glass->SetCustomPrimitiveDataFloat(2, 1.f); // without the saucer
+		Glass->SetCustomPrimitiveDataVector3(3, FVector(Color.R, Color.G, Color.B));
 	}
 }
 
@@ -458,7 +494,7 @@ void ATableTea::Multicast_Sip_Implementation(ACH_Prisoner* Who, uint8 Glass)
 void ATableTea::ShowOnTable(int32 Glass, float Level, bool bGone)
 {
 	UInstancedStaticMeshComponent* Glasses = Table->Teas;
-	if (Glasses->NumCustomDataFloats < 2)
+	if (Glasses->NumCustomDataFloats < 5)
 	{
 		// While the table is laid, not at the first sip: the new look of the glasses is not to cost anything in the middle of a game
 		if (LevelLook && ShellLook)
@@ -467,13 +503,14 @@ void ATableTea::ShowOnTable(int32 Glass, float Level, bool bGone)
 			Glasses->SetMaterial(1, ShellLook);
 		}
 		Glasses->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid; // the tea does not make new shadows all the time
-		Glasses->SetNumCustomDataFloats(2);
+		Glasses->SetNumCustomDataFloats(5);
 		for (int32 i = 0; i < NumGlasses; ++i)
 		{
-			Glasses->SetCustomData(i, { 1.f, 0.f }, true);
+			Glasses->SetCustomData(i, { 1.f, 0.f, 0.f, 0.f, 0.f }, true);
 		}
 	}
-	Glasses->SetCustomData(Glass, { Level, bGone ? 1.f : 0.f }, true);
+	const FLinearColor Color = ColorOf(Glass);
+	Glasses->SetCustomData(Glass, { Level, bGone ? 1.f : 0.f, Color.R, Color.G, Color.B }, true);
 	const float Thick = bGone || Level <= 0.01f ? 0.f : TeaLocal::WispThick * FMath::Lerp(0.35f, 1.f, Level);
 	Table->Wisps->SetCustomDataValue(TeaLocal::WispOf[Glass], 2, Thick, true); // no steam over an empty saucer
 }
@@ -502,10 +539,10 @@ void ATableTea::PlaceCup(int32 Glass)
 	if (Who->IsLocallyControlled() && !Who->IsThirdPerson())
 	{
 		// G-142: at the table he sees no hands of his own. The glass comes up before him, tips towards him and goes back
-		const FTransform Eye = FTransform(FRotator(Table->GetSeatViewPitch(), 0.f, 0.f), Table->GetSeatEye()) * Who->GetSeat()->GetComponentTransform();
-		const float Up = Ramp(T, 0.f, 0.3f) * (1.f - Ramp(T, 0.7f, 1.f)), Drinks = Ramp(T, 0.28f, 0.42f) * (1.f - Ramp(T, 0.6f, 0.74f));
-		const FVector Near = Eye.TransformPositionNoScale(FMath::Lerp(FVector(29.0, 8.0, -9.0), FVector(27.0, 6.0, -7.5), static_cast<double>(Drinks)));
-		const FQuat Tipped = FQuat(Eye.GetUnitAxis(EAxis::Y), -FMath::DegreesToRadians(FMath::Lerp(4.f, 48.f, Drinks))) * Saucer.GetRotation();
+		const FTransform Eye = FTransform(Table->GetSeatLook(Who), Table->GetSeatEye()) * Who->GetSeat()->GetComponentTransform();
+		const float Up = Ramp(T, 0.f, 0.3f) * (1.f - Ramp(T, 0.7f, 1.f)), Sipping = Ramp(T, 0.28f, 0.42f) * (1.f - Ramp(T, 0.6f, 0.74f));
+		const FVector Near = Eye.TransformPositionNoScale(FMath::Lerp(FVector(29.0, 8.0, -9.0), FVector(27.0, 6.0, -7.5), static_cast<double>(Sipping)));
+		const FQuat Tipped = FQuat(Eye.GetUnitAxis(EAxis::Y), -FMath::DegreesToRadians(FMath::Lerp(4.f, 48.f, Sipping))) * Saucer.GetRotation();
 		At.Blend(Saucer, FTransform(Tipped, Near), Up);
 	}
 	else
@@ -514,7 +551,7 @@ void ATableTea::PlaceCup(int32 Glass)
 		At.Blend(Saucer, FTransform(Cup->GetComponentQuat(), Cup->GetComponentLocation()), Ramp(T, 0.06f, 0.26f) * (1.f - Ramp(T, 0.76f, 0.95f)));
 	}
 	Cup->SetWorldLocationAndRotation(At.GetLocation(), At.GetRotation());
-	DressGlass(Cup, Its.Level);
+	DressGlass(Cup, Its.Level, ColorOf(Glass));
 	Cup->SetVisibility(true);
 }
 

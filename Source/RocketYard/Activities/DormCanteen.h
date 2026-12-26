@@ -25,7 +25,7 @@ enum class ECanteenKind : uint8
 	Drink,
 	/** A toilet paper roll for an empty holder (ADormFixture) */
 	Paper,
-	/** G-174: the tea stove. Nothing is sold there: it fills the glass that he brings from a game table (ATableTea) */
+	/** G-174, G-182: tea or an oralet, at the front of the counter. Nothing is sold there: it fills the glass that he brings from a game table (ATableTea) */
 	Tea
 };
 
@@ -83,6 +83,10 @@ struct ROCKETYARD_API FRYCanteenRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
 	FLinearColor SmokeColor = FLinearColor(0.8f, 0.8f, 0.82f);
+
+	/** G-182, what fills a tea glass: its colour in there. Black: the tea of the model's own picture */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
+	FLinearColor DrinkColor = FLinearColor::Black;
 };
 
 /** Something from the canteen in somebody's hand */
@@ -153,8 +157,11 @@ public:
 	/** Sips in a full one */
 	static int32 SipsOfTea(const UObject* WorldContext);
 	/** Server; ATableTea checks who, how far and how often. Into his hand (false: it cannot be), and out of it for good (its sips, INDEX_NONE: he has none) */
-	bool ServerGiveGlass(ACH_Prisoner* Prisoner, uint8 Sips);
-	int32 ServerTakeGlass(ACH_Prisoner* Prisoner);
+	bool ServerGiveGlass(ACH_Prisoner* Prisoner, uint8 Sips, int32 Drink = INDEX_NONE);
+	int32 ServerTakeGlass(ACH_Prisoner* Prisoner, uint8* OutDrink = nullptr);
+	/** G-182: what is in a glass is the number of its row. The first of them (tea), and the row (null: that is no drink for a glass); also before there is a canteen */
+	static int32 FirstDrink(const UObject* WorldContext);
+	static const FRYCanteenRow* DrinkRow(const UObject* WorldContext, int32 Drink);
 	/** Server: so many are in somebody's hand or lie on the ground */
 	int32 NumGlasses() const;
 
@@ -219,6 +226,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen")
 	FVector Lift = FVector(5.0, 0.0, 2.5);
 
+	/** G-182: the same for the jars at the front of the counter, for whoever has no glass in his hand. With one he gets the nearest */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen")
+	float JarRadius = 8.f;
+
 	/** G-125: the shutter runs so fast (cm/s), and he walks so fast behind the counter */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "5"))
 	float ShutterSpeed = 26.f;
@@ -230,7 +241,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "0"))
 	float ServeSeconds = 0.9f;
 
-	static constexpr int32 MaxProducts = 12;
+	static constexpr int32 MaxProducts = 16;
 
 protected:
 	UPROPERTY(Replicated)
@@ -336,11 +347,12 @@ private:
 	/** The server's clock for this prisoner; true once per Seconds */
 	bool TakeTurn(ACH_Prisoner* Prisoner, float Seconds);
 	void Give(ACH_Prisoner* Prisoner, uint8 Product, uint8 Uses);
-	/** G-174: the row of the tea stove (INDEX_NONE: the table has none) */
-	int32 TeaRow() const;
+	/** G-174: a drink for a tea glass */
 	bool IsTea(int32 Product) const;
+	/** The glass in his hand is not full, or something else is in it */
+	bool CanFill(const FCanteenTreat& Glass, int32 Product) const;
 	/** Fills the glass in his hand; ServerBuy has looked at the rest */
-	void ServerFill(ACH_Prisoner* Prisoner, const FRYCanteenRow& Row);
+	void ServerFill(ACH_Prisoner* Prisoner, int32 Product);
 	/** What the keeper has in his hand */
 	void ShowServed(const FRYCanteenRow* Row);
 	int32 TreatIndex(const ACH_Prisoner* Prisoner) const;

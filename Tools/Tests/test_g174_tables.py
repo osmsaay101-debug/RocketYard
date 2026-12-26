@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 V = unreal.Vector
-EYE, PITCH, FOV = (-110.0, 146.0), -32.3, 84.0      # SeatedGameTable.h: SeatEye behind the stool at -71, SeatViewPitch, SeatFov
+EYE, PITCH, FOV = (-82.0, 134.0), -46.0, 70.0      # SeatedGameTable.h (G-178): SeatEye from the stool at -71, SeatViewPitch, SeatFov
 OPEN = "(4,9,10,11,12,4,21,22,23,24,3,7,33,46,3,39,40,41,3,4,17,30)"    # the groups of AOkeyTable::DealForTest at 101
 S = {"loose": -1}
 

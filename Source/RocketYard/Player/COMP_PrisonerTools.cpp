@@ -826,7 +826,17 @@ void UCOMP_PrisonerTools::HandleEquipSlot8() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
-void UCOMP_PrisonerTools::HandleToggleFlashlight() { if (RequireTool(Lamp)) { Server_ToggleFlashlight(); } }
+void UCOMP_PrisonerTools::HandleToggleFlashlight()
+{
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalKey(EKeys::T))
+	{
+		return; // G-178: at a game table it takes the view back to the table
+	}
+	if (RequireTool(Lamp))
+	{
+		Server_ToggleFlashlight();
+	}
+}
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
@@ -864,7 +874,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 	if (HeldFloppingFish != nullptr)
 	{
-		Server_SlapHeldFish();
+		SlapHeldFish();
 		return;
 	}
 	if (IsSlapLocked())
@@ -1091,10 +1101,18 @@ void UCOMP_PrisonerTools::Server_SetFishingReelHeld_Implementation(bool bHeld)
 	}
 }
 
+void UCOMP_PrisonerTools::SlapHeldFish()
+{
+	if (IsValid(HeldFloppingFish) && !Prisoner()->bIsTased && HeldFloppingFish->WantSlap())
+	{
+		Server_SlapHeldFish();
+	}
+}
+
 void UCOMP_PrisonerTools::Server_SlapHeldFish_Implementation()
 {
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (Prisoner()->bIsTased || (LastSlapTime >= 0.0 && Now - LastSlapTime < 0.2))
+	if (Prisoner()->bIsTased || (LastSlapTime >= 0.0 && Now - LastSlapTime < 0.3))
 	{
 		return;
 	}
