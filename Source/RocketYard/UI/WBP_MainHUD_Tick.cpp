@@ -144,6 +144,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Widget && Widget->GetRenderOpacity() != (bShown ? 1.f : 0.f))
 				{
 					Widget->SetRenderOpacity(bShown ? 1.f : 0.f);
+					Widget->SetRenderTranslation(FVector2D(0.f, bShown ? 0.f : 9000.f)); // G-174: the outline of a rounded frame ignores the opacity
 				}
 			};
 			// G-128: where the mouse moves a pointer over the work (UWBP_TactileHud) nothing is in the middle of the screen
