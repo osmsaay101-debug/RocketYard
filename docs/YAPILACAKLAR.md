@@ -4483,6 +4483,20 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Doğrulama:** `apply_g183_g186.py` 0 hata (`Map updated (masts tuned=3, saved=True)`).
   - ⚠️ Not: Gece oyun içi ekran görüntüsü/elle kontrol henüz yapılmadı.
 
+- [ ] **G-187** Koğuş avlusuna peyzaj, avluda ve gemilerde karanlık yer kalmasın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-187-avlu-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Environment/IslandAtmosphereController.*`, `SourceArt/Art/Ships/G50`, `DT_ShipFits`, yeni G-187 betikleri.
+  - **Sorun:** (2026-12-26, kullanıcı) "avluda peyzaj çalışması yap ve ışıklandırmasını düzelt her tarafa ışık düşsün gemilerde de ışıksız çok yer var düzelt". Gündüz duvarların gölge tarafı neredeyse simsiyah; gece direklerin arasında karanlık yerler kalıyor.
+  - **Yapılacak:**
+    1. Avluya yeşillik ve bakımlı köşeler: ağaç, çalı, çiçeklik, çim, yol kenarı. Yürüyüş, sahalar ve gardiyan yolu açık kalsın.
+    2. Gündüz gölgede kalan yerler görünsün; gece avlunun her köşesine ışık düşsün. (G-186'nın koğuş arkası kaçış yeri loş kalır, simsiyah olmaz.)
+    3. Bütün gemilerde güverte, içerisi ve merdivenler aydınlansın; ışık bir lambadan çıksın.
+  - **Bitti sayılır:**
+    - [ ] Avlunun gündüz ve gece resimlerinde simsiyah yer yok; peyzaj yere düzgün oturuyor.
+    - [ ] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil.
+    - [ ] Yürüyüş, sahalar ve gardiyan yolu açık.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Kullanıcı oyunda gördü.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
