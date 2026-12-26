@@ -69,7 +69,9 @@ def kickoff(k, far):
     """The ball on its first place, k behind it, the other one FAR ahead"""
     b = S["pitch"]
     L.move_later(ball(0, True), b, 0.0)
-    ball(0, True).get_component_by_class(unreal.SphereComponent).set_all_physics_linear_velocity(V(0, 0, 0))
+    body = ball(0, True).get_component_by_class(unreal.SphereComponent)
+    body.set_all_physics_linear_velocity(V(0, 0, 0))
+    body.set_all_physics_angular_velocity_in_degrees(V(0, 0, 0))  # or it rolls away again
     way = S.setdefault("way", V(0, 1, 0))
     place(k, b - way * 85 + V(0, 0, 76))
     place(1 - k, b + way * far + V(0, 0, 76))
@@ -154,10 +156,10 @@ STEPS = [
     (0.1, lambda: T.check("the guest sees the ball go down and up", S["low"] < 45 and S["high"] > 75, "%.0f .. %.0f" % (S["low"], S["high"]))), (0.1, lambda: T.check("it stays his", holds(0))),
     (0.2, lambda: right(0)), (0.05, lambda: beside("other_1", 1, 0)), (0.12, lambda: beside("other_2", 1, 0)), (0.12, lambda: beside("other_3", 1, 0)),
     (0.8, lambda: look(0, RING + V(0, 0, 420))), (0.3, lambda: left(0, True)), (0.75, lambda: T.shot(0, "line")), (0.15, lambda: T.shot(0, "line_2")),
-    (0.1, lambda: left(0, False)), (2.5, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
+    (0.1, lambda: left(0, False)), (2.0, lambda: L.move_later(ball(0, False), RING + V(0, -600, 15), 0.0)), (0.6, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
     ("until", 4, lambda: holds(0), "the host has it again"), (0.2, lambda: place(0, RING + V(0, -750, 95))), (0.2, lambda: place(1, RING + V(0, -200, 95))), (0.8, lambda: look(0, srv(1).get_actor_location())),
     (0.5, lambda: T.shot(0, "hand_pass")), (0.3, lambda: L.press_game_key(T.pc(0), "E")), ("until", 3, lambda: holds(1), "the guest catches the pass"),
     (0.8, lambda: look(1, RING + V(350, -900, 260))), (0.4, lambda: left(1, True)), (0.7, release), during(2.5, follows),
     (0.1, lambda: T.check("the guest's throw comes where the bar ended", S["miss"] < 45, "%.0f cm beside it" % S["miss"])),
 ]
-T.run("g188_ball", STEPS)
+T.run("g188_ball", STEPS, tools=False)

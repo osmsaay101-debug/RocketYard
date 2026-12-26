@@ -51,7 +51,7 @@ int32 UWBP_SportsMarks::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 	};
 	auto Place = [&](const ACH_Prisoner* Who, FVector2D& OutAt)
 	{
-		return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Who->GetActorLocation() + FVector(0.0, 0.0, 122.0), OutAt, false);
+		return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Who->GetActorLocation() + FVector(0.0, 0.0, 128.0), OutAt, false);
 	};
 
 	const float Beat = 0.5f + 0.5f * FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 7.f);
@@ -63,19 +63,16 @@ int32 UWBP_SportsMarks::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		{
 			continue;
 		}
-		const FString Name = Who->GetPlayerState()->GetPlayerName().Left(16);
 		if (Mate.bChosen)
 		{
 			const FLinearColor Color = Mate.bOpen ? RYScrap::FromHex(0x7BE06A) : RYScrap::Orange;
-			Arrow(At + FVector2D(0.0, -3.0 * Beat), 15.0, 6.f, Color);
-			Write(Name, RYScrap::BodyFont(20), At + FVector2D(0.0, -30.0), RYScrap::Cream);
-			Write(!Mate.bOpen ? TEXT("Önü kapalı") : Sports->IsHandPass() ? TEXT("[E] Pas") : TEXT("[Sağ Tık] Pas"), RYScrap::BodyFont(16), At + FVector2D(0.0, -52.0), Color);
+			Arrow(At + FVector2D(0.0, -3.0 * Beat), 15.0, 6.f, Color); // his name is there already (UWBP_NameTags)
+			Write(!Mate.bOpen ? TEXT("Önü kapalı") : Sports->IsHandPass() ? TEXT("[E] Pas") : TEXT("[Sağ Tık] Pas"), RYScrap::BodyFont(21), At + FVector2D(0.0, -34.0), Color);
 		}
 		else
 		{
 			const FLinearColor Color = Mate.bOpen ? RYScrap::FromHex(0x7BE06A, 0.8f) : FLinearColor(0.75f, 0.7f, 0.62f, 0.4f);
 			Arrow(At, 9.0, 4.f, Color);
-			Write(Name, RYScrap::BodyFont(15), At + FVector2D(0.0, -20.0), FLinearColor(RYScrap::Cream.R, RYScrap::Cream.G, RYScrap::Cream.B, Color.A));
 		}
 	}
 
@@ -95,7 +92,7 @@ int32 UWBP_SportsMarks::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 			}
 			if (Who->GetSports()->IsCalling())
 			{
-				Write(TEXT("PAS VER!"), RYScrap::TitleFont(20), At + FVector2D(0.0, -80.0 - 4.0 * Beat), RYScrap::Yellow);
+				Write(TEXT("PAS VER!"), RYScrap::TitleFont(20), At + FVector2D(0.0, -64.0 - 4.0 * Beat), RYScrap::Yellow);
 			}
 		}
 	}

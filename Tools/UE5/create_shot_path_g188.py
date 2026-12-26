@@ -12,13 +12,12 @@ EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 FOLDER, NAME = "/Game/Art/DormIsland/Materials", "M_Sports_ShotPath"
 path = FOLDER + "/" + NAME
 if EAL.does_asset_exist(path):
-    m = EAL.load_asset(path)
-    MEL.delete_all_material_expressions(m)
-else:
-    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    # COMP_Sports keeps it loaded: its nodes cannot be taken out here
+    raise SystemExit("delete Content/Art/DormIsland/Materials/%s.uasset first" % NAME)
+m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
 m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
 m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-m.set_editor_property("two_sided", False)
+m.set_editor_property("two_sided", True)
 
 
 def node(cls, x, y, **props):
@@ -45,9 +44,9 @@ code.set_editor_property("inputs", pins)
 link(node("TextureCoordinate", -900, 200), code, "UV")
 link(node("Time", -900, 300), code, "T")
 link(node("VertexColor", -900, 400), code, "A", "A")
-link(node("ScalarParameter", -900, 550, parameter_name="Opacity", default_value=.42), code, "Opacity")
+link(node("ScalarParameter", -900, 550, parameter_name="Opacity", default_value=.6), code, "Opacity")
 eye = node("EyeAdaptationInverse", -400, -200)
-glow = node("Multiply", -650, -200, const_b=float(1.6))
+glow = node("Multiply", -650, -200, const_b=float(1.0))
 link(color, glow, "A")
 one = node("Constant", -650, -60, r=1.0)
 names = [str(n) for n in MEL.get_material_expression_input_names(eye)]

@@ -1172,8 +1172,8 @@ void ASportsBall::GetBouncePlace(const ACH_Prisoner* Holder, bool bOwnView, FVec
 		Holder->GetInteractionTrace(Eye, Unused);
 	}
 	// In his own view higher and further ahead than a body does it, or he would never see his hand at the ball
-	const FVector Beside = Yaw.RotateVector(bOwnView ? FVector(62.0, 25.0, 0.0) : FVector(44.0, 30.0, 0.0));
-	const double Top = bOwnView ? Eye.Z - 33.0 - BallRadius : Feet.Z + 92.0 - BallRadius, Low = Feet.Z + BallRadius;
+	const FVector Beside = Yaw.RotateVector(bOwnView ? FVector(74.0, 27.0, 0.0) : FVector(44.0, 30.0, 0.0));
+	const double Top = bOwnView ? Eye.Z - 25.0 - BallRadius : Feet.Z + 92.0 - BallRadius, Low = Feet.Z + BallRadius;
 	const FVector2D At = FVector2D(bOwnView ? Eye : Feet) + FVector2D(Beside);
 	OutBall = FVector(At, FMath::Lerp(Low, Top, static_cast<double>(Ball)));
 	OutPalm = FVector(At, FMath::Lerp(Low, Top, static_cast<double>(Hand)) + BallRadius + 1.0);

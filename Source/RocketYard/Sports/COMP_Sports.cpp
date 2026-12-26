@@ -653,10 +653,10 @@ void UCOMP_Sports::TickPath(const ASportsBall* Ball, bool bHand)
 	}
 	FHitResult End;
 	const bool bEnds = Ball->TracePath(From, Velocity, Prisoner(), Path, End);
-	FLinearColor Color(1.f, 0.93f, 0.74f);
+	FLinearColor Color(1.f, 0.62f, 0.04f);
 	if (bHand && GetContest() > 0.05f)
 	{
-		Color = FLinearColor(1.f, 0.36f, 0.12f); // somebody stands before him: it will not go just there
+		Color = FLinearColor(1.f, 0.10f, 0.03f); // somebody stands before him: it will not go just there
 	}
 	FTransform Ring;
 	if (bHand && Ball->BallType == ESportsBallType::Basketball && ABasketballScoreboard::FindRing(GetWorld(), From, Ring))
@@ -667,7 +667,7 @@ void UCOMP_Sports::TickPath(const ASportsBall* Ball, bool bHand)
 			if (A.Z > RYBasketHoop::RingZ && B.Z <= RYBasketHoop::RingZ
 				&& FMath::Lerp(A, B, (A.Z - RYBasketHoop::RingZ) / (A.Z - B.Z)).Size2D() < RYBasketHoop::RingRadius - 5.0)
 			{
-				Color = GetContest() > 0.05f ? Color : FLinearColor(0.25f, 1.f, 0.35f);
+				Color = GetContest() > 0.05f ? Color : FLinearColor(0.06f, 0.9f, 0.12f);
 				break;
 			}
 		}
@@ -701,7 +701,7 @@ void UCOMP_Sports::DrawPath(const TArray<FVector>& Path, const FHitResult* End, 
 		PathLook = UMaterialInstanceDynamic::Create(PathMaterial, this);
 	}
 	// The same number of points every time, evenly along the way
-	constexpr int32 Rings = 36, Sides = 8, Edge = 28;
+	constexpr int32 Rings = 36, Sides = 8, Edge = 28, Pole = 10;
 	double Length = 0.0;
 	for (int32 i = 1; i < Path.Num(); ++i)
 	{
@@ -734,7 +734,7 @@ void UCOMP_Sports::DrawPath(const TArray<FVector>& Path, const FHitResult* End, 
 		const FVector Way = (Points[FMath::Min(r + 1, Rings - 1)] - Points[FMath::Max(r - 1, 0)]).GetSafeNormal();
 		const FVector Up = FVector::CrossProduct(Way, Side).GetSafeNormal();
 		const float Part = static_cast<float>(r) / (Rings - 1);
-		const double Thick = FMath::Lerp(1.1, 3.2, static_cast<double>(FMath::Sqrt(Part)));
+		const double Thick = FMath::Lerp(1.6, 7.0, static_cast<double>(FMath::Sqrt(Part)));
 		for (int32 s = 0; s < Sides; ++s)
 		{
 			const double Angle = UE_DOUBLE_TWO_PI * s / Sides;
@@ -770,6 +770,23 @@ void UCOMP_Sports::DrawPath(const TArray<FVector>& Path, const FHitResult* End, 
 		const int32 A = First + e * 4, B = First + ((e + 1) % Edge) * 4;
 		Colors[A + 1].A = End ? 0.4f : 0.f;
 		Triangles.Append({ A, A + 1, B + 1, A + 2, A + 3, B + 3, A + 2, B + 3, B + 2 });
+	}
+	// ... and a clear pole on it, seen from the other end of the field too; not on a wall
+	const bool bPole = End && Up.Z > 0.6;
+	const int32 Foot = Verts.Num();
+	for (int32 e = 0; e < Pole; ++e)
+	{
+		const double Angle = UE_DOUBLE_TWO_PI * e / Pole;
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		for (const double Height : { 0.0, 190.0 })
+		{
+			Verts.Add(Middle + (bPole ? Out * 7.0 + FVector(0.0, 0.0, Height) : FVector::ZeroVector));
+			Normals.Add(Out);
+			UVs.Add(FVector2D::ZeroVector);
+			Colors.Add(FLinearColor(1.f, 1.f, 1.f, bPole && Height <= 0.0 ? 1.f : 0.f));
+		}
+		const int32 A = Foot + e * 2, B = Foot + ((e + 1) % Pole) * 2;
+		Triangles.Append({ A, B, A + 1, B, B + 1, A + 1 });
 	}
 	PathMesh->SetWorldLocation(Origin);
 	const TArray<FVector2D> None;
