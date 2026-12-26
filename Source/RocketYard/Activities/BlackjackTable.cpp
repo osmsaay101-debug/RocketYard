@@ -24,8 +24,8 @@ namespace RYBlackjack
 	/** The eight places on their arc, in degrees: the players stand 72 to 75 cm apart, 38 cm off the rim */
 	constexpr float PlaceDegrees[] = { -79.f, -53.f, -31.f, -10.f, 10.f, 31.f, 53.f, 79.f };
 	static_assert(UE_ARRAY_COUNT(PlaceDegrees) == ABlackjackTable::NumPlaces);
-	/** Larger than the cards of Pişti: the house's hand is up to two metres away */
-	constexpr float CardScale = 1.3f;
+	/** G-185: larger cards so every player at the table can read theirs and the house's easily */
+	constexpr float CardScale = 1.8f;
 	const FVector ShoePlace(42.f, -62.f, Felt + 6.f);
 	const FVector DiscardPlace(42.f, 62.f, Felt + 2.f);
 	const FVector BankPlace(33.f, 0.f, Felt + 1.f);
@@ -302,7 +302,7 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 			return;
 		}
 		const int32 Value = Law.BlackjackChips[Choice];
-		if (Place.Bet + Value > Law.BlackjackMaxStake)
+		if (Law.BlackjackMaxStake > 0 && Place.Bet + Value > Law.BlackjackMaxStake)
 		{
 			Tell(PC, FString::Printf(TEXT("Krupiye: en çok $%d."), Law.BlackjackMaxStake));
 		}
@@ -427,7 +427,7 @@ void ABlackjackTable::ServerSettle(uint32 CutHands)
 			EndRound(GetWorld(), TEXT("blackjack"), Place.Payee, Bet, Place.Back);
 			if (!IsAt(Place.Who)) // the others read it on the panel
 			{
-				TellPrisoner(Place.Payee.Body(), Place.Back > 0 ? FString::Printf(TEXT("Blackjack: $%d aldın."), Place.Back) : FString::Printf(TEXT("Blackjack: -$%d"), Bet));
+				TellPrisoner(Place.Payee.Body(), Place.Back > 0 ? FString::Printf(TEXT("Blackjack: Toplam $%d kazandın."), Place.Back) : FString::Printf(TEXT("Blackjack: -$%d"), Bet));
 			}
 		}
 	}
@@ -554,7 +554,7 @@ FVector ABlackjackTable::GetStakeSpot(int32 Place) const
 FTransform ABlackjackTable::HomeOf(int32 Place, int32 Index, int32 Num, bool bClosed) const
 {
 	// The next card lies on the last one, a little to the right: every corner with its number stays free
-	const float Step = Place == HousePlace ? FMath::Min(10.2f, 40.f / FMath::Max(1, Num)) : FMath::Min(3.4f, 17.f / FMath::Max(1, Num));
+	const float Step = Place == HousePlace ? FMath::Min(13.8f, 54.f / FMath::Max(1, Num)) : FMath::Min(4.6f, 23.f / FMath::Max(1, Num));
 	const FVector At(0.f, (Index - 0.5f * (Num - 1)) * Step, 0.05f + Index * 0.07f + (bClosed ? RYBlackjack::CardThick * RYBlackjack::CardScale : 0.f));
 	return FTransform(bClosed ? FQuat(FVector::ForwardVector, UE_PI) : FQuat::Identity, At, FVector(RYBlackjack::CardScale)) * PlaceFrame(Place);
 }
@@ -879,7 +879,7 @@ bool ABlackjackTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 	else if (Place.Bet > 0)
 	{
 		const int32 Gain = Place.Back - Place.Bet;
-		Out.Status = FText::FromString(Gain > 0 ? FString::Printf(TEXT("%s +$%d"), State == ERYBlackjackHand::Blackjack ? TEXT("BLACKJACK!") : TEXT("Kazandın!"), Gain)
+		Out.Status = FText::FromString(Gain > 0 ? FString::Printf(TEXT("%s Toplam $%d"), State == ERYBlackjackHand::Blackjack ? TEXT("BLACKJACK!") : TEXT("Kazandın!"), Place.Back)
 			: Gain == 0 ? FString(TEXT("Berabere, bahsin geri")) : FString::Printf(TEXT("%s -$%d"), State == ERYBlackjackHand::Bust ? TEXT("Battın") : TEXT("Kasa aldı"), Place.Bet));
 		Out.StatusTone = Gain > 0 ? ERYTactileHudTone::Good : Gain < 0 ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral;
 	}

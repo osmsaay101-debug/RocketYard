@@ -24,34 +24,34 @@ struct ROCKETYARD_API FOpenSeaSharkRow : public FTableRowBase
 	GENERATED_BODY()
 
 	/** So far from the shore it comes up; back inside CalmDistance it leaves him alone; beyond BiteDistance it comes for him */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float WarnDistance = 2500.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float CalmDistance = 2200.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float BiteDistance = 4500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float WarnDistance = 1400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float CalmDistance = 1150.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float BiteDistance = 2400.f;
 	/** So long it only circles him. The time stands still while he comes nearer to the shore at HomeSpeed at least */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float Patience = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float Patience = 10.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float HomeSpeed = 60.f;
 	/** Nearer to the middle of its body than this he asks for it, from twice RiseSeconds on */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float TooNear = 480.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float TooNear = 360.f;
 	/** The way up; it bites nobody before that is over */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float RiseSeconds = 2.5f;
 	/** So long out of the water and it gives up */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Limits") float DrySeconds = 1.2f;
 
 	/** Its circles and its speed, first at the warning, then at the end of its patience or before the bite distance */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleWide = 950.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleTight = 540.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleWide = 620.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleTight = 460.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleSlow = 430.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float CircleFast = 680.f;
 	/** The middle of the circles follows him slower than he swims (300), but stays this near: who swims towards the shark gets to it. Homeward it
 	 *  keeps up with him, so that he never meets it on his way back */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float FollowSpeed = 220.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float FollowSlack = 420.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Circles") float FollowSlack = 240.f;
 
 	/** It takes a run first, away from him; then straight at him */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float RunUpSeconds = 1.1f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float ChargeSpeed = 1150.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float ChargeSpeed = 1350.f;
 	/** Has him at the latest after this time */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float ChargeSecondsMost = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float ChargeSecondsMost = 4.f;
 	/** From its mouth to the middle of his body */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Attack") float BiteReach = 130.f;
 	/** The jaws close after SnapSeconds; at the end of BiteSeconds he wakes up in the dorm */

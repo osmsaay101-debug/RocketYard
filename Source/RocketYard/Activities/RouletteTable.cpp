@@ -211,7 +211,7 @@ void ARouletteTable::ServerSettle()
 		if (!IsAt(Body)) // the others see it
 		{
 			TellPrisoner(Body, FString::Printf(TEXT("Rulet: %s. %s"), *RYRoulette::NumberText(Shown.Number),
-				*(Back > 0 ? FString::Printf(TEXT("$%d aldın."), Back) : FString::Printf(TEXT("-$%d"), Staked))));
+				*(Back > 0 ? FString::Printf(TEXT("Toplam $%d kazandın."), Back) : FString::Printf(TEXT("-$%d"), Staked))));
 		}
 	}
 	Shown.Last.Insert(Shown.Number, 0);

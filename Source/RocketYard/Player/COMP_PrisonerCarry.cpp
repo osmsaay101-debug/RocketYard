@@ -435,6 +435,10 @@ void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
 	if (ACaughtSeaActor* Fish = P->GetHeldFloppingFish())
 	{
 		Fish->DropFromHolder(P);
+		if (IsValid(Fish))
+		{
+			Fish->Destroy(); // G-183: shark takes the held fish too
+		}
 	}
 	if (WhatIsInHands() == ERYInHands::OtherSide)
 	{
@@ -446,6 +450,11 @@ void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
 		return;
 	}
 	DropThing();
+	if (ACaveOddity* Odd = Cast<ACaveOddity>(Thing); Odd && (Odd->IsGoodsPiece() || Odd->IsLoot()))
+	{
+		Odd->Destroy(); // G-183: carried fish/goods/loot are lost when eaten by the shark
+		return;
+	}
 	const bool bFindsBack = Thing->IsA<ACaveOddity>() || Thing->IsA<ASportsBall>() || Thing->IsA<AGymWeight>() || Thing->IsA<ACaveHopper>() || Thing->IsA<ARocketChair>();
 	if (!bFindsBack && IsValid(Thing) && !Thing->GetAttachParentActor())
 	{

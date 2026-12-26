@@ -110,6 +110,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	int32 ConfiscateContraband();
 
+	/** G-183: eaten by the open-sea shark; clears all carried contraband items regardless of bag upgrades */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	int32 ClearAllInventoryForShark();
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasContraband() const;
 

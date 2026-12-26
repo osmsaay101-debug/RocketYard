@@ -116,7 +116,7 @@ bool AHoopFlight::CanStart(const ACH_Prisoner* Prisoner, ERYShot Kind)
 		return false;
 	}
 	const FVector ToRing = (Ring.GetLocation() - Prisoner->GetActorLocation()).GetSafeNormal2D();
-	const double Wanted = (Kind == ERYShot::Dunk ? Rules->RunSpeed.Y : Rules->RunSpeed.X) * (bGuest ? 0.6 : 1.0);
+	const double Wanted = (Kind == ERYShot::Dunk ? Rules->RunSpeed.Y : Rules->RunSpeed.X) * (bGuest ? 0.8 : 1.0);
 	if ((Prisoner->GetVelocity() | ToRing) < Wanted || (FRotator(0.0, Prisoner->GetControlRotation().Yaw, 0.0).Vector() | ToRing) < 0.55)
 	{
 		return false;

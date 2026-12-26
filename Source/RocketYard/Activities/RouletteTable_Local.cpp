@@ -352,7 +352,7 @@ bool ARouletteTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 		if (Staked > 0)
 		{
 			const int32 Back = Me ? RYRouletteBets::Back(Me->Piles, Law, Shown.Number) : 0;
-			Out.Subtitle = FText::FromString(!bResult ? TEXT("Masada ") + Money(Staked) : Back > 0 ? Money(Back) + TEXT(" aldın") : TEXT("-") + Money(Staked));
+			Out.Subtitle = FText::FromString(!bResult ? TEXT("Masada ") + Money(Staked) : Back > 0 ? TEXT("Toplam ") + Money(Back) + TEXT(" kazandın") : TEXT("-") + Money(Staked));
 			Out.StatusTone = !bResult || Back == Staked ? ERYTactileHudTone::Neutral : Back > Staked ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
 		}
 		break;

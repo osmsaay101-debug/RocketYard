@@ -77,7 +77,11 @@ bool URYPrisonerMovementComponent::CanAttemptJump() const
 {
 	if (IsSwimming())
 	{
-		return IsJumpAllowed() && ImmersionDepth() <= MaxImmersionToJumpOut;
+		return false; // G-183: no jumping in water (prevents bunny-hopping past the open-sea shark)
+	}
+	if (UpdatedComponent && USeaWaterLibrary::IsPointInWater(this, UpdatedComponent->GetComponentLocation()))
+	{
+		return false;
 	}
 	return Super::CanAttemptJump();
 }

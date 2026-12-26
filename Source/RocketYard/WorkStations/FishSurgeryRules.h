@@ -13,10 +13,10 @@ namespace RYSurgery
 	constexpr double HalfLength = 10;
 	constexpr double CutFrom = -9.4, CutTo = 9.4;
 	constexpr double CutPace = 13;      // the blade goes no faster than this (per second)
-	constexpr double MostAhead = 3.4;   // a hand that far ahead of the blade slips
-	constexpr double MostBeside = 1.5;  // so far beside the line too
-	constexpr double StartReach = 1.7;  // how close to the blade's place one has to press
-	constexpr double GemReach = 1.15;
+	constexpr double MostAhead = 5.0;   // G-184: forgiving for curved bellies (e.g. Puffer)
+	constexpr double MostBeside = 2.6;  // G-184: forgiving lateral tolerance for curved bellies
+	constexpr double StartReach = 2.8;  // G-184: easy to catch the start of the cut line
+	constexpr double GemReach = 1.35;
 	constexpr double HandX = 15.5, HandY = 9.4; // how far the hand goes
 	constexpr double LeastSide = 4.7;   // G-166: so far to the side an organ can lie, however narrow the belly is: half over its edge
 	constexpr int MostOrgans = 16;

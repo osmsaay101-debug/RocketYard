@@ -327,8 +327,8 @@ void ADiceDealer::ServerRoll(APC_PrisonerController* PC, ACH_Prisoner* Prisoner,
 	Payee = FCasinoPayee(Prisoner);
 	PayAt = Now + RYDiceTable::AllLand;
 
-	const FString Outcome = bDoubleSix ? FString::Printf(TEXT("Düşeş! $%d aldın!"), Back)
-		: bWon ? FString::Printf(TEXT("Kazandın! $%d aldın."), Back)
+	const FString Outcome = bDoubleSix ? FString::Printf(TEXT("Düşeş! Toplam $%d kazandın!"), Back)
+		: bWon ? FString::Printf(TEXT("Kazandın! Toplam $%d"), Back)
 		: Total == House ? FString::Printf(TEXT("Beraberlikte kasa alır: -$%d"), Bet)
 		: FString::Printf(TEXT("Kaybettin: -$%d"), Bet);
 	LastRollText = FString::Printf(TEXT("Sen %d+%d=%d, kasa %d. "), PlayerA, PlayerB, Total, House) + Outcome;

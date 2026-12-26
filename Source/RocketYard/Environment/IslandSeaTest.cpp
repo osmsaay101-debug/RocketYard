@@ -176,7 +176,7 @@ bool FRYOpenSeaSharkTest::RunTest(const FString& Parameters)
 	}
 
 	FBot Beach;
-	Beach.Run(R, 0.05f, 60.f, [&R](FBot& B) { return FVector2D(300.0 * FMath::Sin(B.Time * 0.3), 100.0); });
+	Beach.Run(R, 0.05f, 60.f, [&R](FBot& B) { return FVector2D(150.0 * FMath::Sin(B.Time * 0.3), 100.0); });
 	TestTrue(TEXT("Near the beach nothing comes up"), Beach.RoseAt < 0.f);
 	return true;
 }

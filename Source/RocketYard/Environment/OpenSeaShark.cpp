@@ -17,6 +17,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileFX.h"
 #include "TimerManager.h"
@@ -107,7 +108,8 @@ bool FOpenSeaRules::Step(const FOpenSeaSharkRow& R, const FOpenSeaLook& Look, fl
 		break;
 	}
 	case EOpenSeaSharkPhase::Charging:
-		if (Look.DryFor > R.DrySeconds || Look.Shore < R.CalmDistance * 0.9f)
+		// G-183: once past BiteDistance the shark always eats him; brief dry jitter never cancels a committed attack
+		if (Look.Shore <= R.BiteDistance && (Look.DryFor > R.DrySeconds || Look.Shore < R.CalmDistance * 0.85f))
 		{
 			Phase = EOpenSeaSharkPhase::Leaving; // never near the shore
 		}
@@ -467,6 +469,10 @@ void AOpenSeaShark::Catch(ACH_Prisoner& Prey)
 	}
 	Prey.GetToolsComponent()->DestroyActiveBobber();
 	Prey.GetCarryComponent()->LoseAtSea(Dry);
+	if (UCOMP_PrisonerStash* Stash = Prey.GetStashComponent())
+	{
+		Stash->ClearAllInventoryForShark(); // G-183: waking up in the dorm with empty pockets
+	}
 	if (!Prey.IsTased())
 	{
 		Prey.SitInSeat(Jaws, ERYSeatPose::Bed);

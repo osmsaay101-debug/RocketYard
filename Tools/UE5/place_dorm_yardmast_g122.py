@@ -27,10 +27,10 @@ WARM = (1.0, 0.83, 0.60, 1.0)
 MASTS = [
     dict(at=(13290, -14270, 446), yaw=219),                  # north-east corner of the concrete, over yard and gate
     dict(at=(11010, -16270, 446), yaw=46),                   # south-west corner, over yard and house front
-    dict(at=(8915, -16480, 442), yaw=4, lumens=7500.0, radius=3900.0),   # west wall, over pitch and court
+    dict(at=(8915, -16480, 442), yaw=4, lumens=6200.0, radius=3800.0),   # west wall, over pitch and court
 ]
 LAMP, PITCH = (0.0, 125.5, 938.4), -44.0                      # from the Blender script; the lamps look along the mast's +Y
-LIGHT = dict(lumens=6000.0, radius=3900.0, cone=72.0, inner=30.0, draw=9000.0, fade=1500.0, shadows=True)
+LIGHT = dict(lumens=5200.0, radius=3600.0, cone=64.0, inner=26.0, draw=9000.0, fade=1500.0, shadows=True, spec=0.20)
 
 GLASS = """
 float2 p = (UV - 0.5) * float2(0.545, 0.385);

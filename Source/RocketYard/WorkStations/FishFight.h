@@ -75,7 +75,7 @@ struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rod") float DeepDegrees = 16.f;
 
 	/** At the edge: so long until it gets off (0: it comes out by itself), a look up by so many degrees at once or the button so long heaves it out */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shore") float ShoreSeconds = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shore") float ShoreSeconds = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shore") float HeaveDegrees = 12.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shore") float HoldSeconds = 1.2f;
 
