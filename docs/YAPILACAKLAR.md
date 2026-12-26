@@ -4424,6 +4424,14 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Bütün yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
     - [ ] Kullanıcı oyunda denedi.
 
+- [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
+  - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
+  - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
