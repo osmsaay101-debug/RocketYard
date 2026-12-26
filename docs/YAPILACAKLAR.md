@@ -4563,6 +4563,20 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Motorun ekran resminde göz bütün hâllerinde düzgün.
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: oyunda denenmedi; hareket yalnız kodda, resimler durağan (altı hâl ve oyun ekranı).
+- [ ] **G-192** Kalelerin fileleri gerçek file gibi hareket etsin — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-192-kale-filesi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Sports/GoalNetComponent.*` (yeni), `Sports/FootballScoreboard.*`, `Props/SportsBall.*`, `SM_Dorm_Goal`, `SM_Dorm_GoalNet` (yeni)
+  - **Sorun:** (2026-12-26, kullanıcı) "kalelerin fileleri fizikli olsun biraz gerçek file varmış gibi hareket etsin". File kale modelinin donmuş bir parçası, arkasında duvar gibi bir çarpışma var; top girince hiçbir şey kıpırdamıyor.
+  - **Yapılacak:**
+    1. File kaleden ayrı bir model olsun; ipleri düğüm düğüm hesaplanan bir ağ ile esnesin, sallanıp dinsin. Direğe, yan borulara ve yere bağlı kalsın.
+    2. Top fileye gömülüp yavaşlasın, filenin esnemesiyle geri düşsün; hiçbir şutta fileden geçmesin (sunucu hesaplar).
+    3. Fileye yaslanan oyuncu da onu biraz itsin.
+    4. Kimse dokunmazken hesap yapılmasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun testinde sert şut fileyi esnetiyor, top içeride kalıyor, gol sayılıyor; misafir de filenin oynadığını görüyor.
+    - [ ] File durunca hesap duruyor.
+    - [ ] Resimde file direklerden kopmuyor.
+    - [ ] Kullanıcı oyunda denedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
