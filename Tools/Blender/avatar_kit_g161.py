@@ -665,6 +665,8 @@ class Avatar(LongArms):
         return [round(float(v) * 100, 3) for v in (d[0], -d[1], d[2])]
 
     def _export(self, ob, path):
+        if "_FP" in os.path.basename(path):
+            clean_cut(ob, self.cx, "_FPArms" in path)
         bpy.ops.object.select_all(action="DESELECT")
         self.arm.select_set(True)
         ob.select_set(True)
@@ -681,7 +683,7 @@ class Avatar(LongArms):
         bpy.context.scene.collection.objects.link(o2)
         o2.parent = self.arm
         me = o2.data
-        keep = (X(self.V)[self.T] > root).all(1)
+        keep = (X(self.V)[self.T] > min(root, CUT - .070)).all(1)                                    # long triangles must not leave gaps in the cut
         # of that only what goes round an arm: no ears, no flank, no edge of a waistcoat
         at = [A(*(self.arm.matrix_world @ self.arm.data.bones[K.PRE + b].head_local)) - A(self.cx, 0, 0) for b in ("LeftArm", "LeftForeArm", "LeftHand")]
         lab = np.arange(len(self.V))
@@ -724,6 +726,53 @@ class Avatar(LongArms):
                     o2.vertex_groups[i].remove([v.index])
         self._export(o2, os.path.join(AV_OUT, "SK_%s.fbx" % name))
         print("[G161] SK_%s: %d tris, %d shapes" % (name, len(me.polygons), len(me.shape_keys.key_blocks) - 1 if me.shape_keys else 0))
+
+
+CUT = .285                                                                                          # where the owner's own arms end
+
+
+def clean_cut(ob, cx, cap, rim=.0085, deep=.050):
+    """G-167: his arms end in a straight cut at |x| = CUT (teeth of triangles stood there). A sleeve's edge turns in by the cloth's thickness and has an inside for the
+    first centimetres; the bare arm gets a lid (cap)."""
+    me, bm = ob.data, bmesh.new()
+    co = np.empty(len(me.vertices) * 3, F)
+    me.vertices.foreach_get("co", co)
+    if np.abs(co[::3] - cx).min() > CUT - 5e-4:
+        bm.free()
+        return                                                                                      # cut already
+    bm.from_mesh(me)
+    layers = [bm.verts.layers.shape[k] for k in bm.verts.layers.shape.keys()]
+
+    def shift(v, d):
+        v.co += d
+        for l in layers:
+            v[l] = v[l] + d
+    for s in (1, -1):
+        side = [f for f in bm.faces if (f.calc_center_median().x - cx) * s > 0]
+        r = bmesh.ops.bisect_plane(bm, geom=list({v for f in side for v in f.verts}) + list({e for f in side for e in f.edges}) + side, dist=1e-5,
+                                   plane_co=(cx + s * CUT, 0, 0), plane_no=(s, 0, 0), clear_inner=True)
+        edge = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
+        vs = list({v for e in edge for v in e.verts})
+        if len(vs) < 6:
+            continue
+        c = sum((v.co for v in vs), Vector()) / len(vs)
+        for lap in ((0,) if cap else (0, 1)):
+            r = bmesh.ops.extrude_edge_only(bm, edges=edge)["geom"]
+            new = {v for v in r if isinstance(v, bmesh.types.BMVert)}
+            for v in new:
+                q = Vector((0, c.y - v.co.y, c.z - v.co.z))
+                shift(v, q * .999 if cap else q.normalized() * min(rim, q.length * .5) if lap == 0 else Vector((s * deep, 0, 0)))
+            for f in (q for q in r if isinstance(q, bmesh.types.BMFace)):
+                f.smooth = lap == 1
+                f.normal_update()
+                m = f.calc_center_median()
+                if f.normal.dot(Vector((-s, 0, 0)) if lap == 0 else Vector((0, c.y - m.y, c.z - m.z))) < 0:
+                    f.normal_flip()
+            edge = [e for e in r if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1 and all(v in new for v in e.verts)]
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    print("[G167] clean cut: %d tris" % len(bm.faces))
+    bm.to_mesh(me)
+    bm.free()
 
 
 # ================================================================================================ paint helpers for tinted surfaces

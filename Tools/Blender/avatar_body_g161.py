@@ -175,8 +175,8 @@ def body_():
     av.add(Part("teethU", TU[0], ((-.066, -.21, 1.268), (.066, -.02, 1.325)), TU[1], 200, None, vox=.0014, uv=.75, **inside))
     av.add(Part("teethL", TL[0], ((-.066, -.21, 1.255), (.066, -.02, 1.300)), TL[1], 150, None, vox=.0014, uv=.70, **inside))
     av.add(Part("tongue", tongue, ((-.05, -.20, 1.245), (.05, -.05, 1.30)), lambda c: dict(col=mix(hexc("#B65A50")[None].repeat(len(c.P), 0), hexc("#8E3F3A"), bell(c.P[:, 0], 0, .004) * .5), rough=.32), 90, None, vox=.0026, uv=.5, **inside))
-    av.add(Part("chest", lambda P: np.maximum(np.maximum(chest(P), X(P) - .231), np.maximum(mix(F(.945), F(.90), step(.17, .20, X(P))) - P[:, 2], P[:, 2] - 1.315)), ((-.24, -.16, .89), (.24, .27, 1.33)),
-                lambda c: dict(col=T.skin(c, SK, 3), rough=.52), 1700, None, None, .0050, smooth=8, shade=.45, hide=False, carry=False,
+    av.add(Part("chest", lambda P: np.maximum(np.maximum(chest(P), X(P) - .231), np.maximum(mix(F(.945), F(.90), step(.17, .20, X(P))) - P[:, 2], P[:, 2] - 1.315 - F(.040) * step(.0, .06, P[:, 1]))), ((-.24, -.16, .89), (.24, .27, 1.372)),   # at the back the neck goes on up into the skull (G-167: its edge showed)
+                lambda c: dict(col=T.skin(c, SK, 3), rough=.52), 1760, None, None, .0050, smooth=8, shade=.45, hide=False, carry=False,
                 bone_mix=lambda P, W, ix: mix(W, worn(P), step(.09, .17, X(P))[:, None])))
     real_arms(av, NS(arms=base.tubes), SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), lambda c, r: r, lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0],
               xc=-1., x0=-2., shape=b_arm, dx=(.133, .078), hairy=.10, tris=4900, vox=.0024)

@@ -517,6 +517,11 @@ float UCOMP_Avatar::GetArmSpread() const
 	return FMath::Min(22.f, 14.f * Fat + 9.f * Bulk + 3.f * Belly);
 }
 
+FVector3f UCOMP_Avatar::GetBodyShape() const
+{
+	return FVector3f(FMath::Max(0.f, Look.Shape(ERYAvatarShape::Weight)), FMath::Max(0.f, Look.Shape(ERYAvatarShape::Belly)), FMath::Max(0.f, Look.Shape(ERYAvatarShape::Bulk)));
+}
+
 void UCOMP_Avatar::SyncWithLeader()
 {
 	if (!Leader)

@@ -952,7 +952,7 @@ def hat_towelwrap():
 def hat_headbandage():
     """Gauze wound round the forehead and over his left ear, a pad under it, a safety pin; the top of the head stays free. A: gauze."""
     av = Cap("Hat_HeadBandage", "Sargı Bezi", (dye("#E4DDCB", 1.18),), follow=("EarSize", "EarOut"))
-    av.notes = dict(under_hat=.88)
+    av.notes = dict(under_hat=.92)
     S = Seat((0, 0, 0))
     D = np.degrees
     # (height of the middle by direction in degrees, + his left), half width, lift over the skin
@@ -1295,7 +1295,7 @@ def hat_patchwork():
 def hat_cardvisor():
     """A visor cut out of a cardboard box, taped, tied behind with string; the top of the head stays free. A: cardboard. B: tape."""
     av = Cap("Hat_CardVisor", "Karton Siperlik", (dye("#B58E5F", 1.04), dye("#8C8E8A")))
-    av.notes = dict(under_hat=.88)
+    av.notes = dict(under_hat=.90)
     S = Seat((-6, 0, 4))
     LIFT, TH = .0222, .0034                                                                         # outside of the strip over the bare head, half its thickness
     EDGE = lambda a: 1.62 + .05 * np.sin(a * 0)

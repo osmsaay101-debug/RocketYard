@@ -245,6 +245,8 @@ struct FRYAnimInputs
 	float SeatScrub = 0.f;
 	/** G-161: degrees the upper arms stay away from a big body at least */
 	float ArmSpread = 0.f;
+	/** G-167: fat, belly and bulk of the look (0 .. 1 each); X below 0: not the shared body */
+	FVector3f BodyShape = FVector3f(-1.f, 0.f, 0.f);
 	/** G-167: what is on his mind, when his body says nothing else (a guard who hunts somebody) */
 	ERYAvatarMood Mood = ERYAvatarMood::Calm;
 };

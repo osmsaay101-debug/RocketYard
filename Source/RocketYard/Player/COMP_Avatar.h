@@ -71,6 +71,9 @@ public:
 	/** Degrees the upper arms stay away from the body at least, so that a big belly does not swallow them */
 	float GetArmSpread() const;
 
+	/** G-167: fat, belly and bulk (0 .. 1 each): what makes the trunk wider than the plain one the clips were made for */
+	FVector3f GetBodyShape() const;
+
 	/** The parts are seen by the same people and lit by the same lamps as the leader. Goes by itself a few times per second */
 	void SyncWithLeader();
 

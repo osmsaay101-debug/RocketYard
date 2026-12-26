@@ -693,6 +693,88 @@ class Take:
         return [(min(k[0] / s.t[-1], 1.), k[1]) for k in keys]
 
 
+# ================================================================================================ heavier bodies
+# By height (cm, rest pose): how far trunk and hips reach from their middle (side, front, back), and what fat, belly and bulk of the look add. The same table and the same steps as
+# FAnimNode_RYCharacter::KeepArmsOffBody (RYCharacterAnimInstance.cpp): the game does it to every clip that goes through its graph; clips that are played alone (the sellers') need it baked in
+GIRTH = np.array([
+    [42, 22.5, 9.0, 7.9, 3.2, 3.5, 2.6, 0, 0, 0, .9, 1.0, .8], [50, 22.2, 8.6, 7.7, 3.2, 3.4, 2.5, 0, 0, 0, .9, .9, .7], [55, 22.4, 12.2, 11.1, 3.5, 4.0, 3.2, 0, .2, 0, .8, 1.0, .8],
+    [62, 23.1, 17.1, 16.8, 5.2, 5.3, 3.3, 0, 1.5, 0, .5, 0, .6], [70, 25.2, 22.1, 19.2, 8.7, 8.9, 3.3, .5, 6.9, 0, .5, .2, .6], [78, 26.7, 19.4, 19.0, 8.8, 9.1, 1.9, .1, 8.8, 0, .9, .9, .6],
+    [86, 25.7, 20.0, 19.0, 6.6, 7.6, 1.7, 0, 6.0, 0, 1.7, 2.4, 1.2], [94, 22.8, 20.2, 20.2, 3.9, 6.2, 1.6, .3, 2.4, 0, 2.4, 3.6, 2.4], [102, 20.8, 17.1, 20.1, 2.3, 3.2, 1.5, 0, .3, 0, 3.1, 3.3, 2.7],
+    [110, 20.1, 12.6, 17.9, 1.5, 1.7, 1.9, 0, 0, 0, 2.6, 2.3, 3.3], [116, 18.1, 9.8, 14.5, 1.9, 2.2, 3.2, 0, 0, 0, 3.3, 2.7, 4.2], [123, 16.0, 9.8, 14.0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]) / 100
+FREE, THICK = (.05, .045, .035, .03, .02), (.045, .030, .005, .010, .005)                          # elbow, middle of the forearm, wrist, knuckles, fingers
+
+
+def off_body(B, G, fat=0., belly=0., bulk=0., rounds=6):
+    """Poses (frames, bones, 4, 4) with the arms as far off a heavier body as they were off the plain one, and out of the thighs."""
+    G, i = G.copy(), B.ix
+    n_ = lambda v: np.linalg.norm(v, axis=-1)
+    table = lambda z, c: np.stack([np.interp(z, GIRTH[:, 0], GIRTH[:, c + q]) for q in range(3)], -1)
+    T = G[:, i["Spine"]] @ np.linalg.inv(B.rest[i["Spine"]])                                        # rest pose -> posed
+    Ti = np.linalg.inv(T)
+    to = lambda p: np.einsum("fij,fj->fi", Ti[:, :3, :3], p) + Ti[:, :3, 3]
+    out = lambda v: np.einsum("fij,fj->fi", T[:, :3, :3], v)
+    legs = [(G[:, i[q + "UpLeg"], :3, 3], G[:, i[q + "Leg"], :3, 3]) for q in ("Left", "Right")]
+
+    def skin(p, grown):
+        w = table(p[:, 2], 1) + ((fat * table(p[:, 2], 4) + belly * table(p[:, 2], 7) + bulk * table(p[:, 2], 10)) if grown else 0)
+        v = p[:, :2] - A(0, .07)
+        r = np.maximum(n_(v), 1e-6)
+        u = v / r[:, None]
+        return r, u, 1 / np.sqrt((u[:, 0] / w[:, 0]) ** 2 + (u[:, 1] / np.where(u[:, 1] < 0, w[:, 1], w[:, 2])) ** 2)
+
+    def between(a, b, part=1.):
+        a, b = a / n_(a)[:, None], b / n_(b)[:, None]
+        if part != 1.:
+            b = a + (b - a) * part
+            b /= n_(b)[:, None]
+        v, c = np.cross(a, b), (a * b).sum(1)
+        M = np.zeros((len(a), 3, 3))
+        M[:, 0, 1], M[:, 0, 2], M[:, 1, 0], M[:, 1, 2], M[:, 2, 0], M[:, 2, 1] = -v[:, 2], v[:, 1], v[:, 2], -v[:, 0], -v[:, 1], v[:, 0]
+        return np.eye(3) + M + M @ M / (1 + c)[:, None, None]
+    for s in ("Left", "Right"):
+        p = lambda b: G[:, i[s + b], :3, 3].copy()
+        S, E0, W0, K, F = p("Arm"), p("ForeArm"), p("Hand"), p("HandMiddle1"), p("HandMiddle3")
+        up, low, kn, fi = n_(E0 - S), n_(W0 - E0), K - W0, F - W0
+        points = lambda E, W: (E, (E + W) / 2, W, W + kn, W + fi)
+        keep = [np.minimum(f, (lambda q: q[0] - q[2])(skin(to(q), False))) for q, f in zip(points(E0, W0), FREE)]
+
+        def solve(W, pole):
+            w = W - S
+            d = n_(w)
+            e, d = w / d[:, None], np.clip(d, abs(up - low) + 1e-4, (up + low) * .999)
+            x, q = (up ** 2 - low ** 2 + d ** 2) / (2 * d), pole - S
+            q = q - e * (q * e).sum(1)[:, None]
+            return S + e * x[:, None] + q / np.maximum(n_(q), 1e-6)[:, None] * np.sqrt(np.maximum(0, up ** 2 - x ** 2))[:, None], S + e * d[:, None]
+        E, W = E0, W0
+        for _ in range(rounds):
+            need = []
+            for k, q in enumerate(points(E, W)):
+                r, u, g = skin(to(q), True)
+                v = out(np.concatenate([u * np.maximum(0, g + keep[k] - r)[:, None], np.zeros((len(r), 1))], 1)) if max(fat, belly, bulk) > .03 else np.zeros_like(q)
+                for a, b in legs:
+                    ab = b - a
+                    t = np.clip(((q - a) * ab).sum(1) / (ab * ab).sum(1), 0, 1)
+                    w = q - a - ab * t[:, None]
+                    d = np.maximum(n_(w), 1e-5)
+                    v = v + w / d[:, None] * np.maximum(0, .097 - .015 * t + fat * (.035 - .01 * t) + THICK[k] - d)[:, None]
+                need.append(v)
+            most = np.stack([n_(v) for v in need[2:]])
+            hand = np.take_along_axis(np.stack(need[2:]), most.argmax(0)[None, :, None], 0)[0]
+            goal = E + need[0]
+            E, W = solve(W + hand + need[1] / 2, goal + need[1])
+            way = need[0] / np.maximum(n_(need[0]), 1e-6)[:, None]
+            go = way * np.maximum(0, ((goal - E) * way).sum(1))[:, None]                             # the elbow cannot get away while the wrist stays
+            E, W = solve(W + go, E + go)
+        fore, half = between(W0 - E0, W - E), between(W0 - E0, W - E, .5)                            # the hand takes half of the forearm's turn
+        G[:, i[s + "Arm"], :3, :3] = between(E0 - S, E - S) @ G[:, i[s + "Arm"], :3, :3]
+        G[:, i[s + "ForeArm"], :3, :3] = fore @ G[:, i[s + "ForeArm"], :3, :3]
+        G[:, i[s + "ForeArm"], :3, 3] = E
+        for b in B.kids[i[s + "Hand"]]:
+            G[:, b, :3, 3] = W + np.einsum("fij,fj->fi", half, G[:, b, :3, 3] - W0)
+            G[:, b, :3, :3] = half @ G[:, b, :3, :3]
+    return G
+
+
 def setup(body, arms):
     Take.B, Take.arms = body, arms
     Take.sides = H.sides(body.J)

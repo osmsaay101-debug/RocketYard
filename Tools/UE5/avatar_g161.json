@@ -214,15 +214,22 @@
  },
  "over_coat": {"Top_Captain": 1, "Top_Club": 1, "Top_Dealer": 1, "Top_Sweatshirt": 1, "Top_Smuggler": 1, "Top_Hippie": 0.5, "Top_Keeper": 0.5, "Top_Quilted": 0.5},
  "lamp": {
-  "Hat_HardHat": {"HeadlampShift": [0, 0, 0.5], "HeadlampScale": 1.05},
+  "Hat_HardHat": {"HeadlampShift": [0, -0.5, -0.5], "HeadlampScale": 1.105},
   "Hat_Rasta": {"HeadlampShift": [0, -2, 0.5], "HeadlampScale": 1.12},
   "Hat_Fedora": {"HeadlampShift": [0, 0, 2.2], "HeadlampScale": 1},
-  "Hat_QuiltFlaps": {"HeadlampShift": [0, -0.5, 1], "HeadlampScale": 1.13},
-  "Hat_Patchwork": {"HeadlampShift": [0, -2, 0.5], "HeadlampScale": 1.12},
-  "Hat_TowelWrap": {"HeadlampShift": [0, 0, 2.2], "HeadlampScale": 1},
-  "Hat_KnitCap": {"HeadlampShift": [0, 0, 0.6], "HeadlampScale": 1.04},
-  "Hat_SheetRag": {"HeadlampShift": [0, 0, 0], "HeadlampScale": 1.03},
-  "Hat_FieldStraw": {"HeadlampShift": [0, 0, 1], "HeadlampScale": 1}
+  "Hat_QuiltFlaps": {"HeadlampShift": [0, 0, -0.5], "HeadlampScale": 1.135},
+  "Hat_Patchwork": {"HeadlampShift": [0, -4.5, -0.5], "HeadlampScale": 1.2},
+  "Hat_TowelWrap": {"HeadlampShift": [0, 0.5, 0], "HeadlampScale": 1.165},
+  "Hat_KnitCap": {"HeadlampShift": [0, -2.5, -0.5], "HeadlampScale": 1.105},
+  "Hat_SheetRag": {"HeadlampShift": [0, 0, -2], "HeadlampScale": 1},
+  "Hat_FieldStraw": {"HeadlampShift": [0, -2, 2], "HeadlampScale": 1.015},
+  "Hat_WorkCap": {"HeadlampShift": [0, -2, -4], "HeadlampScale": 1.21},
+  "Hat_MessBowl": {"HeadlampShift": [0, -1, -0.5], "HeadlampScale": 1.075},
+  "Hat_HeadBandage": {"HeadlampShift": [0, -1.5, -3], "HeadlampScale": 1.05},
+  "Hat_NeckFlap": {"HeadlampShift": [0, -1, 0], "HeadlampScale": 1.06},
+  "Hat_CardVisor": {"HeadlampShift": [0, -0.5, -2.5], "HeadlampScale": 1},
+  "Hat_Striped": {"HeadlampShift": [0, -1, -0.5], "HeadlampScale": 1.075},
+  "Hat_Paper": {"HeadlampShift": [0, -0.5, -2], "HeadlampScale": 1.08}
  },
  "presets": {
   "Prisoner_1": {

@@ -361,7 +361,7 @@ def top_prisontee():
     av.add(Part("neckband", band, ((-.20, -.15, .96), (.20, .27, 1.24)), band_paint, 720, lambda P: .0014 * rib(P, ang(P) * .12, .0070), None, .0036, smooth=4, uv=1.2, hide=False))
     at = lambda s, x0: (lambda t: (lambda a: ((s * x0, .099 + .076 * math.sin(a), 1.049 + .076 * math.cos(a)), (s, .3 * math.sin(a), .3 * math.cos(a))))(TAU * t))
     torn = lambda t: (front(solid, -.172 + .010 * (t - .5), .604 - .03 * abs(t - .5) * 2, hi=.0)[0], (.2, -1, .1))
-    T.many(av, "threads", [loose(at(-1, END + .003), 13, 5, (.008, .030)), loose(torn, 4, 6, (.010, .026))], ((-.50, -.27, .54), (-.12, .22, 1.16)), 260, None, .0024, cast=False, hide=False)
+    T.many(av, "threads", [loose(at(-1, END + .003), 6, 5, (.004, .009)), loose(torn, 4, 6, (.010, .026))], ((-.50, -.27, .54), (-.12, .22, 1.16)), 260, None, .0024, cast=False, hide=False)
     av.put_card(solid)
     return av
 
@@ -448,7 +448,7 @@ def top_sweatshirt():
         return g
     j = lambda q, k: float(np.interp(X(q)[0], [abs(av.J["Left" + n][0]) for n in ("Arm", "ForeArm", "Hand")], [av.J["Left" + n][k] for n in ("Arm", "ForeArm", "Hand")]))
     P0y, P0z = (lambda q: j(q, 1)), (lambda q: j(q, 2))
-    T.many(av, "threads", [loose(cuff(1), 9, 7, (.010, .034)), loose(cuff(-1), 11, 9, (.010, .034))], ((-.72, -.02, .96), (.72, .18, 1.14)), 320, None, .0024, cast=False, hide=False)
+    T.many(av, "threads", [loose(cuff(1), 5, 7, (.004, .009)), loose(cuff(-1), 6, 9, (.004, .009))], ((-.72, -.02, .96), (.72, .18, 1.14)), 320, None, .0024, cast=False, hide=False)
     av.put_card(solid, lift=.0125)
     return av
 
@@ -1500,7 +1500,7 @@ def shoes_canvas():
         t, _ = polyline(q[:, 1:3], [(-.030, .098), (-.012, .118), (-.010, .140), (-.026, .160), (-.050, .164)])
         u = q[:, 0] - .004 * sg - .06 * np.clip(q[:, 2] - .12, 0, .1) * sg
         return smax(t - .0052 - .0018 * np.cos(u * 90), np.abs(u) - .0300 + .10 * np.clip(.150 - q[:, 2], 0, .05), .006)
-    big_toe = lambda P: np.where(left_(P), ell(foot_(P), (.012, -.111, .0735), (.0205, .0230, .0215)), 9).astype(F)
+    big_toe = lambda P: np.where(left_(P), ell(foot_(P), (.013, -.109, .0800), (.0190, .0215, .0215)), 9).astype(F)
 
     def sole(P):
         q = foot_(P)
@@ -1745,7 +1745,7 @@ def shoes_clogs():
 
 def shoes_workboot2():
     """The work boots of the prison store, resoled again and again: the steel shows through the left toe, a piece of belt is sewn on the right one, one is laced with twine. A: leather."""
-    av = Avatar("Shoes_WorkBoot2", 1024)
+    av = Avatar("Shoes_WorkBoot", 1024)
     av.title, av.colours = "İş Botu", ("#5A4C42",)
     w_, l_, shaft, top_, toe_ = (SHOE[k] for k in ("w", "l", "shaft", "top", "toe"))
     cap = lambda q: q[:, 1] + .084 + .3 * np.clip(q[:, 0] ** 2 / .05, 0, 1)                         # < 0 on the toe cap
@@ -1812,9 +1812,11 @@ def shoes_workboot2():
         tg = step(.0010, -.0010, th) * step(.066, .078, z)
         col = mix(col, col * .55, tg)
         col = mix(col, THR, stitches(th - .0046, q[:, 1] + z, .0095, .0013) * (z > .072) * .85)
-        sc = step(.45, .68, vnoise(P, (55, 55, 100), 8) + .45 * np.clip(c.edge, 0, 1)) * np.maximum(step(-.085, -.150, q[:, 1]), .5 * step(.09, .13, q[:, 1])) * step(.13, .09, z)
-        raw = mix(hexc("#A08767"), hexc("#C8B290"), vnoise(P, (190, 190, 190), 9))                 # scraped down to the raw leather
-        col = mix(col, raw, sc * .75)
+        at_ = np.maximum(step(-.080, -.165, q[:, 1]), .6 * step(.09, .14, q[:, 1])) * step(.13, .08, z)
+        sc = np.maximum(step(.60, .86, vnoise(P @ rotm(0, 0, 24), (46, 210, 210), 8)) * step(.35, .7, fbm(P, 24, 2, 10)),          # scratches along the foot,
+                        step(.42, .85, fbm(P, 85, 3, 11) + .35 * np.clip(c.edge, 0, 1)) * .55) * at_                              # and a dull rubbed nap
+        raw = mix(hexc("#8E7659"), hexc("#B79F7C"), vnoise(P, (190, 190, 190), 9))                 # scraped down to the raw leather
+        col = mix(col, raw, sc * .70)
         h = hole(P, q)
         rag = bell(h, .0030, .0045) * step(.2, .5, vnoise(P, (150, 150, 150), 8))
         col = mix(col, raw * 1.12, rag * .95)
@@ -1870,7 +1872,7 @@ def top_tanktop2():
     """The old ribbed vest, now the prison's: its number front and back, a darned hole, a piece of striped cloth at the hem. A: cloth. B: the bound edges."""
     import avatar_prison_g161 as OLD
     keep = OLD.Avatar
-    OLD.Avatar = lambda name, tex=2048: Avatar("Top_TankTop2", tex)
+    OLD.Avatar = lambda name, tex=2048: Avatar("Top_TankTop", tex)
     try:
         av = OLD.top_tanktop()
     finally:
@@ -1903,7 +1905,7 @@ def top_tanktop2():
 
 ITEMS = dict(Top_PrisonTee=top_prisontee, Top_Sweatshirt=top_sweatshirt, Top_Chambray=top_chambray, Top_Quilted=top_quilted, Top_WorkBib=top_workbib, Pants_PatchedDenim=pants_patcheddenim,
              Pants_WorkPatched=pants_workpatched, Pants_GreySweat=pants_greysweat, Pants_CutOff=pants_cutoff, Shoes_Canvas=shoes_canvas, Shoes_Clogs=shoes_clogs,
-             Shoes_WorkBoot2=shoes_workboot2, Top_TankTop2=top_tanktop2)
+             Shoes_WorkBoot=shoes_workboot2, Top_TankTop=top_tanktop2)
 
 if __name__ == "__main__":
     run(ITEMS)
