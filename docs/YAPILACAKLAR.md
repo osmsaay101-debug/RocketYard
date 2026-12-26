@@ -4511,11 +4511,12 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     2. Basketbol: sağ tıkla sektirme (basılı tut: sürekli), sol tık şut; şut çekerken topun yolunu ve düşeceği yeri gösteren şeffaf çubuk.
     3. Eklenenler: basketbolda arkadaşa pas ve havada yakalama, pas isteme, maçta sektirmeden koşana hatalı yürüme, sektirirken top kapmak daha kolay, savunmacı önündeyken şut sapar, asist yazısı.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, ada açılıyor.
-    - [ ] İki oyunculu denemede futbolda şut ve pas, basketbolda sektirme, pas ve şut çalışıyor.
-    - [ ] Top, çubuğun gösterdiği yere düşüyor.
-    - [ ] Yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
+    - [x] Derleme geçiyor, ada açılıyor.
+    - [x] İki oyunculu denemede futbolda şut ve pas, basketbolda sektirme, pas ve şut çalışıyor. (`test_g188_ball` 6/6)
+    - [x] Top, çubuğun gösterdiği yere düşüyor. (12 cm yakınına)
+    - [x] Yeni sunucu çağrıları kim, ne kadar uzaktan ve ne sıklıkla kontrolü yapıyor.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kod 5a79c6a4, PR #207. Kullanıcı henüz oyunda denemedi; maçtaki hatalı yürüme, asist, pas isteme ve rakip önündeyken sapma oyunda denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
