@@ -7,6 +7,8 @@ G-117: the casino ship with one dice table and a blackjack table for eight, and 
                     paper=0.6,0.3: these brightnesses of the cards, place after place; only=own,house: these views only
                     felt=0: the ships' velvet on the tables as before G-168; beam=1: with the headlamp of whoever looks
                     old=1: the table before G-117; needs the old M_PlayingCard and SM_Boat_Casino_Games in Content/_old_g117
+                    lamps=C:/../Casino.json: the ship's lamps before G-169 from an older json, table lamps as they were then
+                    only=hall,cash,lounge,outside: the rooms and the ship from the pier; time=1: how long one picture takes to draw
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/casino_tables_g117.py import"
 """
@@ -15,11 +17,13 @@ import math
 import os
 import sys
 from types import SimpleNamespace
+import time
 
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import import_ships_g50 as ships  # noqa: E402
+import ship_lamps_g169 as ship_lamps  # noqa: E402
 
 old, EAL, MEL = ships.old, unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
@@ -158,19 +162,23 @@ def look(out):
         k.set_mobility(unreal.ComponentMobility.MOVABLE)
         k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=lumens, attenuation_radius=radius, cast_shadows=False, specular_scale=shine))
         k.set_light_color(unreal.LinearColor(*colour))
-    for q in d["lights"]:
-        lamp(deck.transform_location(V(*q["at"])), q["color"], q["lumens"] * lamps, q["radius"])
+    for q in (json.load(open(opt["lamps"], encoding="utf8")) if "lamps" in opt else d)["lights"]:
+        ship_lamps.spawn(A, deck, q, lamps)
+    for a in A.get_all_level_actors() if "lamps" not in opt else ():
+        if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh and a.static_mesh_component.static_mesh.get_name().startswith("SM_Boat_Casino"):
+            a.static_mesh_component.set_editor_property("cast_shadow_as_two_sided", True)
+    shine = 1.0 if before else 0.15 if "lamps" in opt else 0.05
 
     def frame(at, yaw):
         return unreal.Transform(V(*at), R(0, 0, yaw), V(1, 1, 1)).multiply(deck)
 
     table = frame((-405, 262, 163) if before else [q for q in d["games"] if q["name"] == "blackjack"][0]["pos"], -90)
-    lamp(table.transform_location(V(60, 40, 200) if before else V(80, 0, 205)), (1.0, 0.78, 0.42), 300, 450, 1.0 if before else 0.15)
+    lamp(table.transform_location(V(60, 40, 200) if before else V(80, 0, 205)), (1.0, 0.78, 0.42), 300, 450, shine)
     dice = frame(d["dealer0"]["feet"], d["dealer0"]["yaw"])
-    lamp(dice.transform_location(V(60, 40, 200)), (1.0, 0.78, 0.42), 300, 450, 1.0 if before else 0.15)
+    lamp(dice.transform_location(V(60, 40, 200)), (1.0, 0.78, 0.42), 300, 450, shine)
     place = {g["name"]: frame(g["pos"], g["yaw"]) for g in d["games"]}
     roulette = place["roulette"]
-    lamp(roulette.transform_location(V(60, 40, 200)), (1.0, 0.78, 0.42), 300, 450, 1.0 if before else 0.15)
+    lamp(roulette.transform_location(V(60, 40, 200)), (1.0, 0.78, 0.42), 300, 450, shine)
 
     def part(where, name, at, yaw=0.0):
         """A moving part of a game (RouletteTable.cpp, PrizeWheel.cpp, SlotMachine.cpp)"""
@@ -244,7 +252,15 @@ def look(out):
             c.set_editor_property("camera_cut_this_frame", True)
             c.capture_scene()
         RL.export_render_target(world, rt, out, name + ".png")
-        say("picture " + name)
+        runs = []
+        for _ in range(3 if "time" in opt else 0):
+            RL.read_render_target_pixel(world, rt, 0, 0)
+            t = time.perf_counter()
+            for _ in range(15):
+                c.capture_scene()
+            RL.read_render_target_pixel(world, rt, 0, 0)
+            runs.append((time.perf_counter() - t) / 15 * 1000)
+        say("picture %s%s" % (name, " %.1f ms" % min(runs) if runs else ""))
     P = lambda x, y, z: table.transform_location(V(x, y, z))
     stand = [(27 + 100 * math.cos(math.radians(a)), 118 * math.sin(math.radians(a))) if before else (20 + 152 * math.cos(math.radians(a)), 214 * math.sin(math.radians(a))) for a in angles]
     first, middle = stand[0], stand[turn]
@@ -256,6 +272,10 @@ def look(out):
     shoot(tag + "end_house", P(*first, 162), P(45, 0, 95), 32)
     shoot(tag + "room", P(330, 150, 175), P(60, 0, 85), 85)
     shoot(tag + "hall", deck.transform_location(V(520, 0, 330)), deck.transform_location(V(-300, 0, 270)), 85)
+    if "only" in opt:
+        shoot(tag + "cash", deck.transform_location(V(-560, 60, 330)), deck.transform_location(V(-900, -20, 250)), 85)
+        shoot(tag + "lounge", deck.transform_location(V(-90, 80, 600)), deck.transform_location(V(-800, -20, 500)), 85)
+        shoot(tag + "outside", deck.transform_location(V(-300, -1500, 260)), deck.transform_location(V(-200, 0, 300)), 75)
     D = lambda x, y, z: dice.transform_location(V(x, y, z))
     if not before:                                                                 # 6 and 5 against 2 and 3, the stake and what the house adds
         for n, at, turn in (("Die", (104, -9, 97.3), R(180, 0, 20)), ("Die", (107, 8, 97.3), R(roll=0, pitch=-90, yaw=0)), ("DieHouse", (81, -8, 97.3), R(roll=0, pitch=90, yaw=0)), ("DieHouse", (79, 9, 97.3), R(roll=-90, pitch=0, yaw=25)),

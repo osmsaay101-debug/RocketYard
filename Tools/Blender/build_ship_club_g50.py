@@ -851,9 +851,12 @@ def club():
 
     # ================================================ data
     s.trader((-2.12, 0, DZ), 0, (-2.12, 0, DZ + 0.95), (0.90, 0.90, 1.90))      # the man only: the drinks on the counter have their own [E]
-    s.light("dance", (1.2, 0.0, DZ + 2.94), "#FF4FB0", 3200, 800)          # not over the podium: it burned the dancer's face
-    s.light("bar", (-0.95, 0, DZ + 2.4), "#B070FF", 1300, 480)
-    s.light("lounge", (0.2, 0, UZ + 2.05), "#70A0FF", 1500, 750)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("dance", (1.2, 0.0, 5.85), "#FF4FB0", 1400, 590, cone=75, shadow=True)          # not over the podium: it burned the dancer's face
+    s.light("dance_fore", (5.2, 0.0, 5.60), "#FF4FB0", 950, 500, cone=86)
+    s.light("bar", (-1.0, 0, 5.40), "#B070FF", 1150, 480, cone=86)
+    for n, x in (("lounge", 1.2), ("lounge_aft", -1.6)):
+        s.light(n, (x, 0, 8.0), "#70A0FF", 850, 400)
     g = [(1.72, 6.8), (1.72, 2.35)]
     s.walk("trader", g + [(1.05, 1.75), (0.0, 0.9), (-0.72, 0.0)])
     s.walk("dance", g + [(1.05, 1.75), (0.75, 0.0), (1.05, -1.75), (3.0, -1.95), (4.45, -0.9), (4.45, 0.9), (3.4, 2.05), (2.55, 1.2), (2.55, 0.55)])

@@ -888,9 +888,11 @@ def guard():
 
     # ================================================ data
     s.trader((-6.05, 1.25, DZ), 0, (-5.58, 1.25, DZ + 0.95), (1.9, 1.8, 1.84))
-    s.light("store", (-4.85, 0.30, DZ + 2.05), "#FFD9A0", 3800, 660)
-    s.light("bridge", (-5.75, 0.25, BZ + 2.15), "#FFD0A0", 1100, 420)
-    s.light("waist", (-2.10, -3.45, BZ + 1.42), "#FFDDB0", 5200, 1250)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("store", (-4.85, 0.30, 4.0), "#FFD9A0", 1700, 470, cone=76, shadow=True)
+    s.light("cells", (-7.0, 0.5, 3.95), "#FFD9A0", 1100, 420, cone=86)
+    s.light("bridge", (-5.75, 0.05, 6.80), "#FFD0A0", 1100, 370, cone=86)
+    s.light("waist", (-2.55, -3.22, 5.40), "#FFDDB0", 1200, 900, cone=45, aim=(-31, 12))     # the floodlight of the boarding stair
     g = [(3.9, -8.9), (3.9, -5.4), (3.4, -4.3), (3.0, AY), (2.6, AY), (0.4, AY), (-0.05, -3.6), (-0.05, -2.0)]
     d_ = g + [(-1.8, -1.0), (-2.6, -0.83), (-3.6, -0.80)]
     s.walk("trader", d_ + [(-4.2, -0.2), (-4.55, 1.25)])

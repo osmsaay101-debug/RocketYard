@@ -714,9 +714,10 @@ def blackmarket():
 
     # ================================================ data
     s.trader((TX, 3.4, DZ), 0, (-1.95, 3.4, DZ + 0.95), (1.9, 1.8, 1.84))
-    s.light("shop", (-0.75, 3.4, DZ + 2.12), "#FFC070", 2300, 520)
-    s.light("store", (-5.3, YC, DZ + 2.0), "#FFB860", 1200, 420)
-    s.light("foredeck", (4.3, YC + 0.3, DZ + 2.3), "#FFB45A", 1300, 550)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("shop", (0.3, 3.4, 3.85), "#FFC070", 1700, 400, cone=76, shadow=True)
+    s.light("store", (-5.3, 1.95, 3.75), "#FFB860", 950, 420, cone=86)
+    s.light("foredeck", (4.3, 2.25, 3.80), "#FFB45A", 800, 430, cone=76)
     P = [(3.8, -6.9), (3.8, -1.2)]
     s.walk("trader", P + [(3.8, 2.2), (3.4, 3.4), (-0.9, 3.4)])
     s.walk("store", P + [(3.8, 0.6), (2.6, 0.1), (-3.2, 0.05), (-4.1, 0.10), (-4.5, 0.75), (-6.0, 1.05)])

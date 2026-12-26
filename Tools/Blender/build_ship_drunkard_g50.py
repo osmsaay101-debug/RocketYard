@@ -778,9 +778,12 @@ def main():
     night(n)
     lean(s, [k.name for k in s.kits])
     boarding(s)
-    s.light("bar", (-4.7, 0.0, Z + 1.95), "#FFB460", 2200, 650)
-    s.light("waist", (0.9, -0.8, Z + 2.5), "#FFB860", 1700, 700)
-    s.light("poop", (-5.2, 0.0, UP + 2.0), "#FFC070", 900, 550)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("bar", (-3.95, 0, 2.88), "#FFB460", 950, 430, cone=76, shadow=True)
+    s.light("bar_back", (-6.0, 0, 2.85), "#FFB460", 750, 370, cone=86)
+    s.light("glow", (-3.95, 0, 2.91), "#FFB460", 160, 150)                                  # the beams round the wheel of candles
+    s.light("waist", (0.9, -0.8, 3.30), "#FFB860", 1700, 440)
+    s.light("poop", (-5.2, 0.0, 5.40), "#FFC070", 900, 370)
     s.trader((-6.28, 0.0, Z), 0, (-5.92, 0.0, Z + 0.92), (1.55, 1.90, 1.84))
     pier = [(2.30, -5.7), (2.30, -3.2), (2.30, -0.7)]
     s.walk("customer", pier + [(0.6, -0.95), (-1.0, -0.95), (-2.4, -0.90), (-3.6, -0.60), (-4.7, 0.0)])

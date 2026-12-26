@@ -4021,7 +4021,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 
 Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G-173 → G-174 → G-175 → G-176. Her paket ayrı PR ile main'e girer.
 
-- [ ] **G-168** Casino Parlama Düzeltmesi & "Rob Run" Tarzı 3D Rulet Masası — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-168-rulet
+- [x] **G-168** Casino Parlama Düzeltmesi & "Rob Run" Tarzı 3D Rulet Masası — ✅ 2026-12-26 · Kişi 3 · 6397eb89 · PR #196
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/RouletteTable.*`, `Activities/CasinoRules.*`, `Activities/CasinoGame.*`, `AI_And_Events/CasinoShipBase.*`, `Tools/UE5/import_playing_cards_g08.py`, `Tools/UE5/casino_tables_g117.py`, `Tools/UE5/ships_g50.json`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4069,8 +4069,11 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Motor resminde masa, 11 sayılı tahta, tek satır yardım şeridi ve sarı/mavi fişler görüldü.
   - ⚠️ Kısmen: Kazanan ödeme oyunda görülmedi (iki koşuda da 0 geldi), yalnız birim testte doğrulandı. Uyarlanan `test_g09_casino_games.py` rulet kısmı ve duman testi çalıştırılmadı.
   - ⚠️ Kısmen: Gösterilen alanın altın çerçevesi resimde zayıf (resim imleç taşındıktan 0,2 sn sonra çekildi, ışık da çok parlak); oyunda bakılmalı: `Source/RocketYard/Activities/RouletteTable_Look.cpp` satır 272, DrawFrame.
+  - **Karar:** Casino gemisinin salon, avize ve kasa lambalarında `SpecularScale` 0.05-0.08, üst salonda 0.12 (`DT_ShipFits`, önce 1.0); masa lambalarında 0.15 → 0.05 (`CasinoGame.cpp`, `DiceDealer.cpp`).
+  - **Sonuç:** Değerlerin 0.05-0.12 arasında olduğunu `RocketYard.ShipShell` doğruladı (masa lambası testte yok). Derleme geçti.
+  - **Sonuç:** Yeni lambalarla gece motor resminde rulet masasının bütün sayıları okunuyor, parlama yok; masa koyu kalmadı.
 
-- [ ] **G-169** Gemi Hitbox/Gölge, Ada Altına Girme Engeli & Açık Deniz Köpekbalığı Sınırı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-169-gemi-sinir
+- [x] **G-169** Gemi Hitbox/Gölge, Ada Altına Girme Engeli & Açık Deniz Köpekbalığı Sınırı — ✅ 2026-12-26 · Kişi 3 · 6397eb89 · PR #196
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/UE5/import_ships_g50.py`, `SourceArt/Art/Ships/G50/*.json`, `AI_And_Events/*Ship*.cpp`, `Player/CH_Prisoner.cpp`, `WorkStations/SeaShark.*`, `Environment/SeaWaterVolume.*`, `Map_Island_Main.umap`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4084,12 +4087,29 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Adadan yüzerek kaçmaya çalışan oyuncu kıyıdan belirli bir mesafe (uyarı eşiği) uzaklaştığında çevresinde **gerçek 3D köpekbalığı** (`SM_Shark` / `M_Shark` yüzme animasyonuyla) su yüzeyinde belirip daire çizmeye başlasın ve kısa uyarı sesi/mesajı gelsin.
        - Oyuncu geri dönmeyip daha da açılırsa veya köpekbalığına yaklaşırsa: köpekbalığı hızlanıp oyuncuya saldırsın — **3D yeme/ısırık animasyonu + su sıçraması + kamera sarsıntısı + kısa kararma** sonrası oyuncu **koğuşta tekrar doğsun** (server-authoritative, elde taşınan eşya varsa güvenli temizlik).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Dört geminin çatı, tavan, tente ve duvarlarında çarpışma var (ışın testiyle ölçüldü).
-    - [ ] Ada altına inen oyuncuyu sunucu yüzeye çıkarıyor; maden ve mağaradakine dokunmuyor.
-    - [ ] Açılan yüzücünün çevresinde köpekbalığı dönüyor; dönmeyeni ısırıyor ve oyuncu koğuşta doğuyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Dört geminin çatı, tavan, tente ve duvarlarında çarpışma var (ışın testiyle ölçüldü).
+    - [x] Ada altına inen oyuncuyu sunucu yüzeye çıkarıyor; maden ve mağaradakine dokunmuyor.
+    - [x] Açılan yüzücünün çevresinde köpekbalığı dönüyor; dönmeyeni ısırıyor ve oyuncu koğuşta doğuyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Gövdelerin içi dolu kutu: yüzücü geminin içine giremez; gemi yanaşırken gövdenin içinde kalan oyuncuyu sunucu iskeleye koyar.
+  - **Karar:** Çatı kutuları yer yer görünen çatıdan yüksek, böylece korkuluktan çatıya çıkmak kolaylaşmadı. Koltuk, çuval, ip, bayrak, usturmaça, ince direk ve lastik dubalara kutu konmadı.
+  - **Karar:** Gemi başına tek gölgeli lamba, o da yalnız kamera 15 m'den yakınken (18 m'de kapanır). Öbür lambalar aşağı bakan koni ya da küçük yarıçaplı; gövde ve iç parçalar iki yüzlü gölge verir.
+  - **Sonuç:** Ölçüm (`Tools/Blender/check_ship_collision_g169.py`, model ile kutu listesi), içinden geçilebilen yüzey m²: Casino 594.8 → 82.3, BlackMarket 243.3 → 105.6, GuardShip 293.9 → 50.8, Mafia 143.1 → 35.2, Stoner 187.6 → 31.5, Drunkard 157.7 → 33.8, Club 498.6 → 75.7. Kalan listede çatı, tavan, tente, duvar yok: mobilya, gövdenin su altı, lastik duba, ince parça. 81 yürüme yolunun hepsi doğru.
+  - **Sonuç:** Derleme geçti. `RocketYard.ShipShell` (motorda ışın ve kapsül: tavan, çatı, yan duvar, su hattı, lamba kuralları) eski dosyalarla 47 hata, yenileriyle başarılı.
+  - **Sonuç:** Yalnız hesap, oyunda ölçülmedi: Casino'dan dışarı suya düşen ışık en çok 2.58 → 0.00 lüks. Lamba sayısı Casino 3 → 10, Club 3 → 5, öbürleri 3 → 3-5.
+  - **Sonuç:** Casino'nun gece motor resminde (salon, üst kat, dışarısı) gövdeden dışarı ışık sızmıyor. Resim başına çizim 5,4–6,5 ms; oyundaki kare süresi değil.
+  - ⚠️ Kısmen: Öbür gemilerin ışığı, yakınlıkla açılan gölge ve yanaşan geminin içinde kalanı iskeleye koyma oyunda denenmedi.
+  - **Karar:** Ada altı güvenliği ayrı bir sınıfta (`Environment/IslandSafety.*`, yalnız sunucuda, 0,5 sn'de bir). Ada altına düşen önce son sağlam durduğu yere, olmazsa en yakın zemine, 20 sn içinde üçüncü düşüşte koğuşa konur. Madenler, mağaralar, roket silosunun yan salonu, oturan, taşınan ve admin modundaki oyuncu muaf. Sayılar `DT_IslandSafety` tablosunda.
+  - **Karar:** Boşluklar görünmez duvarla değil, iki adanın çevresine konan deniz tabanıyla kapandı (`SM_DormIsland_Seabed`, `SM_Nature_Seabed_Slope`). Tabanı oyun başlarken kod serer; harita dosyası değişmedi.
+  - **Karar:** Açık deniz köpekbalığı (`Environment/OpenSeaShark.*`, `DT_OpenSeaShark`): kıyıdan 25 m'de çıkıp daire çizer, 22 m'nin içinde bırakır; 45 m'de, 20 sn oyalanınca ya da 4,8 m'den fazla yaklaşınca (çıkışından en az 5 sn sonra) saldırır. Kıyıya yüzene yakınlıktan saldırmaz. Görünen gemi kıyı sayılır. Isırılan koğuşta uyanır; elindeki eşya son durduğu kuru yere döner, balık kaçar; para, çanta, alet kalır.
+  - **Karar:** Su altı sisi ve 360 cm dalış sınırı G-136'dan beri vardı, aynı kaldı. `M_UnderwaterView` gölgede kalan yerlere mavi ışık ekliyor (G-174 madde 5).
+  - **Sonuç:** Son kod derlendi (2026-12-26 06:34). Boşluk taraması (`find_island_gaps_g169.py`): tabansız haritada koğuş plajının güneydoğu ve kuzeydoğu, ana adanın doğu ve kuzey kesiğinde oyuncunun geçtiği açıklıklar vardı; tabanla yalnız maden girişi olan gizli geçit ve oyuncunun sığmadığı bir kaya yarığı kaldı.
+  - **Sonuç:** 2 oyunculu PIE `test_g169_sea.py` 52/52: ada altına konan misafir ve ev sahibi yüzeye çıkıyor, madendeki oyuncuya dokunulmuyor, iki yüzücüye iki ayrı köpekbalığı çıkıyor, açılan misafir ısırılıp koğuşta uyanıyor, dönen ev sahibi bırakılıyor. Bir önceki koşu 50/53 idi; o üç denetim testin kendi hatasıydı (gemi henüz yoldaydı, eşya yokuştan biraz yuvarlandı, oyuncunun hareket durumu).
+  - **Sonuç:** `RocketYard.IslandSea.Safety` ve `.Shark` geçti (kıyı boyunca yüzme süresinde teste iki karelik pay verildi). Duman testi 14/14, haritanın ekransız açılışı hatasız.
+  - **Sonuç:** Yüzeyde dönen yüzgeç oyun resminde görüldü.
+  - ⚠️ Kısmen: Isırık anında açılan çene ve ağızdaki duruş resimde seçilmedi; geç katılan oyuncu ve demirli gardiyan gemisinin yanında yüzme denenmedi. Koğuş plajının açığında gölgedeki kum hâlâ çok koyu.
 
 - [x] **G-170** Oyuncu İsim Etiketleri + Konuşma İkonu & Giriş / Hazırlık Ekranı — ✅ 2026-12-26 · Kişi 3 · a0120bf2 · PR #195
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/COMP_ProximityVoice.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `UI/WBP_MainHUD*`, giriş hazırlık widget'ı
@@ -4151,6 +4171,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Birleşik kodla (2026-12-26 06:06): Guard.Awning, Bands, Road, Tricks, Turn, Ways geçti; duman testi 14/14. `DT_GuardRules` yeni rüşvet fiyatlarıyla içe aktarıldı.
   - ⚠️ Kısmen: `RocketYard.Guard.Mine` ("he sees the miner") ve `RocketYard.Guard.Throw` ("he runs", koşarak oyalama) kalıyor: `Source/RocketYard/AI_And_Events/GuardTurnTest.cpp`.
   - ⚠️ Kısmen: `RocketYard.DormEvening` "evening 5 (quota complete, rushed): the guard leaves the yard" kalıyor. Aynı hata G-171 olmadan, yalnız G-172 dalında da var; nedeni bulunmadı.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; kalan üç test yukarıda.
 
 - [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
@@ -4201,6 +4222,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
 
 - [ ] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-174-cila
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`
@@ -4235,6 +4257,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Uzun gün ve gece G-172 ile, tente G-171 ile, deniz tabanı G-169 ile geldi. Yarım kod `feat/k3-g-174-masa`, `-sigara`, `-arac` dallarında; main'e alınmadı. Kalanlara başlanmadı.
 
 - [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
@@ -4251,6 +4274,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
     - [ ] Duman testi 14/14.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yalnız duman testi düzeltildi (14/14).
 
 - [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
@@ -4267,6 +4291,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Duman testi 14/14.
     - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; başlanmadı.
 
 - [x] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — ✅ 2026-12-26 · Kişi 3 · 44385aa6 · PR #193
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`

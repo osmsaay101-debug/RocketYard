@@ -21,7 +21,9 @@ enum class EBoatVoyageState : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBoatVoyageChanged, EBoatVoyageState, NewState);
 
 class ABoatRouteActor;
+class ACH_Prisoner;
 class UStaticMeshComponent;
+class UPointLightComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
@@ -293,8 +295,14 @@ private:
 	/** Lays the gangplank out or takes it in, on the side where the pier is */
 	void UpdateGangplank();
 	static bool IsPlankPiece(const AActor* Piece);
-	/** Server: whoever is aboard or on the gangplank goes back on the pier */
-	void EvacuateToPier();
+	/** G-169: the ship's lamps that cast shadows, but only while the local camera is near: a shadow map costs the GPU every frame */
+	TArray<TWeakObjectPtr<UPointLightComponent>> ShadowLamps;
+	FTimerHandle ShadowLampTimer;
+	void CheckShadowLamps();
+	/** Server: whoever is aboard or on the gangplank goes back on the pier.
+	 *  G-169: bOnlyStuck: only who is inside the solid hull, a swimmer the ship came in over */
+	void EvacuateToPier(bool bOnlyStuck = false);
+	bool IsStuckInHull(const ACH_Prisoner* Prisoner) const;
 	double NextEvacuation = 0.0;
 	bool bWarnedAboard = false;
 	/** Moored and in place: nothing moves any more */
@@ -306,6 +314,8 @@ public:
 	/** G-02: shows or hides what other actors attached to the boat pieces (a trader's night-look bulbs and lights):
 	 *  hiding a map actor does not hide components that belong to another actor, so they stayed on the empty pier */
 	void SyncAttachedVisibility();
+	/** G-169: whether a ship's shadow lamp casts its shadow for a camera at this distance (cm) */
+	static bool WantsLampShadow(bool bHasShadow, double Distance);
 private:
 	void FinishBoatSetup(bool bSeaSideFromOwner);
 
