@@ -4139,7 +4139,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** 2 oyunculu PIE `test_g170_names.py` 26/26: hazırlık ekranı, saatin durması, isim 4 m'de var, 13 m'de soluk, 15 m'de ve duvar arkasında yok, konuşurken ses simgesi yanıyor. Resimde ismin çizilmediği görüldü (kafanın 36 m üstündeydi, kemik ölçeği 100); düzeltildi, test artık ekrandaki yerini de ölçüyor. Duman testi 14/14.
   - ⚠️ Kısmen: Düzeltmeden sonraki resme bakılmadı; Steam'de gerçek mikrofonla konuşma simgesi denenmedi.
 
-- [ ] **G-171** Gardiyan Hareket & Devriye İyileştirmesi ("Fırsat Penceresi" Modeli) — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-171-gardiyan
+- [x] **G-171** Gardiyan Hareket & Devriye İyileştirmesi ("Fırsat Penceresi" Modeli) — ✅ 2026-12-26 · Kişi 3 · 2abb47e9 · PR #208
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.cpp`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4157,7 +4157,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Gardiyan 15–25 sn kolaçan edip 30–50 sn uzaklaşıyor (test ya da kayıtla ölçüldü).
-    - [ ] Üç şüphe kademesi ayrı davranıyor; maden gardiyanı feneri ve ayak sesiyle önceden belli oluyor.
+    - [x] Üç şüphe kademesi ayrı davranıyor; maden gardiyanı feneri ve ayak sesiyle önceden belli oluyor.
     - [x] Ses ya da konuşma gardiyanı 10–15 sn oyalıyor.
     - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
@@ -4175,6 +4175,10 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - ⚠️ Kısmen: `RocketYard.DormEvening` "evening 5 (quota complete, rushed): the guard leaves the yard" kalıyor. Aynı hata G-171 olmadan, yalnız G-172 dalında da var; nedeni bulunmadı.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; kalan üç test yukarıda.
   - **Sonuç:** `RocketYard.DormEvening` G-174 ile düzeldi, geçiyor. Kalan: `Guard.Mine` ve `Guard.Throw`.
+  - **Karar:** Gardiyan durağına varınca yeniden bakar. O sırada oraya biri gelmişse mesafesini koruyup başka yere yürür; önceden arada bir masum madencinin 5,5 m dibinde kolaçana başlıyordu.
+  - **Sonuç:** `Guard.Mine` ve `Guard.Throw` geçiyor. İkisinde de testin kurulumu yanlıştı: koşan arkadaşın hareket modu yoktu; gardiyanın madenciyi görüp görmediğine, o turuna dönmeye başladıktan sonra bakılıyordu.
+  - **Sonuç:** `test_g171_guard_windows.py` (sunucu ve misafir, 330 sn, şüphe 45) 12/12: ziyaretler 15,6–23,4 sn, molalar 32,8–48,2 sn. `test_g171_mine_guard_early.py` 2/2: misafirde bot sesi 15–20 m arasında çalıyor; resimde fener ışığı 20 m'de gardiyandan önce görünüyor.
+  - **Not:** Bot sesinin çaldığı ölçüldü, kulakla dinlenmedi. Yukarıdaki "Kısmen" notlarında kalan iş yok.
 
 - [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
