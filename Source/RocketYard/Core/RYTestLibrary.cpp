@@ -649,7 +649,12 @@ bool URYTestLibrary::DressForTest(USkeletalMeshComponent* Body, FName Preset, co
 		{
 			Avatar->SetOwnHands(Hands);
 		}
-		return Avatar->Wear(Preset.IsNone() ? FRYAvatarTables::FromRow(Row) : FRYAvatarTables::Preset(Preset));
+		const bool bDressed = Avatar->Wear(Preset.IsNone() ? FRYAvatarTables::FromRow(Row) : FRYAvatarTables::Preset(Preset));
+		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Body->GetOwner()))
+		{
+			Prisoner->WearHeadlampOf(*Avatar); // G-167: where the game puts it
+		}
+		return bDressed;
 	}
 #endif
 	return false;

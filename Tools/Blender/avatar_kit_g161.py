@@ -182,6 +182,7 @@ def _trunk(P, kx, kf, kb, legs, arm, neck, legz=(.14, .20, .30, .42, .56)):
     low = step(.62, .49, z)                                                                         # legs take over from the trunk
     q = base.axes(P)
     wa = step(.215, .415, ax) * step(.27, .10, np.hypot(q[:, 1], q[:, 2])) * step(.70, .86, z)      # the arm takes over from the trunk: only near its own axis
+    wa = np.maximum(wa, step(.42, .50, ax) * step(.70, .86, z))                                     # G-167: past the elbow all is arm: the thumb stands too far from its axis
     w = (1 - wa) * (1 - low) * step(1.34, 1.16, z)
     fr = step(.06, -.06, y - .07)
     ky = _amp(z, ZS, kf) * fr + _amp(z, ZS, kb) * (1 - fr)

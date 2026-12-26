@@ -660,6 +660,19 @@ def dreads():
             j = rnd.randint(int(len(C) * .62), len(C) - 3)
             u = ba[j] / np.sqrt((ba[j] ** 2).sum())
             BD.append((C[j], C[j] + u * F(rnd.choice((.013, .013, .030))), M.it[i][4][j] + .0050))
+    hairy = lambda P: np.minimum(M.sdf(P), under(ln, .009)(P))
+
+    def free(a, b, r):
+        """Share of a bead's outside that stands clear of the hair: one buried in the mass would only show as a painted patch."""
+        w = (b - a) / norm((b - a)[None])[0]
+        u = np.cross(w, A(0, 1, 0) if abs(w[1]) < .9 else A(1, 0, 0))
+        u /= norm(u[None])[0]
+        v, t = np.cross(w, u), np.linspace(0, TAU, 24, endpoint=False)
+        ring = (np.cos(t)[:, None] * u + np.sin(t)[:, None] * v) * F(r)
+        return (hairy(np.concatenate([a + (b - a) * F(k) + ring for k in (.1, .5, .9)]).astype(F)) > .0012).mean()
+    share = [free(*q) for q in BD]
+    print("[hair] beads", len(BD), "free:", " ".join("%.2f" % q for q in sorted(share)), flush=True)
+    BD = [(a, b, r + F(.0015)) for (a, b, r), w in zip(BD, share) if w > .66]
     bead = lambda P: np.minimum.reduce([smax(norm(np.cross(P - a, (b - a) / norm((b - a)[None])[0])) - F(r), np.abs((P - (a + b) / 2) @ (b - a) / norm((b - a)[None])[0]) - F(norm((b - a)[None])[0] / 2), .004) for a, b, r in BD])
     fuzz = lambda P: .0045 * (vnoise(P, (60, 60, 46), 3) - .4) + .0022 * (vnoise(P, (150, 150, 120), 5) - .5)
 
@@ -672,7 +685,7 @@ def dreads():
         d, k, t, al, w = M.near(c.P)
         s = np.clip((c.h - .0006) / .0034, 0, 1)
         r = shade(c, s, M.tones(k), step(.5, 1, t), .8 * step(.004, .009, d), .82)
-        on = step(.0034, .0028, bead(c.P))
+        on = step(.0008, -.0004, bead(c.P) - (h(c.P) - fuzz(c.P)))                                  # only where the bead itself is the surface
         r["col"] = mix(r["col"], (.74 + .16 * vnoise(c.P, 160, 3))[:, None] * WARM, on)
         r["rough"] = mix(r["rough"], F(.42), on)
         r["M"] = np.stack([1 - on, on, 0 * on], 1).astype(F)
@@ -733,7 +746,8 @@ class SkinBeard(Avatar):
     def _shapes(self, V, pid, parts):
         out = super()._shapes(V, pid, parts)
         if "MouthOpen" in out:
-            out["MouthOpen"] = LOOK.m_open(V, "Skin")
+            w = np.exp(-(V[:, 0] / F(.08)) ** 2) * step(1.250, 1.215, V[:, 2]) * step(-.02, -.075, V[:, 1])      # the skin under the chin swells forward (measured on the finished body: 14 mm)
+            out["MouthOpen"] = (LOOK.m_open(V, "Beard") + np.stack([0 * w, -.016 * w, -.006 * w], 1)).astype(F)
         return out
 
 

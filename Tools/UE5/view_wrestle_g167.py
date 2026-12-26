@@ -28,7 +28,7 @@ for m in men:                                                                  #
     for b in ("RightArm", "LeftArm"):
         m.skeletal_mesh_component.hide_bone_by_name(b, unreal.PhysBodyOp.PBO_NONE)
 wide, own = Camera(900, 620), Camera(960, 540)
-for tilt, wait, name in ((0., False, "mid"), (.85, False, "win"), (-.85, False, "lose"), (0., True, "wait")):
+for tilt, wait, name in ((0., False, "mid"), (75., False, "win"), (-75., False, "lose"), (0., True, "wait")):
     A.destroy_actor(table)                                                      # a new one each time: the world stands still, moved arms would not be drawn
     table = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.ArmWrestleTable"), V(0, 0, 0))
     table.preview_arms(tilt, wait, bones[0]["R"], bones[0]["L"])

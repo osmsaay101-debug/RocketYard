@@ -619,11 +619,16 @@ void ACH_Prisoner::SetAvatar(const FRYAvatar& Look)
 
 void ACH_Prisoner::OnAvatarDressed()
 {
+	WearHeadlampOf(*AvatarComponent);
+	RefreshChestCard();
+}
+
+void ACH_Prisoner::WearHeadlampOf(const UCOMP_Avatar& Worn)
+{
 	FVector Shift = FVector::ZeroVector;
 	float Scale = 1.f;
-	AvatarComponent->GetHeadlamp(Shift, Scale);
+	Worn.GetHeadlamp(Shift, Scale);
 	PlaceHeadlamp(Shift, Scale);
-	RefreshChestCard();
 }
 
 void ACH_Prisoner::PlaceHeadlamp(const FVector& Shift, float Scale)
