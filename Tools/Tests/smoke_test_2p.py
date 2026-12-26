@@ -401,6 +401,8 @@ def quit_editor():
 
 def tick(dt):
     try:
+        if ST["phase"] == "run":
+            dt = min(dt, 0.1)  # G-175: on a busy machine one long frame used to swallow the whole sprint step
         ST["t"] += dt
         ST["clock"] += dt
         ph = ST["phase"]
