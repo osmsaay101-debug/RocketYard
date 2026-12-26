@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
+#include "Core/RYMatchStats.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -1026,6 +1027,11 @@ void AArmWrestleTable::Finish(int32 WinnerIdx, bool bForfeit)
 	OverSince = GetWorld()->GetTimeSeconds();
 	const bool bPay = bStakesIn;
 	bStakesIn = false;
+	if (bPay && (WinnerIdx == 0 || WinnerIdx == 1)) // G-173
+	{
+		RYStats::Add(SidePlayerState[WinnerIdx].Get(), ERYStat::Gambled, Stake);
+		RYStats::Add(SidePlayerState[1 - WinnerIdx].Get(), ERYStat::Gambled, -Stake);
+	}
 	for (int32 i = 0; i < 2; ++i)
 	{
 		if (!(OccupiedMask & (1 << i)))

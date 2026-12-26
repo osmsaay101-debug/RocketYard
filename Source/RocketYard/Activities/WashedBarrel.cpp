@@ -1,6 +1,7 @@
 #include "Activities/WashedBarrel.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Player/CH_Prisoner.h"
@@ -59,6 +60,7 @@ void AWashedBarrel::Interact_Implementation(AController* Interactor)
 
 	const int32 Cash = FMath::RandRange(3, 8) * 10;
 	Stash->AddPersonalCoins(Cash);
+	RYStats::Add(Prisoner, ERYStat::Earned, Cash); // G-173
 	Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Fıçıdan kaçak rom ve ıslak $%d çıktı! Gardiyana gösterme."), Cash)), ENotifySeverity::Success);
 	Destroy();
 }

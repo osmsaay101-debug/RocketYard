@@ -50,6 +50,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName);
 
+	/** G-173: the end screen with so many made-up players, as a screen of this size shows it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureMatchEnd(UObject* WorldContextObject, int32 Players, const FString& OutDir, const FString& FileName, int32 Width = 1920, int32 Height = 1080);
+
 	/** G-96: three made-up saved games in this folder's own saves (true), or away with them (false), for the pictures of the menu */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot")
 	static void SampleSaves(bool bWrite);

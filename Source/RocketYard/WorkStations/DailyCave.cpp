@@ -3,6 +3,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Core/RocketYardScaling.h"
 #include "Core/RYEconomy.h"
 #include "Player/CH_Prisoner.h"
@@ -1925,6 +1926,7 @@ void ADailyCave::SellOddity(ACaveOddity* What, ACH_Prisoner* Who)
 		GM->ContributeToSharedVault(Coins);
 	}
 	What->Destroy();
+	RYStats::Add(Who, ERYStat::Earned, Coins); // G-173
 	TellCave(FString::Printf(TEXT("KASAYA +%d! %s satıldı."), Coins, *CaveCapitals(Name)), ENotifySeverity::Success);
 	Multicast_Paid(Coins);
 }
@@ -2116,6 +2118,7 @@ void ADailyCave::DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int
 	const FVector Home = Who ? Who->GetActorLocation() : Where;
 	const FVector Toss = (Home - Where).GetSafeNormal2D() * 110.0 + FVector(0.0, 0.0, 190.0);
 	ACaveOddity* Find = DropPieces(Where, Toss, Home, Stone, Luck);
+	RYStats::Add(Who, ERYStat::Stone, Stone); // G-173
 	// G-157: hammered open anywhere but on the veins: what was in it has a crack
 	if (Find && How == EBreak::Rough)
 	{
@@ -2419,7 +2422,7 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 	Works.TipStart = Now();
 	ForceNetUpdate();
 	TWeakObjectPtr<ACaveHopper> Weak(Hopper);
-	GetWorldTimerManager().SetTimer(PayTimer, FTimerDelegate::CreateWeakLambda(this, [this, Weak]()
+	GetWorldTimerManager().SetTimer(PayTimer, FTimerDelegate::CreateWeakLambda(this, [this, Weak, Tipper = TWeakObjectPtr<ACH_Prisoner>(Who)]()
 	{
 		ACaveHopper* From = Weak.Get();
 		if (!From || From->LoadNow() == 0)
@@ -2440,6 +2443,7 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 			GM->ContributeToSharedVault(Coins);
 			GM->AddResourceToQuota(MakeStone(1).ItemId, Counted);
 		}
+		RYStats::Add(Tipper.Get(), ERYStat::Earned, Coins); // G-173: he who brought the cart out
 		TellCave(FString::Printf(TEXT("KASAYA +%d! %d taş, %d değerli parça (vagon primi yüzde %d)"), Coins, Counted, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
 		if (Rest > 0)
 		{

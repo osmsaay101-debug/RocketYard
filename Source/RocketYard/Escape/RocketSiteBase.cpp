@@ -1,7 +1,11 @@
 #include "Escape/RocketSiteBase.h"
 #include "Escape/RocketChair.h"
+#include "Escape/RocketFlightView.h"
 #include "Escape/RocketLaunchButton.h"
+#include "Escape/RocketPrelaunchFX.h"
 #include "Escape/RocketRigHelper.h"
+#include "Escape/RocketTasks.h"
+#include "Escape/RocketTaskView.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -9,13 +13,15 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
+#include "Core/RYMatchStats.h"
 #include "Core/RY_PersistTypes.h"
 #include "Core/RocketYardScaling.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
-#include "Environment/RocketLaunchFXController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
@@ -43,6 +49,12 @@ namespace
 	constexpr float ChairRadius = 118.f;
 	const FVector DoorHinge(47.f, 196.f, 208.f);
 	constexpr float DoorOpenYaw = -110.f;
+	/** G-173: the details with pumps that stand where a body can go (Tools/UE5/import_rocket_g173.py gives them boxes); the others are small or high up */
+	bool HasPumps(int32 PartNumber)
+	{
+		return PartNumber == 7 || PartNumber == 10;
+	}
+
 	const FVector LadderFoot(0.f, 288.f, 0.f);
 	const FVector LadderTop(0.f, 216.f, 207.f);
 	const FVector RedButton(4.f, 9.f, 284.f);
@@ -51,8 +63,6 @@ namespace
 
 	// The door begins to shut this long (s) before lift-off
 	constexpr float DoorShutTime = 1.6f;
-	// Time to watch the launch before the result screen covers it
-	constexpr float ResultDelay = 9.f;
 
 	/** Moves the prisoner without dropping him inside someone else; if no free spot is found he goes there anyway */
 	void TeleportPrisoner(ACharacter* Prisoner, AController* Controller, const FVector& Where, const FRotator& Facing)
@@ -158,6 +168,19 @@ int32 ARocketSiteBase::GetPartPrice(const UObject* WorldContextObject, FName Par
 	return URocketYardScalingLibrary::GetTeamPrice(WorldContextObject, GetPartCost(PartId));
 }
 
+int32 ARocketSiteBase::GetPartTask(int32 Number)
+{
+	const FRocketPartRow* Row = FindPart(GetPartAt(Number));
+	for (int32 k = 0; Row && !Row->Task.IsNone() && k < RYRocket::NumTasks; ++k)
+	{
+		if (Row->Task == FName(RYRocket::TaskName(k)))
+		{
+			return k;
+		}
+	}
+	return FMath::Max(0, Number - 1) % TasksPerStage; // a table from before: bolts, seam, gauge
+}
+
 bool ARocketSiteBase::HasPartReady(FName PartId) const
 {
 	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
@@ -257,6 +280,15 @@ void ARocketSiteBase::BuildRocket()
 	for (int32 i = 1; i <= PartCount; ++i)
 	{
 		PartMeshes.Add(Mesh(FString::Printf(TEXT("RocketPart_%02d"), i), RocketRoot, Asset(*FString::Printf(TEXT("SM_RocketPart_%02d"), i)), true));
+	}
+	for (int32 i = 1; i <= PartCount; ++i) // G-173: a new name, the map does not know them
+	{
+		const FString Name = FString::Printf(TEXT("SM_RocketDetail_%02d"), i);
+		UStaticMesh* Model = ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Rocket/Detail/%s.%s"), *Name, *Name)).Object;
+		UStaticMeshComponent* Detail = Mesh(FString::Printf(TEXT("PartDetail_%02d"), i), RocketRoot, Model, HasPumps(i));
+		Detail->SetCastShadow(i == 1 || i == 10 || i == 12); // only what stands free of the hull: legs, pumps, thrusters
+		Detail->SetCullDistance(6000.f);
+		PartDetails.Add(Detail);
 	}
 	DoorLeaf = Mesh(TEXT("DoorLeaf"), RocketRoot, Asset(TEXT("SM_RocketPart_06_Door")), true);
 	// Open, it stands beside the ladder: it must not catch the one who climbs
@@ -385,6 +417,11 @@ void ARocketSiteBase::BeginPlay()
 	}
 
 	CrewTable = FRocketCrewRow::Table();
+	FlightTable = FRocketFlightRow::Table();
+	if (HasAuthority())
+	{
+		TaskLook = static_cast<uint8>(FMath::RandRange(0, 250)); // G-173
+	}
 	ShowParts();
 	UpdateCrates();
 	PlaceRig();
@@ -422,6 +459,14 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		HushShow->Destroy();
 	}
+	if (IsValid(TaskView))
+	{
+		TaskView->Destroy();
+	}
+	if (IsValid(PrelaunchFX))
+	{
+		PrelaunchFX->Destroy();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -434,11 +479,13 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, bLaunchCountdownActive);
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
+	DOREPLIFETIME(ARocketSiteBase, LaunchedAt);
 	DOREPLIFETIME(ARocketSiteBase, WorkPulse);
 	DOREPLIFETIME(ARocketSiteBase, RigHelper);
 	DOREPLIFETIME(ARocketSiteBase, WorkerAtRig);
 	DOREPLIFETIME(ARocketSiteBase, KeptWork);
 	DOREPLIFETIME(ARocketSiteBase, Hush);
+	DOREPLIFETIME(ARocketSiteBase, TaskLook);
 }
 
 // ---------------------------------------------------------------------------------------------------------- every machine
@@ -456,6 +503,10 @@ void ARocketSiteBase::ShowParts()
 	for (int32 i = 0; i < PartMeshes.Num(); ++i)
 	{
 		Show(PartMeshes[i], i < PartsBuilt, true);
+	}
+	for (int32 i = 0; i < PartDetails.Num(); ++i)
+	{
+		Show(PartDetails[i], i < PartsBuilt, HasPumps(i + 1));
 	}
 	Show(DoorLeaf, PartsBuilt >= 6, true);
 	Show(HelmGlow, PartsBuilt >= 11, false);
@@ -523,22 +574,9 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	{
 		UpdateCrates();
 	}
-	if (bHasLaunched && SinceLaunch < 1.f)
+	if (bHasLaunched)
 	{
-		// Clients learn of the launch from bHasLaunched
-		if (SinceLaunch == 0.f)
-		{
-			ShowParts();
-			for (UBoxComponent* Box : LadderBoxes)
-			{
-				Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			}
-		}
-		SinceLaunch += DeltaSeconds;
-		if (SinceLaunch >= 1.f && !bSawLaunch)
-		{
-			RocketRoot->SetVisibility(false, true); // joined after it had left
-		}
+		TickFlight(DeltaSeconds);
 	}
 
 	if (URYTactileFX::ShowsCosmetics(this))
@@ -546,6 +584,7 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 		TurnShownBolts(DeltaSeconds);
 		UpdateCans(DeltaSeconds);
 		UpdateHushView(DeltaSeconds);
+		SwitchPrelaunch(bLaunchCountdownActive && !bHasLaunched); // G-173
 	}
 
 	if (!HasAuthority())
@@ -668,6 +707,7 @@ bool ARocketSiteBase::BuildNextPart(APC_PrisonerController* Player)
 		return false;
 	}
 	SetPartsBuilt(PartsBuilt + 1); // takes the part from the team's, too
+	RYStats::Add(Player, ERYStat::RocketParts); // G-173
 	if (IsFinished())
 	{
 		TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkış düğmesi kumanda masasında."), ENotifySeverity::Success);
@@ -980,9 +1020,90 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 		}
 	}
 
-	Multicast_TriggerLaunchFX();
+	// G-173: from here on every machine flies it by this time
+	const AGameStateBase* State = GetWorld()->GetGameState();
+	LaunchedAt = State ? State->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+	if (AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>())
+	{
+		IslandState->SetPhaseTimerFrozen(true); // no nightfall and no counting of the quota on the way up
+	}
+	for (APlayerState* PS : SeatedPrisoners)
+	{
+		if (APS_Prisoner* Passenger = Cast<APS_Prisoner>(PS))
+		{
+			Passenger->Stats.bEscaped = true; // also for one who loses the connection on the way and comes back
+			Passenger->ForceNetUpdate();
+		}
+	}
+	ForceNetUpdate();
 
-	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, ResultDelay, false);
+	const FRocketFlightRow& Set = FRocketFlightRow::Get();
+	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, Set.Total() + Set.ResultDelay, false);
+}
+
+void ARocketSiteBase::BeginFlight()
+{
+	// Nothing of it is solid any more: it moves too fast for anybody to stand in its way or to be taken along
+	ShowParts();
+	TArray<USceneComponent*> Flying;
+	RocketRoot->GetChildrenComponents(true, Flying);
+	for (USceneComponent* Part : Flying)
+	{
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Part))
+		{
+			Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+	// The chairs put themselves where the rocket is: after it has moved, or the passengers would hang behind it by one picture
+	for (TActorIterator<ARocketChair> It(GetWorld()); It; ++It)
+	{
+		It->AddTickPrerequisiteActor(this);
+	}
+}
+
+void ARocketSiteBase::TickFlight(float DeltaSeconds)
+{
+	const AGameStateBase* State = GetWorld()->GetGameState();
+	if (!State || LaunchedAt < 0.0)
+	{
+		return;
+	}
+	const FRocketFlightRow& Set = FRocketFlightRow::Get();
+	const double Real = FMath::Max(0.0, State->GetServerWorldTimeSeconds() - LaunchedAt);
+	const bool bBegins = FlightSeconds < 0.0;
+	if (bBegins || FMath::Abs(Real - FlightSeconds) > 1.0)
+	{
+		FlightSeconds = Real; // now it begins, or this machine joined on the way and knows the server's clock only now
+	}
+	else
+	{
+		// The client's idea of the server's clock jumps a little now and then: the rocket must not
+		const double Next = FlightSeconds + DeltaSeconds;
+		FlightSeconds = FMath::Max(FlightSeconds, Next + (Real - Next) * FMath::Min(1.0, DeltaSeconds * 1.5));
+	}
+	if (bBegins)
+	{
+		BeginFlight();
+		if (URYTactileFX::ShowsCosmetics(this) && FlightSeconds < Set.Total())
+		{
+			ARocketFlightView::Begin(this);
+		}
+	}
+
+	Flight = RYFlight::At(FlightSeconds, Set);
+	const FTransform Pad = PadRoot->GetComponentTransform();
+	RocketRoot->SetWorldLocationAndRotation(Pad.TransformPosition(Flight.Place), Pad.GetRotation() * Flight.Tilt, false, nullptr, ETeleportType::TeleportPhysics);
+
+	if (!bRocketGone && FlightSeconds >= Set.Total())
+	{
+		// Out of sight. Only who sits in it still sees it
+		bRocketGone = true;
+		const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+		if (!Viewer || !ARocketChair::SatOn(Cast<ACH_Prisoner>(Viewer->GetPawn())))
+		{
+			RocketRoot->SetVisibility(false, true);
+		}
+	}
 }
 
 void ARocketSiteBase::ShowMatchResults()
@@ -991,28 +1112,26 @@ void ARocketSiteBase::ShowMatchResults()
 	{
 		return;
 	}
+	const bool bFirst = ToldResults.Num() == 0;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
+		if (!PC || ToldResults.Contains(PC) || (!bFirst && !PC->GetPawn()))
 		{
-			const bool bEscaped = PC->PlayerState && SeatedPrisoners.Contains(PC->PlayerState);
-			const FText Reason = bEscaped
-				? FText::FromString(TEXT("Rokete bindin ve adadan kaçtın!"))
-				: FText::FromString(TEXT("Sandalyen yoktu ya da yetişemedin: adada mahsur kaldın!"));
-			PC->Client_OnMatchEnded(bEscaped, Reason);
+			continue;
 		}
+		ToldResults.Add(PC);
+		APS_Prisoner* PS = PC->GetPlayerState<APS_Prisoner>();
+		if (PS)
+		{
+			PS->ForceNetUpdate(); // the table shows the last numbers
+		}
+		const bool bEscaped = PS && PS->Stats.bEscaped;
+		const FText Reason = bEscaped
+			? FText::FromString(TEXT("Rokete bindin ve adadan kaçtın!"))
+			: FText::FromString(TEXT("Sandalyen yoktu ya da yetişemedin: adada mahsur kaldın!"));
+		PC->Client_OnMatchEnded(bEscaped, Reason);
 	}
-}
-
-void ARocketSiteBase::Multicast_TriggerLaunchFX_Implementation()
-{
-	bSawLaunch = true;
-	if (!GetWorld())
-	{
-		return;
-	}
-	for (TActorIterator<ARocketLaunchFXController> It(GetWorld()); It; ++It)
-	{
-		It->TriggerRocketLaunch();
-	}
+	// G-173: whoever joins now is told too, as soon as he has a body
+	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, 1.f, false);
 }

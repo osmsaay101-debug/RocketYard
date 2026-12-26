@@ -92,6 +92,34 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Sandalye: yerden [E] ile alınır, rokette [E] ile bağlanır, [E] ile oturulur, [G] ile sökülür. Taşıyan yavaşlar ve iki eli doludur.
 - Eski kayıtlar açılırken aşama takılı parçalara, koltuk sayısı bağlı sandalyelere çevrilir.
 
+## G-173: ayrıntılar, kalkış öncesi ve her parçaya ayrı görev
+
+| Motor ve pompalar | Kumanda | Perçin görevi | Vana görevi |
+| :---: | :---: | :---: | :---: |
+| ![](../img/g173/motor.jpg) | ![](../img/g173/kumanda.jpg) | ![](../img/g173/gorev_percin.jpg) | ![](../img/g173/gorev_vana.jpg) |
+
+- **Ayrıntı modelleri:** her parçanın bir ek modeli var (`SM_RocketDetail_01` … `12`): lüleler, borular, pompalar, vanalar, perçin sıraları, yamalar, kablolar, göstergeler, şalterler. Parça takılınca görünür. Siluet, ölçü, kapı, merdiven ve sandalyeler değişmedi. Hepsi tek malzeme kullanır. Yalnızca 7. ve 10. parçanın pompalarına çarpılır.
+- **Kalkış öncesi:** geri sayım başlayınca lambalar alttan üste sırayla yanar, rampada buhar ve duman birikir, tanklar sırayla buhar atar. `ARocketSiteBase::SwitchPrelaunch(true / false)`. Kalkarsa lambalar yanık gider, iptal olursa söner.
+- **Görevler:** her parçanın görevi `DT_RocketParts` tablosunun `Task` sütunundadır. Boş ya da yanlış yazılırsa eski sıra (cıvata, kaynak, basınç) geçerli olur.
+
+| Parça | Görev (`Task`) | Oyuncu ne yapar |
+| ---: | :--- | :--- |
+| 1 | Cıvata (`Bolts`) | Anahtarı fareyle döndürür |
+| 2 | Perçin (`Rivets`) | Çekiç her indiğinde vurur |
+| 3 | Panel (`Panel`) | İki eliyle iki kenarı tutup teraziler, pimler girer |
+| 4 | Pas ve yama (`Sand`) | Pası kazır, deliğe yama koyar |
+| 5 | Vinç (`Hoist`) | Zinciri bir sol bir sağ elle çeker |
+| 6 | Kaynak (`Seam`) | Eski kaynak işi |
+| 7 | Vana (`Valves`) | Vanayı çevirir, ağır gelen ibreyi yeşile getirir |
+| 8 | Kayış (`Straps`) | Kolu pompalar, yeşilde kilitler |
+| 9 | Yakıt (`Gauge`) | Eski basınç işi |
+| 10 | Cıvata (`Bolts`) | Başka dizilişle cıvata |
+| 11 | Kablo (`Cables`) | Fişi kendi rengindeki yuvaya takar |
+| 12 | Ateşleme (`Spark`) | Lambaların yandığı sırayla şalterlere basar |
+
+- Kurallar `Escape/RocketTasks.*`, görünüş `Escape/RocketTaskView.*`. Sunucu aynı kuralları kendi yürütür ve sonucu o verir. Yarım kalan iş ve kol yardımı (G-160) bütün görevlerde geçerli.
+- **Ekrana sığma:** yakın görüş, tahtanın ölçüsüne ve ekranın en-boy oranına göre uzaklığını kendi ayarlar (`FRocketFraming`). 16:9, 16:10 ve 21:9 ekranda eski uzaklık yeter; 4:3 ekranda görüş biraz geri çekilir.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.

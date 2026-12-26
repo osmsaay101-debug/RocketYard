@@ -50,6 +50,14 @@ void FLogic::OnStart()
 	Misses = 0;
 	HX = HY = ToX = ToY = 0;
 	AimLeft = 0;
+	LetGo = 0;
+	for (int I = 0; I < TasksInStage; ++I)
+	{
+		// without a word from the table the three of G-120
+		const int Kind = int(Param(size_t(PaKind + I), 0) + 0.5) - 1;
+		Kinds[I] = Kind >= 0 && Kind < NumTasks ? Kind : I;
+	}
+	Look = int(Param(PaLook, 0) + 0.5);
 	const int First = std::max(0, std::min(TasksInStage - 1, int(Param(PaTasksDone, 0) + 0.5)));
 	Last = std::max(First + 1, std::min(int(TasksInStage), int(Param(PaLast, TasksInStage) + 0.5)));
 	bHelp = false;
@@ -60,20 +68,23 @@ void FLogic::OnStart()
 		const double By = Param(PaHelpSpeed + I, 0);
 		HelpBy[I] = By > 0 ? By : Defaults[I];
 	}
-	// all three boards have a state to draw from the start: what was done before, what is still to do
-	for (FBolt& B : Bolts)
+	// all three boards have a state to draw from the start: what was done before, what is still to do (G-173: a stage without bolts has
+	// them all in, one without a seam none that is open)
+	const auto IsOver = [this, First](int Kind)
 	{
-		B = FBolt();
-		B.Rot = Rng.Range(0, Pi * 2);
-		B.bDone = First > TaskBolts;
-	}
-	for (int I = 0; I < NumSeam; ++I)
-	{
-		Seam[I] = FSeamPoint();
-		Seam[I].X = -SeamHalf + 2 * SeamHalf * I / (NumSeam - 1);
-		Seam[I].Y = SeamY(Stage, Seam[I].X);
-		Seam[I].Fill = First > TaskSeam ? 1 : 0;
-	}
+		for (int I = First; I < TasksInStage; ++I)
+		{
+			if (Kinds[I] == Kind)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	LayBolts(IsOver(TaskBolts));
+	LaySeam(IsOver(TaskSeam));
+	Middle = -2;
+	Board.reset();
 	Round = 0;
 	SetBand();
 	Press = Pump = InGreen = Burst = Vent = 0;
@@ -82,12 +93,62 @@ void FLogic::OnStart()
 	Slide = -1; // the view flies to the first board anyway
 }
 
+void FLogic::LayBolts(bool bDone)
+{
+	for (FBolt& B : Bolts)
+	{
+		B = FBolt();
+		B.Rot = Rng.Range(0, Pi * 2);
+		B.bDone = bDone;
+	}
+}
+
+void FLogic::LaySeam(bool bDone)
+{
+	for (int I = 0; I < NumSeam; ++I)
+	{
+		Seam[I] = FSeamPoint();
+		Seam[I].X = -SeamHalf + 2 * SeamHalf * I / (NumSeam - 1);
+		Seam[I].Y = SeamY(Stage, Seam[I].X);
+		Seam[I].Fill = bDone ? 1 : 0;
+	}
+}
+
+void FLogic::LayMiddle()
+{
+	const auto IsMiddle = [this](int I) { return Kinds[I] == TaskSeam || IsBoardTask(Kinds[I]); };
+	int At = -1;
+	for (int I = Cur; I >= 0 && At < 0; --I) { At = IsMiddle(I) ? I : -1; }
+	for (int I = Cur + 1; I < TasksInStage && At < 0; ++I) { At = IsMiddle(I) ? I : -1; }
+	if (At == Middle)
+	{
+		return; // it lies there already
+	}
+	Middle = At;
+	Board = MakeBoardTask(MiddleKind());
+	if (Board)
+	{
+		for (int I = 0; I < Board->Num; ++I) { Board->Done[I] = Middle < Cur ? 1 : 0; }
+		Board->Lay(Stage, Look);
+	}
+}
+
 void FLogic::Begin(int Task)
 {
 	Cur = Task;
 	DoneT = 0;
 	Slide = 0;
-	bDown = bPumping = bTorch = bArc = false;
+	bDown = bAlt = bPumping = bTorch = bArc = false;
+	LayMiddle();
+	// the same task twice in one stage: a new one
+	if (Kind() == TaskBolts && Bolts[0].bDone && Bolts[1].bDone && Bolts[2].bDone && Bolts[3].bDone) { LayBolts(false); }
+	if (Kind() == TaskSeam && Seam[0].Fill >= 1) { LaySeam(false); }
+	if (Kind() == TaskGauge)
+	{
+		Round = 0;
+		InGreen = Press = Pump = 0;
+		SetBand();
+	}
 	Held = -1;
 	Speed = 0;
 	Cut = WeldWork = 0;
@@ -117,6 +178,7 @@ void FLogic::SetHelp(bool bOn)
 	}
 	bHelp = bOn;
 	SetBand();
+	LetGo = bOn ? 0 : HelpLetGo;
 	if (!bOn)
 	{
 		// what was fine a moment ago is no mistake now: time to slow down, and the seam does not burn at once
@@ -141,12 +203,16 @@ void FLogic::Keep(std::vector<uint8_t>& Out) const
 	}
 	// rounded down: it never comes back as more than it was, and full only if it is
 	const auto Put = [&Out](double V) { Out.push_back(V >= 1 ? uint8_t(255) : uint8_t(std::max(0.0, std::min(254.0, std::floor(V * 255 + 1e-6))))); };
-	if (Cur == TaskBolts)
+	if (HasBoard())
+	{
+		for (int I = 0; I < Board->Num; ++I) { Put(Board->Done[I]); }
+	}
+	else if (Kind() == TaskBolts)
 	{
 		for (const FBolt& B : Bolts) { Put(B.Share()); }
 		for (const FBolt& B : Bolts) { Put(B.bStrip ? 1 : 0); }
 	}
-	else if (Cur == TaskSeam)
+	else if (Kind() == TaskSeam)
 	{
 		for (const FSeamPoint& Q : Seam) { Put(Q.Fill); }
 	}
@@ -167,12 +233,21 @@ void FLogic::Keep(std::vector<uint8_t>& Out) const
 
 void FLogic::TakeKept()
 {
-	if (int(Params.size()) != PaKept + KeptSize(Cur))
+	if (int(Params.size()) != PaKept + KeptSize(Kind()))
 	{
 		return; // begun by nobody
 	}
 	const auto At = [this](int I) { return std::max(0.0, std::min(1.0, Param(size_t(PaKept + I), 0) / 255)); };
-	if (Cur == TaskBolts)
+	if (HasBoard())
+	{
+		for (int I = 0; I < Board->Num; ++I) { Board->Done[I] = At(I); }
+		if (Board->IsDone())
+		{
+			Board->Done[Board->Num - 1] = 0.9; // cannot be: there must be something left to do
+		}
+		Board->Follow();
+	}
+	else if (Kind() == TaskBolts)
 	{
 		bool bAll = true;
 		for (int I = 0; I < NumBolts; ++I)
@@ -190,7 +265,7 @@ void FLogic::TakeKept()
 			Bolts[NumBolts - 1].Prog = BoltAngle * 0.9;
 		}
 	}
-	else if (Cur == TaskSeam)
+	else if (Kind() == TaskSeam)
 	{
 		for (int I = 0; I < NumSeam; ++I)
 		{
@@ -211,11 +286,24 @@ void FLogic::Setback()
 	{
 		return;
 	}
-	SetButton(false);
-	bArc = false;
+	bDown = bAlt = bPumping = bTorch = bArc = false; // it is knocked out of the hand: nothing is plugged in by letting go
+	Held = -1;
 	Speed = 0;
 	double All = 0;
-	if (Cur == TaskBolts)
+	if (HasBoard())
+	{
+		// what is fitted half stays only if the task knows halves
+		for (int I = 0; I < Board->Num; ++I) { All += Board->Done[I]; }
+		All /= 2;
+		for (int I = 0; I < Board->Num; ++I)
+		{
+			const double Now = std::min(Board->Done[I], All);
+			All -= Now;
+			Board->Done[I] = Now;
+		}
+		Board->Follow();
+	}
+	else if (Kind() == TaskBolts)
 	{
 		// the first ones hold, the others spin out again
 		for (const FBolt& B : Bolts) { All += B.Share(); }
@@ -230,7 +318,7 @@ void FLogic::Setback()
 			B.bStrip = false;
 		}
 	}
-	else if (Cur == TaskSeam)
+	else if (Kind() == TaskSeam)
 	{
 		for (const FSeamPoint& Q : Seam) { All += Q.Fill; }
 		All /= 2;
@@ -259,7 +347,7 @@ void FLogic::Solved()
 		return;
 	}
 	DoneT = 0.001;
-	bDown = bPumping = bTorch = bArc = false;
+	bDown = bAlt = bPumping = bTorch = bArc = false;
 	Held = -1;
 	Event(EvTaskDone, Cur);
 	Event(EvWork, WorkClank);
@@ -283,6 +371,20 @@ void FLogic::OnInput(const FRYTaskInput& In)
 		AimLeft = 0;
 		SetButton(In.Id == InDown);
 		break;
+	case InAltDown:
+	case InAltUp:
+		HX = ToX = X;
+		HY = ToY = Y;
+		AimLeft = 0;
+		if (In.Id == InAltUp || (CanPlay() && !bAlt))
+		{
+			bAlt = In.Id == InAltDown;
+			if (HasBoard())
+			{
+				Board->Button(*this, true, bAlt);
+			}
+		}
+		break;
 	case InHelp:
 		SetHelp(In.A != 0);
 		break;
@@ -304,6 +406,10 @@ void FLogic::SetButton(bool bOn)
 	{
 		bDown = bPumping = bTorch = false;
 		Held = -1;
+		if (HasBoard())
+		{
+			Board->Button(*this, false, false);
+		}
 		return;
 	}
 	if (!CanPlay() || bDown)
@@ -311,7 +417,11 @@ void FLogic::SetButton(bool bOn)
 		return;
 	}
 	bDown = true;
-	if (Cur == TaskBolts)
+	if (HasBoard())
+	{
+		Board->Button(*this, false, true);
+	}
+	else if (Kind() == TaskBolts)
 	{
 		double Best = BoltReach;
 		for (int I = 0; I < NumBolts; ++I)
@@ -332,7 +442,7 @@ void FLogic::SetButton(bool bOn)
 			Event(EvBoltGrab, Held);
 		}
 	}
-	else if (Cur == TaskSeam)
+	else if (Kind() == TaskSeam)
 	{
 		bTorch = Cut <= 0;
 	}
@@ -350,10 +460,19 @@ void FLogic::OnStep()
 		HY += (ToY - HY) / AimLeft;
 		--AimLeft;
 	}
+	LetGo = std::max(0.0, LetGo - Dt);
 	const bool bOn = Slide < 0 && DoneT <= 0;
-	StepBolts(bOn && Cur == TaskBolts);
-	StepSeam(bOn && Cur == TaskSeam);
-	StepGauge(bOn && Cur == TaskGauge);
+	StepBolts(bOn && Kind() == TaskBolts);
+	StepSeam(bOn && Kind() == TaskSeam);
+	StepGauge(bOn && Kind() == TaskGauge);
+	if (bOn && HasBoard())
+	{
+		Board->Step(*this);
+		if (Board->IsDone())
+		{
+			Solved();
+		}
+	}
 	if (Slide >= 0)
 	{
 		Slide += Dt / 0.6;
@@ -615,7 +734,18 @@ void FLogic::Bot(std::vector<FRYTaskInput>& Out)
 		return;
 	}
 	++BotN;
-	if (Cur == TaskBolts)
+	if (HasBoard())
+	{
+		FBotHand Hand;
+		Hand.X = HX;
+		Hand.Y = HY;
+		Board->Bot(*this, Hand);
+		if (Hand.bLeft != bDown) { Do(Hand.bLeft ? InDown : InUp, HX, HY); }
+		if (Hand.bRight != bAlt) { Do(Hand.bRight ? InAltDown : InAltUp, HX, HY); }
+		if (BotN % 3 == 0) { Do(InAim, Hand.X, Hand.Y); }
+		return;
+	}
+	if (Kind() == TaskBolts)
 	{
 		int I = Held;
 		for (int N = 0; N < NumBolts && I < 0; ++N) { I = Bolts[N].bDone ? -1 : N; }
@@ -630,7 +760,7 @@ void FLogic::Bot(std::vector<FRYTaskInput>& Out)
 			Do(InAim, X + std::cos(BotAt) * 5, Y + std::sin(BotAt) * 5);
 		}
 	}
-	else if (Cur == TaskSeam)
+	else if (Kind() == TaskSeam)
 	{
 		if (bDown && !bTorch) { Do(InUp, HX, HY); return; }
 		if (!bDown)

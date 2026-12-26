@@ -218,7 +218,7 @@ bool FRYHandGamesTest::RunTest(const FString& Parameters)
 		HandGames::FRocketRun First, Next;
 		First.Start(60 + Task, { 1.f, static_cast<float>(Task), static_cast<float>(Task + 1) });
 		TestTrue(TEXT("The first one gets half way"), First.Play(Nothing, &HandGames::FRocketRun::IsHalf) && First.bSame && First.Mine.Outcome == 0);
-		std::vector<float> Params = { 1.f, static_cast<float>(Task), static_cast<float>(Task + 1), 0.f, 0.f, 0.f, 2.f };
+		std::vector<float> Params = { 1.f, static_cast<float>(Task), static_cast<float>(Task + 1), 0.f, 0.f, 0.f, 2.f, 0.f, 0.f, 0.f, 0.f }; // G-173: no task of its own for any part
 		TestEqual(TEXT("The kept work has the size of its task"), static_cast<int32>(First.TheirKept.size()), RYRocket::KeptSize(Task));
 		for (const uint8_t V : First.TheirKept)
 		{

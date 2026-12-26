@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "Escape/RocketFlight.h"
 #include "Escape/RocketHush.h"
 #include "Tactile/RYTactileFX.h"
 #include "Tactile/RYTactileStation.h"
@@ -14,7 +15,9 @@ class APC_PrisonerController;
 class APlayerState;
 class ARocketChair;
 class ARocketLaunchButton;
+class ARocketPrelaunchFX;
 class ARocketRigHelper;
+class ARocketTaskView;
 class UBoxComponent;
 class UDataTable;
 class UNiagaraSystem;
@@ -83,7 +86,7 @@ struct FRocketRigHand
  * - G-160: a second player can hold the lever beside the rig (ARocketRigHelper). The work is loud; too loud and a guard listens behind the
  *   hidden door (RocketHush.h).
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
- * Everything that flies hangs on RocketRoot; the launch FX controller moves it on every machine.
+ * Everything that flies hangs on RocketRoot; every machine moves it by itself, from the server's time of the ignition (G-173, RocketFlight.h).
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface, public IRYTactileStation
@@ -216,6 +219,19 @@ public:
 
 	/** Everything of the rocket that flies */
 	USceneComponent* GetRocketRoot() const { return RocketRoot; }
+	/** What stays: where the rocket stood */
+	USceneComponent* GetPadRoot() const { return PadRoot; }
+
+	/** G-173: seconds since the motors were lit, as this machine shows it; below 0 before that */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	float GetFlightSeconds() const { return static_cast<float>(FlightSeconds); }
+	/** How high it is above its pad (cm), as this machine shows it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	float GetFlightHeight() const { return static_cast<float>(Flight.Height); }
+	/** It is out of sight */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsFlightOver() const { return FlightSeconds >= FRocketFlightRow::Get().Total(); }
+	const FRYFlightState& GetFlight() const { return Flight; }
 
 	/** On the rocket's floor or in the air right above it */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -261,8 +277,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_TriggerLaunchFX();
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
@@ -300,6 +314,18 @@ public:
 	/** The table's price, and what this team pays for it (G-172: by its size) */
 	static int32 GetPartCost(FName PartId);
 	static int32 GetPartPrice(const UObject* WorldContextObject, FName PartId);
+	/** G-173: how the part of this number is fitted (RYRocket::ETask): column Task, without it bolts, seam and gauge in turn */
+	static int32 GetPartTask(int32 Number);
+
+	/** G-173, every machine: lamps, steam and hissing valves before the rocket goes. Off: the steam ends; the lamps go out unless it has left.
+	 *  Cheap to call again and again with the same value */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
+	void SwitchPrelaunch(bool bOn);
+
+	/** G-173, pictures without a game (Tools/UE5/view_rocket_g53.py): the rig as its worker sees it, after a good hand has done this task for
+	 *  so many seconds. Returns where the view stands on a screen of this shape (width / height) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	FTransform Debug_PoseTask(FName Task, int32 Stage, float Seconds, float ScreenAspect);
 
 protected:
 	UFUNCTION()
@@ -329,6 +355,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> SkeletonMeshes;
 	/** Part 1..12 at index 0..11 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartMeshes;
+	/** G-173: the small things on each part (pumps, pipes, rivets, the cabin's instruments), index like PartMeshes, no collision */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartDetails;
 	/** Comes with part 6; shuts for the launch */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> DoorLeaf;
 	/** Come with part 11: the helm's lamps and screen, a bulb for the room */
@@ -348,9 +376,23 @@ protected:
 	void UpdateCrates();
 	float DoorYaw = 0.f;
 	float NextCrateCheck = 0.f;
-	/** Seconds since this machine learned of the launch (counts to 1); who saw no lift-off by then joined later */
-	float SinceLaunch = 0.f;
-	bool bSawLaunch = false;
+
+	// ---- G-173: the flight
+
+	/** The server's clock (AGameStateBase::GetServerWorldTimeSeconds) when the motors were lit; below 0: not yet */
+	UPROPERTY(Replicated)
+	double LaunchedAt = -1.0;
+	/** This machine's own: it runs on smoothly and is drawn towards the server's */
+	double FlightSeconds = -1.0;
+	FRYFlightState Flight;
+	bool bRocketGone = false;
+	void TickFlight(float DeltaSeconds);
+	void BeginFlight();
+	/** DT_RocketFlight stays loaded while there is a site */
+	UPROPERTY(Transient)
+	TObjectPtr<const UObject> FlightTable;
+	/** Server: who has seen the end screen */
+	TSet<TWeakObjectPtr<const APC_PrisonerController>> ToldResults;
 
 	/** The [E] spot of the red button; every machine has its own */
 	UPROPERTY(Transient)
@@ -478,6 +520,18 @@ protected:
 	FRYSoundThrottle CanSound;
 	float CanTimer = 0.f;
 	bool bCansStill = true;
+
+	/** G-173: how this rocket's boards are laid out (RYRocket::PaLook): the server throws it once, all see the same rivets and cables */
+	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
+	uint8 TaskLook = 0;
+	UFUNCTION()
+	void OnRep_TaskLook();
+	/** What lies on the middle board, and the show before the launch: each machine has its own */
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketTaskView> TaskView;
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketPrelaunchFX> PrelaunchFX;
+	void MakeTaskView();
 
 	TSharedPtr<RYRocket::FLogic> ShownWork;
 	/** How far the bolts are turned in on the picture (radians); the stage -1: they are there at once */

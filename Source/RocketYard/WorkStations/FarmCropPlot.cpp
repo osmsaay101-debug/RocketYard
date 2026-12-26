@@ -16,6 +16,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -267,6 +268,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	CornItem.Quantity = FMath::Max(1, HayAmount);
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
+	RYStats::Add(Prisoner, ERYStat::Corn, CornItem.Quantity); // G-173
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
@@ -2214,6 +2216,7 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
 	LastHarvestYield = CornItem.Quantity;
+	RYStats::Add(Prisoner, ERYStat::Corn, LastHarvestYield); // G-173
 
 	if (PC)
 	{

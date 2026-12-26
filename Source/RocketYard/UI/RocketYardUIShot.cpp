@@ -355,6 +355,36 @@ bool URocketYardUIShot::CaptureGuardEye(UObject* WorldContextObject, float Suspi
 	return CaptureWidget(World, Eye, OutDir, FileName, 320, 100);
 }
 
+bool URocketYardUIShot::CaptureMatchEnd(UObject* WorldContextObject, int32 Players, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UClass* ScreenClass = LoadClass<UWBP_MatchEndBase>(nullptr, TEXT("/Game/UI/WBP_MatchEnd.WBP_MatchEnd_C"));
+	UWBP_MatchEndBase* Screen = World && ScreenClass ? CreateWidget<UWBP_MatchEndBase>(World, ScreenClass) : nullptr;
+	if (!Screen)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Screen->TakeWidget();
+	FRandomStream Dice(173);
+	TArray<FRYMatchEndLine> Lines;
+	for (int32 i = 0; i < Players; ++i)
+	{
+		FRYMatchEndLine& Line = Lines.AddDefaulted_GetRef();
+		Line.Name = i == 2 ? TEXT("Uzun_Isimli_Bir_Mahkûm_Oyuncu_32") : FString::Printf(TEXT("Mahkûm %d"), i + 1);
+		Line.bOwn = i == 1;
+		Line.Stats.bEscaped = i % 3 != 2;
+		for (int32 What = 0; What < static_cast<int32>(ERYStat::Num) && i != 7; ++What)
+		{
+			const ERYStat Stat = static_cast<ERYStat>(What);
+			const int32 Most = Stat == ERYStat::Earned ? 4200 : Stat == ERYStat::Gambled ? 900 : Stat <= ERYStat::Stone ? 60 : 9;
+			Line.Stats.Add(Stat, Stat == ERYStat::Gambled ? Dice.RandRange(-Most, Most) : FMath::Max(0, Dice.RandRange(-Most / 4, Most)));
+		}
+	}
+	Screen->InitMatchResult(true, FText::FromString(TEXT("Rokete bindin ve adadan kaçtın!")));
+	Screen->ShowLines(Lines);
+	return CaptureWidget(World, Screen, OutDir, FileName, Width, Height, FMath::Min(Width, Height) / 1080.f);
+}
+
 int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)
 {
 	struct FShotEntry { const TCHAR* FileName; const TCHAR* BlueprintPath; TSubclassOf<UUserWidget> Fallback; };

@@ -4206,7 +4206,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Birleşik kod derlendi, duman testi 14/14 (2026-12-26 05:41). Bir önceki koşu 10/14 idi: bilgisayar yüklüyken tek uzun kare koşu adımını yutmuştu; test düzeltildi (G-175).
   - ⚠️ Kısmen: Rüşvet (`DT_GuardRules`: 75 + parça başı 60) ucuzlayan mallara göre pahalı kaldı; tablo G-171'in olduğu için değiştirilmedi. Öneri: 45 ve 20.
 
-- [ ] **G-173** Roket Detayı, Uzaya Kadar Uçuş & Oyun Sonu İstatistik Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-173-roket
+- [x] **G-173** Roket Detayı, Uzaya Kadar Uçuş & Oyun Sonu İstatistik Ekranı — ✅ 2026-12-26 · Kişi 3 · ed3e9b64 · PR #199
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssembly*`, `Environment/RocketLaunchFXController.*`, `Core/PS_Prisoner.*`, `Core/GS_IslandState.*`, `UI/WBP_MatchEndBase.*`, `UI/WBP_RocketAssemblyBase.*`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4219,13 +4219,19 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - `APS_Prisoner` üzerinde her oyuncunun istatistiklerini sunucu otoriter olarak tut ve replike et: kaçış durumu, toplanan balık/mısır/odun/taş, kaçırılan mal/mücevher, toplam kazanç, kumar net kâr/zarar, gardiyana yakalanma/hücre sayısı, roket katkısı (ve kısa eğlenceli ünvanlar).
        - Roket uzayda kaybolunca `UWBP_MatchEndBase` bu istatistikleri tüm oyuncular için temiz tablo/kart halinde göstersin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Roket motor resminde daha detaylı; her aşamanın mini oyunu farklı ve ekrana sığıyor.
-    - [ ] Roket gözden kaybolana kadar uçuyor, oyun sonu ekranı ondan sonra açılıyor.
-    - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Roket motor resminde daha detaylı; her aşamanın mini oyunu farklı ve ekrana sığıyor.
+    - [x] Roket gözden kaybolana kadar uçuyor, oyun sonu ekranı ondan sonra açılıyor.
+    - [x] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
-  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarındaydı; aynı gün kullanıcının isteğiyle bitirildi.
+  - **Karar:** 12 roket parçasının 11 ayrı görevi var (cıvata, perçin, panel, zımpara, vinç, kaynak, vana, kayış, basınç, kablo, şalter). Yalnız cıvata iki kez geliyor (1. ve 10. parça), dizilişi farklı. Hangi parçanın hangi görevi istediği `DT_RocketParts`, uçuşun süresi ve yüksekliği `DT_RocketFlight` tablosunda.
+  - **Karar:** Uçuş 29 sn sürüyor, roket 8 km yükseliyor. Bu sırada gün saati duruyor; bitiş ekranı roket kaybolduktan 1,2 sn sonra açılıyor.
+  - **Sonuç:** 2 oyunculu testte misafir 12 parçanın hepsini taktı (görevleri oyunun kendi test eli oynadı), iki ekranda da 12/12 (3/3). Uçuş testi yolcu misafirken 13/13, yolcu ev sahibiyken 13/13. Duman testi 14/14, ada açılışı hatasız.
+  - **Sonuç:** Testte tezgâhın önünü kapatan pas ve sarsıntı dumanı topları görüldü, küçültüldü. Bitiş tablosu 8 oyuncuyla 4:3 ekrana sığıyor.
+  - **Sonuç:** Bütün birim testlerinde Guard.Mine, Guard.Throw, DormPaper, DropKey ve RockVein hatalı; bunlar main'de de hatalıydı. ShipShell toplu çalıştırmada bir kez hata verdi, tek başına geçti.
+  - ⚠️ Kısmen: görevler fareyle elle oynanmadı; birden çok yolcu, uçuş sırasında oyuna katılma, sesler ve FPS etkisi denenmedi.
 
 - [x] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — ✅ 2026-12-26 · Kişi 3 · d721349e · PR #198
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`

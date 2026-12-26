@@ -2,7 +2,8 @@
 // task that is done puts on the rocket (G-53: one task, one part), and the rig next to the console: a board with four bolts, a
 // weld seam and a pressure gauge. The rules are in Escape/RocketAssemblyRules.h; the rig shows the worker his own copy of them
 // close up, everyone else the tasks done and the sparks and sounds of the work. G-160: the lever, what is kept, the noise and the
-// hush are in Escape/RocketCrew.cpp.
+// hush are in Escape/RocketCrew.cpp. G-173: every part has a task of its own (DT_RocketParts); all but bolts, seam and gauge lie on the
+// middle board and are drawn by ARocketTaskView.
 #include "Escape/RocketSiteBase.h"
 
 #include "Components/BoxComponent.h"
@@ -14,6 +15,7 @@
 #include "Engine/World.h"
 #include "Escape/RocketAssemblyRules.h"
 #include "Escape/RocketRigHelper.h"
+#include "Escape/RocketTaskView.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -42,6 +44,8 @@ namespace RocketRig
 	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(98.f, -55.f, 122.f) };
 	constexpr float ViewFov = 64.f; // the cans on the upper beam are still in it
 	constexpr float ViewFollows = 0.12f; // the view leans after the hand by this much
+	// G-173: half of what has to be seen of each board (cm, to the side and up): on a screen that is less wide the view stands farther away
+	const FVector2D ViewArea[RYRocket::TasksInStage] = { FVector2D(22.0, 18.0), FVector2D(31.0, 20.0), FVector2D(24.0, 24.0) };
 
 	constexpr double HandScale = 1.8;   // cm per look unit
 	constexpr double GripMin = 2.5, GripMax = 6; // how far the hand can be from the bolt it turns
@@ -53,10 +57,25 @@ namespace RocketRig
 	/** G-160: seconds the worker's machine may take to learn that the lever was let go and to say so */
 	constexpr double HelpGrace = 2.5;
 
-	/** A place on a board: Right and Up as the player sees it, Front out of the board (rig space) */
-	FVector OnBoard(int32 Task, double Right, double Up, double Front)
+	constexpr int32 BoltBoard = 0, MiddleBoard = 1, GaugeBoard = 2;
+	/** G-173: the board a task (RYRocket::ETask) is worked on */
+	constexpr int32 BoardOf(int32 Kind)
 	{
-		return Boards[Task] + FVector(Front, -Right, Up);
+		return Kind == RYRocket::TaskBolts ? BoltBoard : Kind == RYRocket::TaskGauge ? GaugeBoard : MiddleBoard;
+	}
+
+	/** A place on a board: Right and Up as the player sees it, Front out of the board (rig space) */
+	FVector OnBoard(int32 Board, double Right, double Up, double Front)
+	{
+		return Boards[Board] + FVector(Front, -Right, Up);
+	}
+
+	/** G-173: where the view stands before a board on a screen that shows this much (FRocketFraming): on today's line, farther away if it has to */
+	FVector ViewPoint(int32 Board, const FVector2D& Seen)
+	{
+		const FVector Line = ViewFrom[Board] - Boards[Board];
+		const double Nearest = Line.Size();
+		return Boards[Board] + Line * (FRocketFraming::Distance(ViewArea[Board], Seen, Nearest) / Nearest);
 	}
 
 	/** Pressure 0..1 as the needle stands: degrees clockwise from straight up, for the player */
@@ -141,7 +160,7 @@ void ARocketSiteBase::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskE
 	{
 		ServerNoise(FWatchRulesRow::Get().RocketMiss * Quieter);
 	}
-	else if (Event.Id == RYRocket::EvBoltTick)
+	else if (Event.Id == RYRocket::EvBoltTick || Event.Id == RYRocket::EvTick)
 	{
 		ServerNoise(FRocketCrewRow::Get().TurnNoise * Quieter);
 	}
@@ -267,7 +286,7 @@ void ARocketSiteBase::BuildRig()
 		RigBolts.Add(Part(FString::Printf(TEXT("RigBolt_%d"), i), TEXT("SM_Rig_Bolt")));
 	}
 	SeamPlates = Part(TEXT("WeldPlates"), TEXT("SM_Rig_WeldPlates"));
-	SeamPlates->SetRelativeLocation(Boards[RYRocket::TaskSeam]);
+	SeamPlates->SetRelativeLocation(Boards[MiddleBoard]);
 	for (int32 i = 0; i < Beads; ++i)
 	{
 		UStaticMeshComponent* Bead = Part(FString::Printf(TEXT("SeamBead_%d"), i), TEXT("SM_Rig_Bead"));
@@ -317,8 +336,21 @@ void ARocketSiteBase::UpdateRig()
 		ShownWork = MakeShared<RYRocket::FLogic>();
 	}
 	ShownWork->Start(1, std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
+	if (IsFinished() && ShownWork->Board)
+	{
+		for (double& Done : ShownWork->Board->Done) // G-173: the last part is on, so its task is done
+		{
+			Done = 1;
+		}
+		ShownWork->Board->Follow();
+	}
 	RigHand = FRocketRigHand();
 	DrawRig(*ShownWork);
+	MakeTaskView();
+	if (IsValid(TaskView))
+	{
+		TaskView->ShowOthers(ShownWork);
+	}
 	if (ShownStage != ShownWork->Stage || !HasActorBegunPlay() || !URYTactileFX::ShowsCosmetics(this))
 	{
 		ShownStage = ShownWork->Stage;
@@ -329,6 +361,29 @@ void ARocketSiteBase::UpdateRig()
 	}
 	bBoltsTurn = true;
 	TurnShownBolts(0.f);
+}
+
+void ARocketSiteBase::OnRep_TaskLook()
+{
+	UpdateRig();
+}
+
+void ARocketSiteBase::MakeTaskView()
+{
+	if (IsValid(TaskView) || !HasActorBegunPlay() || !RigRoot || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	const FTransform Middle = FTransform(RocketRig::Boards[RocketRig::MiddleBoard]) * RigRoot->GetComponentTransform();
+	TaskView = GetWorld()->SpawnActor<ARocketTaskView>(ARocketTaskView::StaticClass(), Middle, Params);
+	if (TaskView)
+	{
+		TaskView->AttachToComponent(RigRoot, FAttachmentTransformRules::KeepWorldTransform);
+	}
 }
 
 void ARocketSiteBase::TurnShownBolts(float DeltaSeconds)
@@ -357,8 +412,8 @@ void ARocketSiteBase::DrawBolt(int32 Index, int32 Stage, double Rot, double Shar
 	}
 	double X, Y;
 	RYRocket::BoltAt(Stage, Index, X, Y);
-	BoltSeats[Index]->SetRelativeLocation(OnBoard(RYRocket::TaskBolts, X, Y, 0.0));
-	RigBolts[Index]->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskBolts, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Share))),
+	BoltSeats[Index]->SetRelativeLocation(OnBoard(BoltBoard, X, Y, 0.0));
+	RigBolts[Index]->SetRelativeLocationAndRotation(OnBoard(BoltBoard, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Share))),
 		FRotator(0.f, 0.f, -FMath::RadiansToDegrees(static_cast<float>(Rot)))); // clockwise for the player
 }
 
@@ -373,6 +428,8 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 		}
 	}
 	SeamPlates->SetRelativeRotation(FRotator(0.f, 0.f, Work.Stage % 2 ? 180.f : 0.f)); // the same curve upside down (RYRocket::SeamY)
+	const bool bSeamLies = !Work.Board; // G-173: else another task lies there
+	SeamPlates->SetVisibility(bSeamLies);
 	// G-160: each bead stands for the three or four points around it and is whole only when all of them are. The seam between the first
 	// and the last place that was touched has to be closed: what is still open there glows, so nobody has to look for it
 	bool bWhole[Beads] = {}, bBegun[Beads] = {};
@@ -415,7 +472,7 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 		const bool bGap = !bWhole[i] && !bMelts && i >= FirstBegun && i <= LastBegun;
 		RigHand.Gaps += bGap && !bLastWasGap ? 1 : 0;
 		bLastWasGap = bGap;
-		Bead->SetVisibility(bWhole[i] || bMelts || bGap);
+		Bead->SetVisibility(bSeamLies && (bWhole[i] || bMelts || bGap));
 		if (!Bead->IsVisible())
 		{
 			continue;
@@ -423,7 +480,7 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 		// each bead lies along the groove, no two the same
 		const double Slope = (RYRocket::SeamY(Work.Stage, P.X + 0.3) - RYRocket::SeamY(Work.Stage, P.X - 0.3)) / 0.6;
 		const FVector Size = bGap ? FVector(0.3, 1.0, 0.45) : FVector((bWhole[i] ? 1.0 : 0.35 + 0.45 * Mean[i]) * (i % 3 == 1 ? 1.08 : 1.0));
-		Bead->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskSeam, P.X, P.Y, 0.0),
+		Bead->SetRelativeLocationAndRotation(OnBoard(MiddleBoard, P.X, P.Y, 0.0),
 			FRotator(0.f, 0.f, FMath::RadiansToDegrees(static_cast<float>(FMath::Atan(Slope)))));
 		Bead->SetRelativeScale3D(Size);
 		ShowBeadHeat(i, RigHand.Heat[i], bGap);
@@ -490,7 +547,7 @@ void ARocketSiteBase::TactileLocalEnd(ACH_Prisoner* Prisoner)
 	WorkTorch->SetVisibility(false);
 	bWorksHere = false;
 	ShownStage = -1;
-	UpdateRig();
+	UpdateRig(); // G-173: the hands and tools on the middle board go with it
 }
 
 bool ARocketSiteBase::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
@@ -503,14 +560,26 @@ bool ARocketSiteBase::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& 
 	}
 	FVector2D& At = RigHand.At;
 	At += Move * RocketRig::HandScale;
+	FVector2D Hub = FVector2D::ZeroVector;
+	bool bTurns = false;
 	if (Work->Held >= 0)
 	{
 		// it pulls the spanner round: never far from the bolt, never on it
-		FVector2D Bolt;
-		RYRocket::BoltAt(Work->Stage, Work->Held, Bolt.X, Bolt.Y);
-		const FVector2D Arm = At - Bolt;
+		RYRocket::BoltAt(Work->Stage, Work->Held, Hub.X, Hub.Y);
+		bTurns = true;
+	}
+	else if (Work->HasBoard() && Work->Kind() == RYRocket::TaskValves)
+	{
+		// G-173: the same round a valve's wheel
+		const RYRocket::FValves& Valves = static_cast<const RYRocket::FValves&>(*Work->Board);
+		bTurns = Valves.Held >= 0;
+		Hub = FVector2D(RYRocket::FValves::WheelX(FMath::Max(0, Valves.Held)), RYRocket::FValves::WheelY);
+	}
+	if (bTurns)
+	{
+		const FVector2D Arm = At - Hub;
 		const double Length = Arm.Size();
-		At = Length < 0.1 ? Bolt + FVector2D(RocketRig::GripMin, 0.0) : Bolt + Arm * (FMath::Clamp(Length, RocketRig::GripMin, RocketRig::GripMax) / Length);
+		At = Length < 0.1 ? Hub + FVector2D(RocketRig::GripMin, 0.0) : Hub + Arm * (FMath::Clamp(Length, RocketRig::GripMin, RocketRig::GripMax) / Length);
 	}
 	At.X = FMath::Clamp(At.X, -34.0, 34.0);
 	At.Y = FMath::Clamp(At.Y, -22.0, 22.0);
@@ -520,11 +589,30 @@ bool ARocketSiteBase::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& 
 void ARocketSiteBase::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
-	if (Tactile && (Action == ERYTactileAction::Press || Action == ERYTactileAction::Release))
+	int32 Id = 0;
+	switch (Action)
 	{
-		Tactile->LocalTaskInput(Action == ERYTactileAction::Press ? RYRocket::InDown : RYRocket::InUp,
-			FMath::RoundToInt32(RigHand.At.X * 100.0), FMath::RoundToInt32(RigHand.At.Y * 100.0));
+	case ERYTactileAction::Press: Id = RYRocket::InDown; break;
+	case ERYTactileAction::Release: Id = RYRocket::InUp; break;
+	case ERYTactileAction::AltPress: Id = RYRocket::InAltDown; break; // G-173: the other hand
+	case ERYTactileAction::AltRelease: Id = RYRocket::InAltUp; break;
+	default: break;
 	}
+	if (!Tactile || Id == 0)
+	{
+		return;
+	}
+	const RYRocket::FLogic* Work = static_cast<const RYRocket::FLogic*>(Tactile->GetLocalTask());
+	if (Work && Work->HasBoard() && Work->Kind() == RYRocket::TaskPanel && (Id == RYRocket::InDown || Id == RYRocket::InAltDown))
+	{
+		// G-173: whoever takes hold of the panel has his way up and down before him, wherever the hand was
+		const RYRocket::FPanel& Panel = static_cast<const RYRocket::FPanel&>(*Work->Board);
+		if (!Panel.bGrip[0] && !Panel.bGrip[1])
+		{
+			RigHand.At.Y = 0.0;
+		}
+	}
+	Tactile->LocalTaskInput(Id, FMath::RoundToInt32(RigHand.At.X * 100.0), FMath::RoundToInt32(RigHand.At.Y * 100.0));
 }
 
 void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
@@ -552,7 +640,8 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 		Tactile->LocalTaskInput(RYRocket::InSetback, Hush.Setbacks, 0);
 	}
 	const FTransform& Rig = RigRoot->GetComponentTransform();
-	const int32 Task = Work->Cur;
+	const int32 Kind = Work->Kind();
+	const int32 Board = BoardOf(Kind);
 	RigHand.NoteSeconds = FMath::Max(0.f, RigHand.NoteSeconds - DeltaSeconds);
 
 	// what the picture adds to the rules: beads that cool slowly, a needle with a little weight, the pump
@@ -566,19 +655,23 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	const double Stroke = FMath::Fmod(Work->Pump, 1.0);
 	RigHand.Pump = FMath::FInterpTo(RigHand.Pump, Work->bPumping ? static_cast<float>(Stroke < 0.5 ? Stroke * 2.0 : 2.0 - Stroke * 2.0) : 0.f, DeltaSeconds, 20.f);
 	DrawRig(*Work);
+	if (IsValid(TaskView))
+	{
+		TaskView->ShowWorker(*Work, DeltaSeconds);
+	}
 
 	// the tool in the hand
-	const bool bBolts = Task == RYRocket::TaskBolts && Work->DoneT <= 0, bSeam = Task == RYRocket::TaskSeam && Work->DoneT <= 0;
+	const bool bBolts = Kind == RYRocket::TaskBolts && Work->DoneT <= 0, bSeam = Kind == RYRocket::TaskSeam && Work->DoneT <= 0;
 	WorkSpanner->SetVisibility(bBolts);
 	WorkTorch->SetVisibility(bSeam);
 	if (bBolts)
 	{
-		FVector At = OnBoard(Task, Work->HX, Work->HY, BoltOut + 7.f);
+		FVector At = OnBoard(Board, Work->HX, Work->HY, BoltOut + 7.f);
 		if (Work->Held >= 0)
 		{
 			double X, Y;
 			RYRocket::BoltAt(Work->Stage, Work->Held, X, Y);
-			At = OnBoard(Task, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Work->Bolts[Work->Held].Share())) + HeadMiddle);
+			At = OnBoard(Board, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Work->Bolts[Work->Held].Share())) + HeadMiddle);
 			RigHand.Spanner = FMath::RadiansToDegrees(static_cast<float>(Work->SpannerAngle)) - 90.f; // its handle is along +Z
 		}
 		else
@@ -591,7 +684,7 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	else if (bSeam)
 	{
 		const FVector Shake = Work->bArc ? URYTactileFX::Tremor(static_cast<float>(GetWorld()->GetTimeSeconds()), 0.12f) : FVector::ZeroVector;
-		WorkTorch->SetRelativeLocation(OnBoard(Task, Work->TX, Work->TY, Work->bArc ? 1.6 : 4.0) + Shake);
+		WorkTorch->SetRelativeLocation(OnBoard(Board, Work->TX, Work->TY, Work->bArc ? 1.6 : 4.0) + Shake);
 	}
 	RigHand.bToolOut = bBolts || bSeam;
 
@@ -599,7 +692,7 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	{
 		RigHand.SparkTimer -= DeltaSeconds;
 		RigHand.ArcTimer -= DeltaSeconds;
-		const FVector Tip = Rig.TransformPosition(OnBoard(Task, Work->TX, Work->TY, 1.2));
+		const FVector Tip = Rig.TransformPosition(OnBoard(Board, Work->TX, Work->TY, 1.2));
 		const FVector Front = RigRoot->GetForwardVector();
 		if (RigHand.SparkTimer <= 0.f)
 		{
@@ -616,9 +709,10 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	}
 
 	// the view: at the board of the task, leaning a little after the hand
-	const FVector2D Lean = Task == RYRocket::TaskGauge ? FVector2D::ZeroVector : FVector2D(Work->HX, Work->HY) * ViewFollows;
-	const FVector From = Rig.TransformPosition(ViewFrom[Task] + FVector(0.0, -Lean.X, Lean.Y) * 0.5);
-	const FVector To = Rig.TransformPosition(OnBoard(Task, Lean.X, Lean.Y, 0.0));
+	const bool bLeans = Kind != RYRocket::TaskGauge && Kind != RYRocket::TaskPanel && Kind != RYRocket::TaskHoist;
+	const FVector2D Lean = bLeans ? FVector2D(Work->HX, Work->HY) * ViewFollows : FVector2D::ZeroVector;
+	const FVector From = Rig.TransformPosition(ViewPoint(Board, FRocketFraming::OnScreenOf(Tactile, ViewFov)) + FVector(0.0, -Lean.X, Lean.Y) * 0.5);
+	const FVector To = Rig.TransformPosition(OnBoard(Board, Lean.X, Lean.Y, 0.0));
 	Tactile->LocalHoldCloseUp(From, (To - From).Rotation(), ViewFov);
 }
 
@@ -637,7 +731,8 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 	{
 		RYRocket::BoltAt(Work.Stage, Index, X, Y);
 	}
-	const FVector Bolt = Rig.TransformPosition(RocketRig::OnBoard(RYRocket::TaskBolts, X, Y, 3.0));
+	const FVector Bolt = Rig.TransformPosition(RocketRig::OnBoard(RocketRig::BoltBoard, X, Y, 3.0));
+	const FVector Here = Rig.TransformPosition(RocketRig::Boards[RocketRig::BoardOf(Work.Kind())]);
 	const FVector Gauge = Rig.TransformPosition(RocketRig::DialCenter);
 	auto Note = [this](const TCHAR* Text, ERYTactileHudTone Tone)
 	{
@@ -649,15 +744,24 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 	{
 		URYTactileFX::Sound(this, Asset, Sfx, At, Volume, Pitch);
 	};
+	// G-173: the bits of a puff are opaque; so close to the eye they stay small, or they cover the board
+	auto Near = [](FRYBurstParams Puff)
+	{
+		Puff.Count *= 2;
+		Puff.SizeCm = 0.7f;
+		Puff.EndSizeScale = 1.8f;
+		Puff.Life = 0.7f;
+		return Puff;
+	};
 	switch (Event.Id)
 	{
 	case RYRocket::EvTaskStart:
 		// the hand waits where the work begins
-		RigHand.At = Index == RYRocket::TaskSeam ? FVector2D(-RYRocket::SeamHalf, RYRocket::SeamY(Work.Stage, -RYRocket::SeamHalf)) : FVector2D::ZeroVector;
+		RigHand.At = Work.Kinds[FMath::Clamp(Index, 0, RYRocket::TasksInStage - 1)] == RYRocket::TaskSeam ? FVector2D(-RYRocket::SeamHalf, RYRocket::SeamY(Work.Stage, -RYRocket::SeamHalf)) : FVector2D::ZeroVector;
 		RigHand.NoteSeconds = 0.f;
 		break;
 	case RYRocket::EvTaskDone:
-		Play(StepDoneSound, ERYProcSfx::Thud, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), 0.8f, 1.1f);
+		Play(StepDoneSound, ERYProcSfx::Thud, Here, 0.8f, 1.1f);
 		Note(TEXT("Tamam, parça yerinde!"), ERYTactileHudTone::Good);
 		break;
 	case RYRocket::EvBoltGrab:
@@ -688,9 +792,9 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 	case RYRocket::EvBurn:
 	{
 		const RYRocket::FSeamPoint& P = Work.Seam[FMath::Clamp(Index, 0, RYRocket::NumSeam - 1)];
-		const FVector Hole = Rig.TransformPosition(RocketRig::OnBoard(RYRocket::TaskSeam, P.X, P.Y, 1.0));
+		const FVector Hole = Rig.TransformPosition(RocketRig::OnBoard(RocketRig::MiddleBoard, P.X, P.Y, 1.0));
 		Play(BoltStripSound, ERYProcSfx::Hiss, Hole, 0.8f, 1.3f);
-		URYTactileFX::Burst(this, Hole, FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 6), WeldSmokeFX);
+		URYTactileFX::Burst(this, Hole, FVector::UpVector, Near(FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 6)), WeldSmokeFX);
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.2f, 0.f, 0.3f));
 		Note(TEXT("Delindi! Tek yerde durma."), ERYTactileHudTone::Bad);
 		break;
@@ -715,12 +819,22 @@ void ARocketSiteBase::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& 
 		Note(Index ? TEXT("Kol tutuluyor, hızlan!") : TEXT("Kol boşaldı, yavaş!"), Index ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
 		break;
 	case RYRocket::EvSetback:
-		Play(BoltStripSound, ERYProcSfx::Crack, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), 1.f, 0.7f);
-		URYTactileFX::Burst(this, Rig.TransformPosition(RocketRig::Boards[Work.Cur]), Front, FRYBurstParams::Smoke(FLinearColor(0.3f, 0.27f, 0.24f), 8));
+		Play(BoltStripSound, ERYProcSfx::Crack, Here, 1.f, 0.7f);
+		URYTactileFX::Burst(this, Here, Front, Near(FRYBurstParams::Smoke(FLinearColor(0.3f, 0.27f, 0.24f), 8)));
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.6f, 0.f, 0.8f), FRotator(0.f, 0.f, 1.4f));
 		Note(TEXT("Sarsıntı işin yarısını söktü!"), ERYTactileHudTone::Bad);
 		break;
 	default:
+		if (Event.Id >= RYRocket::EvPiece && IsValid(TaskView)) // G-173
+		{
+			FString Text;
+			ERYTactileHudTone Tone = ERYTactileHudTone::Neutral;
+			TaskView->TaskEvent(Prisoner, Event, Work, Text, Tone);
+			if (!Text.IsEmpty())
+			{
+				Note(*Text, Tone);
+			}
+		}
 		break;
 	}
 }
@@ -736,7 +850,11 @@ bool ARocketSiteBase::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 	}
 	auto Key = [&Out](const TCHAR* Cap, const TCHAR* Text, bool bNow = false) { Out.Controls.Emplace(FText::FromString(Cap), FText::FromString(Text), bNow); };
 	FString Status;
-	if (Work->Cur == RYRocket::TaskBolts)
+	if (RYRocket::IsBoardTask(Work->Kind()))
+	{
+		ARocketTaskView::TaskHud(*Work, Out, Status); // G-173
+	}
+	else if (Work->Kind() == RYRocket::TaskBolts)
 	{
 		int32 Tight = 0;
 		for (const RYRocket::FBolt& Bolt : Work->Bolts)
@@ -749,7 +867,7 @@ bool ARocketSiteBase::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 		Key(TEXT("LMB"), TEXT("Cıvatayı tut"), Work->Held < 0);
 		Key(TEXT("Mouse"), Work->bHelp ? TEXT("Saat yönünde çevir") : TEXT("Saat yönünde çevir, acele etme"), Work->Held >= 0);
 	}
-	else if (Work->Cur == RYRocket::TaskSeam)
+	else if (Work->Kind() == RYRocket::TaskSeam)
 	{
 		double Filled = 0;
 		for (const RYRocket::FSeamPoint& P : Work->Seam)
@@ -815,9 +933,9 @@ void ARocketSiteBase::OnRep_WorkPulse()
 	}
 	const FTransform& Rig = RigRoot->GetComponentTransform();
 	const FVector Out = RigRoot->GetForwardVector();
-	const FVector Panel = Rig.TransformPosition(RocketRig::OnBoard(RYRocket::TaskBolts, 0.0, 0.0, 6.0));
+	const FVector Panel = Rig.TransformPosition(RocketRig::OnBoard(RocketRig::BoltBoard, 0.0, 0.0, 6.0));
 	const double SeamX = FMath::FRandRange(-RYRocket::SeamHalf, RYRocket::SeamHalf);
-	const FVector Seam = Rig.TransformPosition(RocketRig::OnBoard(RYRocket::TaskSeam, SeamX, RYRocket::SeamY(GetWorkStage(), SeamX), 1.5));
+	const FVector Seam = Rig.TransformPosition(RocketRig::OnBoard(RocketRig::MiddleBoard, SeamX, RYRocket::SeamY(GetWorkStage(), SeamX), 1.5));
 	const FVector Nozzle = Rig.TransformPosition(RocketRig::Valve);
 	const float Pitch = FMath::FRandRange(0.92f, 1.08f);
 	switch (static_cast<RYRocket::EWork>(WorkPulse.Kind))
@@ -846,5 +964,55 @@ void ARocketSiteBase::OnRep_WorkPulse()
 		URYTactileFX::Burst(this, Seam, FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.2f, 0.2f, 0.2f), 4), WeldSmokeFX);
 		URYTactileFX::Sound(this, BoltStripSound, ERYProcSfx::Crack, Panel, 0.8f, 1.3f * Pitch);
 		break;
+	default:
+		if (IsValid(TaskView)) // G-173: the middle board
+		{
+			TaskView->TaskPulse(WorkPulse.Kind);
+		}
+		break;
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------- pictures
+
+FTransform ARocketSiteBase::Debug_PoseTask(FName Task, int32 Stage, float Seconds, float ScreenAspect)
+{
+	int32 Kind = 0;
+	for (int32 k = 0; k < RYRocket::NumTasks; ++k)
+	{
+		Kind = Task == FName(RYRocket::TaskName(k)) ? k : Kind;
+	}
+	// the task alone, in the middle of its stage; the bot is the hand
+	TSharedRef<RYRocket::FLogic> Work = MakeShared<RYRocket::FLogic>();
+	Work->Start(1, { static_cast<float>(Stage), 1.f, 2.f, 0.f, 0.f, 0.f, 0.f, static_cast<float>(RYRocket::TaskBolts + 1), static_cast<float>(Kind + 1), static_cast<float>(RYRocket::TaskGauge + 1), 5.f });
+	for (int32 Steps = FMath::RoundToInt32(Seconds * 60.f); Steps > 0 && Work->Outcome == 0; --Steps)
+	{
+		Work->Step();
+		std::vector<FRYTaskInput> Moves;
+		Work->Bot(Moves);
+		for (FRYTaskInput& In : Moves)
+		{
+			In.Step = Work->StepIndex;
+			Work->Input(In);
+		}
+		Work->Events.clear();
+	}
+	bWorksHere = true;
+	RigHand = FRocketRigHand();
+	RigHand.Needle.Snap(static_cast<float>(Work->Press));
+	DrawRig(*Work);
+	bWorksHere = false;
+	if (!IsValid(TaskView))
+	{
+		TaskView = GetWorld()->SpawnActor<ARocketTaskView>();
+		TaskView->AttachToComponent(RigRoot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		TaskView->SetActorRelativeLocation(RocketRig::Boards[RocketRig::MiddleBoard]);
+	}
+	for (int32 i = 0; i < 40; ++i)
+	{
+		TaskView->ShowWorker(*Work, 1.f / 60.f);
+	}
+	const int32 Board = RocketRig::BoardOf(Kind);
+	const FVector From = RocketRig::ViewPoint(Board, FRocketFraming::HalfView(RocketRig::ViewFov, ScreenAspect, true));
+	return FTransform((RocketRig::Boards[Board] - From).Rotation(), From) * RigRoot->GetComponentTransform();
 }
