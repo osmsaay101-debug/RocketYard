@@ -42,6 +42,7 @@
   "Drunkard": [
    {"name":"glow","lumens":600,"radius":400,"specular":0.3},
    {"name":"fore","at":[420,120,360],"color":[1,0.578,0.25],"lumens":1400,"radius":450,"specular":0.4},
+   {"name":"port","at":[270,-130,340],"color":[1,0.578,0.25],"lumens":1000,"radius":400,"specular":0.4},
    {"name":"stairs","at":[-200,-150,480],"color":[1,0.578,0.25],"lumens":1200,"radius":400,"specular":0.4}
   ],
   "Stoner": [
@@ -51,7 +52,7 @@
   ],
   "Club": [
    {"name":"glow","at":[120,0,470],"color":[0.6,0.22,1],"lumens":500,"radius":520,"specular":0.4},
-   {"name":"bow","at":[760,0,480],"color":[1,0.3,0.6],"lumens":1000,"radius":430,"specular":0.4},
+   {"name":"bow","at":[800,0,470],"color":[1,0.4,0.6],"lumens":420,"radius":430,"specular":0.4},
    {"name":"aft","at":[-600,40,520],"color":[0.6,0.5,1],"lumens":1000,"radius":430,"specular":0.4},
    {"name":"upper_aft","at":[-560,60,800],"color":[0.35,0.5,1],"lumens":700,"radius":400,"specular":0.4},
    {"name":"wheelhouse","at":[480,0,770],"color":[0.35,0.6,1],"lumens":600,"radius":280,"specular":0.4}
@@ -67,7 +68,8 @@
    {"name":"glow_fore","lumens":320,"radius":420,"specular":0.3},
    {"name":"glow_aft","lumens":250,"radius":400,"specular":0.3},
    {"name":"glow_cash","lumens":300,"radius":380,"specular":0.3},
-   {"name":"fore","at":[790,-20,410],"color":[1,0.578,0.25],"lumens":750,"radius":520,"specular":0.4},
+   {"name":"door","at":[420,0,340],"color":[1,0.578,0.25],"lumens":220,"radius":330,"specular":0.3},
+   {"name":"fore","at":[790,-20,410],"color":[1,0.578,0.25],"lumens":560,"radius":520,"specular":0.4},
    {"name":"stairs","at":[620,150,640],"color":[1,0.578,0.25],"lumens":500,"radius":430,"specular":0.4},
    {"name":"side","at":[340,190,640],"color":[1,0.578,0.25],"lumens":400,"radius":380,"specular":0.4},
    {"name":"side_2","at":[340,-190,640],"color":[1,0.578,0.25],"lumens":400,"radius":380,"specular":0.4}

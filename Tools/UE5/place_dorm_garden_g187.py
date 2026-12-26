@@ -3,11 +3,12 @@ G-187: the garden of the dorm yard, the lamps on its wall and the light in the s
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/place_dorm_garden_g187.py <step>"
   map      plants along the walls, lamps, the sky light's lower half, saves the map
+  tone     how bright the leaves are (the bake is paler than the island's other plants)
   check    what the new things touch, whether the guard's ways are free; changes nothing
 Every step can run again: what it placed carries the label prefix "G187_".
 
 Kept free: both courts, the gate, the door, the player starts, the hole in the south wall (x 12357..12755) and the strip behind
-the building, which only gets a dim lamp: whoever breaks out through the hole (G-186) still has shadow there.
+the building, which only gets two dim lamps: whoever breaks out through the hole (G-186) still has shadow there.
 """
 import math
 import os
@@ -31,17 +32,21 @@ PLACE = [
     ("BedA", 13522, -15900, EAST), ("BedB", 13522, -15590, EAST),
     ("BedB", 11330, -18520, SOUTH), ("BedA", 11690, -18520, SOUTH), ("BedB", 11990, -18520, SOUTH),
     ("BedA", 12088, -16700, EAST), ("BedB", 13090, -16424, SOUTH), ("BedA", 8808, -15130, WEST),
-    ("Drum", 12150, -16370, 20), ("Drum", 8850, -14775, 100), ("Drum", 11440, -14185, 200), ("Drum", 13470, -15390, 320),
-    ("TyreA", 11835, -15570, 15), ("TyreB", 11990, -17070, 70), ("TyreB", 10060, -14790, 120), ("TyreA", 9620, -14560, 210),
+    ("Drum", 12150, -16370, 20), ("Drum", 8850, -14775, 100), ("Drum", 11440, -14185, 200), ("Drum", 13478, -15362, 320),
+    ("TyreA", 11790, -15640, 15), ("TyreB", 12025, -17765, 70), ("TyreB", 10060, -14790, 120), ("TyreA", 9620, -14560, 210),
     ("TyreA", 10560, -15080, 300), ("TyreB", 11010, -17030, 40), ("TyreB", 13400, -16370, 250),
-    ("PalletBox", 12420, -15552, 2), ("PalletBox", 11000, -15470, 88), ("PalletBox", 11440, -16555, 271),
+    ("PalletBox", 12430, -15610, 2), ("PalletBox", 11000, -15470, 88), ("PalletBox", 11440, -16555, 271),
     ("Hedge", 10880, -15640, 90), ("Hedge", 10880, -15840, 90), ("Hedge", 10880, -16690, 90), ("Hedge", 10880, -17230, 90),
     ("Hedge", 10880, -17890, 90), ("Hedge", 10880, -18090, 90),
-    ("IvyA", 9150, -18522, SOUTH), ("IvyB", 10180, -18522, SOUTH), ("IvyA", 10610, -18520, SOUTH), ("IvyB", 11520, -18522, SOUTH),
-    ("IvyA", 10150, -14148, NORTH), ("IvyB", 10950, -14148, NORTH), ("IvyA", 12130, -14148, NORTH), ("IvyB", 13120, -14148, NORTH),
-    ("IvyB", 13522, -14850, EAST), ("IvyA", 13522, -15480, EAST), ("IvyB", 13522, -16330, EAST), ("IvyA", 13522, -17150, EAST), ("IvyB", 13522, -17980, EAST),
-    ("IvyA", 8808, -15620, WEST), ("IvyB", 8808, -16240, WEST), ("IvyA", 8808, -17150, WEST), ("IvyB", 8808, -18050, WEST),
-    ("IvyA", 12090, -17890, EAST),
+    # climbing plants in uneven groups, each with its own width and height
+    ("IvyA", 9080, -18522, SOUTH, 1.25, 1.05), ("IvyB", 9330, -18522, SOUTH, 1.0, 0.8), ("IvyB", 10470, -18522, SOUTH, 1.3, 1.1), ("IvyA", 10700, -18520, SOUTH, 0.9, 0.75),
+    ("IvyA", 11560, -18520, SOUTH, 1.35, 1.1), ("IvyB", 11810, -18520, SOUTH, 1.0, 0.85),
+    ("IvyA", 9930, -14148, NORTH, 1.2, 1.1), ("IvyB", 10190, -14148, NORTH, 1.1, 0.8), ("IvyB", 10960, -14148, NORTH, 0.9, 0.95),
+    ("IvyA", 12020, -14148, NORTH, 1.2, 1.12), ("IvyB", 12240, -14148, NORTH, 0.9, 0.7), ("IvyB", 13230, -14148, NORTH, 1.3, 1.0),
+    ("IvyA", 13522, -14620, EAST, 0.85, 0.8), ("IvyB", 13522, -15390, EAST, 1.0, 0.8), ("IvyA", 13522, -15660, EAST, 1.35, 1.12), ("IvyB", 13522, -15960, EAST, 1.0, 0.9),
+    ("IvyA", 13522, -17000, EAST, 1.2, 1.0), ("IvyB", 13522, -17240, EAST, 0.9, 0.75), ("IvyB", 13522, -18230, EAST, 1.1, 1.0),
+    ("IvyB", 8808, -15310, WEST, 0.9, 0.8), ("IvyA", 8808, -15540, WEST, 1.3, 1.1), ("IvyA", 8808, -17080, WEST, 1.0, 0.85), ("IvyB", 8808, -17300, WEST, 1.25, 1.08),
+    ("IvyA", 12090, -17890, EAST, 1.15, 0.95),
 ]
 PLACE += [("Stones", 10958, y, 90) for y in range(-15800, -16200, -200)] + [("Stones", 10958, y, 90) for y in range(-16600, -17400, -200)]
 PLACE += [("Stones", 10958, y, 90) for y in range(-17700, -18300, -200)]
@@ -49,11 +54,11 @@ BUSHES = [(8890, -15290, 0.8), (10700, -14230, 0.8), (13440, -18420, 0.7), (8880
 
 # wall lamps: x, y, yaw, lumens, radius
 LAMPS = [
-    (11520, -18520, SOUTH, 900, 1300), (9850, -18520, SOUTH, 900, 1400), (8808, -15820, WEST, 800, 1300), (8808, -17350, WEST, 800, 1300),
-    (10420, -14148, NORTH, 800, 1300), (13522, -17230, EAST, 650, 1300), (12930, -18522, SOUTH, 160, 800),
+    (11300, -18520, SOUTH, 800, 1300), (9850, -18520, SOUTH, 900, 1400), (8808, -16300, WEST, 900, 1400), (8808, -14990, WEST, 700, 1200),
+    (10420, -14148, NORTH, 800, 1300), (13522, -16620, EAST, 900, 1300), (13522, -17760, EAST, 1000, 1400), (12930, -18522, SOUTH, 260, 900), (12200, -18522, SOUTH, 120, 800), (9390, -14148, NORTH, 700, 1200),
 ]
 LAMP_Z, WARM = 300.0, (1.0, 0.80, 0.55, 1.0)
-LENS = V(0, 38, -8)                                           # middle of the pane, from the model
+LENS = V(0, 49, -10)                                         # middle of the pane, from the model
 
 
 def log(m):
@@ -82,6 +87,7 @@ def put(sub, mesh, at, rot, label, solid, cull, scale=1.0, tags=()):
     if not solid:
         k.set_collision_profile_name("NoCollision")
     k.set_cull_distance(cull)
+    k.set_editor_property("world_position_offset_disable_distance", 2200)       # no wind far away
     a.set_editor_property("tags", list(tags))
     return a
 
@@ -93,10 +99,14 @@ def do_map():
         if a.get_actor_label().startswith(TAG):
             sub.destroy_actor(a)
     skip, rnd = others(sub), random.Random(187)
-    for i, (n, x, y, yaw) in enumerate(PLACE):
-        z = ground(world, x + (60 if yaw == WEST else -60 if yaw == EAST else 0), y + (60 if yaw == SOUTH else -60 if yaw == NORTH else 0), skip)
+    for i, (n, x, y, yaw, *wide) in enumerate(PLACE):
+        off = 60 if n[:3] in ("Bed", "Ivy") else 0                      # on the ground in front of the wall, not on its foot
+        z = ground(world, x + (off if yaw == WEST else -off if yaw == EAST else 0), y + (off if yaw == SOUTH else -off if yaw == NORTH else 0), skip)
         soft = n.startswith("Ivy") or n == "Stones"
         a = put(sub, N + n, V(x, y, z), unreal.Rotator(0, 0, yaw), "%02d_%s" % (i, n), not soft, 14000 if n[:3] in ("Ivy", "Bed", "Hed") else 7000)
+        skip.append(a)
+        if wide:
+            a.set_actor_scale3d(V(wide[0], 1.0, wide[1]))
         if n == "Stones":
             a.static_mesh_component.set_editor_property("cast_shadow", False)
     for i, (x, y, s) in enumerate(BUSHES):
@@ -108,13 +118,13 @@ def do_map():
         g.static_mesh_component.set_editor_property("cast_shadow", False)
         g.static_mesh_component.set_default_custom_primitive_data_float(0, 1.0)
         p = unreal.Transform(at, rot, V(1, 1, 1)).transform_location(LENS + V(0, 0, -6))
-        a = sub.spawn_actor_from_class(unreal.SpotLight, p, unreal.Rotator(0.0, -62.0, yaw + 90.0))
+        a = sub.spawn_actor_from_class(unreal.SpotLight, p, unreal.Rotator(0.0, -55.0, yaw + 90.0))
         a.set_actor_label(TAG + "WallLamp_%d_Light" % i)
         a.set_folder_path(FOLDER)
         a.set_editor_property("tags", ["NightLamp"])
         k = a.light_component
         k.set_mobility(unreal.ComponentMobility.MOVABLE)
-        for key, v in (("intensity_units", unreal.LightUnits.LUMENS), ("specular_scale", 0.3), ("source_radius", 10.0), ("max_draw_distance", 5500.0), ("max_distance_fade_range", 1200.0)):
+        for key, v in (("intensity_units", unreal.LightUnits.LUMENS), ("specular_scale", 0.3), ("source_radius", 10.0), ("max_draw_distance", 4800.0), ("max_distance_fade_range", 1200.0)):
             k.set_editor_property(key, v)
         k.set_intensity(lumens)
         k.set_light_color(unreal.LinearColor(*WARM))
@@ -156,6 +166,16 @@ def sow(world, skip, rnd):
     log("%d tufts" % len(tf))
 
 
+def do_tone():
+    for n, bright, colour in (("IvyA", 0.55, 0.85), ("IvyB", 0.55, 0.85), ("Hedge", 0.72, 0.9)):
+        path = "%s/Textures/T_Dorm_Garden_%s_BC" % (DEST, n)
+        t = unreal.load_asset(path)
+        t.set_editor_property("adjust_brightness", bright)
+        t.set_editor_property("adjust_saturation", colour)
+        EAL.save_asset(path, only_if_is_dirty=False)
+    log("tone set")
+
+
 def do_check():
     sub, world = west.load()
     acts, box = sub.get_all_level_actors(), {}
@@ -185,4 +205,4 @@ def do_check():
 
 if __name__ == "__main__":
     for step in sys.argv[1:]:
-        {"map": do_map, "check": do_check}[step]()
+        {"map": do_map, "check": do_check, "tone": do_tone}[step]()

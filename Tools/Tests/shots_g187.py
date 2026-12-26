@@ -221,6 +221,11 @@ def tick(dt):
     if S["samples"] is not None:
         S["samples"].append((dt * 1000.0, L.get_unit_times_ms().w))
     S["t"] += dt
+    S["way"] = S.get("way", 0.0) + dt
+    if S["way"] > 6.0 and S["cam"]:                                          # does the yard's guard still get about?
+        S["way"] = 0.0
+        g = [a for a in G.get_all_actors_of_class(world(), unreal.AI_GuardPatrol) if a.get_actor_location().x > 8000]
+        log("guard " + " ".join("%.0f,%.0f" % (a.get_actor_location().x, a.get_actor_location().y) for a in g))
     if S["todo"] and S["t"] >= S["todo"][0][0]:
         S["t"] = 0.0
         _, fn, a = S["todo"].pop(0)
