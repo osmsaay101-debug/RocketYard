@@ -17,7 +17,7 @@ opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 OUT = opt.get("out", unreal.SystemLibrary.get_project_directory() + "Saved/G128")
 TABLES = {"cards": (unreal.PistiTable, unreal.Vector(1900.0, 530.0, 1.6), 7.0), "okey": (unreal.OkeyTable, unreal.Vector(1900.0, 160.0, 1.6), -9.0)}  # YardSpot, SpawnForCellblock
 STOOL = 71.0                                                                # ASeatedGameTable
-VIEW = {"cards": (4.0, 124.0, -52.0, 74.0), "okey": (2.0, 126.0, -48.7, 76.0)}      # SeatEye x and z, SeatViewPitch, SeatFov
+VIEW = dict.fromkeys(("cards", "okey"), (-39.0, 146.0, -32.3, 84.0))        # SeatEye x and z, SeatViewPitch, SeatFov (G-174)
 if "view" in opt:
     VIEW = dict.fromkeys(VIEW, tuple(float(v) for v in opt["view"].split(",")))
 SPOTS = ((-52, 0), (0, 72), (0, -72), (-45, 60), (-45, -60), (-80, 0), (-20, 105), (-20, -105))   # StandUp

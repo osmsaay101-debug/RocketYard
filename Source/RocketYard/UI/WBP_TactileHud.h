@@ -93,6 +93,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|TactileHud")
 	FString GetShownStatus() const;
 
+	/** G-174: the note stuck to a thing of the station (empty: none on the screen) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|TactileHud")
+	FString GetShownTag() const;
+
+	/** G-174: only the thin line shows, not the card */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|TactileHud")
+	bool IsShowingThin() const { return bThinApplied; }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|TactileHud")
 	int32 NumShownMeters() const { return ShownMeters; }
 
@@ -130,6 +138,8 @@ private:
 	void BuildLayout();
 	void BuildMeterRow(int32 Index);
 	void BuildControlRow(int32 Index);
+	void BuildInfoRow();
+	void BuildTag();
 
 	/** Reads the local player's station or tool job into PolledState; false: nothing to show */
 	bool PollState();
@@ -141,6 +151,10 @@ private:
 	void PaintTone(const FLinearColor& Color);
 	/** G-128: the pointer of a station whose view stands still */
 	void MovePointer(const AActor* Station);
+	/** G-174: the note, over its place in the world */
+	void MoveTag();
+	/** Where a point of the world is on the screen, as a part of its width and height (false: behind the eye) */
+	bool ScreenPart(const FVector& World, FVector2D& OutPart) const;
 	void SetMeterShown(FRYTactileHudMeterRow& Row, float V);
 	void ParseHint(const FText& Hint);
 	static FText FallbackTitle(const AActor* Station);
@@ -168,6 +182,9 @@ private:
 
 	UPROPERTY(Transient) TArray<FRYTactileHudMeterRow> MeterRows;
 	UPROPERTY(Transient) TArray<FRYTactileHudControlRow> ControlRows;
+	UPROPERTY(Transient) FRYTactileHudControlRow InfoRow;
+	UPROPERTY(Transient) TObjectPtr<UBorder> TagTape;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TagText;
 
 	/** The last state read (reused, so polling does not allocate new arrays) */
 	FRYTactileHudState PolledState;
@@ -176,7 +193,9 @@ private:
 	/** The panel placement now applied (bottom centre or aside, FRYTactileHudState::bPanelAside) */
 	bool bPanelAsideApplied = false;
 	float AsideHeightApplied = 0.6f;
+	float BottomOffsetApplied = -1.f;
 	bool bThinApplied = false;
+	ERYTactileHudTone TagTone = ERYTactileHudTone::Neutral;
 	bool bWantVisible = false;
 	float ShowAlpha = 0.f;
 	float PollTimer = 0.f;
@@ -193,6 +212,8 @@ private:
 	float ProgressShown = -1.f;
 	float ProgressApplied = -1.f;
 	bool bPopDone = true;
+	FString LastStatus;
+	FString LastTail;
 	FString LastTitleRaw;
 	FText CachedFallbackTitle;
 	FLinearColor StripTarget = FLinearColor::White;

@@ -383,6 +383,11 @@ void ACH_Prisoner::HandleSprintStop()
 
 void ACH_Prisoner::HandleToggleInventory()
 {
+	if (ASeatedGameTable* Table = ASeatedGameTable::SatOn(this)) // G-174: at a game table the same key opens and closes its card
+	{
+		Table->LocalToggleInfo();
+		return;
+	}
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
 	{
 		PC->ToggleInventoryUI();

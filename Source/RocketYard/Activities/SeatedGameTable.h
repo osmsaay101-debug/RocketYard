@@ -2,6 +2,8 @@
 // [F] and getting up again, who sits where, and the clock that keeps anybody from holding the others up. The games themselves are in the tables.
 // G-128: they stand in the yard, tea and ashtrays on them. Whoever sits there sees the whole table and what he holds in one view that never
 // moves: the mouse moves a pointer over it.
+// G-174: that view looks over his shoulder at the table and at whoever sits round it, no longer straight down. One thin line at the lower edge
+// says what can be done now; the card with the points opens beside the table with [Tab] and closes with it.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -63,6 +65,13 @@ public:
 	float GetSeatFov() const { return SeatFov; }
 	int32 SeatOf(const ACH_Prisoner* Prisoner) const;
 
+	/** G-174, on the machine of whoever sits here ([Tab]): the whole card beside the table, or only the line at the lower edge */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|GameTable")
+	void LocalToggleInfo();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GameTable")
+	bool IsInfoOpen() const { return bInfoOpen; }
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -107,10 +116,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.0"))
 	float AskPause = 8.f;
 
-	/** G-139: how fast the pointer is, as degrees of view for one unit of the mouse (the view itself turns 2.5). 1.0 is about the pointer of Windows;
-	 *  the player's own mouse setting comes on top */
+	/** G-139: how fast the pointer is, as degrees of view for one unit of the mouse (the view itself turns 2.5). G-174: 0.9 in the wider view is the
+	 *  pointer of Windows at 1920 x 1080: one way of the mouse is always the same part of the picture, on every screen and at every frame rate.
+	 *  The player's own mouse setting comes on top */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
-	float PointerSpeed = 1.f;
+	float PointerSpeed = 0.9f;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|GameTable")
 	TObjectPtr<UStaticMeshComponent> TableMesh;
@@ -149,12 +159,15 @@ protected:
 	/** From the middle of the table to a stool: somebody sits on it / it is pushed under the table */
 	float StoolOut = 71.f;
 	float StoolIn = 52.f;
-	/** The view that holds the whole table and the own hand or rack */
-	FVector SeatEye = FVector(4.f, 0.f, 124.f);
-	float SeatViewPitch = -52.f;
-	float SeatFov = 74.f;
+	/** The view that holds the whole table, the own hand or rack and the faces of the others. G-174: from behind his shoulders, not from above the
+	 *  table (it was (4, 0, 124), -52 and 74): nobody looks down at his own feet any more. Also at 4:3; wider screens see more on both sides. */
+	FVector SeatEye = FVector(-39.f, 0.f, 146.f);
+	float SeatViewPitch = -32.3f;
+	float SeatFov = 84.f;
 	/** The panel stays beside the far half of the table: what lies near him on the right is his own */
 	static constexpr float PanelHeight = 0.36f;
+	/** G-174: the thin line, above the lower edge of the screen (the hotbar is hidden here): it covers the wood of the table and nothing on it */
+	static constexpr float LineOffset = 12.f;
 	/** In a corner on the right of every stool (as SeatFrame), clear of all that is played */
 	FVector2D TeaSpot = FVector2D(-40.4f, 40.4f);
 	FVector2D AshtraySpot = FVector2D(-29.4f, 40.7f);
@@ -248,6 +261,13 @@ protected:
 	int32 AskChoice(int32 Me, bool bAlt) const;
 	/** "Kalk", the last control of every panel here */
 	static FRYTactileHudControl UpControl();
+	/** G-174: the mouse as the panels of these tables write it */
+	static FText KeyLeft() { return INVTEXT("Sol Tık"); }
+	static FText KeyRight() { return INVTEXT("Sağ Tık"); }
+	static FText KeyMouse() { return INVTEXT("Fare"); }
+	static FText KeyWheel() { return INVTEXT("Tekerlek"); }
+	/** G-174, last: makes the full panel the thin line, or leaves the card as it is while he has it open */
+	void TrimHud(FRYTactileHudState& Out) const;
 	/** True while one still moves */
 	bool UpdateStools(float DeltaSeconds, bool bAtOnce);
 	void WakeUp();
@@ -291,6 +311,13 @@ protected:
 	FVector2D Pointer = FVector2D::ZeroVector;
 	/** He came to the table seeing himself from behind, and gets that view back */
 	bool bWasThirdPerson = false;
+	/** G-174: he has the card with the points open */
+	bool bInfoOpen = false;
+	/** G-174: his eye is behind his shoulders now: whoever stands there is left out of this one view (nobody else notices) */
+	void KeepViewFree(bool bSits);
+	TArray<TWeakObjectPtr<AActor>> LeftOut;
+	TWeakObjectPtr<APlayerController> LeftOutFor;
+	double NextLook = 0.0;
 	/** What the pointer points at, as if he looked there */
 	FRYTactileAim PointerAim() const;
 	/** Moves the pointer onto a point of the world, as the mouse would */
