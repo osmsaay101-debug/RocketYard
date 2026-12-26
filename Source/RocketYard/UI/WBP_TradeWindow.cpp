@@ -371,7 +371,13 @@ void UWBP_TradeWindow::RefreshWhoPays(const FGoods& G)
 		const bool bHere = Buyer == Trader->BuyerId;
 		AddLine(FRYTrade::GetBuyerName(Buyer).ToString(), bHere ? G.Price : FRYTrade::GetPriceToday(GetWorld(), Buyer, G.Item), bHere);
 	}
-	AddLine(TEXT("Diğerleri"), FRYTrade::GetPriceToday(GetWorld(), NAME_None, G.Item), !Buyers.Contains(Trader->BuyerId));
+	const int32 Plain = FRYTrade::GetPriceToday(GetWorld(), NAME_None, G.Item);
+	const bool bOneOfThem = !Buyers.Contains(Trader->BuyerId);
+	if (bOneOfThem && G.Price != Plain) // G-172: he pays less than the others tonight
+	{
+		AddLine(FRYTrade::GetBuyerName(Trader->BuyerId).ToString(), G.Price, true);
+	}
+	AddLine(TEXT("Diğerleri"), Plain, bOneOfThem && G.Price == Plain);
 }
 
 void UWBP_TradeWindow::SetCount(int32 NewCount)
