@@ -200,6 +200,14 @@ void ASportsBall::SetBallVelocity(const FVector& Velocity)
 	Body->SetPhysicsLinearVelocity(Velocity);
 }
 
+void ASportsBall::HoldInNet(const FVector& Velocity)
+{
+	if (HasAuthority() && !GetAttachParentActor() && Body->IsSimulatingPhysics())
+	{
+		SetBallVelocity(Velocity);
+	}
+}
+
 void ASportsBall::Kick(const ACH_Prisoner* Kicker, float Charge)
 {
 	if (!HasAuthority() || !Kicker || GetAttachParentActor() || !Body->IsSimulatingPhysics())
@@ -679,19 +687,10 @@ void ASportsBall::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	const FVector InGoal = bGoal ? OtherActor->GetActorTransform().InverseTransformPosition(GetActorLocation()) : FVector::ZeroVector;
 	if (bGoal && InGoal.Y < -BallRadius)
 	{
-		// Behind the line it is the net: it catches the ball instead of throwing it back. On top of it (G-151) only the fall is caught, so it rolls off
-		if (InGoal.Z < RYFootballGoal::BarZ)
+		// Behind the line lie the weights and the ground bar; the net itself is no wall (G-192, UGoalNetComponent)
+		if (Change > 120.f)
 		{
-			if (Change > 30.f) // not when it only lies against it: it can be kicked out again
-			{
-				const FVector FromNet = (GetActorLocation() - Hit.ImpactPoint).GetSafeNormal();
-				const FVector Velocity = Body->GetPhysicsLinearVelocity();
-				SetBallVelocity((Velocity - FromNet * FMath::Max(0.0, Velocity | FromNet) * NetCatch) * FVector(0.3f, 0.3f, 0.8f));
-			}
-		}
-		else if (Change > 120.f)
-		{
-			SetBallVelocity(Body->GetPhysicsLinearVelocity() * FVector(0.7f, 0.7f, 0.3f));
+			SetBallVelocity(Body->GetPhysicsLinearVelocity() * FVector(0.5f, 0.5f, 0.5f));
 		}
 		return;
 	}

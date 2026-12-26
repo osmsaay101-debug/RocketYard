@@ -9,6 +9,7 @@ G-151: bigger goals that stand before the wall, the pitch's lines to match, and 
   view    out=C:/... pictures with the scoreboard, nothing is saved
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/place_football_g151.py import"
+G-192: the goal's net is a mesh of its own now. After a new SM_Dorm_Goal.fbx run Tools/Blender/split_goal_net_g192.py and Tools/UE5/create_goal_net_g192.py.
 place_dorm_west_g27.py import SM_Dorm_Goal would bring back a goal whose net is its own collision: run "import" of this file after it.
 """
 import os
@@ -25,7 +26,8 @@ GOAL_LINE = 165.0                                             # from the pitch's
 # material, hulls in the file (-1: its own triangles are its collision), detail levels (triangles, screen size)
 MESHES = {
     "SM_Dorm_PitchGround": ("MI_Dorm_PitchGround", -1, ()),
-    "SM_Dorm_Goal": ("MI_Dorm_Goal", 10, ((1.0, 1.0), (0.45, 0.36), (0.15, 0.13), (0.045, 0.054))),
+    "SM_Dorm_Goal": ("MI_Dorm_Goal", 5, ((1.0, 1.0), (0.45, 0.36), (0.15, 0.13), (0.045, 0.054))),
+    "SM_Dorm_GoalNet": ("MI_Dorm_GoalNet", 5, ((1.0, 1.0), (0.45, 0.36), (0.15, 0.13), (0.045, 0.054))),    # G-192: create_goal_net_g192.py makes its material
     "SM_Dorm_Scoreboard": ("MI_Dorm_Scoreboard", 5, ((1.0, 1.0), (0.45, 0.30), (0.15, 0.10))),
     "SM_Dorm_ScoreCard_Red": ("MI_Dorm_ScoreCard", 0, ((1.0, 1.0), (0.40, 0.09), (0.12, 0.03))),
     "SM_Dorm_ScoreCard_Blue": ("MI_Dorm_ScoreCard", 0, ((1.0, 1.0), (0.40, 0.09), (0.12, 0.03))),
@@ -78,8 +80,13 @@ def do_import():
     for n in ("Scoreboard", "ScoreParts"):
         west.instance("MI_Dorm_" + n, "M_Dorm_Baked", {s: "T_Dorm_%s_%s" % (n, s) for s in sides})
     west.instance("MI_Dorm_ScoreCard", "M_Dorm_ScoreCard", dict({s: "T_Dorm_ScoreParts_" + s for s in sides}, Digits="T_Dorm_ScoreDigitMask"))
+    import_meshes(MESHES)
+
+
+def import_meshes(names):
     sm = editor()
-    for name, (mat, hulls, lods) in MESHES.items():
+    for name in names:
+        mat, hulls, lods = MESHES[name]
         path = DEST + "/" + name
         old = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
         if old:
