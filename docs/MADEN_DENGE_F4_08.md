@@ -1,5 +1,7 @@
 # Maden Dengesi Hesap Tablosu (`F4-08`)
 
+*Güncel fiyatlar, gün uzunluğu ve kotalar: `docs/tasarim/ekonomi_g172.md` (G-172).*
+
 `Content/Data/DT_MineCosts.csv` ve `Content/Data/DT_WorkDrops.csv` tabloları derleme gerektirmeden düzenlenebilir.
 
 ## Eski vs Yeni 2. Katman Açılış Maliyeti

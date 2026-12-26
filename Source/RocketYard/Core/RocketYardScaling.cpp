@@ -1,4 +1,6 @@
 #include "Core/RocketYardScaling.h"
+#include "Core/GS_IslandState.h"
+#include "Core/RYEconomy.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 
@@ -13,13 +15,21 @@ int32 URocketYardScalingLibrary::GetActivePlayerCount(const UObject* WorldContex
 	return FMath::Clamp(GS->PlayerArray.Num(), 1, MaxPlayers);
 }
 
+int32 URocketYardScalingLibrary::GetTeamSize(const UObject* WorldContextObject)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	const AGS_IslandState* Island = World ? World->GetGameState<AGS_IslandState>() : nullptr;
+	return Island ? FMath::Clamp(Island->PeakPlayers, 1, MaxPlayers) : GetActivePlayerCount(WorldContextObject);
+}
+
+int32 URocketYardScalingLibrary::GetTeamPrice(const UObject* WorldContextObject, int32 TablePrice)
+{
+	return FRYEconomyRow::Get().GetTeamPrice(TablePrice, GetTeamSize(WorldContextObject));
+}
+
 float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
 {
-	if (PlayerCount <= 1)
-	{
-		return 0.50f;
-	}
-	return 0.35f + 0.15f * static_cast<float>(FMath::Clamp(PlayerCount, 2, MaxPlayers));
+	return FRYEconomyRow::Get().GetTeamFactor(PlayerCount);
 }
 
 float URocketYardScalingLibrary::GetDayQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Day)

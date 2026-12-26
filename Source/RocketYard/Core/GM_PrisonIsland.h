@@ -26,14 +26,15 @@ public:
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float DayDuration = 720.f;
+	/** G-172: InitGame reads the three of them from DT_Economy */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
+	float DayDuration = 2160.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
 	float EveningBridgeDuration = 60.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float NightDuration = 420.f;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
+	float NightDuration = 840.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
 	float SuspicionInspectionThreshold = 50.f;
@@ -50,7 +51,7 @@ public:
 
 	/** G-02: the black market's weight next to the DT_NightBoats SpawnWeights, on a night it is not forced */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
-	float BlackMarketSpawnWeight = 25.f;
+	float BlackMarketSpawnWeight = 100.f;
 
 	/** G-09: the casino ship's weight next to the DT_NightBoats SpawnWeights. It never comes with the black market (one boat
 	 *  a night always buys goods) or the club (both need the same side of the pier). */
@@ -135,10 +136,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	bool IsQuotaItem(FName ItemId) const;
 
-	/** Paid to every prisoner when the daily quota is complete at nightfall */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Economy")
-	int32 QuotaRewardCash = 150;
-
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void ContributeToSharedVault(int32 Amount);
 
@@ -206,7 +203,6 @@ private:
 	TObjectPtr<URY_SaveGame> PendingLoad;
 
 	bool bLoadedFromSave = false;
-	int32 LoadedDay = 0;
 	int32 NextJoinSlot = 0;
 	float SolitaryCheckTimer = 0.f;
 
