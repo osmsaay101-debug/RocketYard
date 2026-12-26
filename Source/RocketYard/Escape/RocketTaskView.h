@@ -112,5 +112,4 @@ private:
 	TSharedPtr<RYRocket::FLogic> Shown;
 	/** Seconds the others' picture still moves */
 	float Settles = 0.f;
-	FRYSoundThrottle Rub;
 };

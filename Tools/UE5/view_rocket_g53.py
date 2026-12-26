@@ -3,7 +3,7 @@
   UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,bare,flat,old] [yaw=180] [parts=3] [site=1] [WorkLight_1=lumens,aim,outer,inner] [sitter=1 body=<skeletal mesh>] [door=110] [aim=<cm>]"
   parts: how many of the twelve are on. sets: new = the scrap rocket, bare = the skeleton without parts, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
   G-173 (with site=1): tasks=Rivets:1:4:1.78,Cables:0:3:1.33 = the close-up of a task of the rig: name, stage, seconds the bot has worked, width : height of the screen;
-  fill=0.25: light for those. prelaunch=3: the show before the launch, so many seconds after it began.
+  fill=0.25: light for those. sets: plain = without the details of G-173, lit = the show before the launch, prelaunch=4 seconds after it began (last, it stays on).
 """
 import math
 import sys
@@ -189,11 +189,11 @@ for which in opt.get("sets", "new").split(","):
         m.set_visibility(which == "old")
     for m in NEW + LAMPS:
         m.set_visibility(which != "old" and not (which == "bare" and m in PARTS) and not (which == "plain" and m.get_name().startswith("PartDetail_")))  # plain: without the details of G-173
-    if SITE and opt.get("prelaunch"):  # G-173
+    if which == "lit":  # G-173
         SITE.switch_prelaunch(True)
-        for show in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.RocketPrelaunchFX):
-            show.debug_advance(float(opt["prelaunch"]), at(*list(VIEWS.values())[0][0]))
-            log("lamps lit: %d" % sum(m.is_visible() for m in show.get_components_by_class(unreal.StaticMeshComponent)))
+        SHOW = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.RocketPrelaunchFX)[0]
+        SHOW.debug_advance(float(opt.get("prelaunch", 4)), at(*list(VIEWS.values())[0][0]))
+        log("lamps lit: %d" % sum(m.is_visible() for m in SHOW.get_components_by_class(unreal.StaticMeshComponent)))
     for m in LAMPS if not SITE else []:
         m.set_cast_shadows(which in ("new", "bare") and m is LAMPS[0])
     unreal.AutomationLibrary.finish_loading_before_screenshot()
@@ -202,6 +202,8 @@ for which in opt.get("sets", "new").split(","):
         a, b = at(*a), at(*b)
         cap.set_actor_location_and_rotation(a, unreal.MathLibrary.find_look_at_rotation(a, b), False, False)
         c.fov_angle = fov
+        if which == "lit":
+            SHOW.debug_advance(0.1, a)  # the steam turns to the camera
         for _ in range(10):
             c.capture_scene()
         unreal.AutomationLibrary.finish_loading_before_screenshot()
