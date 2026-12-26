@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "Escape/RocketFlight.h"
 #include "Escape/RocketHush.h"
 #include "Tactile/RYTactileFX.h"
 #include "Tactile/RYTactileStation.h"
@@ -83,7 +84,7 @@ struct FRocketRigHand
  * - G-160: a second player can hold the lever beside the rig (ARocketRigHelper). The work is loud; too loud and a guard listens behind the
  *   hidden door (RocketHush.h).
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
- * Everything that flies hangs on RocketRoot; the launch FX controller moves it on every machine.
+ * Everything that flies hangs on RocketRoot; every machine moves it by itself, from the server's time of the ignition (G-173, RocketFlight.h).
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface, public IRYTactileStation
@@ -216,6 +217,19 @@ public:
 
 	/** Everything of the rocket that flies */
 	USceneComponent* GetRocketRoot() const { return RocketRoot; }
+	/** What stays: where the rocket stood */
+	USceneComponent* GetPadRoot() const { return PadRoot; }
+
+	/** G-173: seconds since the motors were lit, as this machine shows it; below 0 before that */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	float GetFlightSeconds() const { return static_cast<float>(FlightSeconds); }
+	/** How high it is above its pad (cm), as this machine shows it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	float GetFlightHeight() const { return static_cast<float>(Flight.Height); }
+	/** It is out of sight */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsFlightOver() const { return FlightSeconds >= FRocketFlightRow::Get().Total(); }
+	const FRYFlightState& GetFlight() const { return Flight; }
 
 	/** On the rocket's floor or in the air right above it */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -261,8 +275,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_TriggerLaunchFX();
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
@@ -346,9 +358,23 @@ protected:
 	void UpdateCrates();
 	float DoorYaw = 0.f;
 	float NextCrateCheck = 0.f;
-	/** Seconds since this machine learned of the launch (counts to 1); who saw no lift-off by then joined later */
-	float SinceLaunch = 0.f;
-	bool bSawLaunch = false;
+
+	// ---- G-173: the flight
+
+	/** The server's clock (AGameStateBase::GetServerWorldTimeSeconds) when the motors were lit; below 0: not yet */
+	UPROPERTY(Replicated)
+	double LaunchedAt = -1.0;
+	/** This machine's own: it runs on smoothly and is drawn towards the server's */
+	double FlightSeconds = -1.0;
+	FRYFlightState Flight;
+	bool bRocketGone = false;
+	void TickFlight(float DeltaSeconds);
+	void BeginFlight();
+	/** DT_RocketFlight stays loaded while there is a site */
+	UPROPERTY(Transient)
+	TObjectPtr<const UObject> FlightTable;
+	/** Server: who has seen the end screen */
+	TSet<TWeakObjectPtr<const APC_PrisonerController>> ToldResults;
 
 	/** The [E] spot of the red button; every machine has its own */
 	UPROPERTY(Transient)
