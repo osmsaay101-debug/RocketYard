@@ -27,12 +27,14 @@ V, R, RL = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary
 KINDS = {"slot": "Slot", "wheel": "Wheel", "blackjack": "Blackjack", "roulette": "Roulette"}
 PARTS = "/Game/Art/Ships/Casino"
 # G-168. In the ships' velvet (specular 0.32) every lamp was mirrored in the cloth, and the full ivory of the roulette numbers burnt out in the wide open eye of the night.
-# Print is the most a white mark may have, Dye the most a strong colour may have (the red behind a number); the cloth itself and all darker colours stay as they are.
-FELT = {"MacroAmt": 0.4, "RoughMin": 0.93, "Specular": 0.04, "Print": 0.36, "Dye": 0.2}
+# Print is the most a white mark may have, Dye the most a strong colour may have (the red behind a number), Ground darkens the cloth, its green fields and everything else that is dark.
+FELT = {"MacroAmt": 0.4, "RoughMin": 0.93, "Specular": 0.04, "Print": 0.38, "Dye": 0.18, "Ground": 0.5}
 CLOTH = """
 float Top = max(VC.r, max(VC.g, VC.b)), Low = min(VC.r, min(VC.g, VC.b));
-float Most = lerp(Print, Dye, saturate((Top - Low) / max(Top, 0.001)));
-float3 Col = BC * VC * min(1.0, Most / max(Top, 0.001));
+float Gold = saturate(2.0 * (min(VC.r, VC.g) - VC.b) / max(Top, 0.001) - 0.5);      // stays gold instead of turning brown
+float Green = saturate(2.0 * (VC.g - max(VC.r, VC.b)) / max(Top, 0.001) - 0.5);     // the field of the 0 belongs to the cloth
+float Most = lerp(Print, Dye * lerp(1.0, 1.6, Gold), saturate((Top - Low) / max(Top, 0.001)));
+float3 Col = BC * VC * min(1.0, Most / max(Top, 0.001)) * lerp(1.0, Ground, max(1.0 - smoothstep(0.15, 0.22, Top), Green));
 Col *= 1.0 + ((M.r - 0.5) * 0.55 + (M2.b - 0.5) * 0.22) * MacroAmt;                // the slow tones of M_DormB_Master
 Col *= lerp(float3(1, 1, 1), float3(1.05, 1.0, 0.90), (M.b - 0.5) * 2.0 * MacroAmt);
 Rough = max(ORM.g, RoughMin); Occ = ORM.r * Shade;
