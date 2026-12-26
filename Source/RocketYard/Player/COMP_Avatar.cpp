@@ -60,6 +60,9 @@ namespace RYAvatarWear
 	const FVector LampMiddle(0.0, -2.0, 144.5);
 	const FVector LampOnHead = HeadRoot + (LampMiddle + FVector(5.56, -1.53, 1.42) - HeadRoot) * HeadBy - LampMiddle;
 	constexpr float LampSize = 1.12f * HeadBy;
+	/** Without a hat and without hair the strap comes down to the forehead */
+	const FVector LampOnBald(0.0, -0.5, -7.0);
+	constexpr float LampSizeOnBald = 1.02f;
 	/** HeadSize grows the head about this point by so much, HeadWide mostly sideways (avatar_kit_g161.py: w_headsize, w_headwide) */
 	const FVector HeadMiddle = HeadRoot + (FVector(3.25, -6.2, 121.5) - HeadRoot) * HeadBy;
 	constexpr float HeadGrows = 0.12f, HeadWidens = 0.05f;
@@ -475,11 +478,12 @@ bool UCOMP_Avatar::GetCard(FTransform& OutCard) const
 
 void UCOMP_Avatar::GetHeadlamp(FVector& OutShift, float& OutScale) const
 {
-	const FRYAvatarPartRow* Hat = RowOf(ERYAvatarSlot::Hat);
+	const FRYAvatarPartRow* Under = RowOf(ERYAvatarSlot::Hat);
+	Under = Under ? Under : RowOf(ERYAvatarSlot::Hair);
 	const float Grows = HeadGrows * Look.Shape(ERYAvatarShape::HeadSize);
-	OutScale = LampSize * (Hat ? Hat->HeadlampScale : 1.f) * (1.f + Grows + HeadWidens * Look.Shape(ERYAvatarShape::HeadWide)) * (1.f + HeightStep * Look.Shape(ERYAvatarShape::Height));
+	OutScale = LampSize * (Under ? Under->HeadlampScale : LampSizeOnBald) * (1.f + Grows + HeadWidens * Look.Shape(ERYAvatarShape::HeadWide)) * (1.f + HeightStep * Look.Shape(ERYAvatarShape::Height));
 	// the lamp's own middle is the head's, 20 cm above the point everything grows from
-	OutShift = LampOnHead + (Hat ? Hat->HeadlampShift * HeadBy : FVector::ZeroVector) + (LampMiddle + LampOnHead - HeadMiddle) * FVector(0.0, 1.0, 1.0) * Grows;
+	OutShift = LampOnHead + (Under ? Under->HeadlampShift : LampOnBald) * HeadBy + (LampMiddle + LampOnHead - HeadMiddle) * FVector(0.0, 1.0, 1.0) * Grows;
 }
 
 FLinearColor UCOMP_Avatar::GetSkinTone() const

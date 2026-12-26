@@ -191,7 +191,7 @@ struct ROCKETYARD_API FRYAvatarPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	TArray<FVector> CardMoves;
 
-	/** Hats: where the headlamp's strap goes round them, against its place on the bare head (rest pose, cm), and its size */
+	/** Hats, and hair without a hat: where the headlamp's strap goes round them, against its place on the bare head (rest pose, cm), and its size */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	FVector HeadlampShift = FVector::ZeroVector;
 

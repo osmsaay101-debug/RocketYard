@@ -229,7 +229,20 @@
   "Hat_NeckFlap": {"HeadlampShift": [0, -1, 0], "HeadlampScale": 1.06},
   "Hat_CardVisor": {"HeadlampShift": [0, -0.5, -2.5], "HeadlampScale": 1},
   "Hat_Striped": {"HeadlampShift": [0, -1, -0.5], "HeadlampScale": 1.075},
-  "Hat_Paper": {"HeadlampShift": [0, -0.5, -2], "HeadlampScale": 1.08}
+  "Hat_Paper": {"HeadlampShift": [0, -0.5, -2], "HeadlampScale": 1.08},
+  "Hair_Horseshoe": {"HeadlampShift": [0, -0.5, -7], "HeadlampScale": 1.02},
+  "Hair_Buzz": {"HeadlampShift": [0, -1, -6.5], "HeadlampScale": 1.01},
+  "Hair_Cropped": {"HeadlampShift": [0, -0.5, -6.5], "HeadlampScale": 1.02},
+  "Hair_SidePart": {"HeadlampShift": [0, 0, -5.5], "HeadlampScale": 1.15},
+  "Hair_Slick": {"HeadlampShift": [0, -2, -5], "HeadlampScale": 1.075},
+  "Hair_Bun": {"HeadlampShift": [0, -1.5, -5.5], "HeadlampScale": 1.03},
+  "Hair_FlatTop": {"HeadlampShift": [0, 0, 0], "HeadlampScale": 1.1},
+  "Hair_Messy": {"HeadlampShift": [0, 0, -6], "HeadlampScale": 1.2},
+  "Hair_Long": {"HeadlampShift": [0, -2, -6.5], "HeadlampScale": 1.15},
+  "Hair_Bob": {"HeadlampShift": [0, -2, -6], "HeadlampScale": 1.2},
+  "Hair_Curly": {"HeadlampShift": [0, -1, -6], "HeadlampScale": 1.165},
+  "Hair_Dreads": {"HeadlampShift": [0, -1, -5.5], "HeadlampScale": 1.135},
+  "Hair_Mohawk": {"HeadlampShift": [0, -2, -6.5], "HeadlampScale": 1.04}
  },
  "presets": {
   "Prisoner_1": {
