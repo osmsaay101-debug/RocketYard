@@ -198,7 +198,8 @@ def start_track(name):
     for k, w in enumerate(worlds()):
         p = local_pawn(w)
         ST["track"][name][k] = {"start": p.get_actor_location(), "start_t": ST["clock"], "max_z": p.get_actor_location().z,
-                                "max_v": 0.0, "stamina0": p.get_editor_property("current_stamina")}
+                                "max_v": 0.0, "stamina0": p.get_editor_property("current_stamina"),
+                                "stamina_min": p.get_editor_property("current_stamina")}
 
 
 def update_track(name):
@@ -208,6 +209,7 @@ def update_track(name):
         tr["max_z"] = max(tr["max_z"], p.get_actor_location().z)
         v = p.get_velocity()
         tr["max_v"] = max(tr["max_v"], math.hypot(v.x, v.y))
+        tr["stamina_min"] = min(tr["stamina_min"], p.get_editor_property("current_stamina"))
 
 
 def end_track(name):
@@ -224,6 +226,7 @@ def end_track(name):
             "jump_cm": round(tr["max_z"] - tr["start"].z, 1),
             "stamina_start": round(tr["stamina0"], 1),
             "stamina_end": round(p.get_editor_property("current_stamina"), 1),
+            "stamina_min": round(tr["stamina_min"], 1),
         }
     RESULT["measurements"][name] = out
     log("%s: %s" % (name, json.dumps(out)))
@@ -254,17 +257,18 @@ def set_sprint(down):
 
 
 def face_open_ground():
-    # Turn each local pawn toward the direction with the most free space, so walking is not blocked by a wall.
+    # Turn each local pawn toward the direction with the most free space, so walking is not blocked by a wall. Called again before
+    # the sprint (G-175): the walk used up the free way, the host then ran into the dorm island's wall and its stamina came back.
     for w in worlds():
         p = local_pawn(w)
         o = p.get_actor_location()
         best, best_yaw = -1.0, 0.0
         for yaw in range(0, 360, 30):
             r = math.radians(yaw)
-            end = unreal.Vector(o.x + math.cos(r) * 1500, o.y + math.sin(r) * 1500, o.z)
-            hit = unreal.SystemLibrary.line_trace_single(w, o, end, TRACE_VISIBILITY, False, [p],
-                                                         unreal.DrawDebugTrace.NONE, True)
-            free = 1500.0
+            end = unreal.Vector(o.x + math.cos(r) * 2200, o.y + math.sin(r) * 2200, o.z)
+            hit = unreal.SystemLibrary.sphere_trace_single(w, o, end, 40.0, TRACE_VISIBILITY, False, [p],
+                                                           unreal.DrawDebugTrace.NONE, True)
+            free = 2200.0
             if hit:
                 try:
                     if hit.get_editor_property("blocking_hit"):
@@ -318,6 +322,7 @@ def s_walk_start():
 def s_walk_end():
     for s, v in end_track("walk").items():
         check("%s walks" % s, v["max_speed_cm_s"] > MIN_WALK_CM_S, "top %.0f cm/s (average %.0f)" % (v["max_speed_cm_s"], v["avg_speed_cm_s"]))
+    face_open_ground()
 
 
 def s_sprint_start():
@@ -334,8 +339,8 @@ def s_sprint_end():
         check("%s sprints faster than walking" % s, v["max_speed_cm_s"] > w * SPRINT_FACTOR,
               "top speed walk %.0f / sprint %.0f cm/s" % (w, v["max_speed_cm_s"]))
     for s, v in out.items():
-        check("%s stamina drops while sprinting" % s, v["stamina_end"] < v["stamina_start"],
-              "%.1f -> %.1f" % (v["stamina_start"], v["stamina_end"]))
+        check("%s stamina drops while sprinting" % s, v["stamina_min"] < v["stamina_start"],
+              "%.1f -> %.1f (lowest while running)" % (v["stamina_start"], v["stamina_min"]))
 
 
 def s_jump_start():

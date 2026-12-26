@@ -253,6 +253,18 @@ private:
 	void LocalDrainTask();
 	void LocalFlushTask();
 	void LocalDropTask();
+	void LocalBeginTask(AActor* InStation, int32 Seed, const TArray<float>& Params, double Since);
+	/** G-177: a hand game whose station is not known on this machine yet. One that is made for its session (a fish laid on the ground) comes
+	 *  after the call that begins its game: the game waits until ActiveStation names it */
+	struct FWaitingTask
+	{
+		int32 Seed = 0; // 0 = none waits
+		TArray<float> Params;
+		double Since = 0.0;
+		TWeakObjectPtr<AActor> Before; // where he worked when the call came: not this one
+	};
+	FWaitingTask WaitingTask;
+	void LocalBeginWaitingTask();
 	/** The view stays a moment after the end of the session, for the ending */
 	bool LocalWaitsForEnding() const;
 	/** Pawns in front of the work are not drawn on this machine while the view is close up */

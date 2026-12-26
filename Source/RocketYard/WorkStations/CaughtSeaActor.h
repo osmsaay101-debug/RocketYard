@@ -25,7 +25,7 @@ enum class ECaughtSeaState : uint8
 /**
  * Physical catch spawned on shore when reeling succeeds:
  * - The fish flops toward the ocean and escapes if not picked up in time.
- * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] or [E]) turns it into goods (FRYSeaCatch::FishItem).
+ * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] only, G-177) turns it into goods (FRYSeaCatch::FishItem).
  * G-163: junk is a thing of its own (UCOMP_SeaJunk::Land), the shark too (ASeaShark).
  */
 UCLASS(Blueprintable)
@@ -138,6 +138,8 @@ private:
 	float HeldByNobody = 0.f;
 	/** Server: he has it now, as goods; this one is gone */
 	void GiveFishTo(ACH_Prisoner* To);
+	/** G-177, server: he has it. It is given once, whoever slaps or reaches for it in the frame it goes */
+	bool bGiven = false;
 	void RefreshMeshAndCollision();
 
 	FVector LaunchStartLoc = FVector::ZeroVector;
