@@ -41,7 +41,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
 
 #### Gardiyan göstergesi
 
-- [ ] **G-194** Sol alttaki gardiyan göstergesi hapishane damgası (stencil) görünümünde olsun
+- [ ] **G-194** Sol alttaki gardiyan göstergesi hapishane damgası (stencil) görünümünde olsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/WBP_GuardEye.*`, `Player/COMP_PrisonerWatch.*`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_MainHUD_Pause.cpp`
   - **Sorun:** Göz beş fotoğraf katmanından oluşuyor, rastgele sağa sola bakıyor, kırpıyor, "AFERİN" yazıyor. Duyma için ayrı yazı yok.
   - **Yapılacak:**
@@ -187,7 +187,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 Çay, oralet, küllük ve sigara (eski G-182) masada kalır, elin altında ve tıklanabilir olur. Bu, üç madde için de geçerli.
 
-- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış
+- [ ] **G-207** Masada doğal oturma açısı ve tek tuşla tepeden bakış — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `OkeyOpenedTest.cpp`, `PistiTest.cpp`
   - **Sorun:** Oyuncu masaya 46° aşağı bakarak oturuyor.
   - **Yapılacak:** Otururken 32–38°; ıstaka ekranın alt üçte birinde, karşıdakiler, çay ve küllük görünür. Tuş basılıyken 0,2 saniyede yaklaşık 70° tepeden bakış; bırakınca geri dönüş.
@@ -197,7 +197,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Dört sandalyeden alınan resimde ıstaka, karşıdakiler ve çay kadrajda.
     - [ ] Tepeden bakışta ortadaki perler ve dört köşedeki taşlar okunuyor.
 
-- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun
+- [ ] **G-208** Atılan taşlar ve açılan perler üst üste binmesin, herkes okusun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `OkeyTableTest.cpp`, `OkeyOpenedTest.cpp`
   - **Yapılacak:**
     1. Her oyuncunun sağ köşesinde düz ve iri atık taş alanı; son atılan en üstte, dört sandalyeden okunur.
@@ -207,7 +207,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Derleme ve okey testleri geçiyor.
     - [ ] En kalabalık açılışta hiçbir taş başka bir taşa, çaya ya da küllüğe değmiyor.
 
-- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin
+- [ ] **G-209** Taş ve kartlar kolay okunsun, ekran sadeleşsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 (ekran), Kişi 3 (malzeme) · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/SeatedGameTable.*`, taş ve kart malzemeleri, `Animation/SeatGrips.cpp`
   - **Yapılacak:**
     1. Taşları %20–25 büyüt, ıstakada 15–20° geriye yatır, parlamayı bitir (pürüzlülük en az 0,65), sayıları koyu ve net yap.
@@ -221,7 +221,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Kantin
 
-- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin
+- [ ] **G-210** Kantinde işaret parmağı bakılan ürünü göstersin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Activities/DormCanteen.*`, `Player/RYFirstPersonHands.*`, `CanteenTest.cpp`
   - **Sorun:** Ürüne bakarken el görünmüyor; yalnız satın alırken uzanıp alıyor.
   - **Yapılacak:** Tezgâhta ürüne bakınca sağ el kalksın, işaret parmağı ürünü yumuşakça izlesin. Ürün vurgulansın, adı ve fiyatı yazsın. `Sol Tık` ya da `E` gösterilen ürünü alsın.
@@ -241,7 +241,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Testte kesilen 200 ağaçtan yalnız odun çıkıyor.
   - ⚠️ Kısmen: kod bitti (PR #218), ağaç kesme oyunda denenmedi.
 
-- [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün
+- [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/CH_Prisoner.*`
   - **Sorun:** Ağaç zaten son vuruşun yönüne devriliyor, altındakini de ileri fırlatıp "AĞAÇ ÜSTÜNE DÜŞTÜ!" yazıyor. Eksikler: yalnız son vuruşa bakıyor, fırlatma gövdenin gerçek yerine değil sabit bir dikdörtgene göre, oyuncu yere düşmüyor.
   - **Yapılacak:**
@@ -256,7 +256,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### Kapanış
 
-- [ ] **G-213** Planın toplu denemesi ve raporu
+- [ ] **G-213** Planın toplu denemesi ve raporu — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-194-goz-masa-kantin-agac
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Önce:** G-194…G-212
   - **Yapılacak:** Tam derleme. Şu testler: `RocketYard.Economy`, `Checkpoint`, `Okey`, `Pisti`, `Canteen`, `FishFight`, `IslandSea`. Değişen her sistem için kısa Türkçe özet ve editörde gözle bakılacak yerlerin listesi.
   - **Bitti sayılır:**
