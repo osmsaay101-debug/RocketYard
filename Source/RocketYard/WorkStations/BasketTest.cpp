@@ -20,6 +20,7 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/CornPull.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/QuotaDropoffActor.h"
 
@@ -149,6 +150,8 @@ bool FRYBasketTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- 2. In the field: one press picks what his arms reach and what fits
+	// G-133: by chance a mole comes after a pull and takes three cobs out of the basket at once. Not here
+	TGuardValue<float> NoMole(const_cast<FCornPullRow&>(FCornPullRow::Get()).MoleQuiet, 0.f);
 	for (int32 i = 0; i < 8; ++i)
 	{
 		Yard.Spawn<ACornStalkHarvestActor>(FVector(3100.0, -140.0 + 40.0 * i, 0.0));
@@ -185,10 +188,6 @@ bool FRYBasketTest::RunTest(const FString& Parameters)
 	Pick();
 	TestTrue(TEXT("full: the last two stay on their stalks"), Held->GetInside() == 6 && Ripe() == 2);
 	Held->LayDown(FTransform(FVector(-150.0, 250.0, 25.0)), nullptr);
-	for (TActorIterator<AFarmMole> It(Yard.World); It; ++It)
-	{
-		It->Destroy(); // one that jumped out of the ground would eat of the corn
-	}
 
 	// ---- 3. Fish: into the basket that stands near him, every one with its own name and worth
 	ACaveOddity* Cage = Yard.Basket(Fish, FVector(3000.0, -150.0, 25.0));
