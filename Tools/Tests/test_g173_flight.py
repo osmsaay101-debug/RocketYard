@@ -89,13 +89,11 @@ def c_second(n):
 
 
 def see_client(name):
-    v = view(1)
-    if not v:
-        return
-    eye = v.get_actor_location() if v.has_view() else T.pawn(1).get_pawn_view_location()
-    ahead = v.get_actor_forward_vector() if v.has_view() else T.pc(1).get_control_rotation().get_forward_vector()
+    """What the client's camera sees, with its field of view"""
+    cam = T.pc(1).player_camera_manager
+    eye, ahead = cam.get_camera_location(), unreal.MathLibrary.get_forward_vector(cam.get_camera_rotation())
     if 1 in T._CAPS:
-        T._CAPS[1].capture_component2d.set_editor_property("fov_angle", v.camera_component.get_editor_property("field_of_view"))
+        T._CAPS[1].capture_component2d.set_editor_property("fov_angle", cam.get_fov_angle())
     T.capture(1, eye, eye + ahead * 1000.0, name)
 
 
@@ -115,6 +113,8 @@ def c_end():
     T.check("server and client fly together (%.2f s apart at most)" % max(apart), max(apart) < 0.35)
     T.check("the passenger stays in his place on his own machine and on the server (off by %.0f and %.0f cm)" % tuple(S["off"]), max(S["off"]) < 60.0)
     T.shot(0, "end_screen")
+    for n, wide, high in ((4, 1920, 1080), (8, 1920, 1080), (8, 1440, 1080)):  # the same screen with made-up players
+        unreal.RocketYardUIShot.capture_match_end(T.world(0), n, T.CTX["out"], "end_%d_players_%d.png" % (n, wide), wide, high)
 
 
 SHOTS = {2: "ignition", 5: "liftoff", 8: "climb_low", 14: "climb_middle", 21: "climb_high", 27: "nearly_gone"}

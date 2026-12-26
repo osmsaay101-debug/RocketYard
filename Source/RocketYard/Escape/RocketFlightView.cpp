@@ -159,6 +159,19 @@ void ARocketFlightView::Tick(float DeltaSeconds)
 	}
 }
 
+namespace
+{
+	/** The outline of a rounded frame ignores the opacity (G-174): what is hidden goes out of the picture too */
+	void ShowOnScreen(UWidget* Widget, bool bShown)
+	{
+		if (Widget)
+		{
+			Widget->SetRenderOpacity(bShown ? 1.f : 0.f);
+			Widget->SetRenderTranslation(FVector2D(0.f, bShown ? 0.f : 9000.f));
+		}
+	}
+}
+
 void ARocketFlightView::TakeView(APlayerController* PC, float BlendSeconds)
 {
 	bHasView = true;
@@ -166,14 +179,8 @@ void ARocketFlightView::TakeView(APlayerController* PC, float BlendSeconds)
 	if (APC_PrisonerController_K2* K2 = Cast<APC_PrisonerController_K2>(PC))
 	{
 		K2->CloseAllWindows();
-		if (K2->GetActiveHUD())
-		{
-			K2->GetActiveHUD()->SetRenderOpacity(0.f);
-		}
-		if (K2->GetTactileHud())
-		{
-			K2->GetTactileHud()->SetRenderOpacity(0.f);
-		}
+		ShowOnScreen(K2->GetActiveHUD(), false);
+		ShowOnScreen(K2->GetTactileHud(), false);
 	}
 	PC->SetIgnoreMoveInput(true);
 	PC->SetIgnoreLookInput(true);
@@ -186,14 +193,8 @@ void ARocketFlightView::PutBack()
 	{
 		if (APC_PrisonerController_K2* K2 = Cast<APC_PrisonerController_K2>(PC))
 		{
-			if (K2->GetActiveHUD())
-			{
-				K2->GetActiveHUD()->SetRenderOpacity(1.f);
-			}
-			if (K2->GetTactileHud())
-			{
-				K2->GetTactileHud()->SetRenderOpacity(1.f);
-			}
+			ShowOnScreen(K2->GetActiveHUD(), true);
+			ShowOnScreen(K2->GetTactileHud(), true);
 		}
 		PC->SetIgnoreMoveInput(false);
 		PC->SetIgnoreLookInput(false);

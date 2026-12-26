@@ -19,8 +19,9 @@ struct ROCKETYARD_API FRocketFlightRow : public FTableRowBase
 	/** So high (cm) at the end of it: TopHeight * (share of the climb) ^ ClimbPower. More power: slower at first, faster at the end */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Flight") float TopHeight = 800000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Flight") float ClimbPower = 3.f;
-	/** At the end it is so far (cm) out over the sea, away from the island; it leans over just as its way does */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Flight") float DriftDistance = 150000.f;
+	/** At the end it is so far (cm) out over the sea, away from the island; it leans over just as its way does. Much more than the way from a
+	 *  watcher to the crater, and it seems to come down again at the end */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Flight") float DriftDistance = 30000.f;
 	/** How far it sways right after the lift-off (degrees) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Flight") float WobbleDegrees = 1.6f;
 

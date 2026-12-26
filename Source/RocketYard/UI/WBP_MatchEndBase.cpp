@@ -10,6 +10,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -83,11 +84,15 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 	}
 	USizeBox* Frame = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ResultPanelSize"));
 	Frame->SetWidthOverride(EndWindowWidth);
-	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Frame))
+	// In the middle; smaller where the screen is narrow (4:3), never larger
+	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("ResultFit"));
+	Fit->SetStretch(EStretch::ScaleToFit);
+	Fit->SetStretchDirection(EStretchDirection::DownOnly);
+	Fit->AddChild(Frame);
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Fit))
 	{
-		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		S->SetAlignment(FVector2D(0.5f, 0.5f));
-		S->SetAutoSize(true);
+		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		S->SetOffsets(FMargin(24.f));
 	}
 	UBorder* Panel = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("ResultPanel"));
 	Panel->SetPadding(FMargin(32.f, 24.f, 32.f, 24.f));
