@@ -44,7 +44,7 @@ namespace GuardTurnTestLocal
 		float LongestFree = 0.f;
 		float Total = 0.f;
 		int32 Facing = 0;         // moments of a break with him in his view
-		FString Line;
+		FString Line, NearestAt;
 
 		static FString List(const TArray<float>& Of)
 		{
@@ -112,7 +112,11 @@ namespace GuardTurnTestLocal
 			}
 			Away += Now == EStep::Leaving || Now == EStep::Resting ? Step : 0.f;
 			const float Off = FVector::Dist(Guard->GetActorLocation(), Prisoner->GetActorLocation());
-			Out.Nearest = Now == EStep::Looking ? FMath::Min(Out.Nearest, Off) : Out.Nearest;
+			if (Now == EStep::Looking && Off < Out.Nearest)
+			{
+				Out.Nearest = Off;
+				Out.NearestAt = FString::Printf(TEXT("after %.0f s: he at %s, the prisoner at %s"), Out.Total, *Guard->GetActorLocation().ToCompactString(), *Prisoner->GetActorLocation().ToCompactString());
+			}
 			Out.LeastRest = Now == EStep::Resting ? FMath::Min(Out.LeastRest, Off) : Out.LeastRest;
 			Out.Facing += Now == EStep::Resting && Since > 2.f && Guard->CanSeePrisoner(Prisoner) ? 1 : 0;
 			const ERYWatched Eye = Prisoner->GetWatchComponent()->GetWatched();
@@ -121,8 +125,8 @@ namespace GuardTurnTestLocal
 			FreeNow = bShut ? FreeNow + Step : 0.f;
 			Out.LongestFree = FMath::Max(Out.LongestFree, FreeNow);
 		}
-		Out.Line = FString::Printf(TEXT("%.0f s at suspicion %.0f: visits %s s; breaks %s s; away with the way there %s s; nearest on a visit %.0f cm, on a break %.0f cm; nobody near for %.0f s in all, %.0f s at a stretch"),
-			Out.Total, Level, *FSeen::List(Out.Visits), *FSeen::List(Out.Breaks), *FSeen::List(Out.Aways), Out.Nearest, Out.LeastRest, Out.Free, Out.LongestFree);
+		Out.Line = FString::Printf(TEXT("%.0f s at suspicion %.0f: visits %s s; breaks %s s; away with the way there %s s; nearest on a visit %.0f cm (%s), on a break %.0f cm; nobody near for %.0f s in all, %.0f s at a stretch"),
+			Out.Total, Level, *FSeen::List(Out.Visits), *FSeen::List(Out.Breaks), *FSeen::List(Out.Aways), Out.Nearest, *Out.NearestAt, Out.LeastRest, Out.Free, Out.LongestFree);
 		return Out;
 	}
 
@@ -507,6 +511,7 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		P->SetActorLocation(Guard->GetActorLocation() + Back * 1500.0, false, nullptr, ETeleportType::TeleportPhysics);
 		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 450.0, false, nullptr, ETeleportType::TeleportPhysics);
 		Friend->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+		Friend->GetCharacterMovement()->SetDefaultMovementMode(); // the engine gives a pawn that nobody has ever controlled none
 		const FVector Across = FVector::CrossProduct(FVector::UpVector, Back);
 		float Fast = 0.f, Ran = 0.f;
 		while (Guard->GetTrickSeconds() <= 0.f && Ran < 1.2f)
@@ -619,10 +624,9 @@ bool FRYGuardMineTest::RunTest(const FString& Parameters)
 		const FVector Before = Cave->GetActorTransform().TransformPosition(Plan.OnTrack(Along - 500.f) + FVector(0.0, 0.0, 96.0));
 		Guard->GiveMineTour(TArray<FVector>(Guard->PatrolWaypoints), Hall + FVector(-40.0, -395.0, 96.0), Hall + FVector(-40.0, -900.0, 96.0));
 		Guard->TeleportTo(Before, (Miner->GetActorLocation() - Before).Rotation(), false, true);
+		TestTrue(TEXT("he sees the miner"), Guard->CanSeePrisoner(Miner)); // at once: his tour begins with the next tick, and he turns to walk off
 		Tick(World, 0.1f);
 		const FInventoryItemData Goods;
-		const bool bSaw = Guard->CanSeePrisoner(Miner);
-		TestTrue(TEXT("he sees the miner"), bSaw);
 		const FVector Noise = Cave->GetActorTransform().TransformPosition(Plan.OnTrack(Along - 1100.f));
 		UCOMP_PrisonerWatch::MakeNoise(World, Friend, Noise, ERYNoise::Throw);
 		const float Busy = Guard->GetTrickSeconds();
