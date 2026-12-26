@@ -3560,7 +3560,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
-- [x] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor
+- [x] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor — ✅ 2026-12-26 · Kişi 3 · d721349e · PR #198
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormEveningTest.cpp`
   - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Main'de G-130 birleştikten sonra `RocketYard.DormEvening` "by day he goes where he is sent" satırında kalıyor. Gardiyan x 9862'den x 6000'e gönderiliyor, x 6904'te geri dönüyor (beklenen: 6300'ün altı). Her koşuda aynı değer; avludaki masalar kaldırılınca da aynı.
   - **Yapılacak:**
