@@ -7,6 +7,7 @@
 
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"

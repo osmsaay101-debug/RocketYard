@@ -151,6 +151,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Chassis;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Brake;
+	/** G-174: what a body meets at the two ends */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<UBoxComponent>> EndPlates;
 	/** Only for the crosshair */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UBoxComponent> BrakeAim;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UBoxComponent> StepAim;

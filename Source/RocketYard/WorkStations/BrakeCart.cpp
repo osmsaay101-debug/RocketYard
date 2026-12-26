@@ -92,6 +92,22 @@ ABrakeCart::ABrakeCart()
 	Chassis->SetCollisionProfileName(TEXT("BlockAll"));
 	// G-174: where the rough floor rises the frame is lower than a step: whoever pushed there walked up onto the cart, and it stood still under him
 	Chassis->CanCharacterStepUpOn = ECB_No;
+	// The cart is set down without a sweep. When it came some centimetres into whoever leaned on it, the shortest way out of the low frame was up:
+	// that is how he got onto it. An upright plate at each end, for bodies only, sends him back instead.
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UBoxComponent* Plate = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("EndPlate_%d"), i));
+		Plate->SetupAttachment(Chassis);
+		Plate->SetRelativeLocation(FVector((i ? -1.0 : 1.0) * (HalfLength - 12.0), 0.0, 60.0));
+		Plate->SetBoxExtent(FVector(12.0, CartHalfWidth, 60.0));
+		Plate->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Plate->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Plate->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		Plate->SetGenerateOverlapEvents(false);
+		Plate->SetCanEverAffectNavigation(false);
+		Plate->CanCharacterStepUpOn = ECB_No;
+		EndPlates.Add(Plate);
+	}
 	UStaticMesh* WheelAsset = Mesh(TEXT("SM_MineCart_Wheels"));
 	Wheels.Add(Part(TEXT("WheelsFront"), WheelAsset, Chassis, FVector(AxleX, 0.f, AxleZ)));
 	Wheels.Add(Part(TEXT("WheelsBack"), WheelAsset, Chassis, FVector(-AxleX, 0.f, AxleZ)));
