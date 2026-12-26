@@ -282,6 +282,10 @@ bool APistiTable::Deal(int32 Seat)
 	{
 		Dealer = (Now.IndexOfByKey(static_cast<int32>(Shown.Dealer)) + 1) % Num;
 	}
+	if (Dealer == INDEX_NONE)
+	{
+		return false; // G-176: whoever asked for it does not sit here any more
+	}
 	Rules = FRYPistiGame();
 	Batak = FRYBatakGame();
 	FRYBatakOptions Options;

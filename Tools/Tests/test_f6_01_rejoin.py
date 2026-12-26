@@ -95,15 +95,20 @@ def c_kept():
     T.check("the host is untouched while the client is away", snap(T.pawn(0)) == S["host"])
 
 
+def same(k, now):
+    """Unseen, suspicion sinks a little by itself"""
+    return abs(now - S["before"][k]) < 1.0 if k == "susp" else now == S["before"][k]
+
+
 def c_back():
     p = server_client_pawn()
     srv, cli = snap(p), snap(T.pawn(1))
     T.log("after joining again: server %s | client %s" % (srv, cli))
     T.check("same player name after the rejoin (%s)" % p.player_state.get_player_name(), p.player_state.get_player_name() == S["name"])
     for k in ("coins", "susp", "diamond", "bag", "tools", "number"):
-        T.check("server: %s is the same after the rejoin (%s -> %s)" % (k, S["before"][k], srv[k]), srv[k] == S["before"][k])
+        T.check("server: %s is the same after the rejoin (%s -> %s)" % (k, S["before"][k], srv[k]), same(k, srv[k]))
     for k in ("coins", "susp", "diamond", "bag", "tools", "number"):
-        T.check("client sees %s the same on its machine (%s)" % (k, cli[k]), cli[k] == S["before"][k])
+        T.check("client sees %s the same on its machine (%s)" % (k, cli[k]), same(k, cli[k]))
     card = [c for c in T.pawn(1).get_components_by_class(unreal.TextRenderComponent)]
     T.log("client chest card texts: %s" % [str(c.get_editor_property("text")) for c in card])
     T.check("client: the chest card shows the same number", any(str(S["before"]["number"]) in str(c.get_editor_property("text")) for c in card))
