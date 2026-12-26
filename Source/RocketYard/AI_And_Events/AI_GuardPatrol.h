@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "AI_And_Events/GuardTurn.h"
 #include "AI_GuardPatrol.generated.h"
 
 class ACH_Prisoner;
@@ -41,6 +42,7 @@ enum class EGuardPost : uint8
  * G-127: the dorm's guard keeps watch in the yard only on a night after a missed quota; on the others he spends it across the bridge.
  * G-143: outside the night the suspicious are looked at, the longer and the more often the more suspicious they are, and a guard
  * walks at the side of whoever is at 100 until that is down again. All the numbers are in DT_GuardRules.
+ * G-171: he comes to a work place, looks around for a while and leaves for a break far away (FGuardTurn, AI_GuardPatrol_Turns.cpp).
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter, public IInteractableInterface
@@ -145,6 +147,28 @@ public:
 	bool CanAcceptDirectorWatch() const;
 
 	EGuardPost GetPost() const { return Post; }
+
+	/** G-171, server: like ConfigureAsMineGuard. Way: from the hall into the tunnel, a place every few metres; Spot: where he has his break */
+	void GiveMineTour(const TArray<FVector>& Way, const FVector& Spot, const FVector& LookAt);
+	/** G-171, server: he goes to look round there, then he leaves again */
+	void StartVisit(const FVector& Where, double Radius);
+	/** G-171, server: something draws his eyes away for a while. False: he has no ear for it now, or knows the trick by now */
+	bool FallForTrick(EGuardTrick Kind, ACH_Prisoner* Who, const FVector& Where);
+	/** G-171, server: ... every guard near enough to hear it. Returns how many */
+	static int32 CallToTrick(UWorld* World, EGuardTrick Kind, ACH_Prisoner* Who, const FVector& Where);
+	/** G-171, server: a guard has been here and is away now: until his break is over nobody comes by himself */
+	static bool IsWindowOpen(const UWorld* World, const FVector& Where);
+	/** G-171, server: how near (cm) a pocket has to be filled for him to notice without seeing it */
+	float GetHearing() const;
+	const FGuardTurn& GetTurn() const { return Turn; }
+	/** Server: he walks at this one's side, for a visit (G-171) or until he is calm again (G-143) */
+	bool IsFollowing(const ACH_Prisoner* Prisoner) const { return Prisoner && FollowTarget == Prisoner; }
+	/** G-171, server: 0 own round, 1 going there, 2 looking round, 3 leaving, 4 on his break */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	int32 GetTurnStep() const { return static_cast<int32>(Turn.Step); }
+	/** G-171, server: seconds something still keeps him busy */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	float GetTrickSeconds() const { return TrickTimer; }
 
 	/** G-165, server: giant underpants in the face: he gropes about, falls over them, and is rid of them after 5 s. False = he has a pair on already */
 	bool BlindWithUndies();
@@ -272,6 +296,64 @@ private:
 	// G-127: through the bridge gate at night
 	bool bInGate = false;
 	float GateTimer = 0.f;
+
+	// ---- G-171: his turns, in AI_GuardPatrol_Turns.cpp ----
+	FGuardTurn Turn;
+	FVector TurnPlace = FVector::ZeroVector; // the work place he looks after, and how far it reaches
+	double TurnRadius = 0.0;
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> TurnFor; // the most suspicious one there
+	FVector TurnStand = FVector::ZeroVector;
+	float NextStandAt = 0.f;
+	FVector BreakSpot = FVector::ZeroVector;
+	FVector BreakLook = FVector::ZeroVector;
+	/** FollowTarget only for this visit, not because he is at 100 */
+	bool bShadowing = false;
+	TArray<FVector> Route;
+	int32 RouteAt = 0;
+	FVector RouteGoal = FVector::ZeroVector;
+
+	FGuardTricks Tricks;
+	EGuardTrick TrickKind = EGuardTrick::Talk;
+	float TrickTimer = 0.f;
+	float TrickAge = 0.f;
+	float TrickPause = 0.f;
+	FVector TrickSpot = FVector::ZeroVector;
+	FVector TrickStand = FVector::ZeroVector;
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> TrickWho;
+
+	/** The mine's guard: his torch is always on and his boots are heard from far */
+	UPROPERTY(ReplicatedUsing = OnRep_ShowsEarly)
+	bool bShowsEarly = false;
+	UFUNCTION()
+	void OnRep_ShowsEarly();
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> TorchMesh;
+	void HoldTorch();
+
+	bool HasTurns() const;
+	/** His clock: runs on whatever he does */
+	void PassTurn(float DeltaSeconds);
+	void OnTurnStep();
+	/** What he does in this step. False: his own round */
+	bool TickTurn(float DeltaSeconds);
+	bool TickTrick(float DeltaSeconds);
+	void LeaveNow();
+	void VisitNoise(const FVector& Where);
+	void StartShadow();
+	void LookRound();
+	/** bStrolls: not where he stands already */
+	void PickNextStand(bool bStrolls);
+	ACH_Prisoner* PickWorst() const;
+	bool IsInTurnPlace(const FVector& Where) const;
+	float PatienceTo(const FVector& Where) const;
+	/** On to the next point of his own round that is not in a work place */
+	void SkipWorkPlaces();
+	/** Away or busy: he searches nobody */
+	bool IsOffGuard() const { return Turn.IsAway() || TrickTimer > 0.f; }
+	/** Like WalkTo, over the ways he knows: the yard's, the tunnel's or the island's */
+	bool WalkFar(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 
 	EDayPhase GetPhase() const;
 	void TickChase(float DeltaSeconds);

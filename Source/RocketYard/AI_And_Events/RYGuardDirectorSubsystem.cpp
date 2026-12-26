@@ -1,6 +1,7 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/GuardRules.h"
+#include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/WatchRules.h"
 #include "AI_And_Events/XRayFuseBox.h"
 #include "Core/GM_PrisonIsland.h"
@@ -15,19 +16,6 @@
 namespace
 {
 	constexpr float DirectorTickInterval = 2.0f;
-
-	struct FWorkZoneWatchSpot
-	{
-		FVector Spot;
-		FVector LookAt;
-	};
-
-	const FWorkZoneWatchSpot DayWatchSpots[] = {
-		{ FVector(-6780.f, -11800.f, 450.f), FVector(-7000.f, -11400.f, 450.f) }, // Cornfield edge
-		{ FVector(-1500.f, -3000.f, 450.f),  FVector(-1200.f, -2600.f, 450.f) },  // Logging camp edge
-		{ FVector(-8600.f, -7000.f, 220.f),  FVector(-9400.f, -7000.f, 200.f) },  // Fishing pier shore
-		{ FVector(-1800.f, 2700.f, 260.f),   FVector(-1800.f, 3400.f, 260.f) },   // Mine entrance
-	};
 
 	const FVector NightRetreatSpots[] = {
 		FVector(3730.f, -14345.f, 490.f),   // Bridge checkpoint
@@ -106,7 +94,7 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 				WitnessGuard = Guard;
 			}
 		}
-		else if (DistSq < BestNearbyDistSq)
+		else if (DistSq < BestNearbyDistSq && DistSq < FMath::Square(Guard->GetHearing())) // G-171: not when he is busy or on his break
 		{
 			BestNearbyDistSq = DistSq;
 			NearbyGuard = Guard;
@@ -191,9 +179,9 @@ bool URYGuardDirectorSubsystem::AddNoise(ACH_Prisoner* Who, const FVector& Where
 	}
 	Place->Level = FMath::Min(Rules.NoiseSpill, LevelNow(*Place) + Loudness);
 	Place->Since = Now;
-	if (Place->Level < Rules.NoiseSpill || AAI_GuardPatrol::CallToNoise(World, Where, Rules.NoiseReach, 1) == 0)
+	if (Place->Level < Rules.NoiseSpill || AAI_GuardPatrol::IsWindowOpen(World, Where) || AAI_GuardPatrol::CallToNoise(World, Where, Rules.NoiseReach, 1) == 0)
 	{
-		return false; // not loud enough, or nobody is near enough to come: the next noise tries again
+		return false; // not loud enough, on his break (G-171), or nobody is near enough to come: the next noise tries again
 	}
 	Place->Level = 0.f;
 	Place->RestUntil = Now + Rules.NoiseRest;
@@ -299,38 +287,59 @@ void URYGuardDirectorSubsystem::TickFollowers()
 
 void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 {
-	NextDayWatchTimer -= DeltaSeconds;
-	if (NextDayWatchTimer > 0.f)
-	{
-		return;
-	}
-	NextDayWatchTimer = FMath::FRandRange(45.f, 60.f);
-
+	NextDayWatchTimer -= DeltaSeconds; // the first visit does not come at once
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || NextDayWatchTimer > 0.f)
 	{
 		return;
 	}
-
-	AAI_GuardPatrol* IdleGuard = nullptr;
-	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	// G-171: who is where, and which places have had their visit
+	const TConstArrayView<RYGuardWays::FArea> Areas = RYGuardWays::Areas();
+	const double Now = World->GetTimeSeconds();
+	while (LastVisits.Num() < Areas.Num())
 	{
-		AAI_GuardPatrol* G = *It;
-		if (IsValid(G) && G->CanAcceptDirectorWatch())
+		LastVisits.Add(-1000.0);
+	}
+	TArray<float> Worst, Since;
+	TArray<bool> Closed;
+	Worst.Init(-1.f, Areas.Num());
+	for (int32 i = 0; i < Areas.Num(); ++i)
+	{
+		Since.Add(static_cast<float>(Now - LastVisits[i]));
+		Closed.Add(AAI_GuardPatrol::IsWindowOpen(World, Areas[i].Middle));
+	}
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
+		const int32 i = It->IsAdminSpectating() || !Stash || Stash->bIsInSolitaryCell ? INDEX_NONE : RYGuardWays::AreaAt(It->GetActorLocation());
+		if (i != INDEX_NONE)
 		{
-			IdleGuard = G;
-			break;
+			Worst[i] = FMath::Max(Worst[i], Stash->SuspicionLevel);
 		}
 	}
-	if (!IdleGuard)
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
 	{
-		return;
+		AAI_GuardPatrol* Guard = *It;
+		if (!IsValid(Guard) || Guard->GetPost() != EGuardPost::Road || !Guard->CanAcceptDirectorWatch() || Guard->GetTurn().Step != FGuardTurn::EStep::Duty)
+		{
+			continue;
+		}
+		const int32 Next = RYGuardTurn::PickArea(Worst, Since, Closed);
+		if (Next == INDEX_NONE)
+		{
+			break;
+		}
+		const FVector2D& Wait = FGuardRulesRow::Get().DutySeconds;
+		if (Guard->GetTurn().Spent < FMath::Lerp(Wait.X, Wait.Y, FMath::Clamp(Worst[Next] / 100.0, 0.0, 1.0)))
+		{
+			continue;
+		}
+		Guard->StartVisit(Areas[Next].Middle, Areas[Next].Radius);
+		LastVisits[Next] = Now;
+		Closed[Next] = true;
+		++DayWatchDispatchCount;
+		UE_LOG(LogTemp, Log, TEXT("[G-171] %s goes to the %s (suspicion %.0f)"), *Guard->GetName(), *Areas[Next].Name.ToString(), Worst[Next]);
 	}
-
-	const FWorkZoneWatchSpot& Zone = DayWatchSpots[NextDayWatchZoneIndex % UE_ARRAY_COUNT(DayWatchSpots)];
-	NextDayWatchZoneIndex = (NextDayWatchZoneIndex + 1) % UE_ARRAY_COUNT(DayWatchSpots);
-	IdleGuard->DirectToLocation(Zone.Spot, 18.f, Zone.LookAt, EGuardAct::Watch);
-	++DayWatchDispatchCount;
 }
 
 void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)

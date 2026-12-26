@@ -2,6 +2,7 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
+#include "AI_And_Events/GuardRules.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
@@ -57,6 +58,48 @@ void AXRayFuseBox::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXRayFuseBox, CooldownEndServerTime);
 	DOREPLIFETIME(AXRayFuseBox, PullDay);
 	DOREPLIFETIME(AXRayFuseBox, PullsMade);
+}
+
+void AXRayFuseBox::BeginPlay()
+{
+	Super::BeginPlay();
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get(); // G-174: on every machine, the prompt goes by PullsPerDay
+	PowerDisableDuration = Rules.FuseSeconds;
+	SabotageCooldownDuration = Rules.FuseRest;
+	PullsPerDay = Rules.FusePulls;
+	SabotageSuspicion = Rules.FuseSuspicion;
+	NearGuardExtraSuspicion = Rules.FuseNearGuard;
+	SeenByGuardExtraSuspicion = Rules.FuseSeen;
+}
+
+void AXRayFuseBox::LookForSaboteur(float DeltaSeconds)
+{
+	SeenCheckTimer += DeltaSeconds;
+	if (SeenCheckTimer < 0.25f)
+	{
+		return;
+	}
+	SeenCheckTimer = 0.f;
+	ACH_Prisoner* Who = PulledBy.Get();
+	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
+	if (!Stash || !bIsSabotaged || FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > 300.0)
+	{
+		PulledBy.Reset(); // he got away from it unseen
+		return;
+	}
+	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+	{
+		if (It->CanSeePrisoner(Who))
+		{
+			PulledBy.Reset();
+			Stash->AddSuspicion(SeenByGuardExtraSuspicion);
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who->GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Gardiyan seni şalterin başında gördü! (+%%%.0f şüphe)"), SeenByGuardExtraSuspicion)), ENotifySeverity::Danger);
+			}
+			return;
+		}
+	}
 }
 
 void AXRayFuseBox::OnRep_FuseState()
@@ -139,6 +182,10 @@ void AXRayFuseBox::Tick(float DeltaSeconds)
 
 	if (HasAuthority())
 	{
+		if (PulledBy.IsValid())
+		{
+			LookForSaboteur(DeltaSeconds);
+		}
 		if (bIsSabotaged && PowerRestoreTimer > 0.f)
 		{
 			PowerRestoreTimer -= DeltaSeconds;
@@ -207,7 +254,8 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	bIsSabotaged = true;
 	PullsMade = PullDay == GetDay() ? PullsMade + 1 : 1;
 	PullDay = GetDay();
-	PowerRestoreTimer = PowerDisableDuration;
+	const float Outage = FGuardRulesRow::Get().GetFuseSeconds(PullsMade - 1); // G-174: the guards know it by the second time
+	PowerRestoreTimer = Outage;
 	SetCooldownRemaining(SabotageCooldownDuration);
 	RefreshVisuals();
 	Multicast_PlayBreakerFX(true);
@@ -217,7 +265,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(World);
 		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
 		{
-			It->DisablePowerForSeconds(PowerDisableDuration); // G-143: which also calls a guard to the gate
+			It->DisablePowerForSeconds(Outage); // G-143: which also calls a guard to the gate
 		}
 	}
 
@@ -229,11 +277,13 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	{
 		Stash->AddSuspicion(Suspicion);
 	}
+	PulledBy = bSeen ? nullptr : Prisoner; // G-174: not seen yet
+	SeenCheckTimer = 0.f;
 
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("SİGORTA İNDİRİLDİ! X-Ray %.0f sn kapalı. Gardiyan kapıya koşuyor, geceni elle arayacak!"), PowerDisableDuration)), ENotifySeverity::Success);
+			TEXT("SİGORTA İNDİRİLDİ! X-Ray %.0f sn kapalı. Gardiyan kapıya koşuyor, geceni elle arayacak!"), Outage)), ENotifySeverity::Success);
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Şüpheyi çektin: +%.0f%s"), Suspicion,
 			bSeen ? TEXT(" (gardiyan seni gördü!)") : (bGuardNear ? TEXT(" (yakında gardiyan vardı)") : TEXT("")))),
 			bGuardNear ? ENotifySeverity::Danger : ENotifySeverity::Warning);

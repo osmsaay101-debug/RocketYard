@@ -20,6 +20,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling", meta = (WorldContext = "WorldContextObject"))
 	static int32 GetActivePlayerCount(const UObject* WorldContextObject);
 
+	/** G-172: the size of the team that its goals go by: the most prisoners seen at once in this game (AGS_IslandState::PeakPlayers) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling", meta = (WorldContext = "WorldContextObject"))
+	static int32 GetTeamSize(const UObject* WorldContextObject);
+
+	/** G-172: what one of the team's goals costs this team, from its price in the tables (rocket parts). Personal things are not scaled */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling", meta = (WorldContext = "WorldContextObject"))
+	static int32 GetTeamPrice(const UObject* WorldContextObject, int32 TablePrice);
+
+	/** What the daily quota is multiplied by for a team of this size (G-172: DT_Economy) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
 	static float GetQuotaMultiplier(int32 PlayerCount);
 

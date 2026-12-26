@@ -30,6 +30,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	TickFeedback(InDeltaTime);
 	TickUpgrade(InDeltaTime);
 	FitQuotaBar(MyGeometry.GetLocalSize().X);
+	TickToolDock(InDeltaTime); // G-174
 
 	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
 	{
@@ -68,7 +69,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIĞI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[Sol Tık] Balığı tokatla (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -144,6 +145,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Widget && Widget->GetRenderOpacity() != (bShown ? 1.f : 0.f))
 				{
 					Widget->SetRenderOpacity(bShown ? 1.f : 0.f);
+					Widget->SetRenderTranslation(FVector2D(0.f, bShown ? 0.f : 9000.f)); // G-174: the outline of a rounded frame ignores the opacity
 				}
 			};
 			// G-128: where the mouse moves a pointer over the work (UWBP_TactileHud) nothing is in the middle of the screen
@@ -156,6 +158,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Show(Part, Screen == ERYStationScreen::Whole);
 			}
 			Show(CashBox, Screen != ERYStationScreen::Nothing);
+			bAtGameTable = Screen != ERYStationScreen::Whole; // G-174: the tool dock hides itself
 
 			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
@@ -336,7 +339,9 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			}
 			// G-114: at a station and with the bag open its place belongs to their panel
-			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			const APC_PrisonerController_K2* MyPC = Cast<APC_PrisonerController_K2>(PC);
+			const bool bFind = MyPC && MyPC->IsFindChoiceOpen(); // G-174: [E] answers that first
+			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen && !bFind ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
@@ -416,6 +421,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				CachedSmokeSlot = SmokeSlot;
 				CachedOwnedSlots = OwnedSlots;
+				ShowToolDock(); // G-174: he took, chose or put away a tool
 				for (int32 Tool = UCOMP_PrisonerTools::Pick; Tool <= UCOMP_PrisonerTools::Lamp; ++Tool)
 				{
 					if (UWidget* ToolCol = WidgetTree->FindWidget(*FString::Printf(TEXT("HotbarCol_%d"), Tool + 1)))

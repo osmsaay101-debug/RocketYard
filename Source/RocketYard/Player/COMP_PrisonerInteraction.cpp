@@ -10,6 +10,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "Core/RYUseKeys.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketSiteBase.h"
@@ -79,19 +80,22 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	{
 		return;
 	}
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(Prisoner()->GetController()); PC && PC->ConfirmFindChoice())
+	{
+		return; // G-174: the answer about a find comes before the world behind it
+	}
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{
-		Prisoner()->GetToolsComponent()->Server_SlapHeldFish();
-		return;
+		return; // both hands hold it; G-177: it is slapped with the left button only (UCOMP_PrisonerTools::HandlePrimaryUse)
 	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
 	{
 		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		return;
 	}
-	if (ABrakeCart::RiddenBy(Prisoner()))
+	if (ABrakeCart::RiddenBy(Prisoner()) || ABrakeCart::BrakeInHands(Prisoner()))
 	{
-		Server_CartKey(true);
+		Server_CartKey(true); // G-174: whoever leans on the cart has its brake in his hands too
 		return;
 	}
 	if (ATuktuk::RiddenBy(Prisoner()))
@@ -244,10 +248,14 @@ void UCOMP_PrisonerInteraction::Server_CornLetGo_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_CartKey_Implementation(bool bDown)
 {
-	// Who and where: the cart asks for its own rider. How often: the cart's own clock.
+	// Who and where: the cart asks for its own rider; G-174: or for somebody it sees leaning on it. How often: the cart's own clock.
 	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Cart->SeatKey(Prisoner(), bDown);
+	}
+	else if (bDown)
+	{
+		ABrakeCart::PushKey(Prisoner());
 	}
 }
 
@@ -717,6 +725,27 @@ void UCOMP_PrisonerInteraction::HandleOddityRelease()
 	OddityChargeStart = -1.0;
 }
 
+bool UCOMP_PrisonerInteraction::HandleOddityStow()
+{
+	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
+	if (!Held || Held->IsGoodsPiece() || Held->IsJunk() || Prisoner()->bIsTased)
+	{
+		return false;
+	}
+	if (!IsWindowOpen())
+	{
+		OddityChargeStart = -1.0;
+		Server_StowOddity();
+	}
+	return true;
+}
+
+void UCOMP_PrisonerInteraction::Server_StowOddity_Implementation()
+{
+	// Who, how far, how often: ACaveOddity::HandleStow - only what is in his own hands, the find's own clock
+	ACaveOddity::HandleStow(Prisoner());
+}
+
 float UCOMP_PrisonerInteraction::GetOddityCharge() const
 {
 	const ACaveOddity* Held = OddityChargeStart >= 0.0 ? ACaveOddity::CarriedBy(Prisoner()) : nullptr;
@@ -725,8 +754,9 @@ float UCOMP_PrisonerInteraction::GetOddityCharge() const
 
 void UCOMP_PrisonerInteraction::Server_UseOddity_Implementation(float Charge)
 {
-	// Who, how far, how often: ACaveOddity::HandleUse - his own hands or seat, the server's own trace, the find's cooldown
-	if (FMath::IsFinite(Charge) && !Prisoner()->bIsTased && ACaveOddity::HandleUse(Prisoner(), FMath::Clamp(Charge, 0.f, 1.f)))
+	// Who, how far, how often: ACaveOddity::HandleUse - his own hands or seat, the server's own trace, the find's cooldown.
+	// G-177: not in the moment after the slap that knocked the fish out, or a third click in a row would open it with the scalpel
+	if (FMath::IsFinite(Charge) && !Prisoner()->bIsTased && !Prisoner()->GetToolsComponent()->IsSlapLocked() && ACaveOddity::HandleUse(Prisoner(), FMath::Clamp(Charge, 0.f, 1.f)))
 	{
 		Multicast_PlayBallAnim(false);
 	}

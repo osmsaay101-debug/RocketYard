@@ -60,6 +60,11 @@ bool AFishSurgery::CanBegin(const ACH_Prisoner* Who)
 		&& Who->GetCharacterMovement()->IsMovingOnGround();
 }
 
+FString AFishSurgery::WhyNot()
+{
+	return TEXT("Balığı kesmek için düz zeminde dur.");
+}
+
 AFishSurgery* AFishSurgery::BeginWithFish(ACH_Prisoner* Who, const FInventoryItemData& InFish)
 {
 	const FSeaCatchRow* Of = FRYSeaCatch::Of(InFish);
@@ -72,6 +77,10 @@ AFishSurgery* AFishSurgery::BeginWithFish(ACH_Prisoner* Who, const FInventoryIte
 	if (!Of || !CanBegin(Who))
 	{
 		ACaveOddity::GiveGoods(Who, One, true);
+		if (APC_PrisonerController* PC = Of ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(WhyNot()), ENotifySeverity::Warning);
+		}
 		return nullptr;
 	}
 	// On the ground before him, across, its back a little into the sand
@@ -98,17 +107,17 @@ AFishSurgery* AFishSurgery::BeginWithShark(ACH_Prisoner* Who, const FTransform& 
 
 AFishSurgery* AFishSurgery::Begin(ACH_Prisoner* Who, const FInventoryItemData& InFish, const FTransform& Where)
 {
-	FActorSpawnParameters Params;
-	Params.Owner = Who;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AFishSurgery* It = Who->GetWorld()->SpawnActor<AFishSurgery>(AFishSurgery::StaticClass(), FTransform(Where.GetRotation(), Where.GetLocation()), Params);
+	const FTransform At(Where.GetRotation(), Where.GetLocation());
+	AFishSurgery* It = Who->GetWorld()->SpawnActorDeferred<AFishSurgery>(AFishSurgery::StaticClass(), At, Who, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!It)
 	{
 		return nullptr;
 	}
+	// G-177: the actor is never anywhere without its fish
 	It->Fish = InFish;
 	It->Surgeon = Who;
 	FRYSeaCatch::RollGems(InFish, It->Gems);
+	It->FinishSpawning(At);
 	It->ShowFish();
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Who);
 	if (!Tactile || !Tactile->ServerBeginSession(It))
@@ -258,6 +267,7 @@ bool AFishSurgery::IsShark() const
 void AFishSurgery::OnRep_Fish()
 {
 	ShowFish();
+	BeginLate();
 }
 
 void AFishSurgery::ShowFish()
@@ -292,10 +302,23 @@ FTransform AFishSurgery::Work() const
 // His own machine
 // =====================================================================================================================
 
+void AFishSurgery::BeginLate()
+{
+	if (ACH_Prisoner* Waiting = PendingPrisoner.Get(); Waiting && Row())
+	{
+		TactileLocalBegin(Waiting);
+	}
+}
+
 void AFishSurgery::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	const FSeaCatchRow* Of = Row();
-	if (IsValid(View) || !GetWorld() || !Prisoner || !Of)
+	if (IsValid(View) || !GetWorld() || !Prisoner)
+	{
+		return;
+	}
+	PendingPrisoner = Of ? nullptr : Prisoner; // G-177: OnRep_Fish and TactileLocalTick begin it as soon as the fish is known here
+	if (!Of)
 	{
 		return;
 	}
@@ -333,6 +356,7 @@ void AFishSurgery::TactileLocalEnd(ACH_Prisoner* Prisoner)
 		View->Destroy();
 	}
 	View = nullptr;
+	PendingPrisoner = nullptr;
 	bPressing = false;
 }
 
@@ -371,6 +395,7 @@ void AFishSurgery::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Ac
 void AFishSurgery::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
 {
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
+	BeginLate();
 	if (!Tactile || !View)
 	{
 		return;

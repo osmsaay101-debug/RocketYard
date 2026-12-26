@@ -665,7 +665,20 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot,
 			AimDir = Ctrl->GetControlRotation().Vector();
 		}
 	}
-	const FVector SpawnLoc = OwnerActor->GetActorLocation() + AimDir * 85.f + FVector(0.f, 0.f, 45.f);
+	FVector SpawnLoc = OwnerActor->GetActorLocation() + AimDir * 85.f + FVector(0.f, 0.f, 45.f);
+	{
+		// G-174: not out of his hand through a wall or a fence
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(DropFromSlot), false, OwnerActor);
+		FCollisionResponseParams Solid(ECR_Block);
+		Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+		Solid.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
+		const FVector Hand = OwnerActor->GetActorLocation() + FVector(0.f, 0.f, 45.f);
+		FHitResult Wall;
+		if (GetWorld()->SweepSingleByChannel(Wall, Hand, SpawnLoc, FQuat::Identity, ECC_PhysicsBody, FCollisionShape::MakeSphere(24.f), Params, Solid))
+		{
+			SpawnLoc = Wall.bStartPenetrating ? Hand : Wall.Location;
+		}
+	}
 	const FVector TossVel = AimDir * 440.f + FVector(0.f, 0.f, 195.f);
 
 	FActorSpawnParameters SpawnParams;

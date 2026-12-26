@@ -47,6 +47,21 @@ void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& Found
 	}
 }
 
+void APC_PrisonerController::OfferContrabandChoice(const FInventoryItemData& FoundItem, AActor* SourceActor)
+{
+	UWorld* World = GetWorld();
+	if (!HasAuthority() || !World || !GetPawn())
+	{
+		return;
+	}
+	RocketYardSessions::FPendingContrabandFind Find;
+	Find.Item = FoundItem;
+	Find.Place = SourceActor ? SourceActor->GetActorLocation() : GetPawn()->GetActorLocation();
+	const int32 OfferId = PendingContrabandFinds.Create(this, SourceActor, World->GetTimeSeconds(), 0.0, FindOfferSeconds, MoveTemp(Find));
+	World->GetTimerManager().SetTimer(ContrabandExpireTimerHandle, this, &APC_PrisonerController::ExpirePendingContrabandFinds, 0.5f, true);
+	Client_OpenContrabandChoiceUI(OfferId, FoundItem);
+}
+
 void APC_PrisonerController::ExpirePendingContrabandFinds()
 {
 	if (!HasAuthority() || !GetWorld())
@@ -59,6 +74,11 @@ void APC_PrisonerController::ExpirePendingContrabandFinds()
 	for (const RocketYardSessions::FPendingContrabandFind& Find : Expired)
 	{
 		ResolveContrabandFindInternal(Find.Item, true, true);
+		Client_CloseContrabandChoice(Find.Meta.SessionId);
+	}
+	if (PendingContrabandFinds.Num() == 0)
+	{
+		GetWorldTimerManager().ClearTimer(ContrabandExpireTimerHandle);
 	}
 }
 
@@ -83,14 +103,7 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 	}
 	else
 	{
-		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-		const bool bFits = Stash->HasRoomFor(Item);
-		Stash->AddContrabandItem(Item); // G-77: a full belt bag lets it fall and says so
-		if (bFits)
-		{
-			Stash->AddSuspicion(10.f);
-			Client_ShowStatusMessage(FText::FromString(TEXT("Eşya çalındı, artık bel çantanda!")), ENotifySeverity::Success);
-		}
+		OfferContrabandFind(Item); // G-174: into the bag as every other find (G-106: what a guard makes of it depends on what he sees)
 	}
 }
 
@@ -180,15 +193,28 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 
 		return;
 	}
 
+	// Who: the controller's own player, for an offer made to him that still stands. How far and how often: below (G-174)
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const ACH_Prisoner* Me = Cast<ACH_Prisoner>(GetPawn());
+	if (!Me || Me->IsTased() || Now - LastFindAnswer < 0.25)
+	{
+		return;
+	}
+	LastFindAnswer = Now;
 	ExpirePendingContrabandFinds();
 
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	RocketYardSessions::FPendingContrabandFind* FoundPtr = nullptr;
 	const RocketYardSessions::ERejectReason Reason = PendingContrabandFinds.Validate(OfferId, this, nullptr, Now, FoundPtr);
 	if (Reason != RocketYardSessions::ERejectReason::None)
 	{
 		Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)), ENotifySeverity::Warning);
+		Client_CloseContrabandChoice(OfferId);
 		return;
+	}
+	if (FVector::Dist2D(Me->GetActorLocation(), FoundPtr->Place) > FindOfferReach)
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Çok uzaklaştın, eşyanın yanına dön.")), ENotifySeverity::Warning);
+		return; // the offer stands
 	}
 
 	RocketYardSessions::FPendingContrabandFind Consumed;
@@ -199,6 +225,12 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 
 	}
 
 	ResolveContrabandFindInternal(Consumed.Item, bHandOverToGuard, false);
+	Client_CloseContrabandChoice(OfferId);
+}
+
+void APC_PrisonerController::Client_CloseContrabandChoice_Implementation(int32 OfferId)
+{
+	// The strip lives in the K2 controller
 }
 
 void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
@@ -236,7 +268,7 @@ bool APC_PrisonerController::IsAtTrader(const AActor* Ship) const
 void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName ItemId, int32 Quantity, int32 Asked, bool bToVault)
 {
 	// Who: this prisoner's own controller, from his own bag. How far: IsAtTrader. How often: one offer per 0.4 s, and every "no"
-	// costs patience (UCOMP_Trader)
+	// costs patience, an absurd one the price too (UCOMP_Trader)
 	UCOMP_Trader* Trader = IsAtTrader(Ship) ? Ship->FindComponentByClass<UCOMP_Trader>() : nullptr;
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!Trader || Now - LastSaleTime < 0.4)
@@ -246,13 +278,21 @@ void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName
 	LastSaleTime = Now;
 
 	int32 Paid = 0;
-	switch (Trader->Offer(this, ItemId, Quantity, Asked, bToVault, Paid))
+	const ERYSaleAnswer Answer = Trader->Offer(this, ItemId, Quantity, Asked, bToVault, Paid);
+	Trader->Multicast_React(Answer); // G-167
+	switch (Answer)
 	{
 	case ERYSaleAnswer::Sold:
 		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Anlaştık! $%d %s girdi."), Paid, bToVault ? TEXT("kasaya") : TEXT("cebine"))), ENotifySeverity::Success);
 		break;
 	case ERYSaleAnswer::TooDear:
 		Client_ShowStatusMessage(FText::FromString(TEXT("Çok pahalı, bu fiyata almam.")), ENotifySeverity::Warning);
+		break;
+	case ERYSaleAnswer::Offended:
+		Client_ShowStatusMessage(FText::FromString(Trader->GetStrikes(ItemId) > 1 ? TEXT("Hâlâ mı? Fiyatı daha da kırdım!") : TEXT("Dalga mı geçiyorsun? Şimdi fiyatı kırdım!")), ENotifySeverity::Warning);
+		break;
+	case ERYSaleAnswer::NotThis:
+		Client_ShowStatusMessage(FText::FromString(TEXT("Yeter! Bu malı bu gece almıyorum.")), ENotifySeverity::Warning);
 		break;
 	case ERYSaleAnswer::FedUp:
 		Client_ShowStatusMessage(FText::FromString(TEXT("Seninle pazarlıktan bıktım. Bu gece senden mal almıyorum!")), ENotifySeverity::Warning);

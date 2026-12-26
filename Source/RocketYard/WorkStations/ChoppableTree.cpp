@@ -8,6 +8,8 @@
 #include "WorkStations/CaveOddity.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYMatchStats.h"
+#include "Core/RYEconomy.h"
+#include "Core/RYTrade.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -25,10 +27,8 @@
 #include "GameFramework/GameStateBase.h"
 #include "TimerManager.h"
 
-// ============================================================================
-// AFallenLogPickup
-// ============================================================================
-
+// =====================================================================// AFallenLogPickup
+// =====================================================================
 AFallenLogPickup::AFallenLogPickup()
 {
 	bReplicates = true;
@@ -207,10 +207,8 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	Destroy();
 }
 
-// ============================================================================
-// AChoppableTree
-// ============================================================================
-
+// =====================================================================// AChoppableTree
+// =====================================================================
 namespace
 {
 	/** The tree shakes this long after a blow */
@@ -530,8 +528,8 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 	SetTreeState(ETreeState::Falling);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
-	// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
-	if (FMath::FRand() <= 0.18f)
+	// A hidden contraband gold watch inside the hollow trunk (G-172: how often is in DT_Economy, its price in DT_TradeGoods)
+	if (FMath::FRand() < FRYEconomyRow::Get().WatchChance)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
 		{
@@ -539,10 +537,10 @@ void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
 			HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
 			HiddenWatch.DisplayName = FText::FromString(TEXT("Kaçak Altın Saat"));
 			HiddenWatch.Category = EItemCategory::Contraband;
-			HiddenWatch.BaseValue = 180;
+			HiddenWatch.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, HiddenWatch);
 			HiddenWatch.QuotaValue = 1;
 			HiddenWatch.Quantity = 1;
-			PC->OfferContrabandFind(HiddenWatch, this);
+			PC->OfferContrabandChoice(HiddenWatch, this); // G-174: he chooses: into the bag, or to the guard
 		}
 	}
 }
@@ -756,10 +754,8 @@ void AChoppableTree::Tick(float DeltaTime)
 	UpdateTickNeed();
 }
 
-// ============================================================================
-// G-68: the cut (a real hole in the trunk), the marks, the sparkle, the chips and the fall
-// ============================================================================
-
+// =====================================================================// G-68: the cut (a real hole in the trunk), the marks, the sparkle, the chips and the fall
+// =====================================================================
 namespace
 {
 	const TCHAR* const CutTreeMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_TreeCut.M_Chop_TreeCut");

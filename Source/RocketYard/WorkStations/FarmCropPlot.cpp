@@ -8,6 +8,8 @@
 #include "Player/RYHandRig.h"
 #include "AI_And_Events/WatchRules.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYEconomy.h"
+#include "Core/RYTrade.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerInteraction.h"
@@ -2329,28 +2331,26 @@ FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strai
 	case EWeedStrainType::GreenBud:
 		Item.ItemId = FName(TEXT("Weed_Green"));
 		Item.DisplayName = FText::FromString(TEXT("Yeşil Tomurcuk"));
-		Item.BaseValue = 35;
 		break;
 	case EWeedStrainType::PurpleBud:
 		Item.ItemId = FName(TEXT("Weed_Purple"));
 		Item.DisplayName = FText::FromString(TEXT("Mor Tomurcuk"));
-		Item.BaseValue = 110;
 		break;
 	case EWeedStrainType::GoldenBud:
 		Item.ItemId = FName(TEXT("Weed_Gold"));
 		Item.DisplayName = FText::FromString(TEXT("Sarı Tomurcuk"));
-		Item.BaseValue = 240;
 		break;
 	}
+	Item.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, Item); // G-172: DT_TradeGoods
 	return Item;
 }
 
-EWeedStrainType AContrabandWeedPickup::RollRandomStrain()
+EWeedStrainType AContrabandWeedPickup::GetStrainFor(float Roll)
 {
-	const float R = FMath::FRand();
-	if (R < 0.15f) return EWeedStrainType::GoldenBud;
-	if (R < 0.45f) return EWeedStrainType::PurpleBud;
-	return EWeedStrainType::GreenBud;
+	const FRYEconomyRow& Economy = FRYEconomyRow::Get();
+	return Roll < Economy.WeedGoldShare ? EWeedStrainType::GoldenBud
+		: Roll < Economy.WeedGoldShare + Economy.WeedPurpleShare ? EWeedStrainType::PurpleBud
+		: EWeedStrainType::GreenBud;
 }
 
 void AContrabandWeedPickup::Tick(float DeltaTime)
@@ -2360,10 +2360,10 @@ void AContrabandWeedPickup::Tick(float DeltaTime)
 	if (HasAuthority() && bIsHarvested)
 	{
 		RespawnTimer += DeltaTime;
-		if (RespawnTimer >= RespawnSeconds)
+		if (RespawnTimer >= FRYEconomyRow::Get().WeedRegrowSeconds)
 		{
 			RespawnTimer = 0.f;
-			StrainType = RollRandomStrain();
+			StrainType = GetStrainFor(FMath::FRand());
 			bIsHarvested = false;
 			RefreshWeedVisual();
 		}
@@ -2913,9 +2913,10 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 		}
 	}
 
-	// 2) Spawn ~42 hidden 3-strain Contraband Weed plants COMPLETELY RANDOMLY across the ENTIRE 70m x 70m field!
+	// 2) The hidden contraband plants of three strains, anywhere in the ENTIRE 70m x 70m field (G-172: how many is in DT_Economy)
+	const int32 Weeds = FRYEconomyRow::Get().WeedPlants;
 	int32 SpawnedWeeds = 0;
-	for (int32 Attempt = 0; Attempt < ContrabandWeedCount * 5 && SpawnedWeeds < ContrabandWeedCount; ++Attempt)
+	for (int32 Attempt = 0; Attempt < Weeds * 5 && SpawnedWeeds < Weeds; ++Attempt)
 	{
 		const float PX = Center.X + Rng.FRandRange(-HalfExtentX * 0.94f, HalfExtentX * 0.94f);
 		const float PY = Center.Y + Rng.FRandRange(-HalfExtentY * 0.94f, HalfExtentY * 0.94f);
@@ -2934,10 +2935,7 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 			FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f),
 			Params))
 		{
-			const float R = Rng.FRand();
-			Weed->StrainType = (R < 0.15f) ? EWeedStrainType::GoldenBud
-				: (R < 0.45f) ? EWeedStrainType::PurpleBud
-				: EWeedStrainType::GreenBud;
+			Weed->StrainType = AContrabandWeedPickup::GetStrainFor(Rng.FRand());
 			Weed->bIsHarvested = false;
 			++SpawnedWeeds;
 		}

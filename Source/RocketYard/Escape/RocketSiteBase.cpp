@@ -154,6 +154,11 @@ int32 ARocketSiteBase::GetPartCost(FName PartId)
 	return Row ? Row->CoinCost : 0;
 }
 
+int32 ARocketSiteBase::GetPartPrice(const UObject* WorldContextObject, FName PartId)
+{
+	return URocketYardScalingLibrary::GetTeamPrice(WorldContextObject, GetPartCost(PartId));
+}
+
 bool ARocketSiteBase::HasPartReady(FName PartId) const
 {
 	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;

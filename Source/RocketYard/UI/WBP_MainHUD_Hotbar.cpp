@@ -93,14 +93,15 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	// 1C. BOTTOM-CENTER: HOTBAR SLOTS (1-3, T, 5 once the soil vacuum is bought + TAB BACKPACK)
 	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
-	ToolDockRow = HotbarRow;
-	TableHidden.Add(HotbarRow);
+	ToolDockRow = HotbarRow; // G-174: only there when it is needed (TickToolDock), so not in TableHidden
+	HotbarRow->SetVisibility(ESlateVisibility::Hidden);
 	if (UCanvasPanelSlot* DockSlot = Canvas->AddChildToCanvas(HotbarRow))
 	{
 		DockSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
 		DockSlot->SetAlignment(FVector2D(0.5f, 1.f));
 		DockSlot->SetPosition(FVector2D(0.f, -36.f));
 		DockSlot->SetAutoSize(true);
+		DockSlot->SetZOrder(11); // before the bag's dim glass: with [Tab] he sees the tools and their keys too
 	}
 
 	constexpr int32 NumTools = 8;
@@ -211,6 +212,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	// Rising Loot Pop-up above Hotbar
 	UHorizontalBox* LootContent = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("LootPopContent"));
 	Txt_LootPopQty = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LootPopQty"), TEXT("+2"), 15, Col_WarmCream);
+	Txt_LootPopQty->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = LootContent->AddChildToHorizontalBox(Txt_LootPopQty))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -283,7 +285,9 @@ void UWBP_MainHUDBase::TriggerLootPopup(const FInventoryItemData& Item, int32 Ad
 
 	if (Txt_LootPopQty)
 	{
-		Txt_LootPopQty->SetText(FText::FromString(FString::Printf(TEXT("+%d"), AddedQty)));
+		// G-174: with its name, for the bag itself is not on the screen
+		const FString Name = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
+		Txt_LootPopQty->SetText(FText::FromString(FString::Printf(TEXT("+%d  %s"), AddedQty, *Name)));
 	}
 	if (Img_LootPopIcon)
 	{

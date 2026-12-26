@@ -1,0 +1,34 @@
+{
+ "slot": "Hat",
+ "name": "Hat_QuiltFlaps",
+ "title": "Kulaklı Başlık",
+ "colours": [
+  "#8D8F77",
+  "#C9BEAC"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5567,
+ "shapes": [
+  "Bulk",
+  "EarOut",
+  "EarSize",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.24300000071525574,
+   -0.1850000023841858,
+   1.25600004196167
+  ],
+  [
+   0.2840000092983246,
+   0.2639999985694885,
+   1.7359999418258667
+  ]
+ ]
+}

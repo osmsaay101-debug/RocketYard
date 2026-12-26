@@ -143,7 +143,7 @@ def check_shore():
     st = [server_copy(k).get_stamina_component().get_current_stamina() for k in (0, 1)]
     for k in (0, 1):
         T.log("%s stamina: %.1f in the water -> %.1f on the beach" % (T.side(k), S["stamina_in"][k], min(r["stamina"][k] for r in rows)))
-        T.check("%s: swimming used stamina" % T.side(k), min(r["stamina"][k] for r in rows) < S["stamina_in"][k] - 8.0, "")
+        T.check("%s: swimming used stamina" % T.side(k), min(r["stamina"][k] for r in rows) < S["stamina_in"][k] - 6.0, "")
 
 
 steps = [(3.0, s_setup), (2.0, check_in_water), (0.5, s_jump), (2.5, check_jump), (0.0, s_swim),

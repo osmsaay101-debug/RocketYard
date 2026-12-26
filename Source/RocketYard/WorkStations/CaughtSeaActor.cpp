@@ -180,6 +180,11 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 		SetActorScale3D(DesiredScale);
 	}
 
+	if (CatchState != ECaughtSeaState::HeldInHand && !CatchMesh->IsVisible())
+	{
+		CatchMesh->SetVisibility(true); // G-177: see Tick
+	}
+
 	const bool bCanBeGrabbed = CatchState == ECaughtSeaState::FloppingOnGround || CatchState == ECaughtSeaState::RestingOnGround;
 	if (bCanBeGrabbed && DesiredMesh)
 	{
@@ -215,6 +220,11 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 	// Visual wriggling while held in first-person view
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
+		// G-177: the fish it turned into can reach a guest's machine before the end of this one does: only one of the two is ever seen in the hands
+		if (const bool bSeen = !ACaveOddity::CarriedBy(HoldingPrisoner); bSeen != CatchMesh->IsVisible())
+		{
+			CatchMesh->SetVisibility(bSeen);
+		}
 		if (HoldingPrisoner)
 		{
 			const float WriggleYaw = FMath::Sin(FlopClock * 16.f) * 14.f;
@@ -375,13 +385,8 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	if (IsLivingFish())
+	if (IsLivingFish()) // (G-177: in the hands it is slapped with the left button only: UCOMP_PrisonerTools::HandlePrimaryUse)
 	{
-		if (CatchState == ECaughtSeaState::HeldInHand && HoldingPrisoner == Prisoner)
-		{
-			ApplySlapFromHolder(Prisoner);
-			return;
-		}
 		if (CatchState == ECaughtSeaState::FloppingOnGround)
 		{
 			if (const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner))
@@ -421,7 +426,7 @@ void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
 	Who.PickupFloppingFish(this);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [E] ile iki kez tokatla.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [Sol Tık] ile iki kez tokatla.")));
 	}
 }
 
@@ -490,7 +495,7 @@ void ACaughtSeaActor::DropByItself()
 
 void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 {
-	if (!HasAuthority() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
+	if (!HasAuthority() || bGiven || IsActorBeingDestroyed() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
 	{
 		return;
 	}
@@ -515,6 +520,16 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 
 void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 {
+	if (bGiven || IsActorBeingDestroyed() || !To)
+	{
+		return; // G-177: one fish is one fish
+	}
+	bGiven = true;
+	// Out of sight and out of the hands before the goods come into them: nobody sees two
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
 	if (UCOMP_PrisonerStash* Stash = To->GetStashComponent())
 	{
 		const FInventoryItemData Fish = FishItem(CatchType, WeightKg);
@@ -546,7 +561,7 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 
 bool ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose)
 {
-	if (!HasAuthority() || !IsValid(Holder) || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
+	if (!HasAuthority() || bGiven || !IsValid(Holder) || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
 	{
 		return false;
 	}
@@ -588,7 +603,7 @@ FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
 {
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] Balığı tokatla (%d/2)"), 2 - SlapsRemaining));
+		return FText::FromString(FString::Printf(TEXT("[Sol Tık] Balığı tokatla (%d/2)"), 2 - SlapsRemaining));
 	}
 	if (IsLivingFish())
 	{

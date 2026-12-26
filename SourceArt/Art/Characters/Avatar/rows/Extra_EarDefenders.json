@@ -1,0 +1,30 @@
+{
+ "slot": "Extra",
+ "name": "Extra_EarDefenders",
+ "title": "Madenci Kulaklığı",
+ "colours": [
+  "#B0803C",
+  "#4B443E"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2704,
+ "shapes": [
+  "EarOut",
+  "EarSize",
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.2630000114440918,
+   0.03500000014901161,
+   1.319000005722046
+  ],
+  [
+   0.2630000114440918,
+   0.26100000739097595,
+   1.4670000076293945
+  ]
+ ]
+}

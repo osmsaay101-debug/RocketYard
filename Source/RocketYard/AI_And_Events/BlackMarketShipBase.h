@@ -52,9 +52,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
 	float LeaveBeforeDawnSeconds = 8.f;
 
-	/** G-53: the stage (0..3) whose three rocket parts he has with him, settled when he moors; INDEX_NONE = the team has all */
+	/** G-53: the first stage (0..3) whose three rocket parts he has with him, settled when he moors; INDEX_NONE = the team has all */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|BlackMarket")
 	int32 OfferStage = INDEX_NONE;
+
+	/** G-172: so many stages from there on; he brings more of them every night (DT_Economy) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|BlackMarket")
+	int32 OfferStages = 1;
 
 	/** Every machine: what he sells on this visit: his rocket parts (DT_RocketParts), then DT_BlackMarket */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")

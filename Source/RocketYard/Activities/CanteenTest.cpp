@@ -59,14 +59,16 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		PC->SetAsLocalPlayerController();
 		if (Canteen->Ids.Num() > 0) // the table of the game
 		{
-			int32 Of[3] = {};
+			int32 Of[4] = {};
 			for (int32 i = 0; i < Canteen->Ids.Num(); ++i)
 			{
 				const FRYCanteenRow* Row = Canteen->RowOf(i);
 				++Of[static_cast<int32>(Row->Kind)];
-				TestTrue(Canteen->Ids[i].ToString() + TEXT(" has a mesh, a name and a price"), Row->Mesh && !Row->DisplayName.IsEmpty() && Row->Price > 0);
+				const bool bTea = Row->Kind == ECanteenKind::Tea; // G-174: it is not sold, it fills a glass
+				TestTrue(Canteen->Ids[i].ToString() + TEXT(" has a mesh, a name and a price"), (bTea ? Row->HandMesh && !Row->Mesh : Row->Mesh && Row->Price > 0) && !Row->DisplayName.IsEmpty());
+				TestTrue(Canteen->Ids[i].ToString() + TEXT(": twenty in a pack"), Row->Kind != ECanteenKind::Cigarette || Row->Uses == 20);
 			}
-			TestTrue(TEXT("four cigarettes, three drinks, a paper roll"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1);
+			TestTrue(TEXT("four cigarettes, three drinks, a paper roll, the tea stove"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1 && Of[3] == 1);
 		}
 		else
 		{
@@ -76,15 +78,15 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		// Its own prices, so that the balance can change
 		Canteen->Table = NewObject<UDataTable>(Canteen);
 		Canteen->Table->RowStruct = FRYCanteenRow::StaticStruct();
-		enum { Smoke, Cola, Roll };
-		const TCHAR* Names[] = { TEXT("Sigara"), TEXT("Kola"), TEXT("Rulo") };
-		for (int32 i = 0; i < 3; ++i)
+		enum { Smoke, Cola, Roll, Tea };
+		const TCHAR* Names[] = { TEXT("Sigara"), TEXT("Kola"), TEXT("Rulo"), TEXT("Cay") };
+		for (int32 i = 0; i < 4; ++i)
 		{
 			FRYCanteenRow Row;
 			Row.DisplayName = FText::FromString(Names[i]);
 			Row.Kind = static_cast<ECanteenKind>(i);
 			Row.Price = 20;
-			Row.Uses = i == Smoke ? 2 : 1;
+			Row.Uses = i == Smoke ? 2 : i == Tea ? 3 : 1;
 			Row.Energy = i == Cola ? 35.f : 0.f;
 			Row.BoostSeconds = i == Cola ? 15.f : 0.f;
 			Row.Place = FVector(60.0, (i - 1) * 44.0, 112.0);
@@ -99,7 +101,7 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		// ---- pointing
 		Stand(170.0);
 		Coins = 50;
-		for (int32 i = 0; i < 3; ++i)
+		for (int32 i = 0; i < 4; ++i)
 		{
 			FVector Eye, End;
 			P->GetInteractionTrace(Eye, End);
@@ -158,16 +160,39 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		Wait(2.f);
 		TestTrue(TEXT("the empty can is gone"), Has() == INDEX_NONE);
 
+		// ---- the tea stove (G-174): a glass is filled, nothing is sold
+		Canteen->ServerBuy(P, Tea);
+		TestTrue(TEXT("no glass, no tea, nothing paid"), Has() == INDEX_NONE && Coins == 40);
+		TestTrue(TEXT("an empty glass into his hand"), Canteen->ServerGiveGlass(P, 0) && Has() == Tea && ADormCanteen::HoldsGlass(P) && Canteen->NumGlasses() == 1);
+		Wait(1.f);
+		TestTrue(TEXT("the empty glass stays there"), ADormCanteen::HoldsGlass(P));
+		{
+			FVector Eye, End;
+			P->GetInteractionTrace(Eye, End);
+			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Cola)) - Eye).Rotation());
+			TestEqual(TEXT("with it he may point at any drink"), Canteen->ProductAt(P), static_cast<int32>(Tea));
+			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(Smoke)) - Eye).Rotation());
+			TestEqual(TEXT("but at a pack for the pack"), Canteen->ProductAt(P), static_cast<int32>(Smoke));
+		}
+		Canteen->ServerBuy(P, Tea);
+		TestTrue(TEXT("filled for nothing"), ADormCanteen::TreatOf(P) && ADormCanteen::TreatOf(P)->UsesLeft == 3 && Coins == 40);
+		Wait(0.6f);
+		const float Same = P->GetStaminaComponent()->GetCurrentStamina();
+		Canteen->ServerUse(P);
+		TestTrue(TEXT("a sip, it gives nothing"), ADormCanteen::TreatOf(P) && ADormCanteen::TreatOf(P)->UsesLeft == 2 && P->GetStaminaComponent()->GetCurrentStamina() <= Same);
+		TestTrue(TEXT("the glass is taken out of his hand with two in it"), Canteen->ServerTakeGlass(P) == 2 && Has() == INDEX_NONE && Canteen->NumGlasses() == 0);
+		Wait(2.f);
+
 		// ---- the cigarettes (G-126): the pack goes into the pocket
 		Canteen->ServerBuy(P, Smoke);
 		UCOMP_Smoking* Smoking = P->GetSmokingComponent();
 		TestTrue(TEXT("a pack of two for 20, his hand stays free"), Has() == INDEX_NONE && Smoking->CountInPocket() == 2 && Coins == 20);
 		Smoking->HandleKey();
-		TestTrue(TEXT("the key takes one out"), Smoking->IsOut() && !Smoking->IsLit() && Smoking->CountInPocket() == 1);
+		TestTrue(TEXT("the key takes one out"), Smoking->IsOut() && !Smoking->IsLit() && Smoking->CountInPocket() == 2); // G-174: it counts when it is lit
 		Wait(1.2f);
 		Smoking->HandlePress();
 		Wait(1.6f);
-		TestTrue(TEXT("a click lights it"), Smoking->IsLit());
+		TestTrue(TEXT("a click lights it"), Smoking->IsLit() && Smoking->CountInPocket() == 1);
 		Smoking->HandlePress();
 		Wait(0.8f);
 		TestTrue(TEXT("the button draws"), Smoking->IsDrawing());

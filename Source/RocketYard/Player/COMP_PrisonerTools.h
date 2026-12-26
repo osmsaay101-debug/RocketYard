@@ -53,6 +53,13 @@ class ROCKETYARD_API UCOMP_PrisonerTools : public UActorComponent
 public:
 	/** The beam is burning right now (G-41: creatures react to it) */
 	bool IsFlashlightLit() const { return bFlashlightOn; }
+	/** G-168, server: works out anew whether the lamp burns: its switch is on, he owns one and no game keeps it dark. The switch stays as he
+	 *  left it, so the lamp comes back however the game ends. URYTactileComponent calls this whenever a session begins or ends */
+	void ServerRefreshLamp();
+	/** G-168, server: a game without a session (the wheel of fortune) keeps the lamp dark for so many seconds; 0: no longer */
+	void ServerDarkenLampFor(float Seconds);
+	/** G-168, server: a game keeps the lamp dark now (IRYTactileStation::TactileDarkensLamp); T is not listened to meanwhile */
+	bool IsLampKeptDark() const;
 
 	UCOMP_PrisonerTools();
 
@@ -99,6 +106,10 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
 	void Server_SlapHeldFish();
+
+	/** G-177: the moment after the wriggling fish left his hands (AfterSlapSeconds): a click that was meant as one more slap does nothing else.
+	 *  The server asks it as well (UCOMP_PrisonerInteraction::Server_UseOddity) */
+	bool IsSlapLocked() const;
 
 	/** G-91: only at the bench (AToolBench::IsAtBench; G-105: in front of the x-ray building) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
@@ -275,15 +286,20 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bFlashlightOn = false;
 
-	/** G-01: the flashlight's own switch (server only). The beam (bFlashlightOn) burns only while the flashlight is in
-	 *  the hand and this is on, so putting the flashlight away and taking it out again keeps what the player chose. */
-	bool bFlashlightSwitchOn = true;
+	/** G-01, G-168: the lamp's own switch (server only): what the player chose with T. The beam (bFlashlightOn) burns only while this is on,
+	 *  he owns a lamp and no game keeps it dark, so a game gives him back what he had. */
+	bool bFlashlightSwitchOn = false;
+	/** G-168, server: until when ServerDarkenLampFor holds */
+	double LampDarkUntil = 0.0;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
 	double LastFlashlightToggleTime = -1.0;
 	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.2 s apart
 	double LastCastTime = -1.0;
 	double LastReelTapTime = -1.0;
 	double LastSlapTime = -1.0;
+	/** G-177: when the wriggling fish left his hands, on the server and on his own machine (each by its own clock): IsSlapLocked */
+	double FishGoneTime = -1.0;
+	static constexpr double AfterSlapSeconds = 0.35;
 	float ReelHeldBudget = 8.f;
 	double LastReelHeldTime = 0.0;
 	static constexpr double FlashlightToggleCooldown = 0.2;
@@ -358,6 +374,8 @@ private:
 	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
+	/** G-167: the blow as the own view shows it. Only looks: when he may strike again and when it lands is not decided here */
+	void ShowBlow(float DeltaSeconds);
 	/** G-158: the rod gives under the line; made when the first line goes out. Every machine for itself */
 	void UpdateRodBend(float DeltaSeconds);
 	UPROPERTY(Transient)
@@ -375,6 +393,8 @@ private:
 	void HintMissingTool();
 	/** G-150: rock that only the pick opens */
 	static bool IsRock(const AActor* Actor);
+	/** G-174: a rock in the volcano's rooms on the way to the rocket: scenery, the pick does nothing to it */
+	static bool IsSceneryRock(const AActor* Actor);
 
 	/** Server: world times at which accepted swings land */
 	TArray<double> PendingSwingHits;
@@ -403,6 +423,12 @@ private:
 	bool bToolOnBody = false;
 	float ToolSwingTimer = 0.f;
 	static constexpr float FirstPersonSwingRecovery = 0.1f;
+	float BlowTime = -1.f; // s since it began, < 0: none
+	int32 BlowSlot = 0;
+	int32 ShownSlot = 0;     // the tool he sees in his own hands
+	bool bDrawsTool = false; // it only comes up into the view
+	FVector BlowFromLoc = FVector::ZeroVector;
+	FRotator BlowFromTurn = FRotator::ZeroRotator;
 	double LastServerSwingTime = -10.0;
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;

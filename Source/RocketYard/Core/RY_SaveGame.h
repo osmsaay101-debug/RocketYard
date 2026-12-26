@@ -28,6 +28,10 @@ public:
 	UPROPERTY()
 	int32 SharedVaultCoins = 0;
 
+	/** G-172: the most prisoners that were on the island at once (older saves: 0, then the number of its prisoners counts) */
+	UPROPERTY()
+	int32 PeakPlayers = 0;
+
 	/** G-53: parts fitted to the rocket, 0..12 */
 	UPROPERTY()
 	int32 RocketPartsBuilt = 0;

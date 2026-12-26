@@ -1,0 +1,2 @@
+---,DaySeconds,EveningSeconds,NightSeconds,TeamFactors,PriceStep,QuotaGoodPay,QuotaNightPay,StagesFirstNight,StagesMoreEachNight,WatchChance,WeedPlants,WeedRegrowSeconds,WeedPurpleShare,WeedGoldShare,CaveStoneCoins,EnergyUse
+Default,2160,60,840,"(0.4,0.65,0.825,1.0,1.175,1.35,1.5,1.65)",5,40,60,2,1,0.06,8,1200,0.3,0.1,6,0.75

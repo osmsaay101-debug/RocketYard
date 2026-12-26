@@ -42,6 +42,7 @@ public:
 	void SetWantsToSprint(bool bNewWantsToSprint);
 
 	bool CanStartSprint() const;
+	/** G-174: also while he is out of breath, as soon as there is enough for one jump again */
 	bool CanJump() const;
 	bool CanSwing() const;
 	/** G-95 */
@@ -66,6 +67,9 @@ public:
 	/** On the server and on his own machine */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
 	bool IsBoosted() const;
+
+	/** G-174: what a thing with this price really takes: the one place where all energy is made cheaper or dearer (DT_Economy, EnergyUse) */
+	static float Costs(float Price);
 
 	/** F5-06: a work penalty (a rushed axe swing); server side. Returns how much was taken. */
 	float DrainStamina(float Amount);

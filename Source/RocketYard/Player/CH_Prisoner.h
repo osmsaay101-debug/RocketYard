@@ -32,6 +32,7 @@ class USoundAttenuation;
 class UVOIPTalker;
 class UInputMappingContext;
 class UInputAction;
+struct FKey;
 class UAnimSequence;
 class ACaughtSeaActor;
 class AFishingBobber;
@@ -295,9 +296,8 @@ public:
 	/** G-161: his looks. Server: puts them on for everybody */
 	void SetAvatar(const FRYAvatar& Look);
 	class UCOMP_Avatar* GetAvatarComponent() const { return AvatarComponent; }
-
-	/** G-161: the skin of arms that are not his body's own (arm wrestling) is multiplied by this */
-	FLinearColor GetSkinTint() const;
+	/** The headlamp goes where it belongs on this head and hat */
+	void WearHeadlampOf(const class UCOMP_Avatar& Worn);
 
 	/** G-55: the hands of the own first-person view (they do nothing on other machines) */
 	class URYFirstPersonHands* GetFirstPersonHands() const { return FirstPersonHands; }
@@ -438,6 +438,8 @@ protected:
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 	friend class ASeaShark; // G-164: its tail knocks him down (StartKnockdown)
+	friend class AOpenSeaShark; // G-169: takes his eyes into its mouth, and he wakes up in the dorm (WakeUpInDorm)
+	friend class URYIslandSafety; // G-169: below the island again and again (WakeUpInDorm)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
@@ -610,6 +612,9 @@ protected:
 	/** World time this prisoner walked off an edge without jumping (coyote time), or a large negative number */
 	double LeftGroundTime = -100.0;
 
+	/** G-174: when he was told last that he is too tired to jump */
+	double LastTiredHint = -100.0;
+
 	/** Eye height smoothing: the capsule snaps when crouching, the camera follows over a few frames */
 	float CrouchCameraLag = 0.f;
 
@@ -671,6 +676,8 @@ protected:
 	/** G-139: at a game table the wheel goes from card to card */
 	void HandleWheelUp();
 	void HandleWheelDown();
+	/** G-168: [R] and [X] mean something at a game table only */
+	void HandleStationKey(FKey Key);
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();

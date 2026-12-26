@@ -2,6 +2,7 @@
 #include "WorkStations/RYRockChips.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/DailyCave.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerWatch.h"
@@ -124,7 +125,7 @@ void AMineOreNode::RefreshVisuals()
 		bSavedOreScale = true;
 	}
 	// G-15: the vein pulse ticks only where it is drawn, and not on a spent rock
-	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this) && !bIsDepleted);
+	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this) && !bIsDepleted && !ADailyCave::IsAboveMine(this));
 
 	if (bIsDepleted)
 	{
@@ -246,9 +247,9 @@ FVector AMineOreNode::GetVeinSpotNormal() const
 
 void AMineOreNode::UpdateVeinVisual()
 {
-	if (!URYTactileFX::ShowsCosmetics(this) || !OreMesh)
+	if (!URYTactileFX::ShowsCosmetics(this) || !OreMesh || ADailyCave::IsAboveMine(this))
 	{
-		return;
+		return; // G-174: no glowing vein on a rock that cannot be broken
 	}
 	UStaticMesh* Mesh = VeinSpotMesh ? VeinSpotMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	const int32 Want = VeinSpotMesh ? 1 : VeinShardCount;

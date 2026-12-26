@@ -67,8 +67,8 @@ def s_verify():
     T.check("cave interior streamed and ready on both server & client",
             srv_ready and cli_ready,
             "srv_ready=%s cli_ready=%s" % (srv_ready, cli_ready))
-    T.check("local camera transition fade triggered on host & client",
-            srv_fade >= 1 and cli_fade >= 1,
+    T.check("no fade to black on the way in, host & client (G-174)",
+            srv_fade == 0 and cli_fade == 0,
             "srv_fade=%d cli_fade=%d" % (srv_fade, cli_fade))
     T.check("max frame time during cave approach+entry < 100 ms",
             S["samples"] > 0 and S["max_ms"] < 100.0,

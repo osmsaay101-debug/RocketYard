@@ -22,6 +22,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -470,12 +471,27 @@ USoundBase* ACasinoGame::CasinoSound(const TCHAR* Name)
 	return LoadCasinoAsset<USoundBase>(*FString::Printf(TEXT("/Game/Audio/Casino/%s.%s"), Name, Name));
 }
 
+void ACasinoGame::UseFelt(UStaticMeshComponent* Piece)
+{
+	const FName Cloth(TEXT("ShipK_Fabric"));
+	UMaterialInterface* Felt = Piece && Piece->GetMaterialIndex(Cloth) != INDEX_NONE
+		? LoadCasinoAsset<UMaterialInterface>(TEXT("/Game/Art/Ships/Casino/M_Casino_Felt.M_Casino_Felt")) : nullptr;
+	if (Felt)
+	{
+		Piece->SetMaterialByName(Cloth, Felt);
+	}
+}
+
 UStaticMeshComponent* ACasinoGame::AddPart(const TCHAR* Name, const TCHAR* Mesh, const FVector& Place)
 {
 	UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 	Part->SetupAttachment(RootComponent);
 	Part->SetRelativeLocation(Place);
 	Part->SetStaticMesh(LoadCasinoAsset<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Ships/Casino/%s.%s"), Mesh, Mesh)));
+	if (FCString::Strstr(Mesh, TEXT("Rotor")))
+	{
+		UseFelt(Part); // the numbers on both wheels; the ball and the chips keep their full white
+	}
 	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Part->SetCanEverAffectNavigation(false);
 	Part->SetCullDistance(3000.f);
@@ -494,7 +510,7 @@ ACasinoTable::ACasinoTable()
 	TableLight->SetIntensity(300.f); // it hangs close over cards and faces
 	TableLight->SetAttenuationRadius(450.f);
 	TableLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.42f));
-	TableLight->SetSpecularScale(0.15f); // G-117: its mirror image lay as a white spot on the cards and the cloth
+	TableLight->SetSpecularScale(0.05f); // G-117, G-168: its mirror image lay as a white spot on the cards and the cloth
 	TableLight->SetCastShadows(false);
 	TableLight->MaxDrawDistance = 5000.f;
 	TableLight->MaxDistanceFadeRange = 1000.f;

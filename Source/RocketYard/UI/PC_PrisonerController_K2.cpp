@@ -7,6 +7,7 @@
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
+#include "Core/COMP_PreGame.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Environment/IslandAmbienceDirector.h"
@@ -19,9 +20,12 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_ChoicePromptBase.h"
+#include "UI/WBP_FindChoice.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
+#include "UI/WBP_NameTags.h"
+#include "UI/WBP_PreGame.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
@@ -64,6 +68,15 @@ void APC_PrisonerController_K2::EnsureTactileHud()
 	{
 		TactileHud->AddToViewport(-1);
 	}
+	// G-170: the names over the others' heads, under everything else on the screen
+	if (!NameTags)
+	{
+		NameTags = CreateWidget<UWBP_NameTags>(this, UWBP_NameTags::StaticClass());
+	}
+	if (NameTags && !NameTags->IsInViewport())
+	{
+		NameTags->AddToViewport(-2);
+	}
 }
 
 bool APC_PrisonerController_K2::IsTactileHudOnScreen() const
@@ -87,6 +100,7 @@ void APC_PrisonerController_K2::SetupInputComponent()
 	if (InputComponent)
 	{
 		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APC_PrisonerController_K2::ToggleAdminPanel);
+		InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &APC_PrisonerController_K2::TogglePreGame); // G-170
 	}
 }
 
@@ -176,6 +190,11 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 		GM->AdvancePhase();
 		break;
 	case EAdminAction::ToggleTimeFreeze:
+		if (UCOMP_PreGame* PreGame = UCOMP_PreGame::Get(GetWorld()); PreGame && PreGame->IsWaiting())
+		{
+			PreGame->StartGame(); // G-170: the button says "ZAMANI BAŞLAT", and that is what begins the first day
+			break;
+		}
 		GM->bPhaseTimerFrozen = !GM->bPhaseTimerFrozen;
 		if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 		{
@@ -266,7 +285,46 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	Super::Client_OpenContrabandChoiceUI_Implementation(OfferId, FoundItem);
-	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+	if (!IsLocalController())
+	{
+		return;
+	}
+	// G-174: a strip below the crosshair; the game goes on around it
+	if (!FindChoice)
+	{
+		FindChoice = CreateWidget<UWBP_FindChoice>(this, UWBP_FindChoice::StaticClass());
+	}
+	if (FindChoice)
+	{
+		if (!FindChoice->IsInViewport())
+		{
+			FindChoice->AddToViewport(4);
+		}
+		FindChoice->AddOffer(OfferId, FoundItem);
+	}
+}
+
+void APC_PrisonerController_K2::Client_CloseContrabandChoice_Implementation(int32 OfferId)
+{
+	if (FindChoice)
+	{
+		FindChoice->RemoveOffer(OfferId);
+	}
+}
+
+bool APC_PrisonerController_K2::IsFindChoiceOpen() const
+{
+	return FindChoice && FindChoice->IsOpen();
+}
+
+bool APC_PrisonerController_K2::ScrollFindChoice(int32 Step)
+{
+	return FindChoice && FindChoice->Scroll(Step);
+}
+
+bool APC_PrisonerController_K2::ConfirmFindChoice()
+{
+	return FindChoice && FindChoice->Confirm();
 }
 
 void APC_PrisonerController_K2::Client_OpenTradeUI_Implementation(AActor* Ship)
@@ -664,7 +722,7 @@ void APC_PrisonerController_K2::K2_TestChoice()
 	TestItem.QuotaValue = 5;
 	if (HasAuthority())
 	{
-		OfferContrabandFind(TestItem, this);
+		OfferContrabandChoice(TestItem, nullptr); // G-174: the strip of the felled tree
 	}
 	else
 	{

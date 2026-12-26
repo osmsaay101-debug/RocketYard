@@ -62,6 +62,22 @@ struct ROCKETYARD_API FRYHaggleRow : public FTableRowBase
 	/** ... and this much more for each 100 % that was asked over his price */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float RefusalCostOver = 0.4f;
+
+	/** G-172: a refused offer whose chance was below this was absurd: he pays less for this good for the rest of the night (0 = never) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float AbsurdBelow = 0.f;
+
+	/** ... and this much more of his patience is gone */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float AbsurdPatience = 0.f;
+
+	/** What the first, the second ... absurd offer for a good takes off his price for it, each from what was left */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	TArray<float> AbsurdCuts;
+
+	/** 0..1: from the second one on he may just as well stop buying this good for the night; after the last cut he does for sure */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float AbsurdRefuse = 0.f;
 };
 
 /** G-98: prices and haggling. The server decides with these, the window shows the same numbers */
@@ -97,4 +113,13 @@ struct ROCKETYARD_API FRYTrade
 
 	/** What a "no" to this offer takes from his patience */
 	static float GetRefusalCost(int32 Asked, int32 Price);
+
+	/** G-172: an offer with this chance is out of all reason */
+	static bool IsAbsurd(float Chance);
+
+	/** G-172: what a "no" to this offer takes from his patience, with the extra for an absurd one */
+	static float GetPatienceLoss(int32 Asked, int32 Price, float Chance);
+
+	/** G-172: the part of his price that is left after so many absurd offers for a good */
+	static float GetPriceLeft(int32 Strikes);
 };

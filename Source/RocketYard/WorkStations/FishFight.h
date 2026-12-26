@@ -35,7 +35,8 @@ enum class EFishEnd : uint8
 	GotOff
 };
 
-/** One kind of catch: DT_FishFight, row = the name in ESeaCatchType. Whole = 1 everywhere, times in seconds */
+/** One kind of catch: DT_FishFight, row = the name in ESeaCatchType. Whole = 1 everywhere, times in seconds.
+ *  G-177: a quarter to a third shorter than before, in the same order (FishFightTest has the old numbers) */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 {
@@ -44,7 +45,7 @@ struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 	/** How hard it pulls: tightens the line, takes line out */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float Pull = 0.85f;
 	/** Held the other way so long, it is worn out; held any other way it loses only this share of that */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float TireSeconds = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float TireSeconds = 2.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float TireLeak = 0.08f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float TellSeconds = 0.35f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float RunMin = 1.f;
@@ -63,9 +64,9 @@ struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float TensionFall = 0.32f;
 
 	/** The way in, per second of reeling: in a rest, in a run held against it, worn out; and what a run left alone takes back */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelRest = 0.075f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelRun = 0.03f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelSlack = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelRest = 0.1f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelRun = 0.04f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float ReelSlack = 0.34f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Line") float RunOut = 0.05f;
 
 	/** So many degrees to the other side hold it fully; for a deep run the look goes up from DeepFrom by DeepDegrees */
@@ -83,9 +84,13 @@ struct ROCKETYARD_API FFishFightRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") float FightSeconds = 120.f;
 
 	/** Before the bite: how long it takes, and the chance of each of up to two nibbles */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float BiteMin = 2.6f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float BiteMax = 5.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float BiteMin = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float BiteMax = 4.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bite") float NibbleChance = 0.55f;
+
+	/** G-177: junk. It does not fight: it stays in Rest and comes straight in as long as the button is held, ReelRest a second, to the very
+	 *  shore. Nothing to lean against, no line that tears; only one nobody reels for IdleSeconds is lost */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fish") bool bStraightReel = false;
 
 	/** Catch: ESeaCatchType */
 	static const FFishFightRow& For(int32 Catch);
@@ -206,6 +211,8 @@ private:
 	void Reset(const FFishFightRow& InRow, const FFishRod& InRod);
 	void StepOnce(const FFishHands& Hands, int32 LagSteps);
 	void StepLine(const FFishHands& Hands, const FSeen& Judged);
+	/** G-177: the line of a thing that does not fight (bStraightReel) */
+	void StepStraight(const FFishHands& Hands);
 	void StepShore(const FFishHands& Hands, float LagSeconds);
 	void StepPhases(const FFishHands& Hands);
 	void StepSwim();

@@ -1109,7 +1109,7 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 		FVector Eye, Unused;
 		Holder->GetInteractionTrace(Eye, Unused);
 		const FTransform Grip(At.GetRotation(), At.TransformPosition(FVector(0.0, 0.0, GripLift())));
-		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
+		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize(), 1.f, Info.bBall);
 	}
 	if (bArms)
 	{
@@ -1431,7 +1431,12 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		case ECaveOddity::SwimRing:   More = TEXT("   [SOL TIK] BİRİNE GEÇİR"); break;
 		default: break;
 		}
-		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s"), More));
+		const TCHAR* Bag = TEXT("");
+		if (FInventoryItemData Item; AsBagItem(O->RowName, O->Wear, Item)) // G-174
+		{
+			Bag = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SAĞ TIK] ÇANTAYA AT") : TEXT("   ÇANTAN DOLU");
+		}
+		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s%s"), More, Bag));
 	}
 	if (HelpedBy(Prisoner))
 	{
@@ -2200,6 +2205,11 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	}
 	NextThud = Now + 0.15;
 	Multicast_Fx(ECaveOddityFx::Thud, Hit.ImpactPoint, static_cast<float>(FMath::Clamp(Change / 500.0, 0.25, 1.0)));
+	if (bThrown && Thrower.IsValid() && HeardThrow < ThrownAt)
+	{
+		HeardThrow = ThrownAt; // G-171: where it first comes down
+		UCOMP_PrisonerWatch::MakeNoise(this, const_cast<ACH_Prisoner*>(Thrower.Get()), Hit.ImpactPoint, ERYNoise::Throw);
+	}
 }
 
 // =====================================================================================================================
@@ -2293,7 +2303,8 @@ void ACaveOddity::Pocket(ACH_Prisoner* Prisoner)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
 	FInventoryItemData Item;
-	if (!Stash || !Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item) || IsGoods(Item))
+	const bool bFind = AsBagItem(RowName, Wear, Item); // G-174: the duck and the other small finds
+	if (!Stash || (!bFind && (!Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item) || IsGoods(Item))))
 	{
 		return; // stone and plain ore go to the cart only
 	}

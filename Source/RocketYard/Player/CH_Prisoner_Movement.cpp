@@ -5,6 +5,8 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "InputCoreTypes.h"
+#include "Tactile/RYTactileComponent.h"
 
 void ACH_Prisoner::OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
 {
@@ -32,7 +34,7 @@ void ACH_Prisoner::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdj
 
 void ACH_Prisoner::HandleCrouchStart()
 {
-	if (bIsTased || IsAdminFlying() || IsSeated())
+	if (bIsTased || IsAdminFlying() || IsSeated() || (TactileComponent && TactileComponent->LocalKey(EKeys::LeftControl)))
 	{
 		return; // G-21: no crouch queued on a seat (it would fire on getting up)
 	}

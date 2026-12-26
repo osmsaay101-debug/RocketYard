@@ -269,7 +269,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	};
 	auto Holds = [&] { return P->GetCarriedActor() == Ball; };
 	Place();
-	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tik] Guclu Vur")));
+	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Güçlü Vur")));
 	Yard.PressE();
 	TestTrue(TEXT("E takes the football"), Holds());
 	AddInfo(FString::Printf(TEXT("with the ball: %s"), *Yard.Hands->GetBallPrompt().ToString()));
@@ -294,7 +294,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	Yard.Wait(0.3f);
 	AddInfo(FString::Printf(TEXT("kick: energy %.1f -> %.1f, the ball went %.0f cm"), Before, Energy->GetCurrentStamina(), FVector::Dist(From, Ball->GetActorLocation())));
 	TestTrue(TEXT("the kick moves the ball"), FVector::Dist(From, Ball->GetActorLocation()) > 50.0);
-	TestTrue(TEXT("the kick costs its price once"), FMath::IsNearlyEqual(Before - Energy->GetCurrentStamina(), Cost, 0.01f));
+	TestTrue(TEXT("the kick costs its price once"), FMath::IsNearlyEqual(Before - Energy->GetCurrentStamina(), UCOMP_Stamina::Costs(Cost), 0.01f));
 	Yard.Wait(1.f);
 
 	Place();

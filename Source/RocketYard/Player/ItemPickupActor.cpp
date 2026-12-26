@@ -1,4 +1,5 @@
 #include "Player/ItemPickupActor.h"
+#include "AI_And_Events/CheckpointWall.h"
 #include "WorkStations/CaveOddity.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -134,6 +135,11 @@ void AItemPickupActor::InitDroppedItem(const FInventoryItemData& InItem, bool bI
 			ACaveOddity::PopGoods(GetWorld(), Pieces == 1 ? InItem : One, GetActorLocation() + FVector(0.0, 0.0, i * 24.0), TossVelocity);
 		}
 		Destroy();
+		return;
+	}
+	if (HasAuthority() && ACaveOddity::PopFromBag(GetWorld(), InItem, GetActorLocation(), TossVelocity) > 0)
+	{
+		Destroy(); // G-174: the duck comes out of the bag as a duck
 		return;
 	}
 	ItemData = InItem;
@@ -314,6 +320,14 @@ void AItemPickupActor::Interact_Implementation(AController* Interactor)
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
 			APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+			if (bIsContraband && RYCheckpointWall::IsBetween(Prisoner->GetActorLocation(), GetActorLocation()))
+			{
+				if (PC) // G-174
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Parmaklıkların arasından geçmiyor.")), ENotifySeverity::Warning);
+				}
+				return;
+			}
 			if (bIsContraband)
 			{
 				// F4-10: Ground contraband pickups (including mined Ruby/Diamond drops) go through the guard/stash choice prompt.

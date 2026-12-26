@@ -11,6 +11,7 @@
 
 class ACH_Prisoner;
 class APC_PrisonerController;
+struct FKey;
 
 /** What the player did with the hands */
 UENUM(BlueprintType)
@@ -169,6 +170,16 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") int32 TallyOf = 0;
 	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
+	/** G-174: how far above the lower edge of the screen the line lies, for stations that hide the hotbar (< 0: above the hotbar, as everybody else) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float BottomOffset = -1.f;
+	/** G-174: written after the status without making it pop: a clock that runs ("18 sn") */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText StatusTail;
+	/** G-174: the key that shows more or less, small and pale after the controls (no key: none) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FRYTactileHudControl Info;
+	/** G-174: a short note stuck to a thing in the world, its lower edge over TagAt (empty: none) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Tag;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone TagTone = ERYTactileHudTone::Neutral;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FVector TagAt = FVector::ZeroVector;
 };
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
@@ -214,6 +225,10 @@ public:
 	/** G-09: the tool in his hands is lowered out of view while he works here (a game table: he needs to see it) */
 	virtual bool TactilePutsToolAway() const { return false; }
 
+	/** G-168: his headlamp is off while he is here and comes back when he leaves (UCOMP_PrisonerTools::ServerRefreshLamp). A game: from
+	 *  this near the beam glares on cards, cloth and print */
+	virtual bool TactileDarkensLamp() const { return false; }
+
 	/** One line under the crosshair while working, e.g. "[LMB] Sik  [E] Birak" */
 	virtual FText TactileHint() const { return FText::GetEmpty(); }
 
@@ -242,6 +257,9 @@ public:
 
 	/** G-139, owning client: one notch of the mouse wheel, +1 away from him, -1 towards him. True: something was chosen with it */
 	virtual bool TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up) { return false; }
+
+	/** G-168, owning client: a key a game may use for itself (Space, C, R, X, left Ctrl). True: it does not do what it does elsewhere */
+	virtual bool TactileLocalKey(ACH_Prisoner* Prisoner, const FKey& Key) { return false; }
 
 	/** G-139, owning client: what stays of the screen's own displays (quota, clock, tools, bars, money) while he works here */
 	virtual ERYStationScreen TactileScreen() const { return ERYStationScreen::Whole; }

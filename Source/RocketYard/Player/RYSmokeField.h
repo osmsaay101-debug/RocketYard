@@ -45,6 +45,24 @@ struct FRYSmokePuff
 	int32 Look = 0;
 };
 
+/** G-174: something that is thrown away: how it leaves the hand and how it lies (cm, s) */
+struct FRYThrown
+{
+	UStaticMesh* Mesh = nullptr;
+	FVector From = FVector::ZeroVector;
+	FVector Speed = FVector::ZeroVector;
+	FVector Scale = FVector::OneVector;
+	USoundBase* Lands = nullptr;
+	USoundAttenuation* Close = nullptr;
+	/** It burns on for a moment, with a thread of smoke */
+	bool bGlows = true;
+	/** SM_Cigarette: so much of its paper is left; its tip is so far from its origin */
+	float Left = 1.f;
+	float TipAt = 0.f;
+	/** Below 0: it is made to stand where it falls (the butt). Otherwise its long side (+Z) lies along the ground, its middle so far above it */
+	float OnItsBack = -1.f;
+};
+
 /**
  * G-126: all the tobacco smoke and the thrown away butts of this machine. Only looks: nothing is replicated, a dedicated server
  * has none. One mesh component with one quad per puff, so that a yard full of smokers is one draw call; it does not tick while
@@ -64,6 +82,11 @@ public:
 	void Add(const FRYSmokePuff& Puff);
 	/** A burning butt flies off, stays where it falls and goes out */
 	void ThrowButt(UStaticMesh* Mesh, const FVector& From, const FVector& Speed, USoundBase* Lands, USoundAttenuation* Close);
+	/** G-174: the same for a half smoked one or an empty pack */
+	void Throw(const FRYThrown& What);
+	/** One that was stubbed out: it stays where it is put and is cold */
+	void LayStub(UStaticMesh* Mesh, const FTransform& At, float Left);
+	int32 NumThrown() const { return Butts.Num(); }
 
 	virtual void Tick(float DeltaSeconds) override;
 	/** Pictures in the editor: a moment later, seen from Eye */
@@ -96,9 +119,18 @@ private:
 		TWeakObjectPtr<USoundBase> Lands;
 		TWeakObjectPtr<USoundAttenuation> Close;
 		FVector Speed = FVector::ZeroVector;
+		FVector Scale = FVector::OneVector;
 		float Age = 0.f;
+		float TipAt = 0.f;
+		float OnItsBack = -1.f;
+		/** Until its next puff */
+		float PuffWait = 0.f;
 		bool bLies = false;
+		bool bGlows = true;
 	};
+	FButt& NewButt(UStaticMesh* Mesh, const FTransform& At);
+	/** A trail while it flies, a thread while it glows on the ground */
+	void SmokeOf(FButt& Butt, const UStaticMeshComponent& Mesh, float DeltaSeconds);
 
 	TArray<FRYSmokePuff> Puffs;
 	TArray<FButt> Butts;

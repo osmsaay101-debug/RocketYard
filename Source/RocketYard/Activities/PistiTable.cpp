@@ -22,13 +22,15 @@ namespace RYCardTable
 {
 	constexpr float TableTop = 58.f;        // the cloth of SM_Yard_Table
 	const FVector OnTable(1.25f, 1.25f, 1.f); // the cards on the table are larger than the ones in the hands: they are read from further away
+	const FVector OpenOnTable(1.6f, 1.6f, 1.f); // G-174: the open ones in the middle, which everybody has to read
 	constexpr float CardStep = 0.055f;      // from one card of a pile to the next
 	constexpr float CardThick = 0.05f;
-	constexpr float TrickOut = 9.4f;        // Batak: from the middle to a card of the trick
+	constexpr float TrickOut = 11.5f;       // Batak: from the middle to a card of the trick
+	constexpr float ClosedOut = 3.5f;       // Pisti: so much of every closed card looks out from under the open one
 
-	// The own hand, seen from the seated eye: the pile stays free above it
-	constexpr float OwnFanPitch = -59.f;
-	constexpr float OwnFanDistance = 40.f;
+	// The own hand, seen from the seated eye: the pile stays free above it (G-174: for the eye behind his shoulders)
+	constexpr float OwnFanPitch = -51.5f;
+	constexpr float OwnFanDistance = 52.f;
 	constexpr float OwnFanRadius4 = 26.f;
 	constexpr float OwnFanStep4 = 12.f;
 	constexpr float OwnFanRadius17 = 40.f;
@@ -47,7 +49,8 @@ namespace RYCardTable
 	constexpr double CardTime = 0.30;
 	constexpr double PistiCardTime = 0.24;
 	constexpr double LookTime = 0.45;       // a card that takes lies there for a moment first
-	constexpr double TrickLookTime = 0.95;  // four cards to look at
+	constexpr double TrickLookTime = 1.4;   // four cards to look at (G-174: it was 0.95)
+	constexpr double LastLookTime = 2.6;    // G-174: the last cards of a hand lie open for everybody before they are taken away
 	constexpr double TakeTime = 0.36;
 	constexpr double BuryTime = 0.24;
 	constexpr double BuryPress = 0.115;    // SFX_Card_Bury: the hand comes down this much after its start
@@ -645,7 +648,8 @@ void APistiTable::QueueSteps(const FPistiShown& Old)
 			Add(EStep::Land, Shown.MoveSeat, Shown.MoveCard, Take);
 			if (Shown.MoveTake != 0)
 			{
-				At += Shown.IsBatak() ? TrickLookTime : Take >= ERYPistiTake::Pisti ? LookTime * 1.8 : LookTime;
+				const bool bLast = Shown.Phase == EPistiPhase::Result && Old.Phase != EPistiPhase::Result;
+				At += bLast ? LastLookTime : Shown.IsBatak() ? TrickLookTime : Take >= ERYPistiTake::Pisti ? LookTime * 1.8 : LookTime;
 				Add(EStep::Take, static_cast<uint8>(SideOf(Shown.IsBatak() ? Shown.MoveTake - 1 : Shown.MoveSeat)));
 				At += TakeTime;
 			}
@@ -662,7 +666,7 @@ void APistiTable::QueueSteps(const FPistiShown& Old)
 		}
 		if (Shown.Phase == EPistiPhase::Result && Old.Phase != EPistiPhase::Result && !Shown.IsBatak())
 		{
-			At += LookTime;
+			At += Shown.MoveTake != 0 ? LookTime : LastLookTime;
 			Add(EStep::Sweep);
 			At += TakeTime;
 		}
@@ -785,12 +789,8 @@ void APistiTable::DoStep(const FStep& Step)
 		PlaySoundAt(bPisti && PistiSound ? PistiSound.Get() : OneOf(PlaySounds), Middle, bPisti ? 1.f : 0.7f);
 		if (bPisti)
 		{
-			PistiTime = GetWorld()->GetTimeSeconds();
+			PistiTime = GetWorld()->GetTimeSeconds(); // G-174: the cards shine, the view stands still
 			PistiSide = SideOf(Step.Whose);
-			if (ACH_Prisoner* Me = LocalPlayer())
-			{
-				URYTactileFX::CameraKick(Me, FVector(0.f, 0.f, -0.8f), FRotator(-0.7f, 0.f, 0.f));
-			}
 		}
 		break;
 	}
@@ -1108,7 +1108,7 @@ FTransform APistiTable::HomeOf(const FCard& Card, int32 Place, int32 Count) cons
 	FTransform Home = PlaceOf(Card, Place, Count);
 	if (Card.Zone != EZone::Hand)
 	{
-		Home.SetScale3D(OnTable);
+		Home.SetScale3D(Card.Zone == EZone::Pile && Card.Id != RYPisti::Closed ? OpenOnTable : OnTable);
 	}
 	return Home;
 }
@@ -1144,7 +1144,7 @@ FTransform APistiTable::PlaceOf(const FCard& Card, int32 Place, int32 Count) con
 		}
 		const bool bClosed = Card.Id == RYPisti::Closed;
 		const int32 Seed = Shown.Game * 64 + Place;
-		const FVector At(Messy(Seed, 1) * 0.9f, Messy(Seed, 2) * 0.9f + (bClosed ? (Place - 3) * 2.75f : 0.f), TableTop + 0.03f + Place * CardStep);
+		const FVector At(Messy(Seed, 1) * 0.9f, Messy(Seed, 2) * 0.9f + (bClosed ? (Place - 3) * ClosedOut : 0.f), TableTop + 0.03f + Place * CardStep);
 		return FTransform(FRotator(0.f, Messy(Seed, 3) * (bClosed ? 6.f : 14.f), 0.f), At) * SeatFrame(View);
 	}
 	case EZone::Taken:
@@ -1225,7 +1225,7 @@ void APistiTable::UpdateCards(float DeltaSeconds, bool bAtOnce)
 					Next.SetRotation(FQuat::Slerp(Card.Now.GetRotation(), Home.GetRotation(), Follow));
 				}
 			}
-			const float Glow = FMath::Lerp(Card.Glow, Card.Zone != EZone::Hand ? 0.f : Index == Pointed && IsMyTurn() ? 1.f : Card.Whose == LocalSeat && IsFresh(Card) ? 0.3f : 0.f, Follow);
+			const float Glow = FMath::Lerp(Card.Glow, Card.Zone == EZone::Pile && Time - PistiTime < 1.2 ? 0.7f : Card.Zone != EZone::Hand ? 0.f : Index == Pointed && IsMyTurn() ? 1.f : Card.Whose == LocalSeat && IsFresh(Card) ? 0.3f : 0.f, Follow);
 			Card.Glow = Glow < 0.004f ? 0.f : Glow;
 			if (bAtOnce || !Next.Equals(Card.Now, 0.0005f))
 			{
@@ -1329,7 +1329,7 @@ void APistiTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, c
 	if (URYFirstPersonHands* Hands = Prisoner->GetFirstPersonHands())
 	{
 		const FTransform Eye(Aim.ViewRot, Aim.ViewLoc);
-		const FVector Shoulder = SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(SeatEye + FVector(-8.f, -20.f, -34.f));
+		const FVector Shoulder = SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(SeatEye + FVector(3.8f, -20.f, -40.4f)); // the arm as long as ever behind the fan
 		Hands->HoldCards(Fan.GetRelativeTransform(Eye), OwnFanRadius() - 5.35f + 2.f, Eye.InverseTransformPosition(Shoulder));
 	}
 	if (IsStage(ERYBatakStage::Cards) && IsMyTurn())
@@ -1596,6 +1596,7 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 		Out.Status = FText::FromString(Side == Mine ? (bMade ? (bTeams ? TEXT("İhaleyi çıkardınız!") : TEXT("İhaleyi çıkardın!")) : (bTeams ? TEXT("Battınız") : TEXT("Battın")))
 			: FString::Printf(TEXT("%s %s"), *SideName(Side), bMade ? TEXT("ihaleyi çıkardı") : TEXT("battı")));
 		Out.StatusTone = Shown.Points[Mine] > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
+		Out.StatusTail = FText::FromString(FString::Printf(TEXT("%+d puan"), Shown.Points[Mine]));
 	}
 	else if (Shown.Phase == EPistiPhase::Play && Now >= Shown.ReadyAt)
 	{
@@ -1617,10 +1618,12 @@ void APistiTable::BatakHud(int32 Me, FRYTactileHudState& Out) const
 			Out.Status = bMine ? INVTEXT("Gömeceğin kartı seç") : FText::FromString(FString::Printf(TEXT("%s kart gömüyor"), *Name));
 			Out.TallyDone = Shown.Buried;
 			Out.TallyOf = FRYBatakGame::NumBuried;
+			Out.StatusTail = FText::FromString(FString::Printf(TEXT("%d/%d"), Shown.Buried, FRYBatakGame::NumBuried));
 		}
 		else
 		{
 			Out.Status = bMine ? INVTEXT("Sıra sende") : FText::FromString(FString::Printf(TEXT("Sıra: %s"), *Name));
+			Out.StatusTail = Shown.Trump < 4 ? FText::FromString(FString::Printf(TEXT("Koz %s"), SuitName(Shown.Trump))) : FText::GetEmpty();
 		}
 		Out.StatusTone = bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 	}
@@ -1698,6 +1701,8 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		if (Left < 10.f || Shown.Turn == Me)
 		{
 			Out.Meters.Add(ClockMeter(Left, IsStage(ERYBatakStage::Bury) ? BurySeconds : Shown.TurnEnd - Shown.ReadyAt));
+			const FString Before = Out.StatusTail.ToString();
+			Out.StatusTail = FText::FromString(Before + (Before.IsEmpty() ? TEXT("") : TEXT("   ")) + Out.Meters.Last().ValueText.ToString());
 		}
 	}
 
@@ -1706,10 +1711,11 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 	{
 		if (AskHud(Me, Out))
 		{
+			TrimHud(Out);
 			return true;
 		}
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), Shown.Champion != 0 ? INVTEXT("Yeni maç") : INVTEXT("Kartları dağıt"), bCanDeal && Now >= Shown.ReadyAt));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Oyunu değiştir: %s"), GameKindName((Kind + 1) % NumKinds)))));
+		Out.Controls.Add(FRYTactileHudControl(KeyLeft(), Shown.Champion != 0 ? INVTEXT("Yeni maç") : INVTEXT("Kartları dağıt"), bCanDeal && Now >= Shown.ReadyAt));
+		Out.Controls.Add(FRYTactileHudControl(KeyRight(), FText::FromString(FString::Printf(TEXT("Oyunu değiştir: %s"), GameKindName((Kind + 1) % NumKinds)))));
 	}
 	else if (IsStage(ERYBatakStage::Bid))
 	{
@@ -1718,31 +1724,32 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 			const bool bCan = BidPick >= Shown.LowestBid;
 			if (bCan)
 			{
-				Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("%d de"), BidPick)), IsMyTurn()));
-				Out.Controls.Add(FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Artır, azalt")));
+				Out.Controls.Add(FRYTactileHudControl(KeyLeft(), FText::FromString(FString::Printf(TEXT("%d de"), BidPick)), IsMyTurn()));
+				Out.Controls.Add(FRYTactileHudControl(KeyWheel(), INVTEXT("Artır, azalt")));
 			}
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Pas"), IsMyTurn()));
+			Out.Controls.Add(FRYTactileHudControl(KeyRight(), INVTEXT("Pas"), IsMyTurn()));
 		}
 	}
 	else if (IsStage(ERYBatakStage::Bury) && Shown.Turn == Me)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Seçtiğin kartı göm"), IsMyTurn()));
+		Out.Controls.Add(FRYTactileHudControl(KeyLeft(), INVTEXT("Seçtiğin kartı göm"), IsMyTurn()));
 		if (Shown.Buried > 0)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Son gömdüğünü geri al"), IsMyTurn()));
+			Out.Controls.Add(FRYTactileHudControl(KeyRight(), INVTEXT("Son gömdüğünü geri al"), IsMyTurn()));
 		}
 	}
 	else if (Shown.Turn == Me)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), IsStage(ERYBatakStage::Trump) ? INVTEXT("Seçtiğin kartın rengi koz olsun") : INVTEXT("Seçtiğin kartı oyna"), IsMyTurn()));
+		Out.Controls.Add(FRYTactileHudControl(KeyLeft(), IsStage(ERYBatakStage::Trump) ? INVTEXT("Seçtiğin kartın rengi koz olsun") : INVTEXT("Seçtiğin kartı oyna"), IsMyTurn()));
 	}
 	if (Shown.Phase == EPistiPhase::Play && !IsStage(ERYBatakStage::Bid) && Shown.InHand[Me] > 1 && Out.Controls.Num() < 2)
 	{
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Kart seç")));
+		Out.Controls.Add(FRYTactileHudControl(KeyWheel(), INVTEXT("Kart seç")));
 	}
 	if (Out.Controls.Num() < 3)
 	{
 		Out.Controls.Add(UpControl());
 	}
+	TrimHud(Out);
 	return true;
 }

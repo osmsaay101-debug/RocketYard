@@ -1,12 +1,16 @@
 """G-136: pictures of the sea from inside, with and without what URYUnderwaterView shows; measures it too. Saves nothing.
-  ... out=<folder> [places=pier,shore,bridge,dorm,open] [night=0,1] [mat=0,1] [views=land,up,out] [clock=<s>] [cost]
+  ... out=<folder> [places=pier,shore,bridge,dorm,open,deep_beach,deep_cliff,deep_strait,deep_west,deep_north,deep_east,posts] [night=0,1] [mat=0,1] [views=land,up,out] [clock=<s>] [cost] [bare]
+  bare: without the sea floor that URYIslandSafety lays out when the level begins (G-169)
 """
 import math, os, sys, time, unreal
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 V, R, RL, M, S = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary, unreal.MathLibrary, unreal.SystemLibrary
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+unreal.AutomationLibrary.finish_loading_before_screenshot()    # until the big meshes are built no line hits them
 A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+for path in () if "bare" in sys.argv else ("/Game/Art/DormIsland/SM_DormIsland_Seabed", "/Game/Art/MainIsland/Nature/SM_Nature_Seabed_Slope"):
+    A.spawn_actor_from_class(unreal.StaticMeshActor, V(0, 0, 0)).static_mesh_component.set_static_mesh(unreal.load_asset(path))
 cap = A.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
@@ -93,7 +97,11 @@ def shot(name, eye, yaw, pitch, fov=90):
 
 # what it stands before, the way out to the sea, the height of the eye, the highest thing over it
 PLACES = {"pier": ((-10500, -7000), (-1, 0), -40, 3000), "shore": ((-8600, -9500), (-1, -0.2), -90, 3000), "bridge": ((5600, -14400), (0, 1), -110, 3000),
-          "dorm": ((16500, -14950), (0, 1), -60, 3000), "open": ((-14500, -9500), (-1, 0), -230, 3000)}
+          "dorm": ((16500, -14950), (0, 1), -60, 3000), "open": ((-14500, -9500), (-1, 0), -230, 3000),
+          # G-169, G-174: from as deep as he can dive (the eye 360 - 64 below the surface), before the open lower edges of the islands
+          "deep_beach": ((16500, -16500), (1, 0), -231, 3000), "deep_cliff": ((10500, -19000), (0, -1), -231, 3000), "deep_strait": ((8200, -13200), (-1, 0), -231, 3000),
+          "deep_west": ((-9000, -11000), (-1, 0), -231, 3000), "deep_north": ((-1800, 15200), (0, 1), -231, 3000), "deep_east": ((5600, -1200), (1, 0), -231, 3000),
+          "posts": ((6600, -14100), (0, 1), -190, 3000)}
 EYES = {}
 for n, (to, way, z, roof) in PLACES.items():
     e = beside(to, way, z, 150.0, roof)

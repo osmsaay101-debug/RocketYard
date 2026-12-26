@@ -1,8 +1,10 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/CheckpointWall.h"
 #include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/ItemPickupActor.h"
 #include "WorkStations/Tuktuk.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/BoxComponent.h"
@@ -13,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 ABridgeDetectorGate::ABridgeDetectorGate()
@@ -62,6 +65,7 @@ void ABridgeDetectorGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 void ABridgeDetectorGate::BeginPlay()
 {
 	Super::BeginPlay();
+	RYCheckpointWall::Build(this); // G-174: on every machine
 
 	if (HasAuthority() && DetectorTrigger)
 	{
@@ -93,6 +97,7 @@ void ABridgeDetectorGate::Tick(float DeltaSeconds)
 			PowerRestoreTimer = 0.f;
 		}
 	}
+	TickSlippedThrough(DeltaSeconds);
 
 	if (!BeaconLight)
 	{
@@ -142,6 +147,54 @@ void ABridgeDetectorGate::ResetDailyChecks()
 	{
 		CheckedPlayersToday.Empty();
 		PlayerCooldownEndTime.Empty();
+		SlippedThrough.Empty();
+	}
+}
+
+void ABridgeDetectorGate::TickSlippedThrough(float DeltaSeconds)
+{
+	if (SlippedThrough.Num() == 0 || !HasAuthority())
+	{
+		return;
+	}
+	SlipCheckTimer += DeltaSeconds;
+	if (SlipCheckTimer < 0.25f)
+	{
+		return;
+	}
+	SlipCheckTimer = 0.f;
+	const float Now = GetWorld()->GetTimeSeconds();
+	const float Near = FGuardRulesRow::Get().HandSearchRange;
+	for (auto It = SlippedThrough.CreateIterator(); It; ++It)
+	{
+		ACH_Prisoner* Prisoner = It.Key().Get();
+		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+		if (!Stash || !Stash->HasContraband() || Now > It.Value() || FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > Near
+			|| AAI_GuardPatrol::SearchAtGate(GetWorld(), GetActorLocation(), Prisoner))
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void ABridgeDetectorGate::ScanPiece(AItemPickupActor* Piece)
+{
+	// It can lie there, or fly on through, while the power is off
+	if (!Piece || !HasAuthority() || !Piece->bIsContraband || bIsPowerDisabled || Piece->IsActorBeingDestroyed())
+	{
+		return;
+	}
+	const FString Label = Piece->ItemData.DisplayName.IsEmpty() ? Piece->ItemData.ItemId.ToString() : Piece->ItemData.DisplayName.ToString();
+	Piece->Destroy();
+	Multicast_PlayGateFeedback(true);
+	AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), 4.f);
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
+		if (PC && PC->GetPawn() && FVector::Dist(PC->GetPawn()->GetActorLocation(), GetActorLocation()) < 2000.0)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("X-RAY ALARMI! Kapıdan atılan kaçağa el konuldu: %s"), *Label)), ENotifySeverity::Danger);
+		}
 	}
 }
 
@@ -176,6 +229,15 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 		{
 			ScanPrisoner(Tuktuk->InSeat(Seat));
 		}
+		return;
+	}
+	if (AItemPickupActor* Piece = Cast<AItemPickupActor>(OtherActor))
+	{
+		// Next frame: a piece let go inside the arch does not know yet what it is
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Kept = TWeakObjectPtr<AItemPickupActor>(Piece)]
+		{
+			ScanPiece(Kept.Get());
+		}));
 		return;
 	}
 	ScanPrisoner(Cast<ACH_Prisoner>(OtherActor));
@@ -219,6 +281,7 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		{
 			const float Cost = FGuardRulesRow::Get().UnsearchedPass;
 			Stash->AddSuspicion(Cost);
+			SlippedThrough.Add(Prisoner, Now + FGuardRulesRow::Get().GateMemory); // G-174
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 				TEXT("X-Ray kapalı, arayan olmadı: kaçakla geçtin! (+%%%.0f şüphe)"), Cost)), ENotifySeverity::Warning);
 			return;

@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Wire",
+ "title": "Tel Gözlük",
+ "colours": [
+  "#B9A78A",
+  "#7C3B2C"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2822,
+ "shapes": [
+  "EarSize",
+  "EyeGap",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide"
+ ],
+ "box": [
+  [
+   -0.21899999678134918,
+   -0.19900000095367432,
+   1.3609999418258667
+  ],
+  [
+   0.21899999678134918,
+   0.11699999868869781,
+   1.4609999656677246
+  ]
+ ]
+}

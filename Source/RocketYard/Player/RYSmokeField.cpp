@@ -90,10 +90,54 @@ void ARYSmokeField::Add(const FRYSmokePuff& Puff)
 
 void ARYSmokeField::ThrowButt(UStaticMesh* Mesh, const FVector& From, const FVector& Speed, USoundBase* Lands, USoundAttenuation* Close)
 {
-	if (!Mesh || From.ContainsNaN() || Speed.ContainsNaN())
+	FRYThrown Butt;
+	Butt.Mesh = Mesh;
+	Butt.From = From;
+	Butt.Speed = Speed;
+	Butt.Lands = Lands;
+	Butt.Close = Close;
+	Throw(Butt);
+}
+
+void ARYSmokeField::Throw(const FRYThrown& What)
+{
+	if (!What.Mesh || What.From.ContainsNaN() || What.Speed.ContainsNaN())
 	{
 		return;
 	}
+	FButt& New = NewButt(What.Mesh, FTransform(FRotator(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(0.f, 360.f), 0.f), What.From, What.Scale));
+	New.Lands = What.Lands;
+	New.Close = What.Close;
+	New.Speed = What.Speed;
+	New.bGlows = What.bGlows;
+	New.TipAt = What.TipAt;
+	New.OnItsBack = What.OnItsBack;
+	if (What.bGlows)
+	{
+		UStaticMeshComponent* C = New.Mesh.Get();
+		C->SetCustomPrimitiveDataFloat(0, What.Left);
+		C->SetCustomPrimitiveDataFloat(1, 1.f);
+		C->SetCustomPrimitiveDataFloat(3, 1.f); // it stays burnt when it is out
+	}
+}
+
+void ARYSmokeField::LayStub(UStaticMesh* Mesh, const FTransform& At, float Left)
+{
+	if (!Mesh || At.ContainsNaN())
+	{
+		return;
+	}
+	FButt& New = NewButt(Mesh, At);
+	New.bLies = true;
+	New.bGlows = false;
+	UStaticMeshComponent* C = New.Mesh.Get();
+	C->SetCustomPrimitiveDataFloat(0, Left);
+	C->SetCustomPrimitiveDataFloat(1, 0.f);
+	C->SetCustomPrimitiveDataFloat(3, 1.f);
+}
+
+ARYSmokeField::FButt& ARYSmokeField::NewButt(UStaticMesh* Mesh, const FTransform& At)
+{
 	if (Butts.Num() >= MaxButts)
 	{
 		if (UStaticMeshComponent* Old = Butts[0].Mesh.Get())
@@ -108,15 +152,56 @@ void ARYSmokeField::ThrowButt(UStaticMesh* Mesh, const FVector& From, const FVec
 	C->SetCastShadow(false);
 	C->SetCanEverAffectNavigation(false);
 	C->SetCullDistance(1500.f);
-	C->SetWorldLocationAndRotation(From, FRotator(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(0.f, 360.f), 0.f));
-	C->SetCustomPrimitiveDataFloat(1, 1.f);
+	C->SetWorldTransform(At);
 	C->RegisterComponent();
 	FButt& New = Butts.AddDefaulted_GetRef();
 	New.Mesh = C;
-	New.Lands = Lands;
-	New.Close = Close;
-	New.Speed = Speed;
+	New.Scale = At.GetScale3D();
 	SetActorTickEnabled(true);
+	return New;
+}
+
+void ARYSmokeField::SmokeOf(FButt& Butt, const UStaticMeshComponent& Mesh, float DeltaSeconds)
+{
+	Butt.PuffWait -= DeltaSeconds;
+	if (Butt.PuffWait > 0.f)
+	{
+		return;
+	}
+	const FVector Tip = Mesh.GetComponentTransform().TransformPosition(FVector(0.0, 0.0, Butt.TipAt));
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Tip;
+	Butt.PuffWait = Butt.bLies ? 0.24f : 0.035f;
+	if (FVector::DistSquared(Eye, Tip) > FMath::Square(Butt.bLies ? 500.0 : 1200.0))
+	{
+		return; // nobody would see it
+	}
+	FRYSmokePuff Puff;
+	Puff.At = Tip;
+	if (Butt.bLies)
+	{
+		Puff.LookFrom = 12;
+		Puff.LookTo = 15;
+		Puff.Speed = FVector(0.0, 0.0, 14.0);
+		Puff.Phase = FMath::Fmod(GetWorld()->GetTimeSeconds(), 1000.0) * ThreadWave;
+		Puff.Drag = 0.35f;
+		Puff.Rise = 4.f;
+		Puff.Waver = 2.4f;
+		Puff.Size = 1.8f;
+		Puff.EndSize = 6.f;
+		Puff.Stretch = 2.1f;
+		Puff.Life = 1.7f;
+		Puff.Opacity = 0.5f * FMath::Clamp(1.2f - Butt.Age / ButtGlowSeconds, 0.f, 1.f);
+	}
+	else
+	{
+		Puff.Speed = Butt.Speed * 0.12;
+		Puff.Size = 1.f;
+		Puff.EndSize = 5.f;
+		Puff.Life = 0.55f;
+		Puff.Opacity = 0.3f;
+	}
+	Add(Puff);
 }
 
 void ARYSmokeField::Tick(float DeltaSeconds)
@@ -261,9 +346,15 @@ void ARYSmokeField::MoveButts(float DeltaSeconds)
 			Butts.RemoveAt(i);
 			continue;
 		}
-		if (B.Age - 0.2f < ButtGlowSeconds)
+		if (B.bGlows && B.Age - 0.2f < ButtGlowSeconds)
 		{
 			Mesh->SetCustomPrimitiveDataFloat(1, FMath::Clamp(1.f - B.Age / ButtGlowSeconds, 0.f, 1.f));
+			Mesh->SetCustomPrimitiveDataFloat(2, B.bLies ? 0.f : 0.8f); // the wind of the flight fans it
+			SmokeOf(B, *Mesh, DeltaSeconds);
+		}
+		if (B.Age > ButtSeconds - 1.f)
+		{
+			Mesh->SetWorldScale3D(B.Scale * FMath::Max(0.01f, ButtSeconds - B.Age)); // G-174: it does not just blink away
 		}
 		if (B.bLies)
 		{
@@ -282,7 +373,19 @@ void ARYSmokeField::MoveButts(float DeltaSeconds)
 			}
 			B.bLies = true;
 			const FVector Along = FQuat(Hit.ImpactNormal, FMath::FRandRange(0.f, UE_TWO_PI)).RotateVector(FVector::CrossProduct(Hit.ImpactNormal, FMath::Abs(Hit.ImpactNormal.X) < 0.9 ? FVector::ForwardVector : FVector::RightVector));
-			Mesh->SetWorldLocationAndRotation(Hit.ImpactPoint, FRotationMatrix::MakeFromZX(Hit.ImpactNormal, Along).ToQuat());
+			const bool bBack = B.OnItsBack >= 0.f;
+			Mesh->SetWorldLocationAndRotation(Hit.ImpactPoint + Hit.ImpactNormal * FMath::Max(0.f, B.OnItsBack),
+				(bBack ? FRotationMatrix::MakeFromZX(Along, Hit.ImpactNormal) : FRotationMatrix::MakeFromZX(Hit.ImpactNormal, Along)).ToQuat());
+			if (B.bGlows)
+			{
+				FRYBurstParams Sparks = FRYBurstParams::Embers(5);
+				Sparks.Speed = 55.f;
+				Sparks.ConeDegrees = 65.f;
+				Sparks.Gravity = 260.f;
+				Sparks.Life = 0.45f;
+				Sparks.SizeCm = 0.35f;
+				URYTactileFX::Burst(this, Hit.ImpactPoint + Hit.ImpactNormal * 0.5, Hit.ImpactNormal, Sparks);
+			}
 			if (USoundBase* Sound = B.Lands.Get())
 			{
 				UGameplayStatics::PlaySoundAtLocation(this, Sound, Hit.ImpactPoint, FRotator::ZeroRotator, 0.7f, 1.f, 0.f, B.Close.Get());

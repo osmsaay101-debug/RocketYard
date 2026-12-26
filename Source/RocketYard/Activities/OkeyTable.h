@@ -7,6 +7,9 @@
 //
 // The rules (FRYOkeyGame) run on the server only. What everybody may see is replicated here (FOkeyShown); a hand goes to its owner alone, through
 // his URYTactileComponent (COND_OwnerOnly). How he arranges his rack stays on his machine: the others see only how many tiles stand there.
+//
+// G-174: every machine draws the open tiles for its own player: upright, large and leaning towards him, wherever he sits. A finished hand takes the
+// whole middle of the table. How full his own hand is stands right above his rack.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -125,6 +128,7 @@ class ROCKETYARD_API AOkeyTable : public ASeatedGameTable
 	GENERATED_BODY()
 
 	friend class FRYOkeyTableTest;
+	friend class FRYOkeyOpenedTest;
 
 public:
 	AOkeyTable();
@@ -164,13 +168,22 @@ public:
 	/** For pictures in the editor (Tools/UE5/picture_yard_tables_g128.py), no game runs: a hand after so many turns, seen from a stool */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	void LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int32 Seat, int32 Seed);
+
+	/** For tests in the editor, server, between two hands: deals one that whoever sits on this stool can lay on the table at once, and it is his turn.
+	 *  Returns the tile he finishes with (101: the one he throws away after opening); -1: no hand */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	int32 DealForTest(bool bHundred, int32 Seat);
+
+	/** This machine: how many open tiles lie on the table, how large the smallest of them is, and the face of the first one ("4 1.50 9"), for tests */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	FString GetOpenState() const;
 #endif
 
 protected:
 	/** 101: a whole hand of tiles to think about; plain okey uses TurnSeconds */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "3.0")) float HundredTurnSeconds = 60.f;
-	/** A hand is over: so long nobody can deal or change the game (everybody still has his finger on the button) */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "0.0")) float ResultSeconds = 4.f;
+	/** A hand is over: so long nobody can deal or change the game. G-174: long enough to read all that lies open (it was 4) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "0.0")) float ResultSeconds = 8.f;
 	/** Plain okey: everybody starts with this many and loses some with every hand he does not win */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey") int32 StartPoints = 20;
 	/** G-153, 101: a match is so many hands, the fewest points win it */
@@ -269,6 +282,8 @@ private:
 		float Seconds = 0.f;
 		float Arc = 0.f;
 		float Glow = 0.f;
+		/** When it was laid open on the table */
+		double Laid = -100.0;
 		// what the instance has
 		uint8 DrawnFace = 254;
 		float DrawnGlow = -1.f;
@@ -292,7 +307,14 @@ private:
 	FTransform HomeOf(const FTile& Tile) const;
 	/** Flat on the table, upright for whoever sits at this machine */
 	FTransform Flat(const FVector& At, float ExtraYaw = 0.f, bool bFaceDown = false) const;
+	/** G-174: larger, and leaning towards him so that he reads it from where he sits. At: under the middle of the tile, as high as its lower edge */
+	FTransform Raised(const FVector& At, float Scale, float Tilt, float ExtraYaw = 0.f) const;
 	int32 ViewSeat() const { return LocalSeat != INDEX_NONE ? LocalSeat : 0; }
+	/** G-174: the rack of a stool in the table's space. His own is larger on the machine of whoever sits there, for the others it is as it is */
+	FTransform RackFrame(int32 Seat) const;
+	void PlaceRacks();
+	/** Plain okey is over and the winner's hand lies open in the middle */
+	bool IsLaidOpen() const { return Shown.Phase == EOkeyPhase::Result && !Shown.bHundred && Shown.Winner != 255 && Shown.Melds.Num() > 0; }
 	/** Both in the table's space: the lower edge of a tile's back on a rack, and how a tile stands there */
 	static FVector SlotEdge(int32 Row, int32 Column);
 	static FTransform SlotSpot(int32 Slot);
@@ -308,13 +330,24 @@ private:
 	int32 LeftOf(int32 Seat) const;
 
 	TArray<FTile> Tiles;
-	struct FMeldSpot
+	/** G-174: a group, or the part of a long one that lies in one row, as the player of this machine sees it */
+	struct FMeldPiece
 	{
-		FVector2D First = FVector2D::ZeroVector;
-		float Step = 0.f;
+		int32 Meld = 0;
+		/** Its tiles From to From + Num - 1 */
+		int32 From = 0;
 		int32 Num = 0;
+		/** The middle of the lower edge of its first tile: x away from him, y to his right */
+		FVector2D First = FVector2D::ZeroVector;
+		/** How large the tiles are, and how far they lean towards him (degrees) */
+		float Scale = 1.f;
+		float Tilt = 0.f;
 	};
-	TArray<FMeldSpot> MeldSpots;
+	TArray<FMeldPiece> MeldPieces;
+	/** Lays groups of so many tiles into a part of the table, as large and as upright as they fit there: from left to right and from the far side to the
+	 *  near one, as one reads, and no row hides another one from Eye (x: where he sits, y: how high above the cloth). A long group goes on in the next
+	 *  row. bMiddle: in the middle of the area; otherwise from its far left corner on. FMeldPiece::Meld is the place in Sizes. */
+	static TArray<FMeldPiece> LayOpen(const TArray<int32>& Sizes, const FBox2D& Area, const FVector2D& Eye, float MaxScale, float MaxTilt, bool bMiddle);
 	/** When the dealt tiles leave the stock (0: nothing waits) */
 	double DealAt = 0.0;
 	double ShuffleStart = -10.0;
@@ -347,6 +380,8 @@ private:
 	TArray<FRYOkeyGame::FGroup> RackRuns;
 	TArray<FRYOkeyGame::FGroup> RackPairs;
 	int32 RackSum = 0;
+	/** G-174: how full his hand is, for the note above his rack (false: nothing to tell) */
+	bool HandNote(int32 Me, FRYTactileHudState& Out) const;
 	/** The tile in the hand, and where it would go */
 	uint8 Held = RYOkey::Closed;
 	EAim AimAt = EAim::Nothing;

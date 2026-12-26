@@ -190,7 +190,7 @@ ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
 	{
 		return ERYInHands::OtherSide;
 	}
-	if (const FCanteenTreat* Treat = ADormCanteen::TreatOf(P); Treat && Treat->UsesLeft > 0)
+	if (const FCanteenTreat* Treat = ADormCanteen::TreatOf(P); Treat && (Treat->UsesLeft > 0 || ADormCanteen::HoldsGlass(P)))
 	{
 		return ERYInHands::Treat;
 	}
@@ -252,6 +252,10 @@ void UCOMP_PrisonerCarry::HandleDropKey()
 
 void UCOMP_PrisonerCarry::HandleDropKeyDown()
 {
+	if (Prisoner()->GetSmokingComponent()->HandleFlickKey())
+	{
+		return; // G-174: a burning cigarette flies away, at a game table too
+	}
 	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
 	ACaveOddity* Piece = MayDrop() && PC && !PC->bShowMouseCursor && WhatIsInHands() == ERYInHands::Thing ? Cast<ACaveOddity>(CarriedActor) : nullptr;
 	Swings = Piece && Piece->CanBeThrown() ? Piece : nullptr;
@@ -419,6 +423,37 @@ void UCOMP_PrisonerCarry::DropThing()
 		Thing->SetActorLocation(Thing->GetActorLocation() + Ground - FVector(Middle.X, Middle.Y, Middle.Z - Half.Z), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	Thing->ForceNetUpdate();
+}
+
+void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
+{
+	ACH_Prisoner* P = Prisoner();
+	if (!P->HasAuthority())
+	{
+		return;
+	}
+	if (ACaughtSeaActor* Fish = P->GetHeldFloppingFish())
+	{
+		Fish->DropFromHolder(P);
+	}
+	if (WhatIsInHands() == ERYInHands::OtherSide)
+	{
+		ACaveOddity::HandleDrop(P);
+	}
+	AActor* Thing = CarriedActor;
+	if (!Thing)
+	{
+		return;
+	}
+	DropThing();
+	const bool bFindsBack = Thing->IsA<ACaveOddity>() || Thing->IsA<ASportsBall>() || Thing->IsA<AGymWeight>() || Thing->IsA<ACaveHopper>() || Thing->IsA<ARocketChair>();
+	if (!bFindsBack && IsValid(Thing) && !Thing->GetAttachParentActor())
+	{
+		FVector Middle, Half;
+		Thing->GetActorBounds(false, Middle, Half);
+		Thing->SetActorLocation(Thing->GetActorLocation() + Dry - FVector(Middle.X, Middle.Y, Middle.Z - Half.Z), false, nullptr, ETeleportType::TeleportPhysics);
+		Thing->ForceNetUpdate();
+	}
 }
 
 bool UCOMP_PrisonerCarry::FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround)

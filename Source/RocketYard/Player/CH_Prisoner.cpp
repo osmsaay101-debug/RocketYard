@@ -479,6 +479,10 @@ bool ACH_Prisoner::IsStaminaExhausted() const
 
 void ACH_Prisoner::Jump()
 {
+	if (TactileComponent && TactileComponent->LocalKey(EKeys::SpaceBar))
+	{
+		return; // G-168: at a game table the key has another meaning
+	}
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45
@@ -500,6 +504,13 @@ void ACH_Prisoner::Jump()
 	}
 	if (StaminaComponent && !StaminaComponent->CanJump())
 	{
+		// G-174: say why Space does nothing
+		const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()); PC && IsLocallyControlled() && Now - LastTiredHint > 3.0)
+		{
+			LastTiredHint = Now;
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Zıplayacak gücün kalmadı, biraz soluklan.")), ENotifySeverity::Warning);
+		}
 		return;
 	}
 	Super::Jump();
@@ -522,6 +533,10 @@ bool ACH_Prisoner::CanJumpInternal_Implementation() const
 	// F3-09 coyote time: just walked off an edge without jumping. CheckJumpInput already counted this as a jump
 	// (JumpCurrentCount 1 while falling), so one more is not allowed by the base rule.
 	const UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+	if (const URYPrisonerMovementComponent* Walk = Cast<URYPrisonerMovementComponent>(MoveComp); Walk && Walk->IsHeldUp() && !bIsCrouched && !Walk->bWantsToCrouch)
+	{
+		return true; // G-174: wedged, whatever the count of jumps says: it is only set back on a floor
+	}
 	if (!MoveComp || !MoveComp->IsFalling() || bWasJumping || JumpCurrentCount > 1 || bIsCrouched)
 	{
 		return false;
@@ -535,7 +550,7 @@ void ACH_Prisoner::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
 	LeftGroundTime = -100.0;
-	if (StaminaComponent && (HasAuthority() || IsLocallyControlled()))
+	if (StaminaComponent && (HasAuthority() || IsLocallyControlled()) && !bClientUpdating) // G-174: a jump played again after a correction is paid already
 	{
 		StaminaComponent->TryConsumeJump();
 	}
@@ -613,18 +628,18 @@ void ACH_Prisoner::SetAvatar(const FRYAvatar& Look)
 	}
 }
 
-FLinearColor ACH_Prisoner::GetSkinTint() const
+void ACH_Prisoner::OnAvatarDressed()
 {
-	return Avatar.bSet ? AvatarComponent->GetSkinTint() : FLinearColor::White;
+	WearHeadlampOf(*AvatarComponent);
+	RefreshChestCard();
 }
 
-void ACH_Prisoner::OnAvatarDressed()
+void ACH_Prisoner::WearHeadlampOf(const UCOMP_Avatar& Worn)
 {
 	FVector Shift = FVector::ZeroVector;
 	float Scale = 1.f;
-	AvatarComponent->GetHeadlamp(Shift, Scale);
+	Worn.GetHeadlamp(Shift, Scale);
 	PlaceHeadlamp(Shift, Scale);
-	RefreshChestCard();
 }
 
 void ACH_Prisoner::PlaceHeadlamp(const FVector& Shift, float Scale)
@@ -653,7 +668,7 @@ const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 
 UMaterialInterface* ACH_Prisoner::GetArmMaterial() const
 {
-	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own colours the plain arms (GetSkinTint, GetTopColor)
+	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own has arms of its own
 	return Look ? Look->ArmMaterial.Get() : nullptr;
 }
 

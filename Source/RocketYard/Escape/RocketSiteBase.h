@@ -309,7 +309,9 @@ public:
 	static int32 GetPartNumber(FName PartId);
 	static FName GetPartAt(int32 Number);
 	static FString GetPartLabel(FName PartId);
+	/** The table's price, and what this team pays for it (G-172: by its size) */
 	static int32 GetPartCost(FName PartId);
+	static int32 GetPartPrice(const UObject* WorldContextObject, FName PartId);
 
 protected:
 	UFUNCTION()

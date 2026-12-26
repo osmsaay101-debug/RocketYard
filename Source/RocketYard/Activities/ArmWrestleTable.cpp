@@ -103,7 +103,6 @@ AArmWrestleTable::AArmWrestleTable()
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ClaspFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Clasp.SK_ArmW_Clasp"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> OpenFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Open.SK_ArmW_Open"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> GripFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Grip.SK_ArmW_Grip"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ArmMatFinder(TEXT("/Game/Art/Characters/Rigged/M_ArmW_Skin.M_ArmW_Skin"));
 	SpoolMesh = SpoolFinder.Object;
 	StoolMesh = StoolFinder.Object;
 	ElbowPadMesh = PadFinder.Object;
@@ -114,7 +113,6 @@ AArmWrestleTable::AArmWrestleTable()
 	ClaspArmMesh = ClaspFinder.Object;
 	OpenArmMesh = OpenFinder.Object;
 	GripArmMesh = GripFinder.Object;
-	ArmMaterial = ArmMatFinder.Object;
 
 	TableMesh = MakePart(this, RootComponent, TEXT("TableMesh"), SpoolMesh, true);
 	for (int32 s = 0; s < 2; ++s)
@@ -1577,13 +1575,43 @@ namespace
 	const FName HipsBone(TEXT("Hips"));
 }
 
+void AArmWrestleTable::DressArms(int32 Side, const ACH_Prisoner* Body, const FLinearColor& Flush)
+{
+	const UCOMP_Avatar* Avatar = Body ? Body->GetAvatarComponent() : nullptr;
+	if (!Avatar)
+	{
+		return;
+	}
+	// the arms are those of whoever sits there: his skin, a sleeve in the colour of his top, or a bare upper arm
+	const FLinearColor Top = Avatar->GetTopColor();
+	const bool bSleeve = Avatar->HasLongSleeves();
+	for (int32 r = Side * RigsPerSide; r < (Side + 1) * RigsPerSide; ++r)
+	{
+		if (!ArmRigs.IsValidIndex(r) || !ArmRigs[r] || !ArmRigs[r]->IsVisible())
+		{
+			continue;
+		}
+		if (ArmSkins[r])
+		{
+			ArmSkins[r]->SetVectorParameterValue(TEXT("SkinTone"), Avatar->GetSkinTone() * Flush);
+		}
+		if (ArmSleeves[r] && Top.A > 0.f)
+		{
+			ArmSleeves[r]->SetVectorParameterValue(TEXT("TintA"), Top);
+		}
+		if (ArmRigs[r]->IsMaterialSectionShown(1, 0) != bSleeve)
+		{
+			ArmRigs[r]->ShowMaterialSection(1, 1, bSleeve, 0);
+			ArmRigs[r]->ShowMaterialSection(2, 2, !bSleeve, 0);
+		}
+	}
+}
+
 void AArmWrestleTable::BuildArmParts()
 {
 	USkeletalMesh* const Meshes[RigsPerSide] = { ClaspArmMesh, OpenArmMesh, GripArmMesh };
 	for (int32 s = 0; s < 2; ++s)
 	{
-		UMaterialInstanceDynamic* Mid = ArmMaterial ? UMaterialInstanceDynamic::Create(ArmMaterial, this) : nullptr;
-		ArmMids.Add(Mid);
 		for (int32 k = 0; k < RigsPerSide; ++k)
 		{
 			UPoseableMeshComponent* Rig = NewObject<UPoseableMeshComponent>(this, *FString::Printf(TEXT("ArmRig%s%d"), SideName(s), k));
@@ -1593,10 +1621,15 @@ void AArmWrestleTable::BuildArmParts()
 			Rig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Rig->SetCanEverAffectNavigation(false);
 			Rig->SetBoundsScale(2.f); // the bounds are the rest pose's
-			if (Mid)
-			{
-				Rig->SetMaterial(0, Mid);
-			}
+			// G-167: the skin of the shared body on the hand and on the bare upper arm, the cloth of its jumpsuit on the sleeve
+			UMaterialInterface* Skin = Rig->GetMaterial(0);
+			UMaterialInterface* Cloth = Rig->GetMaterial(1);
+			ArmSkins.Add(Skin ? UMaterialInstanceDynamic::Create(Skin, this) : nullptr);
+			ArmSleeves.Add(Cloth ? UMaterialInstanceDynamic::Create(Cloth, this) : nullptr);
+			Rig->SetMaterial(0, ArmSkins.Last());
+			Rig->SetMaterial(1, ArmSleeves.Last());
+			Rig->SetMaterial(2, ArmSkins.Last());
+			Rig->ShowMaterialSection(2, 2, false, 0);
 			Rig->SetVisibility(false);
 			Rig->PrimaryComponentTick.bStartWithTickEnabled = false; // PoseArm refreshes it
 			Rig->RegisterComponent();
@@ -1802,6 +1835,11 @@ FVector AArmWrestleTable::ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft)
 		{
 			return GetActorTransform().InverseTransformPosition(M->GetBoneLocation(Bone));
 		}
+	}
+	else if (IsValid(P))
+	{
+		// G-167: my own upper arm is drawn a little longer, backwards: its end would stand in the lower corner of the view
+		Guess += (Guess - Rest.Fore.GetLocation()) * 0.25f;
 	}
 	return ToSide(Side, Guess);
 }
@@ -2442,28 +2480,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		{
 			Col = FMath::Lerp(Col, FLinearColor(1.25f, 0.38f, 0.32f), (CrampJudder[i] - 0.55f) / 0.45f);
 		}
-		// G-50: the arms are those of whoever sits there
-		UMaterialInterface* Skin = Body && Body->GetArmMaterial() ? Body->GetArmMaterial() : ArmMaterial.Get();
-		if (Body && Skin && ArmMids.IsValidIndex(i) && (!ArmMids[i] || ArmMids[i]->Parent != Skin))
-		{
-			ArmMids[i] = UMaterialInstanceDynamic::Create(Skin, this);
-			for (int32 k = 0; k < RigsPerSide; ++k)
-			{
-				if (ArmRigs.IsValidIndex(i * RigsPerSide + k) && ArmRigs[i * RigsPerSide + k])
-				{
-					ArmRigs[i * RigsPerSide + k]->SetMaterial(0, ArmMids[i]);
-				}
-			}
-		}
-		if (ArmMids.IsValidIndex(i) && ArmMids[i])
-		{
-			if (Body)
-			{
-				Col *= Body->GetSkinTint(); // G-161
-				ArmMids[i]->SetVectorParameterValue(TEXT("ClothTint"), Body->GetAvatarComponent()->GetTopColor()); // the sleeve in his top's colour
-			}
-			ArmMids[i]->SetVectorParameterValue(TEXT("SkinTint"), Col);
-		}
+		DressArms(i, Body, Col);
 	}
 	PoseArms(Frame);
 	const float Rad = FMath::DegreesToRadians(Frame.Tilt / 90.f * PinDegrees);

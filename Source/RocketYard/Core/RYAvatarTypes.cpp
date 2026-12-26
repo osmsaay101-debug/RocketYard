@@ -7,7 +7,9 @@
 
 namespace RYAvatarLocal
 {
-	constexpr uint8 Format = 1;
+	/** 2: G-167's shapes behind the 25 of format 1 */
+	constexpr uint8 Format = 2;
+	constexpr int32 ShapesOfFormat1 = 25;
 
 	/** The table, found once; none yet (a fresh checkout before the import): null and no warning */
 	const UDataTable* Table(const TCHAR* Name, TWeakObjectPtr<UDataTable>& Kept)
@@ -109,7 +111,7 @@ FString FRYAvatar::ToText() const
 
 FRYAvatar FRYAvatar::FromText(const FString& Text)
 {
-	constexpr int32 Size = 2 + NumSlots + NumShapes + NumColors + NumMarks;
+	constexpr int32 Size = 2 + NumSlots + NumShapes + NumColors + NumMarks, Newer = NumShapes - ShapesOfFormat1;
 	FRYAvatar Out;
 	for (const TCHAR C : Text)
 	{
@@ -118,13 +120,24 @@ FRYAvatar FRYAvatar::FromText(const FString& Text)
 			return Out;
 		}
 	}
-	if (Text.Len() != Size * 2)
+	if (Text.Len() != Size * 2 && Text.Len() != (Size - Newer) * 2)
 	{
 		return Out;
 	}
 	TArray<uint8> Bytes;
-	Bytes.SetNumZeroed(Size);
+	Bytes.SetNumZeroed(Text.Len() / 2);
 	HexToBytes(Text, Bytes.GetData());
+	if (Bytes[0] == 1 && Bytes.Num() == Size - Newer)
+	{
+		// a look from before G-167: the new face has its crooked grin and its raised eyebrow
+		Bytes.InsertZeroed(2 + NumSlots + ShapesOfFormat1, Newer);
+		Bytes[2 + NumSlots + static_cast<int32>(ERYAvatarShape::MouthSide)] = Bytes[2 + NumSlots + static_cast<int32>(ERYAvatarShape::BrowOne)] = 100;
+		Bytes[0] = Format;
+	}
+	if (Bytes.Num() != Size)
+	{
+		return Out;
+	}
 	FMemoryReader Ar(Bytes);
 	uint8 Version = 0;
 	Ar << Version;
