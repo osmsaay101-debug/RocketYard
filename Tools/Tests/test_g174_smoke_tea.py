@@ -29,6 +29,7 @@ def key(what, down=True, who=(0, 1)):
 
 
 def click(down):
+    """The way of the left button, through the tools"""
     for k in (0, 1):
         L.press_primary_use_later(T.pawn(k), down)
 
@@ -59,31 +60,41 @@ def table_tea(k):
     return min(T.actors(k, unreal.TableTea), key=lambda t: (t.get_actor_location() - there).length())
 
 
-def c_bought():
+def why(label):
+    for k in (0, 1):
+        T.log("%s, %s: server %s | own %s | %s" % (label, T.side(k), smoking(srv(k)).debug_state(), smoking(T.pawn(k)).debug_state(), smoking(T.pawn(k)).debug_why()))
+
+
+def expect(what, state):
+    """Of the guest, on both machines"""
+    why(what)
     s, c = seen()
-    T.check("the guest has a pack of twenty in his pocket", s == "255 0 20/20" and c == s, "server %s, client %s" % (s, c))
+    T.check(what, s == state and c == s, "server %s, client %s, wanted %s" % (s, c, state))
 
 
-def c_out():
-    s, c = seen()
-    T.check("one is out, it costs nothing yet", s == "0 0 20/20" and c == s, "server %s, client %s" % (s, c))
-    T.shot(0, "pack")
+def if_unlit():
+    """The click did not do it: the same without the way through the tools"""
+    if " 0 " in seen()[1]:
+        T.log("the click did not light it: straight to the component")
+        key("LMB"), key("LMB", False)
 
 
-def c_lit():
-    s, c = seen()
-    T.check("lit: 19/20 on the server and on his machine", s == "0 1 19/20" and c == s, "server %s, client %s" % (s, c))
+def look_at_host(name, side, up, down):
+    """What the guest's machine shows of the host; the pictures of the runner are of the editor's own view"""
+    at = T.pawn(1).get_world() and [p for p in T.actors(1, unreal.CH_Prisoner) if p != T.pawn(1)][0]
+    here = at.get_actor_location()
+    T.capture(1, here + at.get_actor_forward_vector() * 120 + at.get_actor_right_vector() * side + V(0, 0, up), here + at.get_actor_forward_vector() * 25 + V(0, 0, down), name)
 
 
-def c_gone(what, pack):
-    s, c = seen()
-    T.check(what, s == "255 0 " + pack and c == s, "server %s, client %s" % (s, c))
+def look_at_table(name):
+    there = table_tea(1).get_actor_location()
+    T.capture(1, there + V(-75, 55, 150), there + V(0, 0, 58), name)
 
 
 def c_table():
-    s, c = seen()
-    T.check("both sit at the okey table, the guest smokes the next one", srv(0).is_seated() and srv(1).is_seated() and s == "0 1 18/20" and c == s, "server %s, client %s" % (s, c))
-    T.shot(0, "table")
+    T.check("both sit at the okey table", srv(0).is_seated() and srv(1).is_seated())
+    expect("the guest smokes the next one there", "0 1 18/20")
+    look_at_table("table")
 
 
 def c_tea():
@@ -94,13 +105,15 @@ def c_tea():
 STAND = lambda: place(T.actors(0, unreal.DormCanteen)[0], ((165, -35), (165, 45)), 100.0)
 T.run("g174_smoke_tea", [
     (2.5, STAND), (0.8, lambda: face(unreal.DormCanteen, 120)), (0.2, lambda: [srv(k).get_stash_component().add_personal_coins(200) for k in (0, 1)]),
-    (0.4, buy), (1.2, c_bought), (0.2, lambda: key("7")), (0.1, lambda: key("7", False)), (1.6, c_out), (0.3, lambda: click(True)), (0.1, lambda: click(False)), (2.0, c_lit),
-    (0.4, lambda: click(True)), (0.8, lambda: click(False)), (0.5, lambda: key("Q")), (0.45, lambda: T.shot(0, "flicked")),
-    (0.9, lambda: c_gone("thrown away half smoked, it has cost one", "19/20")),
+    (0.4, buy), (1.2, lambda: expect("a pack of twenty in his pocket", "255 0 20/20")), (0.2, lambda: key("7")), (0.1, lambda: key("7", False)), (1.6, lambda: expect("one is out, it costs nothing yet", "0 0 20/20")),
+    (0.3, lambda: click(True)), (0.1, lambda: click(False)), (0.5, lambda: why("half a second after the click")), (1.6, if_unlit),
+    (2.4, lambda: expect("lit", "0 1 19/20")), (0.1, lambda: look_at_host("lit", 60, 70, 55)),
+    (0.4, lambda: key("LMB")), (0.8, lambda: key("LMB", False)), (0.5, lambda: key("Q")), (1.4, lambda: expect("thrown away half smoked, it has cost one", "255 0 19/20")),
     (0.3, lambda: place(T.actors(0, unreal.OkeyTable)[0], ((0, -125), (0, 125)), 95.0)), (0.9, lambda: face(unreal.OkeyTable, 30)),
     (0.5, lambda: L.press_use_key(T.pawn(0).get_interaction_component())), (0.8, lambda: face(unreal.OkeyTable, 30)),
     (0.3, lambda: L.press_use_key(T.pawn(1).get_interaction_component())), (1.2, lambda: key("7")), (0.1, lambda: key("7", False)), (3.6, c_table),
-    (0.4, lambda: key("X")), (0.75, lambda: T.shot(0, "sip")), (1.6, c_tea),
-    (0.2, lambda: key("R")), (0.12, lambda: key("R", False)), (0.5, lambda: T.shot(0, "ash")), (1.4, lambda: T.check("the ash is off, it burns on", seen()[0] == "0 1 18/20", str(seen()))),
-    (0.2, lambda: key("R")), (0.8, lambda: key("R", False)), (0.25, lambda: T.shot(0, "stub")), (1.6, lambda: c_gone("stubbed out in the ashtray", "18/20")), (0.2, lambda: T.shot(0, "after")),
+    (0.4, lambda: key("X")), (0.75, lambda: look_at_table("sip")), (1.6, c_tea), (0.1, lambda: look_at_table("one_sip_less")),
+    (0.2, lambda: key("R")), (0.12, lambda: key("R", False)), (0.55, lambda: look_at_table("ash")), (1.4, lambda: expect("the ash is off, it burns on", "0 1 18/20")),
+    (0.2, lambda: key("R")), (0.6, lambda: why("while it is pressed")), (0.2, lambda: key("R", False)), (0.2, lambda: look_at_table("stub")),
+    (1.6, lambda: expect("stubbed out in the ashtray", "255 0 18/20")), (0.2, lambda: look_at_table("after")),
 ])

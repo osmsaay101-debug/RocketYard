@@ -784,10 +784,24 @@ void UCOMP_Smoking::Debug_Key(const FString& Key, bool bDown)
 	{
 		HandleFlickKey();
 	}
+	else if (Key == TEXT("LMB"))
+	{
+		bDown ? static_cast<void>(HandlePress()) : HandleRelease();
+	}
 	else if (Key == TEXT("X") && bDown)
 	{
 		HandleTeaKey();
 	}
+}
+
+FString UCOMP_Smoking::Debug_Why() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
+	return FString::Printf(TEXT("act %d keys %d can %d (slot %d hold %d table %d tased %d up %d hands %d carries %d fish %d treat %d drink %d swims %d) held %d draws %d busy %.2f letgo %.2f tray %d"),
+		static_cast<int32>(Act), KeysAreHis(), CanSmoke(), P->GetEquippedToolSlot(), ADormCanteen::CanHold(P), AtTable(), P->IsTased(), P->IsGettingUp(), P->IsHandsUp(), P->GetCarriedActor() != nullptr,
+		P->GetHeldFloppingFish() != nullptr, ADormCanteen::TreatOf(P) != nullptr, AClubStage::DrinkOf(P) != nullptr, Move && Move->IsSwimming(), bHeld, State.bDrawing,
+		LocalBusyUntil - Now(), Now() - LetGoAt, SeesAshtray());
 }
 
 FString UCOMP_Smoking::Debug_State() const

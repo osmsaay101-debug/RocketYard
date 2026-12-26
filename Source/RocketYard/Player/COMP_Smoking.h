@@ -179,6 +179,9 @@ public:
 	/** Tests: "7 1 17/20": the product in his hand (255: none), whether it burns, his pack */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
 	FString Debug_State() const;
+	/** Tests: everything that can keep his keys from working, as this machine sees it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
+	FString Debug_Why() const;
 
 	/** Pictures in the editor (never in a game): Seconds after Fx began, drawn on for Drawn seconds before it. Left: share of the paper */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
