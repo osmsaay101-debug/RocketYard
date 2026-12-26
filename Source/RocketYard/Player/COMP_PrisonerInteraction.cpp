@@ -88,9 +88,9 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		return;
 	}
-	if (ABrakeCart::RiddenBy(Prisoner()))
+	if (ABrakeCart::RiddenBy(Prisoner()) || ABrakeCart::BrakeInHands(Prisoner()))
 	{
-		Server_CartKey(true);
+		Server_CartKey(true); // G-174: whoever leans on the cart has its brake in his hands too
 		return;
 	}
 	if (ATuktuk::RiddenBy(Prisoner()))
@@ -243,10 +243,14 @@ void UCOMP_PrisonerInteraction::Server_CornLetGo_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_CartKey_Implementation(bool bDown)
 {
-	// Who and where: the cart asks for its own rider. How often: the cart's own clock.
+	// Who and where: the cart asks for its own rider; G-174: or for somebody it sees leaning on it. How often: the cart's own clock.
 	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Cart->SeatKey(Prisoner(), bDown);
+	}
+	else if (bDown)
+	{
+		ABrakeCart::PushKey(Prisoner());
 	}
 }
 

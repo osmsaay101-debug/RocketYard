@@ -25,6 +25,7 @@
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/TuktukRules.h"
 #include "WorkStations/TuktukShape.h"
 
 using namespace TuktukShape;
@@ -155,8 +156,6 @@ ATuktuk::ATuktuk()
 	static ConstructorHelpers::FObjectFinder<USoundAttenuation> NearFinder(TEXT("/Game/Audio/Environment/ATT_ToolHits.ATT_ToolHits"));
 	Engine->AttenuationSettings = NearFinder.Object;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BushFinder(TEXT("/Game/Art/MainIsland/Nature/SM_Nature_Bush.SM_Nature_Bush"));
-	Bush = BushFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UDataTable> TableFinder(TEXT("/Game/Data/DT_Tuktuk.DT_Tuktuk"));
 	Table = TableFinder.Object;
 }
@@ -196,13 +195,12 @@ void ATuktuk::SpawnParked(UWorld* World)
 void ATuktuk::BeginPlay()
 {
 	Super::BeginPlay();
-	// G-135: on every machine, as the driver's own one works out the same way ahead of the server
+	// G-135: on every machine, as the driver's own one works out the same way ahead of the server. G-174: every small plant, not one mesh
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
-		const UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
-		if (Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh() == Bush)
+		if (IsPlant(It->GetStaticMeshComponent()))
 		{
-			Bushes.Add(*It);
+			Plants.Add(It->GetStaticMeshComponent());
 		}
 	}
 	if (HasAuthority())
@@ -234,6 +232,7 @@ void ATuktuk::Send(bool bNow)
 	Motion.Rot = Now_.Rot.Rotator();
 	Motion.Speed = Now_.Speed;
 	Motion.Steer = Now_.Steer;
+	Motion.Slip = Now_.Slip;
 	Motion.Tip = Now_.Tip;
 	Motion.Stand = Now_.Stand;
 	Motion.Time = ServerTime();
@@ -592,24 +591,50 @@ FCollisionQueryParams ATuktuk::QueryParams() const
 	{
 		Params.AddIgnoredActor(*It); // people and guards are pushed aside, not driven against
 	}
-	for (const AActor* Plant : Bushes)
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Plant : Plants)
 	{
-		Params.AddIgnoredActor(Plant);
+		if (Plant.IsValid())
+		{
+			Params.AddIgnoredComponent(Plant.Get());
+		}
 	}
 	return Params;
+}
+
+bool ATuktuk::IsPlant(const UPrimitiveComponent* What)
+{
+	const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(What);
+	return Mesh && Mesh->GetStaticMesh() && Mesh->IsCollisionEnabled() && Mesh->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+		&& TuktukRules::GivesWay(Mesh->GetStaticMesh()->GetName(), Mesh->GetStaticMesh()->GetBoundingBox().GetSize() * Mesh->GetComponentScale().GetAbs());
+}
+
+bool ATuktuk::MeetsPlant(const FHitResult& Hit) const
+{
+	if (!IsPlant(Hit.GetComponent()))
+	{
+		return false;
+	}
+	Plants.AddUnique(Hit.GetComponent());
+	return true;
 }
 
 bool ATuktuk::Blocked(const FVector& From, const FVector& To, const FQuat& Rot, FHitResult& Out) const
 {
 	const double Back = HullTail - (bGateOpen ? GateLong : 0.0);
 	const FVector Up = Rot.RotateVector(FVector((HullNose + Back) * 0.5, 0.0, (HullLow + HullHigh) * 0.5));
-	return GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, FCollisionShape::MakeBox(FVector((HullNose - Back) * 0.5, HullSide, (HullHigh - HullLow) * 0.5)), QueryParams());
+	const FCollisionShape Hull = FCollisionShape::MakeBox(FVector((HullNose - Back) * 0.5, HullSide, (HullHigh - HullLow) * 0.5));
+	bool bHit = GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, Hull, QueryParams());
+	for (int32 Try = 0; Try < 4 && bHit && MeetsPlant(Out); ++Try)
+	{
+		bHit = GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, Hull, QueryParams());
+	}
+	return bHit;
 }
 
 void ATuktuk::Settle(FTuktukSim& S, float Dt, bool bAtOnce) const
 {
 	static const FVector Feet[3] = { FVector(FrontX, 0.0, 0.0), FVector(RearX, -HalfTrack, 0.0), FVector(RearX, HalfTrack, 0.0) };
-	const FCollisionQueryParams Params = QueryParams();
+	FCollisionQueryParams Params = QueryParams();
 	FCollisionResponseParams NoPawns;
 	NoPawns.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 	FVector P[3];
@@ -618,7 +643,17 @@ void ATuktuk::Settle(FTuktukSim& S, float Dt, bool bAtOnce) const
 	{
 		P[i] = S.At + S.Rot.RotateVector(Feet[i]);
 		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, P[i] + FVector(0.0, 0.0, bAtOnce ? 200.0 : 62.0), P[i] - FVector(0.0, 0.0, bAtOnce ? 400.0 : 160.0), ECC_Pawn, Params, NoPawns))
+		auto Below = [&]
+		{
+			return GetWorld()->LineTraceSingleByChannel(Hit, P[i] + FVector(0.0, 0.0, bAtOnce ? 200.0 : 62.0), P[i] - FVector(0.0, 0.0, bAtOnce ? 400.0 : 160.0), ECC_Pawn, Params, NoPawns);
+		};
+		bool bHit = Below();
+		for (int32 Try = 0; Try < 4 && bHit && MeetsPlant(Hit); ++Try)
+		{
+			Params = QueryParams(); // the wheels do not climb it either
+			bHit = Below();
+		}
+		if (bHit)
 		{
 			P[i].Z = Hit.ImpactPoint.Z;
 			++Found;
@@ -704,7 +739,13 @@ float ATuktuk::SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, fl
 		}
 	}
 	const float Fast = FMath::Clamp(FMath::Abs(S.Speed) / FMath::Max(1.f, Set.MaxSpeed), 0.f, 1.f);
-	S.Steer = FMath::FInterpTo(S.Steer, Turn * FMath::Lerp(Set.SteerSlow, Set.SteerFast, FMath::Sqrt(Fast)), Dt, 6.f);
+	S.Steer = FMath::FInterpTo(S.Steer, Turn * FMath::Lerp(Set.SteerSlow, FMath::Lerp(Set.SteerFast, Set.SteerFastFull, Full), FMath::Sqrt(Fast)), Dt, 6.f);
+	if (S.bGrounded)
+	{
+		// G-174: what the tyres do not hold of the bend's pull carries it outwards. The load presses them onto the ground
+		const float Slide = TuktukRules::SlideOf(TuktukRules::PullOf(S.Speed, S.Steer, static_cast<float>(WheelBase)), FMath::Lerp(Set.GripEmpty, Set.GripFull, Full), Set.SlideGain, Set.SlideMax);
+		S.Slip = FMath::FInterpTo(S.Slip, Slide, Dt, Set.SlideCatch);
+	}
 
 	float Bang = 0.f;
 	if (FMath::Abs(S.Speed) > 0.5f)
@@ -713,7 +754,7 @@ float ATuktuk::SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, fl
 		const FVector Ahead = S.Rot.GetForwardVector();
 		const float YawBy = FMath::RadiansToDegrees(S.Speed * Dt / static_cast<float>(WheelBase) * FMath::Tan(FMath::DegreesToRadians(S.Steer)));
 		const FQuat NewRot = (FQuat(FVector::UpVector, FMath::DegreesToRadians(YawBy)) * S.Rot).GetNormalized();
-		const FVector RearNow = S.At + Ahead * RearX + Ahead * (S.Speed * Dt);
+		const FVector RearNow = S.At + Ahead * RearX + Ahead * (S.Speed * Dt) + S.Rot.GetRightVector() * (S.Slip * Dt);
 		const FVector Goal = RearNow - NewRot.GetForwardVector() * RearX;
 		FHitResult Hit;
 		if (!Blocked(S.At, Goal, NewRot, Hit))
@@ -723,6 +764,7 @@ float ATuktuk::SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, fl
 		}
 		else
 		{
+			S.Slip = 0.f;
 			const FVector Flat = FVector(Hit.Normal.X, Hit.Normal.Y, 0.0).GetSafeNormal();
 			const float Against = -static_cast<float>(FVector::DotProduct(Ahead * FMath::Sign(S.Speed), Flat));
 			if (Hit.bStartPenetrating)
@@ -790,7 +832,7 @@ void ATuktuk::Lean(FTuktukSim& S, float Dt) const
 	// The bend pulls outwards, a slope downhill; the weight holds against it until the wheel is over the edge
 	const float Limit = FMath::Max(100.f, FMath::Lerp(Set.TipLimit, Set.TipLimitFull, Full));
 	const float Edge = FMath::RadiansToDegrees(FMath::Atan(Limit / Gravity));
-	float Pull = S.bGrounded ? FMath::Square(S.Speed) * FMath::Tan(FMath::DegreesToRadians(S.Steer)) / static_cast<float>(WheelBase) : 0.f;
+	float Pull = S.bGrounded ? TuktukRules::PullOf(S.Speed, S.Steer, static_cast<float>(WheelBase)) : 0.f;
 	if (FMath::Abs(S.Speed) > 200.f)
 	{
 		Pull += static_cast<float>(S.Rot.GetRightVector().Z) * Gravity * 0.25f;
@@ -1013,6 +1055,7 @@ void ATuktuk::OnRep_Motion()
 		Now_.Rot = Motion.Rot.Quaternion();
 		Now_.Speed = Motion.Speed;
 		Now_.Steer = Motion.Steer;
+		Now_.Slip = Motion.Slip;
 	}
 	if (bWasDriving)
 	{
@@ -1105,13 +1148,14 @@ void ATuktuk::GuestFollow(float Dt)
 	const FQuat Was = Motion.Rot.Quaternion();
 	const float YawBy = Motion.Speed * Late / static_cast<float>(WheelBase) * FMath::Tan(FMath::DegreesToRadians(Motion.Steer));
 	const FQuat Goal = FQuat(FVector::UpVector, YawBy) * Was;
-	const FVector At = FVector(Motion.At) + FQuat(FVector::UpVector, YawBy * 0.5f).RotateVector(Was.GetForwardVector()) * (Motion.Speed * Late);
+	const FVector At = FVector(Motion.At) + FQuat(FVector::UpVector, YawBy * 0.5f).RotateVector(Was.GetForwardVector() * Motion.Speed + Was.GetRightVector() * Motion.Slip) * Late;
 	const bool bJump = FVector::DistSquared(At, Now_.At) > FMath::Square(500.0);
 	const float K = bJump ? 1.f : 1.f - FMath::Exp(-14.f * Dt);
 	Now_.At = FMath::Lerp(Now_.At, At, K);
 	Now_.Rot = FQuat::Slerp(Now_.Rot, Goal, K).GetNormalized();
 	Now_.Speed = FMath::Lerp(Now_.Speed, Motion.Speed, K);
 	Now_.Steer = FMath::Lerp(Now_.Steer, Motion.Steer, K);
+	Now_.Slip = FMath::Lerp(Now_.Slip, Motion.Slip, K);
 	Now_.Tip = FMath::Abs(Now_.Tip - Motion.Tip) < 0.05f ? Motion.Tip : FMath::Lerp(Now_.Tip, Motion.Tip, K);
 	Now_.Stand = Motion.Stand;
 }
@@ -1191,6 +1235,8 @@ void ATuktuk::Show(float Dt)
 	Wheels[1]->SetRelativeRotation(FRotator(-Rolled, 0.f, 0.f));
 	Wheels[2]->SetRelativeRotation(FQuat(FVector::UpVector, UE_PI) * FRotator(Rolled, 0.f, 0.f).Quaternion());
 
+	ShowRoad(At);
+
 	const bool bDriven = InSeat(0) != nullptr;
 
 	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
@@ -1221,6 +1267,44 @@ void ATuktuk::Show(float Dt)
 		if (bMine && Fast > 0.05f)
 		{
 			URYTactileFX::CameraTremor(const_cast<ACH_Prisoner*>(Me), 0.10f + 0.12f * Fast);
+		}
+	}
+}
+
+void ATuktuk::ShowRoad(const FTransform& At)
+{
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (FMath::Abs(Now_.Slip) > 30.f && Now_.bGrounded && Time >= NextSkid && URYTactileFX::ShowsCosmetics(this))
+	{
+		NextSkid = Time + 0.12;
+		const float Hard = FMath::Clamp(FMath::Abs(Now_.Slip) / 110.f, 0.3f, 1.f);
+		const FVector Out = At.GetUnitAxis(EAxis::Y) * FMath::Sign(Now_.Slip);
+		for (const double Side : { -HalfTrack, HalfTrack })
+		{
+			URYTactileFX::Burst(this, At.TransformPosition(FVector(RearX, Side, 5.0)), (FVector::UpVector + Out * 0.8).GetSafeNormal(), FRYBurstParams::Dust(FLinearColor(0.42f, 0.35f, 0.25f), FMath::RoundToInt(1.f + 3.f * Hard)));
+		}
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, At.TransformPosition(FVector(RearX, 0.0, 10.0)), 0.35f * Hard, FMath::FRandRange(0.5f, 0.6f));
+	}
+	if (FMath::Abs(Now_.Speed) > 60.f && Time >= NextRustle && URYTactileFX::ShowsCosmetics(this))
+	{
+		NextRustle = Time + 0.14;
+		for (const TWeakObjectPtr<UPrimitiveComponent>& Plant : Plants)
+		{
+			if (!Plant.IsValid())
+			{
+				continue;
+			}
+			const FBoxSphereBounds Of = Plant->Bounds;
+			const FVector In = At.InverseTransformPosition(Of.Origin);
+			const double Wide = FMath::Min(Of.BoxExtent.X, Of.BoxExtent.Y) * 0.8;
+			if (In.X < Tail - Wide || In.X > Nose + Wide || FMath::Abs(In.Y) > HalfWide + Wide || FMath::Abs(In.Z) > 250.0)
+			{
+				continue;
+			}
+			const FVector Leaves = At.TransformPosition(FVector(FMath::Clamp(In.X, Tail, Nose), FMath::Clamp(In.Y, -HalfWide, HalfWide), FMath::FRandRange(50.0, 110.0)));
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, Leaves, 0.7f, FMath::FRandRange(0.8f, 1.05f));
+			URYTactileFX::Burst(this, Leaves, FVector::UpVector, FRYBurstParams::Chips(FLinearColor(0.13f, 0.27f, 0.07f), 5));
+			break;
 		}
 	}
 }

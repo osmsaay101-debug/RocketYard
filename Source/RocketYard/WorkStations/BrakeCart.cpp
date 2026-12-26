@@ -24,6 +24,7 @@
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/BrakeCartRules.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/OddityLocal.h"
@@ -34,6 +35,8 @@ namespace
 	constexpr float AxleZ = 23.f;
 	constexpr float WheelRadius = 14.f;
 	constexpr float AxleX = 52.f;
+	/** Half the width of chassis and tub */
+	constexpr double CartHalfWidth = 46.0;
 	const FVector BrakePivot(-78.0, 47.0, 44.0);
 
 	void TellRider(const APawn* Who, const FString& Text, ENotifySeverity Severity = ENotifySeverity::Info)
@@ -87,6 +90,8 @@ ABrakeCart::ABrakeCart()
 	};
 	Chassis = Part(TEXT("Chassis"), Mesh(TEXT("SM_MineCart_Chassis")), RootScene, FVector::ZeroVector);
 	Chassis->SetCollisionProfileName(TEXT("BlockAll"));
+	// G-174: where the rough floor rises the frame is lower than a step: whoever pushed there walked up onto the cart, and it stood still under him
+	Chassis->CanCharacterStepUpOn = ECB_No;
 	UStaticMesh* WheelAsset = Mesh(TEXT("SM_MineCart_Wheels"));
 	Wheels.Add(Part(TEXT("WheelsFront"), WheelAsset, Chassis, FVector(AxleX, 0.f, AxleZ)));
 	Wheels.Add(Part(TEXT("WheelsBack"), WheelAsset, Chassis, FVector(-AxleX, 0.f, AxleZ)));
@@ -153,8 +158,9 @@ void ABrakeCart::ResetForDay()
 		}
 	}
 	Motion = FCaveCartMotion();
-	bKeyDown = false;
 	bShownOnce = false;
+	HandsAt = -100.0;
+	Catch(true); // G-174: a push is enough to get it out in the morning
 	// Whoever stands where the cart comes to stand steps aside
 	if (Cave)
 	{
@@ -190,9 +196,45 @@ void ABrakeCart::Jolt()
 	{
 		return;
 	}
-	Motion.bLocked = false;
+	LetGo();
+	bLetRun = true; // G-174: until somebody stops it
 	Motion.Speed += 150.f;
 	Send(true);
+}
+
+void ABrakeCart::Catch(bool bByItself)
+{
+	Motion.bLocked = true;
+	Motion.bLoose = bByItself;
+	Motion.bBraking = false;
+	bKeyDown = bLetRun = bSprung = false;
+	HandsFor = 0.f;
+	CaughtAt = GetWorld()->GetTimeSeconds();
+	Send(true);
+}
+
+void ABrakeCart::LetGo()
+{
+	Motion.bLocked = Motion.bLoose = false;
+	bLetRun = bSprung = false;
+	StoodFor = 0.f;
+	Send(true);
+}
+
+bool ABrakeCart::HasBrake(const ACH_Prisoner* Rider) const
+{
+	return Rider && RiddenBy(Rider) == this && (Rider->GetSeat() == Seats[0] || !InSeat(0));
+}
+
+bool ABrakeCart::IsRidden() const
+{
+	return InSeat(0) || InSeat(1) || InSeat(2);
+}
+
+bool ABrakeCart::StandsOnIt(const ACH_Prisoner* Who) const
+{
+	const UActorComponent* Floor = Cast<UActorComponent>(Who->GetMovementBaseObject());
+	return Floor && Floor->GetOwner() && (Floor->GetOwner() == this || Floor->GetOwner() == Hopper);
 }
 
 ACH_Prisoner* ABrakeCart::InSeat(int32 Seat) const
@@ -262,7 +304,7 @@ float ABrakeCart::SafeSpeedAhead() const
 // ---------------------------------------------------------------------------------------------------------------------
 // Server: how it rolls
 
-int32 ABrakeCart::PushSide(const ACH_Prisoner* Who) const
+int32 ABrakeCart::PushSide(const ACH_Prisoner* Who, bool bAlready) const
 {
 	const UCharacterMovementComponent* Move = Who ? Who->GetCharacterMovement() : nullptr;
 	if (!Move || Who->IsSeated() || Who->IsTased() || Who->GetCarriedActor() || !Move->IsMovingOnGround())
@@ -273,7 +315,8 @@ int32 ABrakeCart::PushSide(const ACH_Prisoner* Who) const
 	const FVector Off = At.InverseTransformPosition(Who->GetActorLocation());
 	const FVector Wish = At.InverseTransformVectorNoScale(Move->GetCurrentAcceleration().GetSafeNormal());
 	const float Gap = static_cast<float>(FMath::Abs(Off.X)) - HalfLength - Who->GetCapsuleComponent()->GetScaledCapsuleRadius();
-	const bool bPushes = Gap > -25.f && Gap < 38.f && FMath::Abs(Off.Y) < 78.0 && Off.Z > 20.0 && Off.Z < 170.0 && Wish.X * -FMath::Sign(Off.X) > 0.55;
+	const bool bPushes = Gap > -25.f && Gap < BrakeCartRules::ReachOfHands(bAlready, Motion.Speed) && FMath::Abs(Off.Y) < 78.0 && Off.Z > 20.0 && Off.Z < 170.0
+		&& Wish.X * -FMath::Sign(Off.X) > (bAlready ? 0.45 : 0.55);
 	return !bPushes ? 0 : (Off.X > 0.0 ? 1 : -1);
 }
 
@@ -283,7 +326,7 @@ void ABrakeCart::TickPushers()
 	constexpr double Lasts = 0.2; // a stumble on a sleeper is not the end of a push
 	const bool bCanPush = !IsTipped() && !(IsInCage() && !Cave->IsLiftDown());
 	const ACH_Prisoner* Me = LocalPrisoner(this);
-	if (bCanPush && Me && PushSide(Me) != 0)
+	if (bCanPush && Me && PushSide(Me, Time < OwnPushUntil) != 0)
 	{
 		OwnPushUntil = Time + Lasts;
 	}
@@ -322,55 +365,115 @@ void ABrakeCart::TickPushers()
 	}
 }
 
-bool ABrakeCart::GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out)
+ABrakeCart* ABrakeCart::PushedBy(const ACH_Prisoner* Who)
 {
 	const UWorld* World = Who ? Who->GetWorld() : nullptr;
 	if (!World || Who->IsSeated() || Who->IsTased() || Who->GetCarriedActor())
 	{
-		return false;
+		return nullptr;
 	}
 	for (TActorIterator<ABrakeCart> It(World); It; ++It)
 	{
-		const ABrakeCart* Cart = *It;
 		// His own machine does not wait for the server
-		if (Who->IsLocallyControlled() ? World->GetTimeSeconds() > Cart->OwnPushUntil : !Cart->Pushing.Contains(Who))
+		if (Who->IsLocallyControlled() ? World->GetTimeSeconds() <= It->OwnPushUntil : It->Pushing.Contains(Who))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+bool ABrakeCart::GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out)
+{
+	const ABrakeCart* Cart = PushedBy(Who);
+	if (!Cart)
+	{
+		return false;
+	}
+	const FTransform At = Cart->Chassis->GetComponentTransform();
+	const FVector Off = At.InverseTransformPosition(Who->GetActorLocation());
+	const double End = Off.X < 0.0 ? -1.0 : 1.0;
+	Out.bTub = Cart->Hopper && Cart->Hopper->Where() == EHopperPlace::OnCart;
+	// The iron round the tub's upper edge; without it the timber of the end beam. The brake lever stands behind the one corner.
+	const FVector Rim = Out.bTub ? FVector(77.0, 0.0, HopperZ + 58.0) : FVector(93.0, 0.0, 41.0);
+	const bool bBrakeman = End < 0.0 && Cart->InSeat(0);
+	const double Apart = bBrakeman ? 38.0 : 21.0;
+	const double Middle = FMath::Clamp(Off.Y, -39.0 + Apart, 39.0 - Apart);
+	for (int32 Hand = 0; Hand < 2; ++Hand)
+	{
+		// Behind the cart he looks along +X and his left is -Y; at the other end it is the other way round
+		const double Left = End < 0.0 ? -1.0 : 1.0;
+		Out.Rim[Hand] = At.TransformPosition(FVector(Rim.X * End, Middle + (Hand == 0 ? Left : -Left) * Apart, Rim.Z));
+	}
+	Out.Into = At.TransformVectorNoScale(FVector(-End, 0.0, 0.0));
+	Out.Speed = Cart->Motion.Speed * static_cast<float>(-End);
+	const float Load = Out.bTub ? Cart->Hopper->FillPart() : 0.f;
+	const float Stuck = 1.f - FMath::Clamp(Out.Speed / 60.f, 0.f, 1.f);
+	Out.Effort = FMath::Clamp(0.3f + 0.35f * Load + 2.5f * static_cast<float>(Out.Into.Z) + 0.45f * Stuck, 0.f, 1.f);
+	return true;
+}
+
+ABrakeCart* ABrakeCart::BrakeInHands(const ACH_Prisoner* Who)
+{
+	ABrakeCart* Cart = PushedBy(Who);
+	if (!Cart || !HandsAreFree(Who) || Cart->IsTipped() || Cart->InSeat(0))
+	{
+		return nullptr;
+	}
+	// What he looks at goes first, if [E] does something to it. The lever itself is the brake too
+	FVector Start, End;
+	Who->GetInteractionTrace(Start, End);
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MineCartHands), false, Who);
+	AActor* Aimed = Who->GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) ? Hit.GetActor() : nullptr;
+	if (!Aimed || Aimed == Cart || !Aimed->Implements<UInteractableInterface>())
+	{
+		return Cart;
+	}
+	if (Aimed == Cart->Hopper)
+	{
+		return Cart->Hopper->WantsUseKey(Who, Hit.ImpactPoint) ? nullptr : Cart;
+	}
+	return RYUseKeys::IsHoldKey(IInteractableInterface::Execute_GetUseKind(Aimed, const_cast<ACH_Prisoner*>(Who), Hit)) ? Cart : nullptr;
+}
+
+void ABrakeCart::PushKey(ACH_Prisoner* Who)
+{
+	// Who and how far: only somebody the server itself sees leaning on this cart, from his place and the cart's here. How often: WasUsedNow.
+	for (TActorIterator<ABrakeCart> It(Who->GetWorld()); It; ++It)
+	{
+		if (!It->HasAuthority() || !It->Cave || It->IsTipped() || (!It->Pushing.Contains(Who) && It->PushSide(Who, true) == 0))
 		{
 			continue;
 		}
-		const FTransform At = Cart->Chassis->GetComponentTransform();
-		const FVector Off = At.InverseTransformPosition(Who->GetActorLocation());
-		const double End = Off.X < 0.0 ? -1.0 : 1.0;
-		Out.bTub = Cart->Hopper && Cart->Hopper->Where() == EHopperPlace::OnCart;
-		// The iron round the tub's upper edge; without it the timber of the end beam. The brake lever stands behind the one corner.
-		const FVector Rim = Out.bTub ? FVector(77.0, 0.0, HopperZ + 58.0) : FVector(93.0, 0.0, 41.0);
-		const bool bBrakeman = End < 0.0 && Cart->InSeat(0);
-		const double Apart = bBrakeman ? 38.0 : 21.0;
-		const double Middle = FMath::Clamp(Off.Y, -39.0 + Apart, 39.0 - Apart);
-		for (int32 Hand = 0; Hand < 2; ++Hand)
+		if (HandsAreFree(Who) && !It->InSeat(0) && !(It->IsInCage() && !It->Cave->IsLiftDown()) && !It->WasUsedNow(Who->GetController()))
 		{
-			// Behind the cart he looks along +X and his left is -Y; at the other end it is the other way round
-			const double Left = End < 0.0 ? -1.0 : 1.0;
-			Out.Rim[Hand] = At.TransformPosition(FVector(Rim.X * End, Middle + (Hand == 0 ? Left : -Left) * Apart, Rim.Z));
+			if (It->IsBrakeSetByHand())
+			{
+				// He has it in his hands: it does not run off, it goes with him
+				It->Motion.bLoose = true;
+				It->HandsFor = 10.f;
+				It->Send(true);
+			}
+			else
+			{
+				It->Catch(false);
+			}
 		}
-		Out.Into = At.TransformVectorNoScale(FVector(-End, 0.0, 0.0));
-		Out.Speed = Cart->Motion.Speed * static_cast<float>(-End);
-		const float Load = Out.bTub ? Cart->Hopper->FillPart() : 0.f;
-		const float Stuck = 1.f - FMath::Clamp(Out.Speed / 60.f, 0.f, 1.f);
-		Out.Effort = FMath::Clamp(0.3f + 0.35f * Load + 2.5f * static_cast<float>(Out.Into.Z) + 0.45f * Stuck, 0.f, 1.f);
-		return true;
+		return;
 	}
-	return false;
 }
 
-float ABrakeCart::ServerPush()
+bool ABrakeCart::ServerPush(float& OutSpeed)
 {
+	OutSpeed = 0.f;
 	const FDailyCaveRow& Set = Cave->GetSettings();
 	TSet<TWeakObjectPtr<ACH_Prisoner>> NowPushing;
 	int32 Down = 0;
 	int32 Up = 0;
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
-		if (const int32 Side = PushSide(*It))
+		if (const int32 Side = PushSide(*It, Pushers.Contains(*It)))
 		{
 			(Side > 0 ? Up : Down) += 1;
 			NowPushing.Add(*It);
@@ -388,12 +491,19 @@ float ABrakeCart::ServerPush()
 	const int32 People = FMath::Abs(Down - Up);
 	if (People == 0)
 	{
-		return 0.f;
+		return Down > 0; // as many at one end as at the other: they hold it where it is
 	}
 	const int32 Players = GetWorld()->GetGameState() ? GetWorld()->GetGameState()->PlayerArray.Num() : 1;
 	const float Full = Hopper && Hopper->Where() == EHopperPlace::OnCart ? Hopper->FillPart() : 0.f;
 	const float Speed = Set.CartPushSpeed * (1.f + Set.CartPushMore * (People - 1)) * (Players <= 2 ? Set.FewPlayersPushFactor : 1.f) * (1.f - 0.35f * Full);
-	return Down > Up ? Speed : -Speed;
+	OutSpeed = Down > Up ? Speed : -Speed;
+	return true;
+}
+
+float ABrakeCart::GetPullAt(float Along) const
+{
+	const FDailyCaveLayout* Plan = Cave ? Cave->GetPlan() : nullptr;
+	return Plan ? static_cast<float>(-(Plan->OnTrack(Along + 60.f) - Plan->OnTrack(FMath::Max(0.f, Along - 60.f))).GetSafeNormal().Z) * 980.f : 0.f;
 }
 
 void ABrakeCart::ServerMove(float DeltaSeconds)
@@ -402,12 +512,18 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 	const FDailyCaveRow& Set = Cave->GetSettings();
 	const float Before = Motion.Speed;
 	const float Time = Now();
+	const double Clock = GetWorld()->GetTimeSeconds();
+	const float Top = Cave->IsLiftDown() ? 0.f : GateAlong;
+	const float End = Plan->TrackLength - 260.f;
 	if (IsTipped() || (IsInCage() && !Cave->IsLiftDown()))
 	{
 		if (Pushers.Num() > 0)
 		{
-			ServerPush(); // lets go of them
+			float Nothing = 0.f;
+			ServerPush(Nothing); // lets go of them
 		}
+		HandsAt = -100.0;
+		HandsFor = 0.f;
 		Motion.Speed = 0.f;
 		if (Before != 0.f)
 		{
@@ -416,8 +532,8 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 		return;
 	}
 
-	const ACH_Prisoner* Brakeman = InSeat(0);
-	if (bKeyDown && !Brakeman)
+	// The key counts as long as his place has the brake
+	if (bKeyDown && !HasBrake(KeyOf.Get()))
 	{
 		bKeyDown = false;
 	}
@@ -428,28 +544,54 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 		Send(true);
 	}
 
-	// The hill, then hands, then friction
-	const FVector Way = (Plan->OnTrack(Motion.Along + 60.f) - Plan->OnTrack(FMath::Max(0.f, Motion.Along - 60.f))).GetSafeNormal();
-	const float Pull = Motion.bLocked ? 0.f : static_cast<float>(-Way.Z) * 980.f;
-	const float Hands = ServerPush();
-	const float Push = Motion.bLocked || bBraking ? 0.f : Hands;
-	float Speed = Motion.Speed + Pull * DeltaSeconds;
-	LastPush = Push;
-	if (Push != 0.f && (Push > 0.f ? Speed < Push : Speed > Push))
+	// G-174: whose cart is it? A stumble on a sleeper is not the end of a push
+	const bool bBrakeman = InSeat(0) != nullptr;
+	const bool bRidden = IsRidden();
+	float Wanted = 0.f;
+	if (ServerPush(Wanted))
 	{
-		Speed = FMath::FInterpConstantTo(Speed, Push, DeltaSeconds, 520.f);
+		HandsAt = Clock;
+		HandsSpeed = Wanted;
+		HandsFor += DeltaSeconds;
 	}
-	else
+	const bool bHands = Clock - HandsAt < 0.2;
+	HandsFor = bHands ? HandsFor : 0.f;
+	if (Motion.bLocked && Motion.bLoose && bHands && !bBrakeman && HandsSpeed != 0.f)
 	{
-		const float Drag = Set.CartRolling + (Motion.bLocked ? 900.f : (bBraking ? Set.CartBrake : 0.f));
-		Speed = FMath::FInterpConstantTo(Speed, 0.f, DeltaSeconds, Drag);
+		// The brake that caught by itself gives way to whoever leans on the cart, but not to a shoulder in passing; and not against a buffer
+		const bool bInto = HandsSpeed < 0.f ? Motion.Along <= Top + 0.5f : Motion.Along >= End - 0.5f;
+		if (!bInto && HandsFor > (IsInCage() ? 0.5f : 0.2f))
+		{
+			LetGo();
+		}
 	}
-	Speed = FMath::Clamp(Speed, -Set.CartMaxSpeed, Set.CartMaxSpeed);
+	else if (!Motion.bLocked)
+	{
+		StoodFor = Motion.Speed == 0.f ? StoodFor + DeltaSeconds : 0.f;
+		bLetRun = bLetRun && !bHands && !bBrakeman && StoodFor < 1.f; // now somebody has it, or it has run out on the level
+		if (bSprung && Motion.Along > GateAlong + 40.f)
+		{
+			bLetRun = bSprung = false; // out of the elevator: not down the whole mine without anybody on it
+		}
+		if (BrakeCartRules::CatchesByItself(bRidden, bHands, bLetRun) || (bHadBrakeman && !bBrakeman && !bHands))
+		{
+			Catch(true);
+		}
+	}
+	bHadBrakeman = bBrakeman;
+
+	// The hill, then the brake, the hands, or only friction
+	BrakeCartRules::FStep Step;
+	Step.Pull = Motion.bLocked && Motion.Speed == 0.f ? 0.f : GetPullAt(Motion.Along);
+	Step.Rolling = Set.CartRolling;
+	Step.Brake = Motion.bLocked ? BrakeCartRules::SetGrip : Motion.bBraking ? Set.CartBrake : 0.f;
+	Step.bHands = bHands;
+	Step.Hands = HandsSpeed;
+	Step.bHoldBack = !bBrakeman;
+	float Speed = FMath::Clamp(BrakeCartRules::NextSpeed(Motion.Speed, Step, DeltaSeconds), -Set.CartMaxSpeed, Set.CartMaxSpeed);
 	float Along = Motion.Along + Speed * DeltaSeconds;
 
 	// Ends of the way: the buffer in the elevator, its shut gate, the end of the track
-	const float Top = Cave->IsLiftDown() ? 0.f : GateAlong;
-	const float End = Plan->TrackLength - 260.f;
 	if (Along <= Top || Along >= End)
 	{
 		const bool bTop = Along <= Top;
@@ -460,30 +602,24 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 		}
 		if (bTop && Top == 0.f && Before < 0.f)
 		{
-			Motion.bLocked = true; // the catch on the buffer
+			Catch(true); // the catch on the buffer
 			Cave->TellCave(TEXT("Vagon asansörde! Kolu çek, yukarı çıkın."), ENotifySeverity::Success);
 		}
+		bLetRun = false;
 		Speed = 0.f;
 	}
 	Motion.Along = Along;
 	Motion.Speed = Speed;
-	Motion.Time = Time; // the place belongs to this moment
-
-	// Held until it stands: the brake catches
-	if (bBraking && FMath::Abs(Speed) < 3.f)
+	if (Speed != 0.f || Before != 0.f)
 	{
-		StoodSince = StoodSince <= 0.f ? Time : StoodSince;
-		if (Time - StoodSince > 0.45f)
-		{
-			Motion.bLocked = true;
-			Motion.bBraking = false;
-			bKeyDown = false;
-			Send(true);
-		}
+		Motion.Time = Time; // the place belongs to this moment; G-174: a cart that stands has nothing to send
 	}
-	else
+
+	// Held until it stands: the brake catches. G-174: at once, whoever takes his finger off then does not see it roll again
+	if (Motion.bBraking && FMath::Abs(Speed) < 3.f)
 	{
-		StoodSince = 0.f;
+		Motion.Speed = Speed = 0.f;
+		Catch(true);
 	}
 
 	const float Bend = BendAt(Along);
@@ -505,6 +641,26 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 	}
 }
 
+FVector ABrakeCart::OutOfWay(const ACH_Prisoner* Who, double Side, const FVector& Way, const FVector& Across, float Fast) const
+{
+	const UCapsuleComponent* Body = Who->GetCapsuleComponent();
+	const double Clear = CartHalfWidth + Body->GetScaledCapsuleRadius() + 12.0;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(MineCartShove), false, Who);
+	Params.AddIgnoredActor(this);
+	Params.AddIgnoredActor(Hopper);
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Body->GetScaledCapsuleRadius() - 3.f, FMath::Max(Body->GetScaledCapsuleRadius(), Body->GetScaledCapsuleHalfHeight() - 14.f));
+	const double Near = Side < 0.0 ? -1.0 : 1.0;
+	for (const double To : { Near, -Near })
+	{
+		const double By = To * Clear - Side;
+		if (!GetWorld()->OverlapBlockingTestByChannel(Who->GetActorLocation() + Across * By + FVector(0.0, 0.0, 14.0), FQuat::Identity, ECC_Pawn, Shape, Params))
+		{
+			return Across * (FMath::Sign(By) * BrakeCartRules::ShoveFor(By)) + Way * Fast;
+		}
+	}
+	return Way * (Fast + 140.f); // rock on both sides: along before it
+}
+
 void ABrakeCart::ServerHits()
 {
 	const float Fast = FMath::Abs(Motion.Speed);
@@ -512,7 +668,7 @@ void ABrakeCart::ServerHits()
 	{
 		return;
 	}
-	const float Time = Now();
+	const double Clock = GetWorld()->GetTimeSeconds();
 	const FVector Cart = GetActorLocation();
 	const FVector Way = GetActorForwardVector() * FMath::Sign(Motion.Speed);
 	const FVector Across = FVector::CrossProduct(FVector::UpVector, Way);
@@ -520,30 +676,31 @@ void ABrakeCart::ServerHits()
 	{
 		const FVector Off = It->GetActorLocation() - Cart;
 		const double Ahead = FVector::DotProduct(Off, Way);
-		// Whoever sits or stands in the cart rides along
-		if (It->IsSeated() || Off.Z < -30.0 || Off.Z > 128.0 || Ahead < 20.0 || Ahead > 175.0 || FMath::Abs(FVector::DotProduct(Off, Across)) > 92.0)
+		const double Side = FVector::DotProduct(Off, Across);
+		// Whoever sits or stands in the cart rides along. G-174: whoever only walks beside it is not in its way
+		if (It->IsSeated() || Off.Z < -30.0 || Off.Z > 128.0 || Ahead < 20.0 || Ahead > 175.0 || FMath::Abs(Side) > CartHalfWidth + It->GetCapsuleComponent()->GetScaledCapsuleRadius() || StandsOnIt(*It))
 		{
 			continue;
 		}
-		float& Last = HitAt.FindOrAdd(*It, -100.f);
+		double& Last = HitAt.FindOrAdd(*It, -100.0);
 		if (Fast < 170.f)
 		{
-			// Slow: it shoulders him aside, unless he leans against it to hold it
-			if (Ahead > 60.0 && Ahead < 150.0 && Time - Last > 0.5f && FVector::DotProduct(It->GetCharacterMovement()->GetCurrentAcceleration().GetSafeNormal(), Way) > -0.5)
+			// Slow: it shoulders him aside, unless he leans against it to hold it. G-174: as far as he needs to be clear of it, not into the rock
+			if (Ahead > 60.0 && Ahead < 150.0 && Clock - Last > 0.5 && FVector::DotProduct(It->GetCharacterMovement()->GetCurrentAcceleration().GetSafeNormal(), Way) > -0.5)
 			{
-				Last = Time;
-				It->LaunchCharacter(Across * (FVector::DotProduct(Off, Across) < 0.0 ? -280.0 : 280.0) + Way * Fast + FVector(0.0, 0.0, 70.0), true, true);
+				Last = Clock;
+				It->LaunchCharacter(OutOfWay(*It, Side, Way, Across, Fast) + FVector(0.0, 0.0, 90.0), true, true);
 			}
 			continue;
 		}
-		if (Time - Last < 1.5f)
+		if (Clock - Last < 1.2)
 		{
 			continue;
 		}
-		Last = Time;
-		const double Side = FVector::DotProduct(Off, Across) < 0.0 ? -1.0 : 1.0;
-		const float Hard = FMath::Clamp(FMath::Abs(Motion.Speed) / 500.f, 0.5f, 1.5f);
-		It->LaunchCharacter(Across * Side * 440.0 * Hard + Way * 260.0 * Hard + FVector(0.0, 0.0, 240.0), true, true);
+		Last = Clock;
+		const float Hard = FMath::Clamp(Fast / 500.f, 0.5f, 1.5f);
+		// G-174: ahead a little faster than the cart itself, so it does not run through him before he is off the rails
+		It->LaunchCharacter(OutOfWay(*It, Side, Way, Across, Fast + 60.f) + FVector(0.0, 0.0, 220.0), true, true);
 		Multicast_Crash(It->GetActorLocation(), 0.5f * Hard);
 		TellRider(*It, TEXT("Vagon çarptı! Raylardan çekil."), ENotifySeverity::Danger);
 	}
@@ -563,9 +720,7 @@ void ABrakeCart::Tip(int32 Side)
 	Motion.Tipped = static_cast<int8>(Side);
 	Motion.Heaves = 0;
 	Motion.Speed = 0.f;
-	Motion.bLocked = true;
-	Motion.bBraking = false;
-	bKeyDown = false;
+	Catch(true);
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
 		if (ACH_Prisoner* Rider = InSeat(i))
@@ -633,7 +788,7 @@ void ABrakeCart::Interact_Implementation(AController* Interactor)
 		{
 			Motion.Tipped = 0;
 			Motion.Heaves = 0;
-			Motion.bLocked = true;
+			Catch(true);
 			TellRider(Who, TEXT("Vagon yine rayda. Dökülenleri toplayıp hazneye at."), ENotifySeverity::Success);
 		}
 		Send(true);
@@ -641,13 +796,25 @@ void ABrakeCart::Interact_Implementation(AController* Interactor)
 	}
 	if (Hit.GetComponent() == BrakeAim)
 	{
-		// Anybody can do this, also in secret
-		Motion.bLocked = !Motion.bLocked && FMath::Abs(Motion.Speed) < 300.f;
-		if (!Motion.bLocked && IsInCage() && Cave->IsLiftDown())
+		// Anybody can do this, also in secret. G-174: the lever holds a running cart too, however fast it is
+		if (!Motion.bLocked)
 		{
-			Motion.Speed = Cave->GetSettings().CartSpring;
+			Catch(false);
 		}
-		Send(true);
+		else if (IsInCage() && !Cave->IsLiftDown())
+		{
+			TellRider(Who, TEXT("Önce asansör aşağı insin."), ENotifySeverity::Warning);
+		}
+		else
+		{
+			LetGo();
+			bLetRun = true;
+			if (IsInCage())
+			{
+				Motion.Speed = Cave->GetSettings().CartSpring;
+				bSprung = true;
+			}
+		}
 		return;
 	}
 	if (!InSeat(0) && FMath::Abs(Motion.Speed) < 260.f)
@@ -665,16 +832,17 @@ void ABrakeCart::SeatKey(ACH_Prisoner* Rider, bool bDown)
 	}
 	if (!bDown || Rider->IsTased())
 	{
-		bKeyDown = bKeyDown && Rider->GetSeat() != Seats[0];
+		bKeyDown = bKeyDown && KeyOf != Rider;
 		return;
 	}
-	if (Rider->GetSeat() != Seats[0])
+	if (!HasBrake(Rider))
 	{
-		return; // only the one at the brake has something to use
+		return; // somebody stands at the brake: it is his
 	}
 	if (Motion.bLocked)
 	{
-		if (WasUsedNow(Rider->GetController()))
+		// G-174: he pressed it to stop, and it stands now: that press does not let it go again
+		if (GetWorld()->GetTimeSeconds() - CaughtAt < 0.6 || WasUsedNow(Rider->GetController()))
 		{
 			return;
 		}
@@ -684,15 +852,15 @@ void ABrakeCart::SeatKey(ACH_Prisoner* Rider, bool bDown)
 			return;
 		}
 		// The first press lets go; the sprung buffer pushes the cart out of the elevator
-		Motion.bLocked = false;
+		LetGo();
 		if (IsInCage())
 		{
 			Motion.Speed = Cave->GetSettings().CartSpring;
 		}
-		Send(true);
 		return;
 	}
 	bKeyDown = true;
+	KeyOf = Rider;
 }
 
 void ABrakeCart::GetOff(ACH_Prisoner* Rider)
@@ -701,10 +869,7 @@ void ABrakeCart::GetOff(ACH_Prisoner* Rider)
 	{
 		return;
 	}
-	if (Rider->GetSeat() == Seats[0])
-	{
-		bKeyDown = false;
-	}
+	bKeyDown = bKeyDown && KeyOf != Rider;
 	// Beside the cart, on the side with room
 	const FTransform At = Chassis->GetComponentTransform();
 	const FVector From = Rider->GetActorLocation();
@@ -758,7 +923,7 @@ FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
 	if (const ABrakeCart* Cart = RiddenBy(Prisoner))
 	{
-		if (Prisoner->GetSeat() != Cart->Seats[0])
+		if (!Cart->HasBrake(Prisoner))
 		{
 			return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONDAN İN"));
 		}
@@ -769,6 +934,21 @@ FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
 		}
 		const bool bTooFast = FMath::Abs(Cart->Motion.Speed) > Cart->SafeSpeedAhead() * 0.92f;
 		return RYUseKeys::Line(ERYUse::Use, bTooFast ? FString(TEXT("VİRAJ! BASILI TUT: FREN")) : TEXT("BASILI TUT: FREN") + Off);
+	}
+	if (const ABrakeCart* Cart = BrakeInHands(Prisoner))
+	{
+		// G-174: he leans on it. [F] keeps what it does to the thing he looks at
+		FString Line = Cart->IsBrakeSetByHand() ? TEXT("FRENİ BIRAK") : TEXT("FRENİ ÇEK");
+		for (const AActor* Aimed : { static_cast<const AActor*>(Cart->Hopper.Get()), static_cast<const AActor*>(Cart) })
+		{
+			const FString Other = Aimed ? IInteractableInterface::Execute_GetInteractPrompt(Aimed).ToString() : FString();
+			if (Other.StartsWith(RYUseKeys::Tag(ERYUse::Ride)))
+			{
+				Line += TEXT("   -   ") + Other;
+				break;
+			}
+		}
+		return RYUseKeys::Line(ERYUse::Use, Line);
 	}
 	const ACaveHopper* Carried = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
 	return Carried ? Carried->CarryPrompt() : FText::GetEmpty();
@@ -792,8 +972,19 @@ void ABrakeCart::Tick(float DeltaSeconds)
 	if (GetWorld()->IsGameWorld())
 	{
 		TickPushers();
+		HearBrake();
 	}
 	Effects(DeltaSeconds);
+}
+
+void ABrakeCart::HearBrake()
+{
+	const int8 Is = Motion.bLocked ? 1 : 0;
+	if (HeardBrake >= 0 && HeardBrake != Is && URYTactileFX::ShowsCosmetics(this))
+	{
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Chassis->GetComponentTransform().TransformPosition(BrakePivot), 0.8f, Is ? 0.7f : 1.05f);
+	}
+	HeardBrake = Is;
 }
 
 void ABrakeCart::Place(float DeltaSeconds)
@@ -805,7 +996,13 @@ void ABrakeCart::Place(float DeltaSeconds)
 		Wanted = FMath::Clamp(Motion.Along + Motion.Speed * FMath::Clamp(Now() - Motion.Time, 0.f, 0.35f), 0.f, Plan->TrackLength);
 	}
 	const float Last = Shown;
-	Shown = HasAuthority() || !bShownOnce || FMath::Abs(Wanted - Shown) > 500.f ? Wanted : FMath::FInterpTo(Shown, Wanted, DeltaSeconds, 15.f);
+	if (!HasAuthority())
+	{
+		// G-174: it goes on by itself between two messages and is only drawn into place. Following alone it was always behind the server's,
+		// and a guest who pushes it had to be that much farther away there
+		Shown += Motion.Speed * DeltaSeconds;
+	}
+	Shown = HasAuthority() || !bShownOnce || FMath::Abs(Wanted - Shown) > 500.f ? Wanted : FMath::FInterpTo(Shown, Wanted, DeltaSeconds, 12.f);
 	bShownOnce = true;
 
 	const FVector P = Plan->OnTrack(Shown);
@@ -856,7 +1053,7 @@ void ABrakeCart::Effects(float DeltaSeconds)
 			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Under, 0.45f * Loud, FMath::FRandRange(0.9f, 1.1f));
 		}
 	}
-	if (Motion.bBraking && (Time >= NextSpark || NextSpark > Time + 2.f))
+	if ((Motion.bBraking || Motion.bLocked) && (Time >= NextSpark || NextSpark > Time + 2.f))
 	{
 		NextSpark = Time + 0.07f;
 		for (const double Side : { 1.0, -1.0 })
@@ -899,6 +1096,26 @@ void ABrakeCart::Debug_Put(ADailyCave* InCave, float Along, int32 Tipped)
 	Place(0.f);
 	BrakeLean = -26.f;
 	Brake->SetRelativeRotation(FRotator(26.f, 0.f, 0.f));
+}
+
+void ABrakeCart::Debug_PlaceCart(float Along, bool bByHand)
+{
+	if (HasAuthority() && Cave)
+	{
+		Motion = FCaveCartMotion();
+		Motion.Along = Along;
+		HandsAt = -100.0;
+		Catch(!bByHand);
+		Place(0.f);
+	}
+}
+
+FVector ABrakeCart::GetPushPlace(bool bUphill, float Gap) const
+{
+	const ACH_Prisoner* Like = GetDefault<ACH_Prisoner>();
+	const double End = bUphill ? 1.0 : -1.0;
+	return Chassis->GetComponentTransform().TransformPosition(FVector(End * (HalfLength + Like->GetCapsuleComponent()->GetUnscaledCapsuleRadius() + Gap), 0.0, 0.0))
+		+ FVector(0.0, 0.0, Like->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() - 10.0);
 }
 
 void ABrakeCart::Debug_Push(ACH_Prisoner* Who, float Speed)
@@ -995,6 +1212,7 @@ ACaveHopper::ACaveHopper()
 	RootComponent = Tub;
 	Tub->SetStaticMesh(Mesh(TEXT("SM_MineCart_Hopper")));
 	Tub->SetCollisionProfileName(TEXT("BlockAll"));
+	Tub->CanCharacterStepUpOn = ECB_No; // G-174: as the frame of the cart: one gets in with [E], not by walking against it
 	Heap = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Heap"));
 	Heap->SetupAttachment(Tub);
 	Heap->SetStaticMesh(Mesh(TEXT("SM_MineCart_Load")));
@@ -1194,6 +1412,12 @@ ACaveHopper::EUse ACaveHopper::UseFor(const ACH_Prisoner* Who, const FVector& Hi
 		return EUse::Lift;
 	}
 	return Cart->HasFreeSeat() ? EUse::Ride : EUse::Nothing;
+}
+
+bool ACaveHopper::WantsUseKey(const ACH_Prisoner* Who, const FVector& HitWorld) const
+{
+	const EUse Use = UseFor(Who, HitWorld);
+	return Use == EUse::FillIn || Use == EUse::Steal;
 }
 
 ERYHandGesture ACaveHopper::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
