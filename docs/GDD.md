@@ -9,12 +9,13 @@
 
 ---
 
-## 1. Yüksek Konsept ve Temel Döngü (20 Dakikalık Gün)
-Bir oyun günü gerçek zamanda **20 dakika** sürer:
-- **Gündüz (`12 dk` / `720 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
+## 1. Yüksek Konsept ve Temel Döngü (51 Dakikalık Gün)
+Bir oyun günü gerçek zamanda **51 dakika** sürer (süreler `DT_Economy` tablosunda):
+- **Gündüz (`36 dk` / `2160 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
 - **Akşam Geçişi (`1 dk` / `60 sn`, Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
-- **Gece (`7 dk` / `420 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
+- **Gece (`14 dk` / `840 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
 - *Karar (2026-12-15, K1):* gün toplam 20 dk = gündüz 12 + akşam geçişi 1 + gece 7. Akşam geçişinin 1 dakikası geceden düşüldü.
+- *Karar (2026-12-26, G-172 / G-174):* gündüz 3 katına (36 dk), gece 2 katına (14 dk) çıktı. Roketin tamamı her ekip boyutunda yaklaşık 3 saat sürer; hesap `docs/tasarim/ekonomi_g172.md` dosyasında.
 - *Karar (K4):* gardiyan gemisi, ana kara tarafındaki lacivert gemidir (haritada `GuardShip`).
 
 ---
@@ -73,7 +74,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 ## 5. Bağımsız Kara Borsa Teknesi (Black Market Boat)
 - **Konum:** Gardiyan Gemisi'nden tamamen bağımsız, kıyıya yanaşan ayrı bir **Kara Borsa Teknesi**'dir.
 - **Erişim Mekaniği:** Oyuncular doğrudan Kara Borsa Teknesi'ne giderek tekneyle etkileşime girer ve gardiyanlara yakalanmadan alışveriş yapar *(su altı tüneli kaldırıldı)*.
-- **İçerik:** Kaçakçı her gelişinde roketin yalnızca sıradaki 3 parçasını getirir (`DT_RocketParts`). Sandalye ve kaçakçı ekipmanları `DT_BlackMarket` tablosundadır. Roket parçaları ve sandalyeler **Ortak Kasa**'dan, ekipman kişisel paradan ödenir.
+- **İçerik:** Kaçakçı ilk gece roketin sıradaki 6 parçasını, sonraki her gece 3 parça fazlasını getirir (`DT_RocketParts`, `DT_Economy`). Parça fiyatları ekibin büyüklüğüne göre değişir. Sandalye ve kaçakçı ekipmanları `DT_BlackMarket` tablosundadır. Roket parçaları ve sandalyeler **Ortak Kasa**'dan, ekipman kişisel paradan ödenir.
 
 ---
 
