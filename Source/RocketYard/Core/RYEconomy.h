@@ -1,0 +1,81 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataTable.h"
+#include "RYEconomy.generated.h"
+
+/** G-172, DT_Economy (one row): how long a day is and the pay that belongs to no single thing. The numbers were tuned with
+ *  Tools/Tests/economy_g172.py; docs/tasarim/ekonomi_g172.md tells why */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** The phases of a day, in seconds (G-174: the day three times, the night twice as long as before) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float DaySeconds = 2160.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float EveningSeconds = 60.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float NightSeconds = 840.f;
+
+	/** What the team's goals (rocket parts, daily quota) are multiplied by for 1, 2, 3 ... prisoners */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	TArray<float> TeamFactors = { 0.4f, 0.65f, 0.825f, 1.f, 1.175f, 1.35f, 1.5f, 1.65f };
+
+	/** A scaled price ends on a multiple of this */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 PriceStep = 5;
+
+	/** Paid to every prisoner at once when one of the quota's goods is full ... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 QuotaGoodPay = 40;
+
+	/** ... and at nightfall when all of them are */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 QuotaNightPay = 60;
+
+	/** So many of the rocket's stages (three parts each) the smuggler has with him on the first night ... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 StagesFirstNight = 2;
+
+	/** ... and so many more on each later one */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 StagesMoreEachNight = 1;
+
+	/** 0..1: a gold watch in a felled tree */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float WatchChance = 0.06f;
+
+	/** Contraband plants in the corn field, and how long a picked one takes to grow again */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 WeedPlants = 8;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float WeedRegrowSeconds = 1200.f;
+
+	/** 0..1: this part of them is the purple and the golden kind, the rest is green */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float WeedPurpleShare = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float WeedGoldShare = 0.1f;
+
+	/** What the mine's scale pays for one stone of the quota, before the cart's bonus (DT_DailyCave) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 CaveStoneCoins = 6;
+
+	/** The table's row, or the values above */
+	static const FRYEconomyRow& Get();
+
+	/** The factor for this many prisoners */
+	float GetTeamFactor(int32 Players) const;
+
+	/** What a price of the tables is for this many prisoners */
+	int32 GetTeamPrice(int32 TablePrice, int32 Players) const;
+
+	/** So many of the rocket's stages can be bought on the night of this day (1 = the first) */
+	int32 GetStagesOnOffer(int32 Day) const;
+};

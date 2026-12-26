@@ -236,7 +236,7 @@ bool APC_PrisonerController::IsAtTrader(const AActor* Ship) const
 void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName ItemId, int32 Quantity, int32 Asked, bool bToVault)
 {
 	// Who: this prisoner's own controller, from his own bag. How far: IsAtTrader. How often: one offer per 0.4 s, and every "no"
-	// costs patience (UCOMP_Trader)
+	// costs patience, an absurd one the price too (UCOMP_Trader)
 	UCOMP_Trader* Trader = IsAtTrader(Ship) ? Ship->FindComponentByClass<UCOMP_Trader>() : nullptr;
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!Trader || Now - LastSaleTime < 0.4)
@@ -253,6 +253,12 @@ void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName
 		break;
 	case ERYSaleAnswer::TooDear:
 		Client_ShowStatusMessage(FText::FromString(TEXT("Çok pahalı, bu fiyata almam.")), ENotifySeverity::Warning);
+		break;
+	case ERYSaleAnswer::Offended:
+		Client_ShowStatusMessage(FText::FromString(Trader->GetStrikes(ItemId) > 1 ? TEXT("Hâlâ mı? Fiyatı daha da kırdım!") : TEXT("Dalga mı geçiyorsun? Şimdi fiyatı kırdım!")), ENotifySeverity::Warning);
+		break;
+	case ERYSaleAnswer::NotThis:
+		Client_ShowStatusMessage(FText::FromString(TEXT("Yeter! Bu malı bu gece almıyorum.")), ENotifySeverity::Warning);
 		break;
 	case ERYSaleAnswer::FedUp:
 		Client_ShowStatusMessage(FText::FromString(TEXT("Seninle pazarlıktan bıktım. Bu gece senden mal almıyorum!")), ENotifySeverity::Warning);

@@ -4,6 +4,7 @@
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RocketYardScaling.h"
+#include "Core/RYEconomy.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerWatch.h"
@@ -1258,7 +1259,7 @@ FInventoryItemData ADailyCave::MakeStone(int32 Count) const
 	Item.ItemId = FName(TEXT("Stone"));
 	Item.DisplayName = FText::FromString(TEXT("Taş"));
 	Item.Category = EItemCategory::LegalQuota;
-	Item.BaseValue = 12;
+	Item.BaseValue = FRYEconomyRow::Get().CaveStoneCoins; // G-172
 	Item.QuotaValue = 1;
 	Item.Quantity = Count;
 	return Item;

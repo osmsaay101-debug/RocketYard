@@ -10,6 +10,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RocketYardScaling.h"
+#include "Core/RYEconomy.h"
 #include "Core/RYLookTypes.h"
 #include "Core/RYTrade.h"
 #include "Escape/RocketSiteBase.h"
@@ -184,7 +186,8 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 	{
 		if (bNewDocked && !bIsDocked)
 		{
-			// He knows what the rocket needs next and brings only that; what is bought today is not refilled before he comes again
+			// He knows what the rocket needs next and how long the team has been at it; what is bought today is not refilled before he
+			// comes again
 			OfferStage = INDEX_NONE;
 			const ARocketSiteBase* Site = FindRocketSite(GetWorld());
 			for (int32 Number = 1; Site && Number <= ARocketSiteBase::PartCount && OfferStage == INDEX_NONE; ++Number)
@@ -194,6 +197,8 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 					OfferStage = (Number - 1) / ARocketSiteBase::TasksPerStage;
 				}
 			}
+			const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+			OfferStages = FMath::Max(1, FRYEconomyRow::Get().GetStagesOnOffer(Island ? Island->CurrentDay : 1) - FMath::Max(0, OfferStage));
 		}
 		bIsDocked = bNewDocked;
 		OnRep_IsDocked();
@@ -212,6 +217,7 @@ void ABlackMarketShipBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 
 	DOREPLIFETIME(ABlackMarketShipBase, bIsDocked);
 	DOREPLIFETIME(ABlackMarketShipBase, OfferStage);
+	DOREPLIFETIME(ABlackMarketShipBase, OfferStages);
 }
 
 void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
@@ -249,7 +255,7 @@ FText ABlackMarketShipBase::GetInteractPrompt_Implementation() const
 TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const
 {
 	TArray<FBlackMarketItemRow> Offers;
-	for (int32 i = 1; OfferStage != INDEX_NONE && i <= ARocketSiteBase::TasksPerStage; ++i)
+	for (int32 i = 1; OfferStage != INDEX_NONE && i <= OfferStages * ARocketSiteBase::TasksPerStage; ++i)
 	{
 		if (const FRocketPartRow* Part = ARocketSiteBase::FindPart(ARocketSiteBase::GetPartAt(OfferStage * ARocketSiteBase::TasksPerStage + i)))
 		{
@@ -257,7 +263,7 @@ TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const
 			Offer.ItemId = Part->PartId;
 			Offer.DisplayName = Part->DisplayName;
 			Offer.Category = EItemCategory::RocketPart;
-			Offer.CoinPrice = Part->CoinCost;
+			Offer.CoinPrice = URocketYardScalingLibrary::GetTeamPrice(this, Part->CoinCost); // G-172: a goal of the whole team
 			Offer.bRequiresSharedVault = true;
 		}
 	}

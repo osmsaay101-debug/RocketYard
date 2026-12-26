@@ -55,6 +55,10 @@ def numbers(text):
     return [float(x) for x in text.strip("()\" ").split(",") if x.strip()]
 
 
+def half_up(x):
+    return math.floor(x + 0.5)  # as FMath::RoundToInt
+
+
 GOODS, UPGRADES, PARTS = table("DT_TradeGoods"), table("DT_ToolUpgrades"), table("DT_RocketParts")
 SHOP, CANTEEN, QUOTAS = table("DT_BlackMarket"), table("DT_Canteen"), table("DT_DailyQuotas")
 SEA, GEMS, LUCK = table("DT_SeaCatch"), table("DT_FishGems"), table("DT_CaveLuck")
@@ -198,7 +202,7 @@ def quota(n, day, level):
     days = numbers(DAY_SCALE["FirstDays"])
     more = days[day - 1] if day <= len(days) else min(float(DAY_SCALE["MaxMultiplier"]), days[-1] + (day - len(days)) * float(DAY_SCALE["LaterDayStep"]))
     tools = 1 + max(0, level + 1 - int(DAY_SCALE["ToolsFromLevel"])) * float(DAY_SCALE["ToolLevelStep"])
-    return {r["ResourceId"]: max(1, round(float(r["BaseTargetAmount"]) * FACTOR[n] * more * tools)) for r in QUOTAS.values()}
+    return {r["ResourceId"]: max(1, half_up(float(r["BaseTargetAmount"]) * FACTOR[n] * more * tools)) for r in QUOTAS.values()}
 
 
 @once
@@ -215,7 +219,7 @@ def quota_seconds(n, day, level):
 def rocket(n):
     step = max(1.0, float(ECO["PriceStep"]))
     part = [float(p["CoinCost"]) * (1.0 if OLD else FACTOR[n]) for p in sorted(PARTS.values(), key=lambda p: int(p["Number"]))]
-    return [max(step, round(p / step) * step) for p in part]
+    return [max(step, half_up(p / step) * step) for p in part]
 
 
 @once
