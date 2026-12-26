@@ -287,6 +287,25 @@ void ASportsScoreboard::Debug_Show(int32 Red, int32 Blue)
 	}
 }
 
+void ASportsScoreboard::Debug_Match(ERYMatchPhase Phase, const TArray<APlayerState*>& People)
+{
+	Match.Phase = Phase;
+	Match.Setup.Size[0] = Match.Setup.Size[1] = 2;
+	Match.Players.Reset();
+	for (int32 i = 0; i < People.Num(); ++i)
+	{
+		FRYMatchPlayer& P = Match.Players.AddDefaulted_GetRef();
+		P.Who = People[i];
+		P.Team = static_cast<uint8>(i % 2);
+	}
+	Score[0] = 8;
+	Score[1] = 11;
+	Match.Turn = 1;
+	Match.Left = 154.f;
+	Match.EndsAt = ServerNow() + 154.0;
+	Match.StartsAt = ServerNow() + 2.4;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // [F]
 

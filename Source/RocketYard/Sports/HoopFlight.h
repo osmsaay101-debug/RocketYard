@@ -74,10 +74,6 @@ public:
 	/** Seconds since the jump began */
 	float GetAge() const;
 
-	/** Pictures and tests: holds it at this second of the clip */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Sports")
-	static AHoopFlight* Debug_StartAt(ACH_Prisoner* Prisoner, bool bDunk, float HoldAt);
-
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Sports")
 	TObjectPtr<USceneComponent> Root;
@@ -131,7 +127,6 @@ private:
 	bool bLetGo = false;
 	bool bDone = false;
 	FVector RingMiddle = FVector::ZeroVector;
-	float HeldAt = -1.f;
 
 	bool bHasView = false;
 	bool bWasThird = false;

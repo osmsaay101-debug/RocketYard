@@ -86,7 +86,7 @@ double AHoopFlight::ServerNow() const
 
 float AHoopFlight::GetAge() const
 {
-	return HeldAt >= 0.f ? HeldAt : FMath::Max(0.f, static_cast<float>(ServerNow() - Way.Began));
+	return FMath::Max(0.f, static_cast<float>(ServerNow() - Way.Began));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -201,34 +201,6 @@ AHoopFlight* AHoopFlight::Start(ACH_Prisoner* Prisoner, ERYShot Kind)
 	return New;
 }
 
-AHoopFlight* AHoopFlight::Debug_StartAt(ACH_Prisoner* Prisoner, bool bDunk, float HoldAt)
-{
-	FTransform Ring;
-	if (!Prisoner || !ABasketballScoreboard::FindRing(Prisoner->GetWorld(), Prisoner->GetActorLocation(), Ring))
-	{
-		return nullptr;
-	}
-	AHoopFlight* New = Prisoner->GetWorld()->SpawnActor<AHoopFlight>();
-	const FVector Out = Ring.GetUnitAxis(EAxis::X);
-	const FVector Ground = Ring.GetLocation();
-	New->Way.Who = Prisoner;
-	New->Way.Kind = bDunk ? ERYShot::Dunk : ERYShot::Layup;
-	New->Way.From = Ground + Out * 320.0;
-	New->Way.YawUp = static_cast<float>((-Out).Rotation().Yaw);
-	New->Way.YawLand = bDunk ? static_cast<float>(Out.Rotation().Yaw) : New->Way.YawUp;
-	const FVector Grip = RYHoopClips::HangGrip * HoopFlightLocal::SizeOf(Prisoner);
-	New->Way.Top = bDunk ? Ground + Out * RYBasketHoop::RingRadius - FRotator(0.0, New->Way.YawUp, 0.0).RotateVector(FVector(Grip.X, Grip.Y, 0.0)) + FVector(0.0, 0.0, RYBasketHoop::RingZ - Grip.Z)
-		: Ground + Out * HoopFlightLocal::LayupBefore + FVector(0.0, 0.0, HoopFlightLocal::LayupRise);
-	New->Way.Land = Ground + Out * 85.0;
-	New->RingMiddle = Ground + FVector(0.0, 0.0, RYBasketHoop::RingZ);
-	New->HeldAt = HoldAt;
-	New->bLetGo = true;
-	New->PlaceSeat();
-	Prisoner->SitInSeat(New->Seat, ERYSeatPose::Stand);
-	New->PlayBody();
-	return New;
-}
-
 void AHoopFlight::GetPlace(float Age, FVector& OutFeet, float& OutYaw) const
 {
 	const HoopFlightLocal::FTimes& T = HoopFlightLocal::TimesOf(Way.Kind);
@@ -277,7 +249,7 @@ void AHoopFlight::PlayBody()
 	UAnimSequence* Clip = Way.Kind == ERYShot::Dunk ? DunkAnim : LayupAnim;
 	if (Anim && Clip)
 	{
-		Anim->PlaySlotAnimationAsDynamicMontage(Clip, TEXT("DefaultSlot"), HeldAt >= 0.f ? 0.f : 0.08f, 0.22f, HeldAt >= 0.f ? 0.0001f : 1.f, 1, -1.f, FMath::Min(GetAge(), Clip->GetPlayLength() - 0.05f));
+		Anim->PlaySlotAnimationAsDynamicMontage(Clip, TEXT("DefaultSlot"), 0.08f, 0.22f, 1.f, 1, -1.f, FMath::Min(GetAge(), Clip->GetPlayLength() - 0.05f));
 		bPlayed = true;
 	}
 }
@@ -312,7 +284,7 @@ void AHoopFlight::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	ACH_Prisoner* Who = Way.Who;
 	const bool bOn = Who && Who->GetSeat() == Seat;
-	if (HasAuthority() && HeldAt < 0.f && !bDone && (!bOn || Who->IsTased()))
+	if (HasAuthority() && !bDone && (!bOn || Who->IsTased()))
 	{
 		Finish(); // knocked down, gone
 		return;
@@ -328,7 +300,7 @@ void AHoopFlight::Tick(float DeltaSeconds)
 		PlayBody();
 	}
 	TickView(DeltaSeconds);
-	if (HasAuthority() && HeldAt < 0.f)
+	if (HasAuthority())
 	{
 		const HoopFlightLocal::FTimes& T = HoopFlightLocal::TimesOf(Way.Kind);
 		if (!bLetGo && GetAge() >= T.Release)
@@ -405,7 +377,7 @@ void AHoopFlight::Finish()
 void AHoopFlight::TickView(float DeltaSeconds)
 {
 	ACH_Prisoner* Who = Way.Who;
-	AController* Mine = Who->IsLocallyControlled() && HeldAt < 0.f ? Who->GetController() : nullptr;
+	AController* Mine = Who->IsLocallyControlled() ? Who->GetController() : nullptr;
 	if (!Mine)
 	{
 		return;

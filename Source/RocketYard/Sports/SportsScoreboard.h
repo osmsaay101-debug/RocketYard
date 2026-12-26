@@ -205,6 +205,7 @@ public:
 	/** For pictures and tests: the numbers, and a match in this state with these people */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Sports")
 	void Debug_Show(int32 Red, int32 Blue);
+	void Debug_Match(ERYMatchPhase Phase, const TArray<APlayerState*>& People);
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Sports")

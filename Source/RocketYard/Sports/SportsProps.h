@@ -6,8 +6,8 @@
 
 namespace RYSportsProps
 {
-	const FTransform Whistle(FQuat::Identity, FVector::ZeroVector, FVector(0.01));
-	const FTransform Card(FQuat::Identity, FVector::ZeroVector, FVector(0.01));
+	const FTransform Whistle(FRotator(-35.01, -156.51, 46.11), FVector(-0.0801, -0.1385, -0.0951), FVector(0.014)); // larger than life: the hand hides most of it
+	const FTransform Card(FRotator(-75.29, 163.33, 112.34), FVector(-0.0814, -0.1232, -0.0934), FVector(0.01));
 	/** On LeftArm and RightArm alike */
 	const FTransform Band(FRotator(90.0, -90.0, 0.0), FVector(0.0, -0.125, 0.0), FVector(0.01));
 }
