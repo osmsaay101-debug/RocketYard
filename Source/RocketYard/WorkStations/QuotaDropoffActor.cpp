@@ -135,6 +135,10 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	{
 		Brought.Insert(Held, 0);
 	}
+	if (ACaveOddity* OnBack = ACaveOddity::OnBackOf(Prisoner)) // G-198
+	{
+		Brought.Insert(OnBack, 0);
+	}
 	// G-79: a tuktuk that is parked beside the box is unloaded along with it; G-105: from its own place before the building too
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{

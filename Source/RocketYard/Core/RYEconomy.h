@@ -63,9 +63,19 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CaveStoneCoins = 6;
 
+	/** G-199: what the bait grinder pays for one spoiled fish, from and to */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 GrinderPayLeast = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 GrinderPayMost = 8;
+
 	/** G-174: whatever takes energy (running, jumping, a blow, a cob ...) takes this much of its own number (UCOMP_Stamina::Costs) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float EnergyUse = 1.f;
+
+	/** G-199: a roll between the two */
+	int32 RollGrinderPay() const { return FMath::RandRange(FMath::Max(0, GrinderPayLeast), FMath::Max(GrinderPayLeast, GrinderPayMost)); }
 
 	/** The table's row, or the values above */
 	static const FRYEconomyRow& Get();

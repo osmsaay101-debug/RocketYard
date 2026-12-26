@@ -652,6 +652,10 @@ void AFishingBobber::TickFight(float DeltaTime)
 	FightState = Fight.GetState();
 	SetActorLocation(SwimOn(GetWorld(), GetActorLocation(), SwimSpot(), HookSpot.Z, GetSwimClearance(), DeltaTime));
 	ServerStepMoreBites();
+	if (Fight.GetEnd() == EFishEnd::None && HasReachedLand())
+	{
+		Fight.Land(); // G-197
+	}
 
 	switch (Fight.GetEnd())
 	{
@@ -1033,6 +1037,23 @@ FVector AFishingBobber::SwimAt(const UWorld* World, const FVector& Hook, const F
 		}
 	}
 	return Spot;
+}
+
+bool AFishingBobber::HasReachedLand() const
+{
+	// Early on it cannot be there yet, whatever hangs over the place where it bit (the planks, a boat)
+	if (!IsReelingForDisplay() || BobberState == EFishingBobberState::AtShore || Fight.GetProgress() < 0.15f)
+	{
+		return false;
+	}
+	const FVector At = GetActorLocation(), Edge = ShorePlace;
+	if (At.Z > HookSpot.Z + 20.0 && FVector::Dist2D(At, Edge) < 500.0)
+	{
+		return true; // out of the water before his feet
+	}
+	const double Over = FMath::Max(HookSpot.Z, Edge.Z) + 130.0;
+	auto IsDry = [this, Over](const FVector& Where) { return GroundAt(GetWorld(), Where, Over) > HookSpot.Z + 4.0; };
+	return IsDry(At) && IsDry((At + Edge) * 0.5); // dry all the way to him: a rock in the water is no shore
 }
 
 float AFishingBobber::GetLiftOut() const

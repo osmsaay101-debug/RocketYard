@@ -4,7 +4,7 @@ G-35, fishing cove: SM_Fish_GrandPier, SM_Fish_ShackAndRack, SM_Fish_CratesAndRo
   blender.exe --background --factory-startup --python build_workzones_g35_fish.py -- [Pier Shack Crates] [tex=512]
 
 Places are those of the old meshes (build_main_workzones.py). The pier looks along x: the arch at x = -7.2 stands on the beach,
-the sand covers the deck up to about x = 1.5, the sea end is at x = +8. Players stand at z = 0.12 (collision box), sea at z = -0.9.
+the sand covers the deck up to about x = 1.5, the sea end is at x = +8. G-199: the pier has no ropes any more. Players stand at z = 0.12 (collision box), sea at z = -0.9.
 """
 import os
 import sys
@@ -104,9 +104,8 @@ def Pier(tex):
         with a.part("low", (4.8, -2.18, 0)):
             a.limb((0, 0, -4.6), (0, 0, 0.15), 0.18, 0.165, "pile", wob=0.02, n=6, segs=10)
     with a.dens(1.3):
-        with a.part("cap", (2.4, -2.18, 1.06)):  # tin hat and turns of rope
+        with a.part("cap", (2.4, -2.18, 1.06)):  # tin hat
             a.lathe([(0.168, -0.07), (0.172, -0.005), (0.10, 0.03), (0, 0.045)], (0, 0, 0), "tin_roof2", segs=11)
-            a.lash((0, 0, -0.16), (0, 0, 1), 0.170, 2, 0.022)
     for i, x in enumerate(XS[1:], 1):
         for s in (-1, 1):
             if (i, s) in ((4, -1), (5, -1)) or (x < 1 and i % 2 == 0):
@@ -133,19 +132,10 @@ def Pier(tex):
         for s in (1, -1):  # edge timbers
             a.box((9.9, 0.07, 0.15), (3.0, s * 2.29, TOP - 0.10), "beam", bevel=0.008, warp=0.005, cuts=3)
         a.box((0.06, 4.5, 0.18), (7.96, 0, TOP - 0.13), "beam", bevel=0.008, warp=0.004, cuts=2)
-    # rope rails
-    with a.part("rope", (4.8, -2.18, 0)):
-        a.tube([(-2.4 + 4.8 * k / 14, 0, 0.90 - 0.20 * (1 - (2 * k / 14 - 1) ** 2) + 0.01 * math.sin(k * 2.3)) for k in range(15)], 0.021, "rope", segs=6)
-    for x in (-4.8, 0.0, 4.8):
-        for s in (-1, 1):
-            if (x, s) != (4.8, -1):
-                a.again("rope", (x, s * 2.18, 0), scale=(a.rng.choice((1, -1)), s, 1))
     # the arch on the beach
     for s in (1, -1):
         a.limb((-7.2, s * 2.18, -0.5), (-7.2, s * 2.12, 3.9), 0.17, 0.125, "pile", wob=0.03, n=8, segs=11)
         a.beam((-7.2, s * 2.1, 2.95), (-7.2, s * 1.35, 3.62), 0.10, 0.09, "wood_weathered", up=(1, 0, 0), bevel=0.008)
-        a.lash((-7.2, s * 2.13, 3.63), (0, 0.1, 1), 0.15, 4, 0.016)
-        a.lash((-7.2, s * 2.13, 3.63), (0, 1, 0.5), 0.155, 2, 0.016)
     a.limb((-7.2, -2.42, 3.66), (-7.2, 2.42, 3.62), 0.10, 0.085, "pile", wob=0.04, n=8, segs=9)
     with a.dens(2.2):
         for k, (z, w) in enumerate(((3.87, 2.46), (4.085, 2.38))):
@@ -157,7 +147,7 @@ def Pier(tex):
             a.dot((-7.227, y, z), (-1, 0, 0), 0.013)
     with a.dens(2.0):
         with a.part("lamp", (-7.2, 1.45, 3.48)):
-            a.tube([(0, 0, 0.12), (0, 0, 0.0)], 0.006, "rope", segs=4)
+            a.tube([(0, 0, 0.12), (0, 0, 0.0)], 0.006, "steel_rusty", segs=4)
             lantern(a)
         a.again("lamp", (-7.2, -1.45, 3.48), (0, 0, 1.3))
     # ladder down to the water, tyres and cleats at the sea end
@@ -169,7 +159,7 @@ def Pier(tex):
         up = axes((1, 0, 0), (0, 0, 1), (0, -1, 0))
         with a.part("tyre", (6.6, 2.365, -0.25), up):
             ring_tyre(a, 0.21, 0.085)
-            a.tube([(0.0, 0.19, 0.04), (0.02, 0.30, 0.02), (0.02, 0.36, -0.06)], 0.014, "rope_old", segs=5)
+            a.tube([(0.0, 0.19, 0.04), (0.02, 0.348, 0.02), (0.02, 0.362, 0.097)], 0.014, "steel_rusty", segs=5)  # an iron hook over the edge
         a.again("tyre", (3.6, 2.365, -0.25), up @ rot4((0, 0, 0.1)))
     with a.dens(1.5):
         with a.part("cleat", (3.6, 2.02, TOP)):
@@ -178,11 +168,6 @@ def Pier(tex):
             a.cyl(0.018, 0.27, (0, 0, 0.075), "steel_rusty", rot=(0, PI / 2, 0), segs=7, bevel=0.005)
         a.again("cleat", (6.0, 2.02, TOP), (0, 0, 0.05))
         a.again("cleat", (4.1, -2.02, TOP), (0, 0, -0.04))
-        P, n = [], 11  # a coil of rope
-        for k in range(4 * n + 1):
-            g, r = 2 * PI * k / n, 0.21 - 0.028 * (k // n % 2) + 0.012 * math.sin(k * 1.7)
-            P.append((5.75 + r * math.cos(g), 1.68 + r * math.sin(g), TOP + 0.018 + 0.028 * k / n))
-        a.tube(P + [(5.9, 1.9, TOP + 0.12), (6.0, 2.02, TOP + 0.05)], 0.016, "rope", segs=5)
     a.finish(tex=tex, cam=(0.9, -1.0, 0.35))
     look("Fish_Pier_walk", (0.8, 0.6, 1.8), (7.5, -0.5, 0.2), 22)
     look("Fish_Pier_side", (10.5, -6.5, 0.8), (5.0, 0, -0.3), 26)

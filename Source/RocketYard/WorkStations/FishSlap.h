@@ -37,7 +37,7 @@ struct FRYFishSlap
 			return Out;
 		}
 		const double S = Sign(Side);
-		const FVector Back(-5.0, S * 23.0, 3.0), Past(-9.0, -S * 12.0, -1.0);
+		const FVector Back(-5.0, S * 23.0, 3.0), Past(-6.0, -S * 6.0, -1.0); // G-197: it stops with the head it hit
 		const FVector BackPalm(0.45, -S * 0.89, 0.0), HitPalm(0.0, -S, 0.0), PastPalm(-0.55, -S * 0.83, 0.0);
 		if (Time < Contact)
 		{
@@ -67,8 +67,9 @@ struct FRYFishSlap
 		{
 			return 0.f;
 		}
+		// G-197: one short, clean shake about the place it is held at, over before the hand is back
 		const float Hit = 1.f - FMath::Exp(-T / 0.02f);
-		const float Swing = FMath::Exp(-5.5f * T) * FMath::Cos(9.f * T);
-		return Hit * (bLast ? 44.f + 20.f * Swing : 54.f * Swing);
+		const float Swing = FMath::Exp(-9.f * T) * FMath::Cos(18.f * T);
+		return Hit * (bLast ? 12.f + 14.f * Swing : 24.f * Swing);
 	}
 };

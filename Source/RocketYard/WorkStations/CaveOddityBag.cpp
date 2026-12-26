@@ -83,6 +83,12 @@ void ACaveOddity::HandleStow(ACH_Prisoner* Prisoner)
 	// gone from the hands afterwards.
 	ACaveOddity* O = Prisoner && Prisoner->HasAuthority() ? CarriedBy(Prisoner) : nullptr;
 	const double Now = O ? O->GetWorld()->GetTimeSeconds() : 0.0;
+	if (O && Now >= O->NextUse && O->FitsBack() && OddLocal::CanHold(Prisoner)) // G-198: the big fish goes onto his back
+	{
+		O->NextUse = Now + 0.3;
+		O->HangOnBack(Prisoner);
+		return;
+	}
 	if (!O || Now < O->NextUse || O->IsGoodsPiece() || O->IsJunk() || !OddLocal::CanHold(Prisoner))
 	{
 		return;

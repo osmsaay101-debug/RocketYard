@@ -264,6 +264,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	bool IsReelingForDisplay() const { return BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::AtShore || bPredictedReeling; }
 
+	/** G-197, every machine: what hangs on the line is over dry land or at the planks. The server ends the fight there, and no machine tells him how to fight any more */
+	bool HasReachedLand() const;
+
 	/** Server: claims of Server_ReportReel that went past what the server has */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetClampedReelReports() const { return ClampedReelReports; }

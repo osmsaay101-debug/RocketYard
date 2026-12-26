@@ -773,7 +773,8 @@ void UCOMP_PrisonerInteraction::HandleOddityRelease()
 bool UCOMP_PrisonerInteraction::HandleOddityStow()
 {
 	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
-	if (!Held || Held->IsGoodsPiece() || Held->IsJunk() || Prisoner()->bIsTased)
+	const bool bOntoBack = Held && Held->FitsBack() && !ACaveOddity::OnBackOf(Prisoner()); // G-198
+	if (!Held || (Held->IsGoodsPiece() && !bOntoBack) || Held->IsJunk() || Prisoner()->bIsTased)
 	{
 		return false;
 	}
