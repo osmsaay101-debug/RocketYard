@@ -4552,6 +4552,17 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Derleme geçiyor.
     - [ ] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
     - [ ] Üst üste yumrukta torba direğe girmiyor.
+- [ ] **G-191** Gardiyan gözü (şüphe göstergesi): kötü ve hatalı animasyon — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-191-suphe-gozu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_GuardEye.*`, `Tools/Blender/make_guard_eye_g191.py` (yeni), `Content/UI/Theme/Scrap/T_Scrap_Eye*`, `T_Scrap_Iris`
+  - **Sorun:** (2026-12-26, kullanıcı) "şüphe animasyonu çok kötü olmuş ve buglı düzelt". Kapak düz bir levha gibi kayıyor ve göz köşelerine oturmuyor; göz bebeği titriyor; yazı gardiyan bir görüp bir görmeyince yanıp sönüyor; şüphe artınca fotoğraf büyüyor ama arkasındaki göz yerinde kalıyor.
+  - **Yapılacak:**
+    1. Göz yeniden çizilsin: köşelerinden kapanan kapaklar, ayrı kaş, büyüyüp küçülen göz bebeği.
+    2. Hareket yeniden yazılsın: göz kırpma, bakış ve kaş ayrı ayrı; titreme ve yanıp sönme olmasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motorun ekran resminde göz bütün hâllerinde düzgün.
+    - [ ] Oyunda denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
