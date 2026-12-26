@@ -1186,9 +1186,11 @@ def main():
     n = s.mesh("SM_Ship_Rich_NightKit")
     night(n)
     boarding(s)
-    s.light("salon", (0.45, -0.35, 3.25), "#FFCF90", 2600, 700)
-    s.light("desk", (-2.1, -0.3, 3.30), "#FFD9A0", 1300, 450)
-    s.light("foredeck", (3.6, 0, 3.9), "#FFC880", 1500, 650)
+    # G-169: one lamp casts shadows; the others shine down and sideways (cone), so nothing comes up through the deck; each ends at the hull
+    s.light("salon", (0.45, -0.35, 3.55), "#FFCF90", 1650, 460, cone=76, shadow=True)
+    s.light("desk", (-1.9, -0.2, 3.65), "#FFD9A0", 1200, 400, cone=86)
+    s.light("glow", (0.45, -0.35, 3.45), "#FFCF90", 160, 150)                               # the ceiling round the chandelier
+    s.light("foredeck", (2.62, 0, 3.80), "#FFC880", 900, 460, cone=62, aim=(-42, 0))        # over the front door
     s.trader((-2.02, -0.40, Z), 0, (-1.70, -0.40, Z + 0.92), (1.50, 1.90, 1.84))
     pier = [(3.85, -5.75), (3.85, -3.0), (3.85, -0.50)]
     s.walk("customer", pier + [(2.4, -0.50), (0.4, -0.45), (-0.38, -0.40)])
