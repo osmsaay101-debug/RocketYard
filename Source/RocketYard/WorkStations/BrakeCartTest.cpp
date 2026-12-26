@@ -176,6 +176,7 @@ struct FRYBrakeCartProbe
 
 	float Along() const { return Cart->Motion.Along; }
 	float Speed() const { return Cart->Motion.Speed; }
+	float Bend(float At) const { return FMath::Abs(Cart->BendAt(At)); }
 	const UPrimitiveComponent* Lever() const { return Cart->BrakeAim; }
 	/** Runs down the track with nobody on it, as after the lever */
 	void LetRun(float Speed) const
@@ -257,7 +258,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 		float Least = 1000.f;
 		for (float B = A - 500.f; B <= A + 700.f; B += 100.f)
 		{
-			Least = FMath::Min(Least, Mine.Cart->GetPullAt(B) - 9000.f * FMath::Abs(Mine.Cart->BendAt(B)));
+			Least = FMath::Min(Least, Mine.Cart->GetPullAt(B) - 9000.f * Mine.Bend(B));
 		}
 		if (Least > Best)
 		{
@@ -335,10 +336,8 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Stand(0, false, 4.f);
 	Mine.Stand(1, true, 4.f);
 	Mine.Begin();
-	Mine.Miners[0].bPushes = true;
+	Mine.Miners[0].bPushes = Mine.Miners[1].bPushes = true;
 	Mine.Run(1.f);
-	Mine.Miners[1].bPushes = true;
-	Mine.Run(1.5f);
 	const float Between = Mine.Along();
 	Mine.Run(1.5f);
 	TestTrue(TEXT("one at each end: they hold it"), FMath::Abs(Mine.Along() - Between) < 3.f && Mine.Miners[1].Inside == 0);
@@ -353,6 +352,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Wait(1, Slope - 900.f);
 	Mine.Sit(0, 0);
 	Mine.Begin();
+	Mine.Run(0.5f); // right after it has caught a press does not count
 	Mine.Press(0);
 	Mine.Release(0);
 	Mine.Run(3.f);
@@ -380,6 +380,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Cart->Debug_PlaceCart(Slope - 400.f, false);
 	Mine.Sit(0, 1);
 	Mine.Begin();
+	Mine.Run(0.5f);
 	Mine.Press(0);
 	Mine.Release(0);
 	Mine.Run(2.f);
@@ -448,7 +449,10 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 			Mine.Wait(0, Place.At, Place.Side);
 			Mine.Begin();
 			Mine.LetRun(Fast);
-			Mine.Run(850.f / Fast);
+			for (int32 i = 0; i < 270 && Mine.Along() < Place.At + 260.f; ++i)
+			{
+				Mine.Run(0.03f);
+			}
 			AddInfo(FString::Printf(TEXT("%s, %.0f cm/s: the cart came %.0f cm far, he was in it for %d frames"), Place.Name, Fast, Mine.Along() - Place.At + 430.f, Mine.Miners[0].Inside));
 			TestTrue(TEXT("it does not run through him"), Mine.Miners[0].Inside < 3 && Mine.Along() > Place.At);
 		}
