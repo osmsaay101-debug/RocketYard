@@ -17,11 +17,11 @@ namespace BackLocal
 {
 	/** The bone it hangs on */
 	const FName Bone(TEXT("Spine2"));
-	// Where the fish hangs in the space of the body's rest pose, as SM_Fish_BackRope was made round it (build_bait_grinder_g199.py): the middle of its
+	// Where the fish hangs in the space of the body's rest pose, as SM_Fish_BackRope was made round it (build_back_rope_g199.py): the middle of its
 	// box, where its head points and where its back points
-	const FVector Middle(0.0, -26.0, 112.0);
-	const FVector Head(-0.5, 0.0, -0.866);
-	const FVector Back(0.866, 0.0, -0.5);
+	const FVector Middle(5.1, -40.2, 86.1);
+	const FVector Head(0.7071, -0.1228, -0.6964);
+	const FVector Back(0.7071, 0.1228, 0.6964);
 	/** The rope was tied round a fish of this length (cm) */
 	constexpr float Within = 118.f;
 

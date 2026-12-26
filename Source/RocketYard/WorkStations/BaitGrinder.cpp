@@ -27,7 +27,7 @@ namespace BaitGrinder
 	const FVector WheelAt(-34.0, 0.0, 62.0);
 	const FVector RollerAt[2] = { FVector(0.0, -7.0, 84.0), FVector(0.0, 7.0, 84.0) };
 	const FVector Mouth(0.0, 0.0, 110.0);
-	const FVector Spout(0.0, 30.0, 52.0);
+	const FVector Spout(0.0, 30.0, 52.5);
 	constexpr float FallsIn = 0.32f;  // from his hands to the mouth
 	constexpr float Swallowed = 1.35f; // nothing of it is seen after that
 	constexpr double Reach = 330.0;
@@ -191,8 +191,8 @@ void ABaitGrinder::Tick(float DeltaSeconds)
 	Speed = FMath::FInterpTo(Speed, Wanted, DeltaSeconds, Since > GrindSeconds ? 2.2f : 7.f);
 	Turned = FMath::Fmod(Turned + Speed * 420.f * DeltaSeconds, 360.f);
 	GrinderWheel->SetRelativeRotation(FRotator(0.f, 0.f, Turned));
-	GrinderRollerA->SetRelativeRotation(FRotator(0.f, 0.f, -Turned));
-	GrinderRollerB->SetRelativeRotation(FRotator(0.f, 0.f, Turned));
+	GrinderRollerA->SetRelativeRotation(FRotator(0.f, 0.f, Turned)); // their inner sides go down
+	GrinderRollerB->SetRelativeRotation(FRotator(0.f, 0.f, -Turned));
 	GrinderMotor->SetPitchMultiplier(0.35f + 0.4f * Speed);
 
 	if (Passes(FallsIn))

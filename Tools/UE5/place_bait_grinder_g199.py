@@ -14,7 +14,7 @@ import unreal
 V, R, RL, M = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary, unreal.MathLibrary
 MAP = "/Game/Maps/Main/Map_Island_Main"
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-PLACE = tuple(float(x) for x in opt.get("grinder", "-8890,-6700,-125").split(","))    # x, y, yaw; its front (+Y) looks at the shore
+PLACE = tuple(float(x) for x in opt.get("grinder", "-9450,-6462,100").split(","))    # x, y, yaw; in the sun between the drying rack and the baskets, its front (+Y) looks at the shore
 
 
 def say(m):
