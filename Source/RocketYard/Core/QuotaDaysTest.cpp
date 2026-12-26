@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYQuotaDaysTest, "RocketYard.QuotaDays", EAuto
 bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 {
 	const TCHAR* const Prefix = TEXT("RYQuotaDaysTest");
-	const TMap<FName, int32> Base = { { TEXT("Wood"), 50 }, { TEXT("Stone"), 25 }, { TEXT("Hay"), 39 }, { TEXT("Fish"), 20 } };
+	const TMap<FName, int32> Base = { { TEXT("Wood"), 60 }, { TEXT("Stone"), 30 }, { TEXT("Hay"), 48 }, { TEXT("Fish"), 22 } };
 	FRYTestIsland::Clean(Prefix);
 	TArray<FResourceQuotaEntry> Saved;
 	{
@@ -21,7 +21,7 @@ bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		const float Players = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetActivePlayerCount(Island.World));
+		const float Players = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetTeamSize(Island.World));
 		const auto Own = [&Base, Players](FName Id, float Day) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Base.FindRef(Id)) * (Players * Day))); };
 
 		const TPair<int32, float> Days[] = { { 1, 1.f }, { 2, 1.2f }, { 3, 1.45f }, { 4, 1.75f }, { 5, 2.05f }, { 6, 2.3f }, { 10, 3.3f }, { 11, 3.5f }, { 20, 3.5f } };

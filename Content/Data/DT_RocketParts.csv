@@ -1,13 +1,13 @@
 Name,PartId,DisplayName,Number,CoinCost
-Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,125
-Part02_Tail,RocketTail,"Kuyruk sacları",2,150
-Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,175
-Part04_Hull,RocketHull,"Gövde sacları",4,200
-Part05_Nose,RocketNose,"Burun",5,225
-Part06_Door,RocketDoor,"Kapı ve lombozlar",6,225
-Part07_Pipes,RocketPipes,"Yakıt hatları",7,275
-Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,300
-Part09_Tanks,RocketTanks,"Yan tanklar",9,325
-Part10_Engine,RocketEngine,"Ana motor",10,350
-Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,375
-Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,425
+Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,300
+Part02_Tail,RocketTail,"Kuyruk sacları",2,350
+Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,400
+Part04_Hull,RocketHull,"Gövde sacları",4,550
+Part05_Nose,RocketNose,"Burun",5,650
+Part06_Door,RocketDoor,"Kapı ve lombozlar",6,750
+Part07_Pipes,RocketPipes,"Yakıt hatları",7,800
+Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,900
+Part09_Tanks,RocketTanks,"Yan tanklar",9,1000
+Part10_Engine,RocketEngine,"Ana motor",10,1100
+Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,1200
+Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,1400
