@@ -19,6 +19,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "UI/ItemUpgradePreviewStage.h"
+#include "WorkStations/BaitGrinder.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/CaughtSeaActor.h"
@@ -284,7 +285,7 @@ int32 ACaveOddity::CountGoods(const ACH_Prisoner* Prisoner, FName ItemId, float 
 		EachPiece(Prisoner->GetWorld(), [&](ACaveOddity* O)
 		{
 			FInventoryItemData Item;
-			const ACH_Prisoner* Holder = O->GetHolder();
+			const ACH_Prisoner* Holder = O->GetKeeper();
 			if ((Holder ? Holder == Prisoner : Reach > 0.f && FVector::Dist(O->GetActorLocation(), Prisoner->GetActorLocation()) < Reach) && O->AsGoods(Item) && Item.ItemId == ItemId)
 			{
 				Sum += FMath::Max(1, Item.Quantity);
@@ -304,7 +305,7 @@ int32 ACaveOddity::TakeGoodsFrom(ACH_Prisoner* Prisoner, FName ItemId, int32 Cou
 			EachPiece(Prisoner->GetWorld(), [&](ACaveOddity* O)
 			{
 				FInventoryItemData Item;
-				const ACH_Prisoner* Holder = O->GetHolder();
+				const ACH_Prisoner* Holder = O->GetKeeper();
 				if (Taken < Count && (bHeld ? Holder == Prisoner : !Holder && Reach > 0.f && FVector::Dist(O->GetActorLocation(), Prisoner->GetActorLocation()) < Reach)
 					&& O->AsGoods(Item) && Item.ItemId == ItemId)
 				{
@@ -894,6 +895,10 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 		OutActor = At;
 		return EGoal::Scale;
 	}
+	if (At && At->IsA<ABaitGrinder>() && !IsBasket())
+	{
+		return EGoal::Grinder;
+	}
 	if (const ATuktuk* Tuktuk = Cast<ATuktuk>(At))
 	{
 		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
@@ -943,8 +948,11 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 	}
 	case EGoal::Scale:
 		return CastChecked<AFishScale>(Goal)->GetPiece() ? INVTEXT("TARTI DOLU: ÖNCE ÜSTÜNDEKİNİ AL") : RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("TARTIYA KOY: ") + Name);
+	case EGoal::Grinder:
+		return CastChecked<ABaitGrinder>(Goal)->PromptFor(Goods, Name);
 	default:
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI KES")
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, FitsBack() && !OnBackOf(Holder) ? TEXT("   [SOL TIK] BALIĞI KES   [SAĞ TIK] SIRTINA AS")
+			: IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI KES")
 			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GÖTÜR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BİR BALIK ÇIKAR") : TEXT("")));
 	}
 }
@@ -1003,6 +1011,9 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 		{
 			OddLocal::Tell(Holder, TEXT("Tartı dolu! Önce üstündekini al."), ENotifySeverity::Warning);
 		}
+		return true;
+	case EGoal::Grinder:
+		CastChecked<ABaitGrinder>(Goal)->ThrowIn(this, Holder); // can destroy this
 		return true;
 	default:
 		break;
@@ -1240,7 +1251,7 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		Saved.ToolSlot = static_cast<uint8>(O->GetToolSlot()); // G-103
 		const bool bFind = !O->AsGoods(Saved.Item) && !Saved.bBasket && !O->IsTool();
 		const bool bInMine = (O->IsLoot() || bFind) && Cave && Cave->IsInCave(O->GetActorLocation(), true);
-		if (O->IsJunk() || (bInMine && !O->GetHolder()))
+		if (O->IsJunk() || (bInMine && !O->GetKeeper()))
 		{
 			return; // what lies in the mine goes with the old tunnels
 		}
@@ -1253,10 +1264,10 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		const ATuktuk* Tuktuk = Cast<ATuktuk>(O->GetAttachParentActor());
 		Saved.bOnTuktuk = Tuktuk != nullptr;
 		Saved.At = Tuktuk ? O->GetActorTransform().GetRelativeTransform(Tuktuk->GetBed()->GetComponentTransform())
-			: FTransform(O->GetActorQuat(), O->GetHolder() || O->Place == EPlace::Loose ? O->SafeSpot : O->GetActorLocation());
-		if (O->GetHolder() && (bInMine || bFind))
+			: FTransform(O->GetActorQuat(), O->GetKeeper() || O->Place == EPlace::Loose ? O->SafeSpot : O->GetActorLocation());
+		if (O->GetKeeper() && (bInMine || bFind))
 		{
-			Saved.At.SetLocation(bInMine ? Cave->GetHallWakeLocation() : O->GetHolder()->GetActorLocation()); // G-175: not where he found it
+			Saved.At.SetLocation(bInMine ? Cave->GetHallWakeLocation() : O->GetKeeper()->GetActorLocation()); // G-175: not where he found it
 		}
 		Saved.At.SetScale3D(FVector::OneVector);
 		Out.Add(Saved);

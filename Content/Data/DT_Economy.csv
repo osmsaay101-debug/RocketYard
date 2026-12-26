@@ -1,2 +1,2 @@
----,DaySeconds,EveningSeconds,NightSeconds,MorePerPrisoner,PriceStep,QuotaGoodPay,QuotaNightPay,StagesFirstNight,StagesMoreEachNight,WeedPlants,WeedRegrowSeconds,WeedPurpleShare,WeedGoldShare,CaveStoneCoins,EnergyUse
-Default,2160,60,840,0.65,5,40,60,2,1,8,1200,0.3,0.1,6,0.75
+---,DaySeconds,EveningSeconds,NightSeconds,MorePerPrisoner,PriceStep,QuotaGoodPay,QuotaNightPay,StagesFirstNight,StagesMoreEachNight,WeedPlants,WeedRegrowSeconds,WeedPurpleShare,WeedGoldShare,CaveStoneCoins,GrinderPayLeast,GrinderPayMost,EnergyUse
+Default,2160,60,840,0.65,5,40,60,2,1,8,1200,0.3,0.1,6,3,8,0.75

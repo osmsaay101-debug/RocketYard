@@ -338,6 +338,8 @@ public:
 	static ACaveOddity* HelpInReach(const ACH_Prisoner* Prisoner);
 	/** Part of the walking speed what he carries leaves him */
 	static float PaceOf(const ACH_Prisoner* Prisoner);
+	/** G-198: with a fish on his back */
+	static constexpr float BackPace = 0.85f;
 	/** Line for somebody who carries, helps, sits, or can take the other side; empty for everybody else */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
 	/** G-94: what a use key does with what he holds, helps to carry or sits on; false = nothing, or the station he aims at has it */
@@ -345,6 +347,18 @@ public:
 	/** The use key has to be held to charge it (bowling ball) */
 	bool IsCharged() const { return Info.ChargeTime > 0.f; }
 	float GetChargeTime() const { return FMath::Max(0.1f, Info.ChargeTime); }
+
+	// ---- G-198: a fish too big for a basket hangs by a rope on his back and leaves the hands free. CaveOddityBack.cpp ----
+	/** What hangs on his back, on every machine; one fish at most */
+	static ACaveOddity* OnBackOf(const ACH_Prisoner* Prisoner);
+	/** A whole fish that no basket holds */
+	bool FitsBack() const { return IsWholeFish() && IsTooBig(Goods); }
+	/** Server: a fish he has just knocked out; false = it does not belong there, or one hangs there already */
+	static bool GiveOnBack(ACH_Prisoner* To, const FInventoryItemData& Item);
+	/** Server: out of his hands (or off the ground) onto his back */
+	bool HangOnBack(ACH_Prisoner* Who);
+	/** Server: down onto the ground before him; false = nothing hangs there */
+	static bool DropFromBack(ACH_Prisoner* Who);
 
 	/** Server: [E] of somebody whose hands or seat belong to a find, or who can take the other side of one; false = nothing of ours */
 	static bool HandleInteract(ACH_Prisoner* Prisoner);
@@ -390,6 +404,11 @@ protected:
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
+	/** G-198: whom it is attached to has it on his back, not in his hands */
+	UPROPERTY(ReplicatedUsing = OnRep_Wake) bool bOnBack = false;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> BackRopeMesh;
+	/** The rope it hangs by, made when it is needed */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BackRope;
 	/** Somebody's lamp shines on the disco ball; G-165: the mine ticks, the teeth are lively */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) bool bLit = false;
 	/** G-165, the mine: when it goes off, in the server's world time */
@@ -407,7 +426,16 @@ private:
 	enum class EPlace : uint8 { Loose, Resting, Carried };
 
 	// ---- every machine ----
+	/** Who has it in his hands */
 	ACH_Prisoner* GetHolder() const;
+	/** G-198: who has it on his back; and who has it at all */
+	ACH_Prisoner* GetBearer() const;
+	ACH_Prisoner* GetKeeper() const;
+	void ShowOnBack(const ACH_Prisoner& Bearer);
+	/** The model is an ordinary one again */
+	void EndShowOnBack();
+	/** Server, every frame; false = it hangs there no longer */
+	bool TickOnBack();
 	void ApplyRow();
 	/** G-75: the hopper that stands near enough before him to take a piece, full or not; null = none */
 	static ACaveHopper* HopperInReach(const ACH_Prisoner* Prisoner);
@@ -480,8 +508,8 @@ private:
 	void Pocket(ACH_Prisoner* Prisoner);
 
 	// ---- G-89 ----
-	/** Fill: corn or fish for the basket, from a stalk, the ground or still alive; Rack: where the empty basket goes back to; Scale: AFishScale (G-166) */
-	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack, Scale };
+	/** Fill: corn or fish for the basket, from a stalk, the ground or still alive; Rack: where the empty basket goes back to; Scale: AFishScale (G-166); Grinder: ABaitGrinder (G-199) */
+	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack, Scale, Grinder };
 	/** What he aims at with this piece in his hands */
 	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr) const;
 	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there.

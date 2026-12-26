@@ -16,7 +16,10 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/RYHandPoses.h"
+#include "WorkStations/BaitGrinder.h"
 #include "WorkStations/CaughtSeaActor.h"
+#include "WorkStations/CaveOddity.h"
+#include "WorkStations/SeaCatch.h"
 #include "Rendering/SkeletalMeshModel.h"
 #include "MeshDescription.h"
 
@@ -350,6 +353,52 @@ FTransform URYTestLibrary::SlapViewForTest(ACH_Prisoner* Prisoner, ESeaCatchType
 	return FTransform(Eyes, Camera->GetComponentLocation());
 #else
 	return FTransform::Identity;
+#endif
+}
+
+bool URYTestLibrary::HangFishForTest(ACH_Prisoner* Prisoner, ESeaCatchType Kind)
+{
+#if WITH_EDITOR
+	if (!Prisoner)
+	{
+		return false;
+	}
+	GFrameCounter = FMath::Max<uint64>(GFrameCounter, 1);
+	ACaveOddity* Fish = ACaveOddity::OnBackOf(Prisoner);
+	if (!Fish)
+	{
+		Fish = ACaveOddity::PopGoods(Prisoner->GetWorld(), FRYSeaCatch::FishItem(Kind), Prisoner->GetActorLocation(), FVector::ZeroVector);
+		if (!Fish)
+		{
+			return false;
+		}
+		Fish->DispatchBeginPlay();
+		if (!Fish->HangOnBack(Prisoner))
+		{
+			Fish->Destroy();
+			return false;
+		}
+	}
+	Prisoner->GetMesh()->TickAnimation(1.f / 60.f, false);
+	Prisoner->GetMesh()->RefreshBoneTransforms();
+	Fish->Tick(1.f / 60.f);
+	return ACaveOddity::OnBackOf(Prisoner) == Fish;
+#else
+	return false;
+#endif
+}
+
+void URYTestLibrary::GrindForTest(ABaitGrinder* Grinder, ESeaCatchType Kind, FVector From, float Seconds)
+{
+#if WITH_EDITOR
+	if (Grinder)
+	{
+		Grinder->ShowGrind(FRYSeaCatch::RowName(Kind), 0.f, From);
+		for (float At = 0.f; At < Seconds; At += 1.f / 60.f)
+		{
+			Grinder->Tick(1.f / 60.f);
+		}
+	}
 #endif
 }
 

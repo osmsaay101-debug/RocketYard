@@ -165,6 +165,9 @@ public:
 	/** A test wants this run for so long (server) */
 	void Force(EFishRun InRun, float Seconds);
 
+	/** G-197, the one that decides: the fish has come to dry land or to the planks, nothing is left to fight about */
+	void Land();
+
 	FFishFightState GetState() const;
 	EFishPhase GetPhase() const { return Phase; }
 	EFishRun GetRun() const { return Run; }
