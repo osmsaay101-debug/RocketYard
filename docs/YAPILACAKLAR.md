@@ -117,7 +117,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
 
 Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-203, G-204.
 
-- [ ] **G-201** Mal fiyatları dört kademeye insin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
+- [x] **G-201** Mal fiyatları dört kademeye insin — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_TradeGoods.*`, `DT_Economy.*`, `DT_WorkDrops.*`, `Core/RYEconomy.*`, `EconomyTest.cpp`
   - **Sorun:** En ucuz ot 25, zümrüt 650; alıcı zümrüte 1300 veriyor.
   - **Yapılacak:**
@@ -127,34 +127,38 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     4. Nadir (zümrüt, elmas): $240–$380.
   - **⚠️ Karar:** Volkan elması (350), altın saat, altın kolye, kaçak rom, altın diş ve gümüş planda yok; en yakın kademeye konmalı.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy` testleri geçiyor.
-    - [ ] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
+    - [x] Derleme ve `RocketYard.Economy` testleri geçiyor.
+    - [x] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
+  - **Karar:** Gümüş, altın diş, rom ve altın saat düşük; altın kolye orta; volkan elması nadir kademede. Sahte elmas şaka olduğu için kademesiz (2 $). `DT_CaveLuck` da yeni fiyatlara çekildi.
 
-- [ ] **G-202** Gece alıcıları en çok 1,5 kat ödesin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
+- [x] **G-202** Gece alıcıları en çok 1,5 kat ödesin — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_TradeGoods.*` (`BuyerPrices`), `DT_Haggle.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.cpp`
   - **Sorun:** En iyi alıcı malın değerinin yaklaşık 2 katını, ikincisi 1,4 katını veriyor. Pazarlıkla bunun da üstü istenebiliyor.
   - **Yapılacak:** Alıcı fiyatı değerin 1,25–1,50 katı olsun. Pazarlıkla varılan fiyat 1,70 katı geçmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
-    - [ ] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
+    - [x] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
+    - [x] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
+  - **Not:** 1,70 sınırı malın düz değerine göre; en iyi alıcıda pazarlık payı bu yüzden en çok yaklaşık %13. `DT_Haggle.MostTimesValue` ile ayarlanır.
 
-- [ ] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650 — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
+- [x] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650 — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_ToolUpgrades.*`, `DT_QuotaDayScaling.*`, `Player/COMP_PrisonerTools.*`
   - **Sorun:** Bugün ilk seviyenin üstünde dört yükseltme var: 100, 250, 500, 900.
   - **Yapılacak:** Kazma, balta, olta ve sepet için üç yükseltme. Her biri hızda ya da kapasitede hissedilir bir sıçrama versin ve artan kotaya yetişsin.
   - **⚠️ Karar:** En üst seviyenin gücü bugünkü 5. seviyeye mi, 4. seviyeye mi denk gelecek? Eski kayıtlardaki 5. seviye alet de yeni sınıra çekilmeli.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
-    - [ ] Eski kayıt açılınca alet seviyesi bozulmuyor.
+    - [x] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
+    - [x] Eski kayıt açılınca alet seviyesi bozulmuyor.
+  - **Karar:** En üst (4.) seviye bugünkü 5. seviye kadar güçlü; eski kayıttaki 5. seviye 4 olur. Fener de üç yükseltmeye indi. Oyunda gözle denenmedi.
 
-- [ ] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
+- [x] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün — ✅ 2026-12-27 · Kişi 3 · 021a1f97 · PR #219
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/RYEconomy.*`, `Core/RocketYardScaling.cpp`, `Content/Data/DT_Economy.*`, `DT_DailyQuotas.*`, `DT_RocketParts.*`, `EconomyTest.cpp`
   - **Sorun:** Bugün elle yazılmış sayılar kullanılıyor: 1 kişi 0,4 · 2 kişi 0,65 · 4 kişi 1,0 · 8 kişi 1,65.
   - **Yapılacak:** `1 + 0,65 × (oyuncu − 1)`: 1 kişi 1,0 · 2 kişi 1,65 · 4 kişi 2,95 · 8 kişi 5,55.
   - **⚠️ Karar:** Bugünkü kota ve roket fiyatları 4 kişiye göre yazılı. Formül olduğu gibi konursa 4 kişinin kotası ve roketi neredeyse 3 katına çıkar. Bu yüzden tablodaki sayılar da tek kişilik değere indirilmeli.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.Economy.Team` testi geçiyor.
-    - [ ] 1, 2, 4 ve 8 kişi için kota ve toplam roket maliyeti tablo olarak PR'a yazıldı.
+    - [x] Derleme ve `RocketYard.Economy.Team` testi geçiyor.
+    - [x] 1, 2, 4 ve 8 kişi için kota ve toplam roket maliyeti tablo olarak PR'a yazıldı.
+  - **Karar:** Kota (20/10/16/7) ve roket (toplam 3.185) tek kişilik değere indirildi; 4 kişi eskisiyle aynı kaldı. Tablo `docs/tasarim/ekonomi_g172.md` bölüm 7.
 
 #### X-Ray araması
 
