@@ -103,6 +103,21 @@ struct ROCKETYARD_API FRYShipLight
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	float Radius = 600.f;
+
+	/** G-168: strength of the lamp's mirror image on floors, tables and cards */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float SpecularScale = 1.f;
+
+	/** G-169: casts shadows while somebody is near; one lamp per ship is enough */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	bool bCastShadows = false;
+
+	/** G-169: half angle in degrees of a lamp that shines one way only (along Aim). 0: to all sides */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float Cone = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FRotator Aim = FRotator(-90.0, 0.0, 0.0);
 };
 
 /** G-100: a place on a ship where one prisoner can sit, in the hull's space */

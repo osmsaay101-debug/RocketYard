@@ -98,7 +98,7 @@ ADiceDealer::ADiceDealer()
 	TableLight->SetIntensity(300.f);
 	TableLight->SetAttenuationRadius(450.f);
 	TableLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.42f));
-	TableLight->SetSpecularScale(0.15f); // G-117: no white spot on the cloth
+	TableLight->SetSpecularScale(0.05f); // G-117, G-168: no white spot on the cloth
 	TableLight->SetCastShadows(false);
 
 	DieMesh = RYDiceTable::Load<UStaticMesh>(TEXT("/Game/Art/Ships/Casino/SM_Casino_Die.SM_Casino_Die"));
