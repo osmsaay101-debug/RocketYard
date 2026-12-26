@@ -1,0 +1,30 @@
+{
+ "slot": "Pants",
+ "name": "Pants_WorkPatched",
+ "title": "Çuval Cepli Pantolon",
+ "colours": [
+  "#857B62",
+  "#5D5747"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 10967,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2639999985694885,
+   -0.1469999998807907,
+   0.18000000715255737
+  ],
+  [
+   0.26499998569488525,
+   0.2639999985694885,
+   0.7409999966621399
+  ]
+ ]
+}

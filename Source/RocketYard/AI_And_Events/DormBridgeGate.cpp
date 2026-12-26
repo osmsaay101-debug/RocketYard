@@ -145,7 +145,7 @@ void ADormBridgeGate::BeginPlay()
 		if (HasAuthority())
 		{
 			GS->OnPhaseChanged.AddDynamic(this, &ADormBridgeGate::HandlePhaseChanged);
-			bIsLocked = (GS->CurrentPhase == EDayPhase::Night);
+			bIsLocked = GS->CurrentPhase == EDayPhase::Night || GS->IsPreGame(); // G-170: nobody works before the clock runs
 		}
 	}
 
@@ -180,7 +180,14 @@ void ADormBridgeGate::HandlePhaseChanged(EDayPhase NewPhase)
 		return;
 	}
 
-	if (NewPhase == EDayPhase::Day)
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	if (GS && GS->IsPreGame())
+	{
+		// G-170: the map has just started and the players are still getting ready: it was never open, so nobody shuts it
+		bIsLocked = true;
+		ApplyLockCollisionAndChains();
+	}
+	else if (NewPhase == EDayPhase::Day)
 	{
 		bDispatchedEveningGuard = false;
 		SetGateLocked(false);
@@ -312,8 +319,11 @@ void ADormBridgeGate::Interact_Implementation(AController* Interactor)
 {
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
+		const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
 		PC->Client_ShowStatusMessage(FText::FromString(
-			bIsLocked
+			GS && GS->IsPreGame()
+				? TEXT("Kapı, oyun başlayınca açılır.") // G-170
+				: bIsLocked
 				? TEXT("Demir kapı gardiyanlar tarafından zincirlenmiş! Sabah açılacak.")
 				: TEXT("Köprü kapısı açık, gece olmadan içeri geç!")));
 	}

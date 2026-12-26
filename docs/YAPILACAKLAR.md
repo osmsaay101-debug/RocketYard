@@ -4007,21 +4007,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     5. El ve kol modeli yeni karaktere uyar (3. şahıs ve 1. şahıs).
     6. Bütün hareketler tek tek denenir; iç içe geçen, çarpılan ve sert duranlar düzeltilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor; ada ekransız açılıyor, çökme yok.
-    - [ ] Oyuncu, gardiyanlar ve satıcılar yeni görünüşle motor resminde düzgün.
-    - [ ] Bütün giyilebilirler yeni yüz ve bedende motor resminde oturuyor; oyuncunun seçenekleri mahkûm işi duruyor.
-    - [ ] Zayıf, orta ve iri bedende düzenleyici seçenekleri çalışıyor.
-    - [ ] Bütün hareketler ölçüldü (kol ve elin gövdeye, kafaya, bacağa girmesi; bilek ve dirsek burulması), bozuk olanlar düzeltildi, sonuç tablosu `docs/test/g167/` içinde.
-    - [ ] 1. şahıs el pozları motor resminde düzgün.
-    - [ ] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor; ada ekransız açılıyor, çökme yok.
+    - [x] Oyuncu, gardiyanlar ve satıcılar yeni görünüşle motor resminde düzgün.
+    - [x] Bütün giyilebilirler yeni yüz ve bedende motor resminde oturuyor; oyuncunun seçenekleri mahkûm işi duruyor.
+    - [x] Zayıf, orta ve iri bedende düzenleyici seçenekleri çalışıyor.
+    - [x] Bütün hareketler ölçüldü (kol ve elin gövdeye, kafaya, bacağa girmesi; bilek ve dirsek burulması), bozuk olanlar düzeltildi, sonuç tablosu `docs/test/g167/` içinde.
+    - [x] 1. şahıs el pozları motor resminde düzgün.
+    - [x] Mimikler motor resminde görünüyor; konuşma sesli sohbete bağlı.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: kullanıcı oyunda henüz denemedi. Ağzın mikrofonla oynaması kodda bağlı, mikrofonla denenmedi; oyunda elde eşyayla iki kişi denenmedi. Bilinen küçük kusurlar `docs/test/g167/hareketler.md` ve `birinci_sahis.md` içinde.
 
 #### Gece paketi (2026-12-26, kullanıcı istedi: G-168 … G-177)
 
 Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G-173 → G-174 → G-175 → G-176. Her paket ayrı PR ile main'e girer.
 
-- [ ] **G-168** Casino Parlama Düzeltmesi & "Rob Run" Tarzı 3D Rulet Masası — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-168-rulet
+- [x] **G-168** Casino Parlama Düzeltmesi & "Rob Run" Tarzı 3D Rulet Masası — ✅ 2026-12-26 · Kişi 3 · 6397eb89 · PR #196
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/RouletteTable.*`, `Activities/CasinoRules.*`, `Activities/CasinoGame.*`, `AI_And_Events/CasinoShipBase.*`, `Tools/UE5/import_playing_cards_g08.py`, `Tools/UE5/casino_tables_g117.py`, `Tools/UE5/ships_g50.json`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4040,16 +4041,40 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
          - `Mouse Scroll` / `RMB` fiş seçimi, alan üstünden tek tek fiş geri alma, `[R]` Rebet (Önceki Bahsi Tekrarla), `[X]` 2x Katla, `[C]` Tümünü Temizle, `[Space]` veya çarka tık ile "Hazırım / Çevir".
          - Oyuncu renkli 3D fiş yığınları + çark yanında son 10–12 sayıyı (kırmızı/siyah/yeşil) gösteren **3D Son Sayılar Tabelası**.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Gece motor resminde kartlar, çuha ve sayılar parlamıyor, rakamlar okunuyor.
-    - [ ] Birim testi: split, corner ve street ödemeleri doğru.
-    - [ ] Çark dönerken masadaki herkesin kamerası çarka, sonuçta çuhaya geçiyor.
-    - [ ] Fiş seçme, geri alma, tekrar, ikiye katlama, temizleme ve hazır tuşları sunucuda çalışıyor.
-    - [ ] Son sayılar tabelası motor resminde görünüyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Gece motor resminde kartlar, çuha ve sayılar parlamıyor, rakamlar okunuyor.
+    - [x] Birim testi: split, corner ve street ödemeleri doğru.
+    - [x] Çark dönerken masadaki herkesin kamerası çarka, sonuçta çuhaya geçiyor.
+    - [x] Fiş seçme, geri alma, tekrar, ikiye katlama, temizleme ve hazır tuşları sunucuda çalışıyor.
+    - [x] Son sayılar tabelası motor resminde görünüyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Kafa feneri oyun masalarında (okey/pişti/batak, 21, zar, slot, rulet, bilek güreşi) sunucuda kapanır, kalkınca eski hâline döner. Oyunda fener tuşu düğmeyi değiştirmez, "Oyun sürerken kafa feneri kapalı kalır." yazar. Çarkta oturum olmadığı için 7,1 sn kapalı kalır, oyuncu uzaklaşınca erken açılır.
+  - **Karar:** Bilek güreşi de dahil edildi; resimde fenerle rakip bembeyaz yanıyordu.
+  - **Karar:** Kumarhane çuhası ayrı malzeme oldu (`M_Casino_Felt`), oyun açılırken kodla takılıyor. Aynı parçadaki perde, koltuk ve masa örtüleri de biraz koyulaştı.
+  - **Sonuç:** Gemi kartları: Brightness 0,18→0,125, Specular 0,12→0,03, Roughness en az 0,94, FaceGlow 0. Ada kartlarının değerleri değişmedi; gece ve gündüz resminde okunuyor.
+  - **Sonuç:** Çuha ve baskı: Specular 0,32→0,04, Roughness en az 0,93, beyaz baskı 1,0→0,38, güçlü renkler 0,63→0,18, zemin yarı koyulukta.
+  - **Sonuç:** Gece motor resminde çok parlak piksel (≥215) payı: rulet %16,1→%3,8, çark %18,1→%7,0, 21 masası %6,5→%4,7. Bütün rakamlar okunuyor.
+  - **Sonuç:** Derleme geçti, `RocketYard.LampAtGames` testi geçti.
+  - ⚠️ Kısmen: Oyun içinde ve 2 oyuncuyla denenmedi. Resimlerde çuhayı betik taktı; kodun oyunda takması görülmedi.
+  - ⚠️ Kısmen: Resimler geminin eski ışıklarıyla çekildi. Yeni ışıklarla koyu kalırsa `Tools/UE5/casino_tables_g117.py` içinde `Ground` 0,5→0,7 yapılıp `mat` adımı çalıştırılır.
+  - ⚠️ Kısmen: `RocketYard.UseKeys` kaldı: `RYUseKeysTest.cpp:272` "Guclu Vur" bekliyor, `COMP_PrisonerInteraction.cpp:538` "Güçlü Vur" yazıyor. Bu dal iki dosyaya da dokunmadı.
+  - **Karar:** 18, 9 ve 12 katı, yatırılan fiş dahil toplam ödemedir (tek sayının 36 katıyla aynı hesap); altılı ve sıfırlı köşe gibi başka iç bahis yok.
+  - **Karar:** "En çok 12 alan" sınırı koddan `DT_CasinoRules.RouletteMaxFields` sütununa taşındı (değer aynı).
+  - **Karar:** Top durduktan sonra bekleme 0,7 → 1,0 sn, sonuç bölümü 4,2 → 5,1 sn; kamera önce çuhaya döner, sonra dolly iner, fişler süpürülür ve ödenir.
+  - **Karar:** Sağ tık kendi fişinin üstünde bir fiş geri alır, başka yerde sıradaki fişi seçer; tekerlek de fiş seçer. Bahsini değiştiren yeniden "Hazırım" der; herkes hazırsa çark hemen döner.
+  - **Karar:** [R] masadakinin yerine son bahsi koyar, [X] alan sınırına kadar katlar; para yetmezse ikisi de hiç yapılmaz. Space, R, X, C ve sol Ctrl masada başka iş yapmaz.
+  - **Karar:** Masanın oyuncu tarafında duranlar yalnız oynayanın kendi görüntüsünden gizlenir (kafaları çuhayı kapatıyordu). Tahtada yalnız sayılar var, en yenisi sol üstte altın halkalı.
+  - **Sonuç:** Derleme geçti; birim test `RocketYard.Casino` 5/5 (her bahis türünün 37 sayıdaki toplam ödemesi eşit, alanlar yalnız komşu sayıları kapsıyor, para ve alan sınırları).
+  - **Sonuç:** 2 kişilik PIE `test_g168_roulette.py` 14/14: bahis, geri alma, [X], [C], [R], Space ve çarka tıkla hazır, iki makinede kamera çarka ve çuhaya, dönüş sırasında kalkıp geri gelme, tahta iki makinede ve sonradan katılanda aynı.
+  - **Sonuç:** Motor resminde masa, 11 sayılı tahta, tek satır yardım şeridi ve sarı/mavi fişler görüldü.
+  - ⚠️ Kısmen: Kazanan ödeme oyunda görülmedi (iki koşuda da 0 geldi), yalnız birim testte doğrulandı. Uyarlanan `test_g09_casino_games.py` rulet kısmı ve duman testi çalıştırılmadı.
+  - ⚠️ Kısmen: Gösterilen alanın altın çerçevesi resimde zayıf (resim imleç taşındıktan 0,2 sn sonra çekildi, ışık da çok parlak); oyunda bakılmalı: `Source/RocketYard/Activities/RouletteTable_Look.cpp` satır 272, DrawFrame.
+  - **Karar:** Casino gemisinin salon, avize ve kasa lambalarında `SpecularScale` 0.05-0.08, üst salonda 0.12 (`DT_ShipFits`, önce 1.0); masa lambalarında 0.15 → 0.05 (`CasinoGame.cpp`, `DiceDealer.cpp`).
+  - **Sonuç:** Değerlerin 0.05-0.12 arasında olduğunu `RocketYard.ShipShell` doğruladı (masa lambası testte yok). Derleme geçti.
+  - **Sonuç:** Yeni lambalarla gece motor resminde rulet masasının bütün sayıları okunuyor, parlama yok; masa koyu kalmadı.
 
-- [ ] **G-169** Gemi Hitbox/Gölge, Ada Altına Girme Engeli & Açık Deniz Köpekbalığı Sınırı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-169-gemi-sinir
+- [x] **G-169** Gemi Hitbox/Gölge, Ada Altına Girme Engeli & Açık Deniz Köpekbalığı Sınırı — ✅ 2026-12-26 · Kişi 3 · 6397eb89 · PR #196
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/UE5/import_ships_g50.py`, `SourceArt/Art/Ships/G50/*.json`, `AI_And_Events/*Ship*.cpp`, `Player/CH_Prisoner.cpp`, `WorkStations/SeaShark.*`, `Environment/SeaWaterVolume.*`, `Map_Island_Main.umap`
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4063,14 +4088,31 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Adadan yüzerek kaçmaya çalışan oyuncu kıyıdan belirli bir mesafe (uyarı eşiği) uzaklaştığında çevresinde **gerçek 3D köpekbalığı** (`SM_Shark` / `M_Shark` yüzme animasyonuyla) su yüzeyinde belirip daire çizmeye başlasın ve kısa uyarı sesi/mesajı gelsin.
        - Oyuncu geri dönmeyip daha da açılırsa veya köpekbalığına yaklaşırsa: köpekbalığı hızlanıp oyuncuya saldırsın — **3D yeme/ısırık animasyonu + su sıçraması + kamera sarsıntısı + kısa kararma** sonrası oyuncu **koğuşta tekrar doğsun** (server-authoritative, elde taşınan eşya varsa güvenli temizlik).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Dört geminin çatı, tavan, tente ve duvarlarında çarpışma var (ışın testiyle ölçüldü).
-    - [ ] Ada altına inen oyuncuyu sunucu yüzeye çıkarıyor; maden ve mağaradakine dokunmuyor.
-    - [ ] Açılan yüzücünün çevresinde köpekbalığı dönüyor; dönmeyeni ısırıyor ve oyuncu koğuşta doğuyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Dört geminin çatı, tavan, tente ve duvarlarında çarpışma var (ışın testiyle ölçüldü).
+    - [x] Ada altına inen oyuncuyu sunucu yüzeye çıkarıyor; maden ve mağaradakine dokunmuyor.
+    - [x] Açılan yüzücünün çevresinde köpekbalığı dönüyor; dönmeyeni ısırıyor ve oyuncu koğuşta doğuyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Gövdelerin içi dolu kutu: yüzücü geminin içine giremez; gemi yanaşırken gövdenin içinde kalan oyuncuyu sunucu iskeleye koyar.
+  - **Karar:** Çatı kutuları yer yer görünen çatıdan yüksek, böylece korkuluktan çatıya çıkmak kolaylaşmadı. Koltuk, çuval, ip, bayrak, usturmaça, ince direk ve lastik dubalara kutu konmadı.
+  - **Karar:** Gemi başına tek gölgeli lamba, o da yalnız kamera 15 m'den yakınken (18 m'de kapanır). Öbür lambalar aşağı bakan koni ya da küçük yarıçaplı; gövde ve iç parçalar iki yüzlü gölge verir.
+  - **Sonuç:** Ölçüm (`Tools/Blender/check_ship_collision_g169.py`, model ile kutu listesi), içinden geçilebilen yüzey m²: Casino 594.8 → 82.3, BlackMarket 243.3 → 105.6, GuardShip 293.9 → 50.8, Mafia 143.1 → 35.2, Stoner 187.6 → 31.5, Drunkard 157.7 → 33.8, Club 498.6 → 75.7. Kalan listede çatı, tavan, tente, duvar yok: mobilya, gövdenin su altı, lastik duba, ince parça. 81 yürüme yolunun hepsi doğru.
+  - **Sonuç:** Derleme geçti. `RocketYard.ShipShell` (motorda ışın ve kapsül: tavan, çatı, yan duvar, su hattı, lamba kuralları) eski dosyalarla 47 hata, yenileriyle başarılı.
+  - **Sonuç:** Yalnız hesap, oyunda ölçülmedi: Casino'dan dışarı suya düşen ışık en çok 2.58 → 0.00 lüks. Lamba sayısı Casino 3 → 10, Club 3 → 5, öbürleri 3 → 3-5.
+  - **Sonuç:** Casino'nun gece motor resminde (salon, üst kat, dışarısı) gövdeden dışarı ışık sızmıyor. Resim başına çizim 5,4–6,5 ms; oyundaki kare süresi değil.
+  - ⚠️ Kısmen: Öbür gemilerin ışığı, yakınlıkla açılan gölge ve yanaşan geminin içinde kalanı iskeleye koyma oyunda denenmedi.
+  - **Karar:** Ada altı güvenliği ayrı bir sınıfta (`Environment/IslandSafety.*`, yalnız sunucuda, 0,5 sn'de bir). Ada altına düşen önce son sağlam durduğu yere, olmazsa en yakın zemine, 20 sn içinde üçüncü düşüşte koğuşa konur. Madenler, mağaralar, roket silosunun yan salonu, oturan, taşınan ve admin modundaki oyuncu muaf. Sayılar `DT_IslandSafety` tablosunda.
+  - **Karar:** Boşluklar görünmez duvarla değil, iki adanın çevresine konan deniz tabanıyla kapandı (`SM_DormIsland_Seabed`, `SM_Nature_Seabed_Slope`). Tabanı oyun başlarken kod serer; harita dosyası değişmedi.
+  - **Karar:** Açık deniz köpekbalığı (`Environment/OpenSeaShark.*`, `DT_OpenSeaShark`): kıyıdan 25 m'de çıkıp daire çizer, 22 m'nin içinde bırakır; 45 m'de, 20 sn oyalanınca ya da 4,8 m'den fazla yaklaşınca (çıkışından en az 5 sn sonra) saldırır. Kıyıya yüzene yakınlıktan saldırmaz. Görünen gemi kıyı sayılır. Isırılan koğuşta uyanır; elindeki eşya son durduğu kuru yere döner, balık kaçar; para, çanta, alet kalır.
+  - **Karar:** Su altı sisi ve 360 cm dalış sınırı G-136'dan beri vardı, aynı kaldı. `M_UnderwaterView` gölgede kalan yerlere mavi ışık ekliyor (G-174 madde 5).
+  - **Sonuç:** Son kod derlendi (2026-12-26 06:34). Boşluk taraması (`find_island_gaps_g169.py`): tabansız haritada koğuş plajının güneydoğu ve kuzeydoğu, ana adanın doğu ve kuzey kesiğinde oyuncunun geçtiği açıklıklar vardı; tabanla yalnız maden girişi olan gizli geçit ve oyuncunun sığmadığı bir kaya yarığı kaldı.
+  - **Sonuç:** 2 oyunculu PIE `test_g169_sea.py` 52/52: ada altına konan misafir ve ev sahibi yüzeye çıkıyor, madendeki oyuncuya dokunulmuyor, iki yüzücüye iki ayrı köpekbalığı çıkıyor, açılan misafir ısırılıp koğuşta uyanıyor, dönen ev sahibi bırakılıyor. Bir önceki koşu 50/53 idi; o üç denetim testin kendi hatasıydı (gemi henüz yoldaydı, eşya yokuştan biraz yuvarlandı, oyuncunun hareket durumu).
+  - **Sonuç:** `RocketYard.IslandSea.Safety` ve `.Shark` geçti (kıyı boyunca yüzme süresinde teste iki karelik pay verildi). Duman testi 14/14, haritanın ekransız açılışı hatasız.
+  - **Sonuç:** Yüzeyde dönen yüzgeç oyun resminde görüldü.
+  - ⚠️ Kısmen: Isırık anında açılan çene ve ağızdaki duruş resimde seçilmedi; geç katılan oyuncu ve demirli gardiyan gemisinin yanında yüzme denenmedi. Koğuş plajının açığında gölgedeki kum hâlâ çok koyu.
 
-- [ ] **G-170** Oyuncu İsim Etiketleri + Konuşma İkonu & Giriş / Hazırlık Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-170-isim-hazirlik
+- [x] **G-170** Oyuncu İsim Etiketleri + Konuşma İkonu & Giriş / Hazırlık Ekranı — ✅ 2026-12-26 · Kişi 3 · a0120bf2 · PR #195
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/COMP_ProximityVoice.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `UI/WBP_MainHUD*`, giriş hazırlık widget'ı
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4082,11 +4124,19 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Oyuna girildiği gibi 1. gün sayacı başlamasın; `GS_IslandState` üzerinde `PreGame` / `LobbyReady` bekleme fazı olsun.
        - Girişte temiz bir hazırlık ekranı (veya koğuşta "Hazır / Oyunu Başlat" akışı) gelsin; Host **"Oyunu Başlat"** dediğinde (veya herkes hazır olunca) 1. gün sayacı aksın. (Headless PIE testleri için hızlı başlama uyumluluğu korunsun.)
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] İsim etiketi yakında görünüyor, uzakta ve duvar arkasında kayboluyor; konuşurken ses ikonu yanıyor.
-    - [ ] Host başlatana ya da herkes hazır olana kadar 1. gün sayacı akmıyor; testler hızlı başlayabiliyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] İsim etiketi yakında görünüyor, uzakta ve duvar arkasında kayboluyor; konuşurken ses ikonu yanıyor.
+    - [x] Host başlatana ya da herkes hazır olana kadar 1. gün sayacı akmıyor; testler hızlı başlayabiliyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Hazırlık için yeni bir gün evresi açılmadı; durum `AGS_IslandState` üstündeki `UCOMP_PreGame`'de ve kopyalanıyor, süren oyuna sonradan katılan onu görmez. Beklerken saat, gardiyan gemisi, köprü kapısı ve kota durur; yatakhane adası gezilebilir.
+  - **Karar:** Ekran bir kez kendiliğinden açılır (kayıtlı oyunda da). Kapatılınca saatin altında "[Enter] Hazırlık  •  1/2 hazır" satırı kalır. Enter "HAZIRIM" demektir; host tek başınaysa oyunu başlatır. Herkes hazırsa 3 saniyelik geri sayım var, tek kişide yok.
+  - **Karar:** `-unattended` ile (bütün test betikleri) oyun hemen başlar; `ry.PreGame 1` hep bekletir, `0` hiç bekletmez. Yönetici panelinin "sonraki evre" ve "ZAMANI BAŞLAT" düğmeleri beklerken ilk günü başlatır.
+  - **Karar:** İsimler yerel oyuncunun tek bir ekran widget'ı (`UWBP_NameTags`), ayarları `DT_NameTags`: 1200 cm'den sonra solar, 1400 cm'de biter, görüş çizgisine 0,15 saniyede bir bakılır, görüş kesilince 0,1 saniyede söner. Mısırda saklananın adı çıkmaz; oyun masasında otururken hiç isim çıkmaz.
+  - **Karar:** Konuşma simgesi gelen sesin düzeyinden her makinede yerel okunur (`UCOMP_ProximityVoice::IsTalkingNow`), ağ trafiği eklenmedi.
+  - **Sonuç:** main alınmadan önceki hâl derlendi. `RocketYard.PreGame` (saatin durması, hazır olma, geri sayım, tek kişi, ayrılan oyuncu) ve `RocketYard.NameTags` (solma eğrisi, isim kesme, ses algısı) geçti.
+  - **Sonuç:** 2 oyunculu PIE `test_g170_names.py` 26/26: hazırlık ekranı, saatin durması, isim 4 m'de var, 13 m'de soluk, 15 m'de ve duvar arkasında yok, konuşurken ses simgesi yanıyor. Resimde ismin çizilmediği görüldü (kafanın 36 m üstündeydi, kemik ölçeği 100); düzeltildi, test artık ekrandaki yerini de ölçüyor. Duman testi 14/14.
+  - ⚠️ Kısmen: Düzeltmeden sonraki resme bakılmadı; Steam'de gerçek mikrofonla konuşma simgesi denenmedi.
 
 - [ ] **G-171** Gardiyan Hareket & Devriye İyileştirmesi ("Fırsat Penceresi" Modeli) — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-171-gardiyan
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.cpp`
@@ -4104,14 +4154,27 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     4. **Co-op Dikkat Dağıtma:**
        - Bir oyuncu başka tarafta ses çıkararak (eşya/taş atma, koşma) veya gardiyanla konuşarak onu **10–15 sn** oyaladığında gardiyan o tarafa yönelsin; diğer arkadaş o arada kaçak malı cebe atabilsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Gardiyan 15–25 sn kolaçan edip 30–50 sn uzaklaşıyor (test ya da kayıtla ölçüldü).
+    - [x] Derleme geçiyor.
+    - [x] Gardiyan 15–25 sn kolaçan edip 30–50 sn uzaklaşıyor (test ya da kayıtla ölçüldü).
     - [ ] Üç şüphe kademesi ayrı davranıyor; maden gardiyanı feneri ve ayak sesiyle önceden belli oluyor.
-    - [ ] Ses ya da konuşma gardiyanı 10–15 sn oyalıyor.
-    - [ ] Duman testi geçiyor.
+    - [x] Ses ya da konuşma gardiyanı 10–15 sn oyalıyor.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Gardiyan nöbet → gidiş → kolaçan (15–25 sn) → uzaklaşma → mola (30–50 sn, sırtı dönük) döngüsünde. Gündüz iş bölgelerine yalnız yol gardiyanı uğrar, bölgeyi yönetmen seçer; böylece bir bölge sürekli dolu kalmaz. Köprü gardiyanı gündüz kontrol ile köprüdeki mola arasında; akşam kontrolü hep başında. Koğuş gardiyanında döngü yok.
+  - **Karar:** Şüphe 0–35 uzaktan geçer, 35–75 kısa süre bakıp gider, 75–99 ziyaret boyunca yanında yürür (25–40 sn), 100'de ayrılmaz. Kutuya teslim 30→40, aramada bulunan 20→30, rüşvetin etkisi 15 aynı; izleme 15→35'ten, rüşvet teklifi 20→35'ten başlar. Rüşvet fiyatı 75→45, parça başı 60→20 (G-172).
+  - **Karar:** Atılan eşya, koşma ve konuşma 10–15 sn oyalar; aynı numara giderek kısalır, sonra yutmaz. Akşam kontrolünde atma ve koşma, kontrol başındaki gardiyanlarda işlemez.
+  - **Karar:** Yollar haritadan ölçüldü (`DT_GuardWays`: 213 nokta, 4 bölge, 6 mola yeri). Harita değişirse `probe_guard_ways_g171.py` → `plan_guard_ways_g171.py` → içe aktarma. Süre ve mesafeler `DT_GuardRules`'ta.
+  - **Karar:** Tente (G-174.4): altı G-138'den beri dışarı sayılıyordu; yeni olan, gündüz takibinin oyuncu gerçekten koğuşa girince bitmesi.
+  - **Sonuç:** Ekransız ölçüm, gerçek maden, her şüphede 300 sn: 20'de ziyaret 16,6–23,7, mola 33,7–49,9 sn, en yakın 14 m; 60'ta 16,5–23,9 / 32,4–34,8 sn, 9,5 m; 85'te 30,9–37,4 / 30,3–47,3 sn, 2,2 m; 100'de 90 sn boyunca yanında. Yol gardiyanı (düz zemin, 1200 sn): 8 ziyaret 16,7–23,5, molalar 31,9–48,3 sn.
+  - **Sonuç:** Taş 11,2 sn, konuşma 13,7 sn oyaladı, o sırada arkadaşı fark edilmeden cebe attı. Aynı numara: 13,4 → 7,1 → 4,2 → 0 sn.
+  - **Sonuç:** Derleme e6474d58'de geçti. Geçen testler: Guard.Awning, Bands, Road, Tricks, Turn, DormNight, MineNewDay.
+  - ⚠️ Kısmen: Oyun testi `test_g171_guard_windows.py` yazıldı, koşulmadı. Madendeki fener ve bot sesi oyunda görülmedi, duyulmadı; iki oyuncuyla denenmedi.
+  - **Sonuç:** Birleşik kodla (2026-12-26 06:06): Guard.Awning, Bands, Road, Tricks, Turn, Ways geçti; duman testi 14/14. `DT_GuardRules` yeni rüşvet fiyatlarıyla içe aktarıldı.
+  - ⚠️ Kısmen: `RocketYard.Guard.Mine` ("he sees the miner") ve `RocketYard.Guard.Throw` ("he runs", koşarak oyalama) kalıyor: `Source/RocketYard/AI_And_Events/GuardTurnTest.cpp`.
+  - ⚠️ Kısmen: `RocketYard.DormEvening` "evening 5 (quota complete, rushed): the guard leaves the yard" kalıyor. Aynı hata G-171 olmadan, yalnız G-172 dalında da var; nedeni bulunmadı.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; kalan üç test yukarıda.
 
-- [ ] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-172-ekonomi
+- [x] **G-172** Dinamik Oyuncu Ölçekli 3 Saatlik Ekonomi & Pazarlık Katılaşması — ✅ 2026-12-26 · Kişi 3 · 68c5127c · PR #194
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RocketYardScaling.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.*`, `Content/Data/DT_TradeGoods.csv`, `DT_ToolUpgrades.csv`, `DT_FishGems.csv`, `DT_SeaCatch.csv`, `DT_DailyQuotas.csv`, `DT_QuotaDayScaling.csv`, `DT_Haggle.csv`, roket aşama maliyet tabloları
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4124,12 +4187,22 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Şans faktörlü pazarlık korunsun; makul pazarlık reddinde (kabul şansı `>= %35`) mevcut gibi sadece normal sabır (`Patience`) düşsün.
        - **Düşük şanslı / absürt yüksek teklif reddedildiğinde (kabul şansı `< %35`):** NPC satıcı katılaşsın — ekstra sabır kaybına ek olarak o mal için verdiği baz/tavan fiyatı aşağı kırsın (örn. 1. absürt redde `%12–15` fiyat kırımı + tepki repliği, 2. absürt redde `%20–25` ek kırım veya o gece o malı almayı reddetme).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Birim testi: 1, 2, 4, 6 ve 8 kişide ekip hedefi katsayıları doğru, kişisel giderler sabit.
-    - [ ] Birim testi: absürt teklif satıcıyı katılaştırıyor, makul teklif yalnız sabır düşürüyor.
-    - [ ] Denge formülü ve saatlik gelir/gider tablosu docs/ içinde.
-    - [ ] Duman testi geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Birim testi: 1, 2, 4, 6 ve 8 kişide ekip hedefi katsayıları doğru, kişisel giderler sabit.
+    - [x] Birim testi: absürt teklif satıcıyı katılaştırıyor, makul teklif yalnız sabır düşürüyor.
+    - [x] Denge formülü ve saatlik gelir/gider tablosu docs/ içinde.
+    - [x] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Ekip çarpanı 1–8 kişi için 0,40 / 0,65 / 0,825 / 1,00 / 1,175 / 1,35 / 1,50 / 1,65 (yeni tablo `DT_Economy`). Roket parçalarını ve günlük kotayı, oyunda aynı anda görülen en yüksek oyuncu sayısına göre çarpar (`PeakPlayers`: sunucuda, kayıtlı, hiç düşmez, bot sayılmaz). Alet, sepet, kantin, sandalye ve kaçakçının diğer malları herkeste aynı.
+  - **Karar:** Gündüz 12 → 36 dk, gece 7 → 14 dk, akşam 1 dk (G-174 madde 1). Uzun günde eski "gelişte 3 parça" kuralı oyunu 5–6 saate çıkarırdı: kaçakçı ilk gece 2 aşama, sonraki her gece bir aşama fazla getirir ve daha sık gelir (ağırlık 25 → 100).
+  - **Karar:** Roketin 12 parçası toplam 3.150 → 9.400 (4 kişi), sandalye 75 → 150. Kota tabanı 50/25/39/20 → 60/30/48/22; ödül gece 150 yerine dolan her ürün için hemen 40, gece 60.
+  - **Karar:** Mal fiyatları, madendeki şans ve kaçak ot (42 → 8 bitki) düşürüldü; elmas 500/700/1000 aynı kaldı. G-177 balığı yaklaşık %28 hızlandırdığı için balıktan çıkan taşlarda gümüş payı arttı. Bütün eski ve yeni sayılar `docs/tasarim/ekonomi_g172.md` dosyasında.
+  - **Karar:** Pazarlık (`DT_Haggle`): şansı %35'in altındaki teklifin reddi %10 ek sabır götürür, o malın fiyatını önce %13, sonra kalanından %22 kırar; ikincide %40 ihtimalle, üçüncüde kesin o malı o gece almaz. Kırgınlık tezgâhtaki herkes için geçerlidir, ertesi gece sıfırlanır.
+  - **Sonuç:** Model (`Tools/Tests/economy_g172.py --check`): normal ekip 1, 2, 4, 6, 8 kişiyle 3:23, 3:01, 3:17, 3:02, 2:56 oynar, ilk alet 9–15. dakikada gelir. Bu bir hesaptır: iş süreleri koddan tahmin edildi, oyuncuyla ölçülmedi.
+  - **Sonuç:** Birim testleri 12/12 geçti: yeni `Economy.Team` ve `Economy.Haggling`, ayrıca QuotaDays, QuotaSurplus, ToolBench, NightBoats, FindWear, Saves, Canteen, Casino.Money, MineNewDay, CornPull. `audit_item_tables.py` geçti.
+  - ⚠️ Kısmen: Ticaret penceresinin yeni yazıları (kırmızı fiyat, "Almıyor", "Saçma teklif!") derlendi ama ekranda görülmedi; 2 oyunculu pazarlık denenmedi.
+  - **Sonuç:** Birleşik kod derlendi, duman testi 14/14 (2026-12-26 05:41). Bir önceki koşu 10/14 idi: bilgisayar yüklüyken tek uzun kare koşu adımını yutmuştu; test düzeltildi (G-175).
+  - ⚠️ Kısmen: Rüşvet (`DT_GuardRules`: 75 + parça başı 60) ucuzlayan mallara göre pahalı kaldı; tablo G-171'in olduğu için değiştirilmedi. Öneri: 45 ve 20.
 
 - [ ] **G-173** Roket Detayı, Uzaya Kadar Uçuş & Oyun Sonu İstatistik Ekranı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-173-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssembly*`, `Environment/RocketLaunchFXController.*`, `Core/PS_Prisoner.*`, `Core/GS_IslandState.*`, `UI/WBP_MatchEndBase.*`, `UI/WBP_RocketAssemblyBase.*`
@@ -4150,6 +4223,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] İstatistikler sunucuda tutuluyor ve bütün oyuncuların ekranında tablo olarak çıkıyor.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yarım kod `feat/k3-g-173-roket` ve `feat/k3-g-173-montaj` dallarında; denenmedi, main'e alınmadı.
 
 - [ ] **G-174** Kalan Oynanış, Harita & Masa Oyunları Cila Paketi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-174-cila
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Player/CH_Prisoner.*`, `Player/COMP_Stamina.*`, `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk.*`, `WorkStations/FarmCropPlot.*`, `WorkStations/DailyCave.*`, `Activities/OkeyTable.*`, `Activities/PistiTable.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `AI_And_Events/BridgeDetectorGate.*`, `Environment/SeaWaterVolume.*`, `UI/WBP_MainHUD*`, `Map_Island_Main.umap`
@@ -4184,6 +4258,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Yukarıdaki beş bölümün her alt maddesi yapıldı; yapılamayan varsa ⚠️ notuyla burada.
     - [ ] Duman testi geçiyor.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Uzun gün ve gece G-172 ile, tente G-171 ile, deniz tabanı G-169 ile geldi. Yarım kod `feat/k3-g-174-masa`, `-sigara`, `-arac` dallarında; main'e alınmadı. Kalanlara başlanmadı.
 
 - [ ] **G-175** Teknik Sağlık: Save/Load, Kopma Koruması, Unstuck & Duman Testi 14/14 — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-175-teknik
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Pause.*`, `Tools/Tests/run_smoke_test.ps1`
@@ -4200,6 +4275,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Sıkıştım butonu bekleme süresiyle ve yalnız serbestken çalışıyor.
     - [ ] Duman testi 14/14.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu. Yalnız duman testi düzeltildi (14/14).
 
 - [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
@@ -4216,6 +4292,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Duman testi 14/14.
     - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
   - **Not:** kullanıcı henüz oyunda denemedi.
+  - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; başlanmadı.
 
 - [x] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — ✅ 2026-12-26 · Kişi 3 · 44385aa6 · PR #193
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`

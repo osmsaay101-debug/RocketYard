@@ -197,6 +197,7 @@ TArray<UWBP_TradeWindow::FGoods> UWBP_TradeWindow::ListGoods() const
 			G.Item = Item;
 			G.Item.DisplayName = FRYTrade::GetName(Item);
 			G.Price = Trader ? Trader->GetPrice(Item) : 0;
+			G.bTaken = Trader && Trader->RefusesGood(Item.ItemId);
 		}
 	}
 	else if (const ABlackMarketShipBase* Market = GetMarket())
@@ -255,6 +256,10 @@ void UWBP_TradeWindow::RefreshGoods(bool bForce)
 	{
 		SetCount(Count); // he may have fewer now, and the price may be another one
 		SetAsked(Asked);
+		if (bSelling)
+		{
+			RefreshWhoPays(*FindChosen());
+		}
 	}
 	else
 	{
@@ -288,9 +293,10 @@ void UWBP_TradeWindow::RefreshCards()
 		}
 		const FRYTradeGoodsRow* Row = FRYTrade::FindGoods(G->Item.ItemId);
 		const bool bPaysMore = bSelling && Row && G->Price > Row->Value; // he is after this one
+		const bool bCut = bSelling && GetTrader() && GetTrader()->GetStrikes(G->Item.ItemId) > 0; // G-172: he was asked too much for it
 		Texts.Set(Card.Name, G->Item.DisplayName.ToString());
-		Texts.Set(Card.Price, G->bTaken ? FString(TEXT("Alındı")) : FString::Printf(TEXT("$%d"), G->Price));
-		Card.Price->SetColorAndOpacity(G->bTaken ? RYStyle::TextDim : bPaysMore ? RYStyle::Good : RYStyle::Warn);
+		Texts.Set(Card.Price, G->bTaken ? FString(bSelling ? TEXT("Almıyor") : TEXT("Alındı")) : FString::Printf(TEXT("$%d"), G->Price));
+		Card.Price->SetColorAndOpacity(G->bTaken ? RYStyle::TextDim : bCut ? RYStyle::Bad : bPaysMore ? RYStyle::Good : RYStyle::Warn);
 		Texts.Set(Card.Count, bSelling ? FString::Printf(TEXT("x%d"), G->Item.Quantity) : FString());
 		Card.Picture->SetRenderOpacity(G->bTaken ? 0.35f : 1.f);
 		Show(Card.Rim, G->Item.ItemId == Chosen, ESlateVisibility::HitTestInvisible);
@@ -362,9 +368,16 @@ void UWBP_TradeWindow::RefreshWhoPays(const FGoods& G)
 	};
 	for (const FName& Buyer : Buyers)
 	{
-		AddLine(FRYTrade::GetBuyerName(Buyer).ToString(), FRYTrade::GetPriceToday(GetWorld(), Buyer, G.Item), Buyer == Trader->BuyerId);
+		const bool bHere = Buyer == Trader->BuyerId;
+		AddLine(FRYTrade::GetBuyerName(Buyer).ToString(), bHere ? G.Price : FRYTrade::GetPriceToday(GetWorld(), Buyer, G.Item), bHere);
 	}
-	AddLine(TEXT("Diğerleri"), FRYTrade::GetPriceToday(GetWorld(), NAME_None, G.Item), !Buyers.Contains(Trader->BuyerId));
+	const int32 Plain = FRYTrade::GetPriceToday(GetWorld(), NAME_None, G.Item);
+	const bool bOneOfThem = !Buyers.Contains(Trader->BuyerId);
+	if (bOneOfThem && G.Price != Plain) // G-172: he pays less than the others tonight
+	{
+		AddLine(FRYTrade::GetBuyerName(Trader->BuyerId).ToString(), G.Price, true);
+	}
+	AddLine(TEXT("Diğerleri"), Plain, bOneOfThem && G.Price == Plain);
 }
 
 void UWBP_TradeWindow::SetCount(int32 NewCount)
@@ -490,6 +503,7 @@ void UWBP_TradeWindow::RefreshOffer()
 {
 	const FGoods* G = FindChosen();
 	FString Hint;
+	bool bAbsurd = false; // G-172
 	if (G && !bSelling)
 	{
 		const UCOMP_PrisonerStash* Stash = GetStash();
@@ -518,13 +532,18 @@ void UWBP_TradeWindow::RefreshOffer()
 		Bar_Patience->SetPercent(Patience);
 		Bar_Patience->SetFillColorAndOpacity(MeterColor(Patience));
 		Texts.Set(Cast<UTextBlock>(Btn_Offer->GetContent()), FString::Printf(TEXT("TEKLİF ET  $%d"), Asked * Count));
-		Btn_Offer->SetIsEnabled(Patience > 0.f && OfferPause <= 0.f);
+		Btn_Offer->SetIsEnabled(Patience > 0.f && !G->bTaken && OfferPause <= 0.f);
+		bAbsurd = Patience > 0.f && !G->bTaken && FRYTrade::IsAbsurd(Chance);
+		const int32 Loss = FMath::RoundToInt(FRYTrade::GetPatienceLoss(Asked, G->Price, Chance) * 100.f);
 		Hint = Patience <= 0.f ? FString(TEXT("Bu gece senden mal almıyor."))
-			: Asked > G->Price ? FString::Printf(TEXT("Kabul etmezse sabrı %%%d azalır."), FMath::RoundToInt(FRYTrade::GetRefusalCost(Asked, G->Price) * 100.f))
+			: G->bTaken ? FString(TEXT("Bu malı bu gece almıyor."))
+			: bAbsurd && Trader->GetStrikes(Chosen) > 0 ? FString::Printf(TEXT("Saçma teklif! Sabrı %%%d azalır, bu malı da bırakabilir."), Loss)
+			: bAbsurd ? FString::Printf(TEXT("Saçma teklif! Sabrı %%%d azalır, fiyatı da kırar."), Loss)
+			: Asked > G->Price ? FString::Printf(TEXT("Kabul etmezse sabrı %%%d azalır."), Loss)
 			: FString();
 	}
 	if (AnswerTime <= 0.f && Texts.Set(Txt_Answer, Hint))
 	{
-		Txt_Answer->SetColorAndOpacity(RYStyle::TextDim);
+		Txt_Answer->SetColorAndOpacity(bAbsurd ? RYStyle::Bad : RYStyle::TextDim);
 	}
 }

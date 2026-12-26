@@ -93,6 +93,8 @@ struct ROCKETYARD_API FCasinoRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wheel") TArray<int32> WheelPrizes = { 10, 5, 50, 2, 20, 5, 100, 0 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") TArray<int32> RouletteChips = { 5, 10, 25, 50 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") int32 RouletteMaxPerField = 200;
+	/** G-168: one player's chips lie on so many places at most */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") int32 RouletteMaxFields = 12;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roulette") float RouletteBetSeconds = 18.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") TArray<int32> BlackjackChips = { 10, 25, 50, 100 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") int32 BlackjackMaxStake = 200;
@@ -120,6 +122,8 @@ public:
 	static const FCasinoRulesRow& Rules();
 	/** Server: puts every game of DT_CasinoGames on the ship */
 	static void SpawnAll(ACasinoShipBase& Ship);
+	/** G-168: the casino's own matt cloth and print (M_Casino_Felt) on every part of this piece that would wear the ships' velvet */
+	static void UseFelt(UStaticMeshComponent* Piece);
 	/** Which row of DT_CasinoGames this is; null while it has not arrived */
 	const FCasinoGameRow* GetRow() const;
 
@@ -153,6 +157,7 @@ public:
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual bool TactilePutsToolAway() const override { return true; }
+	virtual bool TactileDarkensLamp() const override { return true; }
 	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 
 	/** The croupier's own body and idle (tables only) */

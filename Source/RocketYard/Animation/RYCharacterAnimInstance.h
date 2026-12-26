@@ -12,6 +12,7 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "Core/RYAvatarTypes.h"
 #include "Engine/DataAsset.h"
 #include "RYCharacterAnimInstance.generated.h"
 
@@ -244,6 +245,10 @@ struct FRYAnimInputs
 	float SeatScrub = 0.f;
 	/** G-161: degrees the upper arms stay away from a big body at least */
 	float ArmSpread = 0.f;
+	/** G-167: fat, belly and bulk of the look (0 .. 1 each); X below 0: not the shared body */
+	FVector3f BodyShape = FVector3f(-1.f, 0.f, 0.f);
+	/** G-167: what is on his mind, when his body says nothing else (a guard who hunts somebody) */
+	ERYAvatarMood Mood = ERYAvatarMood::Calm;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -478,6 +483,10 @@ protected:
 private:
 	/** G-161: who dressed this body */
 	TWeakObjectPtr<class UCOMP_Avatar> Avatar;
+
+	/** G-167: what his body does shows on his face */
+	void ShowOnFace(const FRYAnimInputs& Inputs, float DeltaSeconds);
+	float FallingFor = 0.f;
 
 	FVector CarryPalms = FVector::ZeroVector;
 	bool bCarryPalms = false;

@@ -125,17 +125,18 @@ def build_clip(save=True):
 # =====================================================================================================================
 
 SCALE = 1.20            # drawn arm against the body's own arm
-HAND = 1.06             # overall size of the sculpted hand
+HAND = 1.10             # overall size of the sculpted hand (G-167: everybody's new hand: broad, with thick blunt fingers, on a thick forearm)
+STOUT = 1.13            # forearm and wrist against G-32's
 FOREARM = 24.1 * SCALE  # elbow to wrist
 FINGERS = ("index", "middle", "ring", "pinky")
-MCP = np.array([(9.5, 3.75, -0.25), (10.0, 1.15, -0.55), (9.5, -1.45, -0.40), (8.5, -3.85, 0.10)]) * HAND
+MCP = np.array([(9.3, 4.05, -0.25), (9.8, 1.25, -0.55), (9.3, -1.55, -0.40), (8.3, -4.15, 0.10)]) * HAND
 BASE = np.array([(1.6, 1.7, 0.1), (1.6, 0.6, -0.1), (1.6, -0.6, -0.1), (1.6, -1.8, 0.1)]) * HAND
-PHAL = np.array([(4.7, 3.1, 2.1), (5.2, 3.5, 2.2), (4.8, 3.2, 2.1), (3.9, 2.5, 1.8)]) * HAND
+PHAL = np.array([(4.5, 2.9, 1.9), (5.0, 3.3, 2.0), (4.6, 3.0, 1.9), (3.7, 2.4, 1.6)]) * HAND
 # radius at knuckle, middle joint, end joint, tip
-FRAD = np.array([(1.62, 1.42, 1.28, 1.12), (1.66, 1.46, 1.32, 1.14), (1.58, 1.38, 1.24, 1.08), (1.42, 1.20, 1.08, 0.95)]) * HAND
+FRAD = np.array([(1.74, 1.60, 1.50, 1.36), (1.78, 1.64, 1.54, 1.38), (1.70, 1.56, 1.46, 1.32), (1.52, 1.38, 1.28, 1.16)]) * HAND
 THUMB_BASE = np.array((2.3, 2.5, 1.3)) * HAND
 THUMB_LEN = np.array((5.0, 4.0, 2.9)) * HAND
-TRAD = np.array((2.05, 1.72, 1.55, 1.22)) * HAND
+TRAD = np.array((2.20, 1.92, 1.80, 1.56)) * HAND
 
 # pose vector: 0-2 wrist offset, 3-5 turn, 6-9 knuckle bend, 10-13 middle joint bend, 14-17 spread,
 #              18 thumb away from the hand, 19 thumb in front of the palm, 20 bend direction, 21-22 thumb joint bends
@@ -185,8 +186,8 @@ PALM_CAPS = [(BASE[i], MCP[i], 1.85 * HAND, FRAD[i, 0] * 1.06) for i in range(4)
     (np.array((1.8, -2.2, 1.1)) * HAND, np.array((6.8, -3.7, 0.7)) * HAND, 1.75 * HAND, 1.6 * HAND),
     (np.array((2.5, 0.3, 0.6)) * HAND, np.array((7.5, 0.3, 0.1)) * HAND, 2.0 * HAND, 1.9 * HAND),
     (np.array((2.6, 2.6, 0.9)) * HAND, np.array((7.6, 3.6, 0.5)) * HAND, 1.9 * HAND, 1.6 * HAND),
-    (np.array((-9.0, 0.9, 0.0)), np.array((0.5, 0.9, 0.0)), 3.5, 2.9),
-    (np.array((-9.0, -0.9, 0.0)), np.array((0.5, -0.9, 0.0)), 3.5, 2.9),
+    (np.array((-9.0, 0.9, 0.0)), np.array((0.5, 0.9, 0.0)), 3.5 * STOUT, 2.9 * STOUT),
+    (np.array((-9.0, -0.9, 0.0)), np.array((0.5, -0.9, 0.0)), 3.5 * STOUT, 2.9 * STOUT),
 ]
 N_PALM = len(PALM_CAPS)
 
@@ -372,6 +373,7 @@ def ball(x, c, r, stretch=None):
 
 class Flesh:
     """Right hand, wrist and forearm with the elbow at `elbow` and the upper arm leaving towards `shoulder` (hand frame)."""
+    bare = False
 
     def __init__(self, p, elbow, shoulder, flex_side, strain=1.0):
         fj, tj, dirs, g = hand_joints(p[None])
@@ -464,8 +466,9 @@ class Flesh:
 
     def forearm(self, x):
         P, L = self.arm_point, self.len
-        d = cone(x, P(0.0, 0.6, 0), P(L, 1.2 * HAND, 0.1), 3.8, 2.6 * HAND)[0]
-        d = smin(d, cone(x, P(0.0, -0.9, 0), P(L - 0.6, -1.4 * HAND, 0.1), 3.9, 2.5 * HAND)[0], 1.2)
+        S = STOUT
+        d = cone(x, P(0.0, 0.6, 0), P(L, 1.2 * HAND * S, 0.1), 3.8 * S, 2.6 * HAND * S)[0]
+        d = smin(d, cone(x, P(0.0, -0.9, 0), P(L - 0.6, -1.4 * HAND * S, 0.1), 3.9 * S, 2.5 * HAND * S)[0], 1.2)
         k = 0.8
         for pts in (
             ((-3.5, 3.3, -1.1, 2.6), (6.5, 3.1, -1.0, 3.2), (19.5, 1.6, -0.6, 2.1)),    # brachioradialis
@@ -473,9 +476,9 @@ class Flesh:
             ((0.5, -0.8, -2.1, 2.7), (8.5, -0.6, -2.3, 2.9), (20.5, -0.2, -0.9, 2.1)),   # extensors
         ):
             for (f0, t0, n0, r0), (f1, t1, n1, r1) in zip(pts, pts[1:]):
-                d = smin(d, cone(x, P(f0, t0, n0), P(f1, t1, n1), r0, r1)[0], k)
+                d = smin(d, cone(x, P(f0, t0 * S, n0 * S), P(f1, t1 * S, n1 * S), r0 * S, r1 * S)[0], k)
         for t in (0.75, -0.25):                                                        # wrist tendons, palm side
-            d = smin(d, cone(x, P(L - 9.0, t * 0.8, 2.0), P(L - 0.2, t, 2.28 * HAND), 0.30, 0.32)[0], 0.5)
+            d = smin(d, cone(x, P(L - 9.0, t * 0.8, 2.0 * S), P(L - 0.2, t, 2.28 * HAND * S), 0.30, 0.32)[0], 0.5)
         d = smin(d, ball(x, P(L - 1.6, -1.9 * HAND, -1.15 * HAND), 1.25 * HAND), 0.9)     # ulna head
         # elbow: point of the ulna behind it and the two bony sides
         up = unit(self.shoulder - self.elbow)
@@ -483,7 +486,13 @@ class Flesh:
         d = smin(d, ball(x, self.elbow + tip * 2.3, 2.6), 1.4)
         for s in (1, -1):
             d = smin(d, ball(x, P(0.0, 0.2, 2.3 * s), 2.7), 1.2)
-        d = smin(d, cone(x, self.elbow + up * 1.0, self.elbow + up * 13.0, 4.7, 5.4)[0], 1.8)
+        if self.bare:  # G-167: the whole upper arm, for tops without sleeves
+            far, t = float(np.linalg.norm(self.shoulder - self.elbow)), self.at_elbow_t
+            for a, b, ra, rb, k in ((up * 1.0, up * 9.0, 4.9, 5.4, 1.8), (up * 6.0 + t * 1.1, up * far * 0.62 + t * 1.5, 4.6, 5.1, 2.0),
+                                    (up * 6.0 - t * 0.9, up * far * 0.68 - t * 1.3, 4.7, 5.2, 2.0), (up * far * 0.70, up * far, 5.8, 6.9, 2.5)):
+                d = smin(d, cone(x, self.elbow + a, self.elbow + b, ra, rb)[0], k)
+            return d
+        d = smin(d, cone(x, self.elbow + up * 1.0, self.elbow + up * 13.0, 4.9, 5.4)[0], 1.8)
         h = (x - self.elbow) @ up  # stay inside the sleeve
         rho = np.sqrt(np.maximum(((x - self.elbow) ** 2).sum(1) - h * h, 0))
         return smax(d, rho - 5.3 - 2.0 * np.maximum(6.4 - h, 0) - 4.0 * np.maximum(rho - 7.5, 0), 0.8)
@@ -701,8 +710,9 @@ def biggest_part(v, tri):
 
 def skin_mesh(flesh, field, touch=None):
     """Sculpted skin in the hand frame: vertices, triangles, normals, tone (0 light .. 1 dark), openness (1 free .. 0 hidden), warmth."""
-    lo = np.minimum(np.minimum(flesh.elbow, flesh.elbow + unit(flesh.shoulder - flesh.elbow) * 14), (-5, 0, 0)) - 8
-    hi = np.maximum(np.maximum(flesh.elbow, flesh.elbow + unit(flesh.shoulder - flesh.elbow) * 14), (16, 8, 7)) + 7
+    end = flesh.shoulder if flesh.bare else flesh.elbow + unit(flesh.shoulder - flesh.elbow) * 14
+    lo = np.minimum(np.minimum(flesh.elbow, end), (-5, 0, 0)) - 8
+    hi = np.maximum(np.maximum(flesh.elbow, end), (16, 8, 7)) + (9 if flesh.bare else 7)
     lo, hi = np.minimum(lo, (-5, -9, -6)), np.maximum(hi, (22, 13, 13))
     v, tri = biggest_part(*surface(field, lo, hi, VOXEL))
     # shrink the arm while decimating, so the triangles go to the hand
@@ -711,7 +721,7 @@ def skin_mesh(flesh, field, touch=None):
     v = np.concatenate([np.interp(v[:, :1], fs, fw), v[:, 1:] * np.interp(v[:, :1], fs, ss)], 1)
     me = bpy.data.meshes.new("skin"); me.from_pydata(v.tolist(), [], tri.tolist()); me.update()
     ob = bpy.data.objects.new("skin", me); bpy.context.scene.collection.objects.link(ob)
-    m = ob.modifiers.new("d", "DECIMATE"); m.ratio = SKIN_TRIS / len(tri)
+    m = ob.modifiers.new("d", "DECIMATE"); m.ratio = (SKIN_TRIS + 1100 * flesh.bare) / len(tri)
     out = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     v = np.array([q.co for q in out.vertices], float)
     v[:, 0] = np.interp(v[:, 0], fw, fs)
@@ -967,11 +977,14 @@ def build_arm(name, flesh, r, o, elbow, shoulder, field, touch=None, left=False)
     return rig, ob
 
 
+OUT_DIR = next((a[4:] for a in sys.argv if a.startswith("out=")), RIG_DIR)                          # out=<folder>: for trying
+
+
 def export_arm(rig, ob, name):
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True); ob.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    path = os.path.join(RIG_DIR, name + ".fbx")
+    path = os.path.join(OUT_DIR, name + ".fbx")
     bpy.ops.export_scene.fbx(
         filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=False,
         mesh_smooth_type="FACE", colors_type="SRGB", axis_forward="-Y", axis_up="Z", apply_scale_options="FBX_SCALE_ALL", path_mode="STRIP")
@@ -1047,7 +1060,7 @@ def preview(folder, only):
 
     def load(name):
         before = set(scene.objects)
-        bpy.ops.import_scene.fbx(filepath=os.path.join(RIG_DIR, name + ".fbx"))
+        bpy.ops.import_scene.fbx(filepath=os.path.join(OUT_DIR if name.startswith("SK_ArmW") else RIG_DIR, name + ".fbx"))
         new = [o for o in scene.objects if o not in before]
         return next((o for o in new if o.type == "MESH"), None), next(o for o in new if o.type == "ARMATURE")
     for name, key in (("SK_ArmW_Clasp", "clasp"), ("SK_ArmW_Open", "open"), ("SK_ArmW_Grip", "grip")):
@@ -1202,9 +1215,9 @@ def preview(folder, only):
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if args[:1] == ["preview"]:
-        preview(args[1], args[2:])
+        preview(args[1], [a for a in args[2:] if not a.startswith("out=")])
         sys.exit()
     if not args or "clip" in args:
         build_clip()
-    if not args or "arms" in args:
+    if not args or "arms" in args:                                                                  # [arms out=<folder>]
         make_arms(done=lambda n, rig, ob: export_arm(rig, ob, n))

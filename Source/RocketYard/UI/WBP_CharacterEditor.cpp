@@ -319,11 +319,13 @@ void UWBP_CharacterEditor::BuildPage()
 		AddShape(TEXT("Göz aralığı"), ERYAvatarShape::EyeGap);
 		AddShape(TEXT("Göz kapağı"), ERYAvatarShape::LidTop);
 		AddShape(TEXT("Göz eğimi"), ERYAvatarShape::LidTilt);
+		AddShape(TEXT("Alt göz kapağı"), ERYAvatarShape::LidLow);
 		AddParts(TEXT("KAŞ"), ERYAvatarSlot::Brows);
 		AddColors(TEXT("KAŞ RENGİ"), ERYAvatarColor::Brows, false);
 		AddShape(TEXT("Kaş yüksekliği"), ERYAvatarShape::BrowUp);
 		AddShape(TEXT("Kaş eğimi"), ERYAvatarShape::BrowTilt);
 		AddShape(TEXT("Kaş kalınlığı"), ERYAvatarShape::BrowThick);
+		AddShape(TEXT("Tek kaş"), ERYAvatarShape::BrowOne);
 		break;
 	case 4:
 		AddShape(TEXT("Burun büyüklüğü"), ERYAvatarShape::NoseSize);
@@ -333,6 +335,7 @@ void UWBP_CharacterEditor::BuildPage()
 		AddShape(TEXT("Burun ucu"), ERYAvatarShape::NoseUp);
 		AddShape(TEXT("Ağız genişliği"), ERYAvatarShape::MouthWide);
 		AddShape(TEXT("Ağız ifadesi"), ERYAvatarShape::MouthCurve);
+		AddShape(TEXT("Çarpık gülüş"), ERYAvatarShape::MouthSide);
 		AddShape(TEXT("Dudak kalınlığı"), ERYAvatarShape::LipThick);
 		break;
 	case 5:

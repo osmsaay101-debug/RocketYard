@@ -1,6 +1,7 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/RYLookTypes.h"
 #include "Engine/DataTable.h"
@@ -9,8 +10,10 @@
 #include "Engine/StaticMeshActor.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Engine/Light.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
 #include "AI_And_Events/BoatRouteActor.h"
@@ -25,6 +28,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -344,6 +348,9 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 		{
 			C->EmptyOverrideMaterials(); // the map's were for the old model's slots
 			C->SetCollisionProfileName(TEXT("BlockAll")); // the club's old hull had none on the map
+			C->SetCastShadow(true);
+			C->bCastShadowAsTwoSided = true; // G-169: walls and roofs are thin shells, the light came in from behind
+			C->MarkRenderStateDirty();
 		}
 	}
 
@@ -365,6 +372,7 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 		C->SetCollisionProfileName(Part.bCollision ? TEXT("BlockAll") : TEXT("NoCollision"));
 		C->SetCanEverAffectNavigation(false);
 		C->SetCullDistance(Part.CullDistance);
+		C->bCastShadowAsTwoSided = true;
 		C->RegisterComponent();
 	}
 	if (GetNetMode() != NM_DedicatedServer)
@@ -377,18 +385,34 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 			{
 				continue;
 			}
-			UPointLightComponent* L = NewObject<UPointLightComponent>(Hull, Name);
+			USpotLightComponent* Spot = Lamp.Cone > 0.f ? NewObject<USpotLightComponent>(Hull, Name) : nullptr;
+			UPointLightComponent* L = Spot ? Spot : NewObject<UPointLightComponent>(Hull, Name);
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetupAttachment(HullMesh);
 			L->SetRelativeLocation(Lamp.At);
+			if (Spot)
+			{
+				Spot->SetRelativeRotation(Lamp.Aim);
+				Spot->SetOuterConeAngle(Lamp.Cone);
+				Spot->SetInnerConeAngle(Lamp.Cone * 0.85f);
+			}
 			L->SetIntensityUnits(ELightUnits::Lumens);
 			L->SetIntensity(Lamp.Lumens);
 			L->SetAttenuationRadius(Lamp.Radius);
 			L->SetLightColor(Lamp.Color);
-			L->SetCastShadows(false);
-			L->MaxDrawDistance = 7000.f;
+			L->SetSpecularScale(Lamp.SpecularScale);
+			L->SetCastShadows(false); // CheckShadowLamps turns it on for whoever is near
+			L->MaxDrawDistance = FMath::Clamp(Lamp.Radius * 12.f, 3000.f, 7000.f); // a small lamp is seen less far
 			L->MaxDistanceFadeRange = 1200.f;
 			L->RegisterComponent();
+			if (Lamp.bCastShadows)
+			{
+				ShadowLamps.Add(L);
+			}
+		}
+		if (ShadowLamps.Num() > 0 && GetWorld() && !ShadowLampTimer.IsValid())
+		{
+			GetWorld()->GetTimerManager().SetTimer(ShadowLampTimer, this, &UCOMP_BoatVoyage::CheckShadowLamps, 0.5f, true);
 		}
 	}
 
@@ -416,6 +440,33 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 		}
 	}
 	return Fit;
+}
+
+bool UCOMP_BoatVoyage::WantsLampShadow(bool bHasShadow, double Distance)
+{
+	return Distance < (bHasShadow ? 1800.0 : 1500.0); // a little more on the way out, so it does not flicker at the border
+}
+
+void UCOMP_BoatVoyage::CheckShadowLamps()
+{
+	const APlayerController* PC = GEngine ? GEngine->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	for (const TWeakObjectPtr<UPointLightComponent>& Entry : ShadowLamps)
+	{
+		if (UPointLightComponent* L = Entry.Get())
+		{
+			const bool bHasShadow = L->CastShadows;
+			const bool bWanted = WantsLampShadow(bHasShadow, FVector::Dist(Eye, L->GetComponentLocation()));
+			if (bWanted != bHasShadow)
+			{
+				L->SetCastShadows(bWanted);
+			}
+		}
+	}
 }
 
 bool UCOMP_BoatVoyage::IsPlankPiece(const AActor* Piece)
@@ -484,7 +535,21 @@ FVector UCOMP_BoatVoyage::ShoreGround(const FVector& Offset) const
 	return At;
 }
 
-void UCOMP_BoatVoyage::EvacuateToPier()
+bool UCOMP_BoatVoyage::IsStuckInHull(const ACH_Prisoner* Prisoner) const
+{
+	const AStaticMeshActor* Hull = Cast<AStaticMeshActor>(GetLeadBoatActor());
+	const UStaticMeshComponent* Mesh = Hull ? Hull->GetStaticMeshComponent() : nullptr;
+	const UCapsuleComponent* Body = Prisoner ? Prisoner->GetCapsuleComponent() : nullptr;
+	if (!Mesh || !Body)
+	{
+		return false;
+	}
+	// the middle of his body: whoever only touches the side swims on, whoever stands on deck is not in it
+	const FCollisionShape Middle = FCollisionShape::MakeCapsule(Body->GetScaledCapsuleRadius() * 0.3f, Body->GetScaledCapsuleHalfHeight() * 0.5f);
+	return Mesh->OverlapComponent(Body->GetComponentLocation(), Body->GetComponentQuat(), Middle);
+}
+
+void UCOMP_BoatVoyage::EvacuateToPier(bool bOnlyStuck)
 {
 	const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex);
 	if ((!Berth && ShoreSpot.IsZero()) || Boats.Num() == 0)
@@ -502,7 +567,7 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		// on the plank, or on any piece that sails with the boat
 		const UActorComponent* Floor = Cast<UActorComponent>(Prisoner->GetMovementBaseObject());
 		const bool bOnPlank = Floor && (Floor == Gangplank || Boats.ContainsByPredicate([Floor](const FBoatPiece& Piece) { return Piece.Actor.Get() == Floor->GetOwner(); }));
-		if (!bOnPlank && !IsAboard(Prisoner))
+		if (bOnlyStuck ? !IsStuckInHull(Prisoner) : !bOnPlank && !IsAboard(Prisoner))
 		{
 			continue;
 		}
@@ -524,7 +589,8 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(Berth ? TEXT("Gemi halatı çözdü, iskeleye indirildin.") : TEXT("Gemi kalkıyor, sahile bırakıldın.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(bOnlyStuck ? TEXT("Gemi üstüne yanaştı, sudan çıkarıldın.")
+				: Berth ? TEXT("Gemi halatı çözdü, iskeleye indirildin.") : TEXT("Gemi kalkıyor, sahile bırakıldın.")), ENotifySeverity::Info);
 		}
 	}
 }
@@ -651,6 +717,7 @@ void UCOMP_BoatVoyage::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		if (VoyageState == EBoatVoyageState::Arriving && Age >= ArriveSeconds)
 		{
 			SetState(EBoatVoyageState::Docked);
+			EvacuateToPier(true); // G-169: the hull is solid now
 		}
 		else if (VoyageState == EBoatVoyageState::Leaving)
 		{

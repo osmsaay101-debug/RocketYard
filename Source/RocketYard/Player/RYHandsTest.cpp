@@ -248,9 +248,9 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("finger tips: worst difference %.4f cm"), Worst));
 	TestTrue(TEXT("finger tips where the modelling script has them"), Worst < 0.05);
 
-	// ---- 3. The arm reaches what it can reach, keeps its lengths, never breaks
+	// ---- 3. G-167: the arm behind a hand anywhere: the wrist stays where the hand is, the bones keep their lengths, the wrist bends no further than a wrist does
 	FRandomStream Rand(55);
-	double WorstReach = 0.0, WorstLength = 0.0;
+	double WorstReach = 0.0, WorstLength = 0.0, WorstBend = 0.0;
 	bool bHealthy = true;
 	TArray<FTransform> Bones = Rig.Ref;
 	for (int32 n = 0; n < 4000; ++n)
@@ -262,20 +262,26 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 		const FVector Wrist = n % 97 == 0 ? Shoulder : FVector(Shoulder + Rand.VRand() * Far);
 		const FVector Pole = n % 53 == 0 ? (Wrist - Shoulder) : Rand.VRand();
 		const FQuat Turn = FQuat(Rand.VRand(), Rand.FRandRange(-3.f, 3.f));
-		const FVector Reached = Rig.PoseArm(s, Shoulder, Wrist, Pole, Turn, 1.f, Bones);
-		bHealthy &= Healthy(Bones) && !Reached.ContainsNaN();
-		const double D = FVector::Dist(Shoulder, Wrist);
-		if (D > FMath::Abs(S.UpperLength - S.LowerLength) + 0.1 && D < 0.98 * Rig.Reach(s))
+		const FVector Fingers = Turn.RotateVector(S.Fingers);
+		const FRYHandRig::FArm Arm = Rig.LayArm(s, Wrist, Fingers, Shoulder, Pole);
+		FQuat Turns[FRYHandRig::NumTurns];
+		for (int32 i = 0; i < FRYHandRig::NumTurns; ++i)
 		{
-			WorstReach = FMath::Max(WorstReach, FVector::Dist(Reached, Wrist));
+			Turns[i] = FRYHandRig::PoseTurn(s, ERYHandPose::Relaxed, i);
 		}
-		WorstLength = FMath::Max3(WorstLength, FMath::Abs(FVector::Dist(Bones[S.Arm].GetLocation(), Bones[S.ForeArm].GetLocation()) - S.UpperLength),
-			FMath::Abs(FVector::Dist(Bones[S.ForeArm].GetLocation(), Reached) - S.LowerLength));
+		Rig.PoseArm(s, Arm, Wrist, Turn, Bones);
+		Rig.PoseHand(s, Turns, Turn, Wrist, Bones);
+		bHealthy &= Healthy(Bones) && !Arm.Elbow.ContainsNaN() && !Arm.Shoulder.ContainsNaN() && Arm.Longer >= 1.0 && Arm.Longer < 1.7;
+		WorstReach = FMath::Max(WorstReach, FVector::Dist(Bones[S.Hand].GetLocation(), Wrist));
+		WorstLength = FMath::Max3(WorstLength, FMath::Abs(FVector::Dist(Bones[S.Arm].GetLocation(), Bones[S.ForeArm].GetLocation()) - S.UpperLength * Arm.Longer),
+			FMath::Abs(FVector::Dist(Bones[S.ForeArm].GetLocation(), Bones[S.Hand].GetLocation()) - S.LowerLength));
+		WorstBend = FMath::Max(WorstBend, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct((Wrist - Arm.Elbow).GetSafeNormal(), Fingers), -1.0, 1.0))));
 	}
-	AddInfo(FString::Printf(TEXT("arm: 4000 targets, worst miss %.4f cm, worst bone length error %.4f cm"), WorstReach, WorstLength));
+	AddInfo(FString::Printf(TEXT("arm: 4000 hands, worst miss %.4f cm, worst bone length error %.4f cm, wrist bent by %.1f degrees at most"), WorstReach, WorstLength, WorstBend));
 	TestTrue(TEXT("no NaN in the arm"), bHealthy);
-	TestTrue(TEXT("the wrist reaches its target"), WorstReach < 0.01);
+	TestTrue(TEXT("the wrist is where the hand is"), WorstReach < 0.01);
 	TestTrue(TEXT("the bones keep their length"), WorstLength < 0.05);
+	TestTrue(TEXT("no broken wrist"), WorstBend < 50.0);
 
 	// ---- 4. The body's grip against the hand-tuned one of the old hand: about the same directions
 	{
@@ -351,7 +357,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			Camera.Shoot(P, Names[t]);
 			auto Miss = [&]()
 			{
-				const FVector Fist = H->GetRelativeScale3D().X * (H->Hands[1].Pos + H->Hands[1].Turn.RotateVector(FRYHandRig::HoldCentre(1, ERYHandPose::Grip)));
+				const FVector Fist = H->GetRelativeScale3D().X * (H->Hands[1].Pos + H->Hands[1].Turn.RotateVector(FRYHandRig::HoldCentre(1, H->Hands[1].Fingers)));
 				const FVector Wrist = Bone(H->Rig.Sides[1].Hand) - H->Hands[1].Pos;
 				return FMath::Max(FVector::Dist(Fist, (*ToolMesh)->GetRelativeTransform().TransformPosition(Grip)), Wrist.Size());
 			};

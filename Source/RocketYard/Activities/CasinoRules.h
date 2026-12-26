@@ -39,16 +39,28 @@ namespace RYCasino
 	constexpr int32 FirstRow = 37;
 	constexpr int32 FirstDozen = 40;
 	constexpr int32 FirstEven = 43; // 1-18, even, red, black, odd, 19-36
-	constexpr int32 NumFields = 49;
+	// G-168: the chips on a line. Between two numbers (24 inside a street of three, 33 from street to street, 3 with the zero), where four
+	// numbers meet, and at the outer edge of a street
+	constexpr int32 FirstSplit = 49;
+	constexpr int32 FirstCorner = 109;
+	constexpr int32 FirstStreet = 131;
+	constexpr int32 NumFields = 143;
 
 	/** The number in each pocket, round the wheel */
 	ROCKETYARD_API int32 NumberInPocket(int32 Pocket);
 	ROCKETYARD_API int32 PocketOf(int32 Number);
 	ROCKETYARD_API bool IsRed(int32 Number);
+	/** G-168: whether a chip on Field plays for Number */
+	ROCKETYARD_API bool FieldCovers(int32 Field, int32 Number);
+	/** G-168: what a win on Field brings: times the stake, the stake itself included (one number 36, two 18, three 12, four 9, twelve 3, eighteen 2) */
+	ROCKETYARD_API int32 FieldTimes(int32 Field);
 	/** What a chip on Field brings when the ball lies in Number: times the stake, the stake itself included; 0 = lost */
 	ROCKETYARD_API int32 FieldPays(int32 Field, int32 Number);
-	/** The printed cloth, in the croupier's space (cm): SM_Boat_Casino_Games is drawn with the same numbers */
+	/** The printed cloth, in the croupier's space (cm): SM_Boat_Casino_Games is drawn with the same numbers. The box round a printed field (below FirstSplit) */
+	ROCKETYARD_API FBox2D FieldBox(int32 Field);
+	/** Where its chips lie */
 	ROCKETYARD_API FVector2D FieldMiddle(int32 Field);
+	/** The field a chip put down here belongs to; near a line between numbers it is the line's */
 	ROCKETYARD_API int32 FieldAt(const FVector2D& Spot);
 	ROCKETYARD_API FString FieldName(int32 Field);
 

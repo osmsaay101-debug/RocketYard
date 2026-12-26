@@ -421,6 +421,37 @@ void UCOMP_PrisonerCarry::DropThing()
 	Thing->ForceNetUpdate();
 }
 
+void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
+{
+	ACH_Prisoner* P = Prisoner();
+	if (!P->HasAuthority())
+	{
+		return;
+	}
+	if (ACaughtSeaActor* Fish = P->GetHeldFloppingFish())
+	{
+		Fish->DropFromHolder(P);
+	}
+	if (WhatIsInHands() == ERYInHands::OtherSide)
+	{
+		ACaveOddity::HandleDrop(P);
+	}
+	AActor* Thing = CarriedActor;
+	if (!Thing)
+	{
+		return;
+	}
+	DropThing();
+	const bool bFindsBack = Thing->IsA<ACaveOddity>() || Thing->IsA<ASportsBall>() || Thing->IsA<AGymWeight>() || Thing->IsA<ACaveHopper>() || Thing->IsA<ARocketChair>();
+	if (!bFindsBack && IsValid(Thing) && !Thing->GetAttachParentActor())
+	{
+		FVector Middle, Half;
+		Thing->GetActorBounds(false, Middle, Half);
+		Thing->SetActorLocation(Thing->GetActorLocation() + Dry - FVector(Middle.X, Middle.Y, Middle.Z - Half.Z), false, nullptr, ETeleportType::TeleportPhysics);
+		Thing->ForceNetUpdate();
+	}
+}
+
 bool UCOMP_PrisonerCarry::FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround)
 {
 	const UWorld* World = From.GetWorld();

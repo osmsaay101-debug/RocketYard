@@ -8,7 +8,7 @@ G-161: the shared body, everything it can wear, and the tables of the character 
   body [names]       SourceArt/Art/Characters/Avatar/SK_Av_*.fbx, their pictures and material instances. No name: all of them
   clips              the guard's clips on the shared skeleton (SourceArt/Art/Characters/Avatar/Anim_Av_*.fbx)
   npc                what guards and traders need: sockets of the canteen's keeper, the guards' walk, the traders of DT_ShipFits
-  wrestle            ClothTint in M_ArmW_Skin: the sleeve of the arm wrestling arms in the colour of the player's top (alpha 0: as painted)
+  wrestle            G-167: the drawn arms of the arm wrestling table (SK_ArmW_*), M_Avatar on skin, sleeve and bare upper arm
   tables             DT_AvatarParts from rows/*.json and Tools/UE5/avatar_g161.json, DT_AvatarColors, DT_AvatarPresets
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_avatar_g161.py mat lods body tables"
@@ -395,9 +395,11 @@ def do_tables(_):
             if not q or not ref("SK_Av_" + name):
                 log("no part " + name)
                 continue
-            row = dict(Name=name, Slot=slot, Code=int(code), DisplayName=q["title"], Mesh=ref("SK_Av_" + name), OwnSleeves=ref("SK_Av_FP_" + name), bNpcOnly=q["npc"],
-                       bHidesHair=q["hide_hair"], bCastShadow=slot not in SMALL, NumTints=0 if q["npc"] else len(q["colours"]), UnderHat=q.get("under_hat", 1.), OverCoat=conf["over_coat"].get(name, 0.),
-                       UnderSleeve=float(slot == "Top" and min(-q["box"][0][0], q["box"][1][0]) > .66), Tints=[lin(c) for c in q["colours"]])
+            npc = q["npc"] or name in conf["npc"]
+            row = dict(Name=name, Slot=slot, Code=int(code), DisplayName=q["title"], Mesh=ref("SK_Av_" + name), OwnSleeves=ref("SK_Av_FP_" + name), bNpcOnly=npc,
+                       bHidesHair=q["hide_hair"], bCastShadow=slot not in SMALL, NumTints=0 if npc else len(q["colours"]), UnderHat=q.get("under_hat", 1.), OverCoat=conf["over_coat"].get(name, 0.),
+                       UnderSleeve=float(slot == "Top" and min(-q["box"][0][0], q["box"][1][0]) > .66), Tints=[lin(c) for c in q["colours"]],
+                       bLongSleeves=slot == "Top" and min(-q["box"][0][0], q["box"][1][0]) > .45)
             icon = "/Game/UI/Avatar/T_AvIcon_" + name
             if EAL.does_asset_exist(icon):
                 row["Icon"] = "%s.T_AvIcon_%s" % (icon, name)
@@ -426,29 +428,38 @@ def do_tables(_):
 
 
 def do_wrestle(names):
-    m = unreal.load_asset("/Game/Art/Characters/Rigged/M_ArmW_Skin")
-    if "ClothTint" in [str(n) for n in MEL.get_vector_parameter_names(m)]:
-        log("M_ArmW_Skin has its ClothTint")
-        return
-    bc = P.MP_BASE_COLOR
-    src, pin = MEL.get_material_property_input_node(m, bc), MEL.get_material_property_input_node_output_name(m, bc)
-
-    def node(cls, x, y, **props):
-        n = MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + cls), x, y)
-        for k, v in props.items():
-            n.set_editor_property(k, v)
-        return n
-    tint = node("VectorParameter", -900, -900, parameter_name="ClothTint", default_value=unreal.LinearColor(1, 1, 1, 0))
-    skin, grey = node("VertexColor", -900, -650), node("Desaturation", -700, -800)
-    one, lift, dyed = node("Constant", -900, -720, r=1.), node("Constant", -700, -700, r=4.1), node("Multiply", -400, -850)   # the old orange has a brightness of .24
-    bright, cloth, on, out = node("Multiply", -550, -800), node("OneMinus", -700, -600), node("Multiply", -400, -650), node("LinearInterpolate", -200, -800)
-    c = MEL.connect_material_expressions
-    ok = [c(src, pin, grey, ""), c(one, "", grey, "Fraction"), c(grey, "", bright, "A"), c(lift, "", bright, "B"), c(bright, "", dyed, "A"), c(tint, "", dyed, "B"),
-          c(skin, "R", cloth, ""), c(cloth, "", on, "A"), c(tint, "A", on, "B"),
-          c(src, pin, out, "A"), c(dyed, "", out, "B"), c(on, "", out, "Alpha"), MEL.connect_material_property(out, "", bc)]
-    MEL.recompile_material(m)
-    EAL.save_asset(m.get_path_name(), only_if_is_dirty=False)
-    log("M_ArmW_Skin: ClothTint, links %s, parameters %s" % (ok, [str(n) for n in MEL.get_vector_parameter_names(m)]))
+    rig, src = "/Game/Art/Characters/Rigged", ROOT + "SourceArt/Art/Characters/Rigged/"
+    cloth = unreal.load_asset(D + "/MI_Av_Top_Jumpsuit")
+    for kind in ("Clasp", "Open", "Grip"):
+        name = "SK_ArmW_" + kind
+        mi = asset("MI_ArmW_" + kind, rig, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, unreal.load_asset(D + "/M_Avatar"))
+        for k in ("BC", "N", "ORM"):
+            t = task("%sTextures/T_ArmW_%s_%s.png" % (src, kind, k), "T_ArmW_%s_%s" % (kind, k), rig + "/Textures")
+            if k != "BC":
+                t.set_editor_property("srgb", False)
+                t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if k == "N" else unreal.TextureCompressionSettings.TC_MASKS)
+            t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+            EAL.save_loaded_asset(t, only_if_is_dirty=False)
+            MEL.set_material_instance_texture_parameter_value(mi, k, t)
+        MEL.set_material_instance_static_switch_parameter_value(mi, "Body", False)
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+        o = unreal.FbxImportUI()
+        o.import_mesh, o.import_as_skeletal, o.import_textures, o.import_materials, o.import_animations, o.create_physics_asset = True, True, False, False, False, False
+        o.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH
+        o.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+        sk = task(src + name + ".fbx", name, rig, o)
+        new = []
+        for i, s in enumerate(sk.get_editor_property("materials")):
+            s = s.copy()
+            s.set_editor_property("material_interface", cloth if "Sleeve" in str(s.get_editor_property("material_slot_name")) else mi)
+            new.append(s)
+        sk.set_editor_property("materials", new)
+        EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+        EAL.save_loaded_asset(sk.get_editor_property("skeleton"), only_if_is_dirty=False)
+        q = sk.get_bounds()
+        log("%s slots %s centre %s extent %s" % (name, [(str(s.get_editor_property("material_slot_name")), s.get_editor_property("material_interface").get_name()) for s in new], q.origin, q.box_extent))
 
 
 if __name__ == "__main__":

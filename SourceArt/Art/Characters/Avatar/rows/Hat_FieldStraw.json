@@ -1,0 +1,28 @@
+{
+ "slot": "Hat",
+ "name": "Hat_FieldStraw",
+ "title": "Yırtık Hasır Şapka",
+ "colours": [
+  "#FC822F",
+  "#FED08A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 5757,
+ "shapes": [
+  "HeadSize",
+  "HeadWide"
+ ],
+ "box": [
+  [
+   -0.30399999022483826,
+   -0.29499998688697815,
+   1.4589999914169312
+  ],
+  [
+   0.33000001311302185,
+   0.32899999618530273,
+   1.7130000591278076
+  ]
+ ]
+}
