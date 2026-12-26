@@ -1193,7 +1193,7 @@ USceneComponent* UCOMP_Smoking::EyeParent(FTransform& OutEye) const
 	const ACH_Prisoner* P = Prisoner();
 	if (const ASeatedGameTable* Table = ASeatedGameTable::SatOn(P))
 	{
-		OutEye = FTransform(FRotator(Table->GetSeatViewPitch(), 0.f, 0.f), Table->GetSeatEye());
+		OutEye = FTransform(Table->GetSeatLook(P), Table->GetSeatEye());
 		return P->GetSeat();
 	}
 	OutEye = FTransform::Identity;

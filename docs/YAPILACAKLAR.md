@@ -4389,6 +4389,26 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Duman testi 14/14 (2026-12-26 05:01, birleşik kodla).
   - ⚠️ Kısmen: Aynı sürede yaklaşık %28 daha çok av çıkıyor (hesap: atış ve tokat için 5 sn eklenerek); balık fiyatları ve kotalar buna göre ayarlanmadı.
 
+- [x] **G-178** Okey ve pişti masasında yakın kamera, herkesin gördüğü atılan taşlar, fareyle bakış — ✅ 2026-12-26 · Kişi 3 · af63cf93 · PR #200
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `Player/COMP_PrisonerTools.cpp`
+  - **Sorun:** (kullanıcı, 2026-12-26) G-174'ün kamerası masadan çok uzak; sağa atılan taşların bir kısmı ellerin arkasında kalıyor.
+  - **Yapılacak:**
+    1. Kamerayı masaya yaklaştır.
+    2. Herkesin sağa attığı taşı masadaki herkes görebilsin.
+    3. Kamera açısı fareyle çevrilebilsin; `T` açıyı sıfırlasın.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Masa ekranı dolduruyor; ıstaka, eldeki kartlar ve ortası 16:9 ve 4:3 ekranda görünüyor.
+    - [x] Dört oyuncunun attığı son taş her tabureden okunuyor.
+    - [x] Fareyle açı değişiyor, `T` sıfırlıyor (masada kafa lambasını açmıyor).
+    - [x] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+  - **Karar:** Okey, pişti ve batakta göz masaya yaklaştı (tabureden -39/146 cm yerine -11/134 cm, eğim -46°, görüş açısı 70°). Masa ekranı dolduruyor.
+  - **Karar:** Atılan taşlar örtünün köşesinde, ıstakaların ve ellerin önünde duruyor; son taş 1,8 kat büyük ve bakana dönük. Yığın en çok 4 taş yükseliyor (12'ydi), eskiler alttakinin içinde kalıyor.
+  - **Karar:** Kamera yalnız sağ tık basılıyken fareyle dönüyor (yana 70°, yukarı ufkun 10° üstüne kadar); bırakınca orada kalıyor, `T` geri getiriyor. Sağ tıkın eski işi (diz, pas, oyun değiştir) fare oynatılmadan basıp bırakınca çalışıyor. Sebep: 2026-12-24'te kullanıcı farenin sürekli kamerayı çevirmesinden baş dönmesi yaşadığını söylemişti.
+  - **Sonuç:** Okey ve pişti birim testleri 5/5 (sağ tıkla dönüş ve `T` dahil), 2 oyunculu masa testi 11/11, duman testi 14/14, ada açılışı hatasız. Oyun içi resimlere bakıldı: 2 oyuncuyla ve 4 kişilik taş dizilişiyle, 16:9; açılan el 4:3'te de.
+  - ⚠️ Kısmen: masada gerçek dört oyuncuyla ve elle fareyle denenmedi; dört kişinin ellerinin taşları kapatmadığına oyun dışı bir çizimde bakıldı.
+
 - [ ] **G-179** Basketbol ve futbolda maç: başlatma ekranı, gardiyan hakem, turnike ve smaç — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-179-maclar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Props/FootballScoreboard.*`, `Props/SportsBall.*`, `Props/Sports*` (yeni), `UI/WBP_SportsMatch.*` (yeni), `Player/COMP_PrisonerInteraction.*`, `Content/Data/DT_SportsMatch`, karakter hareketleri
   - **Sorun:** (2026-12-26, kullanıcı) "basketbol ve futbolu geliştirmek istiyorum": basketbol sahasında sayaç yok; iki sahada da kurallı bir maç başlatılamıyor; basketbolda yalnız topu atmak var.
