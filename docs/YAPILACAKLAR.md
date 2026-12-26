@@ -117,7 +117,7 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
 
 Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-203, G-204.
 
-- [ ] **G-201** Mal fiyatları dört kademeye insin
+- [ ] **G-201** Mal fiyatları dört kademeye insin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_TradeGoods.*`, `DT_Economy.*`, `DT_WorkDrops.*`, `Core/RYEconomy.*`, `EconomyTest.cpp`
   - **Sorun:** En ucuz ot 25, zümrüt 650; alıcı zümrüte 1300 veriyor.
   - **Yapılacak:**
@@ -130,7 +130,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Derleme ve `RocketYard.Economy` testleri geçiyor.
     - [ ] Hiçbir malın fiyatı kademesinin dışında değil; `DT_WorkDrops` ile `DT_TradeGoods` birbirini tutuyor.
 
-- [ ] **G-202** Gece alıcıları en çok 1,5 kat ödesin
+- [ ] **G-202** Gece alıcıları en çok 1,5 kat ödesin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_TradeGoods.*` (`BuyerPrices`), `DT_Haggle.*`, `Core/RYTrade.*`, `AI_And_Events/COMP_Trader.cpp`
   - **Sorun:** En iyi alıcı malın değerinin yaklaşık 2 katını, ikincisi 1,4 katını veriyor. Pazarlıkla bunun da üstü istenebiliyor.
   - **Yapılacak:** Alıcı fiyatı değerin 1,25–1,50 katı olsun. Pazarlıkla varılan fiyat 1,70 katı geçmesin.
@@ -138,7 +138,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Derleme ve `RocketYard.Economy.Haggling` testi geçiyor.
     - [ ] Testte hiçbir alıcı 1,70 katın üstüne çıkmıyor.
 
-- [ ] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650
+- [ ] **G-203** Alet yükseltmeleri üç seviye: $150, $350, $650 — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Content/Data/DT_ToolUpgrades.*`, `DT_QuotaDayScaling.*`, `Player/COMP_PrisonerTools.*`
   - **Sorun:** Bugün ilk seviyenin üstünde dört yükseltme var: 100, 250, 500, 900.
   - **Yapılacak:** Kazma, balta, olta ve sepet için üç yükseltme. Her biri hızda ya da kapasitede hissedilir bir sıçrama versin ve artan kotaya yetişsin.
@@ -147,7 +147,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Derleme ve `RocketYard.ToolBench`, `RocketYard.QuotaDays` testleri geçiyor.
     - [ ] Eski kayıt açılınca alet seviyesi bozulmuyor.
 
-- [ ] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün
+- [ ] **G-204** Kota ve roket fiyatları yeni oyuncu sayısı formülüyle büyüsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-201-ekonomi
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/RYEconomy.*`, `Core/RocketYardScaling.cpp`, `Content/Data/DT_Economy.*`, `DT_DailyQuotas.*`, `DT_RocketParts.*`, `EconomyTest.cpp`
   - **Sorun:** Bugün elle yazılmış sayılar kullanılıyor: 1 kişi 0,4 · 2 kişi 0,65 · 4 kişi 1,0 · 8 kişi 1,65.
   - **Yapılacak:** `1 + 0,65 × (oyuncu − 1)`: 1 kişi 1,0 · 2 kişi 1,65 · 4 kişi 2,95 · 8 kişi 5,55.
@@ -158,7 +158,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 #### X-Ray araması
 
-- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu)
+- [ ] **G-205** X-Ray'e yakalanınca kaçağı saklama mini oyunu (kurallar ve sunucu) — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.*`, yeni `XRaySearchMinigame.*` ve testi
   - **Sorun:** Sigorta açıkken kaçakla geçen oyuncunun eşyasına anında el konuyor, yapabileceği bir şey yok.
   - **Yapılacak:**
@@ -173,7 +173,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] İki oyunculu testte başarı ve başarısızlık misafirde de doğru işliyor.
     - [ ] Arama sırasında bağlantı kopması, bayılma ya da gardiyanın engellenmesi kapıyı kilitli bırakmıyor.
 
-- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri
+- [ ] **G-206** X-Ray aramasının animasyonları ve sesleri — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-205-xray-arama
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** gardiyan animasyonları, `Player/RYFirstPersonHands.*`, el dedektörü modeli, sesler · **Önce:** G-205
   - **Yapılacak:**
     1. Gardiyan: üç aşamalı tarama, yaklaşma, el koyma ve "geç" işareti; elinde 3D dedektör.
