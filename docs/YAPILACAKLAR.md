@@ -4544,7 +4544,14 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Lambalar ve gölge ışığı duruyor, ada açılıyor.
     - [x] Kullanıcı oyunda gördü. *(denenmedi; 2026-12-26, kullanıcının kararıyla kabul edildi)*
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Harita peyzajdan önceki dosyadan alındı, üstüne yalnız 10 duvar lambası ve gölge ışığı kondu (`place_yard_lights_g187.py`).
-
+- [ ] **G-190** Boks torbası daha çok sallansın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-190-boks-torbasi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/GymBag.*`
+  - **Sorun:** (2026-12-26, kullanıcı) "boks torbası çok az sallanıyor arttır." Bir yumruk torbayı en fazla 9–10° oynatıyor, sallantı her gidiş gelişte yarıya iniyor.
+  - **Yapılacak:** Yumruk, çarpan beden ve top torbayı belirgin sallasın, sallantı daha uzun sürsün. Torba kendi direğine girmesin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
+    - [ ] Üst üste yumrukta torba direğe girmiyor.
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
