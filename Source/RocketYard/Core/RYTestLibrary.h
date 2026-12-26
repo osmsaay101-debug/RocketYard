@@ -238,6 +238,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void GiveToolsForTest(ACH_Prisoner* Prisoner);
 
+	/** G-175, server: a find of the mine (row of DT_CaveOddities) with so many cracks lies there */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static AActor* PopFindForTest(UObject* WorldContext, FName Row, FVector Where, int32 Wear = 0);
+
+	/** G-175, server: he lays a fish before him and begins to work on it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static AActor* LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

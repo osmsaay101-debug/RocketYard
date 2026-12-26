@@ -64,6 +64,13 @@ public:
 
 	int32 JoinSlot = -1;
 
+	/** G-175, server: he is back on a new connection and has his record there; what is still here is the broken one */
+	bool bSuperseded = false;
+
+	/** G-175, server: the time in the cell that waits for him; taking it ends it */
+	void SetSolitaryLeft(float Seconds) { Record.SolitaryLeft = Seconds; }
+	float TakeSolitaryLeft() { const float Seconds = Record.SolitaryLeft; Record.SolitaryLeft = 0.f; return Seconds; }
+
 private:
 	UPROPERTY()
 	FRYPrisonerRecord Record;

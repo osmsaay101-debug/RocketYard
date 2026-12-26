@@ -23,6 +23,9 @@ class ROCKETYARD_API APC_PrisonerController : public APlayerController
 public:
 	APC_PrisonerController();
 
+	/** G-175, server: he is leaving with the choice still open (OfferContrabandChoice): it goes into his bag */
+	void KeepOpenFinds();
+
 	/** Server-only: registers a pending contraband offer (30s timeout) and opens choice UI on owning client. */
 	void OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor = nullptr);
 

@@ -606,7 +606,10 @@ void ACH_Prisoner::UnPossessed()
 	{
 		if (APS_Prisoner* PS = GetPlayerState<APS_Prisoner>())
 		{
+			AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
+			const float Solitary = GM ? GM->SettleBeforeLeaving(this) : 0.f; // G-175: what comes later is not in the record any more
 			PS->CaptureFromStash(StashComponent);
+			PS->SetSolitaryLeft(Solitary);
 		}
 	}
 	Super::UnPossessed();

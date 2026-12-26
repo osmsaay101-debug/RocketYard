@@ -30,6 +30,8 @@
 #include "InputKeyEventArgs.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishSurgery.h"
+#include "WorkStations/SeaCatch.h"
 #include "WorkStations/FishingBobber.h"
 #include "Player/COMP_SeaJunk.h"
 #include "Animation/ABP_Prisoner.h"
@@ -668,6 +670,33 @@ void URYTestLibrary::GiveToolsForTest(ACH_Prisoner* Prisoner)
 		Prisoner->GetToolsComponent()->GiveTools(UCOMP_PrisonerTools::AllTools);
 	}
 #endif
+}
+
+AActor* URYTestLibrary::PopFindForTest(UObject* WorldContext, FName Row, FVector Where, int32 Wear)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (ACaveOddity* Find = World ? ACaveOddity::Pop(World, Row, Where, FVector::ZeroVector) : nullptr)
+	{
+		Find->SetWear(Wear);
+		return Find;
+	}
+#endif
+	return nullptr;
+}
+
+AActor* URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)
+{
+#if !UE_BUILD_SHIPPING
+	for (int32 i = 0; Prisoner && i < static_cast<int32>(ESeaCatchType::Count); ++i)
+	{
+		if (FRYSeaCatch::RowName(static_cast<ESeaCatchType>(i)) == Kind)
+		{
+			return AFishSurgery::BeginWithFish(Prisoner, FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(i), Kg));
+		}
+	}
+#endif
+	return nullptr;
 }
 
 FTransform URYTestLibrary::GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist, FVector PunchAt, float PunchSeconds)

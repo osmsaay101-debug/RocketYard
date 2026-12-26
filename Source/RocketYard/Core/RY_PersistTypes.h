@@ -99,6 +99,9 @@ struct ROCKETYARD_API FRYPrisonerRecord
 
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;
+
+	/** G-175: he left while he sat in the solitary cell or was being taken there: so many seconds wait for him (not saved to disk) */
+	float SolitaryLeft = 0.f;
 };
 
 /** F6-02: one row of DT_QuotaPenalty (row "Default"); what a missed daily quota costs (GDD section 2, decision K3) */

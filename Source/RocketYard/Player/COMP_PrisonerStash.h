@@ -190,6 +190,7 @@ public:
 
 	/** G-89, server: the fat of an opened fish, for the props in the mine */
 	void GiveTallow();
+	static FInventoryItemData MakeTallow();
 
 	/** G-89: goods are pieces in the world. From this far (cm) CountItem and TakeItem reach those that lie round the owner */
 	static constexpr float GoodsReach = 300.f;
