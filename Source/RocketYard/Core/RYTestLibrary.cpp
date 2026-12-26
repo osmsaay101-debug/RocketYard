@@ -30,6 +30,8 @@
 #include "InputKeyEventArgs.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
+#include "Activities/SolitaryCell.h"
+#include "Escape/RocketSiteBase.h"
 #include "WorkStations/FishSurgery.h"
 #include "WorkStations/SeaCatch.h"
 #include "WorkStations/FishingBobber.h"
@@ -685,18 +687,71 @@ AActor* URYTestLibrary::PopFindForTest(UObject* WorldContext, FName Row, FVector
 	return nullptr;
 }
 
-AActor* URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)
+TArray<FString> URYTestLibrary::ListPiecesForTest(UObject* WorldContext)
 {
+	TArray<FString> Out;
 #if !UE_BUILD_SHIPPING
-	for (int32 i = 0; Prisoner && i < static_cast<int32>(ESeaCatchType::Count); ++i)
+	for (TActorIterator<ACaveOddity> It(WorldContext ? WorldContext->GetWorld() : nullptr); It; ++It)
 	{
-		if (FRYSeaCatch::RowName(static_cast<ESeaCatchType>(i)) == Kind)
-		{
-			return AFishSurgery::BeginWithFish(Prisoner, FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(i), Kg));
-		}
+		FInventoryItemData Goods;
+		It->AsGoods(Goods);
+		Out.Add(FString::Printf(TEXT("%s %d %d %d %s %s %.2f %s"), *It->GetRow().ToString(), It->IsLoot() ? 1 : 0, It->GetLootLuck(), It->GetWear(), *Goods.ItemId.ToString(),
+			*Goods.Variant.ToString(), Goods.WeightKg, *It->GetActorLocation().ToCompactString()));
 	}
 #endif
-	return nullptr;
+	return Out;
+}
+
+float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	for (TActorIterator<ASolitaryCell> It(Prisoner ? Prisoner->GetWorld() : nullptr); It; ++It)
+	{
+		return It->GetTimeLeft(Prisoner);
+	}
+#endif
+	return 0.f;
+}
+
+FString URYTestLibrary::RocketWorkForTest(UObject* WorldContext, const TArray<uint8>& Put, int32 Look)
+{
+	FString Out;
+#if !UE_BUILD_SHIPPING
+	for (TActorIterator<ARocketSiteBase> It(WorldContext ? WorldContext->GetWorld() : nullptr); It; ++It)
+	{
+		if (Put.Num() > 0)
+		{
+			It->ApplyLoadedWork(Put, Look);
+		}
+		TArray<uint8> Work;
+		int32 Its = 0;
+		It->SaveWork(Work, Its);
+		Out = FString::Printf(TEXT("%d:"), Its);
+		for (const uint8 V : Work)
+		{
+			Out += FString::Printf(TEXT(" %d"), V);
+		}
+		break;
+	}
+#endif
+	return Out;
+}
+
+void URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)
+{
+#if !UE_BUILD_SHIPPING
+	// Later: called from Python itself the messages to his machine would stay on this one
+	RunLater(Prisoner ? Prisoner->GetWorld() : nullptr, 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner), Kind, Kg]()
+	{
+		for (int32 i = 0; Who.IsValid() && i < static_cast<int32>(ESeaCatchType::Count); ++i)
+		{
+			if (FRYSeaCatch::RowName(static_cast<ESeaCatchType>(i)) == Kind)
+			{
+				AFishSurgery::BeginWithFish(Who.Get(), FRYSeaCatch::FishItem(static_cast<ESeaCatchType>(i), Kg));
+			}
+		}
+	});
+#endif
 }
 
 FTransform URYTestLibrary::GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist, FVector PunchAt, float PunchSeconds)

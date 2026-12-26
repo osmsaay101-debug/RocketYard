@@ -242,9 +242,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static AActor* PopFindForTest(UObject* WorldContext, FName Row, FVector Where, int32 Wear = 0);
 
+	/** G-175: every piece that lies about or is carried: "row stone luck wear goods variant kg x y z", one a line */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	static TArray<FString> ListPiecesForTest(UObject* WorldContext);
+
+	/** G-175, server: seconds he still has to sit in the solitary cell */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	static float GetSolitaryLeftForTest(ACH_Prisoner* Prisoner);
+
+	/** G-175, server: what is kept at the rocket's rig, "look: bytes"; Put not empty: that is kept there now */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FString RocketWorkForTest(UObject* WorldContext, const TArray<uint8>& Put, int32 Look);
+
 	/** G-175, server: he lays a fish before him and begins to work on it */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
-	static AActor* LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg);
+	static void LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg);
 
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);

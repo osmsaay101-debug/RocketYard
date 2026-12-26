@@ -527,6 +527,8 @@ protected:
 	/** G-173: how this rocket's boards are laid out (RYRocket::PaLook): the server throws it once, all see the same rivets and cables */
 	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
 	uint8 TaskLook = 0;
+	/** G-175, server: it came with the save */
+	bool bLookLoaded = false;
 	UFUNCTION()
 	void OnRep_TaskLook();
 	/** What lies on the middle board, and the show before the launch: each machine has its own */

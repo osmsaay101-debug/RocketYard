@@ -145,6 +145,7 @@ void ARocketSiteBase::ApplyLoadedWork(const TArray<uint8>& InWork, int32 InLook)
 		return; // from an older save
 	}
 	TaskLook = static_cast<uint8>(FMath::Clamp(InLook, 0, 250)); // the kept work belongs to it
+	bLookLoaded = true;
 	OnRep_TaskLook();
 	KeptWork.Part = static_cast<uint8>(PartsBuilt);
 	KeptWork.Data = InWork;
