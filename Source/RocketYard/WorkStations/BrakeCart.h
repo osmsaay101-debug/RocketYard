@@ -2,6 +2,7 @@
 // Down it rolls by itself, faster and faster: whoever stands at the brake holds [E]. A bend taken too fast tips it over.
 // Up it is pushed from behind. The hopper comes off the chassis, is carried away and emptied at the upper station.
 // The server moves the cart along the track; the others follow its place and speed. Nobody sends more than "this key".
+// G-174: whoever leans on it takes it along at his pace, up and down; without hands and riders the brake catches by itself.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,6 +30,8 @@ struct FCaveCartMotion
 	UPROPERTY() float Time = 0.f;
 	/** The brake is set: the cart stands */
 	UPROPERTY() bool bLocked = true;
+	/** G-174: nobody set it, it caught by itself: whoever pushes the cart frees it. false = set by hand, it holds against pushing too */
+	UPROPERTY() bool bLoose = true;
 	/** Somebody pulls the brake right now */
 	UPROPERTY() bool bBraking = false;
 	/** Lies on its side: -1 or 1; 0 = stands on the rails */
@@ -69,15 +72,22 @@ public:
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
-	/** Line for somebody who rides the cart or carries the hopper, whatever he looks at; empty for everybody else */
+	/** Line for somebody who rides the cart, leans on it or carries the hopper; empty for everybody else */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
 	/** The cart this prisoner sits in or stands on the step of */
 	static ABrakeCart* RiddenBy(const ACH_Prisoner* Prisoner);
 
 	/** G-73: true while he pushes a cart. Good for every machine: his own knows it at once, the others hear it from the server */
 	static bool GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out);
+	/** G-174: the cart he leans on right now, as far as this machine knows */
+	static ABrakeCart* PushedBy(const ACH_Prisoner* Who);
+	/** G-174: the cart whose brake is his [E] while he leans on it, from either end; null when somebody stands at the brake or [E] does
+	 *  something to what he looks at */
+	static ABrakeCart* BrakeInHands(const ACH_Prisoner* Who);
+	/** G-174, server: [E] of somebody who leans on a cart */
+	static void PushKey(ACH_Prisoner* Who);
 
-	/** Server: the [E] key of somebody who rides (the brakeman holds it) */
+	/** Server: the [E] key of somebody who rides (the brakeman holds it; G-174: with nobody on the step whoever sits in the tub) */
 	void SeatKey(ACH_Prisoner* Rider, bool bDown);
 	/** Server: gets off beside the track */
 	void GetOff(ACH_Prisoner* Rider);
@@ -105,6 +115,19 @@ public:
 
 	/** Pictures: puts the cart somewhere at once */
 	void Debug_Put(ADailyCave* InCave, float Along, int32 Tipped);
+
+	/** G-174, tests: where it is on the track (cm, 0 = in the elevator), how fast it goes (> 0 = downhill), whether the brake is set */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") float GetAlong() const { return Motion.Along; }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") float GetRollSpeed() const { return Motion.Speed; }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") bool IsBrakeSet() const { return Motion.bLocked; }
+	/** G-174, tests: set by hand: it holds against pushing too */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") bool IsBrakeSetByHand() const { return Motion.bLocked && !Motion.bLoose; }
+	/** G-174, tests: how much the track falls there (cm/s per second along it) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") float GetPullAt(float Along) const;
+	/** G-174, tests: the middle of a prisoner who stands Gap cm before one end of the cart, ready to push it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") FVector GetPushPlace(bool bUphill, float Gap) const;
+	/** G-174, tests, server: puts the cart onto the track, brake set by itself or by hand */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Test") void Debug_PlaceCart(float Along, bool bByHand);
 
 	/** G-73, pictures in the editor: he pushes it, the cart rolls at this speed (> 0 = downhill) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Push(ACH_Prisoner* Who, float Speed);
@@ -141,13 +164,29 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Crash(FVector_NetQuantize Loc, float Strength);
 
 private:
+	/** RocketYard.BrakeCart */
+	friend struct FRYBrakeCartProbe;
+
 	void ServerMove(float DeltaSeconds);
 	void ServerHits();
-	/** Speed the people behind the cart can give it; the sign is the way they push */
-	float ServerPush();
-	/** He walks against one end of the cart: -1 = from behind (downhill), 1 = from the front, 0 = he does not */
-	int32 PushSide(const ACH_Prisoner* Who) const;
+	/** Speed the people behind the cart can give it; the sign is the way they push. false = nobody leans on it */
+	bool ServerPush(float& OutSpeed);
+	/** He walks against one end of the cart: -1 = from behind (downhill), 1 = from the front, 0 = he does not. bAlready: he did just now */
+	int32 PushSide(const ACH_Prisoner* Who, bool bAlready) const;
 	void TickPushers();
+	/** G-174, server: the brake is on, by itself or by somebody's hand */
+	void Catch(bool bByItself);
+	/** G-174, server: the brake is off */
+	void LetGo();
+	/** G-174: [E] of this rider is the brake: he stands on the step, or sits in the tub while nobody stands there */
+	bool HasBrake(const ACH_Prisoner* Rider) const;
+	bool IsRidden() const;
+	/** G-174: he stands or crouches on the cart */
+	bool StandsOnIt(const ACH_Prisoner* Who) const;
+	/** G-174, server: out of the way of the cart: to the side with room, nearer one first, or ahead of it. Side = how far he is from its middle */
+	FVector OutOfWay(const ACH_Prisoner* Who, double Side, const FVector& Way, const FVector& Across, float Fast) const;
+	/** G-174: one hears the shoe go on and off, on every machine */
+	void HearBrake();
 	void Tip(int32 Side);
 	void ThrowOff(ACH_Prisoner* Rider, const FVector& Speed);
 	void Send(bool bNow);
@@ -170,13 +209,25 @@ private:
 	float NextSpark = 0.f;
 	/** This machine's own prisoner has leaned on it until then */
 	double OwnPushUntil = 0.0;
+	/** 1 = set, 0 = off, -1 = not looked at yet */
+	int8 HeardBrake = -1;
 
 	// server only
 	float NextSend = 0.f;
-	float StoodSince = 0.f;
-	float LastPush = 0.f;
 	bool bKeyDown = false;
-	TMap<TWeakObjectPtr<ACH_Prisoner>, float> HitAt;
+	/** G-174: whose key that is */
+	TWeakObjectPtr<ACH_Prisoner> KeyOf;
+	/** G-174: the last moment somebody leaned on it, the pace he wanted, and for how long he has been at it */
+	double HandsAt = -100.0;
+	float HandsSpeed = 0.f;
+	float HandsFor = 0.f;
+	/** G-174: the brake caught then */
+	double CaughtAt = -100.0;
+	/** G-174: somebody let it run without having it in his hands (the lever, the tremor); from the elevator only as far as the hall */
+	bool bLetRun = false;
+	bool bSprung = false;
+	bool bHadBrakeman = false;
+	TMap<TWeakObjectPtr<ACH_Prisoner>, double> HitAt;
 	TSet<TWeakObjectPtr<ACH_Prisoner>> Pushers;
 	TMap<TWeakObjectPtr<ACH_Prisoner>, double> PushedAt;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
@@ -244,6 +295,8 @@ public:
 	float FillPart() const;
 	EHopperPlace Where() const { return Spot.Kind; }
 	void PutOnCart();
+	/** G-174: [E] does something to the point of it he looks at: his loot goes in, or he steals */
+	bool WantsUseKey(const ACH_Prisoner* Who, const FVector& HitWorld) const;
 	/** Pictures */
 	void Debug_Put(EHopperPlace Kind, const FVector& At, int32 InStone, int32 InFinds, int32 NumKinds);
 
