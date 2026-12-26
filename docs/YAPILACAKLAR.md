@@ -4580,6 +4580,14 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] File durunca hesap duruyor.
     - [ ] Resimde file direklerden kopmuyor.
     - [ ] Kullanıcı oyunda denedi.
+- [ ] **G-193** Basketbol atışı: yalnız bir çizgi, yavaş dolan ve dolu kalan güç barı — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-193-atis-cizgisi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Sports/COMP_Sports.*`, `Player/COMP_PrisonerInteraction.*`
+  - **Sorun:** (2026-12-26, kullanıcı) "basketbol atarken çıkan çizgi güzel olmamış sadece topun gideceği yere bir çizgi gözüksün yeter güç barı da daha yavaş dolsun ve dolduktan sonra geri boşalmasın."
+  - **Yapılacak:** Kalın boru, yerdeki halka ve direk gitsin; topun gideceği yere tek ince çizgi kalsın. Güç barı yavaş dolsun, dolunca bırakana kadar dolu kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun resminde yalnız ince bir çizgi var; halka ve direk yok.
+    - [ ] Oyun testinde bar dolduktan sonra dolu kalıyor ve top çizginin bittiği yere gidiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
