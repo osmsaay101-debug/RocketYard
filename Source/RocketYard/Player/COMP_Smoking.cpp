@@ -4,16 +4,20 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/SeatedGameTable.h"
+#include "Activities/TableTea.h"
 #include "Animation/AnimSequence.h"
+#include "Blueprint/UserWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
@@ -26,6 +30,8 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
+#include "TimerManager.h"
+#include "UI/WBP_SmokeHud.h"
 
 namespace SmokingLocal
 {
@@ -35,8 +41,10 @@ namespace SmokingLocal
 	constexpr float BlowSeconds = 1.2f;
 	constexpr float CoughSeconds = 1.4f;
 	constexpr float FlickSeconds = 0.7f;
+	constexpr float AshSeconds = 1.15f;
+	constexpr float StubSeconds = 1.35f;
 	/** By ERYSmokeFx */
-	constexpr float Long[] = { 0.f, TakeOutSeconds, LightSeconds, BlowSeconds, BlowSeconds, CoughSeconds, FlickSeconds };
+	constexpr float Long[] = { 0.f, TakeOutSeconds, LightSeconds, BlowSeconds, BlowSeconds, CoughSeconds, FlickSeconds, AshSeconds, StubSeconds };
 	/** He can draw again so soon after he let go */
 	constexpr float NextDraw = 0.45f;
 	/** The cigarette is out of the pack; the flame burns from .. to, and it has caught then; the butt leaves the fingers */
@@ -47,6 +55,26 @@ namespace SmokingLocal
 	constexpr float LetsGo = 0.3f;
 	/** The smoke streams out from then on */
 	constexpr float BlowFrom = 0.22f;
+
+	// ---- G-174: at an ashtray (SM_Yard_Ashtray: its rim is 2.62 cm high, the ash in it 1 cm)
+	/** The hand is over it; it taps twice; it goes back from then on */
+	constexpr float TrayThere = 0.36f;
+	constexpr float AshTaps[] = { 0.46f, 0.70f };
+	constexpr float AshBack = 0.82f;
+	/** Pressed onto the bottom; the fingers let go of it */
+	constexpr float StubDown = 0.5f;
+	constexpr float StubLetsGo = 0.95f;
+	/** So much paper a stubbed one has at most, and how large it lies there */
+	constexpr float StubShare = 0.2f;
+	constexpr double StubScale = 0.65;
+	/** With less paper than this it is the butt that flies */
+	constexpr float ButtShare = 0.12f;
+	/** Half as thick as SM_Cigarette is */
+	constexpr float CigaretteRadius = 0.57f;
+	/** What he throws or what another machine threw is not shown twice within so long */
+	constexpr double AnswerSeconds = 2.0;
+	/** The empty pack flies so long before the lighter is away */
+	constexpr float PackThrown = LightSeconds - 0.14f;
 	/** G-142: over a table it is a smaller cloud that is gone sooner, or nobody would see his cards */
 	constexpr float TableCloud = 0.6f;
 
@@ -104,13 +132,19 @@ UCOMP_Smoking::UCOMP_Smoking()
 	UAnimSequence* TakeOutClip = RY_SMOKE_CLIP("Smoke_TakeOut");
 	UAnimSequence* FlickClip = RY_SMOKE_CLIP("Smoke_Flick");
 	UAnimSequence* BlowClip = RY_SMOKE_CLIP("Smoke_Blow");
-	Clips.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough"), FlickClip };
+	UAnimSequence* PressClip = RY_SMOKE_CLIP("Press");
+	Clips.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough"), FlickClip, FlickClip, PressClip };
 	Clips.Draw = RY_SMOKE_CLIP("Smoke_Draw");
 	FRYSmokeClips& Zargana = BodyClips.Add(TEXT("SK_Zargana"));
 	BlowClip = RY_SMOKE_CLIP("Smoke_Blow_Zargana");
-	Zargana.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light_Zargana"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough_Zargana"), FlickClip };
+	Zargana.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light_Zargana"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough_Zargana"), FlickClip, FlickClip, PressClip };
 	Zargana.Draw = RY_SMOKE_CLIP("Smoke_Draw_Zargana");
 	BodyClips.Add(TEXT("SK_Av_Body"), FRYSmokeClips(Zargana)); // G-161: the shared body's mouth is where Zargana's was
+	SeatedReach = RY_SMOKE_CLIP("Sit_Okey_Play");
+	for (double& Once : BeganHimself)
+	{
+		Once = -100.0;
+	}
 
 	PackSound = RY_SMOKE_SOUND("SFX_Smoke_Pack");
 	LighterOpenSound = RY_SMOKE_SOUND("SFX_Lighter_Open");
@@ -129,16 +163,30 @@ void UCOMP_Smoking::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UCOMP_Smoking, State);
 	DOREPLIFETIME_CONDITION(UCOMP_Smoking, Packs, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_Smoking, Brand, COND_OwnerOnly);
 }
 
 void UCOMP_Smoking::BeginPlay()
 {
 	Super::BeginPlay();
 	Prisoner()->GetToolsComponent()->AddTickPrerequisiteComponent(this); // the own hands follow what is shown here in the same frame
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		GetWorld()->GetTimerManager().SetTimer(HudTimer, this, &UCOMP_Smoking::RefreshHud, 0.1f, true);
+	}
 }
 
 void UCOMP_Smoking::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(HudTimer);
+	}
+	if (Hud)
+	{
+		Hud->RemoveFromParent();
+		Hud = nullptr;
+	}
 	HideAll();
 	Super::EndPlay(Reason);
 }
@@ -219,6 +267,10 @@ void UCOMP_Smoking::OnRep_State()
 	{
 		bHeld = false;
 	}
+	if (!State.bLit)
+	{
+		LetGoAt = -100.0; // the answer is here, or a new one is
+	}
 	Wake();
 }
 
@@ -250,15 +302,48 @@ bool UCOMP_Smoking::HasRoomFor(FName InBrand, int32 Count) const
 
 int32 UCOMP_Smoking::RoomFor(FName InBrand) const
 {
-	int32 Room = PocketRoom;
-	for (const FRYPocketPack& P : GetPacks()) // with the unlit one in his hand: it goes back there
+	const FRYPocketPack* Its = PackOf(InBrand);
+	return FMath::Max(0, PocketRoom - (Its ? Its->Count : 0));
+}
+
+int32 UCOMP_Smoking::PackSizeOf(FName InBrand) const
+{
+	const ADormCanteen* Canteen = ADormCanteen::Get(this);
+	const FRYCanteenRow* Its = Canteen ? Canteen->RowOf(Canteen->NumberOf(InBrand)) : nullptr;
+	return Its && Its->Kind == ECanteenKind::Cigarette ? FMath::Max(1, Its->Uses) : 20;
+}
+
+FName UCOMP_Smoking::BrandInHand() const
+{
+	const ADormCanteen* Canteen = IsOut() ? ADormCanteen::Get(this) : nullptr;
+	return Canteen ? Canteen->NameOf(State.Product) : NAME_None;
+}
+
+bool UCOMP_Smoking::GetOpenPack(int32& OutLeft, int32& OutSize, int32& OutMore) const
+{
+	const FName InHand = BrandInHand();
+	const FRYPocketPack* Its = PackOf(InHand.IsNone() ? Brand : InHand);
+	if (!Its && InHand.IsNone() && Packs.Num() > 0)
 	{
-		if (P.Brand == InBrand)
-		{
-			Room -= P.Count;
-		}
+		Its = &Packs[0]; // as TakeOut does it
 	}
-	return FMath::Max(0, Room);
+	const FName Which = Its ? Its->Brand : InHand;
+	OutSize = Its && Its->PackSize > 0 ? Its->PackSize : PackSizeOf(Which);
+	OutLeft = LeftInPack(Its ? Its->Count : 0, OutSize);
+	OutMore = Its ? (Its->Count - 1) / OutSize : 0;
+	return !Which.IsNone();
+}
+
+FString UCOMP_Smoking::GetPackText() const
+{
+	int32 Left = 0, Size = 0, More = 0;
+	return GetOpenPack(Left, Size, More) ? FString::Printf(TEXT("%d/%d"), Left, Size) : FString();
+}
+
+bool UCOMP_Smoking::IsLastOfPack() const
+{
+	const FRYPocketPack* Its = PackOf(BrandInHand());
+	return Its && LeftInPack(Its->Count, Its->PackSize) == 1;
 }
 
 bool UCOMP_Smoking::ServerAdd(FName InBrand, int32 Count)
@@ -274,25 +359,9 @@ bool UCOMP_Smoking::ServerAdd(FName InBrand, int32 Count)
 		Mine->Brand = InBrand;
 	}
 	Mine->Count += Count;
+	Mine->PackSize = PackSizeOf(InBrand);
 	Brand = InBrand; // the new ones first
 	return true;
-}
-
-TArray<FRYPocketPack> UCOMP_Smoking::GetPacks() const
-{
-	TArray<FRYPocketPack> All = Packs;
-	const ADormCanteen* Canteen = IsOut() && !State.bLit ? ADormCanteen::Get(this) : nullptr;
-	if (const FName InHand = Canteen ? Canteen->NameOf(State.Product) : NAME_None; !InHand.IsNone())
-	{
-		FRYPocketPack* Its = All.FindByPredicate([InHand](const FRYPocketPack& P) { return P.Brand == InHand; });
-		if (!Its)
-		{
-			Its = &All.AddDefaulted_GetRef();
-			Its->Brand = InHand;
-		}
-		++Its->Count;
-	}
-	return All;
 }
 
 void UCOMP_Smoking::RestorePacks(const TArray<FRYPocketPack>& Saved)
@@ -300,7 +369,9 @@ void UCOMP_Smoking::RestorePacks(const TArray<FRYPocketPack>& Saved)
 	Packs.Reset();
 	for (const FRYPocketPack& P : Saved)
 	{
-		ServerAdd(P.Brand, FMath::Clamp(P.Count, 0, PocketRoom));
+		// G-174: a pack held four or five when this was saved: whatever was left of them is a full one of today
+		const int32 Count = P.PackSize > 0 || P.Count <= 0 ? P.Count : PackSizeOf(P.Brand);
+		ServerAdd(P.Brand, FMath::Clamp(Count, 0, PocketRoom));
 	}
 }
 
@@ -311,6 +382,15 @@ void UCOMP_Smoking::Server_Wish_Implementation(ERYSmokeWish Wish)
 	if (State.bDrawing && (Wish == ERYSmokeWish::DrawOff || Wish == ERYSmokeWish::Ring))
 	{
 		EndDraw(Wish == ERYSmokeWish::Ring);
+		return;
+	}
+	if (Wish == ERYSmokeWish::Flick)
+	{
+		// G-174: at any moment, also in the middle of a draw. How often: once per cigarette, then it is not lit any more
+		if (IsLit())
+		{
+			Flick();
+		}
 		return;
 	}
 	const double T = Now();
@@ -375,8 +455,31 @@ void UCOMP_Smoking::Server_Wish_Implementation(ERYSmokeWish Wish)
 			}
 		}
 		break;
+	case ERYSmokeWish::Ash:
+	case ERYSmokeWish::Stub:
+		// How far: the ashtray of the table he sits at, or one that the server finds beside the body it has for him
+		if (FTransform There; IsLit() && CanSmoke() && ATableTea::FindAshtray(Prisoner(), There))
+		{
+			if (Wish == ERYSmokeWish::Stub)
+			{
+				LoseIt(ERYSmokeFx::Stub, SmokingLocal::StubSeconds);
+				break;
+			}
+			BusyUntil = T + SmokingLocal::AshSeconds;
+			Multicast_Fx(ERYSmokeFx::Ash, 0);
+		}
+		break;
 	default:
 		break;
+	}
+}
+
+void UCOMP_Smoking::Server_SipTea_Implementation()
+{
+	// Who, how far, how often: ATableTea::ServerSip. It only finds the table whose stool the owner of this component sits on
+	if (ATableTea* Tea = ATableTea::Of(ASeatedGameTable::SatOn(Prisoner())))
+	{
+		Tea->ServerSip(Prisoner());
 	}
 }
 
@@ -413,12 +516,7 @@ void UCOMP_Smoking::TakeOut()
 		SmokingLocal::Tell(P, TEXT("Önce ellerini boşalt."));
 		return;
 	}
-	Brand = From->Brand;
-	if (--From->Count <= 0)
-	{
-		const FName Empty = From->Brand;
-		Packs.RemoveAll([Empty](const FRYPocketPack& Old) { return Old.Brand == Empty; });
-	}
+	Brand = From->Brand; // it still counts to the pack until it is lit (SpendOne)
 	State = FRYSmokeState();
 	State.Product = static_cast<uint8>(Product);
 	PaperLeft = 1.f;
@@ -433,30 +531,35 @@ void UCOMP_Smoking::Light()
 	bLightNext = false;
 	LitAt = Now() + SmokingLocal::Caught;
 	BusyUntil = Now() + SmokingLocal::LightSeconds;
-	Multicast_Fx(ERYSmokeFx::Light, 0);
+	Multicast_Fx(ERYSmokeFx::Light, IsLastOfPack() ? 255 : 0);
+}
+
+void UCOMP_Smoking::SpendOne()
+{
+	const FName InHand = BrandInHand();
+	FRYPocketPack* Its = PackOf(InHand);
+	if (!Its)
+	{
+		return;
+	}
+	const bool bLast = IsLastOfPack();
+	const int32 Rest = --Its->Count;
+	if (Rest <= 0)
+	{
+		Packs.RemoveAll([InHand](const FRYPocketPack& Old) { return Old.Brand == InHand; });
+	}
+	if (bLast)
+	{
+		SmokingLocal::Tell(Prisoner(), Rest > 0 ? TEXT("Paket bitti, yenisini açtın.") : TEXT("Paketin son sigarası. Yenisi koğuş kantininde."));
+	}
 }
 
 void UCOMP_Smoking::PutBack()
 {
 	bLightNext = false;
-	const ADormCanteen* Canteen = ADormCanteen::Get(this);
-	const FName InHand = Canteen ? Canteen->NameOf(State.Product) : NAME_None;
-	State.Product = FRYSmokeState::NoProduct;
+	State.Product = FRYSmokeState::NoProduct; // it never left the count
 	State.bDrawing = false;
 	LitAt = 0.0;
-	if (!InHand.IsNone())
-	{
-		if (FRYPocketPack* Its = PackOf(InHand))
-		{
-			++Its->Count; // it came from there: there is room
-		}
-		else
-		{
-			FRYPocketPack& New = Packs.InsertDefaulted_GetRef(0);
-			New.Brand = InHand;
-			New.Count = 1;
-		}
-	}
 	Changed();
 }
 
@@ -482,12 +585,17 @@ void UCOMP_Smoking::Cough()
 
 void UCOMP_Smoking::Flick()
 {
+	LoseIt(ERYSmokeFx::Flick, SmokingLocal::FlickSeconds);
+}
+
+void UCOMP_Smoking::LoseIt(ERYSmokeFx Fx, float Seconds)
+{
 	State.Product = FRYSmokeState::NoProduct;
 	State.bDrawing = State.bLit = false;
 	FlickAt = LitAt = 0.0;
-	BusyUntil = Now() + SmokingLocal::FlickSeconds;
+	BusyUntil = Now() + Seconds;
 	Changed();
-	Multicast_Fx(ERYSmokeFx::Flick, 0);
+	Multicast_Fx(Fx, 0);
 }
 
 bool UCOMP_Smoking::ServerDrop()
@@ -502,11 +610,9 @@ bool UCOMP_Smoking::ServerDrop()
 		return true;
 	}
 	ADormCanteen* Canteen = ADormCanteen::Get(this);
-	const FName InHand = Canteen ? Canteen->NameOf(State.Product) : NAME_None;
+	const FName InHand = BrandInHand();
 	const FRYPocketPack* Its = PackOf(InHand);
-	const uint8 Product = State.Product;
-	const int32 Count = 1 + (Its ? Its->Count : 0);
-	if (!Canteen || !Canteen->ServerLayDown(Prisoner(), Product, Count))
+	if (!Canteen || !Its || !Canteen->ServerLayDown(Prisoner(), State.Product, Its->Count))
 	{
 		return false;
 	}
@@ -533,6 +639,7 @@ void UCOMP_Smoking::ServerTick(float DeltaTime)
 	if (LitAt > 0.0 && T >= LitAt)
 	{
 		LitAt = 0.0;
+		SpendOne();
 		State.bLit = true;
 		Changed();
 	}
@@ -569,10 +676,15 @@ void UCOMP_Smoking::ServerTick(float DeltaTime)
 // The player's own machine
 // =====================================================================================================================
 
-void UCOMP_Smoking::HandleKey()
+bool UCOMP_Smoking::KeysAreHis() const
 {
 	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
-	if (PC && !PC->bShowMouseCursor && !Prisoner()->IsTased() && !Prisoner()->IsAdminSpectating())
+	return PC && !PC->bShowMouseCursor && !Prisoner()->IsTased() && !Prisoner()->IsAdminSpectating();
+}
+
+void UCOMP_Smoking::HandleKey()
+{
+	if (KeysAreHis())
 	{
 		if (IsOut() && AtTable())
 		{
@@ -580,8 +692,121 @@ void UCOMP_Smoking::HandleKey()
 			bKeyHeld = bHeld;
 			return;
 		}
-		Server_Wish(ERYSmokeWish::Key);
+		if (!HandleFlickKey())
+		{
+			Server_Wish(ERYSmokeWish::Key);
+		}
 	}
+}
+
+void UCOMP_Smoking::WishAtOnce(ERYSmokeWish Wish, ERYSmokeFx Fx)
+{
+	BeganHimself[static_cast<int32>(Fx)] = Now();
+	Begin(Fx, 0.f);
+	Server_Wish(Wish);
+}
+
+bool UCOMP_Smoking::HandleFlickKey()
+{
+	if (!IsOut() || !KeysAreHis() || Now() - LetGoAt < SmokingLocal::AnswerSeconds)
+	{
+		return false;
+	}
+	if (Act == ERYSmokeFx::Light || Act == ERYSmokeFx::Flick || Act == ERYSmokeFx::Stub)
+	{
+		return true; // it is just catching fire, or it is on its way already
+	}
+	if (!State.bLit)
+	{
+		return false; // that puts it back into the pack, or lays the pack down
+	}
+	bKeyHeld = false;
+	AshKeySince = -1.0;
+	WishAtOnce(ERYSmokeWish::Flick, ERYSmokeFx::Flick);
+	return true;
+}
+
+bool UCOMP_Smoking::SeesAshtray() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	FTransform There;
+	if (!ATableTea::FindAshtray(P, There))
+	{
+		return false;
+	}
+	// On his feet he looks roughly there; the server measures how far it is
+	return AtTable() || ((There.GetLocation() - P->GetPawnViewLocation()).GetSafeNormal() | P->GetControlRotation().Vector()) > 0.6;
+}
+
+void UCOMP_Smoking::WishAtTray(ERYSmokeWish Wish, ERYSmokeFx Fx)
+{
+	if (IsLit() && !bHeld && !State.bDrawing && Now() >= LocalBusyUntil && Now() - LetGoAt > SmokingLocal::AnswerSeconds && KeysAreHis() && CanSmoke() && SeesAshtray())
+	{
+		WishAtOnce(Wish, Fx);
+	}
+}
+
+void UCOMP_Smoking::HandleAshKey()
+{
+	AshKeySince = IsLit() && KeysAreHis() ? Now() : -1.0; // TickComponent sees when it has been held long enough
+}
+
+void UCOMP_Smoking::HandleAshKeyRelease()
+{
+	const bool bShort = AshKeySince >= 0.0;
+	AshKeySince = -1.0;
+	if (bShort)
+	{
+		WishAtTray(ERYSmokeWish::Ash, ERYSmokeFx::Ash);
+	}
+}
+
+void UCOMP_Smoking::HandleTeaKey()
+{
+	// The glass goes to the lips: not while the cigarette is there
+	if (KeysAreHis() && !bHeld && Act != ERYSmokeFx::Light && ATableTea::CanSip(Prisoner()))
+	{
+		Server_SipTea();
+	}
+}
+
+void UCOMP_Smoking::Debug_Key(const FString& Key, bool bDown)
+{
+	if (Key == TEXT("7"))
+	{
+		bDown ? HandleKey() : HandleKeyRelease();
+	}
+	else if (Key == TEXT("R"))
+	{
+		bDown ? HandleAshKey() : HandleAshKeyRelease();
+	}
+	else if (Key == TEXT("Q") && bDown)
+	{
+		HandleFlickKey();
+	}
+	else if (Key == TEXT("LMB"))
+	{
+		bDown ? static_cast<void>(HandlePress()) : HandleRelease();
+	}
+	else if (Key == TEXT("X") && bDown)
+	{
+		HandleTeaKey();
+	}
+}
+
+FString UCOMP_Smoking::Debug_Why() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
+	return FString::Printf(TEXT("act %d keys %d can %d (slot %d hold %d table %d tased %d up %d hands %d carries %d fish %d treat %d drink %d swims %d) held %d draws %d busy %.2f letgo %.2f tray %d"),
+		static_cast<int32>(Act), KeysAreHis(), CanSmoke(), P->GetEquippedToolSlot(), ADormCanteen::CanHold(P), AtTable(), P->IsTased(), P->IsGettingUp(), P->IsHandsUp(), P->GetCarriedActor() != nullptr,
+		P->GetHeldFloppingFish() != nullptr, ADormCanteen::TreatOf(P) != nullptr, AClubStage::DrinkOf(P) != nullptr, Move && Move->IsSwimming(), bHeld, State.bDrawing,
+		LocalBusyUntil - Now(), Now() - LetGoAt, SeesAshtray());
+}
+
+FString UCOMP_Smoking::Debug_State() const
+{
+	return FString::Printf(TEXT("%d %d %s"), static_cast<int32>(State.Product), State.bLit ? 1 : 0, *GetPackText());
 }
 
 void UCOMP_Smoking::HandleKeyRelease()
@@ -605,10 +830,10 @@ bool UCOMP_Smoking::HandlePress()
 	}
 	if (!State.bLit)
 	{
-		Begin(ERYSmokeFx::Light, 0.f); // at once on his own screen
+		Begin(ERYSmokeFx::Light, IsLastOfPack() ? 1.f : 0.f); // at once on his own screen
 		Server_Wish(ERYSmokeWish::Light);
 	}
-	else if (State.Left > 0)
+	else if (State.Left > 0 && T - LetGoAt > SmokingLocal::AnswerSeconds)
 	{
 		bHeld = true;
 		HeldSince = T;
@@ -669,8 +894,58 @@ FText UCOMP_Smoking::GetPrompt() const
 		// He is told twice, then the view is free
 		return TimesDrawn < 2 ? FText::FromString(TEXT("[Sol Tık] Basılı tut: içine çek, bırak: üfle")) : FText::GetEmpty();
 	}
-	const FString Others = Packs.Num() > 1 || (Packs.Num() == 1 && Packs[0].Brand != ADormCanteen::Get(this)->NameOf(State.Product)) ? TEXT("   -   [Sağ Tık] Başka marka") : TEXT("");
+	const FString Others = Packs.Num() > 1 ? TEXT("   -   [Sağ Tık] Başka marka") : TEXT("");
 	return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s Yak%s"), *R->DisplayName.ToString(), *Others));
+}
+
+bool UCOMP_Smoking::GetHud(FRYSmokeHud& Out) const
+{
+	Out = FRYSmokeHud();
+	if (!KeysAreHis())
+	{
+		return false; // a window is open
+	}
+	Out.bAtTable = AtTable();
+	const bool bHas = GetOpenPack(Out.Left, Out.Size, Out.More);
+	const bool bSmokes = IsOut() && Now() - LetGoAt > SmokingLocal::AnswerSeconds;
+	Out.bCounts = bSmokes || (Out.bAtTable && bHas);
+	if (bSmokes && State.bLit)
+	{
+		Out.Say(TEXT("Q"), TEXT("Fırlat"));
+		if (SeesAshtray())
+		{
+			Out.Say(TEXT("R"), TEXT("Kül dök, basılı tut: söndür"));
+		}
+	}
+	else if (Out.bAtTable && !bSmokes && bHas)
+	{
+		Out.Say(TEXT("7"), TEXT("Sigara yak"));
+	}
+	if (const int32 Sips = Out.bAtTable ? ATableTea::SipsBefore(Prisoner()) : INDEX_NONE; Sips != INDEX_NONE)
+	{
+		Sips > 0 ? Out.Say(TEXT("X"), TEXT("Çay iç")) : Out.Say(TEXT(""), TEXT("Çay bitti, kantinden doldur"));
+	}
+	return Out.bCounts || Out.Lines.Num() > 0;
+}
+
+void UCOMP_Smoking::RefreshHud()
+{
+	const ACH_Prisoner* P = Prisoner();
+	APlayerController* PC = P->IsLocallyControlled() ? Cast<APlayerController>(P->GetController()) : nullptr;
+	FRYSmokeHud Says;
+	const bool bShown = PC && PC->GetLocalPlayer() && GetHud(Says);
+	if (bShown && !Hud)
+	{
+		Hud = CreateWidget<UWBP_SmokeHud>(PC, UWBP_SmokeHud::StaticClass());
+		if (Hud)
+		{
+			Hud->AddToViewport(-2); // below the HUD (0) and the one of the stations (-1)
+		}
+	}
+	if (Hud)
+	{
+		Hud->Show(bShown ? &Says : nullptr);
+	}
 }
 
 // =====================================================================================================================
@@ -687,6 +962,11 @@ void UCOMP_Smoking::Multicast_Fx_Implementation(ERYSmokeFx Fx, uint8 Amount)
 	if (bForeseen && Prisoner()->IsLocallyControlled() && Act == Fx && ActAge < 0.8f)
 	{
 		return; // his own screen has not waited for it
+	}
+	if (double& Once = BeganHimself[static_cast<int32>(Fx)]; Now() - Once < SmokingLocal::AnswerSeconds)
+	{
+		Once = -100.0; // G-174: neither for this
+		return;
 	}
 	Begin(Fx, Amount / 255.f);
 }
@@ -711,15 +991,24 @@ void UCOMP_Smoking::Begin(ERYSmokeFx Fx, float Amount)
 	ActAmount = Amount;
 	ActStep = 0;
 	PuffDebt = 0.f;
-	if (Fx == ERYSmokeFx::Cough || Fx == ERYSmokeFx::Flick)
+	const bool bAtTray = Fx == ERYSmokeFx::Ash || Fx == ERYSmokeFx::Stub;
+	if (Fx == ERYSmokeFx::Cough || Fx == ERYSmokeFx::Flick || bAtTray)
 	{
 		bHeld = false; // the server ended the draw
+	}
+	bPackEmpty = Fx == ERYSmokeFx::Light && Amount > 0.5f;
+	bTrayKnown = bAtTray && ATableTea::FindAshtray(Prisoner(), Tray);
+	if (Fx == ERYSmokeFx::TakeOut)
+	{
+		PackClock = 0.f;
+		LetGoAt = -100.0;
 	}
 	LocalBusyUntil = Now() + (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring ? SmokingLocal::NextDraw : SmokingLocal::Long[static_cast<int32>(Fx)]);
 	const USkeletalMeshComponent* Body = Prisoner()->GetMesh();
 	const TArray<TObjectPtr<UAnimSequence>>& Shots = ClipsOf(Body ? Body->GetSkeletalMeshAsset() : nullptr).Shots;
 	const bool bToTable = AtTable() && (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring); // the hand goes back onto the table; the clip would end it below the top
-	Prisoner()->PlayOneShot(!bToTable && Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
+	UAnimSequence* Clip = !bToTable && Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr;
+	Prisoner()->PlayOneShot(bAtTray && AtTable() ? SeatedReach.Get() : Clip);
 	switch (Fx)
 	{
 	case ERYSmokeFx::TakeOut:
@@ -841,7 +1130,12 @@ bool UCOMP_Smoking::WasOnScreen() const
 
 void UCOMP_Smoking::HideAll()
 {
-	for (TObjectPtr<UStaticMeshComponent>* C : { &Cigarette, &Lighter, &Flame, &Pack })
+	if (PackNumber)
+	{
+		PackNumber->DestroyComponent();
+		PackNumber = nullptr;
+	}
+	for (TObjectPtr<UStaticMeshComponent>* C : { &PackLabel, &Cigarette, &Lighter, &Flame, &Pack })
 	{
 		if (*C)
 		{
@@ -940,12 +1234,17 @@ void UCOMP_Smoking::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	{
 		ServerTick(DeltaTime);
 	}
+	if (AshKeySince >= 0.0 && Now() - AshKeySince >= StubHold)
+	{
+		AshKeySince = -1.0;
+		WishAtTray(ERYSmokeWish::Stub, ERYSmokeFx::Stub);
+	}
 	const bool bShows = URYTactileFX::ShowsCosmetics(this);
 	if (bShows)
 	{
 		ShowTick(DeltaTime);
 	}
-	if (!IsOut() && (!bShows || (Act == ERYSmokeFx::None && Mouth < 0.01f)))
+	if (!IsOut() && (!bShows || (Act == ERYSmokeFx::None && Mouth < 0.01f && PackUp <= 0.f)))
 	{
 		HideAll();
 		ShownProduct = FRYSmokeState::NoProduct;
@@ -965,6 +1264,11 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	if (Act != ERYSmokeFx::None)
 	{
 		ActAge += DeltaTime;
+		if (bPackEmpty && ActAge >= PackThrown)
+		{
+			bPackEmpty = false;
+			ThrowPack(bOwnView);
+		}
 		if (ActAge >= Long[static_cast<int32>(Act)])
 		{
 			Act = ERYSmokeFx::None;
@@ -973,10 +1277,13 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	const bool bDraws = IsDrawing();
 	const bool bLighting = Act == ERYSmokeFx::Light;
 	const bool bFlicks = Act == ERYSmokeFx::Flick;
+	const bool bStubs = Act == ERYSmokeFx::Stub;
+	const bool bAtTray = (bStubs || Act == ERYSmokeFx::Ash) && bTrayKnown;
+	const bool bPressed = bStubs && ActAge >= StubDown; // out, and it crumples
 
 	// ---- numbers of the look
-	const float Wanted = IsOut() ? static_cast<float>(State.Left) / FRYSmokeState::Steps : ShownLeft;
-	ShownLeft = IsOut() && !State.bLit ? 1.f : FMath::FInterpTo(ShownLeft, Wanted, DeltaTime, 2.5f);
+	const float Wanted = bPressed ? FMath::Min(ShownLeft, StubShare) : IsOut() ? static_cast<float>(State.Left) / FRYSmokeState::Steps : ShownLeft;
+	ShownLeft = IsOut() && !State.bLit ? 1.f : FMath::FInterpTo(ShownLeft, Wanted, DeltaTime, bPressed ? 9.f : 2.5f);
 	const float ToMouth = bDraws || (bLighting && ActAge < FlameTo + 0.1f) || (Act == ERYSmokeFx::Cough && ActAge < 0.12f) ? 1.f : 0.f;
 	Mouth = FMath::FInterpConstantTo(Mouth, ToMouth, DeltaTime, ToMouth > Mouth ? 4.5f : 3.2f);
 	const bool bFlameOn = bLighting && ActAge > FlameFrom && ActAge < FlameTo;
@@ -997,9 +1304,15 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		{
 			Tip.Z -= 0.7 * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
 		}
+		else if (bFlicks)
+		{
+			// Back, and off it goes to the right
+			Tip += FVector(-1.0, -1.6, -1.2) * Ramp(ActAge, 0.f, LetsGo * 0.75f) + FVector(1.5, 5.0, 3.5) * Ramp(ActAge, LetsGo * 0.75f, LetsGo);
+		}
 		// The tip stays in sight while the paper gets shorter
 		const FVector Axis = FMath::Lerp(TableAxis, TableDrawAxis, static_cast<double>(Up)).GetSafeNormal();
 		CigaretteInView = InView(Tip - Axis * (FilterLength + PaperLength * ShownLeft), Axis, FVector::UpVector);
+		PackUp = 0.f;
 	}
 	else if (bOwnView)
 	{
@@ -1029,18 +1342,35 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 			At += FVector(-2.0, 1.0, -3.0) * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
 		}
 		CigaretteInView = InView(At, Axis.GetSafeNormal(), Front);
+		if (bAtTray)
+		{
+			CigaretteInView = OverTray(CigaretteInView, false);
+		}
 
 		// The lighter comes up from the left to the tip, the pack the same way
 		const float LighterUp = bLighting ? Ramp(ActAge, 0.f, 0.35f) * (1.f - Ramp(ActAge, FlameTo, LightSeconds)) : 0.f;
 		const FVector Tip = CigaretteInView.TransformPosition(FVector(0.0, 0.0, FilterLength + PaperLength * ShownLeft));
 		LighterInView = InView(FMath::Lerp(FVector(27.0, -15.0, -30.0), Tip + FVector(1.2, -0.6, -LighterFlameAt.Z - 1.6), static_cast<double>(LighterUp)), LighterAxis.GetSafeNormal(), LighterFront);
-		const float PackUp = Act == ERYSmokeFx::TakeOut ? Ramp(ActAge, 0.f, 0.25f) * (1.f - Ramp(ActAge, OutOfPack + 0.2f, TakeOutSeconds)) : 0.f;
-		PackInView = InView(FMath::Lerp(PackAt + FVector(-3.0, -9.0, -16.0), PackAt, static_cast<double>(PackUp)), PackAxis.GetSafeNormal(), PackFront);
+		// G-174: it stays up for a moment, so that he can read how many are left
+		PackClock += DeltaTime;
+		const bool bStays = IsOut() && !State.bLit && !bLighting && PackClock < PackStays;
+		PackUp = FMath::FInterpConstantTo(PackUp, bStays ? 1.f : 0.f, DeltaTime, bLighting ? 7.f : 4.f);
+		PackInView = InView(FMath::Lerp(PackAt + FVector(-3.0, -9.0, -16.0), PackAt, static_cast<double>(Ramp(PackUp, 0.f, 1.f))), PackAxis.GetSafeNormal(), PackFront);
+	}
+	else
+	{
+		PackUp = 0.f;
+	}
+	if (bLips && bAtTray)
+	{
+		CigaretteInView = OverTray(CigaretteInView, true);
 	}
 
 	// ---- the things themselves
-	const bool bInFingers = IsOut() ? !(Act == ERYSmokeFx::TakeOut && ActAge < OutOfPack - 0.12f) : bFlicks && ActAge < LetsGo;
-	const bool bLighterOut = bLighting && ActAge < LightSeconds - 0.05f, bPackOut = Act == ERYSmokeFx::TakeOut && ActAge < TakeOutSeconds - 0.05f;
+	const bool bGone = Now() - LetGoAt < AnswerSeconds; // on his own screen: the server's answer is under way
+	const bool bInFingers = bFlicks ? ActAge < LetsGo : bStubs ? ActAge < StubLetsGo : IsOut() && !bGone && !(Act == ERYSmokeFx::TakeOut && ActAge < OutOfPack - 0.12f);
+	const bool bPackOut = bOwnView ? PackUp > 0.02f : Act == ERYSmokeFx::TakeOut && ActAge < TakeOutSeconds - 0.05f;
+	const bool bLighterOut = bLighting && ActAge < LightSeconds - 0.05f && !(bOwnView && bPackOut); // one thing at a time in the left hand
 	const USkeletalMesh* Body = P->GetMesh() ? P->GetMesh()->GetSkeletalMeshAsset() : nullptr;
 	FTransform InRight, InLeft;
 	FVector FlameInLeft = FVector::ZeroVector;
@@ -1063,13 +1393,15 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	Hang(Cigarette, CigaretteMesh, bInFingers, bOwnView, RightHand, CigaretteInView, InRight);
 	Hang(Lighter, LighterMesh, bLighterOut && !bLips, bOwnView, LeftHand, LighterInView, InLeft);
 	Hang(Pack, R ? R->HandMesh.Get() : nullptr, bPackOut && !bLips, bOwnView, LeftHand, PackInView, InLeft);
+	ShowPackNumber(bOwnView && bPackOut);
 	Hang(Flame, FlameMesh, bFlameOn && !bLips, bOwnView, LeftHand, FTransform(LighterInView.GetRotation(), LighterInView.TransformPosition(LighterFlameAt)),
 		FTransform(InLeft.GetRotation(), FlameInLeft));
 	if (Cigarette)
 	{
 		Cigarette->SetCustomPrimitiveDataFloat(0, ShownLeft);
-		Cigarette->SetCustomPrimitiveDataFloat(1, State.bLit || bFlicks || (bLighting && ActAge > Caught) ? 1.f : 0.f);
+		Cigarette->SetCustomPrimitiveDataFloat(1, !bPressed && (State.bLit || bFlicks || bStubs || (bLighting && ActAge > Caught)) ? 1.f : 0.f);
 		Cigarette->SetCustomPrimitiveDataFloat(2, Glow);
+		Cigarette->SetCustomPrimitiveDataFloat(3, bPressed ? 1.f : 0.f); // cold, but burnt
 	}
 	if (Flame && bFlameOn)
 	{
@@ -1079,7 +1411,7 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	// ---- the own hands
 	if (URYFirstPersonHands* Hands = bOwnView && !bLips ? P->GetFirstPersonHands() : nullptr)
 	{
-		if (IsOut() || bFlicks)
+		if ((IsOut() && !bGone) || bFlicks || bStubs)
 		{
 			Hands->HoldSmall(FRYHandRig::Right, ERYHandPose::Smoke, FTransform(CigaretteInView.GetRotation(), CigaretteInView.TransformPosition(FVector(0.0, 0.0, GripAt))));
 		}
@@ -1131,18 +1463,37 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	else if (bFlicks && Moment(0, LetsGo))
 	{
 		PlayAtMouth(FlickSound, 0.8f);
-		if (ARYSmokeField* Field = ARYSmokeField::Get(this); Field && Cigarette)
+		ThrowCigarette(bOwnView);
+	}
+	else if (Act == ERYSmokeFx::Ash)
+	{
+		for (int32 i = 0; i < UE_ARRAY_COUNT(AshTaps); ++i)
 		{
-			FVector From = Cigarette->GetComponentLocation();
-			FVector Speed = FRotator(0.0, P->GetBaseAimRotation().Yaw, 0.0).Vector() * 260.0 + FVector(0.0, 0.0, 130.0) + P->GetVelocity();
-			if (bAtTable)
+			if (Moment(i, AshTaps[i]))
 			{
-				// Beside his stool, not among the cards
-				const FTransform Seat = P->GetSeat()->GetComponentTransform();
-				From = Seat.TransformPosition(FVector(0.0, 38.0, 75.0));
-				Speed = Seat.TransformVectorNoScale(FVector(0.0, 60.0, 30.0));
+				AshFalls();
 			}
-			Field->ThrowButt(ButtMesh, From, Speed, OutSound, CloseSounds);
+		}
+	}
+	else if (bStubs)
+	{
+		if (Moment(0, StubDown))
+		{
+			PlayAtTray(OutSound, 0.9f);
+			StubSmokes();
+		}
+		else if (Moment(1, StubLetsGo))
+		{
+			LetGoAt = IsOut() ? Now() : -100.0;
+			if (ARYSmokeField* Field = bTrayKnown ? ARYSmokeField::Get(this) : nullptr)
+			{
+				// Its burnt end in the ash, the filter against the rim
+				const FVector Out = FRotator(0.0, FMath::FRandRange(0.f, 360.f), 0.0).Vector();
+				const FVector Down = -(Out * 0.82 + FVector(0.0, 0.0, 0.57));
+				const FVector End = FVector(0.0, 0.0, 1.0) - Out * 0.9 - Down * ((FilterLength + PaperLength * StubShare) * StubScale);
+				Field->LayStub(CigaretteMesh, FTransform(FRotationMatrix::MakeFromZ(Down).ToQuat(), End, FVector(StubScale)) * Tray, FMath::Min(ShownLeft, StubShare));
+				StubSmokes();
+			}
 		}
 	}
 	if (bDraws && Mouth > 0.7f && DrawLoop)
@@ -1169,6 +1520,224 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	}
 
 	SmokeTick(DeltaTime, bOwnView, Tint);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-174: thrown away, the ashtray, the number on the pack
+
+void UCOMP_Smoking::ThrowCigarette(bool bOwnView)
+{
+	using namespace SmokingLocal;
+	const ACH_Prisoner* P = Prisoner();
+	LetGoAt = IsOut() ? Now() : -100.0; // the server's answer hides it for good
+	ARYSmokeField* Field = ARYSmokeField::Get(this);
+	if (!Field || !Cigarette)
+	{
+		return;
+	}
+	const bool bButt = ShownLeft < ButtShare;
+	FRYThrown It;
+	It.Mesh = bButt ? ButtMesh : CigaretteMesh;
+	It.Left = ShownLeft;
+	It.TipAt = bButt ? 0.f : static_cast<float>(FilterLength + PaperLength * ShownLeft);
+	It.OnItsBack = bButt ? -1.f : CigaretteRadius;
+	It.Lands = OutSound;
+	It.Close = CloseSounds;
+	It.From = Cigarette->GetComponentLocation();
+	It.Speed = FRotator(0.0, P->GetBaseAimRotation().Yaw, 0.0).Vector() * 260.0 + FVector(0.0, 0.0, 130.0) + P->GetVelocity();
+	if (AtTable())
+	{
+		// Beside his stool, not among the cards
+		const FTransform Seat = P->GetSeat()->GetComponentTransform();
+		It.From = bOwnView ? Cigarette->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, FilterLength)) : Seat.TransformPosition(FVector(0.0, 38.0, 75.0));
+		It.Speed = Seat.TransformVectorNoScale(bOwnView ? FVector(-10.0, 190.0, 110.0) : FVector(-5.0, 150.0, 120.0));
+	}
+	Field->Throw(It);
+}
+
+void UCOMP_Smoking::ThrowPack(bool bOwnView)
+{
+	const ACH_Prisoner* P = Prisoner();
+	const FRYCanteenRow* R = Row();
+	ARYSmokeField* Field = ARYSmokeField::Get(this);
+	if (!Field || !R || !R->HandMesh)
+	{
+		return;
+	}
+	// Crushed in the left hand
+	FRYThrown It;
+	It.Mesh = R->HandMesh;
+	It.bGlows = false;
+	It.Scale = FVector(0.62, 1.06, 0.7);
+	It.OnItsBack = 0.7f;
+	It.Lands = FlickSound;
+	It.Close = CloseSounds;
+	const FRotator Ahead(0.0, P->GetBaseAimRotation().Yaw, 0.0);
+	It.Speed = Ahead.RotateVector(FVector(70.0, -130.0, 90.0)) + P->GetVelocity();
+	if (AtTable())
+	{
+		const FTransform Seat = P->GetSeat()->GetComponentTransform();
+		It.From = Seat.TransformPosition(FVector(0.0, -40.0, 72.0));
+		It.Speed = Seat.TransformVectorNoScale(FVector(-10.0, -110.0, 60.0));
+	}
+	else if (bOwnView)
+	{
+		FTransform Eye;
+		const USceneComponent* Parent = EyeParent(Eye);
+		It.From = (Eye * Parent->GetComponentTransform()).TransformPositionNoScale(FVector(28.0, -13.0, -17.0));
+	}
+	else
+	{
+		It.From = P->GetMesh() ? P->GetMesh()->GetSocketLocation(SmokingLocal::LeftHand) : P->GetActorLocation();
+	}
+	PlayAtMouth(PackSound, 0.6f);
+	Field->Throw(It);
+}
+
+FTransform UCOMP_Smoking::OverTray(const FTransform& Held, bool bLips) const
+{
+	using namespace SmokingLocal;
+	const bool bStubs = Act == ERYSmokeFx::Stub;
+	const float There = Ramp(ActAge, 0.f, TrayThere) * (1.f - (bStubs ? Ramp(ActAge, StubLetsGo + 0.04f, StubSeconds) : Ramp(ActAge, AshBack, AshSeconds)));
+	FTransform Eye;
+	const USceneComponent* Parent = EyeParent(Eye);
+	Eye = Eye * Parent->GetComponentTransform();
+	const FVector Ahead = (Tray.GetLocation() - Eye.GetLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	FVector Tip(0.0, 0.0, 3.6); // over the rim
+	if (bStubs)
+	{
+		const float Down = Ramp(ActAge, TrayThere - 0.08f, StubDown);
+		Tip.Z = FMath::Lerp(3.6, 1.2, static_cast<double>(Down));
+		Tip.X = 0.35 * Down * FMath::Sin(ActAge * 26.f); // ground out
+	}
+	else
+	{
+		for (const float Tap : AshTaps)
+		{
+			Tip.Z -= 1.0 * FMath::Max(0.f, 1.f - FMath::Abs(ActAge - Tap) / 0.075f);
+		}
+	}
+	Tip = Eye.InverseTransformPositionNoScale(Tray.TransformPositionNoScale(Tip));
+	if (!bLips)
+	{
+		Tip = Tip.GetClampedToMaxSize(62.0); // no farther than his arm
+	}
+	const FVector Axis = Eye.InverseTransformVectorNoScale((Ahead * 0.55 - FVector::UpVector * 0.83).GetSafeNormal());
+	FTransform Way;
+	Way.Blend(Held, InView(Tip - Axis * (FilterLength + PaperLength * ShownLeft), Axis, FVector(0.35, -0.75, 0.55)), There);
+	return Way;
+}
+
+void UCOMP_Smoking::PlayAtTray(USoundBase* Sound, float Volume) const
+{
+	if (Sound && bTrayKnown)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Tray.GetLocation(), FRotator::ZeroRotator, Volume, FMath::FRandRange(0.95f, 1.05f), 0.f, CloseSounds);
+	}
+}
+
+void UCOMP_Smoking::AshFalls() const
+{
+	if (!bTrayKnown || !WasOnScreen())
+	{
+		return;
+	}
+	PlayAtTray(FlickSound, 0.35f);
+	FRYBurstParams Flakes = FRYBurstParams::Chips(FLinearColor(0.34f, 0.33f, 0.32f), 5);
+	Flakes.Speed = 16.f;
+	Flakes.ConeDegrees = 40.f;
+	Flakes.Gravity = 380.f;
+	Flakes.Life = 0.28f;
+	Flakes.SizeCm = 0.4f;
+	Flakes.EndSizeScale = 0.5f;
+	const FVector At = Tray.TransformPosition(FVector(0.0, 0.0, 3.0));
+	URYTactileFX::Burst(this, At, -FVector::UpVector, Flakes);
+	if (ARYSmokeField* Field = ARYSmokeField::Get(this))
+	{
+		FRYSmokePuff Puff;
+		Puff.At = At;
+		Puff.Speed = FVector(0.0, 0.0, 9.0);
+		Puff.Size = 1.5f;
+		Puff.EndSize = 7.f;
+		Puff.Life = 0.7f;
+		Puff.Opacity = 0.22f;
+		Field->Add(Puff);
+	}
+}
+
+void UCOMP_Smoking::StubSmokes() const
+{
+	ARYSmokeField* Field = bTrayKnown && WasOnScreen() ? ARYSmokeField::Get(this) : nullptr;
+	for (int32 i = 0; Field && i < 5; ++i)
+	{
+		FRYSmokePuff Puff;
+		Puff.LookFrom = i < 3 ? 12 : 0;
+		Puff.LookTo = i < 3 ? 15 : 7;
+		Puff.At = Tray.TransformPosition(FVector(FMath::FRandRange(-0.8f, 0.8f), FMath::FRandRange(-0.8f, 0.8f), 1.8f + 1.2f * i));
+		Puff.Speed = FVector(FMath::FRandRange(-3.f, 3.f), FMath::FRandRange(-3.f, 3.f), FMath::FRandRange(10.f, 20.f));
+		Puff.Drag = 0.6f;
+		Puff.Waver = 2.f;
+		Puff.Size = 1.6f;
+		Puff.EndSize = i < 3 ? 6.f : 10.f;
+		Puff.Stretch = i < 3 ? 2.f : 1.f;
+		Puff.Life = FMath::FRandRange(1.1f, 1.9f);
+		Puff.Opacity = 0.4f;
+		Field->Add(Puff);
+	}
+}
+
+void UCOMP_Smoking::ShowPackNumber(bool bShown)
+{
+	const UStaticMesh* Mesh = Pack ? Pack->GetStaticMesh() : nullptr;
+	if (!bShown || !Mesh)
+	{
+		if (PackLabel)
+		{
+			PackLabel->SetVisibility(false);
+			PackNumber->SetVisibility(false);
+		}
+		return;
+	}
+	if (!PackLabel)
+	{
+		ACH_Prisoner* P = Prisoner();
+		PackLabel = NewObject<UStaticMeshComponent>(P);
+		PackLabel->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+		if (UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+		{
+			UMaterialInstanceDynamic* Paper = UMaterialInstanceDynamic::Create(Plain, PackLabel);
+			Paper->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.80f, 0.72f, 0.55f));
+			PackLabel->SetMaterial(0, Paper);
+		}
+		PackLabel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		PackLabel->SetCastShadow(false);
+		PackLabel->SetupAttachment(Pack);
+		PackLabel->RegisterComponent();
+		PackNumber = NewObject<UTextRenderComponent>(P);
+		PackNumber->SetHorizontalAlignment(EHTA_Center);
+		PackNumber->SetVerticalAlignment(EVRTA_TextCenter);
+		PackNumber->SetTextRenderColor(FColor(28, 18, 12));
+		PackNumber->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		PackNumber->SetCastShadow(false);
+		PackNumber->SetupAttachment(Pack);
+		PackNumber->RegisterComponent();
+	}
+	// A strip of tape across the lower part of its front (+X), whatever pack it is
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Size = Box.GetSize();
+	const double High = Size.Z * 0.24;
+	const FVector At(Box.Max.X + 0.05, Box.GetCenter().Y, Box.Min.Z + Size.Z * 0.2);
+	PackLabel->SetRelativeLocationAndRotation(At, FRotator(-90.f, 0.f, 0.f));
+	PackLabel->SetRelativeScale3D(FVector(High, Size.Y * 0.86, 1.0) / 100.0);
+	PackLabel->SetVisibility(true);
+	const FString Words = GetPackText();
+	if (PackNumber->Text.ToString() != Words)
+	{
+		PackNumber->SetText(FText::FromString(Words));
+	}
+	PackNumber->SetWorldSize(static_cast<float>(High * 0.95));
+	PackNumber->SetRelativeLocation(At + FVector(0.04, 0.0, 0.0));
+	PackNumber->SetVisibility(true);
 }
 
 void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor& Tint)

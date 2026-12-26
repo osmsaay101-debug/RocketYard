@@ -1,5 +1,6 @@
 #include "Activities/SeatedGameTable.h"
 
+#include "Activities/TableTea.h"
 #include "Animation/RYRagdoll.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -134,6 +135,7 @@ void ASeatedGameTable::BeginPlay()
 {
 	Super::BeginPlay();
 	LayTheTable();
+	ATableTea::LayOn(this); // G-174: the tea can be drunk
 	UpdateStools(0.f, true);
 }
 
