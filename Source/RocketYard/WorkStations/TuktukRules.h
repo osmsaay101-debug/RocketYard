@@ -7,9 +7,9 @@
 namespace TuktukRules
 {
 	/** What a bend pulls outwards (cm/s2), + = to its left. Speed in cm/s, the front wheel in degrees, + = to the right */
-	inline float PullOf(float Speed, float Steer, float WheelBase)
+	inline float PullOf(float Speed, float Steer, float AxleGap)
 	{
-		return FMath::Square(Speed) * FMath::Tan(FMath::DegreesToRadians(Steer)) / WheelBase;
+		return FMath::Square(Speed) * FMath::Tan(FMath::DegreesToRadians(Steer)) / AxleGap;
 	}
 
 	/** So fast (cm/s, + = to its right) it slides outwards while the bend pulls more than the tyres hold: Gain for every cm/s2 too much, never more than Most */
