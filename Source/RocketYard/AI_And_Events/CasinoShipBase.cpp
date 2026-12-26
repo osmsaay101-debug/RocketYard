@@ -2,7 +2,10 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Activities/CasinoGame.h"
 #include "Activities/DiceDealer.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/RYLookTypes.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 
 namespace
@@ -45,6 +48,16 @@ void ACasinoShipBase::BeginPlay()
 	if (HasAuthority() && HasShip())
 	{
 		ACasinoGame::SpawnAll(*this);
+	}
+	for (const AActor* Piece : Voyage->GetBoatActors())
+	{
+		// G-168: matt cloth and print on the tables, after FitOut has put the models' own materials on
+		const AStaticMeshActor* Tables = Cast<AStaticMeshActor>(Piece);
+		UStaticMeshComponent* Mesh = Tables ? Tables->GetStaticMeshComponent() : nullptr;
+		if (Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetName() == TEXT("SM_Boat_Casino_Games"))
+		{
+			ACasinoGame::UseFelt(Mesh);
+		}
 	}
 }
 

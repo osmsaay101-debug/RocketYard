@@ -55,6 +55,10 @@ float URYBentRod::LoadOf(const AFishingBobber* Bobber, float Seconds)
 		return Bobber->BobberState == EFishingBobberState::Biting ? 0.4f : Bobber->Nibble > 0 ? 0.16f * FMath::Abs(FMath::Sin(Seconds * 11.f)) : 0.f;
 	}
 	const FFishFight& Fight = Bobber->GetFight();
+	if (Fight.GetRow().bStraightReel)
+	{
+		return Bobber->ReelSpeed > 0.1f ? 0.3f + 0.35f * Fight.GetRow().Pull : 0.2f; // G-177: a dead weight, the heavier the more
+	}
 	float Load = 0.f;
 	switch (Fight.GetPhase())
 	{

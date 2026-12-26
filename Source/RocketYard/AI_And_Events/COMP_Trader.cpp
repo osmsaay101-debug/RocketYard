@@ -18,6 +18,7 @@ void UCOMP_Trader::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UCOMP_Trader, Moods);
+	DOREPLIFETIME(UCOMP_Trader, Grudges);
 }
 
 void UCOMP_Trader::SetOpen(bool bNowOpen)
@@ -25,6 +26,7 @@ void UCOMP_Trader::SetOpen(bool bNowOpen)
 	if (bNowOpen && !bOpen && GetOwner()->HasAuthority())
 	{
 		Moods.Reset();
+		Grudges.Reset();
 	}
 	bOpen = bNowOpen;
 }
@@ -38,12 +40,39 @@ float UCOMP_Trader::GetPatience(const APlayerState* Who) const
 
 int32 UCOMP_Trader::GetPrice(const FInventoryItemData& Item) const
 {
-	return FRYTrade::GetPriceToday(GetWorld(), BuyerId, Item);
+	const int32 Price = FRYTrade::GetPriceToday(GetWorld(), BuyerId, Item);
+	const int32 Strikes = GetStrikes(Item.ItemId);
+	return Strikes > 0 && Price > 0 ? FMath::Max(1, FMath::RoundToInt(Price * FRYTrade::GetPriceLeft(Strikes))) : Price;
 }
 
 float UCOMP_Trader::GetChance(const APlayerState* Who, const FInventoryItemData& Item, int32 Asked) const
 {
-	return FRYTrade::GetChance(Asked, GetPrice(Item), GetPatience(Who));
+	return RefusesGood(Item.ItemId) ? 0.f : FRYTrade::GetChance(Asked, GetPrice(Item), GetPatience(Who));
+}
+
+int32 UCOMP_Trader::GetStrikes(FName ItemId) const
+{
+	const FRYTraderGrudge* Grudge = Grudges.FindByPredicate([ItemId](const FRYTraderGrudge& G) { return G.ItemId == ItemId; });
+	return Grudge ? Grudge->Strikes : 0;
+}
+
+bool UCOMP_Trader::RefusesGood(FName ItemId) const
+{
+	return Grudges.ContainsByPredicate([ItemId](const FRYTraderGrudge& G) { return G.ItemId == ItemId && G.bRefused; });
+}
+
+ERYSaleAnswer UCOMP_Trader::TakeOffence(FName ItemId)
+{
+	FRYTraderGrudge* Grudge = Grudges.FindByPredicate([ItemId](const FRYTraderGrudge& G) { return G.ItemId == ItemId; });
+	if (!Grudge)
+	{
+		Grudge = &Grudges.AddDefaulted_GetRef();
+		Grudge->ItemId = ItemId;
+	}
+	++Grudge->Strikes;
+	const FRYHaggleRow& Haggle = FRYTrade::GetHaggle();
+	Grudge->bRefused = Grudge->Strikes > Haggle.AbsurdCuts.Num() || (Grudge->Strikes > 1 && FMath::FRand() < Haggle.AbsurdRefuse);
+	return Grudge->bRefused ? ERYSaleAnswer::NotThis : ERYSaleAnswer::Offended;
 }
 
 TArray<FInventoryItemData> UCOMP_Trader::GetGoodsOf(const UCOMP_PrisonerStash* Stash)
@@ -104,6 +133,10 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 	{
 		return ERYSaleAnswer::FedUp;
 	}
+	if (RefusesGood(ItemId))
+	{
+		return ERYSaleAnswer::NotThis;
+	}
 
 	const int32 Price = GetPrice(*Item);
 	const float Chance = FRYTrade::GetChance(Asked, Price, Mood ? Mood->Patience : 1.f);
@@ -114,9 +147,10 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 			Mood = &Moods.AddDefaulted_GetRef();
 			Mood->PlayerId = Id;
 		}
-		Mood->Patience = FMath::Max(0.f, Mood->Patience - FRYTrade::GetRefusalCost(Asked, Price));
+		Mood->Patience = FMath::Max(0.f, Mood->Patience - FRYTrade::GetPatienceLoss(Asked, Price, Chance));
+		const ERYSaleAnswer No = FRYTrade::IsAbsurd(Chance) ? TakeOffence(ItemId) : ERYSaleAnswer::TooDear;
 		GetOwner()->ForceNetUpdate();
-		return Mood->Patience <= 0.f ? ERYSaleAnswer::FedUp : ERYSaleAnswer::TooDear;
+		return Mood->Patience <= 0.f ? ERYSaleAnswer::FedUp : No;
 	}
 
 	// With a yes the price is below the end of the haggling (FRYHaggleRow::MostOver), so this fits an int

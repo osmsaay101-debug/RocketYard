@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileFX.h"
 
 namespace RYPrizeWheel
@@ -76,6 +77,7 @@ void APrizeWheel::ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prison
 	Payee = FCasinoPayee(Prisoner);
 	Paid = Law.WheelPrice;
 	bOwes = true;
+	Prisoner->GetToolsComponent()->ServerDarkenLampFor(static_cast<float>(RYPrizeWheel::TurnTime + RYPrizeWheel::AfterTime)); // G-168: there is no session here
 	OnRep_Spin();
 	ForceNetUpdate();
 	WakeUp();
@@ -121,6 +123,10 @@ void APrizeWheel::OnRep_Spin()
 bool APrizeWheel::TickGame(float DeltaSeconds)
 {
 	const double Age = ServerNow() - Spin.At;
+	if (HasAuthority() && IsValid(Spin.Who) && FVector::Dist(Spin.Who->GetActorLocation(), GetActorLocation()) > PlayRange)
+	{
+		Spin.Who->GetToolsComponent()->ServerDarkenLampFor(0.f); // G-168: he walks off while it turns
+	}
 	if (HasAuthority() && bOwes && Age >= RYPrizeWheel::TurnTime)
 	{
 		bOwes = false;

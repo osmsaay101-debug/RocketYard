@@ -19,6 +19,7 @@ class UButton;
 class UUserWidget;
 class UWidget;
 class APC_PrisonerController;
+class APlayerController;
 class ACH_Prisoner;
 class UCOMP_PrisonerInteraction;
 
@@ -80,6 +81,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void MoveLater(AActor* Target, FVector Location, float DelaySeconds = 0.f);
 
+	/** G-168, next tick: Player presses and lets go of a key; it goes the way of the real one, through his input bindings */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressGameKey(APlayerController* Player, FName KeyName);
+
 	/** On the next tick, gives Target a key press as if it had keyboard focus (runs its own key handler).
 	 *  A real key press through Slate is not used: in PIE the editor takes ESC to stop the session. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
@@ -140,12 +145,18 @@ public:
 	/** G-166, server: a yellow boot onto his foot */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PutBootOnForTest(ACH_Prisoner* Prisoner);
+	/** G-170: his voice comes in on this machine for so many seconds (there is no microphone in a test) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void SpeakForTest(ACH_Prisoner* Prisoner, float Seconds);
 	/** How fast what he wears lets him walk (1 = nothing on his feet) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static float GetJunkPaceForTest(const ACH_Prisoner* Prisoner);
 	/** His own machine: the drop key, once */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressDropKeyLater(ACH_Prisoner* Prisoner);
+	/** G-177, his own machine: the use key itself, once (PressUseKey goes past his machine, straight to the server) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressInteractLater(ACH_Prisoner* Prisoner);
 
 	/** F7-08/F7-09: opens (bBegin) or closes a named Insights timing region, so a test can export just that stretch */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

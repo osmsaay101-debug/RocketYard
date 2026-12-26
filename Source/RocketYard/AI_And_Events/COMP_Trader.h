@@ -16,7 +16,9 @@ enum class ERYSaleAnswer : uint8
 	Sold,
 	TooDear,	// no, and he lost some patience
 	FedUp,		// he buys nothing more from this prisoner tonight
-	NoDeal		// he has cast off, or the goods are gone
+	NoDeal,		// he has cast off, or the goods are gone
+	Offended,	// G-172: no, and he pays less for this good from now on
+	NotThis		// G-172: he does not buy this good any more tonight, from nobody
 };
 
 /** The trader's patience with one prisoner, for tonight */
@@ -31,6 +33,24 @@ struct ROCKETYARD_API FRYTraderMood
 	/** 1 = all of it, 0 = fed up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
 	float Patience = 1.f;
+};
+
+/** G-172: a good that somebody has asked an absurd price for: he is hard on it with everybody for tonight, so a friend can not
+ *  sell it dearer after all */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYTraderGrudge
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
+	FName ItemId = NAME_None;
+
+	/** The absurd offers he has had for it (DT_Haggle, AbsurdCuts) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
+	int32 Strikes = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
+	bool bRefused = false;
 };
 
 /** G-98: buys out of the prisoners' belt bags. The black market ship and every night boat have one; prices and haggling are in
@@ -58,13 +78,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
 	float GetPatience(const APlayerState* Who) const;
 
-	/** What he pays for one piece today (with the F6-02 reward cut) */
+	/** What he pays for one piece today (with the F6-02 reward cut, and less after an absurd offer: G-172) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
 	int32 GetPrice(const FInventoryItemData& Item) const;
 
 	/** 0..1: he takes one piece at Asked from this prisoner */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
 	float GetChance(const APlayerState* Who, const FInventoryItemData& Item, int32 Asked) const;
+
+	/** G-172: the absurd offers he has had for this good tonight */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
+	int32 GetStrikes(FName ItemId) const;
+
+	/** G-172: he has had enough of this good for tonight */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
+	bool RefusesGood(FName ItemId) const;
 
 	/** What this prisoner can sell, one entry for each kind with all its pieces; with the "all items" cheat everything there is */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Trade")
@@ -79,8 +107,14 @@ public:
 	void Multicast_React(ERYSaleAnswer Answer);
 
 private:
+	/** Server: one more absurd offer for this good; what he says to it */
+	ERYSaleAnswer TakeOffence(FName ItemId);
+
 	UPROPERTY(Replicated)
 	TArray<FRYTraderMood> Moods;
+
+	UPROPERTY(Replicated)
+	TArray<FRYTraderGrudge> Grudges;
 
 	bool bOpen = false;
 };

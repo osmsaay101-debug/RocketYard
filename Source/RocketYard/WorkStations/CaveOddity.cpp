@@ -2200,6 +2200,11 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	}
 	NextThud = Now + 0.15;
 	Multicast_Fx(ECaveOddityFx::Thud, Hit.ImpactPoint, static_cast<float>(FMath::Clamp(Change / 500.0, 0.25, 1.0)));
+	if (bThrown && Thrower.IsValid() && HeardThrow < ThrownAt)
+	{
+		HeardThrow = ThrownAt; // G-171: where it first comes down
+		UCOMP_PrisonerWatch::MakeNoise(this, const_cast<ACH_Prisoner*>(Thrower.Get()), Hit.ImpactPoint, ERYNoise::Throw);
+	}
 }
 
 // =====================================================================================================================

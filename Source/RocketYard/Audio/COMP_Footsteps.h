@@ -13,6 +13,7 @@
 class ACharacter;
 class URYFootstepSet;
 class URYCharacterAnimInstance;
+class USoundAttenuation;
 struct FHitResult;
 
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
@@ -34,6 +35,17 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Footsteps")
 	FName RightFootSocket = TEXT("RightFoot");
+
+	/** G-171: heavy boots that are heard from far (the guard of the mine). As they are for everybody else */
+	UPROPERTY(Transient)
+	float StepVolume = 1.f;
+
+	UPROPERTY(Transient)
+	float StepPitch = 1.f;
+
+	/** Instead of the set's own */
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> StepAttenuation;
 
 	/** The ground under a point: one of FootstepSet's surface names */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Footsteps")

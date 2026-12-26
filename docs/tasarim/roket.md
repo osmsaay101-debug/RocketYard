@@ -104,20 +104,21 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 
 | No | Aşama | Parça | Fiyat | Görev | Neyden yapılmış |
 | ---: | :--- | :--- | ---: | :--- | :--- |
-| 1 | Taşıyıcı | Ayaklar ve kanatlar | 125 | Cıvata | Çelik kirişler, kamyon yayları ve ayak yerine tekerlekler. Kanatlar eski tabela ve sac parçalarından kesilmiş. |
-| 2 | Taşıyıcı | Kuyruk sacları | 150 | Perçin | Kesilip düzleştirilmiş variller ve oluklu çatı sacı, alt gövdeyi sarıyor. |
-| 3 | Taşıyıcı | Kapı eşiği ve korkuluk | 175 | Denge | Kamyon kasasından eşik, demir korkuluk, çelik kuşak ve iple asılı iki lastik. |
-| 4 | Gövde | Gövde sacları | 200 | Pas temizleme | On dört ayrı hurda: gemi sacı, oluklu sac, tahta, minibüs kaportası, düzleştirilmiş varil. Üstünde kaynaklı yamalar. |
-| 5 | Gövde | Burun | 225 | Vinç | Farklı renkte saclar, en tepede eski bir liman şamandırası ve demir anten. |
-| 6 | Gövde | Kapı ve lombozlar | 225 | Kaynak | Sürgülü ve parmaklıklı bir hücre kapısı. Pencereler çamaşır makinesi kapağı. |
-| 7 | Yakıt | Yakıt hatları | 275 | Boru | Birbirini tutmayan su boruları, bantla kapatılmış kaçaklar, kazan vanaları ve bir bahçe hortumu. |
-| 8 | Yakıt | Yalıtım ve oksijen | 300 | Bant | Bele iple bağlanmış hücre yatakları ve battaniyeler. Kapının iki yanında dört oksijen tüpü. |
-| 9 | Yakıt | Yan tanklar | 325 | Yakıt doldurma | Üst üste kaynatılmış dörder varilden iki tank ve eski bir gaz tankı, zincirle bağlı. |
-| 10 | Motor ve kumanda | Ana motor | 350 | Kriko | Bir kamyon motoru ve altında dövülmüş saclardan kaynatılmış lüle. |
-| 11 | Motor ve kumanda | Kumanda masası ve çip | 375 | Kablo | Okul sırası üstünde eski televizyon, araba göstergeleri ve kırmızı düğme. Dışarıda tavadan çanak anten, araba farları ve hoparlör. |
-| 12 | Motor ve kumanda | Yan iticiler ve ateşleyici | 425 | Ateşleme | Tankların altına üç küçük lüle. Ateşleyici, takviye kablolu bir kamyon aküsü. |
+| 1 | Taşıyıcı | Ayaklar ve kanatlar | 300 | Cıvata | Çelik kirişler, kamyon yayları ve ayak yerine tekerlekler. Kanatlar eski tabela ve sac parçalarından kesilmiş. |
+| 2 | Taşıyıcı | Kuyruk sacları | 350 | Perçin | Kesilip düzleştirilmiş variller ve oluklu çatı sacı, alt gövdeyi sarıyor. |
+| 3 | Taşıyıcı | Kapı eşiği ve korkuluk | 400 | Denge | Kamyon kasasından eşik, demir korkuluk, çelik kuşak ve iple asılı iki lastik. |
+| 4 | Gövde | Gövde sacları | 550 | Pas temizleme | On dört ayrı hurda: gemi sacı, oluklu sac, tahta, minibüs kaportası, düzleştirilmiş varil. Üstünde kaynaklı yamalar. |
+| 5 | Gövde | Burun | 650 | Vinç | Farklı renkte saclar, en tepede eski bir liman şamandırası ve demir anten. |
+| 6 | Gövde | Kapı ve lombozlar | 750 | Kaynak | Sürgülü ve parmaklıklı bir hücre kapısı. Pencereler çamaşır makinesi kapağı. |
+| 7 | Yakıt | Yakıt hatları | 800 | Boru | Birbirini tutmayan su boruları, bantla kapatılmış kaçaklar, kazan vanaları ve bir bahçe hortumu. |
+| 8 | Yakıt | Yalıtım ve oksijen | 900 | Bant | Bele iple bağlanmış hücre yatakları ve battaniyeler. Kapının iki yanında dört oksijen tüpü. |
+| 9 | Yakıt | Yan tanklar | 1000 | Yakıt doldurma | Üst üste kaynatılmış dörder varilden iki tank ve eski bir gaz tankı, zincirle bağlı. |
+| 10 | Motor ve kumanda | Ana motor | 1100 | Kriko | Bir kamyon motoru ve altında dövülmüş saclardan kaynatılmış lüle. |
+| 11 | Motor ve kumanda | Kumanda masası ve çip | 1200 | Kablo | Okul sırası üstünde eski televizyon, araba göstergeleri ve kırmızı düğme. Dışarıda tavadan çanak anten, araba farları ve hoparlör. |
+| 12 | Motor ve kumanda | Yan iticiler ve ateşleyici | 1400 | Ateşleme | Tankların altına üç küçük lüle. Ateşleyici, takviye kablolu bir kamyon aküsü. |
 
-- **Stok (öneri):** kaçakçı yalnızca sıradaki aşamanın 3 parçasını satar; sonraki aşama bir sonraki gelişinde açılır. En az 4 ziyaret gerekir. Gemi gecelerin yaklaşık %58'inde geliyor (koddaki kurallardan hesap), bu da ortalama 6. gece demek.
+- **Fiyat:** tablodaki sayı 4 kişilik ekip içindir; ekip çarpanıyla değişir (1 kişi ×0,40 … 8 kişi ×1,65, G-172).
+- **Stok (öneri):** kaçakçı yalnızca sıradaki aşamanın 3 parçasını satar; sonraki aşama bir sonraki gelişinde açılır. En az 4 ziyaret gerekir. Gemi gecelerin yaklaşık %58'inde geliyor (koddaki kurallardan hesap), bu da ortalama 6. gece demek. *(G-172: ilk gece 2 aşama, sonraki her gece bir aşama fazla.)*
 - Ödeme bugünkü gibi ortak kasadan. Alınan parça roket alanında belirir, gardiyan araması alamaz.
 
 ## Sandalyeler ve roketin içi
@@ -147,4 +148,4 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 5. Kalkış, 2D ekrandaki roket çizimi, eski modellerin temizliği.
 
 ## Riskler
-- 3150 ucuz kalabilir: tam kazılmış bir mağara gününün getirisi hesapla 5.600 civarı, oyunda ölçülmedi.
+- *(G-172: toplam 9.400 oldu, hesap `ekonomi_g172.md` dosyasında.)* 3150 ucuz kalabilir: tam kazılmış bir mağara gününün getirisi hesapla 5.600 civarı, oyunda ölçülmedi.

@@ -12,6 +12,8 @@ import unreal
 
 TABLES = {
     "DT_Watch": "WatchRulesRow",
+    "DT_GuardRules": "GuardRulesRow",
+    "DT_GuardWays": "GuardPlaceRow",      # its CSV comes from plan_guard_ways_g171.py
     "DT_DailyCave": "DailyCaveRow",
     "DT_CasinoRules": "CasinoRulesRow",
     "DT_WorkDrops": "WorkDropRow",        # names with Turkish letters

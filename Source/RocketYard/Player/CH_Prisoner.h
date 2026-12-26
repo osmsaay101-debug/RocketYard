@@ -32,6 +32,7 @@ class USoundAttenuation;
 class UVOIPTalker;
 class UInputMappingContext;
 class UInputAction;
+struct FKey;
 class UAnimSequence;
 class ACaughtSeaActor;
 class AFishingBobber;
@@ -668,6 +669,8 @@ protected:
 	/** G-139: at a game table the wheel goes from card to card */
 	void HandleWheelUp();
 	void HandleWheelDown();
+	/** G-168: [R] and [X] mean something at a game table only */
+	void HandleStationKey(FKey Key);
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();
