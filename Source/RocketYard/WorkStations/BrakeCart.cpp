@@ -90,6 +90,8 @@ ABrakeCart::ABrakeCart()
 	};
 	Chassis = Part(TEXT("Chassis"), Mesh(TEXT("SM_MineCart_Chassis")), RootScene, FVector::ZeroVector);
 	Chassis->SetCollisionProfileName(TEXT("BlockAll"));
+	// G-174: where the rough floor rises the frame is lower than a step: whoever pushed there walked up onto the cart, and it stood still under him
+	Chassis->CanCharacterStepUpOn = ECB_No;
 	UStaticMesh* WheelAsset = Mesh(TEXT("SM_MineCart_Wheels"));
 	Wheels.Add(Part(TEXT("WheelsFront"), WheelAsset, Chassis, FVector(AxleX, 0.f, AxleZ)));
 	Wheels.Add(Part(TEXT("WheelsBack"), WheelAsset, Chassis, FVector(-AxleX, 0.f, AxleZ)));

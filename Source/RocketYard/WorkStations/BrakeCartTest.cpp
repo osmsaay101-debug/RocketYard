@@ -175,6 +175,15 @@ struct FRYBrakeCartProbe
 	void Release(int32 i) const { Miners[i].Who->GetInteractionComponent()->HandleInteractRelease(); }
 	void Sit(int32 i, int32 Seat) const { Miners[i].Who->SitInSeat(Cart->Seats[Seat], Seat == 0 ? ERYSeatPose::Stand : ERYSeatPose::Boat); }
 
+	/** Where he is in the cart's own space, and whether he stands on the floor or on the cart */
+	FString Where(int32 i) const
+	{
+		const ACH_Prisoner* Who = Miners[i].Who;
+		const UObject* Base = Who->GetMovementBaseObject();
+		return FString::Printf(TEXT("he is at %s of the cart, on %s, movement mode %d"), *Cart->GetTransform().InverseTransformPosition(Who->GetActorLocation()).ToCompactString(),
+			Base ? *Base->GetName() : TEXT("nothing"), static_cast<int32>(Who->GetCharacterMovement()->MovementMode.GetValue()));
+	}
+
 	float Along() const { return Cart->Motion.Along; }
 	float Speed() const { return Cart->Motion.Speed; }
 	float Bend(float At) const { return FMath::Abs(Cart->BendAt(At)); }
@@ -316,7 +325,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Begin();
 	Mine.Miners[0].bPushes = true;
 	Mine.Run(3.f);
-	AddInfo(FString::Printf(TEXT("down: %.0f cm in 3 s, %.0f cm/s at most, he was never more than %.0f cm behind"), Mine.Along() - Slope, Mine.Fastest, Mine.Miners[0].Gap));
+	AddInfo(FString::Printf(TEXT("down: %.0f cm in 3 s, %.0f cm/s at most, he was never more than %.0f cm behind; "), Mine.Along() - Slope, Mine.Fastest, Mine.Miners[0].Gap) + Mine.Where(0));
 	TestTrue(TEXT("downhill it goes at his pace and does not run away"), Mine.Along() - Slope > 2.f * Walk && Mine.Fastest < Walk + 8.f && Mine.Miners[0].Gap < 45.0 && Mine.Miners[0].Inside == 0);
 	LetsGo(TEXT("hands off downhill"));
 
@@ -341,6 +350,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Run(1.f);
 	const float Between = Mine.Along();
 	Mine.Run(1.5f);
+	AddInfo(TEXT("one at each end: ") + Mine.Where(0) + TEXT("; the other: ") + Mine.Where(1));
 	TestTrue(TEXT("one at each end: they hold it"), FMath::Abs(Mine.Along() - Between) < 3.f && Mine.Miners[1].Inside == 0);
 	Mine.Miners[1].bPushes = false;
 	Mine.Run(3.f);
@@ -466,6 +476,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	Mine.Begin();
 	Mine.Miners[0].bPushes = true;
 	Mine.Run(3.f);
+	AddInfo(TEXT("at the end of the rails: ") + Mine.Where(0));
 	TestTrue(TEXT("at the end of the rails it stands"), Mine.Speed() == 0.f && FMath::Abs(Mine.Along() - (Mine.Cave->GetPlan()->TrackLength - 260.f)) < 1.f && Mine.Miners[0].Inside == 0);
 	Mine.Stand(0, true, 4.f);
 	Mine.Begin();
