@@ -29,11 +29,11 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	float CleanRelief = 10.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
-	int32 BribePrice = 75;
+	int32 BribePrice = 45;
 
 	/** On top for each hidden piece, when he is already searching: he knows what he would find */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
-	int32 BribePerPiece = 60;
+	int32 BribePerPiece = 20;
 
 	/** Below this suspicion there is nothing to pay for */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Suspicion")
