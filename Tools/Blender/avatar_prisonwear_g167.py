@@ -17,6 +17,57 @@ ECRU, COAL = hexc("#D8CEB6"), hexc("#33343A")                                   
 TWINE = "#EADFC6"                                                                                   # thick thread
 
 
+class Avatar(Avatar):
+    """The kit's Avatar; only the first-person sleeves end in a clean cut. Their owner looks at that end when he bends his arms: teeth of triangles stood there."""
+    CUT = .285
+
+    def export_arms(self, name, root=.285):
+        super().export_arms(name, root - .024)
+
+    def _export(self, ob, path):
+        if "_FP_" in os.path.basename(path):
+            self._clean_cut(ob)
+        super()._export(ob, path)
+
+    def _clean_cut(self, ob, rim=.0085, deep=.050):
+        """Cut straight at |x| = CUT, turn the edge in by the cloth's thickness and give the sleeve an inside for the first centimetres."""
+        me, bm = ob.data, bmesh.new()
+        bm.from_mesh(me)
+        n0, layers = len(bm.faces), [bm.verts.layers.shape[k] for k in bm.verts.layers.shape.keys()]
+
+        def shift(v, d):
+            v.co += d
+            for l in layers:
+                v[l] = v[l] + d
+        for s in (1, -1):
+            side = [f for f in bm.faces if (f.calc_center_median().x - self.cx) * s > 0]
+            r = bmesh.ops.bisect_plane(bm, geom=list({v for f in side for v in f.verts}) + list({e for f in side for e in f.edges}) + side, dist=1e-5,
+                                       plane_co=(self.cx + s * self.CUT, 0, 0), plane_no=(s, 0, 0), clear_inner=True)
+            edge = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1]
+            vs = list({v for e in edge for v in e.verts})
+            if len(vs) < 6:
+                continue
+            c = sum((v.co for v in vs), Vector()) / len(vs)
+            for step_ in (0, 1):
+                r = bmesh.ops.extrude_edge_only(bm, edges=edge)["geom"]
+                new = [v for v in r if isinstance(v, bmesh.types.BMVert)]
+                for v in new:
+                    q = Vector((0, c.y - v.co.y, c.z - v.co.z))
+                    shift(v, q.normalized() * min(rim, q.length * .5) if step_ == 0 else Vector((s * deep, 0, 0)))
+                for f in (q for q in r if isinstance(q, bmesh.types.BMFace)):
+                    f.smooth = step_ == 1
+                    f.normal_update()
+                    m = f.calc_center_median()
+                    want = Vector((-s, 0, 0)) if step_ == 0 else Vector((0, c.y - m.y, c.z - m.z))
+                    if f.normal.dot(want) < 0:
+                        f.normal_flip()
+                edge = [e for e in r if isinstance(e, bmesh.types.BMEdge) and len(e.link_faces) == 1 and all(v in set(new) for v in e.verts)]
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+        print("[G167] clean cut: %d -> %d tris" % (n0, len(bm.faces)))
+        bm.to_mesh(me)
+        bm.free()
+
+
 # ================================================================================================ cloth
 def slubs(P, seed=0):
     """Thick uneven threads of coarse cloth, across and along: 0..1 each."""
@@ -137,7 +188,7 @@ def darn(P, U, rx, rz, seed=0, p=.0072):
     u, v = U[:, 0], U[:, 1]
     i, j = np.floor(u / F(p)), np.floor(v / F(p))
     rnd = lambda q, k: vnoise(np.stack([q * 3.7, 0 * q, 0 * q], 1).astype(F), 1.0, seed + k)
-    ln = lambda a, b, ra, rb, q, k: step(.0010, -.0010, np.abs(b) - F(rb) * np.sqrt(np.clip(1.08 - (a / F(ra)) ** 2, 0, 1)) * (.86 + .42 * rnd(q, k))) * (np.abs(a) < ra * 1.02)
+    ln = lambda a, b, ra, rb, q, k: step(.0010, -.0010, np.abs(b) - F(rb) * np.sqrt(np.clip(1.08 - (a / F(ra)) ** 2 * F(.7), 0, 1)) * (.60 + .80 * rnd(q, k))) * (np.abs(a) < ra * 1.02)
     up, ac = ln(u, v, rx, rz, i, 1), ln(v, u, rz, rx, j, 2)
     su, sv = np.abs(np.sin(u * F(math.pi / p))), np.abs(np.sin(v * F(math.pi / p)))
     h = np.where((up > .5) & (ac > .5), np.where((i + j) % 2 == 0, su, sv), np.where(up > .5, su, sv))
@@ -277,7 +328,7 @@ def top_prisontee():
         w, h = dn(P)
         w = w * front_(P)
         col = mix(col, DK * .55, step(1.25, .95, np.hypot(DU(P)[:, 0] / .027, DU(P)[:, 1] / .024)) * front_(P) * .7)
-        col = mix(col, hexc("#7A3A34") * (.55 + .75 * h)[:, None], w)
+        col = mix(col, hexc("#A47B3A") * (.50 + .80 * h)[:, None], w)
         col, on = MD.paint(col, c)
         col = mix(col, hexc(TWINE), th * .95)
         ink = np.maximum(number(P, "317", 0, .972, .118, True, 5), number(P, "317", -.125, .955, .036, False, 8, .7, 2))
@@ -817,7 +868,7 @@ def top_workbib():
     def bib(P):
         d = smax(solid(P) - MD.lift(P), reg(P), .006)
         d = smax(d, HEM + .0045 * (vnoise(P, 60, 8) - .5) - P[:, 2], .005)
-        return hollow(P, d, P[:, 2] - HEM - .050, .009)
+        return hollow(P, d, P[:, 2] - HEM - .032, .0125)
     both = lambda P: np.minimum(shirt_solid(P), np.maximum(solid(P), reg(P)))
     seam = Seams(lambda P: (np.where(X(P) > .2, P[:, 1] - .070, 9).astype(F), P[:, 2]), line_x(0, lambda P: (P[:, 1] > .1)),
                  lambda P: (np.where((P[:, 1] < .07) & (P[:, 2] < .85) & (P[:, 2] > .70), P[:, 2] - .775, 9).astype(F), P[:, 0]), line_x(0, lambda P: (P[:, 1] < .0) & (P[:, 2] < .775)))
@@ -843,7 +894,7 @@ def top_workbib():
     PTH = [(.086, 14), (.092, 32), (.097, 60), (.095, 92), (.080, 120), (.046, 146), (.010, 168), (-.036, 190), (-.056, 200)]
     S0 = curve(np.array([T.ray(both, A(x, .085, .945), A(0, -math.cos(math.radians(a)), math.sin(math.radians(a))), 0, .42) for x, a in PTH], F), 5)
     bk = lambda x, z, l: (lambda p: p + grad(both, p[None], .02)[0] * F(l))(T.ray(both, A(x, .10, z), A(0, 1, 0), 0, .42))
-    S1 = curve(np.array([bk(.054, .872, .004), bk(.060, .905, .013), bk(.074, .912, .024), bk(.088, .885, .023), bk(.094, .830, .016), bk(.101, .760, .013), bk(.106, .700, .012), bk(.103, .645, .012)], F), 5)
+    S1 = curve(np.array([bk(.072, .862, .002), bk(.072, .892, .010), bk(.073, .904, .019), bk(.074, .892, .027), bk(.077, .850, .020), bk(.084, .780, .014), bk(.092, .710, .012), bk(.094, .645, .013)], F), 5)
 
     def strap(C):
         mid, rad = (C.min(0) + C.max(0)) / 2, float(norm(C - (C.min(0) + C.max(0)) / 2).max()) + .05
@@ -1110,7 +1161,7 @@ def pants_patcheddenim():
         d = legs_cloth(P, .185, .008, 1.15, 90, stack=1.05, boot=.0070) - MD.lift(P)
         zc = ZC(P)
         q = P - np.stack([0 * zc, 0 * zc, zc], 1)
-        return hem_at(q, d, 0., F(.0795) + F(.0075) * bell(leg_uv(P)[0], 2.20, .80))                 # wider over the work boot's shaft
+        return hem_at(q, d, 0., F(.0785) + F(.0075) * bell(leg_uv(P)[0], 2.20, .80))                 # wider over the work boot's shaft
     SEAM = Seams(inout_seam(.240, .64), fly, path_xz([(.118, .642), (.140, .604), (.182, .586), (.232, .590)], -1, True), lambda P: (np.where((P[:, 1] > .08), P[:, 2] - YK - .16 * X(P), 9).astype(F), P[:, 0]))
     flyd = lambda P: polyline(np.stack([P[:, 0], P[:, 2]], 1), [(.034, .650), (.034, .585), (.022, .560), (.002, .548)])
     SC = [(-.196, .488), (-.168, .478), (-.150, .452), (-.122, .446)]
@@ -1555,7 +1606,8 @@ def shoes_clogs():
 
     def foot(q):
         d = ell(q, (0, -.064, .092), (.0800, .0960, .0465))
-        return smin(d, cone(q, (0, -.050, .096), (-.004, FL_ * .52, .102), .052, .058), .05)
+        d = smin(d, cone(q, (0, -.050, .096), (-.004, FL_ * .52, .102), .052, .058), .05)
+        return smin(d, smax(foot_out(q, FW - .017, FL_ - .012), np.abs(q[:, 2] - .068) - .022, .016), .022)      # its flat underside fills the bed
 
     def sock(P):
         q = foot_(P)
@@ -1574,7 +1626,7 @@ def shoes_clogs():
         top = .046 + .013 * step(-.03, .10, q[:, 1]) + .010 * step(-.10, -.165, q[:, 1])
         low = .024 * np.clip((-.105 - q[:, 1]) / .065, 0, 1) ** 1.6
         d = smax(o, np.maximum(q[:, 2] - top, low - q[:, 2]), .007)
-        d = smax(d, -np.maximum(o + .012, top - .007 - q[:, 2]), .004)                               # hollowed for the foot
+        d = smax(d, -np.maximum(o + .010, top - .005 - q[:, 2]), .004)                               # hollowed for the foot
         arch = smax(np.abs(q[:, 1] - .024) - .030, q[:, 2] - .021, .008)
         return smax(d, -arch, .005)
     across = lambda q: q[:, 1] + .058 - .12 * np.abs(q[:, 0])

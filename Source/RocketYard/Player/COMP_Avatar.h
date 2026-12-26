@@ -56,8 +56,11 @@ public:
 	/** How far the headlamp moves from its place on the first prisoner's head (rest pose, cm) and how large it is worn */
 	void GetHeadlamp(FVector& OutShift, float& OutScale) const;
 
-	/** What the skin of the older arms (arm wrestling) is multiplied by to look like this body's */
-	FLinearColor GetSkinTint() const;
+	/** The skin colour M_Avatar takes, for arms that are not his body's own (arm wrestling) */
+	FLinearColor GetSkinTone() const;
+
+	/** The worn top reaches past the elbows */
+	bool HasLongSleeves() const;
 
 	/** The first colour of the worn top, alpha 1; alpha 0: no top (yet) */
 	FLinearColor GetTopColor() const;

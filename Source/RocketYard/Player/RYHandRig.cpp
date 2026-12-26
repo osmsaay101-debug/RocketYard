@@ -240,8 +240,8 @@ FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVec
 		FVector About = FVector::CrossProduct(Back, -Fingers);
 		if (About.Normalize(1.e-4))
 		{
-			const double Left = WristEasy + WristGives * (1.0 - FMath::Exp((WristEasy - Bent) / WristGives));
-			Back = FQuat(About, FMath::DegreesToRadians(Bent - Left)).RotateVector(Back);
+			const double Stays = WristEasy + WristGives * (1.0 - FMath::Exp((WristEasy - Bent) / WristGives));
+			Back = FQuat(About, FMath::DegreesToRadians(Bent - Stays)).RotateVector(Back);
 		}
 	}
 

@@ -181,6 +181,8 @@ def body_():
     real_arms(av, NS(arms=base.tubes), SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), lambda c, r: r, lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0],
               xc=-1., x0=-2., shape=b_arm, dx=(.133, .078), hairy=.10, tris=4900, vox=.0024)
     for p in av.parts:
+        if p.name == "head":
+            p.trust = .75
         if p.name in ("armL", "armR"):
             p.flat = True
             p.bone_mix = lambda P, W, ix, own=p.bone_mix: mix(own(P, W, ix), worn(P), step(.56, .50, X(P))[:, None])

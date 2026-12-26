@@ -411,7 +411,12 @@ if __name__ == "__main__":
     opt = {k.split("=")[0]: k.split("=")[1] for k in a if "=" in k}
     src = opt.get("from", os.path.join(AK.SAVE, "old"))
     have = sorted(f[6:-4] for f in os.listdir(src) if f.startswith("SK_Av_") and not f.startswith("SK_Av_FP") and f != "SK_Av_Body.fbx")
+    here = os.path.dirname(os.path.abspath(__file__))
+    new = [open(os.path.join(here, "avatar_prison%s_g167.py" % k), encoding="utf8").read().split("\nITEMS = dict(")[1].split(")")[0] for k in ("wear", "hats", "gear")]
+    new = {q.split("=")[0].strip() for k in new for q in k.split(",")}                               # built on the new head and body, not converted
     for n in have:
+        if n in new:
+            continue
         if "all" in a or n in a or any(n.startswith(q) for q in a if q.endswith("_")):
             AK.LOOK.convert(n, src)
     print("[G167] DONE")

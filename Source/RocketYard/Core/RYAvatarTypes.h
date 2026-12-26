@@ -152,6 +152,10 @@ struct ROCKETYARD_API FRYAvatarPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	TSoftObjectPtr<USkeletalMesh> OwnSleeves;
 
+	/** Tops: the sleeves reach past the elbows. The drawn arms of the arm wrestling table wear one then, else they are bare */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
+	bool bLongSleeves = false;
+
 	/** Guards' uniforms and the traders' own clothes: a player who asks for them does not get them */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Avatar")
 	bool bNpcOnly = false;

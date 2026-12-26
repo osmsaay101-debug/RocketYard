@@ -1088,8 +1088,13 @@ class Character:
                     for _ in range(2):  # onto the exact volume, along the triangle's own normal
                         P = P - Nl * np.clip(p.sdf(P), -.006, .006)[:, None]
                     c.S = grad(p.sdf, P)
-                    flip = np.einsum("ij,ij->i", c.S, Nl) < .1
+                    like = np.einsum("ij,ij->i", c.S, Nl)
+                    flip = like < .1
                     c.S[flip] = Nl[flip]
+                    if getattr(p, "trust", 0):          # a point beside a thin fold (an eyelid) lands on the fold's other side: there the mesh knows better
+                        w = np.clip((like - (p.trust - .3)) / .3, 0, 1)[:, None]
+                        c.S = Nl * (1 - w) + c.S * w
+                        c.S /= norm(c.S)[:, None]
                     fn = p.sdf
                 else:
                     c.S, fn = Nl, None

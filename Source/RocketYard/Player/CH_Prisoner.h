@@ -296,9 +296,6 @@ public:
 	void SetAvatar(const FRYAvatar& Look);
 	class UCOMP_Avatar* GetAvatarComponent() const { return AvatarComponent; }
 
-	/** G-161: the skin of arms that are not his body's own (arm wrestling) is multiplied by this */
-	FLinearColor GetSkinTint() const;
-
 	/** G-55: the hands of the own first-person view (they do nothing on other machines) */
 	class URYFirstPersonHands* GetFirstPersonHands() const { return FirstPersonHands; }
 

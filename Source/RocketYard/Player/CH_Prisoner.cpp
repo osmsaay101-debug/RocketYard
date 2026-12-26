@@ -613,11 +613,6 @@ void ACH_Prisoner::SetAvatar(const FRYAvatar& Look)
 	}
 }
 
-FLinearColor ACH_Prisoner::GetSkinTint() const
-{
-	return Avatar.bSet ? AvatarComponent->GetSkinTint() : FLinearColor::White;
-}
-
 void ACH_Prisoner::OnAvatarDressed()
 {
 	FVector Shift = FVector::ZeroVector;
@@ -653,7 +648,7 @@ const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 
 UMaterialInterface* ACH_Prisoner::GetArmMaterial() const
 {
-	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own colours the plain arms (GetSkinTint, GetTopColor)
+	const FRYCharacterLookRow* Look = Avatar.bSet ? nullptr : GetLook(); // G-161: a look of his own has arms of its own
 	return Look ? Look->ArmMaterial.Get() : nullptr;
 }
 

@@ -131,8 +131,8 @@ def nelder(f, x0, step, n):
     return S[i], V[i]
 
 
-def place_thumb(solids, fingers, goal):
-    """goal(joints, frame of the last phalanx) -> cost of where it lies"""
+def place_thumb(solids, fingers, goal, like=None):
+    """goal(joints, frame of the last phalanx) -> cost of where it lies. like: the neighbour's thumb; it stays near it, so that the engine can go from one to the other"""
     def cost(x):
         P, M = joints({"Thumb": tuple(x)}, "Thumb")
         c, near = 0., 9.
@@ -149,10 +149,12 @@ def place_thumb(solids, fingers, goal):
                     near = min(near, float(D[-3:].min()))
         c += 6 * max(0., near) ** 2 + .10 * float((((x - COMFORT[:, 0]) / COMFORT[:, 1]) ** 2).sum())
         c += .05 * float((np.maximum(0, LIMIT[:, 0] - x) ** 2 + np.maximum(0, x - LIMIT[:, 1]) ** 2).sum())
+        if like is not None:
+            c += .12 * float((((x - like) / 12.) ** 2).sum())
         return c + goal(P, M)
 
     best = None
-    for s in ((10, 0, 20, 10, 10), (40, -10, 40, 30, 40), (0, -30, 10, 30, 30), (30, -30, 0, 40, 50), (-10, 16, 0, 10, 0)):
+    for s in ((10, 0, 20, 10, 10), (40, -10, 40, 30, 40), (0, -30, 10, 30, 30), (30, -30, 0, 40, 50), (-10, 16, 0, 10, 0)) if like is None else (like,):
         x, v = nelder(cost, s, (12, 10, 14, 14, 14), 260)
         x, v = nelder(cost, x, (5, 4, 6, 6, 6), 160)
         if best is None or v < best[1]:
@@ -160,7 +162,7 @@ def place_thumb(solids, fingers, goal):
     return tuple(round(float(a), 1) for a in best[0])
 
 
-def grasp(solids, goal, shut=None, keep=None, against=None):
+def grasp(solids, goal, shut=None, keep=None, against=None, like=None):
     """keep: fingers that stay as they are; against: what the thumb sees instead of the solids"""
     out, caps = dict(keep or {}), []
     for f in H.FING:
@@ -169,7 +171,7 @@ def grasp(solids, goal, shut=None, keep=None, against=None):
         if f != "Pinky":
             P, _ = joints(out, f)
             caps += [capsule(P, f, i) for i in range(3)]
-    out["Thumb"] = place_thumb(against or solids, caps, goal)
+    out["Thumb"] = place_thumb(against or solids, caps, goal, None if like is None else np.array(like["Thumb"], float))
     return out
 
 
@@ -208,12 +210,18 @@ def held(s, size, at=None, axis=None, front=(1, 0, 0)):
 
 
 def things():
-    out, thumb = {}, RAD["Thumb"][3]
-    for i, r in enumerate((.8, 1.6, 2.4, 3.2, 4.2, 6., 9., 14.)):                                   # round handles, then rolls and logs, by their radius
-        s = rod(r)
-        out["bar%d" % (i + 1)] = lambda s=s, r=r: (grasp([s], round_it(s)), [s], held(s, r))
+    out, thumb, done = {}, RAD["Thumb"][3], {}
+    bars = (.8, 1.6, 2.4, 3.2, 4.2, 6., 9., 14.)                                                    # round handles, then rolls and logs, by their radius
+
+    def bar(i):
+        if i not in done:
+            s = rod(bars[i])
+            done[i] = grasp([s], round_it(s), like=bar(i + 1) if i < 3 else None), [s], held(s, bars[i])   # the thin ones like the next thicker one
+        return done[i][0]
+    for i in range(len(bars)):
+        out["bar%d" % (i + 1)] = lambda i=i: (bar(i), done[i])[1]
     s1 = rod(1.5, 2.5)                                                                              # the flat handle of a machine
-    out["stock"] = lambda: (grasp([s1], round_it(s1)), [s1], held(s1, 0))
+    out["stock"] = lambda: (grasp([s1], round_it(s1), like=bar(2)), [s1], held(s1, 0))
     for i, (r, deep) in enumerate(((5., 2.75), (8., 2.8), (12., 3.1), (20., 3.7))):                 # one side of a ball by its radius
         s = Solid("ball", (10.4, .3, -(deep + r)), (r,) * 3)
         d = np.array((math.cos(math.radians(58)), math.sin(math.radians(58)), 0.))                  # the thumb lies on it, away from the fingers
@@ -225,7 +233,7 @@ def things():
     for i, t in enumerate((1.4, 6.)):                                                               # something flat that lies on the fingers, the thumb over its edge
         e = 4.6
         s = Solid("box", (6 + 40, e - 40, -(3.6 + t / 2)), (40, 40, t / 2))
-        out["tray%d" % (i + 1)] = lambda s=s, t=t: (grasp([s], on_place((12.5, e - 1.5, -(3.6 + t + thumb)), (0, 0, 1))), [s], held(s, t, (10.5, e, -3.6), (0, 1, 0)))
+        out["board%d" % (i + 1)] = lambda s=s, t=t: (grasp([s], on_place((12.5, e - 1.5, -(3.6 + t + thumb)), (0, 0, 1))), [s], held(s, t, (10.5, e, -3.6), (0, 1, 0)))
     c = Solid("box", (12.4 + 8, 0, -4.7), (8, 9, .12))                                              # a fan of cards: the fingers behind it, the thumb on it
     out["cards"] = lambda: (grasp([c], on_place((16.8, 1.2, -4.82 - thumb), (0, 0, 1))), [c], held(c, 0, (16.8, 0, -4.7), (0, 1, 0)))
     return out

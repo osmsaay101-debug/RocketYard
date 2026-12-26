@@ -371,6 +371,7 @@ bool AGymStation::FillGrips(const ACH_Prisoner* Prisoner, FRYSeatGrips& Out) con
 	Out = FRYSeatGrips();
 	Out.Seat = Seat->GetComponentTransform();
 	Out.bBody = true;
+	Out.Radius = Type == EGymStationType::PullUp ? 1.7f : Type == EGymStationType::Dips ? 2.1f : 1.4f; // build_gym_anims: PULL_R, DIPS_R, BENCH_R
 	const FVector Eye = Along(Paths[Kind()].Eye, At);
 	const FVector Shoulder = Along(Paths[Kind()].Shoulder, At);
 	const FVector Elbow = Along(Paths[Kind()].Elbow, At);

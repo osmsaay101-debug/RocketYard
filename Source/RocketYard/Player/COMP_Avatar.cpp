@@ -67,9 +67,6 @@ namespace RYAvatarWear
 	/** The skin the older arms were painted for (M_Character_G50) */
 	const FLinearColor OldTone(0.56f, 0.50f, 0.465f);
 
-	/** The skin on the texture of the arm wrestling arms (M_ArmW_Skin), as a multiple of the shared body's */
-	const FLinearColor WrestleTone(1.03f, 1.12f, 1.48f);
-
 	USkeletalMesh* Load(const TCHAR* Name, TWeakObjectPtr<USkeletalMesh>& Kept)
 	{
 		if (!Kept.IsValid())
@@ -485,10 +482,16 @@ void UCOMP_Avatar::GetHeadlamp(FVector& OutShift, float& OutScale) const
 	OutShift = LampOnHead + (Hat ? Hat->HeadlampShift * HeadBy : FVector::ZeroVector) + (LampMiddle + LampOnHead - HeadMiddle) * FVector(0.0, 1.0, 1.0) * Grows;
 }
 
-FLinearColor UCOMP_Avatar::GetSkinTint() const
+FLinearColor UCOMP_Avatar::GetSkinTone() const
 {
 	const FRYAvatarColorRow* Skin = FRYAvatarTables::Color(ERYAvatarPalette::Skin, Look.Color(ERYAvatarColor::Skin));
-	return Skin ? FLinearColor(Skin->Color.R / WrestleTone.R, Skin->Color.G / WrestleTone.G, Skin->Color.B / WrestleTone.B) : FLinearColor::White;
+	return Skin ? Skin->Color : OldTone;
+}
+
+bool UCOMP_Avatar::HasLongSleeves() const
+{
+	const FRYAvatarPartRow* Top = RowOf(ERYAvatarSlot::Top);
+	return Top && Top->bLongSleeves;
 }
 
 FLinearColor UCOMP_Avatar::GetTopColor() const

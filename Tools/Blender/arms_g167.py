@@ -319,7 +319,7 @@ class Take:
         for i, p in enumerate(P):
             at, n, _, d = find(p, far)
             if at is not None:
-                out[i] = -d if (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1] + (p[2] - at[2]) * n[2] < -.3 * d else d
+                out[i] = -d if Q.inside(tree, p, at, n, d) else d
         return out
 
     def clavicle(s, side, to, k=.15, back=0., keep=0.):
@@ -484,8 +484,7 @@ class Take:
                         at, nn, _, d = t.find_nearest(p, .3)
                         if at is None:
                             continue
-                        in_ = (p[0] - at[0]) * nn[0] + (p[1] - at[1]) * nn[1] + (p[2] - at[2]) * nn[2]
-                        g = tol + d if in_ < -.3 * d else tol - d
+                        g = tol + d if Q.inside(t, p, at, nn, d) else tol - d
                         if g > best:
                             best = g
                             c[f] = A(*nn) * g
@@ -566,11 +565,11 @@ class Take:
             j = s.B.par[s.i(side + b)]
             s.face(side + b, s.G[:, j, :3, :3] @ s.B.R0[j].T @ blend(was[b], now[b], w))
 
-    def act(s, side, W, D, w=1., rest=None, clear=("body", "head", "legs"), pole=None, **o):
-        """From the hanging arm (as it is now) to the hand at W, D by the weight w (0..1 per frame) and back."""
+    def act(s, side, W, D, w=1., clear=("body", "head", "legs"), pole=None, bow=(0, 0, 0), **o):
+        """From the hanging arm (as it is now) to the hand at W, D by the weight w (0..1 per frame) and back, in a bow round what is in the way."""
         w = np.broadcast_to(np.asarray(w, np.float64), (s.n,))
         was, w0, d0 = s.keep(side), s.p(side + "Hand"), s.D(side + "Hand")
-        W = w0 + (np.broadcast_to(W, (s.n, 3)) - w0) * w[:, None]
+        W = w0 + (np.broadcast_to(W, (s.n, 3)) - w0) * w[:, None] + A(*bow) * (4 * w * (1 - w))[:, None]
         D = blend(d0, np.broadcast_to(D, (s.n, 3, 3)), w)
         if clear:
             W = s.push_out(side, W, D, clear)
@@ -599,6 +598,99 @@ class Take:
             W = s.push_out(side, W, D, clear)
         s.arm(side, W, D, pole=ap(tr(s.D("Spine2")), unit(E - (S + W) / 2)), clav=False, kp=o.pop("kp", .8), **o)
         return s
+
+
+    # ---------------------------------------------------------------- hands that hold something, hands on a way
+    def holding(s, side, what):
+        """What the hand holds with that finger pose (hand_g55.hold), at rest: (its middle from the wrist, its own up: towards the thumb, its front)"""
+        c, a, o = H.hold(what)
+        sd = s.sides[0 if side == "Left" else 1]
+        return sd.world(c) - s.B.J[side + "Hand"], sd.B @ a, sd.B @ o
+
+    def gripped(s, side, what, at, axis, front, along=0.):
+        """-> (wrist, turn) of the hand that holds the thing at `at` (the point `along` metres up from the middle of the hold), its up along `axis`, its front as much as possible along `front`"""
+        c, a, o = s.holding(side, what)
+        D = turn2(a, o, np.asarray(axis, np.float64), np.asarray(front, np.float64))
+        return np.asarray(at, np.float64) - ap(D, c + a * along), D
+
+    def held(s, side, what):
+        """Where the thing in the hand is now: (middle, up, front), each (frames, 3)"""
+        c, a, o = s.holding(side, what)
+        D = s.D(side + "Hand")
+        return s.p(side + "Hand") + ap(D, c), ap(D, a), ap(D, o)
+
+    def knuckles(s, side):
+        """At rest: from the wrist to the middle knuckle"""
+        return unit(s.B.J[side + "HandMiddle1"] - s.B.J[side + "Hand"])
+
+    def closed(s, side, at, axis, knuckles, what="grip"):
+        """-> (wrist, turn) of the fist round a bar at `at` along `axis` (towards the thumb), the knuckles as much as possible towards `knuckles`: the frame of FRYHandRig::BodyGrip (+Z thumb, +X knuckles)"""
+        c, a, _ = s.holding(side, what)
+        D = turn2(a, s.knuckles(side), np.asarray(axis, np.float64), np.asarray(knuckles, np.float64))
+        return np.asarray(at, np.float64) - ap(D, c), D
+
+    def fist(s, side, what="grip"):
+        """Where a bar in the fist is now: (middle, towards the thumb, where the knuckles point)"""
+        c, a, _ = s.holding(side, what)
+        D, n = s.D(side + "Hand"), s.knuckles(side)
+        return s.p(side + "Hand") + ap(D, c), ap(D, a), ap(D, unit(n - a * (n @ a)))
+
+    def on_bar(s, side, m, up, what="grip", roll=0., pole=None, every=1, rounds=3, still=False, **o):
+        """The fist round a bar at m along up (towards the thumb). How it is rolled round the bar follows the forearm, so that the wrist stays as straight as the bar allows; roll: degrees more.
+        still: one roll for the whole clip, as seen from the chest -> (wrist, turn)"""
+        m, up = np.broadcast_to(np.asarray(m, np.float64), (s.n, 3)), unit(np.broadcast_to(np.asarray(up, np.float64), (s.n, 3)))
+        i = np.arange(0, s.n, every)
+        q = Take(Q.Clip(s.clip().turn[i], s.clip().hips[i], False, s.name), s.name)
+        T = s.D("Spine2")
+        c = unit(m[i] - q.p(side + "Arm"))
+        for r in range(rounds):
+            W, D = q.closed(side, m[i], up[i], ap(rot(up[i], roll), c), what)
+            q.arm(side, W, D, pole=pole, quiet=True, sigma=2. if every == 1 else 0., **o)
+            c = unit(m[i] - q.p(side + "ForeArm"))
+            c = unit(c - up[i] * (c * up[i]).sum(1, keepdims=True))
+        if still or every > 1:
+            c = ap(T, unit(ap(tr(T[i]), c).mean(0)))
+        else:
+            c = unit(soft(c, 2., s.loop))
+        return s.closed(side, m, up, ap(rot(up, roll), c), what)
+
+    def rest_of(s, bone, p, f=0):
+        """The rest-pose place of a point that is at p in frame f and goes with the bone (for `on`)"""
+        i = s.i(bone)
+        T = s.B.rest[i] @ np.linalg.inv(s.G[f, i])
+        return T[:3, :3] @ np.asarray(p, np.float64) + T[:3, 3]
+
+    def heading(s, bone="Spine2"):
+        """The way the chest looks, as a turn about z only"""
+        f = ap(s.D(bone), FRONT)
+        return rot("z", np.degrees(np.arctan2(f[:, 0], -f[:, 1])))
+
+    def way(s, side, keys, base="heading"):
+        """keys: [(seconds, wrist, fingers, palm)] -> wrist and turn of the hand over the clip.
+        base "heading": the wrist from where the shoulder is on the chest, (outward, forward, up) as the chest looks; "world": sculpt space; a bone's name: sculpt space of the rest pose, goes with that bone"""
+        sg = SG[side]
+        t = lambda q: min(q / max(s.t[-1], 1e-6), 1.)
+        v = (lambda d: A(sg * d[0], -d[1], d[2])) if base == "heading" else (lambda d: A(*d))
+        W = curve([(t(k[0]), v(k[1])) for k in keys], s.u, s.loop)
+        f, p = (unit(curve([(t(k[0]), unit(v(k[i]))) for k in keys], s.u, s.loop)) for i in (2, 3))
+        if base == "heading":
+            T = s.heading()
+            W = s.on("Spine2", s.B.J[side + "Arm"]) + ap(T, W)
+        elif base == "world":
+            T = np.eye(3)
+        else:
+            T, W = s.D(base), s.on(base, W)
+        return W, s.aim(side, ap(T, f), ap(T, p))
+
+    def weight(s, *keys):
+        """[(seconds, value)], eased"""
+        t, v = np.array([k[0] for k in keys], float), np.array([k[1] for k in keys], float)
+        i = np.clip(np.searchsorted(t, s.t, "right") - 1, 0, len(t) - 2)
+        return v[i] + (v[i + 1] - v[i]) * ease((s.t - t[i]) / (t[i + 1] - t[i]))
+
+    def seconds(s, *keys):
+        """[(seconds, value)] -> the same for `curve` and `hand` (0..1 of the clip)"""
+        return [(min(k[0] / s.t[-1], 1.), k[1]) for k in keys]
 
 
 def setup(body, arms):

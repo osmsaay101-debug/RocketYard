@@ -420,13 +420,35 @@ class Body:
 THICK = dict(body=.24, head=.24, legs=.11, arm=.065, upper=.12)                                     # nothing can be deeper: a fold in the skin, not a depth
 
 
+RAYS = [tuple(unit(A(*d)).tolist()) for d in ((.31, -.92, .23), (-.83, .35, .43), (.52, .61, -.60))]
+
+
+def inside(tree, p, at, n, d):
+    """Is p behind the skin? at, n, d: the nearest point of the closed shell. Where the shell is folded the nearest face can look the wrong way, so a deep one must also cross the shell an odd number of times."""
+    if (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1] + (p[2] - at[2]) * n[2] >= -.3 * d:                       # not just beside a sharp rim
+        return False
+    if d < .03:
+        return True
+    odd = 0
+    for r in RAYS:
+        q, c = p, 0
+        while c < 24:
+            hit, _, _, _ = tree.ray_cast(q, r, 2.)
+            if hit is None:
+                break
+            c += 1
+            q = (hit[0] + r[0] * 1e-5, hit[1] + r[1] * 1e-5, hit[2] + r[2] * 1e-5)
+        odd += c % 2
+    return odd >= 2
+
+
 def depth(tree, P, far=.22):
     """How deep each point is inside a skin (metres; outside: 0). far: the thickest it can be."""
     out = np.zeros(len(P))
     find = tree.find_nearest
     for i, p in enumerate(P):
         at, n, _, d = find(p, far)
-        if at is not None and (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1] + (p[2] - at[2]) * n[2] < -.3 * d:   # not just beside a sharp rim
+        if at is not None and inside(tree, p, at, n, d):
             out[i] = d
     return out
 

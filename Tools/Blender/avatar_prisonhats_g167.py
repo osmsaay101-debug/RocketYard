@@ -111,10 +111,24 @@ EAR_AT = A(.240, .090, 1.420)                                                   
 ear_hull = lambda P, k=1.: ell((P - EAR_AT) @ ER_, (0, 0, 0), (.034 * k, .052 * k, .066 * k))
 
 
+class Cap(Gear):
+    """A hat whose solid parts are hollowed out where the head is; else a flat lid under it, which nobody sees, takes a third of the texture."""
+    SOLID = ("cap", "cloth", "bowl", "straw", "crown", "wrap", "hat")
+
+    def _mesh_part(self, p):
+        f = p.sdf
+        if p.name in self.SOLID:
+            p.sdf = lambda P: np.maximum(f(P), -(base.skull(P) + F(.014)))
+            p.tris *= 1.22                                                                          # the hollow's own triangles are dropped again
+        V, T_ = super()._mesh_part(p)
+        p.sdf = f
+        return V, T_
+
+
 # ================================================================================================ the hats
 def hat_knitcap():
     """A worn wool cap: rolled edge, two darns in other wool, a sewn-up tear, a ladder, loose threads. A: cap. B: rolled edge."""
-    av = Gear("Hat_KnitCap", "Yamalı Bere", (dye("#5F6A6E"), dye("#40474A")))
+    av = Cap("Hat_KnitCap", "Yamalı Bere", (dye("#5F6A6E"), dye("#40474A")))
     S = Seat((-3, 3, 0))
     KN, KB, R0 = .0190, .0165, .2185
     zr = lambda a: .009 + .004 * np.sin(a * 2 + .6) + .0025 * np.sin(a * 5)
@@ -227,13 +241,18 @@ def hat_knitcap():
 
 def hat_workcap():
     """A soft cap sewn from suit cloth: eight crooked panels, a short bent peak, a button on top, big stitches, a strip with a number. A: cloth. B: peak and button."""
-    av = Gear("Hat_WorkCap", "İş Kepi", (dye(SUIT_), dye("#4A4F55")))
+    av = Cap("Hat_WorkCap", "İş Kepi", (dye(SUIT_), dye("#4A4F55")))
     S = Seat((-4, 4, 6), 1.015, (0, .009, .002))
     C0, TIP = A(.010, .008, .078), rotm(4, 5, 0)
     N0, SZ = -.10, (.0455, .0165)                                                                   # the number strip: metres round the band, half size
     PQ = lambda q: (q - A(0, -.10, 0)) @ rotm(0, 0, 7)                                               # the peak sits askew
     PK = lambda q: (lambda p: ((np.abs(p[:, 0] / .163) ** 2.5 + np.abs((p[:, 1] + .030) / .156) ** 2.5) ** .4 - 1) * F(.15))(PQ(q))
     pz = lambda q: .003 - .36 * np.clip(-q[:, 1] - .19, -.05, 1) - 1.25 * q[:, 0] ** 2 - .016 * step(.02, .13, q[:, 0]) * step(-.17, -.26, q[:, 1]) + .0040 * np.sin(q[:, 0] * 34 + 1) * step(-.20, -.26, q[:, 1]) - .0070 * bell(q[:, 0] - .028 - .1 * (q[:, 1] + .2), 0, .012) * step(-.19, -.25, q[:, 1])
+
+    TT = np.linspace(0, 2.6, 120)
+    AL = np.concatenate([[0], np.cumsum(np.hypot(.238 * np.cos(TT[1:]), .078 * np.sin(TT[1:])) * np.diff(TT))])
+    along = lambda p: np.interp(np.arctan2(np.hypot(p[:, 0], p[:, 1]) / .238, p[:, 2] / .078), TT, AL).astype(F)          # metres down a seam, from the button
+    is_bag = lambda q: (q[:, 2] > .034) | ((rad(q) > .2265) & (q[:, 2] > .012))                      # bag, not band
 
     def panels(q):
         p = (q - C0) @ TIP
@@ -249,21 +268,21 @@ def hat_workcap():
         d = d + .0085 * bell(g, 0, .010) * step(.05, .10, np.hypot(p[:, 0], p[:, 1])) - .0035
         d = d - crumple(q, .0110, bell(p[:, 2], -.020, .045), (8, 8, 13), 5) - .0040 * vnoise(q, 15, 6)
         d = d + .010 * bell(norm(p - A(-.075, -.080, .080)), 0, .045)                                 # sunk in on one side
-        d = smin(d, dome(q, .2060, .120, 1.10, .04), .012)
+        d = smin(d, dome(q, .2090, .122, 1.10, .04), .012)
         return smin(d, band(q), .010)
 
     def strip(q):
         """The number's cloth: (its own coordinates, signed distance)."""
-        U = turned(np.stack([ang(q) * F(.2125) - F(N0), q[:, 2] - F(.0125)], 1), 3.5)
+        U = turned(np.stack([ang(q) * F(.2170) - F(N0), q[:, 2] - F(.0125)], 1), 3.5)
         return U, (np.maximum(np.abs(U[:, 0]) - SZ[0], np.abs(U[:, 1]) - SZ[1]) - .0018 * (vnoise(q, 150, 3) - .5)).astype(F)
 
     def band(q):
-        d = smax(np.abs(rad(q) - .2085) - .0060, np.abs(q[:, 2] - .011) - .0235, .004)
+        d = smax(np.abs(rad(q) - .2155) - .0066, np.abs(q[:, 2] - .011) - .0235, .004)
         return np.where(q[:, 1] < 0, d - .0026 * step(.0015, -.0015, strip(q)[1]), d)
 
     def peak(q):
         d = smax(np.maximum(np.abs(q[:, 2] - pz(q)) - .0058, q[:, 1] + .10), PK(q), .005)
-        return np.maximum(d, .196 - rad(q))
+        return np.maximum(d, .199 - rad(q))
     top = C0 + TIP @ A(0, 0, .0745)
     knob = lambda q: ell((q - top) @ TIP, (0, 0, .004), (.0175, .0175, .0095))
     cap = S.sdf(crown)
@@ -278,12 +297,12 @@ def hat_workcap():
         q = S(c.P)
         g, p, i = panels(q)
         r = np.hypot(p[:, 0], p[:, 1])
-        on = q[:, 2] > np.where(rad(q) < .2160, .034, -9)                                            # crown, not band
+        on = is_bag(q)
         tone = np.array([1.02, .93, 1.0, .90, 1.05, .96, .91, 1.0], F)[i]                              # panels from different suits
         col = weft(c, 3, .12)[0] * np.where(on, tone, .97)[:, None]
         g = np.where(on, g, 9)
         col = mix(col, col * F(.40), step(.0034, .0008, np.abs(g)) * .9)
-        big = whips(g, r + p[:, 2], .0170, .0018, .0080, .35)
+        big = whips(g, along(p), .0170, .0018, .0080, .35)
         col = mix(col, THR, big)
         col = mix(col, LT, np.clip(c.edge, 0, 1) * .35)
         b = q[:, 2] - .011
@@ -307,10 +326,10 @@ def hat_workcap():
     def cap_d(P):
         q = S(P)
         g, p, _ = panels(q)
-        on = q[:, 2] > np.where(rad(q) < .2160, .034, -9)
+        on = is_bag(q)
         g = np.where(on, g, 9)
         d = np.where(on, T.patch_at(patch_uv(q), PT)[0], 9)
-        return .8 * twill(P) - .0012 * step(.0040, .001, np.abs(g)) + .0014 * whips(g, np.hypot(p[:, 0], p[:, 1]) + p[:, 2], .0170, .0018, .0080, .35) + np.where(d < .01, T.patch_h(patch_uv(q), PT, .0018), 0)
+        return .8 * twill(P) - .0012 * step(.0040, .001, np.abs(g)) + .0014 * whips(g, along(p), .0170, .0018, .0080, .35) + np.where(d < .01, T.patch_h(patch_uv(q), PT, .0018), 0)
 
     def peak_p(c):
         q = S(c.P)
@@ -330,7 +349,7 @@ def hat_workcap():
 
 def hat_sheetrag():
     """A piece of striped bed sheet with a knot in each corner. A: cloth. B: stripes."""
-    av = Gear("Hat_SheetRag", "Düğümlü Çarşaf", (dye(SHEET_, 1.12), dye(BLUE_)))
+    av = Cap("Hat_SheetRag", "Düğümlü Çarşaf", (dye(SHEET_, 1.12), dye(BLUE_)))
     S = Seat((-5, 2, 10))
     KA, KZ = (.80, 2.36, -2.30, -.74), (-.004, .004, .000, .002)                                      # the four knots: angle, height
     HEM = lambda a: -.011 + .0045 * np.sin(a * 3 + 1.2) + .010 * sum(bell(np.abs((a - m + math.pi) % TAU - math.pi), 0, .30) for m in (.03, 1.58, -1.52, 3.12))
@@ -426,7 +445,7 @@ def hat_sheetrag():
 
 def hat_messbowl():
     """A dented enamel mess bowl worn upside down: chipped rim, two handles, a string under the chin, a rag inside. A: enamel. B: rim."""
-    av = Gear("Hat_MessBowl", "Karavana Tası", (dye("#D3D4CC", 1.16), dye("#2F4C70")), follow=("Cheeks", "MouthOpen"))
+    av = Cap("Hat_MessBowl", "Karavana Tası", (dye("#D3D4CC", 1.16), dye("#2F4C70")), follow=("Cheeks", "MouthOpen"))
     S = Seat((-5, 5, 0), 1., (0, 0, .006))
     PROF = curve([(-.030, .2330), (-.008, .2300), (.030, .2235), (.070, .2090), (.106, .1830), (.134, .1480), (.150, .1120), (.156, .0500)], 6)      # height, radius
     DENTS = [((-.128, -.150, .092), .058, .0190), ((.170, .098, .070), .046, .0130), ((.052, -.020, .160), .040, .0095)]
@@ -542,7 +561,7 @@ def hat_messbowl():
 
 def hat_fieldstraw():
     """A straw hat after years in the field: a piece torn out of the brim, another hanging, the lid burst open, a strip of prison cloth round it. A: cloth. B: straw."""
-    av = Gear("Hat_FieldStraw", "Yırtık Hasır Şapka", (dye(SUIT_), dye("#CDA468", 1.05)))
+    av = Cap("Hat_FieldStraw", "Yırtık Hasır Şapka", (dye(SUIT_), dye("#CDA468", 1.05)))
     S = Seat((-6, -4, 0))
     PT, GAP, HANG = .0128, .92, (-2.02, -1.50)                                                         # plait, where the notch is, the piece of brim that hangs down
     wrap_ = lambda a: (a + math.pi) % TAU - math.pi
@@ -612,6 +631,8 @@ def hat_fieldstraw():
         n, t = np.floor(v / PT), np.abs((v / PT) % 1 - .5) * 2
         leg = np.abs(np.sin(math.pi * (u / .0150 + .60 * t + .5 * (n % 2))))
         return np.sqrt(np.clip(1 - t ** 2.6, 0, 1)) * (.55 + .45 * leg ** .6), n, leg
+    SCRAP = [(-.029, -.021), (.024, -.025), (.030, .019), (-.024, .024)]
+    scrap = lambda q: np.stack([(ang(q) - .62) * F(.195), q[:, 2] - .098 + .10 * (ang(q) - .62) * F(.195)], 1).astype(F)
     burst = lambda q: np.where((ang(q) > 1.70) & (ang(q) < 2.85) & (rad(q) > .12), np.abs(q[:, 2] - (.150 + .06 * q[:, 1] - .05 * q[:, 0])) - .0045 * np.sin(np.clip((ang(q) - 1.70) / 1.15, 0, 1) * math.pi) + .0012 * np.sin(ang(q) * 60), 9).astype(F)
     # where one plait has come loose from the next, dark gaps
     gapd = lambda q: np.where(rad(q) > .235, np.abs(rad(q) - .2785 - .002 * np.sin(ang(q) * 9)) + 9 * ((ang(q) < 1.25) | (ang(q) > 1.75)), 9).astype(F)
@@ -626,11 +647,20 @@ def hat_fieldstraw():
         col = mix(col, hexc("#6E5A3C"), step(-.03, -.002, rad(q) - R1(ang(q))) * step(.35, .7, fbm(c.P, 26, 3, 4)) * .55 * (rad(q) > .235))      # dark, brittle edge
         sw = bell(q[:, 2] + .006 * (vnoise(c.P, 15, 2) - .5), .064, .007) * (rad(q) < .222) * .40
         r = tinted(mix(col, hexc("#7A5A34"), sw), 0, 1, rough=.78)
-        return over(r, dict(col=hexc("#1B1510"), rough=1.), np.maximum(step(.0008, -.0012, burst(q)), step(.0024, .0012, gapd(q))))
+        r = over(r, dict(col=hexc("#1B1510"), rough=1.), np.maximum(step(.0008, -.0012, burst(q)), step(.0024, .0012, gapd(q))))
+        U = np.where((q[:, 2] > .055)[:, None], scrap(q), 9)
+        pd, pa = polygon(U, SCRAP), polyline(U, SCRAP, True)[1]
+        s = sheet_stripes(U[:, 0] * .96 + U[:, 1] * .28 + .012, .034)
+        pc = mix(hexc("#D9D1BE"), hexc("#6F86A0"), s) * (.78 + .30 * fbm(c.P, 26, 3, 7) + .10 * np.sin(U[:, 0] * 1500) * np.sin(U[:, 1] * 1500))[:, None]
+        r = over(r, dict(col=hexc("#4A3A24"), rough=.9), bell(pd, .0020, .0022) * .6)
+        r = over(r, dict(col=pc, rough=.92), step(.0010, -.0010, pd))
+        return over(r, dict(col=hexc("#3B2E22"), rough=.9), whips(pd, pa, .0135, .0016, .0068, .25))
 
     def det(P):
         q = S(P)
-        return .0028 * plait(P)[0] - .0045 * np.maximum(step(.0010, -.0015, burst(q)), step(.0026, .0010, gapd(q)))
+        U = np.where((q[:, 2] > .055)[:, None], scrap(q), 9)
+        on = step(.0010, -.0012, polygon(U, SCRAP))
+        return .0028 * plait(P)[0] * (1 - .8 * on) + .0024 * on - .0045 * np.maximum(step(.0010, -.0015, burst(q)), step(.0026, .0010, gapd(q)))
     BD = lambda q: .034 + .004 * np.sin(ang(q) * 2 + .5)
     rib = lambda q: smax(np.abs(rad(q) - (.2195 - .13 * np.clip(q[:, 2], 0, .2)) - .0018 * np.sin((q[:, 2] - BD(q)) * 260 + ang(q) * 4)) - .0036, np.abs(q[:, 2] - BD(q)) - .0225 - .003 * np.sin(ang(q) * 7) - .0018 * vnoise(q, 90, 3), .003)
     KP = S.at((-.172, -.132, .036))
@@ -657,7 +687,7 @@ def hat_fieldstraw():
 
 def hat_quiltflaps():
     """A padded cap with ear flaps: one tied up over the crown, one hanging, cotton coming out where it is torn. A: cloth. B: lining."""
-    av = Gear("Hat_QuiltFlaps", "Pamuklu Kulaklı Başlık", (dye("#6B6A55"), dye("#9A8E7C")), follow=("EarSize", "EarOut"))
+    av = Cap("Hat_QuiltFlaps", "Pamuklu Kulaklı Başlık", (dye("#6B6A55"), dye("#9A8E7C")), follow=("EarSize", "EarOut"))
     S = Seat((-3, -2, 0))
     NC_, wrap_ = 15, lambda a: (a + math.pi) % TAU - math.pi
     RW = .232
@@ -671,14 +701,16 @@ def hat_quiltflaps():
         d = smax(rad(q) - .2130, ell(q, (0, .004, 0), (.248, .250, .186)), .050)
         fade_ = step(.150, .115, z)
         g = np.abs(chan(q))
-        d = d - (.0115 * np.sqrt(np.clip(g / (np.maximum(rad(q), .02) * math.pi / NC_), 0, 1)) - .0070) * fade_
+        d = d - (.0145 * np.sqrt(np.clip(g / (np.maximum(rad(q), .02) * math.pi / NC_), 0, 1)) - .0085) * fade_
         d = d + .0060 * bell(np.hypot(q[:, 0], q[:, 1] - .004) - .108, 0, .0060) * (z > .10)              # the round lid
         d = d - crumple(q, .0050, bell(z, .110, .04), (8, 8, 15), 6)
         return smax(d, -.012 - z, .005)
     # pieces that are folded up lie on the crown: front board and the flap on his right
     front_o = lambda a, z: smax(np.abs(a) * F(RW) - (.182 - .040 * np.clip(z / .09, 0, 1) ** 2), smax(z - .084 + .010 * np.cos(a * 2.2), -.020 - z, .012), .026)
     up_o = lambda a, z: (lambda u: np.maximum(np.abs(u) - np.interp(z, (-.02, .03, .09, .135, .152), (.090, .086, .064, .032, .006)), np.maximum(z - .150, -.020 - z)))((wrap_(a + 1.66)) * F(RW))
-    low_o = lambda a, z: (lambda u: np.maximum(np.abs(u - .004) - np.interp(-z, (-.03, .02, .10, .17, .225, .262, .275), (.100, .098, .086, .070, .046, .020, .002)), np.maximum(-.276 - z, z - .030)))((wrap_(a - 1.66)) * F(RW))
+    FA = 1.72                                                                                        # where the hanging flap is: over the ear
+    low_o = lambda a, z: (lambda u: np.maximum(np.abs(u - .003) - np.interp(-z, (-.03, .02, .10, .17, .225, .262, .275), (.092, .090, .078, .063, .042, .019, .002)), np.maximum(-.276 - z, z - .030)))((wrap_(a - FA)) * F(RW))
+    flap_r = lambda q: np.interp(-q[:, 2], (-.03, .00, .04, .08, .12, .18, .28), (.2300, .2380, .2560, .2760, .2890, .2950, .2920)).astype(F) + F(.003) * np.sin(q[:, 2] * 40 + ang(q) * 3)      # it stands off: ear and long hair fit under it
     neck_o = lambda a, z: (lambda b: np.maximum(smax(np.abs(b) * F(RW) - .268, -.052 - z + .034 * step(.55, 1.15, np.abs(b)), .030), z - .030))(wrap_(a - math.pi))
     cover = lambda P: smin(base.skull(P), ear_hull(P, 1.10), .045)
 
@@ -704,8 +736,7 @@ def hat_quiltflaps():
         a, z = ang(q), q[:, 2]
         d0, o1, o2 = cover(P), low_o(a, z), neck_o(a, z)
         s = quilt(a * F(RW), z)
-        out = .0215 + .012 * step(-.12, -.27, z) + .003 * np.sin(z * 40 + a * 3)
-        f1 = smax(np.abs(d0 - out) - .0078 - pad_(s, o1), o1, .011)
+        f1 = smax(np.abs(rad(q) - flap_r(q)) - .0078 - pad_(s, o1), o1, .011)
         f2 = smax(np.abs(d0 - .0225) - .0078 - pad_(s, o2), o2, .011)
         return smin(f1, f2, .006)
     fits(av.short, S.sdf(crown))
@@ -714,7 +745,7 @@ def hat_quiltflaps():
     d_up = lambda z: .232 - .055 * np.clip(z / .15, 0, 1) ** 2
     TP = [S.at((-.186, .012, .146)), S.at((-.158, .010, .172)), S.at((-.100, .006, .190)), S.at((-.045, .004, .1965)), S.at((-.004, .004, .1975))]
     polar_ = lambda a, r, z: S.at((math.sin(a) * r, -math.cos(a) * r, z))
-    LP = hit(hang, polar_(1.68, .40, -.262), S.dir((-math.sin(1.68), math.cos(1.68), 0))) - S.dir((math.sin(1.68), -math.cos(1.68), 0)) * F(.006)
+    LP = hit(hang, polar_(FA + .013, .40, -.262), S.dir((-math.sin(FA), math.cos(FA), 0))) - S.dir((math.sin(FA), -math.cos(FA), 0)) * F(.006)
     TL = [tuple(LP + A(0, 0, .012)), tuple(LP + A(.004, -.002, -.014)), tuple(LP + A(.000, -.009, -.040)), tuple(LP + A(.005, -.005, -.064)), tuple(LP + A(.001, -.010, -.084))]
     CT, CL = curve([tuple(p) for p in TP], 5).astype(F), curve(TL, 5).astype(F)
 
@@ -743,15 +774,19 @@ def hat_quiltflaps():
             e = np.minimum(e, ell(p, CL[-1], (.0082, .0078, .0095)))
             d[~m] = e
         return d
-    RIP = [S.at((math.sin(a) * r, -math.cos(a) * r, z)) for a, r, z in ((.72, .2060, .118), (.80, .2020, .128), (.88, .2010, .121), (.64, .2080, .126), (.76, .1960, .138), (.95, .2020, .112))]
-    RIP2 = [hit(hang, polar_(a, .40, z), S.dir((-math.sin(a), math.cos(a), 0))) - S.dir((math.sin(a), -math.cos(a), 0)) * F(.004) for a, z in ((1.455, -.196), (1.435, -.214), (1.490, -.226))]
+
+
+    def puffs(f, rows, up):
+        """Small balls of wadding that swell out of a tear in the surface f."""
+        return [(hit(f, polar_(a, .40, z), S.dir((-math.sin(a), math.cos(a), 0))) + S.dir((math.sin(a) * (1 - up), -math.cos(a) * (1 - up), up)) * F(.30 * r), r) for a, z, r in rows]
+    PUFF = puffs(S.sdf(crown), ((.700, .114, .0125), (.790, .108, .0135), (.880, .113, .0120), (.950, .122, .0100), (.655, .125, .0105), (.745, .127, .0150), (.845, .128, .0145), (.795, .140, .0120), (.885, .138, .0100), (.715, .139, .0095)), .45)
+    PUFF += puffs(hang, ((FA - .205, -.192, .0100), (FA - .200, -.208, .0120), (FA - .165, -.222, .0115), (FA - .125, -.234, .0095)), 0.)
 
     def cotton(P):
         d = np.full(len(P), 9, F)
-        for pts, rr_ in ((RIP, (.0175, .0190, .0165, .0140, .0135, .0120)), (RIP2, (.0135, .0150, .0120))):
-            for p, r in zip(pts, rr_):
-                d = smin(d, norm(P - p) - F(r), .008)
-        return (d - .0060 * (fbm(P, 60, 3, 3) - .5) - .0050 * (ridged(P, 95, 5) - .5)).astype(F)
+        for p, r in PUFF:
+            d = smin(d, norm(P - p) - F(r), .0035)
+        return (d - .0040 * (fbm(P, 95, 3, 3) - .5)).astype(F)
 
     def rip_d(P):
         """< 0 inside the tears."""
@@ -789,7 +824,7 @@ def hat_quiltflaps():
             col = mix(stains(col, c, 23 + kind, .24, hexc("#6E5A40")), LT, np.clip(c.edge, 0, 1) * .45)
             # outside of what hangs is cloth, outside of what is folded up is the lining
             if hang_:
-                inside = step(-.0015, .0015, cover(c.P) * 0 + (.0215 + .012 * step(-.12, -.27, z) + .003 * np.sin(z * 40 + a * 3) - .002) - cover(c.P))
+                inside = np.where(low_o(a, z) < neck_o(a, z), step(-.0015, .0015, flap_r(q) - .002 - rad(q)), step(-.0015, .0015, .0205 - cover(c.P)))
                 fz = GREY * (.80 + .40 * vnoise(c.P, 300, 6))[:, None]
                 return over(tinted(col, 1, rough=.93), tinted(fz, 0, 1, rough=.97), inside)
             wl = GREY * (.90 + .16 * (fbm(c.P, 16, 3, 5) - .5) * 2 + .36 * (vnoise(c.P, 330, 6) - .5))[:, None]       # blanket wool
@@ -801,18 +836,18 @@ def hat_quiltflaps():
             return over(tinted(stains(wl, c, 29, .20, hexc("#6E5A40")), 0, 1, rough=.97), tinted(col, 1, rough=.93), edge_)
         return f
     q_h = lambda k: (lambda P: (lambda q: .8 * twill(P) - .0013 * step(.0040, .001, np.abs(chan(q)) if k == 0 else quilt(ang(q) * F(RW), q[:, 2])) + (.0008 * vnoise(P, 330, 6) if k == 1 else 0))(S(P)))
-    cot_p = lambda c: dict(col=mix(hexc("#E9E3D4"), hexc("#B5AA94"), step(.55, .25, c.ao) * .7 + .35 * (1 - fbm(c.P, 70, 3, 5))) * (.90 + .16 * vnoise(c.P, 420, 5))[:, None], rough=1.)
+    cot_p = lambda c: dict(col=mix(hexc("#F1ECE0"), hexc("#C6BBA6"), np.clip(step(.60, .25, c.ao) * .6 + .5 * (.55 - fbm(c.P, 80, 3, 5)), 0, 1)) * (.93 + .14 * (ridged(c.P, 260, 5) - .5))[:, None], rough=1.)
     tape_p = lambda c: dict(col=hexc("#A99A7E") * (.70 + .45 * vnoise(c.P, 260, 3))[:, None], rough=.9)
     av.add(Part("crown", S.sdf(crown), around(.25, 1.57, 1.83), cloth_p(0), 880, q_h(0), "Head", .0046, uv=1.0))
     av.add(Part("boards", S.sdf(boards), around(.30, 1.55, 1.80), cloth_p(1), 900, q_h(1), "Head", .0044, uv=1.05))
-    av.add(Part("flap", hang, ((-.29, -.10, 1.30), (.345, .37, 1.68)), cloth_p(2), 880, q_h(2), "Head", .0044, uv=1.05, hide=False))
+    av.add(Part("flap", hang, ((-.29, -.12, 1.30), (.345, .37, 1.68)), cloth_p(2), 880, q_h(2), "Head", .0044, uv=1.05, hide=False))
     T.many(av, "bits", [(laces_, tape_p), (cotton, cot_p)], ((-.27, -.24, 1.20), (.345, .16, 1.86)), 580, "Head", .0030, cast=False, hide=False, uv=.9)
     return av
 
 
 def hat_towelwrap():
     """A worn grey prison towel wound round the head, one end hanging down behind his left ear. A: towel. B: woven stripes."""
-    av = Gear("Hat_TowelWrap", "Başa Sarılı Havlu", (dye("#9B9D98", 1.06), dye("#4C6480")))
+    av = Cap("Hat_TowelWrap", "Başa Sarılı Havlu", (dye("#9B9D98", 1.06), dye("#4C6480")))
     S = Seat((-4, 2, 0))
     # one turn each: (tilt x, y), middle, radius, half height, half thickness, number of folds along it
     TURN = [((1, 13), (0, .002, .026), .2110, .054, .0200, 3), ((2, -12), (0, .002, .026), .2160, .052, .0205, 3), ((-9, 4), (0, .010, .090), .1800, .046, .0200, 2)]
@@ -836,40 +871,50 @@ def hat_towelwrap():
 
     def cap(q):
         d = smin(ell(q, (0, .006, .014), (.200, .208, .162)), smax(rad(q) - .2130, np.abs(q[:, 2] - .038) - .066, .02), .02)
-        return d - crumple(q, .0080, step(.10, .14, q[:, 2]), (9, 9, 9), 4)
+        for t, o, b in ((.5, -.085, .10), (.7, -.032, .07), (.62, .026, -.05), (.85, .082, -.12)):         # the cloth is drawn tight over the top
+            x = q[:, 0] * math.cos(t) + (q[:, 1] - .01) * math.sin(t) - o
+            y = -q[:, 0] * math.sin(t) + (q[:, 1] - .01) * math.cos(t)
+            d = d - .0105 * T.fold(x - b * 4 * y * y - .006 * np.sin(y * 30), .0130) * step(.110, .150, q[:, 2])
+        return d - crumple(q, .0060, step(.10, .14, q[:, 2]), (9, 9, 9), 4)
 
     def wrap(q):
         return smax(smin(turns(q)[0], cap(q), .008), -.034 - q[:, 2], .004)
     f = S.sdf(wrap)
     fits(av.short, f)
-    # the end: comes out between two turns, falls down behind the left ear
-    A0, W0, ZT, ZB = 2.12, .068, .046, -.250
+    # the end: comes out over the upper turn and falls over the others at his left temple
+    A0, W0, ZT, ZB = 1.06, .058, .094, -.040
+
+    def hull(q):
+        """The turns without their folds."""
+        d = np.full(len(q), 9, F)
+        for (_, o, R0, hh, th, _), R in zip(TURN, RT):
+            p = (q - A(*o)) @ R
+            d = smin(d, (np.sqrt(np.sqrt((np.abs(rad(p) - R0) / th) ** 4 + (np.abs(p[:, 2]) / hh) ** 4)) - 1) * F(th), .030)
+        return d
 
     def end_uv(q):
         t = np.clip((ZT - q[:, 2]) / (ZT - ZB), 0, 1)
-        u = ((ang(q) - A0 + math.pi) % TAU - math.pi) * F(.245) + .008 * np.sin(t * 3.2) - .012 * t
+        u = ((ang(q) - A0 + math.pi) % TAU - math.pi) * F(.238) + .006 * np.sin(t * 3.2) - .014 * t
         return u, t
 
-    def end_r(u, t):
-        """How far it hangs from the head's axis: over the turns, then over hair and ear, in two soft flutes."""
-        return .2330 + .0220 * step(0, .30, t) + .0040 * step(.4, 1., t) + .0085 * np.sin(u * 78 + .9 + t * .8) * step(.05, .8, t)
+    off_ = lambda u, t: -.012 + .0215 * step(0, .22, t) + .0050 * np.sin(u * 92 + .9 + t * .8) * step(.1, .8, t)
 
     def end_(P):
         q = S(P)
         u, t = end_uv(q)
-        w = W0 * (.60 + .40 * step(.0, .40, t)) + .0020 * np.sin(q[:, 2] * 90)
-        d = np.abs(rad(q) - end_r(u, t)) - .0068
-        return smax(d, np.maximum(np.abs(u) - w, np.maximum(q[:, 2] - ZT, ZB - q[:, 2] + .004 * np.sin(u * 60))), .005)
+        w = W0 * (.72 + .28 * step(.0, .45, t)) + .0020 * np.sin(q[:, 2] * 90)
+        d0 = np.where(q[:, 2] < .012, np.minimum(hull(q), rad(q) - .2350), hull(q))                    # over the lower edge it hangs straight down
+        return smax(np.abs(d0 - off_(u, t)) - .0066, np.maximum(np.abs(u) - w, np.maximum(q[:, 2] - ZT, ZB - q[:, 2] + .003 * np.sin(u * 60))), .005)
     frn = random.Random(5)
     FRINGE = []
     for i in range(22):
-        u = -.064 + .128 * i / 21
-        a = A0 + (u + .012 - .008 * math.sin(3.2)) / .245
-        r = float(end_r(np.array([u]), np.array([1.]))[0])
+        u = -.054 + .108 * i / 21
+        a = A0 + (u + .014 - .006 * math.sin(3.2)) / .238
+        r = .2350 + float(off_(np.array([u]), np.array([1.]))[0])
         p = (math.sin(a) * r, -math.cos(a) * r, ZB + .004)
         k = (frn.uniform(-.003, .003), frn.uniform(-.003, .003))
         if i not in (6, 7, 15):                                                                     # some are gone
-            FRINGE.append(([S.at(p), S.at((p[0] + k[0], p[1] + k[1], ZB - .012)), S.at((p[0] + 2 * k[0], p[1] + 2 * k[1], ZB - frn.uniform(.018, .030)))], .0024))
+            FRINGE.append(([S.at(p), S.at((p[0] + k[0], p[1] + k[1], ZB - .009)), S.at((p[0] + 2 * k[0], p[1] + 2 * k[1], ZB - frn.uniform(.012, .021)))], .0024))
     pile = lambda P: (.0011 * vnoise(P, 430, 3) + .0009 * vnoise(P, 230, 8) + .0016 * (fbm(P, 60, 3, 5) - .5)).astype(F)      # loops of terry
 
     def terry(c, seed):
@@ -892,33 +937,33 @@ def hat_towelwrap():
         q = S(c.P)
         u, t = end_uv(q)
         z = q[:, 2] - ZB
-        st = np.maximum.reduce([step(.0135, .0120, np.abs(z - .052)), step(.0038, .0028, np.abs(z - .0745)), step(.0038, .0028, np.abs(z - .0295))])
-        flat_ = step(.0270, .0260, np.abs(z - .052))
+        st = np.maximum.reduce([step(.0115, .0100, np.abs(z - .046)), step(.0034, .0024, np.abs(z - .0650)), step(.0034, .0024, np.abs(z - .0270))])
+        flat_ = step(.0235, .0225, np.abs(z - .046))
         col = mix(terry(c, 4), GREY * (.92 + .10 * np.sin(u * 1700))[:, None], flat_ * .7)
         col = mix(col, THR, stitches(z - .0085, u, .0095, .0012) * .7)
         return tinted(mix(col, LT, np.clip(c.edge, 0, 1) * .4), 1 - st, st, rough=.98)
-    end_d = lambda P: pile(P) * (1 - .8 * step(.0270, .0260, np.abs(S(P)[:, 2] - ZB - .052)))
+    end_d = lambda P: pile(P) * (1 - .8 * step(.0235, .0225, np.abs(S(P)[:, 2] - ZB - .046)))
     fr_p = lambda c: tinted(GREY * (.80 + .35 * vnoise(c.P, 200, 3))[:, None], 1, rough=1.)
     av.add(Part("wrap", f, around(.27, 1.55, 1.81, .006), wrap_p, 2400, pile, "Head", .0044, uv=1.05))
-    T.many(av, "end", [(end_, end_p), (strings(FRINGE, 2), fr_p)], ((.02, .00, 1.30), (.33, .34, 1.69)), 1000, "Head", .0034, detail=end_d, cast=True, hide=False, uv=1.1)
+    T.many(av, "end", [(end_, end_p), (strings(FRINGE, 2), fr_p)], ((.05, -.24, 1.50), (.29, .10, 1.74)), 900, "Head", .0032, detail=end_d, cast=True, hide=False, uv=1.1)
     return av
 
 
 def hat_headbandage():
     """Gauze wound round the forehead and over his left ear, a pad under it, a safety pin; the top of the head stays free. A: gauze."""
-    av = Gear("Hat_HeadBandage", "Sargı Bezi", (dye("#E4DDCB", 1.18),), follow=("EarSize", "EarOut"))
+    av = Cap("Hat_HeadBandage", "Sargı Bezi", (dye("#E4DDCB", 1.18),), follow=("EarSize", "EarOut"))
     av.notes = dict(under_hat=.90)
     S = Seat((0, 0, 0))
     D = np.degrees
     # (height of the middle by direction in degrees, + his left), half width, lift over the skin
-    WR = [([(-180, -.030), (-135, -.022), (-90, .000), (-45, .010), (0, .004), (45, .002), (90, -.004), (135, -.020), (180, -.030)], .0255, .0160),
-          ([(-180, .000), (-135, .010), (-90, .022), (-45, .012), (0, -.004), (45, -.016), (90, -.012), (135, -.006), (180, .000)], .0250, .0186),
-          ([(-180, -.056), (-150, -.040), (-125, -.022), (-95, .000), (-45, .016), (0, .018), (30, .004), (50, -.028), (68, -.082), (90, -.142), (112, -.176), (132, -.160), (150, -.118), (166, -.080), (180, -.056)], .0290, .0168),
-          ([(-180, -.062), (-150, -.050), (-125, -.034), (-95, -.012), (-45, .004), (0, .006), (28, -.010), (47, -.038), (64, -.108), (86, -.196), (110, -.226), (132, -.200), (150, -.146), (166, -.096), (180, -.062)], .0290, .0190),
-          ([(-180, -.036), (-150, -.018), (-125, -.004), (-95, .012), (-45, .024), (0, .026), (34, .020), (55, -.004), (74, -.056), (94, -.106), (114, -.132), (132, -.118), (150, -.084), (166, -.056), (180, -.036)], .0275, .0212)]
+    WR = [([(-180, -.030), (-135, -.022), (-90, .000), (-45, .010), (0, .004), (45, .002), (90, -.004), (135, -.020), (180, -.030)], .0255, .0172),
+          ([(-180, .000), (-135, .010), (-90, .022), (-45, .012), (0, -.004), (45, -.016), (90, -.012), (135, -.006), (180, .000)], .0250, .0196),
+          ([(-180, -.030), (-150, -.022), (-125, -.012), (-95, .002), (-45, .016), (0, .018), (30, .004), (50, -.028), (68, -.082), (90, -.142), (110, -.166), (126, -.138), (142, -.090), (160, -.050), (180, -.030)], .0290, .0180),
+          ([(-180, -.040), (-150, -.034), (-125, -.024), (-95, -.008), (-45, .004), (0, .006), (28, -.010), (47, -.038), (64, -.108), (86, -.196), (106, -.218), (124, -.182), (140, -.122), (158, -.068), (180, -.040)], .0290, .0202),
+          ([(-180, -.008), (-150, .000), (-125, .006), (-95, .014), (-45, .024), (0, .026), (34, .020), (55, -.004), (74, -.056), (94, -.106), (110, -.118), (126, -.092), (142, -.050), (160, -.020), (180, -.008)], .0275, .0222)]
     TAB = [(lambda c: (np.radians(c[:, 0]), c[:, 1]))(curve(w[0], 8)) for w in WR]
     PADC = A(.262, .092, 1.420)
-    cover = lambda P: smin(base.skull(P), ear_hull(P, 1.10), .050)
+    cover = lambda P: smin(smin(base.skull(P), ear_hull(P, 1.10), .050), ell((P - A(.222, .128, 1.440)) @ rotm(0, 0, -30), (0, 0, 0), (.044, .076, .078)), .045)      # the dressing: over the ear and behind it
 
     def turns(P):
         """(distance, which one, height across it in metres, angle, the lift there)"""
@@ -991,7 +1036,8 @@ def hat_headbandage():
 
 def hat_neckflap():
     """A field cap with a piece of an old undershirt buttoned on behind against the sun. A: cap. B: neck cloth."""
-    av = Gear("Hat_NeckFlap", "Enselikli Kep", (dye(KHAKI_), dye("#CFC8B6", 1.10)), follow=("EarSize", "EarOut"))
+    av = Cap("Hat_NeckFlap", "Enselikli Kep", (dye(KHAKI_), dye("#CFC8B6", 1.10)), follow=("EarSize", "EarOut"))
+    av.hide_hair = True                                                                             # long hair, a bun or dreads would come through the cloth
     S = Seat((-3, 1, 0))
     wrap_ = lambda a: (a + math.pi) % TAU - math.pi
     PK = lambda q: (np.sqrt((q[:, 0] / .172) ** 2 + ((q[:, 1] + .120) / .196) ** 2) - 1) * F(.17)
@@ -1106,14 +1152,14 @@ def hat_neckflap():
 
 def hat_patchwork():
     """A big slouching cap sewn together from every kind of prison cloth there is. A: suit cloth. B: blanket."""
-    av = Gear("Hat_Patchwork", "Kırkyama Bere", (dye(SUIT_), dye(BLANKET_)))
+    av = Cap("Hat_Patchwork", "Kırkyama Bere", (dye(SUIT_), dye(BLANKET_)))
     S = Seat((3, 5, 0), 1.055, (0, .002, .010))
     ROWS_ = [(.030, 9, .10, .0), (.088, 8, .62, .4), (.150, 6, .20, .9)]                              # upper edge (metres along the dome), patches in the row, turn, wave
     KIND = [[0, 1, 3, 2, 0, 4, 1, 5, 2], [2, 3, 0, 5, 1, 0, 4, 3], [1, 0, 4, 2, 3, 5], [0]]             # 0 suit, 1 striped suit, 2 blanket, 3 bed sheet, 4 work blue, 5 canvas
 
     def shape(q):
         d = ell(q, (0, .010, .034), (.209, .217, .130))
-        d = smin(d, ell(q, (.034, .106, .042), (.156, .148, .112)), .09)
+        d = smin(d, ell(q, (.020, .074, .040), (.186, .180, .118)), .06)
         d = smax(d, -.026 - q[:, 2], .010)
         d = d - .0070 * bell(np.abs(q[:, 1] * .3 + q[:, 2] - .112 + .02 * np.sin(q[:, 0] * 20)), 0, .02) + .0060 * bell(q[:, 2] - .25 * q[:, 0], .066, .012) * bell(ang(q), 1.0, .5)
         return d - crumple(q, .0060, step(.02, .06, q[:, 2]) * step(.15, .10, q[:, 2]), (9, 9, 9), 17)
@@ -1150,12 +1196,12 @@ def hat_patchwork():
     def hat(q):
         d, al, kd, row, u, v = field(q)
         puff = .0098 * (1 - np.exp(-d / F(.013))) - .0060
-        cuff = torus(q, (0, .002, -.016), .1880, .0190, None, (1., 1.15))
+        cuff = torus(q, (0, .002, -.016), .1955, .0200, None, (1., 1.12))
         core = smax(rad(q) - .2070, np.abs(q[:, 2] - .010) - .026, .008)                              # no gap between bag and cuff
         return smin(smin(shape(q) - puff, core, .008), cuff - .0014 * np.abs(np.sin(ang(q) * 24)), .006)
     f = S.sdf(hat)
     fits(av.short, f)
-    is_cuff = lambda q: step(-.0020, -.0050, q[:, 2] + .0015 * np.sin(ang(q) * 5))
+    is_cuff = lambda q: step(-.0010, -.0040, q[:, 2] + .0015 * np.sin(ang(q) * 5))
 
     def paint(c):
         q = S(c.P)
@@ -1222,10 +1268,10 @@ def hat_patchwork():
         """Five strips of cloth, tied in the middle, that fall over: (distance, which one)."""
         q = (P - top) @ TB_
         best, k = np.full(len(P), 9, F), np.zeros(len(P), int)
-        for i, (t, L, w) in enumerate(((20, .074, .0125), (95, .066, .0115), (165, .078, .0130), (238, .062, .0120), (305, .070, .0110))):
+        for i, (t, L, w) in enumerate(((20, .056, .0165), (95, .050, .0150), (165, .060, .0170), (238, .048, .0160), (305, .054, .0145))):
             p = q @ rotm(0, t, 0)
             s = np.clip(p[:, 2] / F(L), 0, 1)
-            y = p[:, 1] - (.016 + .075 * s - .098 * s * s) * 1.0
+            y = p[:, 1] - (.0120 + .034 * s - .054 * s * s) - .0030 * np.cos(p[:, 0] / F(w) * 1.6)
             e = smax(np.abs(y) * F(.80) - .0030, np.maximum(np.abs(p[:, 0]) - w * (.55 + .45 * step(0, .4, s)) - .0010 * np.sin(p[:, 2] * 300), np.maximum(-p[:, 2], p[:, 2] - L - .30 * p[:, 0])), .002)
             m = e < best
             best, k = np.where(m, e, best), np.where(m, i, k)
@@ -1247,7 +1293,7 @@ def hat_patchwork():
 
 def hat_cardvisor():
     """A visor cut out of a cardboard box, taped, tied behind with string; the top of the head stays free. A: cardboard. B: tape."""
-    av = Gear("Hat_CardVisor", "Karton Siperlik", (dye("#B58E5F", 1.04), dye("#8C8E8A")))
+    av = Cap("Hat_CardVisor", "Karton Siperlik", (dye("#B58E5F", 1.04), dye("#8C8E8A")))
     av.notes = dict(under_hat=.90)
     S = Seat((-6, 0, 4))
     LIFT, TH = .0190, .0034                                                                         # outside of the strip over the bare head, half its thickness
@@ -1273,6 +1319,7 @@ def hat_cardvisor():
         x, y = q[:, 0], q[:, 1]
         pts = [(-.214, -.062), (-.222, -.140), (-.198, -.214), (-.146, -.282), (-.074, -.322), (.012, -.334), (.088, -.316), (.130, -.300), (.140, -.270), (.196, -.206), (.218, -.130), (.212, -.062)]
         return polygon(np.stack([x, y], 1), pts).astype(F)
+    grip = lambda q: (lambda U: np.hypot(np.maximum(np.abs(U[:, 0]) - .0215, 0), U[:, 1]) - .0125)(turned(q[:, :2] - A(-.082, -.236), -19)).astype(F)     # the hole one's hand goes in when carrying the box
     fold = lambda q: np.abs(q[:, 0] + .018 + .06 * (q[:, 1] + .2))
 
     def b_z(q):
@@ -1283,7 +1330,7 @@ def hat_cardvisor():
 
     def brim(P):
         q = S(P)
-        d = smax(np.abs(q[:, 2] - b_z(q)) * F(.90) - F(TH + .0002), rim_(q), .0014)
+        d = smax(np.abs(q[:, 2] - b_z(q)) * F(.90) - F(TH + .0002), np.maximum(rim_(q), -grip(q)), .0014)
         return np.maximum(d, -(base.skull(P) - F(LIFT - .0075)))
     sheet_ = lambda P: np.minimum(brim(P), strip(P))
     fits(av.short, lambda P: smax(base.skull(P) - F(LIFT), np.abs(S(P)[:, 2]) - .02, .002))
@@ -1313,7 +1360,7 @@ def hat_cardvisor():
             d[m] = np.minimum(d[m], e)
         return d
     # strips of tape: over the joint in front and round the cracked side of the strip
-    TAPE = [((-.030, -.196), 78, .060, .0205), ((.074, -.190), 64, .052, .0200)]
+    TAPE = [((.004, -.196), 81, .060, .0205), ((.104, -.176), 61, .052, .0200)]
 
     def tape_top(q):
         """< 0 on the tape that runs from the strip down on to the brim: (distance, along, across)."""
@@ -1338,7 +1385,7 @@ def hat_cardvisor():
     def card_p(c):
         q, P = S(c.P), c.P
         br = brim(P) < strip(P)
-        o = np.where(br, rim_(q), strip_o(q)[0])
+        o = np.where(br, np.maximum(rim_(q), -grip(q)), strip_o(q)[0])
         fl = flutes(q, br)
         col = GREY * 1.04 * (.90 + .10 * fl + .20 * (fbm(P, 12, 3, 4) - .5) + .10 * (vnoise(P, (420, 420, 60), 3) - .5))[:, None]
         fib = step(.80, .95, vnoise(P @ rotm(0, 0, 20), (320, 40, 60), 6)) * .25
@@ -1377,7 +1424,7 @@ def hat_cardvisor():
         br = brim(P) < strip(P)
         d = np.minimum(np.where(br | (rad(q) > .205), tape_top(q)[0], 9), np.where(br, 9, tape_side(q)[0]))
         on = step(.0010, -.0010, d)
-        o = np.where(br, rim_(q), strip_o(q)[0])
+        o = np.where(br, np.maximum(rim_(q), -grip(q)), strip_o(q)[0])
         return (.0006 * flutes(q, br) * (1 - .75 * on) + .0012 * on + .0008 * crumple(P, 1., on, (60, 60, 30), 3) - .0016 * bell(np.where(br, fold(q), np.abs((strip_o(q)[1] + .010) % .118 - .059)), 0, .0022)
                 + .0007 * (fbm(P, 40, 3, 4) - .5) - .0010 * step(-.0024, -.0012, o)).astype(F)
     str_p = lambda c: dict(col=mix(hexc("#C2AE88"), hexc("#7A6444"), step(.65, .25, c.ao) * .6) * (.76 + .40 * vnoise(c.P, 420, 5))[:, None], rough=.92)

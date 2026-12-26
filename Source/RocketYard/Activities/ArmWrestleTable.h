@@ -185,10 +185,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
 	TObjectPtr<USkeletalMesh> GripArmMesh;
 
-	/** The character's skin with a "SkinTint" colour that only reaches bare skin (an effort flushes it) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
-	TObjectPtr<UMaterialInterface> ArmMaterial;
-
 	/** G-32 (scene pictures in the editor): shows the arms of both sides at this tilt, or only side A's waiting arm */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Arms")
 	void PreviewArms(float Tilt, bool bWaitingOnly, FVector RightShoulderA, FVector LeftShoulderA);
@@ -487,8 +483,12 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPoseableMeshComponent>> ArmRigs;
 
+	/** G-167: per rig its skin (slots 0 and 2: the bare upper arm) and its sleeve (slot 1), both M_Avatar */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmMids;
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmSkins;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmSleeves;
 
 	/** Shoulder, elbow, wrist of one arm's rest pose (component space, side A's view of the table) */
 	struct FArmRest
@@ -529,6 +529,8 @@ protected:
 	// G-19 cosmetics, this machine (they never decide anything)
 	ACH_Prisoner* FindLocalPrisoner() const;
 	void BuildArmParts();
+	/** G-167: his skin on one side's drawn arms, with a sleeve in the colour of his top or a bare upper arm */
+	void DressArms(int32 Side, const ACH_Prisoner* Body, const FLinearColor& Flush);
 	/** The edges of the replicated state seen on this machine: start, countdown, surge, cramp, end */
 	void UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now);
 	void PlaySlamImpact(ACH_Prisoner* Local, int32 Me);

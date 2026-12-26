@@ -16,6 +16,8 @@ import unreal
 opt = dict(a.split("=", 1) if "=" in a else (a, "1") for a in sys.argv[1:])
 ROOT = unreal.SystemLibrary.get_project_directory()
 OUT = opt.get("out", ROOT + "Saved/G167")
+TUNES = [s for s in opt.get("tune", "").split(",") if s]                   # files with "name x,y,z" in each line: other numbers (ry.HandTune); with several files one round of pictures each
+TAG = ""
 ONLY = [s for s in opt.get("only", "").split(",") if s]
 NAMES = [s for s in opt.get("names", "").split(",") if s]
 SHOTS, FOV = opt.get("shots", "1") != "0", float(opt.get("fov", 90))
@@ -136,7 +138,7 @@ class Man:
         """held: the measurements of go() are those of this moment; False: something else has moved the hands since"""
         s = self.said if held else json.loads(T.own_hands_report(self.p, unreal.RYOwnViewCase()) or "{}")
         self.p.headlamp_mesh.set_visibility(False)                         # he does not see his own head lamp
-        full = "%s_%s" % (self.who, name)
+        full = "%s%s_%s" % (TAG, self.who, name)
         found[full] = s
         check(full, s)
         if SHOTS and (not NAMES or any(n in full for n in NAMES)):
@@ -253,6 +255,9 @@ def tools(m):
 
 def power(m):
     for name, kind, slot in (("vacuum", unreal.COMP_SoilVacuum, 5), ("saw", unreal.COMP_ChainSaw, 6), ("net", unreal.COMP_FishingNet, 8)):
+        if name != "vacuum":
+            m.gone()                                                       # what belongs to the last machine would stay in the picture
+            m.__init__(m.who)
         tool = m.p.get_component_by_class(kind)
         m.go(.5)
         for part, on, secs, pitch in (("", False, 1.5, 0), ("_on", True, 1.2, 0), ("_down", False, 1., -50), ("_up", False, 1., 45)):
@@ -263,6 +268,11 @@ def power(m):
             m.shot("f_%s%s" % (name, part))
         say("%s: %s" % (name, said))
         m.go(1.)
+        if name == "net":
+            m.go(1 / 60., tool_slot=slot, swing=True)
+            for i in range(4):
+                m.go(.055, tool_slot=slot)
+                m.shot("f_net_throw%d" % i)
 
 
 GESTURES = dict(Grab=(V(80, 6, -30), (.05, .13, .20, .28)), Press=(V(75, 10, -5), (.06, .13, .24)), Pull=(V(75, 5, 0), (.13, .28, .36)), Push=(V(75, 5, -5), (.07, .16, .30)), Turn=(V(70, 5, -10), (.13, .22, .30, .38)),
@@ -288,7 +298,12 @@ def between(m):
               ("box", CUBE, turned(V(46, 0, -22)), V(11, 11, 11), "Box", (.45, .30, .16, 1)), ("smallbox", CUBE, turned(V(42, 0, -17)), V(5, 6, 5), "Box", (.45, .30, .16, 1)),
               ("crate", CUBE, turned(V(60, 0, -34)), V(24, 30, 18), "Box", (.45, .30, .16, 1)), ("widebox", CUBE, turned(V(52, 0, -28)), V(14, 22, 12), "Box", (.45, .30, .16, 1)),
               ("log", ROD, along(V(52, 0, -30), V(0, 1, 0), V(1, 0, 0)), V(11, 11, 45), "Rod", (.45, .30, .16, 1)), ("bar", ROD, along(V(48, 0, -24), V(0, 1, 0), V(1, 0, 0)), V(2, 2, 40), "Rod", (.5, .5, .55, 1)),
-              ("plate", ROD, X(V(46.7, 0, -26.1), R(0, 18, 0), V(1, 1, 1)), V(23, 23, 2.2), "Rod", (.10, .10, .11, 1)), ("stone", BALL, turned(V(44, 0, -20)), V(9, 13, 8), "Box", (.35, .33, .30, 1))]
+              ("plate", ROD, X(V(46.7, 0, -26.1), R(0, 18, 0), V(1, 1, 1)), V(23, 23, 2.2), "Rod", (.10, .10, .11, 1)), ("stone", BALL, turned(V(44, 0, -20)), V(9, 13, 8), "Box", (.35, .33, .30, 1)),
+              # sizes and places of things that are really carried (DT_CaveOddities, the loot's hold offsets)
+              ("wood", ROD, along(V(60, 0, -32), V(0, 1, 0), V(1, 0, 0)), V(14, 15, 46), "Rod", (.42, .28, .15, 1)), ("rock", BALL, turned(V(52, 0, -28)), V(17, 15, 12.5), "Box", (.33, .31, .29, 1)),
+              ("fish", BALL, turned(V(46, 0, -24)), V(9, 30, 9), "Box", (.35, .42, .48, 1)), ("mackerel", BALL, turned(V(40, 0, -19)), V(4.5, 16, 3), "Box", (.30, .40, .50, 1)),
+              ("basket", CUBE, turned(V(58, 0, -40)), V(22, 36.5, 17), "Box", (.50, .36, .20, 1)), ("horn", ROD, along(V(48, 10, -15), V(1, 0, 0), V(0, 0, 1)), V(8, 8, 25), "Rod", (.60, .45, .15, 1)),
+              ("gnome", BALL, turned(V(52, 0, -36)), V(13, 15, 31), "Box", (.55, .20, .15, 1)), ("soap", CUBE, turned(V(42, 0, -20)), V(7.5, 5, 3.5), "Box", (.75, .55, .60, 1))]
     for name, mesh, at, half, solid, color in things:
         m.go(1.2, holds="Between", held=at, half_size=half, solid=solid)
         m.hold(mesh, at, half, color)
@@ -399,13 +414,15 @@ def push(m):
 
 
 def cards(m):
-    fan = along(V(33, -13, -20), V(-.78, .1, .62), V(.55, .15, .8))
-    for i in range(1):
-        m.go(1.2, holds="Cards", held=fan, shoulder=V(-8, -20, -34), cards_up=8.)
-        for k in range(-3, 4):
-            q = M.compose_transforms(X(V(12, 0, .06 * k), R(0, 0, 0), V(1, 1, 1)), M.compose_transforms(X(V(0, 0, 0), R(0, 0, 9. * k), V(1, 1, 1)), fan))
-            m.hold(CUBE, q, V(4.4, 3.1, .03), (.9, .88, .82, 1))
-        m.shot("k_cards")
+    """The fans of APistiTable (OwnFan...): four cards, and the thirteen of batak, seen from the stool"""
+    d, up = V(.9925, 0, -.122), V(.122, 0, .9925)
+    for name, radius, n, step in (("four", 26., 4, 12.), ("batak", 40., 13, 4.46)):
+        fan = along(V(40 * d.x, 0, 40 * d.z) - up * radius, d * -1., up)
+        m.go(1.2, holds="Cards", held=fan, shoulder=V(21.9, -20, -27.2), cards_up=radius - 3.35)
+        for k in range(n):
+            one = M.compose_transforms(X(V(radius, 0, 0), R(0, 0, 0), V(1, 1, 1)), X(V(0, 0, .09 * k), R(0, 0, step * (k - (n - 1) / 2)), V(1, 1, 1)))
+            m.hold(CUBE, M.compose_transforms(one, fan), V(5.35, 3.75, .02), (.9 - .05 * (k % 2), .88 - .05 * (k % 2), .82, 1))
+        m.shot("k_cards_%s" % name)
 
 
 def swim(m):
@@ -417,17 +434,29 @@ def swim(m):
 
 GROUPS = dict(empty=empty, tools=tools, power=power, gestures=gestures, between=between, fist=fist, small=small, cards=cards, swim=swim, gym=gym, seats=seats, push=push)
 
+def tuned(file):
+    """Other numbers from here on"""
+    unreal.SystemLibrary.execute_console_command(world, "ry.HandTune")
+    for q in [s.split() for s in open(file).read().splitlines() if s.strip() and s[0] != "#"] if file else []:
+        unreal.SystemLibrary.execute_console_command(world, "ry.HandTune " + " ".join(q))
+
+
 if __name__ == "__main__":
-    for who in opt.get("who", "long").split(","):
+    for tune, who in [(t, w) for t in TUNES or [""] for w in opt.get("who", "long").split(",")]:
+        tuned(tune)
+        TAG = os.path.splitext(os.path.basename(tune))[0] + "_" if len(TUNES) > 1 else ""
         for g, f in GROUPS.items():
             if ONLY and g not in ONLY:
                 continue
+            there = set(A.get_all_level_actors())
             m = Man(who)
             try:
                 f(m)
             except Exception as e:                                                       # the other situations still want their pictures
                 say("%s %s: %r" % (who, g, e))
             m.gone()
+            for a in set(A.get_all_level_actors()) - there:                                  # a cigarette end on the floor belongs into nobody else's picture
+                A.destroy_actor(a)
     with open(OUT + "/hands.json", "w") as f:
         json.dump(found, f, indent=0)
     say("done: %d cases" % len(found))

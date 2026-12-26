@@ -247,11 +247,11 @@ FString URYTestLibrary::OwnViewForTest(ACH_Prisoner* Prisoner, const FRYOwnViewC
 		Camera->SetWorldRotation(Eyes);
 		if (Case.Holds == TEXT("Between"))
 		{
-			Hands->HoldBetweenHands(Case.Held, Case.HalfSize, Case.Size);
+			Hands->HoldBetweenHands(Case.Held, Case.HalfSize, Case.Size, Case.Solid == TEXT("Ball"));
 		}
 		else if (Case.Holds == TEXT("Fist"))
 		{
-			Hands->HoldInFist(Case.Held, Case.Size);
+			Hands->HoldInFist(Case.Held, Case.Size, false, static_cast<float>(Case.HalfSize.X)); // as thick as the thing itself
 		}
 		else if (Case.Holds == TEXT("Small"))
 		{

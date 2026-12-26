@@ -348,6 +348,24 @@ POSES = {
     "smoke": P_(Index=(11, 17, 8, -1.78), Middle=(17, 20, 10, 1.07), Ring=(38, 46, 22, 2), Pinky=(46, 48, 24, 5), Thumb=(13, -6, 16, 24, 18)),
     "lighter": P_(Index=(50, 109.38, 56.88, -3), Middle=(56, 112.33, 58.41, -1), Ring=(74, 100, 52, 3), Pinky=(80, 98, 52, 9), Thumb=(-25, -38, 20.8, 20.15, 64)),
     "packHold": P_(Index=(41.81, 36, 14, -3), Middle=(46, 40, 14, 0), Ring=(56, 50, 22, 2), Pinky=(63, 54, 24, 5), Thumb=(25.06, -10.81, -31.19, 2.88, -8)),
+    # G-167: closed by hand_grasp_g167.py: round handles by their radius, the flat handle of a machine, one side of a ball by its radius, a wall, the edge of a board, a fan of cards
+    "bar1": P_(Index=(66.6, 94.8, 56.5, -3.2), Middle=(80.3, 97.8, 58.3, -0.9), Ring=(78.5, 93.8, 62, 3.3), Pinky=(64.6, 87.9, 52.7, 5.4), Thumb=(-10.4, -4.8, 21.4, 31.7, 24.7)),
+    "bar2": P_(Index=(59.7, 78.3, 46.6, -2.5), Middle=(66.1, 82.4, 49, -0.8), Ring=(65.7, 80, 47.4, 2.3), Pinky=(57, 69.8, 41.7, 4.1), Thumb=(-13.1, 2, 29.8, 17.5, 17.8)),
+    "bar3": P_(Index=(51.3, 66.9, 39.7, -1.7), Middle=(57.6, 73.1, 43.5, -0.7), Ring=(56.2, 69.8, 41.3, 1.6), Pinky=(49.4, 57.8, 34.4, 2.8), Thumb=(-14.5, 6.8, 30.5, 19.6, 19.7)),
+    "bar4": P_(Index=(44.6, 59.3, 35.2, -1), Middle=(51.3, 66.2, 39.3, -0.6), Ring=(49.5, 62.6, 36.9, 1.1), Pinky=(42.5, 51, 30.3, 1.7), Thumb=(-15.8, 11.4, 31.4, 21, 20.8)),
+    "bar5": P_(Index=(39.8, 53.7, 31.8, -0.5), Middle=(46.1, 60.6, 36, -0.6), Ring=(44.4, 57.1, 33.6, 0.7), Pinky=(37.9, 46.5, 27.6, 0.9), Thumb=(-20.5, 16.9, 33.3, 24.2, 26.3)),
+    "bar6": P_(Index=(34.9, 48.2, 28.5, 0), Middle=(40.6, 54.7, 32.4, -0.5), Ring=(39.1, 51.3, 30.1, 0.3), Pinky=(33.7, 42.3, 25, 0.2), Thumb=(-25.6, 24.4, 46, 24.6, 26.1)),
+    "bar7": P_(Index=(31.3, 44.2, 26.1, 0.4), Middle=(36, 49.7, 29.4, -0.5), Ring=(34.8, 46.8, 27.3, -0), Pinky=(31, 39.6, 23.4, -0.3), Thumb=(-32, 25.1, 11.7, -6.7, 0.3)),
+    "bar8": P_(Index=(24.3, 36.2, 21.3, 1.1), Middle=(28.1, 41.1, 24.3, -0.4), Ring=(27.3, 38.6, 22.4, -0.6), Pinky=(24, 32.7, 19.2, -1.5), Thumb=(-17.8, -16.6, -17.9, 12.1, 39.7)),
+    "stock": P_(Index=(51.1, 66.6, 39.6, -1.6), Middle=(57, 72.4, 43.1, -0.7), Ring=(55.5, 69.1, 40.8, 1.5), Pinky=(50.5, 58.9, 35.1, 3), Thumb=(-6.3, 5.5, 32.5, 19.8, 16.5)),
+    "ball1": P_(Index=(52.8, 68.6, 40.7, -1.8), Middle=(48.7, 63.4, 37.7, -0.6), Ring=(46.5, 59.3, 34.9, 0.8), Pinky=(52.7, 61.1, 36.4, 3.4), Thumb=(-19.5, -14.3, 16.1, 58.9, 17.6)),
+    "ball2": P_(Index=(39.5, 53.4, 31.6, -0.4), Middle=(37.8, 51.6, 30.6, -0.5), Ring=(35.5, 47.5, 27.8, 0), Pinky=(37.2, 45.8, 27.1, 0.8), Thumb=(-20.9, -11.6, 22.6, 50.1, 18.3)),
+    "ball3": P_(Index=(30.4, 43.1, 25.5, 0.5), Middle=(29.4, 42.5, 25.1, -0.4), Ring=(27.4, 38.8, 22.5, -0.6), Pinky=(28, 36.7, 21.6, -0.8), Thumb=(-18.8, -7.1, 26.7, 30.2, 18.9)),
+    "ball4": P_(Index=(22.5, 34.1, 20, 1.3), Middle=(21.7, 34.1, 20, -0.3), Ring=(20.4, 31.2, 17.9, -1.1), Pinky=(20.8, 29.6, 17.3, -2), Thumb=(-17.9, -3.2, 29.9, 12.4, 16.1)),
+    "wall": P_(Index=(5.6, 14.9, 8.6, 3), Middle=(5, 15.9, 9.1, -0.1), Ring=(5.3, 15.1, 8.1, -2.3), Pinky=(5.9, 14.8, 8.3, -4.5), Thumb=(-20.8, -10.1, 39, -2.9, 8.7)),
+    "board1": P_(Index=(17.7, 28.7, 62, 1.8), Middle=(3.3, 14.1, 8.1, -0.1), Ring=(3.5, 13.1, 6.9, -2.4), Pinky=(3.6, 12.5, 6.9, -4.9), Thumb=(-15.1, -22.6, 30.6, 65.3, 62.8)),
+    "board2": P_(Index=(17.7, 28.7, 62, 1.8), Middle=(3.3, 14.1, 8.1, -0.1), Ring=(3.5, 13.1, 6.9, -2.4), Pinky=(3.6, 12.5, 6.9, -4.9), Thumb=(-19.3, 24.1, -8.6, 65.8, 38.2)),
+    "cards": P_(Index=(6.6, 16, 9.2, 2.9), Middle=(5.9, 17, 9.8, -0.1), Ring=(6.2, 16, 8.7, -2.2), Pinky=(7.1, 16, 9, -4.3), Thumb=(18.1, 7.3, -32.4, 54.9, 31.2)),
 }
 # Poses that hold one certain thing: where it is in the hand (cigarette: 3 cm above the filter's end; lighter: its origin; pack: the middle of
 # its bottom, its origin), its own up (cigarette: from the filter to the tip), its own front; local
@@ -355,6 +373,24 @@ HOLDS = {
     "smoke": ((.1748, .0289, -.0241), (.444, -.098, .891), (.896, .024, -.444)),
     "lighter": ((.0987, .0350, -.0234), (0, 1, 0), (-.799, 0, -.602)),
     "packHold": ((.1223, .0009, -.0663), (0, 1, 0), (-1, 0, 0)),
+    # G-167: the fourth number is the size (cm): radius of the handle or the ball, thickness of the board
+    "bar1": ((0.0847, 0.0, -0.0281), (0.1392, 0.9903, 0.0), (1, 0, 0), 0.8),
+    "bar2": ((0.0847, 0.0, -0.0337), (0.1392, 0.9903, 0.0), (1, 0, 0), 1.6),
+    "bar3": ((0.0847, 0.0, -0.0392), (0.1392, 0.9903, 0.0), (1, 0, 0), 2.4),
+    "bar4": ((0.0847, 0.0, -0.0448), (0.1392, 0.9903, 0.0), (1, 0, 0), 3.2),
+    "bar5": ((0.0819, 0.0, -0.0526), (0.1392, 0.9903, 0.0), (1, 0, 0), 4.2),
+    "bar6": ((0.0769, 0.0, -0.0667), (0.1392, 0.9903, 0.0), (1, 0, 0), 6),
+    "bar7": ((0.0686, 0.0, -0.0901), (0.1392, 0.9903, 0.0), (1, 0, 0), 9),
+    "bar8": ((0.0681, 0.0, -0.125), (0.1392, 0.9903, 0.0), (1, 0, 0), 14),
+    "stock": ((0.0847, 0.0, -0.0399), (0.1392, 0.9903, 0.0), (1, 0, 0), 0),
+    "ball1": ((0.0722, 0.0021, -0.0191), (0.0, 1.0, 0.0), (1, 0, 0), 5),
+    "ball2": ((0.0722, 0.0021, -0.0194), (0.0, 1.0, 0.0), (1, 0, 0), 8),
+    "ball3": ((0.0722, 0.0021, -0.0215), (0.0, 1.0, 0.0), (1, 0, 0), 12),
+    "ball4": ((0.0722, 0.0021, -0.0257), (0.0, 1.0, 0.0), (1, 0, 0), 20),
+    "wall": ((0.066, 0.0, -0.0295), (0.0, 1.0, 0.0), (1, 0, 0), 60),
+    "board1": ((0.0729, 0.0319, -0.025), (0.0, 1.0, 0.0), (1, 0, 0), 1.4),
+    "board2": ((0.0729, 0.0319, -0.025), (0.0, 1.0, 0.0), (1, 0, 0), 6),
+    "cards": ((0.1167, 0.0, -0.0326), (0.0, 1.0, 0.0), (1, 0, 0), 0),
 }
 
 
@@ -411,7 +447,7 @@ def set_bones(arm, sd, cx):
 def hold(name):
     """What the hand of a pose holds: (centre, axis towards the thumb, out of the palm), local."""
     if name in HOLDS:
-        c, a, o = (np.array(v, np.float64) for v in HOLDS[name])
+        c, a, o = (np.array(v, np.float64) for v in HOLDS[name][:3])
         a /= np.linalg.norm(a)
         o -= a * (o @ a)
         return c, a, o / np.linalg.norm(o)
@@ -446,9 +482,9 @@ def write_inl(path):
     names = list(POSES)
     o = ["// Written by Tools/Blender/hand_g55.py (inl=...): do not edit by hand.",
          "// Finger: turn of each phalanx against the one before it, from the rest pose, in the axes of the component (x, y, z, w).",
-         "// Order: %s, three each. Hold: centre from the wrist joint (cm, rest pose), axis towards the thumb, direction out of the palm." % ", ".join(ALLF),
+         "// Order: %s, three each. Hold: centre from the wrist joint (cm, rest pose), axis towards the thumb, direction out of the palm; size of the thing (cm), 0 = it has no row." % ", ".join(ALLF),
          "enum class ERYHandPose : uint8 { %s, Count };" % ", ".join(n[0].upper() + n[1:] for n in names),
-         "struct FRYHandPoseData { float Finger[15][4]; float HoldCentre[3]; float HoldAxis[3]; float HoldOut[3]; };",
+         "struct FRYHandPoseData { float Finger[15][4]; float HoldCentre[3]; float HoldAxis[3]; float HoldOut[3]; float Size; };",
          "static const FRYHandPoseData GRYHandPoses[2][%d] = { // [0] left, [1] right" % len(names)]
     M = np.diag([1., -1., 1.])
     for sd in (Side(1, (0, 0, 0), (1, -.07, -.02), HK), Side(-1, (0, 0, 0), (-1, -.07, -.02), HK)):
@@ -463,7 +499,7 @@ def write_inl(path):
                     fi.append("{%.5ff, %.5ff, %.5ff, %.5ff}" % (k.x, k.y, k.z, k.w))
                     last = G
             c, a, u = hold(n)
-            o.append("\t\t{ { %s }, %s, %s, %s }, // %s" % (", ".join(fi), ue(sd.world(c), 100), ue(sd.B @ a), ue(sd.B @ u), n))
+            o.append("\t\t{ { %s }, %s, %s, %s, %.2ff }, // %s" % (", ".join(fi), ue(sd.world(c), 100), ue(sd.B @ a), ue(sd.B @ u), HOLDS[n][3] if len(HOLDS.get(n, ())) > 3 else 0, n))
         o.append("\t},")
     o.append("};")
     open(path, "w", encoding="utf8", newline="\n").write("\n".join(o) + "\n")
