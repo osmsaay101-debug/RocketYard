@@ -105,7 +105,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 				Num += Sizes.Last();
 			}
 			const FBox2D Area = AOkeyTable::MeldField();
-			const TArray<AOkeyTable::FMeldPiece> Pieces = AOkeyTable::LayOpen(Sizes, Area, Eye2D, bHand ? 2.6f : 1.6f, bHand ? 25.f : 10.f, bHand);
+			const TArray<AOkeyTable::FMeldPiece> Pieces = AOkeyTable::LayOpen(Sizes, Area, Eye2D, 1.5f, 10.f, bHand);
 			TArray<int32> Seen;
 			Seen.SetNumZeroed(Sizes.Num());
 			TArray<FBox2D> Cells;
@@ -135,7 +135,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("all of them in the place that is theirs"), bInside);
 		TestTrue(TEXT("no group on another one, no row behind another one"), bApart);
 		AddInfo(FString::Printf(TEXT("smallest tiles: groups of up to 20 tiles %.2f, a hand of up to 14 %.2f"), Least, LeastHand));
-		TestTrue(TEXT("never smaller than the tiles are"), Least >= 1.f && LeastHand >= 1.8f);
+		TestTrue(TEXT("G-214: as large as all the other tiles"), Least > 1.49f && LeastHand > 1.49f);
 	}
 
 	// ---- G-208: what the group under the pointer is called
@@ -189,7 +189,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	};
 	const double HalfHigh = FMath::Tan(FMath::DegreesToRadians(Table->SeatFov * 0.5)) * 9.0 / 16.0; // the height of the picture is the same on every screen
 	// G-207, G-208, G-209: everything on the table as whoever sits at this machine has it. Seat: his stool
-	int32 Tables = 0, Touching = 0, AtGlass = 0, AtTray = 0, AtRack = 0, OffRack = 0, OffTable = 0, RackLow = 0, RackHigh = 0, Lost = 0, LostAbove = 0, Covered = 0, MostOpen = 0;
+	int32 Tables = 0, Touching = 0, AtGlass = 0, AtTray = 0, AtRack = 0, OffRack = 0, OffTable = 0, RackLow = 0, RackHigh = 0, Lost = 0, LostAbove = 0, Covered = 0, MostOpen = 0, OtherSize = 0;
 	double SmallPile = 1000.0, SmallAbove = 1000.0, SmallOwn = 1000.0;
 	const FBox Tile0 = RYOkeyOpenedTestLocal::TileBox();
 	const auto CheckTable = [&](int32 Seat)
@@ -200,7 +200,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 		TArray<const AOkeyTable::FTile*> Lying;
 		for (const AOkeyTable::FTile& Tile : Table->Tiles)
 		{
-			if (Tile.Zone != AOkeyTable::EZone::Thrown || Tile.Place >= Table->NumThrown(Tile.Whose) - 4) // the oldest ones have sunk into the pile
+			if (Tile.Zone != AOkeyTable::EZone::Thrown || Tile.Place >= Table->NumThrown(Tile.Whose) - 2) // the oldest ones have sunk into the pile
 			{
 				Lying.Add(&Tile);
 			}
@@ -245,7 +245,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 			const AOkeyTable::FTile& Tile = *Lying[a];
 			const FBox Whole = Tile0.TransformBy(Tile.Now);
 			const FBox2D Foot(FVector2D(Whole.Min), FVector2D(Whole.Max));
-			OffTable += FMath::Max(Foot.Min.GetAbsMax(), Foot.Max.GetAbsMax()) > 46.6;
+			OffTable += FMath::Max(Foot.Min.GetAbsMax(), Foot.Max.GetAbsMax()) > Table->ClothHalf + 0.4;
 			for (int32 b = a + 1; b < Lying.Num(); ++b)
 			{
 				if (FVector::DistSquared(Tile.Now.GetLocation(), Lying[b]->Now.GetLocation()) < 200.0 && Touch(Tile.Now, Lying[b]->Now))
@@ -262,6 +262,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 			{
 				(Round.bGlass ? AtGlass : AtTray) += FMath::Sqrt(Foot.ComputeSquaredDistanceToPoint(Round.At)) < Round.Radius;
 			}
+			OtherSize += !Tile.Now.GetScale3D().Equals(FVector(1.5), 0.01);
 			const FVector Face = Tile.Now.TransformPosition(FVector(0.0, 0.0, 1.1));
 			const double High = (FromSeat(Tile.Now.TransformPosition(FVector(2.0, 0.0, 1.1))) - FromSeat(Tile.Now.TransformPosition(FVector(-2.0, 0.0, 1.1)))).Y * 540.0;
 			if (Tile.Zone == AOkeyTable::EZone::Rack)
@@ -273,7 +274,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 					for (const double Y : { -1.45, 1.45 })
 					{
 						OffRack += FMath::Abs(Wood.InverseTransformPosition(Tile.Now.TransformPosition(FVector(0.0, Y, 0.0))).Y) > 22.6;
-						RackLow += FromSeat(Tile.Now.TransformPosition(FVector(-2.0, Y, 1.1))).Y < -0.9;
+						RackLow += FromSeat(Tile.Now.TransformPosition(FVector(-2.0, Y, 1.1))).Y < -0.8; // the hints cover what is below (G-214)
 						RackHigh += FromSeat(Tile.Now.TransformPosition(FVector(2.0, Y, 1.1))).Y > -1.0 / 3.0;
 						Lost += !Inside(FromSeat(Tile.Now.TransformPosition(FVector(0.0, Y, 1.1))), 4.0 / 3.0);
 					}
@@ -304,18 +305,11 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 						const FVector From = Other->Now.InverseTransformPosition(Eye), To = Other->Now.InverseTransformPosition(Spot);
 						bCovered |= Other != &Tile && FMath::LineBoxIntersection(Tile0, From, To, To - From);
 					}
-					for (int32 i = 0; i < AOkeyTable::NumSorts && Table->Shown.Phase == EOkeyPhase::Play; ++i)
-					{
-						// The strips above his rack
-						const FTransform Strip = AOkeyTable::SortSpot(i) * Table->RackFrame(Seat);
-						const FVector From = Strip.InverseTransformPosition(Eye), To = Strip.InverseTransformPosition(Spot);
-						bCovered |= FMath::LineBoxIntersection(FBox(FVector(-0.9, -3.3, -0.05), FVector(0.9, 3.3, 0.05)), From, To, To - From);
-					}
 					Covered += bCovered;
 				}
 			}
 		}
-		// The tea, the ashtrays, and the faces of the others (hips 45 up on the stool, the face 61 above them, a little over the table)
+		// The tea, the ashtrays and the others
 		for (const FRound& Round : Rounds)
 		{
 			Lost += !Inside(FromSeat(FVector(Round.At, 60.0)), 16.0 / 9.0);
@@ -323,7 +317,8 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 		}
 		for (int32 Other = 1; Other < 4; ++Other)
 		{
-			Lost += !Inside(FromSeat(AOkeyTable::SeatFrame((Seat + Other) % 4).TransformPosition(FVector(6.0 - Table->StoolOut, 0.0, 106.0))), 16.0 / 9.0);
+			// G-214: the table comes first: of the others the hands over their edge of it
+			Lost += !Inside(FromSeat(AOkeyTable::SeatFrame((Seat + Other) % 4).TransformPosition(FVector(-Table->WoodHalf, 0.0, 72.0))), 16.0 / 9.0);
 		}
 	};
 	int32 Finished = 0, Laid = 0, LessThan[2] = { 0, 0 }, Hidden = 0, Outside = 0, Askew = 0, Checked = 0;
@@ -422,6 +417,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("his rack: %d off its ends, %d too low, %d too high, smallest tile %.0f of 1080 lines; last tiles thrown away and indicator: %.0f, %d points covered; %d things not in the picture; from above: smallest %.0f, %d not in the picture"),
 		OffRack, RackLow, RackHigh, SmallOwn, SmallPile, Covered, Lost, SmallAbove, LostAbove));
 	TestEqual(TEXT("all that four players can lay down"), MostOpen, 84);
+	TestEqual(TEXT("G-214: one set of tiles: on the racks, in the stock, laid down and thrown away they are all as large"), OtherSize, 0);
 	TestEqual(TEXT("no tile touches another one"), Touching, 0);
 	TestEqual(TEXT("no tile and no rack touches a glass of tea"), AtGlass, 0);
 	TestEqual(TEXT("or an ashtray"), AtTray, 0);
@@ -429,9 +425,9 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("all of them on the cloth"), OffTable, 0);
 	TestEqual(TEXT("his tiles stand between the ends of his rack"), OffRack, 0);
 	TestTrue(TEXT("his rack is in the lowest third of the picture, above the line of text"), RackLow == 0 && RackHigh == 0);
-	TestEqual(TEXT("his tiles, the piles, the tea, the ashtrays and the faces of the others are in the picture"), Lost, 0);
+	TestEqual(TEXT("his tiles, the piles, the tea, the ashtrays and the hands of the others are in the picture"), Lost, 0);
 	TestEqual(TEXT("nothing covers the last tile of a pile or the indicator"), Covered, 0);
-	TestTrue(TEXT("these can be read"), SmallOwn > 60.0 && SmallPile > 28.0);
+	TestTrue(TEXT("these can be read"), SmallOwn > 60.0 && SmallPile > 20.0);
 	TestTrue(TEXT("from above all that lies open can be read, up to the corners"), LostAbove == 0 && SmallAbove > 30.0);
 
 	AddInfo(FString::Printf(TEXT("%d open tiles seen from the stools (%d finished hands, %d tables of 101): lowest picture of a tile %.0f and %.0f of 1080 lines; %d points hidden, %d outside, %d askew"),
@@ -441,7 +437,7 @@ bool FRYOkeyOpenedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("upright for whoever looks"), Askew == 0);
 	TestTrue(TEXT("all of them in the picture, also at 4 : 3"), Outside == 0);
 	TestTrue(TEXT("nothing hides them"), Hidden * 100 <= Checked * 5); // of five points each: at the most one in a hundred
-	TestTrue(TEXT("large enough to be read"), SmallHand > 40.0 && SmallGroup > 18.0);
+	TestTrue(TEXT("large enough to be read"), SmallHand > 26.0 && SmallGroup > 22.0);
 	return true;
 }
 

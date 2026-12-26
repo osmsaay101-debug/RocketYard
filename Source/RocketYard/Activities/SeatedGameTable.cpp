@@ -57,6 +57,7 @@ ASeatedGameTable::ASeatedGameTable()
 void ASeatedGameTable::CreateTable(const TCHAR* Cloth)
 {
 	TableMesh->SetStaticMesh(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/YardTables/SM_Yard_Table.SM_Yard_Table")));
+	TableMesh->SetRelativeScale3D(FVector(TableWide, TableWide, 1.f));
 	if (UMaterialInterface* Worn = Cloth ? LoadQuiet<UMaterialInterface>(Cloth) : nullptr)
 	{
 		TableMesh->SetMaterialByName(TEXT("M_Yard_Cloth"), Worn);

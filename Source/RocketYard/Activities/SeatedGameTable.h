@@ -175,17 +175,23 @@ protected:
 	// ---- the measures of SM_Yard_Table; a table with others sets them in its constructor
 	/** The cloth */
 	static constexpr float ClothHeight = 58.f;
+	/** G-214: the table is that much wider and longer than its model: room for the game. As high as before; whoever sits there is as far from its edge */
+	static constexpr float TableWide = 1.35f;
+	/** From its middle to the edge of the cloth, and of the wood */
+	static constexpr float ClothHalf = 62.4f;
+	static constexpr float WoodHalf = 66.f;
 	/** From the middle of the table to a stool: somebody sits on it / it is pushed under the table */
-	float StoolOut = 71.f;
-	float StoolIn = 52.f;
+	float StoolOut = 88.f;
+	float StoolIn = 69.f;
 	/** The view that holds the whole table and the own hand or rack. G-207: from where his head is, no longer from above it: his rack is in the lowest third,
 	 *  and he sees the faces of the others. (G-174 looked from behind his shoulders, (-39, 0, 146), -32.3 and 84: too far away; G-178 from above the edge of
-	 *  the table, (-11, 0, 134), -46 and 70: nobody was to be seen.) Also at 4:3; wider screens see more on both sides. */
-	FVector SeatEye = FVector(-18.f, 0.f, 128.f);
-	float SeatViewPitch = -33.f;
-	float SeatFov = 85.f;
+	 *  the table, (-11, 0, 134), -46 and 70: nobody was to be seen; G-207 from (-18, 0, 128), -33 and 85.) G-214: the table and the game come first and
+	 *  fill the picture; of the others he sees the hands and what they hold. Also at 4:3; wider screens see more on both sides. */
+	FVector SeatEye = FVector(-20.f, 0.f, 146.f);
+	float SeatViewPitch = -42.f;
+	float SeatFov = 78.f;
 	/** G-207: the same while [Tab] is held: the whole cloth with its four corners */
-	FVector TopEye = FVector(26.f, 0.f, 160.f);
+	FVector TopEye = FVector(30.f, 0.f, 188.f);
 	float TopPitch = -70.f;
 	float TopFov = 78.f;
 	/** So long the way there or back takes */
@@ -195,8 +201,8 @@ protected:
 	/** G-174: the thin line, above the lower edge of the screen (the hotbar is hidden here): it covers the wood of the table and nothing on it */
 	static constexpr float LineOffset = 12.f;
 	/** In a corner on the right of every stool (as SeatFrame), clear of all that is played */
-	FVector2D TeaSpot = FVector2D(-40.4f, 40.4f);
-	FVector2D AshtraySpot = FVector2D(-29.4f, 40.7f);
+	FVector2D TeaSpot = FVector2D(-55.f, 40.f);
+	FVector2D AshtraySpot = FVector2D(-43.f, 47.f);
 	ERYSeatPose SeatPose;
 	/** "Kart Masasına Otur" */
 	const TCHAR* SitWords = TEXT("Otur");

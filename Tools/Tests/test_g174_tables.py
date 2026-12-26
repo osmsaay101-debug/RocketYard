@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 V = unreal.Vector
-EYE, PITCH, FOV = (-89.0, 128.0), -33.0, 85.0      # SeatedGameTable.h (G-207): SeatEye from the stool at -71, SeatViewPitch, SeatFov
+EYE, PITCH, FOV = (-108.0, 146.0), -42.0, 78.0      # SeatedGameTable.h (G-214): SeatEye from the stool at -71, SeatViewPitch, SeatFov
 OPEN = "(4,9,10,11,12,4,21,22,23,24,3,7,33,46,3,39,40,41,3,4,17,30)"    # the groups of AOkeyTable::DealForTest at 101
 S = {"loose": -1}
 
@@ -150,10 +150,10 @@ O, P = unreal.OkeyTable, unreal.PistiTable
 T.run("g174_tables", [
     (2.5, lambda: place(O)), (0.8, lambda: look(O)), (0.5, lambda: use(0)), (0.8, lambda: look(O)), (0.3, lambda: use(1)), (2.0, c_sit),
     # plain okey: the guest finishes
-    (0.5, lambda: deal(False, guest_side()[0])), (9.0, lambda: c_hand("Per")), (1.0, finish), (2.5, lambda: c_open("finished", 14, 2.0)),
+    (0.5, lambda: deal(False, guest_side()[0])), (9.0, lambda: c_hand("Per")), (1.0, finish), (2.5, lambda: c_open("finished", 14, 1.49)),
     (0.6, lambda: guest_sees("finished_guest_4x3", narrow=True)), (0.4, info), (0.6, lambda: c_info(True)), (0.8, info), (0.5, lambda: c_info(False)),
     # 101: the host opens and throws one away
-    (2.0, lambda: deal(True, guest_side(k=0)[0])), (11.0, lambda: c_hand("Seri")), (1.0, lay), (1.5, throw), (2.0, lambda: c_open("hundred", 17, 1.2)), (1.0, up),
+    (2.0, lambda: deal(True, guest_side(k=0)[0])), (11.0, lambda: c_hand("Seri")), (1.0, lay), (1.5, throw), (2.0, lambda: c_open("hundred", 17, 1.49)), (1.0, up),
     # the card table
     (1.5, lambda: place(P)), (0.8, lambda: look(P)), (0.5, lambda: use(0)), (0.8, lambda: look(P)), (0.3, lambda: use(1)), (2.0, lambda: call(0, "Debug_LocalInput 0")),
     (5.0, lambda: c_cards("pisti"))] + [(0.35, play)] * 14 + [(1.0, lambda: c_cards("pisti_later")), (1.0, unit), (40.0, lambda: None)])

@@ -24,7 +24,6 @@
 
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
-class UTextRenderComponent;
 
 UENUM()
 enum class EOkeyPhase : uint8
@@ -210,16 +209,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
 	TObjectPtr<UInstancedStaticMeshComponent> TileMesh;
 
-	/** G-209: "Renk Diz", "Seri Diz" and "Çift Diz", taped to the upper edge of the own rack: only whoever sits at this machine sees them, on his turn or not */
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
-	TArray<TObjectPtr<UStaticMeshComponent>> SortStrips;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Okey")
-	TArray<TObjectPtr<UTextRenderComponent>> SortWords;
-
-	UPROPERTY()
-	TObjectPtr<UMaterialInterface> StripPaper;
-
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> TileSounds;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> DrawSounds;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> ShuffleSound;
@@ -384,18 +373,13 @@ private:
 	/** G-209: 22 tiles and six holes; a run of thirteen fits (it was 15, too long for the larger tiles between the tea and the neighbour's ashtray) */
 	static constexpr int32 RowSlots = 14;
 	static constexpr int32 NumSlots = RowSlots * 2;
-	enum class EAim : uint8 { Nothing, Slot, Stock, Left, OwnThrown, Meld, OwnArea, Middle, Sort };
-	/** G-209: how the rack can be arranged; the index of its strip */
+	enum class EAim : uint8 { Nothing, Slot, Stock, Left, OwnThrown, Meld, OwnArea, Middle };
+	/** How the rack can be arranged. G-214: the right button does one after the other */
 	enum class ESort : uint8 { Colours, Runs, Pairs };
-	static constexpr int32 NumSorts = 3;
 
 	/** Brings the rack in line with the hand the server sent. True: something changed */
 	bool SyncRack();
 	void ArrangeRack(ESort How);
-	/** The strips above the own rack: there while he can use them, the one under the pointer lighter */
-	void ShowSorts();
-	/** Where one of them is, in the space of a rack: x up along the tiles, z towards whoever sits before it */
-	static FTransform SortSpot(int32 Index);
 	/** Puts a tile that is on the rack to another slot; the ones there move over */
 	void MoveOnRack(uint8 Tile, int32 Slot);
 	/** The groups that stand together on the rack (neighbours without a hole), and what they are worth */
@@ -409,7 +393,7 @@ private:
 
 	/** Slot 0..13 the front row from the left, 14..27 the back row */
 	uint8 Rack[NumSlots];
-	bool bNextPairs = false;
+	ESort NextSort = ESort::Runs;
 	TArray<FRYOkeyGame::FGroup> RackRuns;
 	TArray<FRYOkeyGame::FGroup> RackPairs;
 	int32 RackSum = 0;

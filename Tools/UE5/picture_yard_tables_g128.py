@@ -16,9 +16,9 @@ import unreal
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 OUT = opt.get("out", unreal.SystemLibrary.get_project_directory() + "Saved/G128")
 TABLES = {"cards": (unreal.PistiTable, unreal.Vector(1900.0, 530.0, 1.6), 7.0), "okey": (unreal.OkeyTable, unreal.Vector(1900.0, 160.0, 1.6), -9.0)}  # YardSpot, SpawnForCellblock
-STOOL = 71.0                                                                # ASeatedGameTable
-VIEW = dict.fromkeys(("cards", "okey"), (-18.0, 128.0, -33.0, 85.0))        # SeatEye x and z, SeatViewPitch, SeatFov (G-207)
-TOP = (26.0, 160.0, -70.0, 78.0)                                            # TopEye x and z, TopPitch, TopFov: [Tab] held
+STOOL = 88.0                                                                # ASeatedGameTable
+VIEW = dict.fromkeys(("cards", "okey"), (-20.0, 146.0, -42.0, 78.0))        # SeatEye x and z, SeatViewPitch, SeatFov (G-214)
+TOP = (30.0, 188.0, -70.0, 78.0)                                            # TopEye x and z, TopPitch, TopFov: [Tab] held
 if "view" in opt:
     VIEW = dict.fromkeys(VIEW, tuple(float(v) for v in opt["view"].split(",")))
 SPOTS = ((-52, 0), (0, 72), (0, -72), (-45, 60), (-45, -60), (-80, 0), (-20, 105), (-20, -105))   # StandUp
@@ -135,7 +135,7 @@ if "okey" in ONLY:
         t.lay_out_for_picture(True, 4, 30, seat, 5)
         shoot("okey_101_seat%d" % seat, *stool_view("okey", seat))
         shoot("okey_101_top%d" % seat, *stool_view("okey", seat, TOP))
-    for shot, args in (("okey_101_full_rack", (True, 4, 0, 0, 7)), ("okey_plain_seat0", (False, 4, 26, 0, 3)), ("okey_plain_seat2", (False, 4, 9, 2, 8)), ("okey_two", (False, 2, 24, 0, 12))):
+    for shot, args in (("okey_101_full_rack", (True, 4, 0, 0, 7)), ("okey_plain_seat0", (False, 4, 26, 0, 3)), ("okey_plain_seat2", (False, 4, 9, 2, 8)), ("okey_two", (False, 2, 24, 0, 12)), ("okey_101_all", (True, 4, 60, 0, 21)), ("okey_101_all2", (True, 4, 70, 1, 34)), ("okey_101_two", (True, 2, 36, 0, 12))):
         t.lay_out_for_picture(*args)
         shoot(shot, *stool_view("okey", args[3]))
 if "cards" in ONLY:
