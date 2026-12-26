@@ -1,0 +1,30 @@
+{
+ "slot": "Pants",
+ "name": "Pants_PatchedDenim",
+ "title": "Yamalı İş Pantolonu",
+ "colours": [
+  "#5F7A92",
+  "#5F7A92"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 9800,
+ "shapes": [
+  "Belly",
+  "Bulk",
+  "Fat",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.2619999945163727,
+   -0.15000000596046448,
+   0.16300000250339508
+  ],
+  [
+   0.26100000739097595,
+   0.2709999978542328,
+   0.7409999966621399
+  ]
+ ]
+}

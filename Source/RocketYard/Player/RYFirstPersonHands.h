@@ -196,7 +196,7 @@ protected:
 
 	/** The same for a punch: from the shoulder straight behind the fist, or the wrist breaks */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
-	FVector PunchAnchor = FVector(-44.0, 20.0, -26.0);
+	FVector PunchAnchor = FVector(-44.0, 20.0, -40.0);
 
 	/** How much the fingers of a reaching hand point up */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")

@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_HalfString",
+ "title": "İpli Okuma Gözlüğü",
+ "colours": [
+  "#5F6656",
+  "#B59A6A"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 2886,
+ "shapes": [
+  "EarSize",
+  "EyeGap",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide"
+ ],
+ "box": [
+  [
+   -0.21799999475479126,
+   -0.20999999344348907,
+   1.2610000371932983
+  ],
+  [
+   0.21799999475479126,
+   0.20900000631809235,
+   1.4509999752044678
+  ]
+ ]
+}

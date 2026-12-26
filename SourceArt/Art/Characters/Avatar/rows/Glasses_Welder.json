@@ -1,0 +1,37 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Welder",
+ "title": "Yuvarlak Kaynak Gözlüğü",
+ "colours": [
+  "#6B4A34",
+  "#4C443C"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 3524,
+ "shapes": [
+  "Cheeks",
+  "EarSize",
+  "EyeGap",
+  "EyeSize",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide"
+ ],
+ "box": [
+  [
+   -0.2160000056028366,
+   -0.21299999952316284,
+   1.3530000448226929
+  ],
+  [
+   0.21699999272823334,
+   0.2540000081062317,
+   1.4800000190734863
+  ]
+ ]
+}
