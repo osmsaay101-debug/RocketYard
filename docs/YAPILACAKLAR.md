@@ -4502,6 +4502,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Kare süresi önce ve sonra ölçüldü. (gece orta saha 11,2 → 9,0 ms, kantin 10,0 → 9,8 ms, kapı 9,7 → 8,0 ms)
     - [ ] Kullanıcı oyunda gördü.
   - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Avluya 10 gölgesiz duvar lambası eklendi, bu yüzden `test_f7_07_lights` avluda 28 ışık sayıyor (sınır 20); sınır madende bu işten önce de aşılmıştı (31).
+  - ⚠️ Peyzaj kısmı kullanıcı istemediği için G-189 ile geri alındı; ışık kısmı duruyor.
 
 - [ ] **G-188** Futbol ve basketbolda yeni kontroller: şut, pas, sektirme, atış çizgisi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-188-top-kontrol
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Sports/*`, `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerCarry.*`, yeni `UI/WBP_SportsMarks.*`, `DT_SportsMatch`
@@ -4523,9 +4524,10 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sorun:** (2026-12-26, kullanıcı) avlu botanik bahçesine dönmüş; eskisi güzeldi, yalnız biraz düzeltme istenmişti.
   - **Yapılacak:** Avlu peyzajdan önceki hâline döner. G-187'nin ışığı (duvar lambaları, gölge dolgusu, gemi lambaları) kalır.
   - **Bitti sayılır:**
-    - [ ] Haritada G-187 bitkisi, saksısı, çiti ve taşı yok; eski ağaç ve çalılar yerinde.
-    - [ ] Lambalar ve gölge ışığı duruyor, ada açılıyor.
+    - [x] Haritada G-187 bitkisi, saksısı, çiti ve taşı yok; eski ağaç ve çalılar yerinde.
+    - [x] Lambalar ve gölge ışığı duruyor, ada açılıyor.
     - [ ] Kullanıcı oyunda gördü.
+  - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Harita peyzajdan önceki dosyadan alındı, üstüne yalnız 10 duvar lambası ve gölge ışığı kondu (`place_yard_lights_g187.py`).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
