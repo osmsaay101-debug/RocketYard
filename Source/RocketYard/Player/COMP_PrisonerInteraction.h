@@ -160,7 +160,7 @@ public:
 	void Server_TakeBall();
 
 	UFUNCTION(Server, Reliable)
-	void Server_KickBall();
+	void Server_KickBall(float Charge);
 
 	UFUNCTION(Server, Reliable)
 	void Server_ThrowBall(float Charge);
@@ -243,6 +243,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
 	float BallChargeTime = 1.2f;
 
+	/** G-179: a shorter press than KickTapTime is a pass; held so long after that it is the hardest kick (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
+	float KickChargeTime = 0.6f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
+	float KickTapTime = 0.12f;
+
 	/** G-31: from the key press to the foot meeting the ball (s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
 	float KickDelay = 0.14f;
@@ -274,6 +280,7 @@ private:
 	FTimerHandle KickTimer;
 	/** G-31 owning client: when the button went down with the ball in the hands, below 0 = not charging */
 	double BallChargeStart = -1.0;
+	double KickChargeStart = -1.0;
 	/** G-52 owning client: when the use key went down with the bowling ball in the hands, below 0 = not charging */
 	double OddityChargeStart = -1.0;
 	/** G-124 owning client: when the button went down with a weight in the hands, below 0 = it is not down */

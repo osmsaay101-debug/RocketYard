@@ -19,6 +19,8 @@
 #include "Player/COMP_FishingNet.h"
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_SeaJunk.h"
+#include "Sports/COMP_Sports.h"
+#include "Sports/HoopFlight.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -139,6 +141,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	NetComponent = CreateDefaultSubobject<UCOMP_FishingNet>(TEXT("NetComponent"));
 	SmokingComponent = CreateDefaultSubobject<UCOMP_Smoking>(TEXT("SmokingComponent")); // G-126
 	JunkComponent = CreateDefaultSubobject<UCOMP_SeaJunk>(TEXT("JunkComponent")); // G-165
+	SportsComponent = CreateDefaultSubobject<UCOMP_Sports>(TEXT("SportsComponent")); // G-179
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
@@ -486,6 +489,11 @@ void ACH_Prisoner::Jump()
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45
+		return;
+	}
+	if (AHoopFlight::Of(this))
+	{
+		SportsComponent->Server_EndPose(); // G-179
 		return;
 	}
 	if (ATuktuk::RiddenBy(this))

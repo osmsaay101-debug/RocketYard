@@ -20,6 +20,7 @@ class UCOMP_FishingNet;
 class UCOMP_PowerTool;
 class UCOMP_Smoking;
 class UCOMP_SeaJunk;
+class UCOMP_Sports;
 class UCOMP_SoilVacuum;
 class URYTactileComponent;
 class UCOMP_PrisonerWatch;
@@ -147,6 +148,7 @@ public:
 	UCOMP_Smoking* GetSmokingComponent() const { return SmokingComponent; }
 	/** G-165: underpants on the face, a ring round the belly... */
 	UCOMP_SeaJunk* GetSeaJunk() const { return JunkComponent; }
+	UCOMP_Sports* GetSports() const { return SportsComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerCarry* GetCarryComponent() const { return CarryComponent; }
@@ -407,6 +409,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UCOMP_SeaJunk> JunkComponent;
 
+	/** G-179: matches, lay-ups, dunks */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_Sports> SportsComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerCarry> CarryComponent;
 
@@ -430,6 +436,7 @@ protected:
 	friend class UCOMP_FishingNet;
 	friend class UCOMP_Smoking;
 	friend class UCOMP_SeaJunk; // G-165: thrown over (StartKnockdown)
+	friend class UCOMP_Sports;
 	friend class AFishingNet;
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;

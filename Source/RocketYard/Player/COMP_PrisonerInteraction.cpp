@@ -22,6 +22,7 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Props/GymWeight.h"
 #include "Props/SportsBall.h"
+#include "Sports/COMP_Sports.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FarmCropPlot.h"
@@ -122,6 +123,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		return; // G-115: buys what he points at
 	}
 	ERYUse Use;
+	if (Prisoner()->GetSports()->TrySteal()) // G-179
+	{
+		return;
+	}
 	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
 	{
 		Server_TakeBall(); // G-95
@@ -483,27 +488,26 @@ void UCOMP_PrisonerInteraction::HandleUntieKey()
 
 void UCOMP_PrisonerInteraction::HandleBallPress()
 {
-	BallChargeStart = -1.0;
+	BallChargeStart = KickChargeStart = -1.0;
 	if (!CanPlayBall() || IsWindowOpen())
 	{
 		return;
 	}
 	if (GetHeldBall())
 	{
-		BallChargeStart = GetWorld()->GetTimeSeconds();
+		if (!Prisoner()->GetSports()->TryFlight()) // G-179: near the ring, on the run
+		{
+			BallChargeStart = GetWorld()->GetTimeSeconds();
+		}
 	}
-	else if (MayKick(FindBallForKey()))
+	else if (const ASportsBall* Ball = FindBallForKey(); MayKick(Ball) && Prisoner()->GetSports()->MayPlay(Ball, false))
 	{
 		UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
 		if (Energy && !Energy->CanKick())
 		{
 			return;
 		}
-		if (Energy && !Prisoner()->HasAuthority())
-		{
-			Energy->TryConsumeKick(); // foreseen as with a tool swing; the server takes it when the foot meets the ball
-		}
-		Server_KickBall();
+		KickChargeStart = GetWorld()->GetTimeSeconds();
 	}
 }
 
@@ -519,10 +523,26 @@ void UCOMP_PrisonerInteraction::HandleBallRelease()
 		}
 	}
 	BallChargeStart = -1.0;
+
+	// G-179: the kick comes when he lets go, the harder the longer he held; the ball may have rolled away meanwhile
+	if (KickChargeStart >= 0.0 && CanPlayBall() && !IsWindowOpen() && MayKick(FindBallForKey()))
+	{
+		const float Charge = GetBallCharge();
+		if (UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent(); Energy && !Prisoner()->HasAuthority())
+		{
+			Energy->TryConsumeKick(); // foreseen as with a tool swing; the server takes it when the foot meets the ball
+		}
+		Server_KickBall(Charge);
+	}
+	KickChargeStart = -1.0;
 }
 
 float UCOMP_PrisonerInteraction::GetBallCharge() const
 {
+	if (KickChargeStart >= 0.0 && !GetHeldBall())
+	{
+		return FMath::Clamp((static_cast<float>(GetWorld()->GetTimeSeconds() - KickChargeStart) - KickTapTime) / FMath::Max(0.1f, KickChargeTime), 0.f, 1.f);
+	}
 	if (BallChargeStart < 0.0 || !GetHeldBall())
 	{
 		return 0.f;
@@ -536,6 +556,10 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		return FText::GetEmpty();
 	}
+	if (const FText Sport = Prisoner()->GetSports()->GetPrompt(); !Sport.IsEmpty() && BallChargeStart < 0.0)
+	{
+		return Sport; // G-179: a lay-up, a dunk, the ball of the other one
+	}
 	if (GetHeldBall())
 	{
 		return FText::FromString(BallChargeStart >= 0.0 ? FString(TEXT("[Sol Tık] Bırak ve At"))
@@ -543,7 +567,11 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	}
 	if (const ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : FindBallForKey())
 	{
-		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tık] Güçlü Vur") : TEXT("Topu Al"));
+		if (KickChargeStart >= 0.0 && GetBallCharge() > 0.f)
+		{
+			return FText::FromString(TEXT("[Sol Tık] Bırak ve Vur"));
+		}
+		return RYUseKeys::Line(ERYUse::Take, MayKick(Ball) ? TEXT("Topu Al   -   [Sol Tık] Pas, Basılı Tut: Şut") : TEXT("Topu Al"));
 	}
 	return FText::GetEmpty();
 }
@@ -789,15 +817,20 @@ void UCOMP_PrisonerInteraction::Server_TakeBall_Implementation()
 		return;
 	}
 	NextBallTime = Now + 0.4;
+	if (!Prisoner()->GetSports()->MayPlay(Ball, true)) // G-179: a match is on
+	{
+		return;
+	}
 	if (Prisoner()->GetEquippedToolSlot() != 0)
 	{
 		Prisoner()->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
 	}
 	Prisoner()->GetCarryComponent()->AttachCheckedActor(Ball);
 	BallHeldSince = Now;
+	ASportsScoreboard::NotePlayed(Prisoner(), Ball);
 }
 
-void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
+void UCOMP_PrisonerInteraction::Server_KickBall_Implementation(float Charge)
 {
 	// Who: the owner, on his feet with empty hands (no tool either, G-113) and energy left. How far: the server looks for the ball itself. How often: every 0.4 s.
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -808,7 +841,7 @@ void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
 	}
 	NextBallTime = Now + 0.1;
 	ASportsBall* Ball = ASportsBall::FindInReach(Prisoner(), 70.f);
-	if (!Ball || Ball->BallType != ESportsBallType::Football)
+	if (!Ball || Ball->BallType != ESportsBallType::Football || !FMath::IsFinite(Charge) || !Prisoner()->GetSports()->MayPlay(Ball, false))
 	{
 		return;
 	}
@@ -816,7 +849,7 @@ void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
 
 	Multicast_PlayBallAnim(true);
 	TWeakObjectPtr<ASportsBall> WeakBall(Ball);
-	GetWorld()->GetTimerManager().SetTimer(KickTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakBall]()
+	GetWorld()->GetTimerManager().SetTimer(KickTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakBall, Charge]()
 	{
 		ASportsBall* Target = WeakBall.Get();
 		if (Target && CanPlayBall() && FVector::Dist2D(Target->GetActorLocation(), Prisoner()->GetActorLocation()) < Target->Reach + 120.f)
@@ -825,7 +858,8 @@ void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
 			UCOMP_Stamina* Stamina = Prisoner()->GetStaminaComponent();
 			if (!Stamina || Stamina->TryConsumeKick())
 			{
-				Target->Kick(Prisoner());
+				Target->Kick(Prisoner(), Charge);
+				ASportsScoreboard::NotePlayed(Prisoner(), Target);
 			}
 		}
 	}), FMath::Max(0.02f, KickDelay), false);
@@ -1056,6 +1090,7 @@ void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 			{
 				return;
 			}
+			ASportsScoreboard::NoteShove(Prisoner(), TargetPrisoner); // G-179: a foul
 			TargetPrisoner->LaunchCharacter(Prisoner()->GetActorForwardVector() * 520.f + FVector(0.f, 0.f, 190.f), true, true);
 			ACaveOddity::KnockFrom(TargetPrisoner); // G-156: a dear find flies out of his arms
 			if (UCOMP_PrisonerStash* TargetStash = TargetPrisoner->GetStashComponent())

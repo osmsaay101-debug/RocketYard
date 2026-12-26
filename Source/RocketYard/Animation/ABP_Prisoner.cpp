@@ -14,6 +14,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_SoilVacuum.h"
+#include "Sports/HoopFlight.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/BrakeCart.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -168,7 +169,11 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
-	if (AGymWeight::DumbbellOf(Prisoner)) // G-124
+	if (const AHoopFlight* Flight = AHoopFlight::Of(Prisoner))
+	{
+		Out.Mood = Flight->GetMood(); // G-179: the whole body plays its clip, the ball in it too
+	}
+	else if (AGymWeight::DumbbellOf(Prisoner)) // G-124
 	{
 		Out.Overlay = ERYAnimOverlay::WeightHold;
 	}

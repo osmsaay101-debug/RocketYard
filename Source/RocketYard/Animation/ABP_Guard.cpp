@@ -45,12 +45,15 @@ UABP_Guard::UABP_Guard()
 	Trip = MakeGuardClip(RY_GUARD_CLIP("Trip"));
 	StandUp = MakeGuardClip(RY_GUARD_CLIP("StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
 
-	// EGuardAct order without None: Watch, Point, Search, Inspect
+	// EGuardAct order without None: Watch, Point, Search, Inspect, Whistle, YellowCard, RedCard
 	Acts = {
 		MakeGuardClip(RY_GUARD_CLIP("Watch"), 0.f, -1.f, true),
 		MakeGuardClip(RY_GUARD_CLIP("Point"), 0.f, -1.f, true),
 		MakeGuardClip(RY_GUARD_CLIP("Search"), 0.f, -1.f, true),
 		MakeGuardClip(RY_GUARD_CLIP("Inspect"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Whistle")),
+		MakeGuardClip(RY_GUARD_CLIP("Card")),
+		MakeGuardClip(RY_GUARD_CLIP("Card")),
 	};
 }
 
