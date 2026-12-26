@@ -53,6 +53,13 @@ class ROCKETYARD_API UCOMP_PrisonerTools : public UActorComponent
 public:
 	/** The beam is burning right now (G-41: creatures react to it) */
 	bool IsFlashlightLit() const { return bFlashlightOn; }
+	/** G-168, server: works out anew whether the lamp burns: its switch is on, he owns one and no game keeps it dark. The switch stays as he
+	 *  left it, so the lamp comes back however the game ends. URYTactileComponent calls this whenever a session begins or ends */
+	void ServerRefreshLamp();
+	/** G-168, server: a game without a session (the wheel of fortune) keeps the lamp dark for so many seconds; 0: no longer */
+	void ServerDarkenLampFor(float Seconds);
+	/** G-168, server: a game keeps the lamp dark now (IRYTactileStation::TactileDarkensLamp); T is not listened to meanwhile */
+	bool IsLampKeptDark() const;
 
 	UCOMP_PrisonerTools();
 
@@ -279,9 +286,11 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bFlashlightOn = false;
 
-	/** G-01: the flashlight's own switch (server only). The beam (bFlashlightOn) burns only while the flashlight is in
-	 *  the hand and this is on, so putting the flashlight away and taking it out again keeps what the player chose. */
-	bool bFlashlightSwitchOn = true;
+	/** G-01, G-168: the lamp's own switch (server only): what the player chose with T. The beam (bFlashlightOn) burns only while this is on,
+	 *  he owns a lamp and no game keeps it dark, so a game gives him back what he had. */
+	bool bFlashlightSwitchOn = false;
+	/** G-168, server: until when ServerDarkenLampFor holds */
+	double LampDarkUntil = 0.0;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
 	double LastFlashlightToggleTime = -1.0;
 	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.2 s apart

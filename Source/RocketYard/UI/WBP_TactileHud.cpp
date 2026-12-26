@@ -27,6 +27,7 @@ namespace
 {
 	constexpr float PanelWidth = 470.f;
 	constexpr float ThinWidth = 440.f; // G-120: one line of controls; it grows with them
+	constexpr float ThinLine = 900.f;  // G-168: that long before its controls break into a second line
 	constexpr float PanelSide = 30.f;  // from the torn edge to what is written
 	constexpr float MarkerWidth = 6.f;
 	constexpr float PointerSize = 15.f; // G-128
@@ -586,6 +587,16 @@ void UWBP_TactileHud::ApplyState()
 		Panel->SetPadding(bThinApplied ? FMargin(PanelSide, 24.f, PanelSide, 15.f) : FMargin(PanelSide, 34.f, PanelSide, 22.f));
 		ControlSlot->SetHorizontalAlignment(bThinApplied ? HAlign_Center : HAlign_Fill);
 		SetShown(TitleTape, !bThinApplied);
+		if (!bThinApplied)
+		{
+			ControlBox->SetExplicitWrapSize(false);
+		}
+	}
+	if (bThinApplied && !ControlBox->UseExplicitWrapSize())
+	{
+		// Left to itself a centred box stays as narrow as what it held last: after a single control the next six stood below each other
+		ControlBox->SetWrapSize(ThinLine);
+		ControlBox->SetExplicitWrapSize(true);
 	}
 
 	// title in caps (only re-cased when it changes)

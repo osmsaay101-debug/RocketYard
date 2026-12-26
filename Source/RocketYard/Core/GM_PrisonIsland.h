@@ -112,6 +112,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void StartNewDay();
 
+	/** G-170: the preparation is over (UCOMP_PreGame::StartGame): the morning comes and the clock runs */
+	void StartFirstDay();
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Scaling")
 	void ApplyPlayerCountScaling();
 

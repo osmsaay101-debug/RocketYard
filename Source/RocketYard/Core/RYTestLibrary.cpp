@@ -26,6 +26,8 @@
 #include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
+#include "Net/VoiceConfig.h"
+#include "InputKeyEventArgs.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FishingBobber.h"
@@ -58,6 +60,25 @@ void URYTestLibrary::ClickLater(UButton* Button)
 				Clicked->OnClicked.Broadcast();
 			}
 		});
+	}
+#endif
+}
+
+void URYTestLibrary::PressGameKey(APlayerController* Player, FName KeyName)
+{
+#if !UE_BUILD_SHIPPING
+	if (UWorld* World = Player ? Player->GetWorld() : nullptr)
+	{
+		for (const EInputEvent Event : { IE_Pressed, IE_Released })
+		{
+			RunLater(World, Event == IE_Pressed ? 0.f : 0.1f, [Weak = TWeakObjectPtr<APlayerController>(Player), KeyName, Event]()
+			{
+				if (APlayerController* PC = Weak.Get())
+				{
+					PC->InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, FKey(KeyName), Event, FPlatformTime::Cycles64()));
+				}
+			});
+		}
 	}
 #endif
 }
@@ -432,6 +453,18 @@ void URYTestLibrary::PutBootOnForTest(ACH_Prisoner* Prisoner)
 	if (UCOMP_SeaJunk* On = Prisoner && Prisoner->HasAuthority() ? UCOMP_SeaJunk::Of(Prisoner) : nullptr)
 	{
 		On->PutOn(ECaveOddity::YellowBoot);
+	}
+#endif
+}
+
+void URYTestLibrary::SpeakForTest(ACH_Prisoner* Prisoner, float Seconds)
+{
+#if !UE_BUILD_SHIPPING
+	UVOIPTalker* Talker = Prisoner ? Prisoner->FindComponentByClass<UVOIPTalker>() : nullptr;
+	if (Talker && Seconds > 0.f)
+	{
+		Talker->OnAudioComponentEnvelopeValue(nullptr, FMath::FRandRange(0.2f, 0.6f)); // as the voice engine does
+		RunLater(Prisoner->GetWorld(), 0.05f, [Weak = TWeakObjectPtr<ACH_Prisoner>(Prisoner), Seconds]() { SpeakForTest(Weak.Get(), Seconds - 0.05f); });
 	}
 #endif
 }

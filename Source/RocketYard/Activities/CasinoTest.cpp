@@ -6,6 +6,7 @@
 
 #include "Activities/CasinoGame.h"
 #include "Activities/CasinoRules.h"
+#include "Activities/RouletteBets.h"
 #include "Activities/PistiRules.h"
 #include "Activities/SlotMachine.h"
 #include "Core/PC_PrisonerController.h"
@@ -16,6 +17,7 @@
 #include "Player/COMP_PrisonerStash.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoRouletteTest, "RocketYard.Casino.Roulette", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoRouletteBetsTest, "RocketYard.Casino.RouletteBets", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoSlotTest, "RocketYard.Casino.Slot", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoBlackjackTest, "RocketYard.Casino.Blackjack", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -48,6 +50,132 @@ bool FRYCasinoRouletteTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s: its place on the cloth"), *FieldName(Field)), FieldAt(FieldMiddle(Field)), Field);
 	}
 	TestTrue(TEXT("beside the cloth is no field"), FieldAt(FVector2D(100, 0)) == INDEX_NONE && FieldAt(FVector2D(290, 0)) == INDEX_NONE && FieldAt(FVector2D(110, 15)) == INDEX_NONE && FieldAt(FVector2D(150, 40)) == INDEX_NONE);
+
+	// G-168: a chip on a line plays for exactly the numbers that touch it, a chip at the edge of a street for the three of the street
+	TestTrue(TEXT("the old fields have kept their numbers"), FirstRow == 37 && FirstDozen == 40 && FirstEven == 43 && FirstSplit == 49
+		&& FieldPays(17, 17) == 36 && FieldPays(FirstRow, 1) == 3 && FieldPays(FirstDozen + 2, 36) == 3 && FieldPays(FirstEven + 2, 1) == 2 && FieldPays(FirstEven + 3, 1) == 0);
+	TSet<FString> Names;
+	for (int32 Field = FirstSplit; Field < NumFields; ++Field)
+	{
+		const FVector2D Spot = FieldMiddle(Field);
+		const bool bStreet = Field >= FirstStreet;
+		int32 Covers = 0;
+		bool bRight = true;
+		for (int32 Number = 0; Number < NumPockets; ++Number)
+		{
+			const FBox2D Box = FieldBox(Number);
+			const bool bTouches = bStreet ? Spot.X > Box.Min.X + 0.1 && Spot.X < Box.Max.X - 0.1 : Box.ExpandBy(0.1).IsInside(Spot);
+			bRight &= bTouches == FieldCovers(Field, Number);
+			Covers += FieldCovers(Field, Number) ? 1 : 0;
+		}
+		TestTrue(FString::Printf(TEXT("%s covers its neighbours and nothing else"), *FieldName(Field)), bRight && Covers == (bStreet ? 3 : Field >= FirstCorner ? 4 : 2) && Covers * FieldTimes(Field) == 36);
+		Names.Add(FieldName(Field));
+	}
+	TestTrue(TEXT("60 splits, 22 corners, 12 streets, all different"), FirstCorner - FirstSplit == 60 && FirstStreet - FirstCorner == 22 && NumFields - FirstStreet == 12 && Names.Num() == 94);
+	int32 Wrong = 0;
+	TSet<int32> Reached;
+	for (double X = 100.0; X < 292.0; X += 0.37)
+	{
+		for (double Y = -36.0; Y < 34.0; Y += 0.37)
+		{
+			const int32 Field = FieldAt(FVector2D(X, Y));
+			if (Field == INDEX_NONE)
+			{
+				continue;
+			}
+			Reached.Add(Field);
+			if (Field < FirstSplit)
+			{
+				Wrong += FieldBox(Field).ExpandBy(0.01).IsInside(FVector2D(X, Y)) ? 0 : 1;
+				continue;
+			}
+			for (int32 Number = 0; Number < NumPockets && Field < FirstStreet; ++Number)
+			{
+				Wrong += FieldCovers(Field, Number) && !FieldBox(Number).ExpandBy(2.7).IsInside(FVector2D(X, Y)) ? 1 : 0;
+			}
+			Wrong += Field >= FirstStreet && FMath::Abs(Y - FieldMiddle(Field).Y) > 3.1 ? 1 : 0;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("the pointer gets what it touches (%d wrong), and it gets to every field (%d)"), Wrong, Reached.Num()), Wrong == 0 && Reached.Num() == NumFields);
+	return true;
+}
+
+// G-168: what a player may do with his chips. The server runs the same rules
+bool FRYCasinoRouletteBetsTest::RunTest(const FString& Parameters)
+{
+	using namespace RYRouletteBets;
+	FLaw Law;
+	Law.Chips = { 5, 10, 25, 50 };
+	Law.MaxPerField = 200;
+	Law.MaxFields = 12;
+	FPiles Mine, Last;
+	int32 Cost = 0;
+	TestTrue(TEXT("a chip costs what it is worth"), Apply(Lay(17, 1), Mine, Law, Last, 1000, Cost) == EAnswer::Done && Cost == 10 && Total(Mine, Law) == 10);
+	TestTrue(TEXT("nobody lays more than he has"), Apply(Lay(17, 3), Mine, Law, Last, 49, Cost) == EAnswer::NoMoney && Cost == 0 && Total(Mine, Law) == 10);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Apply(Lay(17, 3), Mine, Law, Last, 1000, Cost);
+	}
+	TestTrue(TEXT("the field's maximum holds"), Total(Mine, Law) == 160 && Apply(Lay(17, 3), Mine, Law, Last, 1000, Cost) == EAnswer::FieldFull && Total(Mine, Law) == 160);
+	TestTrue(TEXT("the last chip comes back first"), Apply(Take(17), Mine, Law, Last, 0, Cost) == EAnswer::Done && Cost == -50 && Total(Mine, Law) == 110);
+	TestTrue(TEXT("no chip comes from an empty field"), Apply(Take(18), Mine, Law, Last, 0, Cost) == EAnswer::Nothing && Cost == 0);
+
+	const int32 Split = RYCasino::FieldAt(FVector2D(0.5 * (RYCasino::FieldMiddle(17).X + RYCasino::FieldMiddle(20).X), RYCasino::FieldMiddle(17).Y));
+	Apply(Lay(Split, 2), Mine, Law, Last, 1000, Cost);
+	TestTrue(TEXT("17 pays the number and the split 17/20"), RYCasino::FieldName(Split) == TEXT("17/20") && Back(Mine, Law, 17) == 110 * 36 + 25 * 18 && Back(Mine, Law, 20) == 25 * 18 && Back(Mine, Law, 0) == 0);
+
+	TestTrue(TEXT("double lays every chip once more, as far as the field has room"), Apply(Double, Mine, Law, Last, 1000, Cost) == EAnswer::Done && Cost == 85 && Worth(*On(Mine, 17), Law) == 170 && Worth(*On(Mine, Split), Law) == 50);
+	TestTrue(TEXT("double needs the money for all of it"), Apply(Double, Mine, Law, Last, 5, Cost) == EAnswer::NoMoney && Total(Mine, Law) == 220);
+
+	Last = Mine;
+	TestTrue(TEXT("the same bet twice is no bet"), Apply(Repeat, Mine, Law, Last, 1000, Cost) == EAnswer::Nothing);
+	TestTrue(TEXT("clear gives everything back"), Apply(Clear, Mine, Law, Last, 0, Cost) == EAnswer::Done && Cost == -220 && Mine.Num() == 0);
+	TestTrue(TEXT("nothing to clear, nothing to double"), Apply(Clear, Mine, Law, Last, 0, Cost) == EAnswer::Nothing && Apply(Double, Mine, Law, Last, 1000, Cost) == EAnswer::Nothing);
+	Apply(Lay(3, 0), Mine, Law, Last, 1000, Cost);
+	TestTrue(TEXT("repeat is all or nothing"), Apply(Repeat, Mine, Law, Last, 214, Cost) == EAnswer::NoMoney && Total(Mine, Law) == 5);
+	TestTrue(TEXT("repeat lays the last bet instead of what lies there"), Apply(Repeat, Mine, Law, Last, 215, Cost) == EAnswer::Done && Cost == 215 && Mine == Last);
+
+	Mine.Reset();
+	for (int32 Field = 0; Field < Law.MaxFields; ++Field)
+	{
+		Apply(Lay(Field, 0), Mine, Law, Last, 1000, Cost);
+	}
+	TestTrue(TEXT("so many fields and no more"), Mine.Num() == 12 && Apply(Lay(40, 0), Mine, Law, Last, 1000, Cost) == EAnswer::TooManyFields && Apply(Lay(0, 0), Mine, Law, Last, 1000, Cost) == EAnswer::Done);
+
+	const int32 Before = Total(Mine, Law);
+	for (const int32 Nonsense : { -1, MIN_int32, MAX_int32, Lay(RYCasino::NumFields, 0), Lay(999, 0), Lay(0, 4), Lay(0, 89), Take(RYCasino::NumFields), Take(-1), Ready, Clear + 1 })
+	{
+		TestTrue(FString::Printf(TEXT("%d means nothing"), Nonsense), Apply(Nonsense, Mine, Law, Last, 1000, Cost) == EAnswer::Nothing && Cost == 0 && Total(Mine, Law) == Before);
+	}
+
+	// Whatever a player does, no coin is made and none is lost
+	FRandomStream Random(168);
+	constexpr int32 Coins = 700;
+	int32 Purse = Coins, Bad = 0;
+	Mine.Reset();
+	Last.Reset();
+	for (int32 i = 0; i < 20000; ++i)
+	{
+		const int32 What = Random.RandRange(0, 99);
+		const int32 Field = Random.RandRange(0, What % 2 ? 15 : RYCasino::NumFields);
+		const int32 Choice = What < 60 ? Lay(Field, Random.RandRange(0, 4)) : What < 85 ? Take(Field) : What < 91 ? Double : What < 97 ? Repeat : Clear;
+		if (Apply(Choice, Mine, Law, Last, Purse, Cost) == EAnswer::Done)
+		{
+			Purse -= Cost;
+		}
+		TSet<uint8> Fields;
+		for (const FRYRoulettePile& Pile : Mine)
+		{
+			Fields.Add(Pile.Field);
+			Bad += Pile.Chips.Num() == 0 || Worth(Pile, Law) > Law.MaxPerField ? 1 : 0;
+		}
+		Bad += Purse < 0 || Purse + Total(Mine, Law) != Coins || Mine.Num() > Law.MaxFields || Fields.Num() != Mine.Num() ? 1 : 0;
+		if (What == 50)
+		{
+			Last = Mine; // as after a round
+		}
+	}
+	TestEqual(TEXT("20000 random choices: money and limits hold"), Bad, 0);
 	return true;
 }
 

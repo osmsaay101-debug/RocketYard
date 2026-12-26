@@ -42,11 +42,8 @@ def guards_srv():
 
 
 def main_surface_guard():
-    # Pick a guard not standing inside the mine (Z > 0)
-    for g in guards_srv():
-        if g.get_actor_location().z > 0.0:
-            return g
-    return guards_srv()[0]
+    # Not the mine's; the dorm's guard (farthest in +X) has no breaks, on which a guard hears less (G-171)
+    return max([g for g in guards_srv() if g.get_actor_location().z > 0.0] or guards_srv(), key=lambda g: g.get_actor_location().x)
 
 
 def move_all_guards_far(center, except_guard=None):

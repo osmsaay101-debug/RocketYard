@@ -17,3 +17,8 @@ float FGuardRulesRow::GetHeat(float Suspicion) const
 {
 	return FMath::Clamp((Suspicion - WatchFrom) / FMath::Max(1.f, 100.f - WatchFrom), 0.f, 1.f);
 }
+
+EGuardBand FGuardRulesRow::GetBand(float Suspicion) const
+{
+	return Suspicion >= FollowFrom - 0.5f ? EGuardBand::Full : (Suspicion >= HighFrom ? EGuardBand::High : (Suspicion >= MidFrom ? EGuardBand::Mid : EGuardBand::Low));
+}
