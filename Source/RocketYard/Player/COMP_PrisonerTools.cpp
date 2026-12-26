@@ -874,7 +874,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 	if (HeldFloppingFish != nullptr)
 	{
-		Server_SlapHeldFish();
+		SlapHeldFish();
 		return;
 	}
 	if (IsSlapLocked())
@@ -1101,10 +1101,18 @@ void UCOMP_PrisonerTools::Server_SetFishingReelHeld_Implementation(bool bHeld)
 	}
 }
 
+void UCOMP_PrisonerTools::SlapHeldFish()
+{
+	if (IsValid(HeldFloppingFish) && !Prisoner()->bIsTased && HeldFloppingFish->WantSlap())
+	{
+		Server_SlapHeldFish();
+	}
+}
+
 void UCOMP_PrisonerTools::Server_SlapHeldFish_Implementation()
 {
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (Prisoner()->bIsTased || (LastSlapTime >= 0.0 && Now - LastSlapTime < 0.2))
+	if (Prisoner()->bIsTased || (LastSlapTime >= 0.0 && Now - LastSlapTime < 0.3))
 	{
 		return;
 	}
