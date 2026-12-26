@@ -4425,14 +4425,13 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Kullanıcı oyunda denedi.
   - ⚠️ Kısmen: kullanıcı daha oynamadı. İki oyunculu denemede basketbol maçı, hakem, smaç ve turnike çalıştı; futbol maçı, kartlar, blok ve top kapma gerçek oyunda denenmedi.
 
-- [ ] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-180-bilek-ikinci-oyuncu
+- [x] **G-180** Bilek güreşinde biri oturunca ikinci oyuncu oturamıyor — ✅ 2026-12-26 · Kişi 3 · 5529997f · PR #201
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/ArmWrestleTable.cpp`
   - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
   - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
-  - ⚠️ Kısmen: PR #201. Derleme geçti; hata oyunda yeniden üretilmedi ve düzeltme iki oyuncuyla denenmedi, kullanıcı deneyecek.
+    - [x] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor. (Kullanıcı oyunda denedi: "Oturabiliyor". İkisi de oturunca maç kodda kendiliğinden başlıyor.)
 
 - [ ] **G-181** Elde çırpınan balığa sağlı sollu iki gerçek tokat animasyonu — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-181-balik-tokat
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerCarry.*`
