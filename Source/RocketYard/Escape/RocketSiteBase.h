@@ -14,7 +14,9 @@ class APC_PrisonerController;
 class APlayerState;
 class ARocketChair;
 class ARocketLaunchButton;
+class ARocketPrelaunchFX;
 class ARocketRigHelper;
+class ARocketTaskView;
 class UBoxComponent;
 class UDataTable;
 class UNiagaraSystem;
@@ -298,6 +300,18 @@ public:
 	static FName GetPartAt(int32 Number);
 	static FString GetPartLabel(FName PartId);
 	static int32 GetPartCost(FName PartId);
+	/** G-173: how the part of this number is fitted (RYRocket::ETask): column Task, without it bolts, seam and gauge in turn */
+	static int32 GetPartTask(int32 Number);
+
+	/** G-173, every machine: lamps, steam and hissing valves before the rocket goes. Off: the steam ends; the lamps go out unless it has left.
+	 *  Cheap to call again and again with the same value */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
+	void SwitchPrelaunch(bool bOn);
+
+	/** G-173, pictures without a game (Tools/UE5/view_rocket_g53.py): the rig as its worker sees it, after a good hand has done this task for
+	 *  so many seconds. Returns where the view stands on a screen of this shape (width / height) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	FTransform Debug_PoseTask(FName Task, int32 Stage, float Seconds, float ScreenAspect);
 
 protected:
 	UFUNCTION()
@@ -327,6 +341,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> SkeletonMeshes;
 	/** Part 1..12 at index 0..11 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartMeshes;
+	/** G-173: the small things on each part (pumps, pipes, rivets, the cabin's instruments), index like PartMeshes, no collision */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartDetails;
 	/** Comes with part 6; shuts for the launch */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> DoorLeaf;
 	/** Come with part 11: the helm's lamps and screen, a bulb for the room */
@@ -476,6 +492,18 @@ protected:
 	FRYSoundThrottle CanSound;
 	float CanTimer = 0.f;
 	bool bCansStill = true;
+
+	/** G-173: how this rocket's boards are laid out (RYRocket::PaLook): the server throws it once, all see the same rivets and cables */
+	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
+	uint8 TaskLook = 0;
+	UFUNCTION()
+	void OnRep_TaskLook();
+	/** What lies on the middle board, and the show before the launch: each machine has its own */
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketTaskView> TaskView;
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketPrelaunchFX> PrelaunchFX;
+	void MakeTaskView();
 
 	TSharedPtr<RYRocket::FLogic> ShownWork;
 	/** How far the bolts are turned in on the picture (radians); the stage -1: they are there at once */

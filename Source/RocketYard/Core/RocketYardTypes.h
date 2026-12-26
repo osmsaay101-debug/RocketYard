@@ -222,6 +222,11 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 	/** From the team's vault, at the black market */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CoinCost = 200;
+
+	/** G-173: how it is fitted at the rig: Bolts, Seam, Gauge, Rivets, Panel, Sand, Hoist, Valves, Straps, Cables or Spark (RYRocket::ETask).
+	 *  None or an unknown word: bolts, seam and gauge in turn, as before */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName Task = NAME_None;
 };
 
 USTRUCT(BlueprintType)

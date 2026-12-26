@@ -518,7 +518,7 @@ void FHoist::Follow()
 	Sink = 0;
 	Peak = Done[0];
 	bPulls = false;
-	Chain = Done[0] * Strokes * 24;
+	Chain = Done[0] * Strokes * 16; // cm: as far as a hand goes down
 }
 
 void FHoist::Button(FLogic& By, bool bRight, bool bOn)
@@ -588,7 +588,7 @@ void FHoist::Step(FLogic& By)
 	{
 		Sink = 0;
 	}
-	Chain += (Done[0] - Was) * Strokes * 24;
+	Chain += (Done[0] - Was) * Strokes * 16;
 	if (Done[0] >= 0.999)
 	{
 		Done[0] = 1; // it snaps into the hook

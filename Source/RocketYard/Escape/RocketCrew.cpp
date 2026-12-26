@@ -77,7 +77,12 @@ void ARocketSiteBase::WorkParams(int32 Last, TArray<float>& Out) const
 	const FRocketCrewRow& Set = FRocketCrewRow::Get();
 	const int32 Done = FMath::Clamp(GetStageTasksDone(), 0, TasksPerStage - 1);
 	Out = { static_cast<float>(GetWorkStage()), static_cast<float>(Done), static_cast<float>(Last), Set.HelpSpeed, Set.HelpHeat, Set.HelpBand, static_cast<float>(Hush.Setbacks) };
-	if (!IsFinished() && KeptWork.Part == PartsBuilt && KeptWork.Data.Num() == RYRocket::KeptSize(Done))
+	for (int32 i = 1; i <= TasksPerStage; ++i)
+	{
+		Out.Add(GetPartTask(GetWorkStage() * TasksPerStage + i) + 1.f); // G-173: each part has a task of its own
+	}
+	Out.Add(TaskLook);
+	if (!IsFinished() && KeptWork.Part == PartsBuilt && KeptWork.Data.Num() == RYRocket::KeptSize(GetPartTask(PartsBuilt + 1)))
 	{
 		for (const uint8 V : KeptWork.Data)
 		{

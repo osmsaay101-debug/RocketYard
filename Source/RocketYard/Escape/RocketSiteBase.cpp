@@ -1,7 +1,10 @@
 #include "Escape/RocketSiteBase.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketLaunchButton.h"
+#include "Escape/RocketPrelaunchFX.h"
 #include "Escape/RocketRigHelper.h"
+#include "Escape/RocketTasks.h"
+#include "Escape/RocketTaskView.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -43,6 +46,12 @@ namespace
 	constexpr float ChairRadius = 118.f;
 	const FVector DoorHinge(47.f, 196.f, 208.f);
 	constexpr float DoorOpenYaw = -110.f;
+	/** G-173: the details with pumps that stand where a body can go (Tools/UE5/import_rocket_g173.py gives them boxes); the others are small or high up */
+	bool HasPumps(int32 PartNumber)
+	{
+		return PartNumber == 7 || PartNumber == 10;
+	}
+
 	const FVector LadderFoot(0.f, 288.f, 0.f);
 	const FVector LadderTop(0.f, 216.f, 207.f);
 	const FVector RedButton(4.f, 9.f, 284.f);
@@ -153,6 +162,19 @@ int32 ARocketSiteBase::GetPartCost(FName PartId)
 	return Row ? Row->CoinCost : 0;
 }
 
+int32 ARocketSiteBase::GetPartTask(int32 Number)
+{
+	const FRocketPartRow* Row = FindPart(GetPartAt(Number));
+	for (int32 k = 0; Row && !Row->Task.IsNone() && k < RYRocket::NumTasks; ++k)
+	{
+		if (Row->Task == FName(RYRocket::TaskName(k)))
+		{
+			return k;
+		}
+	}
+	return FMath::Max(0, Number - 1) % TasksPerStage; // a table from before: bolts, seam, gauge
+}
+
 bool ARocketSiteBase::HasPartReady(FName PartId) const
 {
 	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
@@ -252,6 +274,15 @@ void ARocketSiteBase::BuildRocket()
 	for (int32 i = 1; i <= PartCount; ++i)
 	{
 		PartMeshes.Add(Mesh(FString::Printf(TEXT("RocketPart_%02d"), i), RocketRoot, Asset(*FString::Printf(TEXT("SM_RocketPart_%02d"), i)), true));
+	}
+	for (int32 i = 1; i <= PartCount; ++i) // G-173: a new name, the map does not know them
+	{
+		const FString Name = FString::Printf(TEXT("SM_RocketDetail_%02d"), i);
+		UStaticMesh* Model = ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Rocket/Detail/%s.%s"), *Name, *Name)).Object;
+		UStaticMeshComponent* Detail = Mesh(FString::Printf(TEXT("PartDetail_%02d"), i), RocketRoot, Model, HasPumps(i));
+		Detail->SetCastShadow(i == 1 || i == 10 || i == 12); // only what stands free of the hull: legs, pumps, thrusters
+		Detail->SetCullDistance(6000.f);
+		PartDetails.Add(Detail);
 	}
 	DoorLeaf = Mesh(TEXT("DoorLeaf"), RocketRoot, Asset(TEXT("SM_RocketPart_06_Door")), true);
 	// Open, it stands beside the ladder: it must not catch the one who climbs
@@ -380,6 +411,10 @@ void ARocketSiteBase::BeginPlay()
 	}
 
 	CrewTable = FRocketCrewRow::Table();
+	if (HasAuthority())
+	{
+		TaskLook = static_cast<uint8>(FMath::RandRange(0, 250)); // G-173
+	}
 	ShowParts();
 	UpdateCrates();
 	PlaceRig();
@@ -417,6 +452,14 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		HushShow->Destroy();
 	}
+	if (IsValid(TaskView))
+	{
+		TaskView->Destroy();
+	}
+	if (IsValid(PrelaunchFX))
+	{
+		PrelaunchFX->Destroy();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -434,6 +477,7 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, WorkerAtRig);
 	DOREPLIFETIME(ARocketSiteBase, KeptWork);
 	DOREPLIFETIME(ARocketSiteBase, Hush);
+	DOREPLIFETIME(ARocketSiteBase, TaskLook);
 }
 
 // ---------------------------------------------------------------------------------------------------------- every machine
@@ -451,6 +495,10 @@ void ARocketSiteBase::ShowParts()
 	for (int32 i = 0; i < PartMeshes.Num(); ++i)
 	{
 		Show(PartMeshes[i], i < PartsBuilt, true);
+	}
+	for (int32 i = 0; i < PartDetails.Num(); ++i)
+	{
+		Show(PartDetails[i], i < PartsBuilt, HasPumps(i + 1));
 	}
 	Show(DoorLeaf, PartsBuilt >= 6, true);
 	Show(HelmGlow, PartsBuilt >= 11, false);
@@ -541,6 +589,7 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 		TurnShownBolts(DeltaSeconds);
 		UpdateCans(DeltaSeconds);
 		UpdateHushView(DeltaSeconds);
+		SwitchPrelaunch(bLaunchCountdownActive && !bHasLaunched); // G-173
 	}
 
 	if (!HasAuthority())

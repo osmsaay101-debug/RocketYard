@@ -2,6 +2,8 @@
 
   UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,bare,flat,old] [yaw=180] [parts=3] [site=1] [WorkLight_1=lumens,aim,outer,inner] [sitter=1 body=<skeletal mesh>] [door=110] [aim=<cm>]"
   parts: how many of the twelve are on. sets: new = the scrap rocket, bare = the skeleton without parts, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
+  G-173 (with site=1): tasks=Rivets:1:4:1.78,Cables:0:3:1.33 = the close-up of a task of the rig: name, stage, seconds the bot has worked, width : height of the screen;
+  fill=0.25: light for those. prelaunch=3: the show before the launch, so many seconds after it began.
 """
 import math
 import sys
@@ -40,6 +42,11 @@ VIEWS = {
     "thruster": ((-470, 190, 50), (-235, 0, 95), 55),
     "battery": ((330, 440, 90), (170, 210, 10), 55),
     "up": ((0, 60, 340), (0, -40, 640), 95),
+    "pumps": ((-300, -250, 95), (0, -40, 90), 62),
+    "whole": ((-640, 860, 120), (0, 0, 420), 68),
+    "side": ((-900, -120, 150), (0, 0, 420), 66),
+    "hull": ((-380, -330, 420), (-60, -120, 430), 58),
+    "consoles": ((-10, 40, 345), (10, -150, 300), 85),
 }
 if "only" in opt:
     VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
@@ -95,7 +102,7 @@ if SITE:  # the real thing: the site's own rocket, pad and lamps (Tools/UE5/plac
             l.set_world_rotation(unreal.MathLibrary.find_look_at_rotation(l.get_world_location(), at(0, 0, aim)), False, False)
     for m in SITE.get_components_by_class(unreal.StaticMeshComponent):
         w = m.get_name()
-        need = int(w[-2:]) if w.startswith("RocketPart_") else {"DoorLeaf": 6, "HelmGlow": 11, "Igniter": 12}.get(w)
+        need = int(w[-2:]) if w.startswith(("RocketPart_", "PartDetail_")) else {"DoorLeaf": 6, "HelmGlow": 11, "Igniter": 12}.get(w)
         if need:
             m.set_visibility(n >= need)
             PARTS.append(m)
@@ -167,6 +174,9 @@ if opt.get("sitter") == "1":  # the seat's pose on chairs of every kind
         for b in ("pelvis", "calf_l", "calf_r", "foot_l", "hand_l", "head"):
             q = unreal.MathLibrary.inverse_transform_location(inv, sk.get_socket_location(b))
             log("%s %s side %.0f front %.0f up %.0f" % (clips[n % len(clips)], b, q.x, q.y, q.z))
+if SITE:  # G-173: what the details add
+    extra = [m for m in SITE.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("PartDetail_") and m.static_mesh]
+    log("details: %d meshes, %d triangles, materials %s" % (len(extra), sum(m.static_mesh.get_num_triangles(0) for m in extra), sorted({m.get_material(0).get_name() for m in extra})))
 cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
@@ -178,7 +188,12 @@ for which in opt.get("sets", "new").split(","):
     for m in OLD:
         m.set_visibility(which == "old")
     for m in NEW + LAMPS:
-        m.set_visibility(which != "old" and not (which == "bare" and m in PARTS))
+        m.set_visibility(which != "old" and not (which == "bare" and m in PARTS) and not (which == "plain" and m.get_name().startswith("PartDetail_")))  # plain: without the details of G-173
+    if SITE and opt.get("prelaunch"):  # G-173
+        SITE.switch_prelaunch(True)
+        for show in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.RocketPrelaunchFX):
+            show.debug_advance(float(opt["prelaunch"]), at(*list(VIEWS.values())[0][0]))
+            log("lamps lit: %d" % sum(m.is_visible() for m in show.get_components_by_class(unreal.StaticMeshComponent)))
     for m in LAMPS if not SITE else []:
         m.set_cast_shadows(which in ("new", "bare") and m is LAMPS[0])
     unreal.AutomationLibrary.finish_loading_before_screenshot()
@@ -208,3 +223,25 @@ for which in opt.get("sets", "new").split(","):
             RL.export_render_target(world, big, opt["out"], "%s_%s.png" % (which, name))
         log("%s %-9s %6.2f ms" % (which, name, best))
     log("%s mean      %6.2f ms" % (which, total / len(VIEWS)))
+if SITE and opt.get("tasks"):  # G-173: as the worker sees them
+    lamp = actors.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 0))
+    lamp.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    lamp.light_component.set_intensity(float(opt.get("fill", 0.25)))
+    lamp.light_component.set_cast_shadows(False)
+    lamp.light_component.set_editor_property("atmosphere_sun_light", False)
+    for k, words in enumerate(opt["tasks"].split(",")):
+        name, stage, seconds, aspect = words.split(":")
+        wide = float(aspect)
+        eye = SITE.debug_pose_task(name, int(stage), float(seconds), wide)
+        cap.set_actor_location_and_rotation(eye.translation, eye.rotation.rotator(), False, False)
+        turn = eye.rotation.rotator()
+        lamp.set_actor_rotation(unreal.Rotator(pitch=turn.pitch - 35, yaw=turn.yaw + 25), False)
+        c.fov_angle = math.degrees(2 * math.atan(math.tan(math.radians(32)) / (16 / 9) * wide))  # the engine keeps what is seen up and down
+        c.texture_target = small = RL.create_render_target2d(world, int(900 * wide), 900, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+        for _ in range(8):
+            c.capture_scene()
+        unreal.AutomationLibrary.finish_loading_before_screenshot()
+        for _ in range(12):
+            c.capture_scene()
+        RL.export_render_target(world, small, opt["out"], "task%02d_%s_%s.png" % (k, name, aspect))
+        log("task %s stage %s at %s s, %s:1, eye %s" % (name, stage, seconds, aspect, eye.translation))
