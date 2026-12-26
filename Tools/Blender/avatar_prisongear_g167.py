@@ -1477,7 +1477,7 @@ def goggles(av, G, ring_r, lens_r, cup, cup_p, cup_h, metal, lens_p, strap_a, st
 
 def glasses_welder():
     """Round black glasses for cutting torches: steel rings, leather at the sides with air holes, a leather strap. A: leather. B: strap."""
-    av = Specs("Glasses_Welder", "Yuvarlak Kaynak Gözlüğü", ("#6B4A34", "#4C443C"))
+    av = Specs("Glasses_Welder", "Yuvarlak Gözlük", ("#6B4A34", "#4C443C"))
     av.LENS, av.CUPS = dict(Specs.LENS, NoseSize=(.0100, -.0080, .0040), NoseWide=(.0090, 0, .0020)), ("EyeSize", "Cheeks")
     G = Glass((.0925, -.1965, 1.4080), (-4, 0, 11))
     ang = lambda P: (lambda g: np.arctan2(g[:, 2], g[:, 0]))(G(P))

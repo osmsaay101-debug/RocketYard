@@ -297,3 +297,5 @@ if __name__ == "__main__" and "editor" in opt:
         for page, who in enumerate(("Prisoner_1", "Prisoner_2", "Prisoner_4", "Prisoner_3", "Prisoner_5", "Prisoner_8", "Prisoner_1", "Prisoner_7", "Prisoner_4", "Prisoner_6", "Prisoner_7")):
             log("page %d %s" % (page, unreal.RocketYardUIShot.capture_character_editor(world, page, who, OUT, "ed_%02d.png" % page)))
 log("done")
+if __name__ == "__main__" and "editor" in opt:
+    unreal.SystemLibrary.quit_editor()                                          # the full editor (-ExecCmds=py ...): a commandlet has no Slate to draw a page with

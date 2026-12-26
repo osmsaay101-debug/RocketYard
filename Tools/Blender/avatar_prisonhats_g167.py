@@ -687,7 +687,7 @@ def hat_fieldstraw():
 
 def hat_quiltflaps():
     """A padded cap with ear flaps: one tied up over the crown, one hanging, cotton coming out where it is torn. A: cloth. B: lining."""
-    av = Cap("Hat_QuiltFlaps", "Pamuklu Kulaklı Başlık", (dye("#6B6A55"), dye("#9A8E7C")), follow=("EarSize", "EarOut"))
+    av = Cap("Hat_QuiltFlaps", "Kulaklı Başlık", (dye("#6B6A55"), dye("#9A8E7C")), follow=("EarSize", "EarOut"))
     S = Seat((-3, -2, 0))
     NC_, wrap_ = 15, lambda a: (a + math.pi) % TAU - math.pi
     RW = .232

@@ -83,13 +83,14 @@ Düzenleyicideki "Kilo" sürgüsü eksi yönde `Thin`, artı yönde `Fat` kullan
 ## 6. Kare süresi (önce ve sonra)
 Ölçüm: `Tools/UE5/time_avatar_g161.py`, RTX 4050 dizüstü, 1600x900, ada haritası, boş iskelenin üstünde 8 mahkûm ve 2 gardiyan, duran pozda. Sayı, 10 karakterin boş sahneye eklediği çizim süresidir (iki turun aralığı).
 
-| Uzaklık | Eski (tek mesh) | Yeni (beden ve parçalar) |
-| :--- | ---: | ---: |
-| 4 m | 0,45 – 0,70 ms | 1,07 – 1,31 ms |
-| 8 m | 0,61 – 0,69 ms | 1,08 – 1,18 ms |
-| Yukarıdan, 11 m | 0,67 – 0,71 ms | 1,24 – 1,28 ms |
-| 35 m | 0,72 ms | 1,14 – 1,15 ms |
+| Uzaklık | Eski (tek mesh) | G-161 (beden ve parçalar) | G-167 (yeni beden, yüz, mahkûm parçaları) |
+| :--- | ---: | ---: | ---: |
+| 4 m | 0,45 – 0,70 ms | 1,07 – 1,31 ms | 1,40 ms |
+| 8 m | 0,61 – 0,69 ms | 1,08 – 1,18 ms | 1,24 ms |
+| Yukarıdan, 11 m | 0,67 – 0,71 ms | 1,24 – 1,28 ms | 1,32 ms |
+| 35 m | 0,72 ms | 1,14 – 1,15 ms | 1,20 ms |
 
-- Fark karakter başına yaklaşık 0,05 ms; sekiz oyuncu ve iki gardiyan aynı anda ekrandayken kareye yaklaşık 0,5 ms ekler.
+- G-167 sütunu tek turdur (2026-12-26); on karakterin tamamı kareye 0,1 ms kadar ekler.
+- Eski hâle göre fark karakter başına yaklaşık 0,05 ms; sekiz oyuncu ve iki gardiyan aynı anda ekrandayken kareye yaklaşık 0,5 ms ekler.
 - Uzakta küçük parçalar (kaş, gözlük, takı, el eşyası) hiç çizilmez, bütün parçaların iki uzak kademesi vardır.
 - Ölçülmeyen: hareket eden bedenin animasyon süresi ve oyunun içindeki toplam kare süresi.

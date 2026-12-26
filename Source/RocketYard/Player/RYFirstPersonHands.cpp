@@ -1042,7 +1042,7 @@ FRYFingers URYFirstPersonHands::ApplyGesture(int32 Side, const FRYFingers& Finge
 	case ERYHandGesture::Punch:
 	{
 		// The knuckles touch it, not the middle of the fist; hand and forearm are one straight line, the thumb's side a little up
-		Target += Mirror(FVector(0.0, 5.0, -5.0), Side) - Way * 11.0;
+		Target += Mirror(FVector(0.0, 5.0, -7.0), Side) - Way * 11.0;
 		const FVector Forearm = (Target - Mirror(PunchAnchor, Side)).GetSafeNormal();
 		Turn = Rig.TurnByFingers(Side, Forearm, Mirror(FVector(0.0, -0.42, -0.9), Side));
 		break;
