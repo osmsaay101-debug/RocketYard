@@ -457,6 +457,22 @@ void URYTestLibrary::PressDropKeyLater(ACH_Prisoner* Prisoner)
 #endif
 }
 
+void URYTestLibrary::PressInteractLater(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	if (Prisoner)
+	{
+		RunLater(Prisoner->GetWorld(), 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner)]()
+		{
+			if (Who.IsValid())
+			{
+				Who->GetInteractionComponent()->HandleInteract();
+			}
+		});
+	}
+#endif
+}
+
 FVector4 URYTestLibrary::GetUnitTimesMs()
 {
 	const auto Ms = [](uint32 Cycles) { return static_cast<double>(FPlatformTime::ToMilliseconds(Cycles)); };

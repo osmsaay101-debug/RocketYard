@@ -1040,7 +1040,11 @@ void ACaveOddity::GutFish(ACH_Prisoner* Holder)
 	else if (IsWholeFish())
 	{
 		const FInventoryItemData Fish = Goods;
-		if (AFishSurgery::CanBegin(Holder) && TakeGoods(1) > 0) // can destroy this
+		if (!AFishSurgery::CanBegin(Holder))
+		{
+			OddLocal::Tell(Holder, AFishSurgery::WhyNot(), ENotifySeverity::Warning); // G-177: not without a word
+		}
+		else if (TakeGoods(1) > 0) // can destroy this
 		{
 			AFishSurgery::BeginWithFish(Holder, Fish);
 		}
