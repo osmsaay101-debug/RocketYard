@@ -3570,7 +3570,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `RocketYard.DormEvening` geçiyor.
   - **Sonuç:** `RocketYard.DormEvening` geçiyor (2026-12-26). Gardiyan G-171'deki yola göre süreyle gönderildiği yere varıyor; testin kalan satırı G-174 ile düzeldi.
 
-- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor
+- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-133-sepet-testi
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
   - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Aynı DLL ile üst üste koşularda bir geçti, iki kaldı: "one press: six cobs are in the basket". G-124 main'e girmeden önceki iki koşuda geçmişti; nedeni henüz bilinmiyor.
   - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
