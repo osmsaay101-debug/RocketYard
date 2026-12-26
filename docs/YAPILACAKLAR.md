@@ -64,18 +64,19 @@ Hepsi için geçerli: eşya, para, kota, arama ve masa oyunu sonuçlarını sunu
   - **Yapılacak:** Fazladan balığı, "+2 tuttun" yazısını ve istatistiğe iki yazılmasını kaldır. `GiveTallow()` çağrısını ve el doluyken yere düşen yağı kaldır.
   - **⚠️ Karar:** Maden iskeletinin kodu her hücre için 1 iç yağı istiyor (`DT_MineCosts`, `VoxelMineGrid`). O iskelet haritada hâlâ kullanılıyorsa ya yağ için yeni bir kaynak gerekir ya da maliyetten yağ çıkar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] İki kişi yan yana balık tutunca herkese bir balık geliyor.
     - [ ] Kesimden sonra elde, çantada ve yerde yağ yok.
+  - ⚠️ Kısmen: kod bitti (PR #218), iki kişiyle balık tutma ve kesim oyunda denenmedi. Maden iskeleti hiçbir haritada olmadığı için yağa yeni kaynak konmadı.
 
-- [ ] **G-196** Ortalamadan ağır balıktan kesin mücevher çıksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-195-kisa-duzeltmeler
+- [x] **G-196** Ortalamadan ağır balıktan kesin mücevher çıksın — ✅ 2026-12-27 · Kişi 3 · 7b60a534 · PR #218
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_FishGems.*`, `WorkStations/SeaCatch.cpp` (`GemChance`, `RollGems`)
   - **Sorun:** Ortalamanın biraz üstündeki balıkta mücevher şansı %15'ten başlıyor, en çok %95. Çıkanların çoğu gümüş (pay 60).
   - **Yapılacak:** Ağırlık türünün ortalamasını geçince en az bir mücevher kesin çıksın. Gümüşü tablodan çıkar. Paylar: inci 35, altın 30, yakut 20, zümrüt 10, elmas 5.
   - **⚠️ Karar:** Tablodaki altın diş (pay 10,7) planda yok; yalnız beş mücevher istendiği için o da çıkar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Testte ortalamanın üstündeki 1000 balığın hepsinden mücevher çıkıyor, paylar tabloya uyuyor.
+    - [x] Derleme geçiyor.
+    - [x] Testte ortalamanın üstündeki 1000 balığın hepsinden mücevher çıkıyor, paylar tabloya uyuyor.
 
 - [ ] **G-197** Balık karaya gelince çekişme bitsin, tokatlarken balık bükülmesin
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/FishFight.*`, `WorkStations/CaughtSeaActor.*`, `Player/COMP_PrisonerTools.cpp`, `FishFightTest.cpp`
@@ -236,8 +237,9 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
   - **Sorun:** Devrilen ağaçtan %6 olasılıkla kaçak altın saat çıkıyor.
   - **Yapılacak:** Ağaçtan değerli eşya ve kaçak çıkmasını kaldır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Testte kesilen 200 ağaçtan yalnız odun çıkıyor.
+  - ⚠️ Kısmen: kod bitti (PR #218), ağaç kesme oyunda denenmedi.
 
 - [ ] **G-212** Ağaç vurulan yöne devrilsin, altında kalan yere düşsün
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/CH_Prisoner.*`
