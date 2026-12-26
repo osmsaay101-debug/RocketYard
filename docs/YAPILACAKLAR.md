@@ -4552,8 +4552,6 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [x] Derleme geçiyor.
     - [x] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
     - [x] Üst üste yumrukta torba direğe girmiyor.
-<<<<<<< HEAD
-=======
   - **Yapılan:** Tek yumruk torbayı 23° sallıyor (eskisi yaklaşık 8°, yeni ölçümden hesaplandı). Üst üste yumrukta 30°'ye kadar açılıyor, kendi direğine doğru en fazla 18°. Sallantı her gidiş gelişte yarıya değil, dörtte bir azalıyor. Çarpan top ve ağırlık da daha çok sallıyor (`BagMass` 32 → 20). Ayarlar `GymBag.h` içinde: `PunchSpeed`, `MostTilt`, `MostTiltToPost`, `Damping`.
   - **Test:** `Tools/Tests/test_g190_bag.py` 5/5 (host yumruk atıyor, misafir izliyor). Top ve ağırlıkla vurmak denenmedi; kullanıcı henüz oyunda denemedi.
 
@@ -4567,7 +4565,6 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Derleme geçiyor.
     - [ ] Motorun ekran resminde göz bütün hâllerinde düzgün.
     - [ ] Oyunda denendi.
->>>>>>> origin/main
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
