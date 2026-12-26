@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYQuotaDaysTest, "RocketYard.QuotaDays", EAuto
 bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 {
 	const TCHAR* const Prefix = TEXT("RYQuotaDaysTest");
-	const TMap<FName, int32> Base = { { TEXT("Wood"), 60 }, { TEXT("Stone"), 30 }, { TEXT("Hay"), 48 }, { TEXT("Fish"), 22 } };
+	const TMap<FName, int32> Base = { { TEXT("Wood"), 20 }, { TEXT("Stone"), 10 }, { TEXT("Hay"), 16 }, { TEXT("Fish"), 7 } };
 	FRYTestIsland::Clean(Prefix);
 	TArray<FResourceQuotaEntry> Saved;
 	{
@@ -37,9 +37,9 @@ bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 		}
 
 		const FQuotaDayScalingRow Scaling = Island.GM->GetQuotaDayScaling();
-		TestEqual(TEXT("tools below level 3 ask for nothing more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 2.9f), 1.f);
-		TestEqual(TEXT("level 3: 5% more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 3.f), 1.05f);
-		TestEqual(TEXT("level 5: 15% more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 5.f), 1.15f);
+		TestEqual(TEXT("tools below level 2 ask for nothing more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 1.9f), 1.f);
+		TestEqual(TEXT("level 2: 5% more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 2.f), 1.05f);
+		TestEqual(TEXT("level 4, the best: 15% more"), URocketYardScalingLibrary::GetToolQuotaMultiplier(Scaling, 4.f), 1.15f);
 
 		// day 1 brings nothing: its amounts come on top of day 2's own, at most as much again (F6-02)
 		Island.State->CurrentDay = 1;

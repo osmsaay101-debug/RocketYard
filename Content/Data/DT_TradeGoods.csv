@@ -1,19 +1,19 @@
 ---,DisplayName,Value,BuyerPrices,Models,ModelTurn,ModelFill
-Diamond,"Elmas",500,"((Mafia,1000),(Dancer,700))","(""/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond"")","(Pitch=0,Yaw=45,Roll=0)",1.09
-Emerald,"Zümrüt",650,"((Dancer,1300),(Mafia,900))","(""/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald"")","(Pitch=0,Yaw=45,Roll=0)",1.0
-GoldNugget,"Altın",60,"((Mafia,120),(Dancer,85))","(""/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold"")","(Pitch=0,Yaw=55,Roll=0)",0.96
-SilverOre,"Gümüş",25,"((Dancer,50),(Drunkard,35))","(""/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver"")","(Pitch=0,Yaw=315,Roll=0)",1.01
-GoldWatch,"Altın Saat",90,"((Mafia,180),(Drunkard,125))","(""/Game/Art/Props/Goods/SM_Goods_GoldWatch.SM_Goods_GoldWatch"")","(Pitch=0,Yaw=108,Roll=0)",1.01
-GoldNecklace,"Altın Kolye",110,"((Dancer,220),(Mafia,155))","(""/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"")","(Pitch=-72,Yaw=20,Roll=180)",0.95
-RarePearl,"İnci",140,"((Dancer,280),(Drunkard,195))","(""/Game/Art/Props/Goods/SM_Goods_Pearl.SM_Goods_Pearl"")","(Pitch=0,Yaw=72,Roll=0)",1.02
-MineRuby,"Yakut",90,"((Dancer,180),(Mafia,125))","(""/Game/Art/Props/Goods/SM_Goods_Ruby.SM_Goods_Ruby"")","(Pitch=0,Yaw=0,Roll=0)",0.98
-VolcanoDiamond,"Volkan Elması",350,"((Mafia,700),(Dancer,490))","(""/Game/Art/Props/Goods/SM_Goods_VolcanoDiamond.SM_Goods_VolcanoDiamond"")","(Pitch=0,Yaw=45,Roll=0)",0.96
-Weed_Green,"Ada Yeşili",25,"((Stoner,50),(Dancer,35))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Green.SM_Goods_Weed_Green"")","(Pitch=0,Yaw=72,Roll=0)",0.94
-Weed_Purple,"Mor Sis",45,"((Stoner,90),(Dancer,65))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Purple.SM_Goods_Weed_Purple"")","(Pitch=0,Yaw=72,Roll=0)",0.94
-Weed_Gold,"Altın Reçine",110,"((Stoner,220),(Mafia,155))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Gold.SM_Goods_Weed_Gold"")","(Pitch=0,Yaw=72,Roll=0)",0.94
-ContrabandRum,"Kaçak Rom",80,"((Drunkard,160),(Stoner,110))","(""/Game/Art/Props/Goods/SM_Goods_Rum.SM_Goods_Rum"")","(Pitch=0,Yaw=65,Roll=0)",0.96
-GoldenTooth,"Altın Diş",50,"((Drunkard,100),(Mafia,70))","(""/Game/Art/CaveProps/SM_Prop_GoldenTooth.SM_Prop_GoldenTooth"")","(Pitch=0,Yaw=35,Roll=0)",1.02
-FoolsDiamond,"Sahte Elmas",1,"((Drunkard,2))","(""/Game/Art/CaveProps/SM_Prop_FoolsDiamond.SM_Prop_FoolsDiamond"")","(Pitch=0,Yaw=135,Roll=0)",1.09
+Diamond,"Elmas",320,"((Mafia,480),(Dancer,400))","(""/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond"")","(Pitch=0,Yaw=45,Roll=0)",1.09
+Emerald,"Zümrüt",380,"((Dancer,570),(Mafia,475))","(""/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald"")","(Pitch=0,Yaw=45,Roll=0)",1.0
+GoldNugget,"Altın",70,"((Mafia,105),(Dancer,90))","(""/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold"")","(Pitch=0,Yaw=55,Roll=0)",0.96
+SilverOre,"Gümüş",45,"((Dancer,65),(Drunkard,60))","(""/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver"")","(Pitch=0,Yaw=315,Roll=0)",1.01
+GoldWatch,"Altın Saat",90,"((Mafia,135),(Drunkard,115))","(""/Game/Art/Props/Goods/SM_Goods_GoldWatch.SM_Goods_GoldWatch"")","(Pitch=0,Yaw=108,Roll=0)",1.01
+GoldNecklace,"Altın Kolye",120,"((Dancer,180),(Mafia,150))","(""/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"")","(Pitch=-72,Yaw=20,Roll=180)",0.95
+RarePearl,"İnci",90,"((Dancer,135),(Drunkard,115))","(""/Game/Art/Props/Goods/SM_Goods_Pearl.SM_Goods_Pearl"")","(Pitch=0,Yaw=72,Roll=0)",1.02
+MineRuby,"Yakut",140,"((Dancer,210),(Mafia,175))","(""/Game/Art/Props/Goods/SM_Goods_Ruby.SM_Goods_Ruby"")","(Pitch=0,Yaw=0,Roll=0)",0.98
+VolcanoDiamond,"Volkan Elması",350,"((Mafia,525),(Dancer,440))","(""/Game/Art/Props/Goods/SM_Goods_VolcanoDiamond.SM_Goods_VolcanoDiamond"")","(Pitch=0,Yaw=45,Roll=0)",0.96
+Weed_Green,"Ada Yeşili",45,"((Stoner,65),(Dancer,60))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Green.SM_Goods_Weed_Green"")","(Pitch=0,Yaw=72,Roll=0)",0.94
+Weed_Purple,"Mor Sis",110,"((Stoner,165),(Dancer,140))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Purple.SM_Goods_Weed_Purple"")","(Pitch=0,Yaw=72,Roll=0)",0.94
+Weed_Gold,"Altın Reçine",160,"((Stoner,240),(Mafia,200))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Gold.SM_Goods_Weed_Gold"")","(Pitch=0,Yaw=72,Roll=0)",0.94
+ContrabandRum,"Kaçak Rom",80,"((Drunkard,120),(Stoner,100))","(""/Game/Art/Props/Goods/SM_Goods_Rum.SM_Goods_Rum"")","(Pitch=0,Yaw=65,Roll=0)",0.96
+GoldenTooth,"Altın Diş",55,"((Drunkard,80),(Mafia,70))","(""/Game/Art/CaveProps/SM_Prop_GoldenTooth.SM_Prop_GoldenTooth"")","(Pitch=0,Yaw=35,Roll=0)",1.02
+FoolsDiamond,"Sahte Elmas",2,"((Drunkard,3))","(""/Game/Art/CaveProps/SM_Prop_FoolsDiamond.SM_Prop_FoolsDiamond"")","(Pitch=0,Yaw=135,Roll=0)",1.09
 XRayProofBag,"X-Ray Korumalı Çanta",0,"()","(""/Game/Art/Props/Goods/SM_Goods_XRayBag.SM_Goods_XRayBag"")","(Pitch=0,Yaw=60,Roll=0)",0.99
 SoilVacuum,"Toprak Süpürgesi",0,"()","(""/Game/Art/Tools/SoilVacuum/SM_SoilVacuum.SM_SoilVacuum"")","(Pitch=-18,Yaw=128,Roll=0)",0.99
 ChainSaw,"Elektrikli Testere",0,"()","(""/Game/Art/Tools/ChainSaw/SM_ChainSaw.SM_ChainSaw"",""/Game/Art/Tools/ChainSaw/SM_ChainSaw_Bar.SM_ChainSaw_Bar"")","(Pitch=28,Yaw=112,Roll=0)",1.13

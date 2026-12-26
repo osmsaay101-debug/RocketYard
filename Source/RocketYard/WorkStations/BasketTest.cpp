@@ -123,12 +123,12 @@ bool FRYBasketTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- 1. So much goes in by level, and not one more
-	const int32 Holds[2][5] = { { 6, 10, 15, 22, 30 }, { 5, 8, 12, 18, 24 } };
+	const int32 Holds[2][UCOMP_PrisonerTools::MaxToolLevel] = { { 6, 12, 20, 30 }, { 5, 10, 16, 24 } };
 	for (int32 Kind = 0; Kind < 2; ++Kind)
 	{
 		FInventoryItemData One = Kind == 0 ? Corn(1) : ACaughtSeaActor::FishItem(ESeaCatchType::Mackerel);
 		FInventoryItemData Other = Kind == 0 ? ACaughtSeaActor::FishItem(ESeaCatchType::Mackerel) : Corn(1);
-		for (int32 Level = 1; Level <= 5; ++Level)
+		for (int32 Level = 1; Level <= UCOMP_PrisonerTools::MaxToolLevel; ++Level)
 		{
 			const FString Name = FString::Printf(TEXT("%s, level %d"), *One.ItemId.ToString(), Level);
 			ACaveOddity* Basket = Yard.Basket(One.ItemId, FVector(-3000.0, 200.0 * Level, 25.0), Level);

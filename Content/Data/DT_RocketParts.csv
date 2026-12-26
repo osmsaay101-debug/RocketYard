@@ -1,13 +1,13 @@
 Name,PartId,DisplayName,Number,CoinCost,Task
-Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,300,Bolts
-Part02_Tail,RocketTail,"Kuyruk sacları",2,350,Rivets
-Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,400,Panel
-Part04_Hull,RocketHull,"Gövde sacları",4,550,Sand
-Part05_Nose,RocketNose,"Burun",5,650,Hoist
-Part06_Door,RocketDoor,"Kapı ve lombozlar",6,750,Seam
-Part07_Pipes,RocketPipes,"Yakıt hatları",7,800,Valves
-Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,900,Straps
-Part09_Tanks,RocketTanks,"Yan tanklar",9,1000,Gauge
-Part10_Engine,RocketEngine,"Ana motor",10,1100,Bolts
-Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,1200,Cables
-Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,1400,Spark
+Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,100,Bolts
+Part02_Tail,RocketTail,"Kuyruk sacları",2,120,Rivets
+Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,135,Panel
+Part04_Hull,RocketHull,"Gövde sacları",4,185,Sand
+Part05_Nose,RocketNose,"Burun",5,220,Hoist
+Part06_Door,RocketDoor,"Kapı ve lombozlar",6,255,Seam
+Part07_Pipes,RocketPipes,"Yakıt hatları",7,270,Valves
+Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,305,Straps
+Part09_Tanks,RocketTanks,"Yan tanklar",9,340,Gauge
+Part10_Engine,RocketEngine,"Ana motor",10,375,Bolts
+Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,405,Cables
+Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,475,Spark

@@ -164,7 +164,7 @@ struct ROCKETYARD_API FQuotaDayScalingRow : public FTableRowBase
 
 	/** A team whose tools are at this level on average gets ToolLevelStep more to do, and once more for each level above it */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
-	float ToolsFromLevel = 3.f;
+	float ToolsFromLevel = 2.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
 	float ToolLevelStep = 0.05f;

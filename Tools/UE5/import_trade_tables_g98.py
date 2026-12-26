@@ -65,7 +65,7 @@ if goods:
 
 haggle = tables["DT_Haggle"]
 if haggle:
-    log("haggling: " + ", ".join("%s=%s" % (c, column(haggle, c).get("Default")) for c in ("MostOver", "Fall", "MoodShare", "RefusalCost", "RefusalCostOver")))
+    log("haggling: " + ", ".join("%s=%s" % (c, column(haggle, c).get("Default")) for c in ("MostOver", "MostTimesValue", "Fall", "MoodShare", "RefusalCost", "RefusalCostOver")))
 
 boats = tables["DT_NightBoats"]
 if boats:

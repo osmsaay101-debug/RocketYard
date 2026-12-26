@@ -324,6 +324,22 @@ bool FRYToolBenchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("nothing four and a half metres before it"), BuyAt(Place.TransformPosition(FVector(450.f, 0.f, 100.f))), 0);
 	TestEqual(TEXT("one step beside it"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 1);
 	TestEqual(TEXT("and one from the grass before the planks"), BuyAt(Place.TransformPosition(FVector(180.f, 0.f, 95.f))), 1);
+
+	// G-203: three upgrades and no more
+	TestEqual(TEXT("the third"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 1);
+	TestEqual(TEXT("there is no fourth"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 0);
+	TestEqual(TEXT("and it cost 150, 350 and 650"), Day.Prisoner->FindComponentByClass<UCOMP_PrisonerStash>()->PersonalBlackMarketCoins, 5000 - 150 - 350 - 650);
+	for (int32 Level = 2; Level <= UCOMP_PrisonerTools::MaxToolLevel; ++Level)
+	{
+		TestTrue(TEXT("every step is felt"), UCOMP_PrisonerTools::GetDigWider(Level) >= UCOMP_PrisonerTools::GetDigWider(Level - 1) + 25.f
+			&& UCOMP_PrisonerTools::GetChopPower(Level) >= 1.15f * UCOMP_PrisonerTools::GetChopPower(Level - 1) && UCOMP_PrisonerTools::GetReelPace(Level) >= UCOMP_PrisonerTools::GetReelPace(Level - 1) + 0.2f
+			&& UCOMP_PrisonerTools::GetBasketHolds(TEXT("Hay"), Level) >= UCOMP_PrisonerTools::GetBasketHolds(TEXT("Hay"), Level - 1) + 6);
+	}
+	// Saves from before: the fifth level becomes the best one of today, the others stay; six levels are pick, hoe, rod, lamp, axe, basket
+	Tools->RestoreLevels({ 5, 4, 3, 1, 5 });
+	TestTrue(TEXT("a save from before G-203"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 4 }));
+	Tools->RestoreLevels({ 5, 2, 3, 1, 4, 2 });
+	TestTrue(TEXT("a save from before G-91"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 2 }));
 	return true;
 }
 
