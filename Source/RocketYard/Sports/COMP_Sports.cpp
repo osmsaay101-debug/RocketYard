@@ -616,7 +616,7 @@ void UCOMP_Sports::TickMarks()
 {
 	APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
 	const ASportsScoreboard* Board = PC && PC->IsLocalController() ? ASportsScoreboard::MatchOf(Prisoner()) : nullptr;
-	const bool bShow = PC && PC->IsLocalController() && (Mates.Num() > 0 || Board);
+	const bool bShow = PC && PC->GetLocalPlayer() && (Mates.Num() > 0 || Board);
 	if (bShow && !Marks)
 	{
 		Marks = CreateWidget<UWBP_SportsMarks>(PC, UWBP_SportsMarks::StaticClass());

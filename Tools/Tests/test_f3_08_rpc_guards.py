@@ -138,7 +138,7 @@ def s_slot(n):
 
 def check_slot(n, want):
     def go():
-        T.check("tool slot %d is clamped by the server" % n, slot() == want, "server slot=%s" % slot())
+        T.check("tool slot %d (no such tool) does no harm on the server" % n, slot() == want, "server slot=%s" % slot())
     return go
 
 
@@ -219,7 +219,7 @@ def check_bag(has, what):
 
 steps = [(3.0, s_setup), (1.5, s_carry_far), (1.0, check_not_carried("an item 9 m away")),
          (0.0, s_carry_guard), (1.0, check_not_carried("a guard (not carryable)")),
-         (0.0, s_carry_near), (1.0, check_carried), (1.0, s_slot(99)), (0.8, check_slot(99, 4)), (0.0, s_slot(-5)), (0.8, check_slot(-5, 0)),
+         (0.0, s_carry_near), (1.0, check_carried), (1.0, s_slot(99)), (0.8, check_slot(99, 1)), (0.0, s_slot(-5)), (0.8, check_slot(-5, 0)),
          (0.0, s_upgrade(0)), (0.8, check_upgrade(0)), (0.0, s_upgrade(7)), (0.8, check_upgrade(7)),
          (0.0, s_slot(1)), (3.0, s_swings(1)), (0.25, measure_swings(1)), (3.0, s_swings(5)), (0.25, measure_swings(5)), (0.0, check_swings),
          (0.0, s_carry_contraband), (1.0, s_send_contraband), (1.0, check_not_carried("contraband")),

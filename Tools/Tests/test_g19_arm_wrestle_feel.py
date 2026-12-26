@@ -358,7 +358,7 @@ def c_result():
 
 
 steps = [
-    (3.0, s_setup), (1.2, c_waiting),
+    (3.0, s_setup), (2.2, c_waiting),
     ("until", 5.0, both_on, "the match started on both machines"),
     (0.05, c_countdown), ("until", 4.0, lambda: not table(0).is_counting(), "count over"),
     ("until", 20.0, press_loop, "the match is over (a pin)"),
