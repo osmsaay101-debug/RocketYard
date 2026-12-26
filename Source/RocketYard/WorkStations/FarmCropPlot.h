@@ -634,14 +634,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_WeedState, Category = "RocketYard|Farming")
 	bool bIsHarvested = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float RespawnSeconds = 85.f;
-
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 	static FInventoryItemData MakeWeedItemData(EWeedStrainType Strain);
-	static EWeedStrainType RollRandomStrain();
+	/** The strain for a roll of 0..1, by the shares of DT_Economy (G-172) */
+	static EWeedStrainType GetStrainFor(float Roll);
 
 private:
 	UFUNCTION()
@@ -738,7 +736,7 @@ private:
 
 /**
  * Single-draw-call InstancedStaticMesh manager for the enlarged ~70m x 70m dense cornfield!
- * Automatically snaps 1,400+ tall corn clusters, ~85 ripe drooping corn cobs, and ~42 completely randomized
+ * Automatically snaps 1,400+ tall corn clusters, ~85 ripe drooping corn cobs, and a few completely randomized
  * 3-strain contraband weed plants flush onto the real terrain at BeginPlay().
  */
 UCLASS(Blueprintable)
@@ -780,10 +778,6 @@ public:
 	/** Number of interactive ripe drooping corn stalks spawned for Corn Quota. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	int32 RipeCornCount = 85;
-
-	/** Number of hidden 3-strain contraband weed plants scattered completely randomly across the ENTIRE field. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	int32 ContrabandWeedCount = 42;
 
 	UPROPERTY(ReplicatedUsing = OnRep_FieldSeed, BlueprintReadOnly, Category = "RocketYard|Farming")
 	int32 FieldSeed = 20261215;

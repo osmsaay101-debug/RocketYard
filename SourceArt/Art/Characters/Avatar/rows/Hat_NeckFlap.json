@@ -1,0 +1,34 @@
+{
+ "slot": "Hat",
+ "name": "Hat_NeckFlap",
+ "title": "Enselikli Kep",
+ "colours": [
+  "#B7AE86",
+  "#F5F2E3"
+ ],
+ "npc": false,
+ "hide_hair": true,
+ "tris": 5817,
+ "shapes": [
+  "Bulk",
+  "EarOut",
+  "EarSize",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.22599999606609344,
+   -0.24500000476837158,
+   1.2300000190734863
+  ],
+  [
+   0.21799999475479126,
+   0.2770000100135803,
+   1.690999984741211
+  ]
+ ]
+}

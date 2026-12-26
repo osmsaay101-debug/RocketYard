@@ -587,6 +587,7 @@ private:
 	double NextUse = 0.0;
 	double NextAlarm = 0.0;
 	double NextThud = 0.0;
+	double HeardThrow = -200.0; // G-171: this throw (ThrownAt) has been heard
 	double NextLampCheck = 0.0;
 	double LitUntil = 0.0;
 	bool bTrodden = false;

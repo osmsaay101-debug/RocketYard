@@ -16,7 +16,8 @@ enum class ERYNoise : uint8
 	CornYank,    // a cob torn off in a hurry
 	RocketWork,  // a ratchet, the pump, the torch
 	RocketMiss,  // a stripped thread, a burnt seam, a burst hose
-	GoodsBreak   // something dear cracked on the ground
+	GoodsBreak,  // something dear cracked on the ground
+	Throw        // G-171: something thrown comes down; the guards near it look that way
 };
 
 /** The one row ("Default") of DT_Watch. Noise piles up at a place (0..NoiseSpill) and fades by itself; when it spills over, the
@@ -33,6 +34,7 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketWork = 2.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketMiss = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float GoodsBreak = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float Throw = 12.f;
 
 	/** This much at one place brings a guard */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float NoiseSpill = 100.f;

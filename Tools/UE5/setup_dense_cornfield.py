@@ -188,7 +188,6 @@ def run():
         mgr.set_editor_property("half_extent_y", hy)
         mgr.set_editor_property("stalk_spacing", 136.0)
         mgr.set_editor_property("ripe_corn_count", 90)
-        mgr.set_editor_property("contraband_weed_count", 45)
         unreal.log(f"[DENSE_FARM] Spawned DenseCornfieldManager_Main at ({cx:.0f},{cy:.0f},{cz:.0f}) half_extents=({hx:.0f}x{hy:.0f})")
 
     ok1 = level_sys.save_all_dirty_levels()

@@ -7,9 +7,9 @@
 UENUM(BlueprintType)
 enum class EDayPhase : uint8
 {
-	Day					UMETA(DisplayName = "1. Gündüz (12 dk - Zorunlu Çalışma)"),
+	Day					UMETA(DisplayName = "1. Gündüz (Zorunlu Çalışma)"),
 	EveningBridgeCheck	UMETA(DisplayName = "2. Akşam Geçişi (Köprü & Dedektör)"),
-	Night				UMETA(DisplayName = "3. Gece (8 dk - Tekneler & Kara Borsa)")
+	Night				UMETA(DisplayName = "3. Gece (Tekneler & Kara Borsa)")
 };
 
 /** How important an on-screen notification is; the HUD picks its colour from this (F2-03) */
@@ -124,6 +124,10 @@ struct ROCKETYARD_API FResourceQuotaEntry
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Quota")
 	int32 TargetAmount = 20;
+
+	/** G-172: it was full once today and everybody has had his money for it (DT_Economy, QuotaGoodPay) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Quota")
+	bool bPaid = false;
 };
 
 USTRUCT(BlueprintType)

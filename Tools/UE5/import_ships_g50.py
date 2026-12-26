@@ -3,6 +3,7 @@ G-50: the walk-in ships and DT_ShipFits.
 
   tex            T_ShipK_* pictures                    mat    MI_ShipK_* on M_DormB_Master, M_ShipGlass
   mesh [names]   every mesh of SourceArt/Art/Ships/G50/<Ship>.json over the old asset of that name (the map is not touched), with collision boxes and far versions
+  boxes [names]  G-169: only the collision boxes of the same json, for the meshes that ship_solids_g169.py gave more; models and materials stay
   table          DT_ShipFits: what is inside, lamps, the trader's place, his body and idle
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_ships_g50.py tex mat mesh table"
@@ -120,6 +121,43 @@ def data(names=()):
             yield d
 
 
+def put_boxes(sm, mesh, d, n):
+    b = old.Boxes(d["scale"])
+    for c, size, yaw, pitch in d["boxes"].get(n, []):
+        b.add(c, size, yaw, pitch)
+    sm.remove_collisions(mesh)
+    bs = mesh.get_editor_property("body_setup")
+    agg = bs.get_editor_property("agg_geom")
+    agg.set_editor_property("box_elems", b.out)
+    bs.set_editor_property("agg_geom", agg)
+    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX if b.out else unreal.CollisionTraceFlag.CTF_USE_DEFAULT)
+    mesh.set_editor_property("body_setup", bs)
+
+
+def do_boxes(names):
+    sm = old.subsystem()
+    for d in data(names):
+        for n, built in d.get("built", {}).items():
+            if len(d["boxes"].get(n, [])) <= built:
+                continue
+            mesh = unreal.load_asset(folder_of(n) + "/" + n)
+            if not mesh:
+                log("no mesh %s" % n)
+                continue
+            put_boxes(sm, mesh, d, n)
+            ok = EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
+            log("boxes of %s: %d in the json, %d in the mesh, %d triangles, %d far versions, saved %s" % (
+                n, len(d["boxes"][n]), sm.get_simple_collision_count(mesh), mesh.get_num_triangles(0), sm.get_lod_count(mesh), ok))
+
+
+def lamp_row(q, k, strength):
+    out = dict(At=dict(X=q["at"][0] / k, Y=q["at"][1] / k, Z=q["at"][2] / k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0),
+               Lumens=q["lumens"] * strength, Radius=q["radius"], SpecularScale=q.get("specular", 1.0), bCastShadows=bool(q.get("shadow")), Cone=q.get("cone", 0.0))
+    if out["Cone"]:
+        out["Aim"] = dict(Pitch=q.get("aim", (-90, 0))[0], Yaw=q.get("aim", (-90, 0))[1], Roll=0.0)
+    return out
+
+
 def do_mesh(names):
     sm = old.subsystem()
     for d in data(names):
@@ -142,16 +180,7 @@ def do_mesh(names):
                 b.set_editor_property("use_full_precision_u_vs", True)   # the pictures lie in metres
                 b.set_editor_property("generate_lightmap_u_vs", False)
                 sm.set_lod_build_settings(mesh, i, b)
-            b = old.Boxes(d["scale"])
-            for c, size, yaw, pitch in d["boxes"].get(n, []):
-                b.add(c, size, yaw, pitch)
-            sm.remove_collisions(mesh)
-            bs = mesh.get_editor_property("body_setup")
-            agg = bs.get_editor_property("agg_geom")
-            agg.set_editor_property("box_elems", b.out)
-            bs.set_editor_property("agg_geom", agg)
-            bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX if b.out else unreal.CollisionTraceFlag.CTF_USE_DEFAULT)
-            mesh.set_editor_property("body_setup", bs)
+            put_boxes(sm, mesh, d, n)
             EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
             old.report(sm, mesh)
 
@@ -201,7 +230,7 @@ def do_table(_):
         parts = [dict(Mesh=ref(INNER + "/" + m), bCollision=bool(d["boxes"].get(m)), CullDistance=float(cull)) for m, cull in d["culls"].items()
                  if m.startswith("SM_Ship_") and not m.endswith(("_Boarding", "_BoardingLeft", "_NightKit"))]
         row = dict(Name=n, Parts=parts, TraderMesh="None", TraderLook="Trader_" + n if "Trader_" + n in LOOKS else "None", TraderIdle=ref("%s/Anim_Trader_%s_Idle" % (TRADERS, n)),
-                   Lights=[dict(At=v(q["at"], k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0), Lumens=q["lumens"] * extra["lamp_scale"].get(n, extra["lamp_scale"]["default"]), Radius=q["radius"]) for q in d["lights"]],
+                   Lights=[lamp_row(q, k, extra["lamp_scale"].get(n, extra["lamp_scale"]["default"])) for q in d["lights"]],
                    Dealers=[dict(X=q["feet"][0] / k, Y=q["feet"][1] / k, Z=q["feet"][2] / k, W=q["yaw"]) for q in (d.get("dealer%d" % j) for j in range(8)) if q],
                    HiddenRiders=extra["hidden_riders"].get(n, []), ShoreSpot=v(extra.get("shore_spot", {}).get(n, (0, 0, 0)), 1.0),
                    MooringShift=v(extra.get("mooring_shift", {}).get(n, (0, 0, 0)), 1.0),
@@ -216,7 +245,7 @@ def do_table(_):
 
 if __name__ == "__main__":
     words = sys.argv[1:]
-    steps = {"tex": do_tex, "mat": do_mat, "mesh": do_mesh, "table": do_table}
+    steps = {"tex": do_tex, "mat": do_mat, "mesh": do_mesh, "boxes": do_boxes, "table": do_table}
     names = [w for w in words if w not in steps]
     for w in words:
         if w in steps:

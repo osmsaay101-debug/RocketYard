@@ -474,6 +474,10 @@ void URYTactileComponent::OnRep_ActiveStation()
 		LocalBeginOrEnd();
 		LocalBeginWaitingTask();
 	}
+	if (P && P->HasAuthority() && P->GetToolsComponent())
+	{
+		P->GetToolsComponent()->ServerRefreshLamp(); // G-168: the server comes by here at every beginning and every end, whatever the reason
+	}
 }
 
 void URYTactileComponent::LocalBeginOrEnd()
@@ -1092,6 +1096,12 @@ void URYTactileComponent::LocalScroll(int32 Up)
 	{
 		TS->TactileLocalScroll(Prisoner(), Up);
 	}
+}
+
+bool URYTactileComponent::LocalKey(const FKey& Key)
+{
+	IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get());
+	return TS && TS->TactileLocalKey(Prisoner(), Key);
 }
 
 FString URYTactileComponent::Debug_LocalTaskState() const

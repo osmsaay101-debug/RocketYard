@@ -1,0 +1,35 @@
+{
+ "slot": "Glasses",
+ "name": "Glasses_Issue",
+ "title": "Hapishane Gözlüğü",
+ "colours": [
+  "#7E8478",
+  "#8E4F38"
+ ],
+ "npc": false,
+ "hide_hair": false,
+ "tris": 3536,
+ "shapes": [
+  "EarSize",
+  "EyeGap",
+  "HeadSize",
+  "HeadWide",
+  "NoseHook",
+  "NoseLong",
+  "NoseSize",
+  "NoseUp",
+  "NoseWide"
+ ],
+ "box": [
+  [
+   -0.21799999475479126,
+   -0.20600000023841858,
+   1.3550000190734863
+  ],
+  [
+   0.21799999475479126,
+   0.2529999911785126,
+   1.4579999446868896
+  ]
+ ]
+}

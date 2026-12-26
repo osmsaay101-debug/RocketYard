@@ -15,10 +15,13 @@ struct FRYToolHold
 {
 	FVector Grip = FVector::ZeroVector;      // the point of the handle in the right fist
 	FVector Shaft = FVector::UpVector;       // along the handle, towards the tool's head (the thumb's side)
-	FVector Elbow = FVector::ZeroVector;     // the right forearm comes from here; the left one from the mirrored place
+	FVector Elbow = FVector::ZeroVector;     // the right forearm comes from here
 	FVector OtherGrip = FVector::ZeroVector; // the left hand: further up the handle, or the knob of the reel's crank
 	FVector OtherAxis = FVector::UpVector;
-	bool bOtherOnCrank = false;
+	FVector OtherElbow = FVector::ZeroVector;
+	/** G-167: how far the fingers close (FRYHandRig::RoundHandle), and how many degrees each fist sits turned about the handle: the back of the hand up, the wrist a little raised */
+	FRYFingers Fingers, OtherFingers;
+	float Roll = 0.f, OtherRoll = 0.f;
 	/** Only the right hand holds it; the left one is free */
 	bool bOneHand = false;
 	float HandScale = 1.f;                   // tools are drawn small and near; the hands have to be as small
@@ -79,8 +82,8 @@ public:
 
 	/** Something big is held between both hands: called every frame by the thing itself, ends when the calls end.
 	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. G-148: Size: the thing is drawn this small and as much nearer
-	 *  (close to a wall: the picture stays the same), InView and HalfSize are still those of the real one. */
-	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize, float Size = 1.f);
+	 *  (close to a wall: the picture stays the same), InView and HalfSize are still those of the real one. G-167: bRound: it is a ball */
+	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize, float Size = 1.f, bool bRound = false);
 
 	/** G-148: in the picture of the one who holds it, a thing goes before his hands, which close round where it is in this frame. Prisoner null: after the bodies,
 	 *  as always. BeforeHandsOf: kept by the thing, for this function only */
@@ -93,8 +96,9 @@ public:
 
 	/** G-100, every frame while it is so, seated or not: the right fist closes round something of real size: a glass, notes. In the
 	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb.
-	 *  G-148: Size: the hands are drawn this small and as much nearer, see HoldBetweenHands. bSteady: the free hand does not trail behind a turning view */
-	void HoldInFist(const FTransform& InView, float Size = 1.f, bool bSteady = false);
+	 *  G-148: Size: the hands are drawn this small and as much nearer, see HoldBetweenHands. bSteady: the free hand does not trail behind a turning view.
+	 *  G-167: Radius: how thick it is where the fingers close round it (cm) */
+	void HoldInFist(const FTransform& InView, float Size = 1.f, bool bSteady = false, float Radius = 1.6f);
 
 	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter.
 	 *  InView: +Z along it, +X its front; the hand turns with it */
@@ -116,27 +120,35 @@ protected:
 	float EmptyHandScale = 0.55f;
 
 	// ---- empty hands; hand space, right hand (the left one is the mirror image). x forward, y right, z up
-	/** The wrist of a resting hand: just below the edge of the view */
+	/** G-167: the wrist of a hand that hangs down: out of the view, like the hands of anybody who stands still and looks ahead */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
-	FVector RestWrist = FVector(36.0, 27.0, -34.0);
+	FVector RestWrist = FVector(28.0, 31.0, -46.0);
 
-	/** Added while walking / while running */
+	/** The middle of the swing, walking and running: in the lower corners, up into the view when the hand is in front */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
-	FVector WalkLift = FVector(1.0, -0.5, 2.0);
+	FVector WalkWrist = FVector(30.0, 30.5, -29.5);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
-	FVector RunLift = FVector(3.0, -2.0, 9.0);
+	FVector RunWrist = FVector(33.0, 26.5, -25.0);
+
+	/** In the air: arms a little out, for the balance */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector AirWrist = FVector(34.0, 34.0, -24.0);
 
 	/** Size of the swing (forward, sideways, up) */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
-	FVector WalkSwing = FVector(2.5, 0.5, 0.8);
+	FVector WalkSwing = FVector(8.0, 1.5, 6.5);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
-	FVector RunSwing = FVector(9.0, 3.0, 4.5);
+	FVector RunSwing = FVector(9.0, 4.0, 9.5);
 
-	/** Distance for one swing of both arms, walking (cm); a run takes longer steps */
-	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty", meta = (ClampMin = "20.0"))
-	float StrideLength = 170.f;
+	/** Distance for one swing of both arms, walking and running (cm), until the feet of his own body have shown their own */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector2D StrideLength = FVector2D(240.0, 364.0);
+
+	/** Where the arm of an empty hand comes from (hand space) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector RestAnchor = FVector(-18.0, 34.0, -46.0);
 
 	/** Full walk and full run (cm/s) */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
@@ -161,17 +173,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
 	FVector ElbowPole = FVector(-0.25, 0.6, -0.8);
 
-	/** Height of the lower edge of the view per cm of distance (0.56 at 90 degrees and 16:9), with room for a wider view */
-	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
-	float ViewEdge = 0.75f;
-
-	/** The shoulder stays this far below that edge (cm) */
-	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
-	float ShoulderMargin = 12.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm", meta = (ClampMin = "1.0", ClampMax = "2.0"))
-	float MaxArmStretch = 1.5f;
-
 	// ---- blending
 	/** How fast a hand settles after a change of what it does (1/s) */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Blend", meta = (ClampMin = "1.0"))
@@ -195,16 +196,28 @@ protected:
 
 	/** The same for a punch: from the shoulder straight behind the fist, or the wrist breaks */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
-	FVector PunchAnchor = FVector(-44.0, 20.0, -26.0);
+	FVector PunchAnchor = FVector(-44.0, 20.0, -52.0);
 
 	/** How much the fingers of a reaching hand point up */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
 	float GestureRise = 0.58f;
 
-	// ---- things between both hands
-	/** Something wider than twice this is held from below */
+	// ---- things between both hands (G-167)
+	/** Where the arms come from that carry something */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
-	float WidestGrip = 24.f;
+	FVector HeldAnchor = FVector(-4.0, 31.0, -58.0);
+
+	/** Something no bigger than twice this lies in both hollow hands */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
+	float InPalms = 8.5f;
+
+	/** Something no thicker than twice this lies on the fingers, the thumbs on top */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
+	float FlatThing = 4.5f;
+
+	/** Something wider than twice this is not taken at its ends */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
+	float WidestGrip = 38.f;
 
 private:
 	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat };
@@ -218,13 +231,20 @@ private:
 	struct FGoal
 	{
 		EMode Mode = EMode::Hidden;
-		ERYHandPose Pose = static_cast<ERYHandPose>(0);
+		FRYFingers Fingers;
 		FVector Wrist = FVector::ZeroVector;
 		FQuat Turn = FQuat::Identity; // reference axes -> view axes
 		FVector Anchor = FVector::ZeroVector;
 		FVector Pole = FVector::ZeroVector; // where the elbow points; zero = ElbowPole
 		bool bAgain = false;                // the same mode, but the thing it holds has jumped
-		bool bRooted = false;               // G-148: the arm begins exactly at Anchor, wherever the view's lower edge is
+	};
+
+	/** Something between both hands, view axes */
+	struct FHeld
+	{
+		FTransform InView; // x about ahead, y about to the right, z about up, whichever of its own axes these are
+		FVector Half = FVector::ZeroVector;
+		bool bRound = false;
 	};
 
 	struct FHand
@@ -240,7 +260,7 @@ private:
 		FVector Pos = FVector::ZeroVector;     // last frame, as shown
 		FQuat Turn = FQuat::Identity;
 
-		ERYHandPose Pose = static_cast<ERYHandPose>(0);
+		FRYFingers Fingers;
 		float PoseTime = 10.f;
 		FQuat From[FRYHandRig::NumTurns];
 		FQuat Now[FRYHandRig::NumTurns];
@@ -250,13 +270,13 @@ private:
 		float GestureWeight = 0.f;
 		FVector GestureTarget = FVector::ZeroVector; // world
 		bool bFromHere = false;                      // a new gesture broke into an old one
-		bool bRooted = false;                        // FGoal::bRooted
 
-		// G-73, on a cart
 		FVector ArmAnchor = FVector::ZeroVector; // last frame; the way from the goal's dies away like OffPos
 		FVector ArmAnchorOff = FVector::ZeroVector;
 		FVector ArmPole = FVector::ZeroVector;
 		FVector ArmPoleOff = FVector::ZeroVector;
+
+		// G-73, on a cart
 		FVector PushRel = FVector::ZeroVector;   // the edge, seen from the eye
 		float PushTime = 0.f;
 		float PushRock = 0.f;                    // degrees the hand has rolled over the edge
@@ -267,13 +287,15 @@ private:
 
 	ACH_Prisoner* Prisoner() const;
 	FTransform View() const;
+	/** Where the arm of an empty hand is in its swing: 0 going forward past the hip, pi/2 furthest ahead */
+	double SwingPhase(int32 Side) const { return StridePhase + (Side == FRYHandRig::Left ? UE_DOUBLE_PI : 0.0); }
 	void Hide();
 	void SetHandScale(float Scale);
-	/** What is between both hands (camera space); false = nothing */
-	bool FindHeldThing(FVector& OutMiddle, FVector& OutHalf);
+	/** What is between both hands; false = nothing */
+	bool FindHeldThing(FHeld& Out);
 	FGoal ToolGoal(int32 Side, const FRYToolHold& Tool) const;
-	FGoal BetweenGoal(int32 Side, const FVector& Middle, const FVector& Half) const;
-	FGoal PropGoal(const FTransform& InView) const;
+	FGoal BetweenGoal(int32 Side, const FHeld& Thing) const;
+	FGoal PropGoal(const FTransform& InView, float Radius) const;
 	FGoal SmallGoal(int32 Side) const;
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
@@ -287,10 +309,12 @@ private:
 	/** The turn of a finger bone in the pose the hand should have now */
 	FQuat FingerGoal(int32 Side, int32 Index) const;
 	void UpdateBody(float DeltaSeconds);
+	/** G-167: the arms swing in time with the feet of his own body, which he hears but does not see */
+	void UpdateStride(float Speed, float DeltaSeconds);
 	void ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSeconds);
-	/** Moves Pos and Turn towards the thing touched; returns the pose the fingers should have */
-	ERYHandPose ApplyGesture(int32 Side, ERYHandPose Pose, float DeltaSeconds);
-	void SetPose(FHand& Hand, ERYHandPose Pose);
+	/** Moves Pos and Turn towards the thing touched; returns what the fingers should do */
+	FRYFingers ApplyGesture(int32 Side, const FRYFingers& Fingers, float DeltaSeconds);
+	void SetPose(FHand& Hand, const FRYFingers& Fingers);
 	void BlendFingers(int32 Side, float DeltaSeconds);
 	void WriteBones(const FVector (&Anchors)[2]);
 
@@ -300,6 +324,7 @@ private:
 	FTransform FistInView; // G-100
 	uint64 FistFrame = 0;
 	float FistSize = 1.f;
+	float FistRadius = 1.6f;
 	bool bFistSteady = false;
 	struct FSmall
 	{
@@ -318,8 +343,13 @@ private:
 	// The body's movement (empty hands)
 	float Clock = 0.f;
 	float StridePhase = 0.f;
+	float StrideFix = 0.f;    // what is still missing to the beat of the feet
+	float Stride = 0.f;       // cm for two steps, as the feet make them; 0 = not known yet
+	float StepWay = 0.f;      // cm since the last footfall
+	int32 LastPlants = 0;
 	float Walk = 0.f;
 	float Run = 0.f;
+	float Air = 0.f;
 	float FallSpeed = 0.f;
 	bool bWasInAir = false;
 	FVector Dip = FVector::ZeroVector;
@@ -330,6 +360,7 @@ private:
 	// HoldBetweenHands
 	FTransform HeldInView = FTransform::Identity;
 	FVector HeldHalf = FVector::ZeroVector;
+	bool bHeldRound = false;
 	float HeldSize = 1.f;
 	uint64 HeldFrame = 0;
 	// Size of an ordinary carried actor, measured once

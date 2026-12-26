@@ -637,7 +637,7 @@ void ASportsBall::UpdateVisual()
 		Visual->SetWorldLocationAndRotation(Drawn.GetLocation(), Drawn.GetRotation() * FRotator(0.f, 35.f, 0.f).Quaternion());
 		if (LivingHands)
 		{
-			LivingHands->HoldBetweenHands(InView, FVector(BallRadius));
+			LivingHands->HoldBetweenHands(InView, FVector(BallRadius), 1.f, true);
 		}
 		else
 		{

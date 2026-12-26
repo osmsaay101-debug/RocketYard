@@ -203,6 +203,7 @@ void APC_PrisonerController_K2::PlayerTick(float DeltaTime)
 		CloseAllWindows();
 	}
 	bWasStunned = bStunned;
+	UpdatePreGame(); // G-170
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<UUserWidget*> Expired;

@@ -7,6 +7,7 @@
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
+#include "Core/COMP_PreGame.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Environment/IslandAmbienceDirector.h"
@@ -22,6 +23,8 @@
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
+#include "UI/WBP_NameTags.h"
+#include "UI/WBP_PreGame.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
@@ -64,6 +67,15 @@ void APC_PrisonerController_K2::EnsureTactileHud()
 	{
 		TactileHud->AddToViewport(-1);
 	}
+	// G-170: the names over the others' heads, under everything else on the screen
+	if (!NameTags)
+	{
+		NameTags = CreateWidget<UWBP_NameTags>(this, UWBP_NameTags::StaticClass());
+	}
+	if (NameTags && !NameTags->IsInViewport())
+	{
+		NameTags->AddToViewport(-2);
+	}
 }
 
 bool APC_PrisonerController_K2::IsTactileHudOnScreen() const
@@ -87,6 +99,7 @@ void APC_PrisonerController_K2::SetupInputComponent()
 	if (InputComponent)
 	{
 		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APC_PrisonerController_K2::ToggleAdminPanel);
+		InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &APC_PrisonerController_K2::TogglePreGame); // G-170
 	}
 }
 
@@ -176,6 +189,11 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 		GM->AdvancePhase();
 		break;
 	case EAdminAction::ToggleTimeFreeze:
+		if (UCOMP_PreGame* PreGame = UCOMP_PreGame::Get(GetWorld()); PreGame && PreGame->IsWaiting())
+		{
+			PreGame->StartGame(); // G-170: the button says "ZAMANI BAŞLAT", and that is what begins the first day
+			break;
+		}
 		GM->bPhaseTimerFrozen = !GM->bPhaseTimerFrozen;
 		if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 		{

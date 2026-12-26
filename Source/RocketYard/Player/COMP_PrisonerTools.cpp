@@ -10,6 +10,8 @@
 
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
+#include "Player/RYHandPoses.h"
+
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
@@ -70,20 +72,40 @@ namespace RYPrisonerTools
 		FVector ViewGrip;    // Where the fist sits in camera space
 		FVector ViewElbow;   // The first-person forearm leaves the fist toward this point (camera space)
 		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
+		FVector OtherElbow;  // G-167: the left forearm comes from here (camera space)
+		float Thick;         // G-167: radius of the handle in the body's hand (cm); 0 = the flat handle of a machine
+		float Roll;          // G-167: degrees each fist sits turned about the handle, see FRYToolHold
+		float OtherRoll;
 	};
 
 	constexpr int32 NumHeldTools = 8;
 	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
-		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Pick
-		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Axe (G-91)
-		{ FVector(0.f, 0.f, 20.f),    0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // Rod
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f), FVector(28.f, -4.f, -46.f), 3.1f, 22.f, 22.f }, // Pick
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f), FVector(28.f, -4.f, -46.f), 3.1f, 22.f, 22.f }, // Axe (G-91)
+		{ FVector(0.f, 0.f, 20.f),    0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector, FVector(22.f, -30.f, -40.f), 3.3f, 22.f, 0.f }, // Rod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
-		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // slot 7: nothing (G-116 took the sickle)
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(30.f, 13.f, -10.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Throw net (G-87): the same; one hand, on the rope both
+		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector, FVector(34.f, -52.f, -36.f), 3.2f, 0.f, 0.f }, // Flashlight
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f), FVector(14.f, -44.f, -30.f), 0.f, 10.f, 10.f }, // SoilVacuum (G-83): real size, the right fist is its origin
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f), FVector(22.f, -44.f, -40.f), 0.f, 10.f, 30.f }, // ChainSaw (G-84): the same
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector, FVector(2.f, -32.f, -38.f), 2.f, 0.f, 0.f }, // slot 7: nothing (G-116 took the sickle)
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(30.f, 13.f, -10.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector, FVector(6.f, -26.f, -42.f), 2.45f, 12.f, 12.f }, // Throw net (G-87): the same; one hand, on the rope both
 	};
+
+	/** G-167: how a blow looks in the own view, as ways and turns from where the tool rests: back first, then down on it at SwingContactTime, then home again */
+	struct FBlow
+	{
+		FVector BackLoc, HitLoc;
+		FRotator BackTurn, HitTurn;
+	};
+	const FBlow DigBlow = { FVector(-2.f, -5.f, 11.f), FVector(15.f, -13.f, 5.f), FRotator(34.f, 0.f, 0.f), FRotator(-66.f, -12.f, 4.f) };   // lifted, and down on what he looks at
+	const FBlow ChopBlow = { FVector(-2.f, -4.f, 10.f), FVector(13.f, -15.f, 4.f), FRotator(28.f, 8.f, 12.f), FRotator(-50.f, -38.f, -44.f) }; // the axe slantwise into the trunk
+	const FBlow CastBlow = { FVector(-8.f, 0.f, 6.f), FVector(9.f, -2.f, -3.f), FRotator(32.f, 0.f, 0.f), FRotator(-26.f, -4.f, 0.f) };
+	const FBlow HookBlow = { FVector(3.f, 0.f, -2.f), FVector(-5.f, 1.f, 5.f), FRotator(-6.f, 0.f, 0.f), FRotator(24.f, 0.f, 0.f) };       // the rod is torn up when the fish bites
+	const FBlow NetBlow = { FVector(-10.f, 6.f, 8.f), FVector(17.f, -9.f, 4.f), FRotator(-28.f, 22.f, 18.f), FRotator(-50.f, -20.f, -10.f) }; // the net flies out of a wide turn
+	const FBlow DrawBlow = { FVector::ZeroVector, FVector(-4.f, 2.f, -17.f), FRotator::ZeroRotator, FRotator(-34.f, 0.f, -8.f) }; // only its way home: the tool comes up from below
+	/** Part of the way to the contact that he takes back, and seconds until the tool is home again */
+	constexpr float BlowBack = 0.42f;
+	constexpr float BlowHome = 0.30f;
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
 	// The imported skeleton carries a x100 bone scale, hence the tiny offset and the 0.01 scale.
@@ -422,6 +444,10 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		HeldFloppingFish->DropFromHolder(Prisoner());
 	}
+	if (bFlashlightSwitchOn && !bFlashlightOn)
+	{
+		ServerRefreshLamp(); // G-168: a game keeps it dark; it comes back by itself, also when the table is gone from one moment to the next
+	}
 	// G-15: a cast being charged ends with the rod, a tase or a station worked by hand
 	if (bChargingCast)
 	{
@@ -570,7 +596,7 @@ void UCOMP_PrisonerTools::RefreshOwnedTools()
 	}
 	if (!HasTool(Lamp))
 	{
-		bFlashlightOn = false;
+		bFlashlightOn = bFlashlightSwitchOn = false;
 	}
 	RefreshEquippedToolVisuals();
 }
@@ -1385,9 +1411,49 @@ void UCOMP_PrisonerTools::Server_ToggleFlashlight_Implementation()
 	{
 		return; // G-150
 	}
-	bFlashlightOn = !bFlashlightOn;
-	bFlashlightSwitchOn = bFlashlightOn;
-	RefreshEquippedToolVisuals();
+	if (IsLampKeptDark())
+	{
+		// G-168: the switch is not touched: he gets up with the lamp as he sat down
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController());
+		if (PC && Now - LastToolHintTime > 1.5)
+		{
+			LastToolHintTime = Now;
+			PC->Client_ShowStatusMessage(INVTEXT("Oyun sürerken kafa feneri kapalı kalır."), ENotifySeverity::Info);
+		}
+		return;
+	}
+	bFlashlightSwitchOn = !bFlashlightSwitchOn;
+	ServerRefreshLamp();
+}
+
+// G-168: one place decides whether the lamp burns, so no way out of a game can leave it wrong
+bool UCOMP_PrisonerTools::IsLampKeptDark() const
+{
+	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	const AActor* At = Tactile ? Tactile->GetActiveStation() : nullptr;
+	const IRYTactileStation* Station = IsValid(At) ? Cast<IRYTactileStation>(At) : nullptr;
+	return (Station && Station->TactileDarkensLamp()) || (GetWorld() && GetWorld()->GetTimeSeconds() < LampDarkUntil);
+}
+
+void UCOMP_PrisonerTools::ServerRefreshLamp()
+{
+	const ACH_Prisoner* Me = Prisoner();
+	if (!Me || !Me->HasAuthority() || Me->IsActorBeingDestroyed())
+	{
+		return;
+	}
+	const bool bLit = bFlashlightSwitchOn && HasTool(Lamp) && !IsLampKeptDark();
+	if (bLit != bFlashlightOn)
+	{
+		bFlashlightOn = bLit; // everybody sees it: replicated
+		RefreshEquippedToolVisuals(); // the host gets no OnRep
+	}
+}
+
+void UCOMP_PrisonerTools::ServerDarkenLampFor(float Seconds)
+{
+	LampDarkUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + Seconds : 0.0;
+	ServerRefreshLamp();
 }
 
 void UCOMP_PrisonerTools::OnRep_EquippedTool()
@@ -1422,12 +1488,16 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	Hold.Grip = ToolRel.TransformPosition(Setup.Grip);
 	Hold.Shaft = ToolRel.GetUnitAxis(EAxis::Z);
 	Hold.Elbow = Setup.ViewElbow;
+	Hold.OtherElbow = Setup.OtherElbow;
+	Hold.Roll = Setup.Roll;
+	Hold.OtherRoll = Setup.OtherRoll;
+	Hold.Fingers = Hold.OtherFingers = Setup.Thick > 0.f ? FRYHandRig::RoundHandle(Setup.Thick) : FRYFingers(ERYHandPose::Stock);
 	Hold.HandScale = Setup.ViewScale / Setup.BodyScale;
 	Hold.OtherGrip = ToolRel.TransformPosition(Setup.OtherGrip);
 	Hold.OtherAxis = Prisoner()->GetPowerTool(EquippedToolSlot) ? ToolRel.GetUnitAxis(EAxis::Y) : Hold.Shaft; // G-83, G-84: the second handle lies across
 	if (EquippedToolSlot == 3 && Prisoner()->ToolReelMesh)
 	{
-		Hold.bOtherOnCrank = true;
+		Hold.OtherFingers = ERYHandPose::Knob;
 		Hold.OtherGrip = (Prisoner()->ToolReelMesh->GetRelativeTransform() * ToolRel).TransformPosition(ReelKnob);
 		Hold.OtherAxis = -ToolRel.GetUnitAxis(EAxis::X); // the knob sticks out towards the player
 	}
@@ -1556,6 +1626,8 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = nullptr;
 				break;
 			}
+			const bool bWasThere = ShownSlot == EquippedToolSlot && Prisoner()->EquippedToolMesh->GetVisibleFlag();
+			ShownSlot = TargetMesh && !bToolOnBody ? EquippedToolSlot : 0;
 			Prisoner()->EquippedToolMesh->SetStaticMesh(TargetMesh);
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
@@ -1575,6 +1647,14 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 					Prisoner()->EquippedToolMesh->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 					BaseToolRelLoc = ViewToolLocation(ToolIdx, BaseToolRelRot);
 					Prisoner()->EquippedToolMesh->SetRelativeTransform(FTransform(BaseToolRelRot, BaseToolRelLoc, FVector(Setup.ViewScale)));
+					if (!bWasThere)
+					{
+						// G-167: hands and tool come up into the view together, like the way home of a blow
+						bDrawsTool = true;
+						BlowTime = SwingContactTime;
+						BlowSlot = EquippedToolSlot;
+						Prisoner()->EquippedToolMesh->SetRelativeLocationAndRotation(BaseToolRelLoc + DrawBlow.HitLoc, BaseToolRelRot + DrawBlow.HitTurn);
+					}
 				}
 				Prisoner()->EquippedToolMesh->SetCastShadow(bToolOnBody);
 			}
@@ -1780,7 +1860,7 @@ void UCOMP_PrisonerTools::StowTool(float DeltaSeconds)
 		return;
 	}
 	// A swing or a fight with a fish has just put it somewhere itself
-	const bool bPlaced = ToolSwingTimer > 0.f || bChargingCast || ActiveFishingBobber;
+	const bool bPlaced = ToolSwingTimer > 0.f || BlowTime >= 0.f || bChargingCast || ActiveFishingBobber;
 	const float Down = FMath::SmoothStep(0.f, 1.f, ToolStow);
 	Tool->SetRelativeLocation((bPlaced ? Tool->GetRelativeLocation() : BaseToolRelLoc) + FVector(-6.0, 5.0, -34.0) * Down);
 	bToolStowed = ToolStow > 0.f;
@@ -1931,6 +2011,51 @@ void UCOMP_PrisonerTools::TriggerToolSwing()
 {
 	// The first-person swing peaks when the body clip lands the blow, then settles back
 	ToolSwingTimer = SwingContactTime + FirstPersonSwingRecovery;
+	// G-167: what he sees begins where the tool is now and takes its time to come home; the timer alone says when he may strike again
+	BlowTime = 0.f;
+	BlowSlot = EquippedToolSlot;
+	bDrawsTool = false;
+	if (const UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh)
+	{
+		BlowFromLoc = Tool->GetRelativeLocation() - BaseToolRelLoc;
+		BlowFromTurn = (Tool->GetRelativeRotation() - BaseToolRelRot).GetNormalized();
+	}
+}
+
+void UCOMP_PrisonerTools::ShowBlow(float DeltaSeconds)
+{
+	BlowTime += DeltaSeconds * GetSwingPace();
+	const bool bRod = EquippedToolSlot == Rod + 1;
+	const FBlow& Blow = bDrawsTool ? DrawBlow : bRod ? (ActiveFishingBobber ? HookBlow : CastBlow) : Prisoner()->GetPowerTool(EquippedToolSlot) ? NetBlow // no other machine strikes
+		: EquippedToolSlot == Axe + 1 ? ChopBlow : DigBlow;
+	const float Back = SwingContactTime * BlowBack;
+	FVector Loc = Blow.HitLoc;
+	FRotator Turn = Blow.HitTurn;
+	if (BlowTime < Back)
+	{
+		const float Part = FMath::InterpEaseOut(0.f, 1.f, BlowTime / Back, 2.f);
+		Loc = FMath::Lerp(BlowFromLoc, Blow.BackLoc, static_cast<double>(Part));
+		Turn = FMath::Lerp(BlowFromTurn, Blow.BackTurn, Part);
+	}
+	else if (BlowTime < SwingContactTime)
+	{
+		const float Part = FMath::Pow((BlowTime - Back) / (SwingContactTime - Back), 1.9f); // faster and faster
+		Loc = FMath::Lerp(Blow.BackLoc, Blow.HitLoc, static_cast<double>(Part));
+		Turn = FMath::Lerp(Blow.BackTurn, Blow.HitTurn, Part);
+	}
+	else if (bRod && !bDrawsTool)
+	{
+		BlowTime = BlowTime < SwingContactTime + FirstPersonSwingRecovery ? BlowTime : -1.f; // from here the rod finds back by itself (UpdateToolSwing)
+	}
+	else
+	{
+		const float Part = FMath::SmoothStep(0.f, 1.f, (BlowTime - SwingContactTime) / BlowHome);
+		Loc = Blow.HitLoc * (1.0 - Part);
+		Turn = Blow.HitTurn * (1.f - Part);
+		BlowTime = Part < 1.f ? BlowTime : -1.f;
+	}
+	Prisoner()->EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc + Loc);
+	Prisoner()->EquippedToolMesh->SetRelativeRotation(BaseToolRelRot + Turn);
 }
 
 void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
@@ -1989,8 +2114,14 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		return;
 	}
 
-	// 2) Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
-	if (ToolSwingTimer <= 0.f)
+	// 2) Punchy Hurda-Pop swing curve: back, a fast snap forward, home again
+	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds * GetSwingPace());
+	if (BlowTime >= 0.f && BlowSlot != EquippedToolSlot)
+	{
+		BlowTime = -1.f; // another tool in his hands meanwhile
+		Prisoner()->EquippedToolMesh->SetRelativeLocationAndRotation(BaseToolRelLoc, BaseToolRelRot);
+	}
+	if (BlowTime < 0.f)
 	{
 		if (const UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot)) // G-83, G-84
 		{
@@ -2027,15 +2158,5 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		}
 		return;
 	}
-	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds * GetSwingPace());
-	const float Elapsed = (SwingContactTime + FirstPersonSwingRecovery) - ToolSwingTimer;
-	const float Swing = Elapsed < SwingContactTime
-		? FMath::Sin(0.5f * PI * Elapsed / FMath::Max(0.01f, SwingContactTime))
-		: FMath::Cos(0.5f * PI * FMath::Min(1.f, (Elapsed - SwingContactTime) / FirstPersonSwingRecovery));
-	FRotator SwingRot = BaseToolRelRot;
-	SwingRot.Pitch -= Swing * 58.f;
-	SwingRot.Yaw   -= Swing * 18.f;
-	FVector SwingLoc = BaseToolRelLoc + FVector(Swing * 14.f, -Swing * 6.f, -Swing * 8.f);
-	Prisoner()->EquippedToolMesh->SetRelativeLocation(SwingLoc);
-	Prisoner()->EquippedToolMesh->SetRelativeRotation(SwingRot);
+	ShowBlow(DeltaSeconds);
 }

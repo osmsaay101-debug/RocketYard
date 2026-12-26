@@ -111,7 +111,7 @@ const FRYFootstepSurface* UCOMP_Footsteps::PlaySurfaceStep(const FVector& Locati
 		if (USoundBase* Sound = Surface->Sounds[FMath::RandRange(0, Surface->Sounds.Num() - 1)])
 		{
 			const FVector At = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : Location;
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume * Surface->Volume, Pitch * FMath::FRandRange(0.92f, 1.08f), 0.f, FootstepSet->Attenuation);
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume * Surface->Volume * StepVolume, Pitch * StepPitch * FMath::FRandRange(0.92f, 1.08f), 0.f, StepAttenuation ? StepAttenuation : FootstepSet->Attenuation);
 		}
 	}
 	return Surface;
@@ -251,7 +251,7 @@ void UCOMP_Footsteps::HandleFootPlant(bool bLeftFoot)
 
 	FString Description;
 	const FRYFootstepSurface* Surface = PlaySurfaceStep(FootLoc, BaseVolume, 1.f, &Description);
-	const float Volume = BaseVolume * (Surface ? Surface->Volume : 1.f);
+	const float Volume = BaseVolume * (Surface ? Surface->Volume : 1.f) * StepVolume;
 
 	++StepCount;
 	LastStepTime = GetWorld()->GetTimeSeconds();

@@ -4,6 +4,7 @@
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RocketYardScaling.h"
+#include "Core/RYEconomy.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerWatch.h"
@@ -566,7 +567,7 @@ void ADailyCave::EnsureMineGuard()
 	TArray<FVector> Waypoints;
 	const FTransform& Xf = GetActorTransform();
 	const float MaxAlong = FMath::Min(Layout->TrackLength - 300.f, 5200.f);
-	for (float Along = 900.f; Along <= MaxAlong; Along += 1100.f)
+	for (float Along = FDailyCaveLayout::HallRadius + 60.f; Along <= MaxAlong; Along += 400.f) // G-171: he goes there and back along it
 	{
 		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(Along) + FVector(0.f, 0.f, 96.f)));
 	}
@@ -576,9 +577,12 @@ void ADailyCave::EnsureMineGuard()
 		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(FMath::Max(800.f, Layout->TrackLength * 0.5f)) + FVector(0.f, 0.f, 96.f)));
 	}
 
+	// G-171: his break is in the hall, beside the cage where nobody has to pass, his face to the wall
+	const FVector BreakSpot = Xf.TransformPosition(FVector(-40.0, -395.0, 96.0));
+	const FVector BreakLook = Xf.TransformPosition(FVector(-40.0, -900.0, 96.0));
 	if (AAI_GuardPatrol* Existing = MineGuard.Get())
 	{
-		Existing->ConfigureAsMineGuard(Waypoints);
+		Existing->GiveMineTour(Waypoints, BreakSpot, BreakLook);
 		return;
 	}
 
@@ -586,7 +590,7 @@ void ADailyCave::EnsureMineGuard()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	if (AAI_GuardPatrol* Guard = GetWorld()->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FTransform(Waypoints[0]), Params))
 	{
-		Guard->ConfigureAsMineGuard(Waypoints);
+		Guard->GiveMineTour(Waypoints, BreakSpot, BreakLook);
 		MineGuard = Guard;
 	}
 }
@@ -1258,7 +1262,7 @@ FInventoryItemData ADailyCave::MakeStone(int32 Count) const
 	Item.ItemId = FName(TEXT("Stone"));
 	Item.DisplayName = FText::FromString(TEXT("Taş"));
 	Item.Category = EItemCategory::LegalQuota;
-	Item.BaseValue = 12;
+	Item.BaseValue = FRYEconomyRow::Get().CaveStoneCoins; // G-172
 	Item.QuotaValue = 1;
 	Item.Quantity = Count;
 	return Item;

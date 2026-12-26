@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Core/RYTrade.h"
 
 void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 {
@@ -513,8 +514,9 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 			if (W.QtyText)
 			{
 				const int32 Qty = FMath::Max(1, Item->Quantity);
-				const FString QtyStr = (Item->BaseValue > 0 && Qty == 1)
-					? FString::Printf(TEXT("$%d"), Item->BaseValue)
+				const int32 Worth = FRYTrade::GetPrice(FRYTrade::BlackMarket, *Item); // G-172: what anybody pays, as in DT_TradeGoods
+				const FString QtyStr = (Worth > 0 && Qty == 1)
+					? FString::Printf(TEXT("$%d"), Worth)
 					: FString::Printf(TEXT("x%d"), Qty);
 				W.QtyText->SetText(FText::FromString(QtyStr));
 			}

@@ -53,6 +53,8 @@ namespace ClubLocal
 	const FVector SofaBox(38.0, 32.0, 80.0);
 	const FVector StoolBox(24.0, 24.0, 90.0);
 	const FVector DrinkBox(8.0, 8.0, 14.0);
+	/** The glasses where the fist closes round them (cm) */
+	constexpr float GlassRadius = 3.4f;
 	/** Somebody a floor above or below does not reach a seat (cm) */
 	constexpr double SameFloor = 90.0;
 	/** The dance floor and the podium's steps are floor, a table is not (cm) */
@@ -1389,7 +1391,7 @@ void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool
 		Thing->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
 		if (Who->FirstPersonHands)
 		{
-			Who->FirstPersonHands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(Fist)));
+			Who->FirstPersonHands->HoldInFist(FTransform(InView.GetRotation(), InView.TransformPosition(Fist)), 1.f, false, ClubLocal::GlassRadius);
 		}
 		return;
 	}
@@ -1484,6 +1486,6 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 		const float Back = FMath::SmoothStep(0.f, ClubLocal::LetGo * 0.55f, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge));
 		const float Out = FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 1.4f, ClubLocal::ThrowSeconds, ThrowAge));
 		const FVector At = FVector(36.0, 17.0, -27.0) + FVector(-7.0, 2.0, 10.0) * Back + FVector(17.0, -7.0, 17.0) * Out;
-		Throws->FirstPersonHands->HoldInFist(FTransform(FRotator(35.f * Back - 40.f * Out, -10.f, 0.f), At));
+		Throws->FirstPersonHands->HoldInFist(FTransform(FRotator(35.f * Back - 40.f * Out, -10.f, 0.f), At), 1.f, false, 0.8f);
 	}
 }
