@@ -355,9 +355,9 @@ void URYFirstPersonHands::HoldInFist(const FTransform& InView, float Size, bool 
 	FistFrame = GFrameCounter;
 }
 
-void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView)
+void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView, bool bAlone)
 {
-	Small[Side] = { InView, Pose, GFrameCounter };
+	Small[Side] = { InView, Pose, GFrameCounter, bAlone };
 }
 
 void URYFirstPersonHands::HoldFish(const FRYFishGrip& Holds)
@@ -822,8 +822,9 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	{
 		bSmall[s] = !bCards && !bFist && Small[s].Frame != 0 && GFrameCounter - Small[s].Frame <= 1; // G-126
 	}
-	const bool bNoHands = (P->IsSeated() && !bCards && !bFist && !bSmall[0] && !bSmall[1] && !Seat) || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
-		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards);
+	const bool bAlone = (bSmall[0] && Small[0].bAlone) || (bSmall[1] && Small[1].bAlone); // G-206
+	const bool bNoHands = (P->IsSeated() && !bCards && !bFist && !bSmall[0] && !bSmall[1] && !Seat) || P->IsTased() || P->IsGettingUp() || (P->IsHandsUp() && !bAlone) || P->IsAdminSpectating()
+		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards && !bAlone);
 	FHeld Thing;
 	FGoal Goals[2];
 	float Scale = EmptyHandScale;
@@ -867,6 +868,10 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			for (int32 s = 0; s < 2; ++s)
 			{
 				Goals[s] = bSmall[s] ? SmallGoal(s) : EmptyGoal(s);
+				if (bAlone && !bSmall[s])
+				{
+					Goals[s].Wrist = FVector(-60.0, 40.0 * Sign(s), -30.0); // out of his sight
+				}
 			}
 			Scale = 1.f;
 		}

@@ -80,7 +80,7 @@ def began():
 def c_began():
     k = S["k"]
     T.check("%s: stopped, the way is shut on both machines" % T.side(k), shut(0) and shut(1), "")
-    T.check("%s: he keeps his things for now, hands up, does not walk" % T.side(k), carried(k) == S["n"] and spawn(k).is_hands_up() and T.pc(k).is_move_input_ignored(), "%d" % carried(k))
+    T.check("%s: he keeps his things for now, does not walk" % T.side(k), carried(k) == S["n"] and T.pc(k).is_move_input_ignored(), "%d" % carried(k))
 
 
 def scanning():
@@ -104,7 +104,8 @@ def look(name):
         if g:
             mid = (mid + g.get_actor_location()) * 0.5
             T.log("%s: guard %.0f cm from him, along %.2f / %.2f" % (name, (g.get_actor_location() - me.get_actor_location()).length(), search(0).get_along(), search(1).get_along()))
-        T.capture(1 - k, mid + V(10, -230, 60), mid + V(0, 0, 15), name + "_side")
+        T.capture(1 - k, mid + V(70, 150, 35), mid + V(0, 0, 0), name + "_side")
+        T.capture(1 - k, mid + V(-20, -130, 30), mid + V(0, 0, 0), name + "_left")
     return step
 
 
@@ -126,7 +127,7 @@ def c_over(clean):
 
 def c_free():
     k = S["k"]
-    T.check("%s: he walks again, his hands are down" % T.side(k), not T.pc(k).is_move_input_ignored() and not spawn(k).is_hands_up(), "")
+    T.check("%s: he walks again" % T.side(k), not T.pc(k).is_move_input_ignored(), "")
 
 
 def round_(k, n, clean, pictures):

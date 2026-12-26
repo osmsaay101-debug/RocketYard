@@ -37,7 +37,7 @@ def scan(name):
     k = Take(Q.Clip(np.repeat(turn[None], n + 1, 0), np.repeat(hips[None], n + 1, 0), True, name), name)
     t = 2 * np.pi * np.arange(k.n) / n
     sway, nod = np.sin(t), np.sin(2 * t)
-    S.lean(k, rot("x", 9 + 1.2 * nod) @ rot("z", 2.5 * sway) @ rot("y", 1.2 * sway), rot("x", 13 + 2.5 * nod) @ rot("z", 5 * sway))
+    S.lean(k, rot("x", 16 + 1.2 * nod) @ rot("z", 2.5 * sway) @ rot("y", 1.2 * sway), rot("x", 9 + 2.5 * nod) @ rot("z", 5 * sway))
     S.on_hips(k, np.ones(k.n))
     wand(k)
     k.hand("Left", [(0, BELT), (1, BELT)])

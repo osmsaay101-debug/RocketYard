@@ -145,6 +145,7 @@ namespace XRaySearchTest
 		{
 			Run(4.f, [this] { TActorIterator<AXRaySearch> It(World); return !It; });
 			Guard->Destroy();
+			Run(10.f, [this] { return !Prisoner->IsTased() && !Prisoner->IsGettingUp(); }); // the last one may have got him
 			Guard = Spawn<AAI_GuardPatrol>(FVector(-600.0, 110.0, 100.0));
 			UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 			Stash->ConfiscateContraband();

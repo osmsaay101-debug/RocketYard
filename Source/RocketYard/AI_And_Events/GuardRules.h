@@ -61,7 +61,7 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 
 	/** ... how near he stands for it (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
-	float XRayStand = 105.f;
+	float XRayStand = 80.f;
 
 	/** ... how long the moment is in which the piece has to be hidden, and how long the detector stays over a pocket (seconds): X with one piece, Y from three on */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")

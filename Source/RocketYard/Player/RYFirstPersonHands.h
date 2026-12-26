@@ -118,8 +118,8 @@ public:
 	void HoldInFist(const FTransform& InView, float Size = 1.f, bool bSteady = false, float Radius = 1.6f);
 
 	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter.
-	 *  InView: +Z along it, +X its front; the hand turns with it */
-	void HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView);
+	 *  InView: +Z along it, +X its front; the hand turns with it. G-206: bAlone: also at a station and with his hands up, only this one hand */
+	void HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView, bool bAlone = false);
 
 	/** G-181, every frame while he holds a wriggling fish */
 	void HoldFish(const FRYFishGrip& Holds);
@@ -367,6 +367,7 @@ private:
 		FTransform InView;
 		ERYHandPose Pose = static_cast<ERYHandPose>(0);
 		uint64 Frame = 0;
+		bool bAlone = false;
 	};
 	FSmall Small[2]; // G-126
 

@@ -38,15 +38,15 @@ namespace XRaySearch
 	constexpr float Linger = 2.5f;       // the actor stays for the ending on his screen
 
 	// His own body as he sees it when he looks down (the mesh's space: faces +Y, its left is +X)
-	constexpr double LeansBack = 40.0;
-	constexpr double NeckHeight = 146.0;
-	const FVector NeckFromEye(-6.0, 0.0, -20.0); // ahead, right, up
-	const FVector Pockets[3] = { FVector(8.5, 15.0, 122.0), FVector(-6.0, 15.0, 96.0), FVector(9.5, 12.0, 64.0) };
+	constexpr double LeansBack = 70.0;            // far more than it could be: so chest, belt and thigh lie one behind the other in his view
+	constexpr double NeckHeight = 118.0;
+	const FVector NeckFromEye(-14.0, 0.0, -30.0); // ahead, right, up
+	const FVector Pockets[3] = { FVector(9.0, 12.5, 97.0), FVector(-8.0, 13.5, 75.0), FVector(14.0, 7.0, 55.0) };
 	// The same three on the standing body everybody else sees: ahead, right, up from the middle of the capsule
-	const FVector OnBody[3] = { FVector(24.0, -7.0, 32.0), FVector(25.0, 5.0, 5.0), FVector(22.0, -9.0, -30.0) };
+	const FVector OnBody[3] = { FVector(12.5, -9.0, 9.0), FVector(13.5, 8.0, -13.0), FVector(7.0, -14.0, -33.0) };
 
 	constexpr double PaddleAt = 27.0; // from the middle of the handle to the middle of the paddle
-	constexpr float PieceSize = 8.f;
+	constexpr float PieceSize = 7.f;
 }
 
 const FTransform& AXRaySearch::DetectorInHand()
@@ -406,9 +406,10 @@ bool AXRaySearch::GetDetectorPlace(FTransform& Out) const
 	const double Away = Along < 0.0 || Along > 3.0 ? 1.0 : FMath::SmoothStep(0.20, 0.46, Off);
 	const FVector Forward = FRotator(0.0, Prisoner->GetActorRotation().Yaw, 0.0).Vector();
 	const FVector Right = FVector::UpVector ^ Forward;
-	const FVector Paddle = On + OutOf * (8.0 + 12.0 * Away) - FVector::UpVector * (FMath::Min(Along, 0.0) * 14.0);
+	const FVector Paddle = On + OutOf * (7.0 + 9.0 * Away) - FVector::UpVector * (FMath::Min(Along, 0.0) * 14.0);
 	// The handle comes from the guard's right hand, which is on the prisoner's left; the flat side looks at the cloth
-	const FVector Shaft = (Right * 0.80 - Forward * 0.60).GetSafeNormal();
+	FVector Shaft = bMine ? Right * 0.45 - Forward * 0.90 : Right * 0.90 - Forward * 0.44;
+	Shaft = (Shaft - OutOf * (Shaft | OutOf) * (bMine ? 1.0 : 0.6)).GetSafeNormal();
 	const FQuat Turn = FRotationMatrix::MakeFromZX(Shaft, -OutOf).ToQuat();
 	Out = FTransform(Turn, Paddle - Shaft * XRaySearch::PaddleAt);
 	return true;
@@ -505,7 +506,7 @@ void AXRaySearch::TactileLocalBegin(ACH_Prisoner* Who)
 	{
 		FrontClothes->Wear(Worn->GetLook());
 	}
-	for (const TCHAR* Bone : { TEXT("Neck"), TEXT("LeftArm"), TEXT("RightArm") })
+	for (const TCHAR* Bone : { TEXT("Neck"), TEXT("LeftArm"), TEXT("RightArm"), TEXT("LeftLeg"), TEXT("RightLeg") })
 	{
 		Front->HideBoneByName(Bone, PBO_None);
 	}
@@ -619,7 +620,7 @@ void AXRaySearch::TactileLocalTick(ACH_Prisoner* Who, float DeltaSeconds, const 
 	if (bLooksDown)
 	{
 		const float Along = FMath::Clamp(SmoothAlong, 0.f, 3.f);
-		Want.Pitch = -56.f + 6.f * Along;
+		Want.Pitch = -62.f + 14.f * FMath::Clamp(Along - 0.4f, 0.f, 1.f);
 		Want.Yaw += FMath::Lerp(-2.5f, 2.f, Along / 3.f) - 2.f * Slide;
 	}
 	const FRotator Is = PC->GetControlRotation();
@@ -660,7 +661,7 @@ void AXRaySearch::ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds)
 		FVector At = PocketAt(Z, Out) + Out * 2.5 + Up * 1.5 + Left * (Nth * 4.5 - 1.0);
 		if (Z == HandZone)
 		{
-			At += (-Left * 11.0 - Out * 3.0) * Slide; // pushed aside, under the cloth
+			At += (-Left * 10.0 - Out * 3.5) * Slide; // pushed aside, under the cloth
 		}
 		Goods[i]->SetVisibility(true);
 		Goods[i]->SetWorldLocationAndRotation(At, Body * FRotator(20.f, 35.f + Nth * 50.f, 12.f).Quaternion());
@@ -677,12 +678,13 @@ void AXRaySearch::ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds)
 	FVector Out;
 	const FVector Pocket = PocketAt(HandZone, Out);
 	const bool bTwitch = L->bHeld && !L->bHidden;
-	const FVector Rest = Pocket + Left * 15.0 + Out * 9.0 - Up * 4.0;
-	const FVector Over = Pocket + Out * 5.0 - Left * (8.0 * Slide);
+	const FVector Rest = Pocket + Left * 13.0 + Out * 7.0;
+	const FVector Over = Pocket + Out * 4.5 + Left * (3.0 - 8.0 * Slide);
 	const FVector At = FMath::Lerp(Rest, Over, static_cast<double>(FMath::Max(Slide, bTwitch ? 0.35f : 0.f)));
-	// The palm lies on the cloth, the fingers point across the body
-	const FQuat Turn = FRotationMatrix::MakeFromXZ(Out, -Left).ToQuat();
-	Hands->HoldSmall(FRYHandRig::Left, ERYHandPose::Cup, FTransform(Turn, At).GetRelativeTransform(FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation())));
+	// The palm on the cloth, the fingers across the chest, the further down the more they point down the leg
+	const FVector Fingers = (-Left - Up * (0.25 + 0.6 * HandZone)).GetSafeNormal();
+	const FQuat Turn = FRotationMatrix::MakeFromXZ(-Out, Fingers ^ -Out).ToQuat();
+	Hands->HoldSmall(FRYHandRig::Left, ERYHandPose::Cup, FTransform(Turn, At).GetRelativeTransform(FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation())), true);
 }
 
 void AXRaySearch::TactileLocalEnd(ACH_Prisoner* Who)
