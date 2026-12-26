@@ -8,6 +8,7 @@
 #include "Core/GS_IslandState.h"
 #include "Environment/IslandSafety.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"

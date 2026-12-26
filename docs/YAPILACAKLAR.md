@@ -4496,11 +4496,12 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     2. Gündüz gölgede kalan yerler görünsün; gece avlunun her köşesine ışık düşsün. (G-186'nın koğuş arkası kaçış yeri loş kalır, simsiyah olmaz.)
     3. Bütün gemilerde güverte, içerisi ve merdivenler aydınlansın; ışık bir lambadan çıksın.
   - **Bitti sayılır:**
-    - [ ] Avlunun gündüz ve gece resimlerinde simsiyah yer yok; peyzaj yere düzgün oturuyor.
-    - [ ] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil.
-    - [ ] Yürüyüş, sahalar ve gardiyan yolu açık.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Avlunun gündüz ve gece resimlerinde simsiyah yer yok; peyzaj yere düzgün oturuyor. (36 resim; koğuş arkası %87 → %27, doğu şeridi %89 → %20, gerisi %0–10 koyu)
+    - [x] Gemilerin gece resimlerinde yürünen hiçbir yer simsiyah değil. (102 resim, gardiyan gemisi gündüz 20 resim; ör. Kara Borsa köşkü %97 → %14, kumarhane merdiveni %49 → %2)
+    - [x] Yürüyüş, sahalar ve gardiyan yolu açık. (kutular karşılaştırıldı, avlu gardiyanı gündüz turunu attı)
+    - [x] Kare süresi önce ve sonra ölçüldü. (gece orta saha 11,2 → 9,0 ms, kantin 10,0 → 9,8 ms, kapı 9,7 → 8,0 ms)
     - [ ] Kullanıcı oyunda gördü.
+  - ⚠️ Kısmen: kullanıcı henüz oyunda görmedi. Avluya 10 gölgesiz duvar lambası eklendi, bu yüzden `test_f7_07_lights` avluda 28 ışık sayıyor (sınır 20); sınır madende bu işten önce de aşılmıştı (31).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

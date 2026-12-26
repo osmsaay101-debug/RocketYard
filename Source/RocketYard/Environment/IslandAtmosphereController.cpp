@@ -252,7 +252,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.78f, 0.56f);
 		T.MoonRot = FRotator(16.f, 70.f, 0.f);
 		T.MoonIntensity = 0.0f;
-		T.SkyIntensity = 0.90f;
+		T.SkyIntensity = 1.35f; // G-187: shade is dim, not black
+		T.CaveSkyScale = 0.55f;
 		T.SkyTint = FLinearColor(0.88f, 0.86f, 0.98f);
 		T.FogDensity = 0.010f;
 		T.FogColor = FLinearColor(0.72f, 0.68f, 0.76f);
@@ -269,7 +270,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.42f, 0.16f);
 		T.MoonRot = FRotator(-14.f, 165.f, 0.f);
 		T.MoonIntensity = 0.25f;
-		T.SkyIntensity = 0.58f;
+		T.SkyIntensity = 0.90f;
+		T.CaveSkyScale = 0.55f;
 		T.SkyTint = FLinearColor(0.88f, 0.50f, 0.46f);
 		T.FogDensity = 0.0115f;
 		T.FogColor = FLinearColor(0.68f, 0.34f, 0.26f);
@@ -288,8 +290,9 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.MoonRot = FRotator(-44.f, 130.f, 0.f);
 		T.MoonIntensity = 1.55f;
 		T.MoonColor = FLinearColor(0.48f, 0.68f, 1.0f);
-		T.SkyIntensity = 0.26f;
-		T.SkyTint = FLinearColor(0.14f, 0.22f, 0.42f);
+		T.SkyIntensity = 0.50f; // G-187: moonlit shade can be read, the night stays blue
+		T.SkyTint = FLinearColor(0.22f, 0.31f, 0.50f);
+		T.CaveSkyScale = 0.30f;
 		T.FogDensity = 0.0135f;
 		T.FogColor = FLinearColor(0.03f, 0.06f, 0.14f);
 		T.NightLightAlpha = 1.0f;
@@ -306,7 +309,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.96f, 0.88f);
 		T.MoonRot = FRotator(20.f, 125.f, 0.f);
 		T.MoonIntensity = 0.0f;
-		T.SkyIntensity = 1.15f;
+		T.SkyIntensity = 1.25f;
+		T.CaveSkyScale = 0.80f;
 		T.SkyTint = FLinearColor(0.88f, 0.95f, 1.0f);
 		T.FogDensity = 0.007f;
 		T.FogColor = FLinearColor(0.44f, 0.68f, 0.90f);
@@ -350,6 +354,7 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		R.MoonIntensity   = FMath::Lerp(A.MoonIntensity, B.MoonIntensity, Alpha);
 		R.SkyIntensity    = FMath::Lerp(A.SkyIntensity, B.SkyIntensity, Alpha);
 		R.SkyTint         = FMath::Lerp(A.SkyTint, B.SkyTint, Alpha);
+		R.CaveSkyScale    = FMath::Lerp(A.CaveSkyScale, B.CaveSkyScale, Alpha);
 		R.FogDensity      = FMath::Lerp(A.FogDensity, B.FogDensity, Alpha);
 		R.FogColor        = FMath::Lerp(A.FogColor, B.FogColor, Alpha);
 		R.NightLightAlpha = FMath::Lerp(A.NightLightAlpha, B.NightLightAlpha, Alpha);
@@ -388,6 +393,7 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		CurrentState.MoonColor       = FMath::Lerp(CurrentState.MoonColor, Target.MoonColor, Alpha);
 		CurrentState.SkyIntensity    = FMath::Lerp(CurrentState.SkyIntensity, Target.SkyIntensity, Alpha);
 		CurrentState.SkyTint         = FMath::Lerp(CurrentState.SkyTint, Target.SkyTint, Alpha);
+		CurrentState.CaveSkyScale    = FMath::Lerp(CurrentState.CaveSkyScale, Target.CaveSkyScale, Alpha);
 		CurrentState.FogDensity      = FMath::Lerp(CurrentState.FogDensity, Target.FogDensity, Alpha);
 		CurrentState.FogColor        = FMath::Lerp(CurrentState.FogColor, Target.FogColor, Alpha);
 		CurrentState.NightLightAlpha = FMath::Lerp(CurrentState.NightLightAlpha, Target.NightLightAlpha, Alpha);
@@ -458,7 +464,7 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 
 	if (SkyLight && SkyLight->GetLightComponent())
 	{
-		SkyLight->GetLightComponent()->SetIntensity(CurrentState.SkyIntensity);
+		SkyLight->GetLightComponent()->SetIntensity(CurrentState.SkyIntensity * FMath::Lerp(1.0f, CurrentState.CaveSkyScale, ACaveEntrancePortalActor::GetCameraCaveAir(GetWorld())));
 		SkyLight->GetLightComponent()->SetLightColor(CurrentState.SkyTint);
 	}
 

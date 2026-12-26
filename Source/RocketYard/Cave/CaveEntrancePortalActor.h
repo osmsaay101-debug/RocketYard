@@ -50,6 +50,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
 	float GetCaveAir(const FVector& Location) const;
 
+	/** G-187: the same where this machine's player looks from; 0 without one */
+	static float GetCameraCaveAir(const UWorld* World);
+
 	/** G-174, for the island's atmosphere: the one fog of the world turns into the cave's where this machine's camera is in the cave */
 	static void BlendFog(const UWorld* World, float& Density, FLinearColor& Color);
 

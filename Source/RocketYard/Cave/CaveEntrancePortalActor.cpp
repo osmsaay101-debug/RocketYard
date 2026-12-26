@@ -147,6 +147,23 @@ void ACaveEntrancePortalActor::BlendFog(const UWorld* World, float& Density, FLi
 	}
 }
 
+float ACaveEntrancePortalActor::GetCameraCaveAir(const UWorld* World)
+{
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	float Air = 0.f;
+	if (PC && PC->PlayerCameraManager)
+	{
+		for (TActorIterator<ACaveEntrancePortalActor> It(World); It; ++It)
+		{
+			if (It->CaveFogDensity > 0.f)
+			{
+				Air = FMath::Max(Air, It->GetCaveAir(PC->PlayerCameraManager->GetCameraLocation()));
+			}
+		}
+	}
+	return Air;
+}
+
 void ACaveEntrancePortalActor::WatchInterior()
 {
 	const bool bThere = IsInteriorStreamingReady();

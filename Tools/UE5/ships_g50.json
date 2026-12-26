@@ -30,5 +30,53 @@
    -5403,
    127
   ]
+ },
+ "more_lights": {
+  "Mafia": [
+   {"name":"glow","lumens":600,"radius":400,"specular":0.3},
+   {"name":"bow","at":[440,20,345],"color":[1,0.578,0.25],"lumens":1500,"radius":480,"specular":0.4},
+   {"name":"aft","at":[-400,-150,350],"color":[1,0.578,0.25],"lumens":1500,"radius":430,"specular":0.4},
+   {"name":"upper","at":[-400,60,560],"color":[1,0.578,0.25],"lumens":1200,"radius":430,"specular":0.4},
+   {"name":"wheelhouse","at":[130,0,620],"color":[1,0.578,0.25],"lumens":700,"radius":280,"specular":0.4}
+  ],
+  "Drunkard": [
+   {"name":"glow","lumens":600,"radius":400,"specular":0.3},
+   {"name":"fore","at":[420,120,360],"color":[1,0.578,0.25],"lumens":1400,"radius":450,"specular":0.4},
+   {"name":"port","at":[270,-130,340],"color":[1,0.578,0.25],"lumens":1000,"radius":400,"specular":0.4},
+   {"name":"stairs","at":[-200,-150,480],"color":[1,0.578,0.25],"lumens":1200,"radius":400,"specular":0.4}
+  ],
+  "Stoner": [
+   {"name":"glow","lumens":500,"radius":380,"specular":0.3},
+   {"name":"waist","at":[130,-20,390],"color":[1,0.578,0.25],"lumens":1300,"radius":430,"specular":0.4},
+   {"name":"terrace","radius":480}
+  ],
+  "Club": [
+   {"name":"glow","at":[120,0,470],"color":[0.6,0.22,1],"lumens":500,"radius":520,"specular":0.4},
+   {"name":"bow","at":[800,0,470],"color":[1,0.4,0.6],"lumens":420,"radius":430,"specular":0.4},
+   {"name":"aft","at":[-600,40,520],"color":[0.6,0.5,1],"lumens":1000,"radius":430,"specular":0.4},
+   {"name":"upper_aft","at":[-560,60,800],"color":[0.35,0.5,1],"lumens":700,"radius":400,"specular":0.4},
+   {"name":"wheelhouse","at":[480,0,770],"color":[0.35,0.6,1],"lumens":600,"radius":280,"specular":0.4}
+  ],
+  "BlackMarket": [
+   {"name":"glow","at":[30,-330,330],"color":[1,0.578,0.25],"lumens":600,"radius":400,"specular":0.4},
+   {"name":"side","at":[-160,-10,380],"color":[1,0.578,0.25],"lumens":1200,"radius":440,"specular":0.4},
+   {"name":"roof","at":[-100,-200,600],"color":[1,0.578,0.25],"lumens":1200,"radius":450,"specular":0.4},
+   {"name":"lookout","at":[-560,-180,600],"color":[1,0.578,0.25],"lumens":900,"radius":300,"specular":0.4},
+   {"name":"waist","at":[300,-90,380],"color":[1,0.578,0.25],"lumens":1200,"radius":430,"specular":0.4}
+  ],
+  "Casino": [
+   {"name":"glow_fore","lumens":320,"radius":420,"specular":0.3},
+   {"name":"glow_aft","lumens":250,"radius":400,"specular":0.3},
+   {"name":"glow_cash","lumens":300,"radius":380,"specular":0.3},
+   {"name":"door","at":[420,0,340],"color":[1,0.578,0.25],"lumens":220,"radius":330,"specular":0.3},
+   {"name":"fore","at":[790,-20,410],"color":[1,0.578,0.25],"lumens":560,"radius":520,"specular":0.4},
+   {"name":"stairs","at":[620,150,640],"color":[1,0.578,0.25],"lumens":500,"radius":430,"specular":0.4},
+   {"name":"side","at":[340,190,640],"color":[1,0.578,0.25],"lumens":400,"radius":380,"specular":0.4},
+   {"name":"side_2","at":[340,-190,640],"color":[1,0.578,0.25],"lumens":400,"radius":380,"specular":0.4}
+  ],
+  "GuardShip": [
+   {"name":"fill","at":[-440,-60,340],"color":[1,0.694,0.4],"lumens":800,"radius":420,"specular":0.4},
+   {"name":"fill_cells","at":[-690,40,340],"color":[1,0.694,0.4],"lumens":600,"radius":380,"specular":0.4}
+  ]
  }
 }
