@@ -26,6 +26,7 @@ NX, NV, CS, ROWS = 28, 22, 7, 19
 TEX = (48, 24)                                                                   # the texture the game writes the knots' ways into; the sides begin at column 30 and 39
 SIDE_COLUMN = {-1: 30, 1: 39}
 GIVE, THICK = 0.10, 0.05
+THICKER = 0.0016                                                                 # the cords had half a pixel at ten metres: one could not see them move
 
 
 def knots():
@@ -243,6 +244,9 @@ def main():
             (s, i, j), a, b = g[1:]
             uv.data[loop.index].uv = ((SIDE_COLUMN.get(s, 0) + i + a + 0.5) / TEX[0], 1 - (j + b + 0.5) / TEX[1])
     cords.data.uv_layers.active_index = 0
+    round_out = [n.vector.copy() for n in cords.data.vertex_normals]
+    for v, n in zip(cords.data.vertices, round_out):
+        v.co += n * THICKER
     everything = set(range(len(me.vertices)))
     cut(cords, everything - net)
     cut(goal, net)

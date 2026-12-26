@@ -42,7 +42,7 @@ protected:
 
 	/** How firmly it holds the ball (1/s2); it gets firmer the deeper the ball is in it */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Football")
-	float Firmness = 700.f;
+	float Firmness = 350.f;
 
 	/** It gives the ball back no faster than this (cm/s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Football")
