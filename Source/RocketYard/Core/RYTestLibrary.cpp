@@ -26,6 +26,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
+#include "Net/VoiceConfig.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FishingBobber.h"
@@ -432,6 +433,18 @@ void URYTestLibrary::PutBootOnForTest(ACH_Prisoner* Prisoner)
 	if (UCOMP_SeaJunk* On = Prisoner && Prisoner->HasAuthority() ? UCOMP_SeaJunk::Of(Prisoner) : nullptr)
 	{
 		On->PutOn(ECaveOddity::YellowBoot);
+	}
+#endif
+}
+
+void URYTestLibrary::SpeakForTest(ACH_Prisoner* Prisoner, float Seconds)
+{
+#if !UE_BUILD_SHIPPING
+	UVOIPTalker* Talker = Prisoner ? Prisoner->FindComponentByClass<UVOIPTalker>() : nullptr;
+	if (Talker && Seconds > 0.f)
+	{
+		Talker->OnAudioComponentEnvelopeValue(nullptr, FMath::FRandRange(0.2f, 0.6f)); // as the voice engine does
+		RunLater(Prisoner->GetWorld(), 0.05f, [Weak = TWeakObjectPtr<ACH_Prisoner>(Prisoner), Seconds]() { SpeakForTest(Weak.Get(), Seconds - 0.05f); });
 	}
 #endif
 }

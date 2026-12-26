@@ -4,6 +4,7 @@
 #include "WorkStations/ToolBench.h" // G-105
 #include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
+#include "Core/COMP_PreGame.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
@@ -458,8 +459,21 @@ void AGM_PrisonIsland::BeginPlay()
 	ApplyPlayerCountScaling();
 	InitializeDailyQuotas();
 	SetupIslandActivities();
+	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
+	{
+		IslandState->PreGame->Begin(SolitaryCell != nullptr); // G-170: the first day waits for the players; only the island has the cell
+	}
 	ApplyPhaseState(EDayPhase::Day);
 	ApplyLoadedSave(); // F6-02
+}
+
+void AGM_PrisonIsland::StartFirstDay()
+{
+	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
+	{
+		IslandState->SetPhaseTimerFrozen(bPhaseTimerFrozen); // an admin may have stopped it for himself
+		ApplyPhaseState(EDayPhase::Day);
+	}
 }
 
 void AGM_PrisonIsland::SetupIslandActivities()
@@ -604,7 +618,7 @@ void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 	// F5-01: the guard ship brings the day shift in the morning and leaves when night falls
 	for (TActorIterator<AGuardShipBase> It(GetWorld()); It; ++It)
 	{
-		if (Phase == EDayPhase::Day)
+		if (Phase == EDayPhase::Day && !IslandState->IsPreGame()) // G-170
 		{
 			It->Voyage->StartArrive();
 		}
@@ -924,6 +938,11 @@ void AGM_PrisonIsland::AdvancePhase()
 	{
 		return;
 	}
+	if (IslandState->IsPreGame())
+	{
+		IslandState->PreGame->StartGame(); // G-170: what comes after the preparation is the first day
+		return;
+	}
 
 	switch (IslandState->CurrentPhase)
 	{
@@ -1076,7 +1095,7 @@ bool AGM_PrisonIsland::IsQuotaItem(FName ItemId) const
 int32 AGM_PrisonIsland::GetRemainingQuota(FName ItemId) const
 {
 	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
-	if (IslandState && IslandState->CurrentPhase != EDayPhase::Night)
+	if (IslandState && IslandState->CurrentPhase != EDayPhase::Night && !IslandState->IsPreGame()) // G-170: nor before the first day
 	{
 		const FName Resource = GetQuotaResource(ItemId);
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)

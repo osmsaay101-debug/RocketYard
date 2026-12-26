@@ -385,7 +385,7 @@ void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 	switch (NewPhase)
 	{
 	case EDayPhase::Day:
-		PhaseLabel = TEXT("GÜNDÜZ");
+		PhaseLabel = CachedIslandState.IsValid() && CachedIslandState->IsPreGame() ? TEXT("HAZIRLIK") : TEXT("GÜNDÜZ"); // G-170
 		break;
 	case EDayPhase::EveningBridgeCheck:
 		PhaseLabel = TEXT("AKŞAM KONTROLÜ");

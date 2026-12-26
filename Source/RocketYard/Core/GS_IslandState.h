@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "GS_IslandState.generated.h"
 
+class UCOMP_PreGame;
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIslandPhaseChanged, EDayPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDailyQuotaUpdated, int32, CurrentQuota, int32, TargetQuota);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDailyQuotasUpdated, const TArray<FResourceQuotaEntry>&, Quotas);
@@ -34,6 +36,14 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
 	bool bPhaseTimerFrozen = false;
+
+	/** G-170: the preparation before the first day, in which the players say that they are ready */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|State")
+	TObjectPtr<UCOMP_PreGame> PreGame;
+
+	/** G-170: the first day has not begun: the clock, the guard ship, the bridge and the quota wait */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|State")
+	bool IsPreGame() const;
 
 	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
 	float FrozenPhaseRemaining = 720.f;

@@ -6,10 +6,41 @@
 #include "GameFramework/PlayerState.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Net/VoiceConfig.h"
+#include "OnlineSubsystemUtils.h"
 #include "Sound/SoundAttenuation.h"
+
+bool FRYVoiceSense::Hear(float Level, double Now, float Quiet, double Hold)
+{
+	// after a longer while the old level says nothing: the first look only remembers it
+	if (Level > Quiet && Level != Last && Now - LookedAt < 1.0)
+	{
+		HeardAt = Now;
+	}
+	Last = Level;
+	LookedAt = Now;
+	return Now - HeardAt < Hold;
+}
 
 UCOMP_ProximityVoice::UCOMP_ProximityVoice()
 {
+}
+
+bool UCOMP_ProximityVoice::IsTalkingNow()
+{
+	const double Now = FPlatformTime::Seconds();
+	UVOIPTalker* Talker = Prisoner()->ProximityVOIPTalker;
+	bool bTalks = Talker && Played.Hear(Talker->GetVoiceLevel(), Now);
+
+	// The engine ties a voice to the first body it came from; after that body is gone only the packets tell
+	const APlayerState* PS = Prisoner()->GetPlayerState();
+	if (PS && PS->GetUniqueId().IsValid() && PS->GetUniqueId().IsV1())
+	{
+		if (const IOnlineVoicePtr Voice = Online::GetVoiceInterface(GetWorld()); Voice.IsValid())
+		{
+			bTalks |= Sent.Hear(Voice->GetAmplitudeOfRemoteTalker(*PS->GetUniqueId()), Now);
+		}
+	}
+	return bTalks;
 }
 
 ACH_Prisoner* UCOMP_ProximityVoice::Prisoner() const
