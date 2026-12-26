@@ -143,10 +143,16 @@ def fill(a, b, words, shot):
             (0.2, lambda: key("E")), (2.2, lambda: T.shot(0, shot + "_filled"))]
 
 
+def seen_by_guest(name):
+    """The colours in the glasses as the guest's world draws them"""
+    at = okey(1).get_actor_location()
+    T.capture(1, at + V(-70, -70, 150), at + V(0, 0, 60), "guest_" + name)
+
+
 def back(names, shot):
     return [(0.2, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: reads("before the saucer", "Bardağı Masaya Koy")), (0.1, lambda: key("E")),
             (1.2, lambda: levels("both glasses are back and full: " + shot, "5 5 5 5")), (0.1, lambda: T.shot(0, shot)),
-            (0.2, lambda: place(okey(0), SIDES[::-1], 95.0)), (1.0, lambda: face_glass(True)), (0.6, lambda: reads("the other one's glass", names[1], names[0])), (0.1, lambda: T.shot(0, shot + "_other"))]
+            (0.2, lambda: place(okey(0), SIDES[::-1], 95.0)), (1.0, lambda: face_glass(True)), (0.6, lambda: reads("the other one's glass", names[1], names[0])), (0.1, lambda: T.shot(0, shot + "_other")), (0.1, lambda: seen_by_guest(shot)), (0.6, lambda: seen_by_guest(shot))]
 
 
 STEPS = [(2.5, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_at(45, -64, 115)), (0.4, buy), (1.2, lambda: face_jar("kivi", "kivi")), (0.6, lambda: reads("no glass", "masadaki boş bardağı getir")),
