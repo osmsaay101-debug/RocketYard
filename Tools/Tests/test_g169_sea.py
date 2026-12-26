@@ -90,7 +90,7 @@ def s_places():
         d = isl.get_shore_distance(at)
         if "guard ship" in name:
             continue  # she is still sailing in: c_ship
-        T.check("free of the shark: " + name, 0 <= d < 2000, "%.0f cm from the shore" % d)
+        T.check("free of the shark: " + name, 0 <= d < 1400, "%.0f cm from the shore" % d)
     S["back0"] = isl.get_times_put_back()
     S["below"] = BELOW[0][1]
     move(0, LEGAL[0][1])
@@ -130,7 +130,7 @@ def c_host_back():
     T.check("the host is back where he stood", flat(at, S["stood"]) < 60 and abs(at.z - S["stood"].z) < 60, "%.0f cm off" % flat(at, S["stood"]))
     # Out to sea, both at once
     isl = island()
-    for k, at, way, far in ((1, V(-10700, -7000, 20), V(-1, 0, 0), 2750), (0, V(-11500, -12000, 20), V(-1, 0, 0), 2700)):
+    for k, at, way, far in ((1, V(-10700, -7000, 20), V(-1, 0, 0), 1650), (0, V(-11500, -12000, 20), V(-1, 0, 0), 1600)):
         while isl.get_shore_distance(at) < far:
             at = at + way * 50
         T.log("%s goes to sea at %.0f %.0f, %.0f cm from the shore" % (T.side(k), at.x, at.y, isl.get_shore_distance(at)))
@@ -198,7 +198,7 @@ def c_ship():
             d = island().get_shore_distance(at)
             T.log("the guard ship is %s, %s: %.0f cm" % (state, name, d))
             if state == "DOCKED":
-                T.check("free of the shark: " + name, 0 <= d < 2000, "%.0f cm from the shore" % d)
+                T.check("free of the shark: " + name, 0 <= d < 1400, "%.0f cm from the shore" % d)
 
 
 def c_host():

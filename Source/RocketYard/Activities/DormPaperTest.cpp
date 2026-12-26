@@ -152,11 +152,11 @@ bool FRYDormPaperTest::RunTest(const FString& Parameters)
 
 		Wait(0.1f);
 		TestFalse(TEXT("a resting roll does not tick"), Roll->IsActorTickEnabled());
-		TestEqual(TEXT("prompt of a full roll"), Prompt(), FString(TEXT("[E] Ruloyu Cevir")));
+		TestEqual(TEXT("prompt of a full roll"), Prompt(), FString(TEXT("[E] Ruloyu Çevir")));
 		Shoot(TEXT("1_full"));
 
 		Roll->UsePaper();
-		TestEqual(TEXT("prompt while it turns"), Prompt(), FString(TEXT("[E] Kagidi Kopar")));
+		TestEqual(TEXT("prompt while it turns"), Prompt(), FString(TEXT("[E] Kağıdı Kopar")));
 		Wait(0.8f);
 		const float Early = Roll->ShownLength, Turn = Roll->ShownTurn;
 		TestTrue(TEXT("paper runs off and the roll turns"), Early > 10.f && Early < Roll->SheetLength && Turn > 0.5f);
@@ -187,7 +187,7 @@ bool FRYDormPaperTest::RunTest(const FString& Parameters)
 			Last = Radius();
 			if (Roll->Paper.TearsLeft == Roll->TearsPerRoll / 2) { Shoot(TEXT("5_half")); }
 		}
-		TestEqual(TEXT("prompt of an empty roll"), Prompt(), FString(TEXT("Kagit Bitti")));
+		TestEqual(TEXT("prompt of an empty roll"), Prompt(), FString(TEXT("Kağıt Bitti")));
 		TestFalse(TEXT("no sheet on an empty roll"), Roll->CordMesh->IsVisible());
 		Shoot(TEXT("7_empty"));
 		Roll->UsePaper();

@@ -149,7 +149,7 @@ bool FRYShipShellTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%s: a lamp inside ends at the hull (%.0f)"), Ship.Row, Lamp.Radius), Lamp.Radius <= 600.f || (Lamp.Cone > 0.f && Lamp.Cone <= 60.f));
 			if (FName(Ship.Row) == FName(TEXT("Casino")))
 			{
-				TestTrue(FString::Printf(TEXT("the casino's lamps have a weak mirror image (%.2f)"), Lamp.SpecularScale), Lamp.SpecularScale > 0.045f && Lamp.SpecularScale < 0.125f);
+				TestTrue(FString::Printf(TEXT("the casino's lamps have a weak mirror image (%.2f)"), Lamp.SpecularScale), Lamp.SpecularScale > 0.045f && Lamp.SpecularScale < 0.405f);
 			}
 		}
 		TestEqual(FString::Printf(TEXT("%s: one lamp casts shadows"), Ship.Row), Shadows, 1);

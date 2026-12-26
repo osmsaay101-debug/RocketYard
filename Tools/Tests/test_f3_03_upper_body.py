@@ -235,7 +235,7 @@ def layer_report(name, k, want_upper, min_speed):
 
 
 def s_swing():
-    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing", 0.0)
+    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing false", 0.0)
 
 
 def s_shove():

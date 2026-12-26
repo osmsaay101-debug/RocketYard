@@ -65,8 +65,8 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	// F1-12: Stash arrays and personal cash replicate strictly to owning client (COND_OwnerOnly)
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SecretStash, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, PersonalBlackMarketCoins, COND_OwnerOnly);
-	DOREPLIFETIME(UCOMP_PrisonerStash, SuspicionLevel);
-	DOREPLIFETIME(UCOMP_PrisonerStash, bHasXRayProofBag);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SuspicionLevel, COND_OwnerOnly); // G-176: nobody reads from another who is smuggling
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, bHasXRayProofBag, COND_OwnerOnly);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSoilVacuum);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasChainSaw);
@@ -626,6 +626,12 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot, int32 QuantityToDrop)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// G-176: knocked down or searched he cannot throw it away before the guard has it
+	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner()); Prisoner && (Prisoner->IsTased() || Prisoner->IsGettingUp() || Prisoner->IsHandsUp()))
 	{
 		return;
 	}

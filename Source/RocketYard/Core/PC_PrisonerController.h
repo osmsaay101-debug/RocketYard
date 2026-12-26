@@ -123,9 +123,6 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
 	void Server_ConfirmRocketLaunch(ARocketSiteBase* RocketSite);
 
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
-	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);
-
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnOpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 

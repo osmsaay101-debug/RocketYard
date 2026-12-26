@@ -80,6 +80,13 @@ void UCOMP_PrisonerCarry::Server_AttachCarriedActor_Implementation(AActor* Targe
 		return;
 	}
 
+	// G-176: contraband goes into the bag, where searches find it and the bars are checked (AItemPickupActor)
+	const AItemPickupActor* Item = Cast<AItemPickupActor>(TargetActor);
+	if (!MayDrop() || WhatIsInHands() != ERYInHands::Nothing || (Item && Item->bIsContraband))
+	{
+		return;
+	}
+
 	AttachCheckedActor(TargetActor);
 }
 

@@ -4348,7 +4348,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - ⚠️ Kısmen: rulet, pişti, vagon ve sepetle kopma yalnız kodda incelendi. Bağlantı kapanmadan geri dönme editörde denenemiyor, Steam üzerinden denenmedi. Gün ortası kayıt açılınca gün saati ve maden baştan başlar; hücre cezası kayda girmez.
   - **Not:** Bu değişiklikten önce de kalan testler: `Guard.Throw`, `DormPaper`, `DropKey`, `RockVein`, `test_f6_01_rejoin.py` (şüphe puanı kendiliğinden azaldığı için).
 
-- [ ] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-176-denetim
+- [x] **G-176** Final Otomatik Genel Bug & Regresyon Denetimi — ✅ 2026-12-26 · Kişi 3 · 32a4772e · PR #211
   - **Sahip rolü:** Kişi 3 · **Boyut:** M
   - **Sorun:** (kullanıcının 2026-12-26 gecesi için verdiği liste) aşağıdaki maddeler.
   - **Yapılacak:**
@@ -4357,13 +4357,23 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
        - Tüm birim testleri (`RocketYard.*`), yeni PIE testleri (normal + `-PktLag=150`) ve `run_smoke_test.ps1` **14/14 PASS**.
        - Bulunan teknik hataları kapatıp temiz, derlenmiş DLL ile `origin/main`'e push'la ve sabah okunacak kısa özet raporu yaz.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Bütün `RocketYard.*` birim testleri geçiyor.
-    - [ ] Yeni PIE testleri normal ve `-PktLag=150` ile geçiyor.
-    - [ ] Duman testi 14/14.
-    - [ ] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Bütün `RocketYard.*` birim testleri geçiyor.
+    - [x] Yeni PIE testleri normal ve `-PktLag=150` ile geçiyor.
+    - [x] Duman testi 14/14.
+    - [x] Bulunan hatalar kapatıldı, derlenmiş DLL main'de, özet yazıldı.
   - **Not:** kullanıcı henüz oyunda denemedi.
   - ⚠️ Kısmen: Kullanıcının isteğiyle 2026-12-26 09:10'da duruldu; başlanmadı.
+  - **Sonuç (özet):** 79 sunucu çağrısının hepsi ve yeni kodun çoğu okundu. Bulunup kapatılanlar:
+    1. Şoktayken, yerden kalkarken veya eller yukarıdayken çantadan kaçak atılabiliyordu; arama ve el koyma boşa gidiyordu. Artık atılamıyor.
+    2. Her oyuncunun tam şüphe değeri ve röntgen geçirmez çantası herkesin makinesine gidiyordu. Artık yalnız sahibine gidiyor.
+    3. Hiçbir yerden çağrılmayan ihbar çağrısı (`Server_SnitchOnPlayer`) hileli istemciye sınırsız kota ve şüphe sıfırlama veriyordu. Silindi.
+    4. Taşıma çağrısı (`Server_AttachCarriedActor`) kaçağı parmaklıktan ve aramadan geçirebiliyordu. Artık kaçak eşyayı ve dolu elleri reddediyor.
+    5. Okey ve pişti/batak masası, dağıtan o an masada oturmuyorsa sunucuyu çökertiyordu. Artık dağıtmıyor.
+    6. Küçükler: rulette 256. turda top kaybolması, kapanan dünyaya karakter parçası takılması, ekranı olmayan oyuncuya top işareti kurulması.
+  - **Test:** birim testleri 67/67; duman 14/14. 16 yeni oyun testi (G-166…G-188, bilek güreşi) hem normal hem `-PktLag=150` ile geçti. Eskimiş 10 test bugünkü kurallara göre düzeltildi (köpekbalığı sınırı, Türkçe yazılar, alet yuvası, gemi lambaları vb.).
+  - **Not:** F2–F7 ve G-01…G-90 oyun testlerinin çoğu bu turda çalıştırılmadı. `RYFirstPersonHands`, `RYHandRig` ve bazı iş istasyonlarındaki değişiklikler denetimde okunmadı.
+  - **Karar bekleyen:** F10 yönetici paneli herkese açık (G-104'te böyle istendi), yani her misafir para verip evre atlatabilir. Oyuncu istatistikleri (satılan kaçak, kazanç) maç boyunca herkesin makinesine gidiyor; ekranda yalnız maç sonunda görünüyor.
 
 - [x] **G-177** Balıkçılık Kalan Hatalar & Tempo Dengelemesi — ✅ 2026-12-26 · Kişi 3 · 44385aa6 · PR #193
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSurgery.*`, `WorkStations/FishFight.*`, `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerInteraction.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Data/DT_FishFight.csv`

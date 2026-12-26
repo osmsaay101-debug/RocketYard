@@ -92,6 +92,14 @@ def to_ball(k):
     place(k, V(b.x, b.y - 95, RING.z + 95))
 
 
+def back_to_court():
+    """The ball lies still on the court again (it would roll on with the speed of the throw)"""
+    L.move_later(ball(0, False), RING + V(0, -600, 15), 0.0)
+    body = ball(0, False).get_component_by_class(unreal.SphereComponent)
+    body.set_all_physics_linear_velocity(V(0, 0, 0))
+    body.set_all_physics_angular_velocity_in_degrees(V(0, 0, 0))
+
+
 def holds(k):
     c = srv(k).get_carried_actor()
     return c is not None and c == ball(0, False)
@@ -156,7 +164,7 @@ STEPS = [
     (0.1, lambda: T.check("the guest sees the ball go down and up", S["low"] < 45 and S["high"] > 75, "%.0f .. %.0f" % (S["low"], S["high"]))), (0.1, lambda: T.check("it stays his", holds(0))),
     (0.2, lambda: right(0)), (0.05, lambda: beside("other_1", 1, 0)), (0.12, lambda: beside("other_2", 1, 0)), (0.12, lambda: beside("other_3", 1, 0)),
     (0.8, lambda: look(0, RING + V(0, 0, 420))), (0.3, lambda: left(0, True)), (0.75, lambda: T.shot(0, "line")), (0.15, lambda: T.shot(0, "line_2")),
-    (0.1, lambda: left(0, False)), (2.0, lambda: L.move_later(ball(0, False), RING + V(0, -600, 15), 0.0)), (0.6, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
+    (0.1, lambda: left(0, False)), (2.0, back_to_court), (0.1, back_to_court), (0.6, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
     ("until", 4, lambda: holds(0), "the host has it again"), (0.2, lambda: place(0, RING + V(0, -750, 95))), (0.2, lambda: place(1, RING + V(0, -200, 95))), (0.8, lambda: look(0, srv(1).get_actor_location())),
     (0.5, lambda: T.shot(0, "hand_pass")), (0.3, lambda: L.press_game_key(T.pc(0), "E")), ("until", 3, lambda: holds(1), "the guest catches the pass"),
     (0.8, lambda: look(1, RING + V(350, -900, 260))), (0.4, lambda: left(1, True)), (0.7, release), during(2.5, follows),

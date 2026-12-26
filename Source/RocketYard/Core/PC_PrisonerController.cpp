@@ -371,28 +371,3 @@ void APC_PrisonerController::Server_SetAvatar_Implementation(const FRYAvatar& Lo
 	}
 }
 
-void APC_PrisonerController::Server_SnitchOnPlayer_Implementation(APlayerState* TargetPlayer)
-{
-	if (!TargetPlayer || TargetPlayer == PlayerState)
-	{
-		return;
-	}
-
-	ACH_Prisoner* MyPrisoner = Cast<ACH_Prisoner>(GetPawn());
-	ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(TargetPlayer->GetPawn());
-	if (!MyPrisoner || !TargetPrisoner || !MyPrisoner->GetStashComponent() || !TargetPrisoner->GetStashComponent())
-	{
-		return;
-	}
-
-	if (TargetPrisoner->GetStashComponent()->HasContraband())
-	{
-		MyPrisoner->GetStashComponent()->ResetSuspicion();
-		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
-		{
-			GM->AddDailyQuotaProgress(5);
-		}
-		TargetPrisoner->GetStashComponent()->AddSuspicion(40.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("İhbar başarılı: Şüphen sıfırlandı, +5 Kota!")), ENotifySeverity::Success);
-	}
-}

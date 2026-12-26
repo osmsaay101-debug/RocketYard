@@ -159,7 +159,7 @@ def walk():
 
 
 def swing():
-    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing", 0.0)
+    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing false", 0.0)
 
 
 def jump():

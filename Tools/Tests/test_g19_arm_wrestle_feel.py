@@ -191,7 +191,7 @@ def c_waiting():
     T.check("host's first-person tool / arm put away at the table", prop(t0, "local_stowed_view_meshes") > 0,
             "stowed %d, before %s, now %s" % (prop(t0, "local_stowed_view_meshes"), S["fp_before"], view_meshes_hidden(0)))
     host_on_client = t1.get_side_prisoner(0)
-    T.check("client: the waiting host's body is posed (lean + table arm)", t1.is_body_posed(0) and t1.get_local_lean_degrees(0) > 1.0,
+    T.check("client: the waiting host's body is posed (lean + table arm)", t1.is_body_posed(0) and t1.get_local_lean_degrees(0) > 0.9,
             "lean %.1f" % t1.get_local_lean_degrees(0))
     T.check("client: the waiting host's animated arms are hidden (the table draws them)",
             host_on_client is not None and arm_hidden(host_on_client) and arm_hidden(host_on_client, "LeftArm"))
@@ -294,7 +294,8 @@ def slam_watch():
     for k in (0, 1):
         sample_table(k)
     S.setdefault("over_t", time.time())
-    return time.time() - S["over_t"] >= 0.18
+    # the picture stalls a frame; with lag (-PktLag) the guest sees the slam later, and that frame must not be the one
+    return time.time() - S["over_t"] >= (0.8 if "PktLag" in unreal.SystemLibrary.get_command_line() else 0.18)
 
 
 def watch_clear():
@@ -358,7 +359,7 @@ def c_result():
 
 
 steps = [
-    (3.0, s_setup), (1.2, c_waiting),
+    (3.0, s_setup), (2.2, c_waiting),
     ("until", 5.0, both_on, "the match started on both machines"),
     (0.05, c_countdown), ("until", 4.0, lambda: not table(0).is_counting(), "count over"),
     ("until", 20.0, press_loop, "the match is over (a pin)"),

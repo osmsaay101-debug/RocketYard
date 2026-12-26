@@ -379,6 +379,10 @@ bool AOkeyTable::Deal(int32 Seat)
 	{
 		Dealer = (Now.IndexOfByKey(static_cast<int32>(Shown.Dealer)) + 1) % Now.Num();
 	}
+	if (Dealer == INDEX_NONE)
+	{
+		return false; // G-176: whoever asked for it does not sit here any more
+	}
 	const FRYOkeyPoints Worth = RYOkeyTable::PointsOf(WinPoints, DoubleWinPoints, IndicatorPoints, OpenSum, OpenPairs, PenaltyPoints);
 	Rules = FRYOkeyGame();
 	if (!Rules.Start(Shown.bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, Now.Num(), (Dealer + 1) % Now.Num(), &ASeatedGameTable::RandomBits, Worth))

@@ -47,12 +47,19 @@ def hud(k):
     return unreal.WidgetLibrary.get_all_widgets_of_class(T.world(k), unreal.WBP_TactileHud, False)[0]
 
 
+def guest_side(cls=unreal.OkeyTable, k=1):
+    """(his stool, the way from the table to it): he may take the one beside it"""
+    at = table(0, cls).get_actor_transform().inverse_transform_location(srv(k).get_actor_location())
+    return max(((0, V(-1, 0, 0)), (1, V(0, 1, 0)), (2, V(1, 0, 0)), (3, V(0, -1, 0))), key=lambda s: s[1].x * at.x + s[1].y * at.y)
+
+
 def guest_sees(name, cls=unreal.OkeyTable, narrow=False):
     """What the guest's machine draws, from his seat (stool 2 or, at 4 : 3, the same height of the picture)"""
     fov = 2.0 * math.degrees(math.atan(math.tan(math.radians(FOV * 0.5)) * 0.75)) if narrow else FOV
     a = table(1, cls).get_actor_transform()
-    eye = V(-EYE[0], 0.0, EYE[1])
-    ahead = eye + V(-math.cos(math.radians(PITCH)), 0.0, math.sin(math.radians(PITCH))) * 100.0
+    way = guest_side(cls)[1]
+    eye = way * -EYE[0] + V(0, 0, EYE[1])
+    ahead = eye + way * (-100.0 * math.cos(math.radians(PITCH))) + V(0, 0, 100.0 * math.sin(math.radians(PITCH)))
     old = T._CAPS.get(1)
     if old and abs(old.capture_component2d.get_editor_property("fov_angle") - fov) > 0.5:
         T._CAPS.pop(1)
@@ -76,6 +83,7 @@ def c_sit():
 
 def deal(hundred, seat):
     S["loose"] = table(0).deal_for_test(hundred, seat)
+    T.log("host and guest sit on stools %d and %d" % (guest_side(k=0)[0], guest_side()[0]))
     T.check("a known hand is dealt", S["loose"] >= 0, str(S["loose"]))
 
 
@@ -142,10 +150,10 @@ O, P = unreal.OkeyTable, unreal.PistiTable
 T.run("g174_tables", [
     (2.5, lambda: place(O)), (0.8, lambda: look(O)), (0.5, lambda: use(0)), (0.8, lambda: look(O)), (0.3, lambda: use(1)), (2.0, c_sit),
     # plain okey: the guest finishes
-    (0.5, lambda: deal(False, 2)), (9.0, lambda: c_hand("Per")), (1.0, finish), (2.5, lambda: c_open("finished", 14, 2.0)),
+    (0.5, lambda: deal(False, guest_side()[0])), (9.0, lambda: c_hand("Per")), (1.0, finish), (2.5, lambda: c_open("finished", 14, 2.0)),
     (0.6, lambda: guest_sees("finished_guest_4x3", narrow=True)), (0.4, info), (0.6, lambda: c_info(True)), (0.8, info), (0.5, lambda: c_info(False)),
     # 101: the host opens and throws one away
-    (2.0, lambda: deal(True, 0)), (11.0, lambda: c_hand("Seri")), (1.0, lay), (1.5, throw), (2.0, lambda: c_open("hundred", 17, 1.2)), (1.0, up),
+    (2.0, lambda: deal(True, guest_side(k=0)[0])), (11.0, lambda: c_hand("Seri")), (1.0, lay), (1.5, throw), (2.0, lambda: c_open("hundred", 17, 1.2)), (1.0, up),
     # the card table
     (1.5, lambda: place(P)), (0.8, lambda: look(P)), (0.5, lambda: use(0)), (0.8, lambda: look(P)), (0.3, lambda: use(1)), (2.0, lambda: call(0, "Debug_LocalInput 0")),
     (5.0, lambda: c_cards("pisti"))] + [(0.35, play)] * 14 + [(1.0, lambda: c_cards("pisti_later")), (1.0, unit), (40.0, lambda: None)])
