@@ -310,9 +310,12 @@ def gem_out():
         return True
     S["tries"] += 1
     if not S["aside"]:
-        i = max((j for j in range(len(organs)) if organs[j].z % 100 != 7 and abs(organs[j].x) < 4.0), key=lambda j: organs[j].z // 100)
+        # the hand takes whatever lies on top: one whose middle nothing covers, not the green one
+        free = [j for j in range(len(organs)) if organs[j].z % 100 != 7 and abs(organs[j].x) < 6.0
+                and not any(q.z // 100 > organs[j].z // 100 and q.w == 0 and abs(q.x - organs[j].x) < 3.2 and abs(q.y - organs[j].y) < 2.4 for q in organs)]
+        i = max(free or [j for j in range(len(organs)) if organs[j].z % 100 != 7], key=lambda j: organs[j].z // 100)
         o = organs[i]
-        y = 3.9 if o.y >= 0 else -3.9
+        y = (3.9 if abs(o.x) < 4.0 else 3.1) * (1 if o.y >= 0 else -1)     # the belly is narrower at its ends
         S["pushed"] = (i, y)
         S["plan"] = [(o.x, o.y, 1), (o.x, (o.y + y) / 2), (o.x, y), (o.x, y, 0)]
         return False
