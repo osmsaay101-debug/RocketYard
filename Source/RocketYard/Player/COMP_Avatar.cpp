@@ -267,6 +267,11 @@ bool UCOMP_Avatar::Wear(const FRYAvatar& InLook)
 
 void UCOMP_Avatar::PutOn()
 {
+	// G-176: the meshes may arrive when the match is over and its world is being cleaned up
+	if (const UWorld* World = GetWorld(); !World || World->bIsTearingDown || !World->bIsWorldInitialized)
+	{
+		return;
+	}
 	if (!Leader || !Leader->GetOwner())
 	{
 		return;

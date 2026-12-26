@@ -50,7 +50,7 @@ def hud(k):
 def guest_side(cls=unreal.OkeyTable, k=1):
     """(his stool, the way from the table to it): he may take the one beside it"""
     at = table(0, cls).get_actor_transform().inverse_transform_location(srv(k).get_actor_location())
-    return max(((0, V(-1, 0, 0)), (1, V(0, -1, 0)), (2, V(1, 0, 0)), (3, V(0, 1, 0))), key=lambda s: s[1].x * at.x + s[1].y * at.y)
+    return max(((0, V(-1, 0, 0)), (1, V(0, 1, 0)), (2, V(1, 0, 0)), (3, V(0, -1, 0))), key=lambda s: s[1].x * at.x + s[1].y * at.y)
 
 
 def guest_sees(name, cls=unreal.OkeyTable, narrow=False):
