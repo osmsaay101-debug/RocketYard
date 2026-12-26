@@ -4518,6 +4518,15 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Kullanıcı oyunda denedi.
   - ⚠️ Kısmen: kod 5a79c6a4, PR #207. Kullanıcı henüz oyunda denemedi; maçtaki hatalı yürüme, asist, pas isteme ve rakip önündeyken sapma oyunda denenmedi.
 
+- [ ] **G-189** Avludaki G-187 peyzajı geri alınsın — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-189-peyzaj-geri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland/*Garden*`, G-187 betikleri
+  - **Sorun:** (2026-12-26, kullanıcı) avlu botanik bahçesine dönmüş; eskisi güzeldi, yalnız biraz düzeltme istenmişti.
+  - **Yapılacak:** Avlu peyzajdan önceki hâline döner. G-187'nin ışığı (duvar lambaları, gölge dolgusu, gemi lambaları) kalır.
+  - **Bitti sayılır:**
+    - [ ] Haritada G-187 bitkisi, saksısı, çiti ve taşı yok; eski ağaç ve çalılar yerinde.
+    - [ ] Lambalar ve gölge ışığı duruyor, ada açılıyor.
+    - [ ] Kullanıcı oyunda gördü.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
