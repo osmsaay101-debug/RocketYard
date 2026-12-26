@@ -66,9 +66,9 @@ private:
 
 namespace RYGuardTurn
 {
-	/** The best of these places for a visit: about Wanted (cm) away from Aim, and nobody else much nearer than that either. Not = where he
-	 *  stands already. INDEX_NONE without places */
-	ROCKETYARD_API int32 PickStand(TConstArrayView<FVector> Places, const FVector& Aim, TConstArrayView<FVector> Others, double Wanted, int32 Not);
+	/** The best of these places for a visit: about Wanted (cm) away from Aim, the way there from Here does not lead right past him, and nobody
+	 *  else is much nearer than that either. Not = where he stands already. INDEX_NONE without places */
+	ROCKETYARD_API int32 PickStand(TConstArrayView<FVector> Places, const FVector& Here, const FVector& Aim, TConstArrayView<FVector> Others, double Wanted, int32 Not);
 
 	/** Which work place the next visit goes to: those with people first, the suspicious ones more often, but everybody gets his turn.
 	 *  Suspicion: of the worst one there, below 0 = nobody. Since: seconds since the last visit. Closed: a guard is there or has just been.

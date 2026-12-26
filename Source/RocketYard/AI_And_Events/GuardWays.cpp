@@ -93,7 +93,7 @@ int32 RYGuardWays::AreaAt(const FVector& Where)
 	for (int32 i = 0; i < Areas.Num(); ++i)
 	{
 		const double Off = FVector::Dist2D(Areas[i].Middle, Where);
-		if (Off < Areas[i].Radius && Off < Nearest && FMath::Abs(Areas[i].Middle.Z - Where.Z) < 900.0)
+		if (Off < Areas[i].Radius && Off < Nearest && FMath::Abs(Areas[i].Middle.Z - Where.Z) < 500.0) // the mine is 8 m below its entrance
 		{
 			Nearest = Off;
 			Best = i;

@@ -13,6 +13,7 @@
 #include "Core/GS_IslandState.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -206,7 +207,7 @@ void AAI_GuardPatrol::PickNextStand(bool bStrolls)
 	const EGuardBand Band = Rules.GetBand(GuardTurnsLocal::SuspicionOf(For));
 	const double Wanted = !For || Post == EGuardPost::Bridge ? 0.0 : (Band >= EGuardBand::High ? 400.0 : Rules.GetVisitDistance(Band));
 	const int32 Now = bStrolls ? GuardTurnsLocal::NearestOf(Stands, TurnStand) : INDEX_NONE;
-	const int32 Next = RYGuardTurn::PickStand(Stands, For && Post != EGuardPost::Bridge ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
+	const int32 Next = RYGuardTurn::PickStand(Stands, GetActorLocation(), For && Post != EGuardPost::Bridge ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
 	if (Next != INDEX_NONE)
 	{
 		TurnStand = Stands[Next];
@@ -569,8 +570,6 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 	ChestLamp->SetAttenuationRadius(Rules.TorchReach);
 	ChestLamp->SetIntensity(16000.f);
 	ChestLamp->SetVisibility(true);
-	// His steps come from the animation: it has to go on where nobody looks, or he comes round the corner without a sound
-	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 	if (FootstepsComponent && !FootstepsComponent->StepAttenuation)
 	{
 		USoundAttenuation* Reach = NewObject<USoundAttenuation>(FootstepsComponent);
@@ -607,7 +606,17 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 
 void AAI_GuardPatrol::HoldTorch()
 {
-	if (TorchMesh && GetMesh()->WasRecentlyRendered(0.3f))
+	if (!TorchMesh)
+	{
+		return;
+	}
+	// His steps come from the animation. It has to go on where nobody looks, or he comes round the corner without a sound; but only while
+	// somebody on this machine is near enough to hear them
+	const APlayerController* Local = GetWorld()->GetFirstPlayerController();
+	const AActor* Ear = Local ? Local->GetViewTarget() : nullptr;
+	const bool bHeard = Ear && FVector::DistSquared(Ear->GetActorLocation(), GetActorLocation()) < FMath::Square(FGuardRulesRow::Get().StepReach + 300.f);
+	GetMesh()->VisibilityBasedAnimTickOption = bHeard ? EVisibilityBasedAnimTickOption::AlwaysTickPose : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	if (GetMesh()->WasRecentlyRendered(0.3f))
 	{
 		// In his left fist, and wherever that swings it points ahead
 		const FVector Ahead = FRotator(-9.f, GetActorRotation().Yaw, 0.f).Vector();

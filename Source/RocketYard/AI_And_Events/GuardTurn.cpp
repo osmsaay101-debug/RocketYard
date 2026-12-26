@@ -89,8 +89,9 @@ float FGuardTricks::Take(EGuardTrick Kind, double Now, const FGuardRulesRow& Rul
 	return Seconds;
 }
 
-int32 RYGuardTurn::PickStand(TConstArrayView<FVector> Places, const FVector& Aim, TConstArrayView<FVector> Others, double Wanted, int32 Not)
+int32 RYGuardTurn::PickStand(TConstArrayView<FVector> Places, const FVector& Here, const FVector& Aim, TConstArrayView<FVector> Others, double Wanted, int32 Not)
 {
+	const auto Flat = [](const FVector& P) { return FVector(P.X, P.Y, 0.0); };
 	int32 Best = INDEX_NONE;
 	double Least = TNumericLimits<double>::Max();
 	for (int32 i = 0; i < Places.Num(); ++i)
@@ -99,6 +100,7 @@ int32 RYGuardTurn::PickStand(TConstArrayView<FVector> Places, const FVector& Aim
 		// Too near is worse than too far: at that distance he would already search or breathe down his neck
 		double Bad = Off < 0.0 ? -3.0 * Off : Off;
 		Bad += 3.0 * FMath::Max(0.0, 0.7 * Wanted - GuardTurnLocal::Nearest(Places[i], Others));
+		Bad += 3.0 * FMath::Max(0.0, 0.7 * Wanted - FMath::PointDistToSegment(Flat(Aim), Flat(Here), Flat(Places[i])));
 		Bad += i == Not ? 400.0 : 0.0; // he strolls a little
 		if (Bad < Least)
 		{

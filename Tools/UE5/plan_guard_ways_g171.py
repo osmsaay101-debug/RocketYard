@@ -17,8 +17,9 @@ STEP, X0, Y0 = D["step"], D["x0"], D["y0"]
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 C = {(c[0], c[1]): (c[2], c[3], c[4]) for c in D["cells"]}      # height, open steps, room for 110 cm around
 
-# name, middle, radius of the work place, how many spots
-AREAS = [("Farm", -6780, -11400, 2600, 7), ("Logging", -1500, -3000, 2600, 7), ("PierShore", -8700, -6900, 2300, 7), ("MineEntrance", -1800, 2400, 2600, 6)]
+# name, middle, radius of the work place, how many spots, squares of room around a spot, height above or below the middle
+AREAS = [("Farm", -6780, -11400, 2600, 7, 2, 700), ("Logging", -1500, -3000, 2600, 7, 2, 700), ("PierShore", -8700, -6900, 2300, 7, 2, 700),
+         ("MineEntrance", -1800, 2400, 2600, 6, 1, 300)]     # a ramp, 5 m wide: not the slopes above it
 BREAKS = [("Crossing", -2600, -5200), ("RoadSouth", -1800, -8400), ("RoadWest", -4200, -6400), ("StationHead", -1800, 800), ("BridgeRoad", 1200, -13600), ("FarmRoad", -4400, -9600)]
 
 pos = lambda c: (X0 + c[0] * STEP, Y0 + c[1] * STEP)
@@ -65,13 +66,16 @@ def straight(a, b):
     return True
 
 
-def way(a, goals):
-    """Shortest ways from a to all goals; squares near a wall cost more"""
+def way(a, goals, first=False):
+    """Shortest ways from a to all goals (or to the first one only); squares near a wall cost more"""
     cost, before, todo, left = {a: 0.0}, {}, [(0.0, a)], set(goals)
     while todo and left:
         k, c = heapq.heappop(todo)
         if k > cost[c]:
             continue
+        if first and c in left:
+            goals = [c]
+            break
         left.discard(c)
         for dx, dy in DIRS:
             n = (c[0] + dx, c[1] + dy)
@@ -102,12 +106,12 @@ def corners(path):
 
 
 places, breaks, areas = [], [], []                       # squares; squares; (name, middle, radius)
-for name, x, y, radius, many in AREAS:
+for name, x, y, radius, many, least, height in AREAS:
     m = nearest(x, y, 0)
     if m is None:
         print("AREA", name, "has no ground near its middle")
         continue
-    inside = [c for c in C if dist(c, m) < radius - 200 and room[c] >= 2 and abs(C[c][0] - C[m][0]) < 700]
+    inside = [c for c in C if dist(c, m) < radius - 200 and room[c] >= least and abs(C[c][0] - C[m][0]) < height]
     picked = []
     while inside and len(picked) < many:                 # each one as far as possible from those before
         best = max(inside, key=lambda c: min([dist(c, p) for p in picked] or [-dist(c, m)]))
@@ -162,13 +166,30 @@ for d, i, j in pairs:
     if d < 4500 and not around(i, j, d * 1.08) and straight(places[i], places[j]) and straight(places[j], places[i]):
         links[i][j] = links[j][i] = d
 
-# whatever still hangs in pieces is joined over its corners' squares
-seen, todo = {0}, [0]
-while todo:
-    for b in links[todo.pop()]:
-        if b not in seen:
-            seen.add(b)
-            todo.append(b)
+def piece(i):
+    seen, todo = {i}, [i]
+    while todo:
+        for b in links[todo.pop()]:
+            if b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return seen
+
+
+# whatever still hangs in pieces is joined by the corners of its shortest way to the rest
+seen = piece(0)
+for i in range(len(places)):
+    if i not in seen:
+        for p in way(places[i], [places[k] for k in seen], True).values():
+            turns = corners(p)
+            for a, b in zip(turns, turns[1:]):
+                for c in (a, b):
+                    if c not in places:
+                        places.append(c)
+                        links[len(places) - 1] = {}
+                j, k = places.index(a), places.index(b)
+                links[j][k] = links[k][j] = dist(a, b)
+        seen = piece(0)
 print("%d places, %d ways, %d in one piece, longest way %d cm" % (len(places), sum(map(len, links.values())) // 2, len(seen), max([l for v in links.values() for l in v.values()] or [0])))
 for i in range(len(places)):
     if i not in seen:

@@ -14,14 +14,18 @@
 #include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
+#include "Core/PC_PrisonerController.h"
 #include "Core/TestIsland.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/PlatformProcess.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerWatch.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyCaveLayout.h"
 
@@ -122,6 +126,18 @@ namespace GuardTurnTestLocal
 		return Out;
 	}
 
+	/** 400 m of flat ground, its top at Height */
+	void LayFloor(UWorld* World, const FVector& Middle, double Height)
+	{
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FVector(Middle.X, Middle.Y, Height - 50.0), FRotator::ZeroRotator, Always);
+		Floor->SetMobility(EComponentMobility::Movable);
+		Floor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Floor->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+		Floor->SetActorScale3D(FVector(400.0, 400.0, 1.0));
+	}
+
 	ACH_Prisoner* Put(UWorld* World, const FVector& At)
 	{
 		FActorSpawnParameters Always;
@@ -218,11 +234,12 @@ bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 		Row.Add(FVector(200.0 * i, 0.0, 0.0));
 	}
 	const TArray<FVector> Nobody;
-	TestEqual(TEXT("about as far away as wanted"), RYGuardTurn::PickStand(Row, Row[4], Nobody, 1000.0, INDEX_NONE), 9);
-	TestTrue(TEXT("the next time a little farther along"), RYGuardTurn::PickStand(Row, Row[4], Nobody, 1000.0, 9) != 9);
+	TestEqual(TEXT("about as far away as wanted"), RYGuardTurn::PickStand(Row, Row[20], Row[4], Nobody, 1000.0, INDEX_NONE), 9);
+	TestTrue(TEXT("the next time a little farther along"), RYGuardTurn::PickStand(Row, Row[9], Row[4], Nobody, 1000.0, 9) == 10);
+	TestEqual(TEXT("never past him, even when the other side fits better"), RYGuardTurn::PickStand(Row, Row[0], Row[8], Nobody, 1500.0, INDEX_NONE), 1);
 	const TArray<FVector> Friend = { Row[9] };
-	TestTrue(TEXT("not on top of somebody else"), FVector::Dist2D(Row[RYGuardTurn::PickStand(Row, Row[4], Friend, 1000.0, INDEX_NONE)], Row[9]) >= 600.0);
-	TestEqual(TEXT("no place, no stand"), RYGuardTurn::PickStand(Nobody, FVector::ZeroVector, Nobody, 1000.0, INDEX_NONE), static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("not on top of somebody else"), FVector::Dist2D(Row[RYGuardTurn::PickStand(Row, Row[20], Row[4], Friend, 1000.0, INDEX_NONE)], Row[9]) >= 600.0);
+	TestEqual(TEXT("no place, no stand"), RYGuardTurn::PickStand(Nobody, FVector::ZeroVector, FVector::ZeroVector, Nobody, 1000.0, INDEX_NONE), static_cast<int32>(INDEX_NONE));
 
 	// Where he has his break
 	TestEqual(TEXT("the nearest place far enough away"), RYGuardTurn::PickRest(Row, Row[0], Nobody, 1500.0), 8);
@@ -314,6 +331,7 @@ bool FRYGuardWaysTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("one can get from every place to every other"), Seen.Num(), Places.Num());
+	TestEqual(TEXT("who works down in the mine is not at its entrance"), RYGuardWays::AreaAt(FVector(-1800.0, 3700.0, -450.0)), static_cast<int32>(INDEX_NONE));
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	for (const RYGuardWays::FArea& Area : Areas)
 	{
@@ -394,6 +412,117 @@ bool FRYGuardAwningTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The three tricks with real people: a stone thrown out of the hand, a chat, somebody running past behind his back
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYGuardThrowTest, "RocketYard.Guard.Throw", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYGuardThrowTest::RunTest(const FString& Parameters)
+{
+	using namespace GuardTurnTestLocal;
+	FRYTestIsland::Clean(TEXT("RYGuardThrow"));
+	{
+		FRYTestIsland Island(TEXT("RYGuardThrow"), false);
+		UWorld* World = Island.World;
+		LayFloor(World, FVector::ZeroVector, 0.0);
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		APC_PrisonerController* PC = World->SpawnActor<APC_PrisonerController>(APC_PrisonerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Always);
+		ACH_Prisoner* P = Put(World, FVector(0.0, 0.0, 100.0));
+		ACH_Prisoner* Friend = Put(World, FVector(500.0, -650.0, 100.0));
+		// He looks away from both: the thrower is behind him, his friend beside him
+		AAI_GuardPatrol* Guard = World->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FVector(0.0, -650.0, 96.0), FRotator(0.0, -90.0, 0.0), Always);
+		if (!TestTrue(TEXT("two prisoners and a guard on the road"), PC && P && Friend && Guard && Guard->GetPost() == EGuardPost::Road && Island.State))
+		{
+			return true;
+		}
+		Island.State->SetPhaseTimerFrozen(true);
+		PC->Possess(P);
+		P->SetActorRotation(FRotator(0.0, 90.0, 0.0));
+		PC->SetControlRotation(FRotator(0.0, 90.0, 0.0));
+		Tick(World, 0.5f);
+
+		FInventoryItemData Stone;
+		Stone.ItemId = TEXT("Stone");
+		Stone.DisplayName = FText::FromString(TEXT("Taş"));
+		Stone.Category = EItemCategory::LegalQuota;
+		Stone.Quantity = 1;
+		ACaveOddity* Thrown = ACaveOddity::PopGoods(World, Stone, P->GetActorLocation() + FVector(0.0, 90.0, -60.0), FVector::ZeroVector);
+		Tick(World, 1.f);
+		if (Thrown)
+		{
+			IInteractableInterface::Execute_Interact(Thrown, PC);
+		}
+		Tick(World, 1.f);
+		if (!TestTrue(TEXT("he has a stone in his hands"), Thrown && ACaveOddity::CarriedBy(P) == Thrown))
+		{
+			return true;
+		}
+		TestTrue(TEXT("until then nothing keeps the guard busy"), Guard->GetTrickSeconds() == 0.f);
+		P->GetCarryComponent()->Server_ThrowHeld(0.8f);
+		float Flew = 0.f;
+		while (Guard->GetTrickSeconds() <= 0.f && Flew < 4.f)
+		{
+			Tick(World, Step * 0.5f);
+			Flew += Step;
+		}
+		const FVector Landed = Thrown->GetActorLocation();
+		const float Busy = Guard->GetTrickSeconds();
+		const double From = FVector::Dist2D(Guard->GetActorLocation(), Landed);
+		Tick(World, 1.5f);
+		const double Turned = FVector::DotProduct(Guard->GetActorForwardVector(), (Landed - Guard->GetActorLocation()).GetSafeNormal2D());
+		AddInfo(FString::Printf(TEXT("the stone came down after %.1f s, %.0f cm from the thrower and %.0f cm from the guard: busy for %.1f s, after 1.5 s he looks that way (%.2f)"),
+			Flew, FVector::Dist2D(P->GetActorLocation(), Landed), From, Busy, Turned));
+		TestTrue(TEXT("a stone keeps him busy for 10 to 15 s"), Busy >= 9.9f && Busy <= 15.f);
+		TestTrue(TEXT("he has turned to it"), Turned > 0.8);
+		const FInventoryItemData Goods;
+		TestTrue(TEXT("his friend pockets something unnoticed"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) == EContrabandPocketResult::Clean);
+		Tick(World, 4.f);
+		TestTrue(TEXT("he walks towards it"), FVector::Dist2D(Guard->GetActorLocation(), Landed) < From - 300.0);
+		const URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
+		TestTrue(TEXT("one throw is one noise"), Director && Director->GetNoiseAt(Landed) > 0.05f && Director->GetNoiseAt(Landed) < 0.2f);
+		Tick(World, 16.f);
+		TestTrue(TEXT("then it is over"), Guard->GetTrickSeconds() == 0.f);
+
+		// A chat: he looks at whoever talks to him, as long as he stays
+		const FVector Here = Guard->GetActorLocation();
+		P->SetActorLocation(Here + FVector(0.0, 150.0, 4.0), false, nullptr, ETeleportType::TeleportPhysics);
+		Friend->SetActorLocation(Here + FVector(0.0, -500.0, 4.0), false, nullptr, ETeleportType::TeleportPhysics);
+		P->GetStashComponent()->SuspicionLevel = 0.f;
+		IInteractableInterface::Execute_Interact(Guard, PC);
+		const float Chat = Guard->GetTrickSeconds();
+		TestTrue(TEXT("a chat keeps him busy for 10 to 15 s"), Chat >= 10.f && Chat <= 15.f);
+		Tick(World, 2.f);
+		TestTrue(TEXT("he looks at him"), FVector::DotProduct(Guard->GetActorForwardVector(), FVector(0.0, 1.0, 0.0)) > 0.9);
+		TestTrue(TEXT("behind his back something disappears"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) == EContrabandPocketResult::Clean);
+		P->SetActorLocation(Here + FVector(0.0, 900.0, 4.0), false, nullptr, ETeleportType::TeleportPhysics);
+		Tick(World, 0.1f);
+		TestTrue(TEXT("left standing he minds his business again"), Guard->GetTrickSeconds() == 0.f);
+		TestTrue(TEXT("and then he hears again"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) != EContrabandPocketResult::Clean);
+		Friend->GetStashComponent()->SuspicionLevel = 0.f;
+
+		// Somebody runs past behind him
+		Tick(World, 25.f); // he has looked at what he heard, and goes back to his post
+		const FVector Back = -Guard->GetActorForwardVector();
+		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 1500.0, false, nullptr, ETeleportType::TeleportPhysics);
+		P->SetActorLocation(Guard->GetActorLocation() + Back * 450.0, false, nullptr, ETeleportType::TeleportPhysics);
+		const FVector Across = FVector::CrossProduct(FVector::UpVector, Back);
+		float Fast = 0.f, Ran = 0.f;
+		while (Guard->GetTrickSeconds() <= 0.f && Ran < 1.2f)
+		{
+			P->GetCharacterMovement()->MaxWalkSpeed = 600.f;
+			P->AddMovementInput(Across, 1.f);
+			Tick(World, Step * 0.5f);
+			Ran += Step;
+			Fast = FMath::Max(Fast, static_cast<float>(P->GetVelocity().Size2D()));
+		}
+		AddInfo(FString::Printf(TEXT("a chat: %.1f s; somebody running past at up to %.0f cm/s: %.1f s"), Chat, Fast, Guard->GetTrickSeconds()));
+		TestTrue(TEXT("he runs"), Fast > 420.f);
+		TestTrue(TEXT("a runner behind him keeps him busy for 10 to 15 s"), Guard->GetTrickSeconds() >= 9.9f && Guard->GetTrickSeconds() <= 15.f);
+	}
+	FRYTestIsland::Clean(TEXT("RYGuardThrow"));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // A real guard in a real mine, with somebody working in the tunnel
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYGuardMineTest, "RocketYard.Guard.Mine", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -465,7 +594,7 @@ bool FRYGuardMineTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("he walks at the side of somebody at 85"), High.Nearest < 450.f);
 
 		// At 100 he stays, longer than on any visit, until something is handed in
-		Look(World, Guard, Miner, 100.f, 60.f);
+		Look(World, Guard, Miner, 100.f, 110.f); // he may be on his break when it happens
 		const FSeen Full = Look(World, Guard, Miner, 100.f, 90.f);
 		AddInfo(FString::Printf(TEXT("at 100: following %d, %.0f cm away, nobody near for %.0f of %.0f s"), Guard->IsFollowing(Miner) ? 1 : 0,
 			FVector::Dist(Guard->GetActorLocation(), Miner->GetActorLocation()), Full.Free, Full.Total));
@@ -537,14 +666,7 @@ bool FRYGuardRoadTest::RunTest(const FString& Parameters)
 	{
 		FRYTestIsland Island(TEXT("RYGuardRoad"), false);
 		UWorld* World = Island.World;
-		FActorSpawnParameters Always;
-		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FVector(-4000.0, -6000.0, 400.0), FRotator::ZeroRotator, Always);
-		Floor->SetMobility(EComponentMobility::Movable);
-		Floor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		Floor->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
-		Floor->SetActorScale3D(FVector(400.0, 400.0, 1.0)); // its top at 450
-
+		LayFloor(World, FVector(-4000.0, -6000.0, 0.0), 450.0);
 		AAI_GuardPatrol* Guard = World->SpawnActorDeferred<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FTransform(FVector(-1800.0, -6800.0, 560.0)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		Guard->PatrolWaypoints = { FVector(-1800.0, -8400.0, 560.0), FVector(-1800.0, -3800.0, 575.0), FVector(-4200.0, -6400.0, 560.0) }; // as in the map
 		Guard->FinishSpawning(FTransform(FVector(-1800.0, -6800.0, 560.0)));
