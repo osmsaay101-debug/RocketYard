@@ -2475,7 +2475,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
   - ⚠️ Kısmen: kod, modeller ve sesler bitti (PR #113), `RocketYard.DormPaper` testi geçiyor; oyunda hiç denenmedi, sesler dinlenmedi. Yeni günde yenilenme varsayım. Kullanıcı deneyecek.
 
-- [ ] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-58-koca-son-hal
+- [x] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — ❌ İPTAL 2026-12-26 · kullanıcının kararı: karakterler G-161 ve G-167 ile yenilendi, bu iş yapılmayacak (bitmiş sayılmadı, kutucuklar olduğu gibi)
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
   - **Sorun:** (2026-12-22, kullanıcı) Modellerin oyun standardına uygun son hâli isteniyor. Bir aletin değişmesi gibi değişiklikler karakteri az etkilesin; iskelet detaylı ve gerçekçi olsun. Bugün iskelette alet, yüz ve burulma kemikleri yok, aletlerin tutma ayarları kodun içinde sabit.
   - **Yapılacak:** Önce konsept; kullanıcı onaylamadan modelleme ve kod başlamaz.
