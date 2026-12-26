@@ -44,16 +44,18 @@ public:
 	static int32 SipsBefore(const ACH_Prisoner* Prisoner);
 	/** Own machine: there is some, and he is not at it already */
 	static bool CanSip(const ACH_Prisoner* Prisoner);
+	/** What is in it: "Çay", "Kivi Oraleti" (G-182) */
+	static FString NameBefore(const ACH_Prisoner* Prisoner);
 	/** The ashtray in his reach: of the table he sits at, or one beside him when he stands (false: none) */
 	static bool FindAshtray(const ACH_Prisoner* Prisoner, FTransform& OutTray);
-	/** The looks of a glass that is not on its table: how full it is (0..1), without its saucer */
-	static void DressGlass(UStaticMeshComponent* Glass, float Level);
+	/** The looks of a glass that is not on its table: how full it is (0..1) and of what (FRYCanteenRow::DrinkColor), without its saucer */
+	static void DressGlass(UStaticMeshComponent* Glass, float Level, const FLinearColor& Color);
 
 	// ---- server; each of them checks who, how far and how often by itself
 	/** From the glass of his own stool */
 	void ServerSip(ACH_Prisoner* Prisoner);
 	/** He has sat down at a game table with a glass in his hand: it stands on a saucer now (false: no such table, or none is empty) */
-	static bool ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips);
+	static bool ServerPutOn(const ACH_Prisoner* Prisoner, uint8 Sips, uint8 Drink);
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -90,6 +92,10 @@ protected:
 	/** Sips left in the glass of every stool */
 	UPROPERTY(ReplicatedUsing = OnRep_Levels)
 	uint8 Levels[4]; // NumGlasses: the header tool wants the number
+
+	/** G-182: what is in it, a row of DT_Canteen (ADormCanteen::DrinkRow) */
+	UPROPERTY(ReplicatedUsing = OnRep_Levels)
+	uint8 Drinks[4];
 
 	UFUNCTION() void OnRep_Table();
 	UFUNCTION() void OnRep_Levels();
@@ -132,11 +138,12 @@ private:
 	void WakeUp() { SetActorTickEnabled(true); }
 	void ShowOnTable(int32 Glass, float Level, bool bGone);
 	void PlaceCup(int32 Glass);
+	FLinearColor ColorOf(int32 Glass) const;
 	void PlayAt(USoundBase* Sound, const FVector& At, float Volume) const;
 
 	bool bSetUp = false;
 	double NextSip[NumGlasses] = { 0.0, 0.0, 0.0, 0.0 };
-	double NextTake = 0.0;
+	double NextTake[NumGlasses] = { 0.0, 0.0, 0.0, 0.0 };
 	int32 LostFor = 0;
 	FTimerHandle LostTimer;
 

@@ -165,6 +165,8 @@ public:
 	int32 RoomFor(FName Brand) const;
 	/** The drop key: a lit one flies off, with an unlit one its whole pack lies on the ground. False = there is no room */
 	bool ServerDrop();
+	/** Server, G-182: he takes something else into this hand: the burning one is thrown away, another one goes back into the pack */
+	void ServerFreeHand();
 	/** What is saved of him: with the unlit one in his hand */
 	TArray<FRYPocketPack> GetPacks() const { return Packs; }
 	void RestorePacks(const TArray<FRYPocketPack>& Saved);

@@ -4443,6 +4443,21 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] İki oyuncuyla: karşıdaki de iki tokadı görüyor, balık tek bir kez veriliyor.
   - ⚠️ Kısmen: iki tokat motorun içinden alınan karelerde kendi görüşünde ve gövdede kontrol edildi (kefal, kirpi balığı). Gerçek oyunda, iki oyuncuyla denenmedi.
 
+- [x] **G-182** Boş çay bardağı kantinde her durumda doluyor, kivi / oralet / muz / çilek çeşitleri — ✅ 2026-12-26 · Kişi 3 · 45690e9c · PR #203
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/TableTea.*`, `Activities/DormCanteen.*`, `Player/COMP_Smoking.*`, `DT_Canteen`, `M_Yard_TeaLevel`, `SM_Canteen_Cay/Kivi/Oralet/Muz/Cilek`
+  - **Sorun:** (2026-12-26, kullanıcı) "çay bitince götürüp kantinden dolduramıyoruz, bir de kivi, oralet, muz, çilek seçenekleri de ekle". Denemede boş elle ve gündüz dolum çalıştı; şu durumlarda çalışmıyor: elde sigara varken bardak alınamıyor, gece kantin kapalı, sigara paketlerine bakınca paket satışı öne geçiyor, tezgâhın altına bakınca hiçbir şey çıkmıyor, iki kişi aynı anda bardak alınca biri alamıyor.
+  - **Yapılacak:** Bardak alınınca sigara kendiliğinden bırakılır. Elinde boş bardak olan, kantinin neresine bakarsa baksın doldurur; gece de. Her bardağın kendi bekleme süresi olur. Tezgâhın önüne çaydanlık ve dört oralet kavanozu konur; hangisine bakılırsa bardağa o dolar, rengi ve adı bardakla birlikte masaya gider. Hepsi bedava, beş yudum.
+  - **Bitti sayılır:**
+    - [x] Derleme ve kantin / çay testleri geçiyor.
+    - [x] Sunucu ve misafir gerçek tuşlarla: bardağı alıyor, kantinde dolduruyor, masaya koyuyor; elde sigarayla ve gece de.
+    - [x] Dört çeşit seçiliyor, rengi iki makinede de aynı.
+    - [x] Kavanozlar ve bardaktaki renkler resimde düzgün.
+  - **Karar:** Boş bardak elde sigara varken de alınıyor, sigara kendiliğinden bırakılıyor. Elinde boş bardak olan, kantinin neresine bakarsa baksın doldurur; satılık ürünler araya girmez. Gece kepenk kapalıyken de dolar, çünkü kavanozlar kepengin önünde duruyor.
+  - **Karar:** Çaydanlık ve dört kavanoz (kivi, oralet, muz, çilek) tezgâhın önünde; hangisine en yakın bakılırsa o dolar. Hepsi bedava, beş yudum. Dolu bardak başka çeşide de çevrilebilir. Çeşitler `DT_Canteen` satırı, renkleri `DrinkColor`.
+  - **Karar:** Çay bitince masadaki ipucu artık "[F] Kalk, boş bardağı alıp kantinde doldur" diyor. İki kişi aynı anda bardak alınca ikisi de alıyor.
+  - **Sonuç:** `RocketYard.Canteen` ve `RocketYard.Smoking.Pack` geçti. `test_g182_tea_refill.py` (sunucu ve misafir, gerçek tuşlar; sigarayla, gündüz ve gece, dört çeşit) 32/32; gece bölümünde gardiyanlar kaldırıldı, çünkü avluda duranı yere yıkıyorlar. Duman testi 14/14. Oyun içi resimlere bakıldı.
+  - ⚠️ Kısmen: elle ve internet üzerinden oynanmadı; kullanıcının takıldığı tam durumun hangisi olduğu bilinmiyor, bulunan durumların hepsi düzeltildi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

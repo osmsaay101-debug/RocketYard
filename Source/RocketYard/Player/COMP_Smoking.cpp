@@ -598,6 +598,14 @@ void UCOMP_Smoking::LoseIt(ERYSmokeFx Fx, float Seconds)
 	Multicast_Fx(Fx, 0);
 }
 
+void UCOMP_Smoking::ServerFreeHand()
+{
+	if (GetOwner()->HasAuthority() && IsOut())
+	{
+		State.bLit ? Flick() : PutBack();
+	}
+}
+
 bool UCOMP_Smoking::ServerDrop()
 {
 	if (!GetOwner()->HasAuthority() || !IsOut())
@@ -923,7 +931,7 @@ bool UCOMP_Smoking::GetHud(FRYSmokeHud& Out) const
 	}
 	if (const int32 Sips = Out.bAtTable ? ATableTea::SipsBefore(Prisoner()) : INDEX_NONE; Sips != INDEX_NONE)
 	{
-		Sips > 0 ? Out.Say(TEXT("X"), TEXT("Çay iç")) : Out.Say(TEXT(""), TEXT("Çay bitti, kantinden doldur"));
+		Sips > 0 ? Out.Say(TEXT("X"), *(ATableTea::NameBefore(Prisoner()) + TEXT(" iç"))) : Out.Say(TEXT("F"), TEXT("Kalk, boş bardağı alıp kantinde doldur"));
 	}
 	return Out.bCounts || Out.Lines.Num() > 0;
 }
