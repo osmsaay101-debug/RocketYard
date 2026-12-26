@@ -196,7 +196,7 @@ bool FRYCheckpointWallTest::RunTest(const FString& Parameters)
 			Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			AItemPickupActor* One = Bridge.World->SpawnActor<AItemPickupActor>(FVector(3150.0, -14300.0, 470.0), FRotator::ZeroRotator, Always);
 			FInventoryItemData Item;
-			Item.ItemId = TEXT("Tallow");
+			Item.ItemId = TEXT("TestPiece"); // no goods of G-89: a clean one of those turns into a piece of another class
 			One->InitDroppedItem(Item, bContraband, FVector::ZeroVector);
 			Bridge.Wait(0.05f);
 			One->SetActorLocation(FVector(3480.0, -14300.0, 470.0), false, nullptr, ETeleportType::TeleportPhysics);
