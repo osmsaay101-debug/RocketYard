@@ -502,7 +502,7 @@ void ATableTea::PlaceCup(int32 Glass)
 	if (Who->IsLocallyControlled() && !Who->IsThirdPerson())
 	{
 		// G-142: at the table he sees no hands of his own. The glass comes up before him, tips towards him and goes back
-		const FTransform Eye = FTransform(FRotator(Table->GetSeatViewPitch(), 0.f, 0.f), Table->GetSeatEye()) * Who->GetSeat()->GetComponentTransform();
+		const FTransform Eye = FTransform(Table->GetSeatLook(Who), Table->GetSeatEye()) * Who->GetSeat()->GetComponentTransform();
 		const float Up = Ramp(T, 0.f, 0.3f) * (1.f - Ramp(T, 0.7f, 1.f)), Drinks = Ramp(T, 0.28f, 0.42f) * (1.f - Ramp(T, 0.6f, 0.74f));
 		const FVector Near = Eye.TransformPositionNoScale(FMath::Lerp(FVector(29.0, 8.0, -9.0), FVector(27.0, 6.0, -7.5), static_cast<double>(Drinks)));
 		const FQuat Tipped = FQuat(Eye.GetUnitAxis(EAxis::Y), -FMath::DegreesToRadians(FMath::Lerp(4.f, 48.f, Drinks))) * Saucer.GetRotation();

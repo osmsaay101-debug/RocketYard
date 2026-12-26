@@ -28,9 +28,9 @@ namespace RYCardTable
 	constexpr float TrickOut = 11.5f;       // Batak: from the middle to a card of the trick
 	constexpr float ClosedOut = 3.5f;       // Pisti: so much of every closed card looks out from under the open one
 
-	// The own hand, seen from the seated eye: the pile stays free above it (G-174: for the eye behind his shoulders)
-	constexpr float OwnFanPitch = -51.5f;
-	constexpr float OwnFanDistance = 52.f;
+	// The own hand, seen from the seated eye: the pile stays free above it (G-178: for the eye nearer to the table)
+	constexpr float OwnFanPitch = -60.f;
+	constexpr float OwnFanDistance = 57.f;
 	constexpr float OwnFanRadius4 = 26.f;
 	constexpr float OwnFanStep4 = 12.f;
 	constexpr float OwnFanRadius17 = 40.f;
@@ -1329,7 +1329,7 @@ void APistiTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, c
 	if (URYFirstPersonHands* Hands = Prisoner->GetFirstPersonHands())
 	{
 		const FTransform Eye(Aim.ViewRot, Aim.ViewLoc);
-		const FVector Shoulder = SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(SeatEye + FVector(3.8f, -20.f, -40.4f)); // the arm as long as ever behind the fan
+		const FVector Shoulder = SeatPoints[LocalSeat]->GetComponentTransform().TransformPosition(SeatEye + FVector(-0.1f, -20.f, -49.1f)); // the arm as long as ever behind the fan
 		Hands->HoldCards(Fan.GetRelativeTransform(Eye), OwnFanRadius() - 5.35f + 2.f, Eye.InverseTransformPosition(Shoulder));
 	}
 	if (IsStage(ERYBatakStage::Cards) && IsMyTurn())
@@ -1414,7 +1414,7 @@ int32 APistiTable::CardUnder(const FRYTactileAim& At, const FTransform& Fan, int
 void APistiTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
-	if (!Tactile || (Action != ERYTactileAction::Press && Action != ERYTactileAction::AltPress))
+	if (!Tactile || !TakeTurnButton(Action) || (Action != ERYTactileAction::Press && Action != ERYTactileAction::AltPress))
 	{
 		return;
 	}

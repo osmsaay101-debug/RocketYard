@@ -32,7 +32,7 @@ namespace RYOkeyTable
 	const FVector RackEdge[2] = { FVector(-3.6f, 0.f, 1.f), FVector(0.9f, 0.f, 4.f) };
 
 	// The place in front of a player for his groups: four of these lie round the middle like the sails of a windmill
-	const FBox2D AreaOfSeat(FVector2D(-34.f, -34.f), FVector2D(-12.f, 11.5f));
+	const FBox2D AreaOfSeat(FVector2D(-34.f, -23.5f), FVector2D(-12.f, 11.5f)); // G-178: on the left the pile of the neighbour (it went to -34)
 	constexpr float MiddleHalf = 11.5f;
 	constexpr float RowStep = 4.25f;
 	constexpr float MeldGap = 1.f;
@@ -40,22 +40,23 @@ namespace RYOkeyTable
 	constexpr int32 StockWide = 8;
 	constexpr float StockFar = 8.6f;        // the first row of stacks
 	const FVector2D IndicatorSpot(-6.6f, 0.f);
-	// Thrown away: beside the rack, every tile on top of the one before. A pile grows this high; after that its oldest tiles sink into the lowest one.
-	const FVector2D ThrownPile(-36.5f, 32.4f); // G-174: free of the larger rack, the glass and the hand of whoever sits there (it was (-41.5, 27.6))
-	constexpr int32 ThrownHigh = 12;
+	// Thrown away: in the corner of the cloth on his right, every tile on top of the one before. A pile grows this high; after that its oldest tiles sink
+	// into the lowest one. G-178: before the racks, where no hand and no rack is in the way of anybody's eye (it was (-36.5, 32.4) and 12 high)
+	const FVector2D ThrownPile(-27.5f, 27.5f);
+	constexpr int32 ThrownHigh = 4;
+	const FVector2D ThrowFrom(-22.5f, 22.f); // he lets a tile go anywhere between here and the corner of the table: thrown
 
 	// ---- G-174: larger for the player of this machine
 	// His rack: from its near edge on, and a little to the right: between the ashtray of whoever sits on his left and his own pile
 	constexpr float OwnRack = 1.18f;
 	constexpr float OwnRackRight = 2.9f;
 	const FVector RackFoot(RackX - 5.f, 0.f, Top);
-	constexpr float RackEnd = 30.2f;        // its right end; behind it his own pile begins
-	constexpr float RackHides = -28.f;      // what lies nearer to him than this is behind his rack
+	constexpr float RackHides = -30.5f;     // what lies nearer to him than this is behind his rack
 	constexpr float StockHides = 17.f;      // and from the stock up to here a full stock hides it
-	constexpr float PileFar = 34.f;         // the pile of whoever sits across begins there
+	constexpr float PileFar = 34.f;         // the rack of whoever sits across begins there
 	// The last tile of every pile, and the indicator
-	constexpr float PileScale = 1.4f;
-	constexpr float PileTilt = 20.f;
+	constexpr float PileScale = 1.8f;       // G-178: read from all four stools (it was 1.4 and 20)
+	constexpr float PileTilt = 25.f;
 	constexpr float SignScale = 1.8f;
 	constexpr float SignTilt = 25.f;
 	// The groups of 101 in front of whoever laid them; the finished hand of plain okey takes the whole middle, the indicator and the last tile lie before it
@@ -65,8 +66,8 @@ namespace RYOkeyTable
 	constexpr float HandTilt = 25.f;
 	constexpr float RowGap = 0.5f;
 	const FBox2D HandArea(FVector2D(-14.f, -33.f), FVector2D(24.f, 33.f));
-	const FVector2D IndicatorOpen(-21.5f, 19.5f);
-	const FVector2D LastOpen(-21.5f, 26.5f);
+	const FVector2D IndicatorOpen(-20.5f, 11.5f);
+	const FVector2D LastOpen(-20.5f, 18.5f);
 	constexpr float StockOpen = 31.f;       // the stock makes room for it
 	constexpr double LaidShine = 3.5;       // so long new tiles on the table shine
 
@@ -901,7 +902,7 @@ FBox2D AOkeyTable::MeldArea(int32 Seat) const
 	const FTransform ToView = SeatFrame(Seat).GetRelativeTransform(SeatFrame(ViewSeat()));
 	const FVector A = ToView.TransformPosition(FVector(RYOkeyTable::AreaOfSeat.Min, 0.0));
 	const FVector B = ToView.TransformPosition(FVector(RYOkeyTable::AreaOfSeat.Max, 0.0));
-	// G-174: nothing behind the own rack or behind the stock, and clear of the pile of whoever sits across
+	// G-174: nothing behind the own rack or behind the stock, and clear of the rack of whoever sits across
 	const double Near = FMath::Min(A.X, B.X);
 	return FBox2D(FVector2D(FMath::Max(Near, Near > RYOkeyTable::StockFar ? RYOkeyTable::StockHides : RYOkeyTable::RackHides), FMath::Min(A.Y, B.Y)),
 		FVector2D(FMath::Min(FMath::Max(A.X, B.X), RYOkeyTable::PileFar), FMath::Max(A.Y, B.Y)));
@@ -1567,7 +1568,7 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 	{
 		return EAim::Left;
 	}
-	if ((At.X < -30.f && At.X > -49.f && At.Y > RackEnd && At.Y < 49.f) || IsAtThrown(LocalSeat, Eye, Dir))
+	if ((At.X < ThrowFrom.X && At.X > -49.f && At.Y > ThrowFrom.Y && At.Y < 49.f) || IsAtThrown(LocalSeat, Eye, Dir))
 	{
 		return EAim::OwnThrown;
 	}
@@ -1663,7 +1664,7 @@ bool AOkeyTable::TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up)
 void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
-	if (!Tactile || LocalSeat == INDEX_NONE)
+	if (!Tactile || LocalSeat == INDEX_NONE || !TakeTurnButton(Action))
 	{
 		return;
 	}

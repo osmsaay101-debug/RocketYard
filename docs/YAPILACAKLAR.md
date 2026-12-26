@@ -4389,6 +4389,21 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sonuç:** Duman testi 14/14 (2026-12-26 05:01, birleşik kodla).
   - ⚠️ Kısmen: Aynı sürede yaklaşık %28 daha çok av çıkıyor (hesap: atış ve tokat için 5 sn eklenerek); balık fiyatları ve kotalar buna göre ayarlanmadı.
 
+- [ ] **G-178** Okey ve pişti masasında yakın kamera, herkesin gördüğü atılan taşlar, fareyle bakış — 🚧 Kişi 3 · 2026-12-26 · feat/k3-g-178-masa-kamera
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/OkeyTable.cpp`, `Activities/PistiTable.cpp`, `Player/COMP_PrisonerTools.cpp`
+  - **Sorun:** (kullanıcı, 2026-12-26) G-174'ün kamerası masadan çok uzak; sağa atılan taşların bir kısmı ellerin arkasında kalıyor.
+  - **Yapılacak:**
+    1. Kamerayı masaya yaklaştır.
+    2. Herkesin sağa attığı taşı masadaki herkes görebilsin.
+    3. Kamera açısı fareyle çevrilebilsin; `T` açıyı sıfırlasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Masa ekranı dolduruyor; ıstaka, eldeki kartlar ve ortası 16:9 ve 4:3 ekranda görünüyor.
+    - [ ] Dört oyuncunun attığı son taş her tabureden okunuyor.
+    - [ ] Fareyle açı değişiyor, `T` sıfırlıyor (masada kafa lambasını açmıyor).
+    - [ ] Duman testi geçiyor.
+  - **Not:** kullanıcı henüz oyunda denemedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

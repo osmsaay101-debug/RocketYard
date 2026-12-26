@@ -826,7 +826,17 @@ void UCOMP_PrisonerTools::HandleEquipSlot8() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
-void UCOMP_PrisonerTools::HandleToggleFlashlight() { if (RequireTool(Lamp)) { Server_ToggleFlashlight(); } }
+void UCOMP_PrisonerTools::HandleToggleFlashlight()
+{
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalKey(EKeys::T))
+	{
+		return; // G-178: at a game table it takes the view back to the table
+	}
+	if (RequireTool(Lamp))
+	{
+		Server_ToggleFlashlight();
+	}
+}
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {

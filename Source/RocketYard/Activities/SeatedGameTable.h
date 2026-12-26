@@ -64,6 +64,8 @@ public:
 	const FVector& GetSeatEye() const { return SeatEye; }
 	float GetSeatViewPitch() const { return SeatViewPitch; }
 	float GetSeatFov() const { return SeatFov; }
+	/** G-178: which way he looks from the stool now, as the stool stands. Only on his own machine is it ever another one than GetSeatViewPitch */
+	FRotator GetSeatLook(const ACH_Prisoner* Prisoner) const;
 	int32 SeatOf(const ACH_Prisoner* Prisoner) const;
 
 	/** G-174, on the machine of whoever sits here ([Tab]): the whole card beside the table, or only the line at the lower edge */
@@ -89,6 +91,7 @@ public:
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
+	virtual bool TactileLocalKey(ACH_Prisoner* Prisoner, const FKey& Key) override;
 	virtual bool TactilePointer(FVector& OutAt) const override;
 	virtual ERYStationScreen TactileScreen() const override { return LocalSeat != INDEX_NONE ? ERYStationScreen::Nothing : ERYStationScreen::Whole; }
 	virtual float TactileRange() const override { return 260.f; }
@@ -122,6 +125,10 @@ protected:
 	 *  The player's own mouse setting comes on top */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
 	float PointerSpeed = 0.9f;
+
+	/** G-178: with the right button held the mouse turns the view: degrees for one unit of the mouse */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
+	float TurnSpeed = 1.5f;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|GameTable")
 	TObjectPtr<UStaticMeshComponent> TableMesh;
@@ -160,11 +167,11 @@ protected:
 	/** From the middle of the table to a stool: somebody sits on it / it is pushed under the table */
 	float StoolOut = 71.f;
 	float StoolIn = 52.f;
-	/** The view that holds the whole table, the own hand or rack and the faces of the others. G-174: from behind his shoulders, not from above the
-	 *  table (it was (4, 0, 124), -52 and 74): nobody looks down at his own feet any more. Also at 4:3; wider screens see more on both sides. */
-	FVector SeatEye = FVector(-39.f, 0.f, 146.f);
-	float SeatViewPitch = -32.3f;
-	float SeatFov = 84.f;
+	/** The view that holds the whole table and the own hand or rack. G-178: the table fills the picture and every pile on it can be read (G-174 looked at
+	 *  it from behind his shoulders, (-39, 0, 146), -32.3 and 84: too far away). Also at 4:3; wider screens see more on both sides. */
+	FVector SeatEye = FVector(-11.f, 0.f, 134.f);
+	float SeatViewPitch = -46.f;
+	float SeatFov = 70.f;
 	/** The panel stays beside the far half of the table: what lies near him on the right is his own */
 	static constexpr float PanelHeight = 0.36f;
 	/** G-174: the thin line, above the lower edge of the screen (the hotbar is hidden here): it covers the wood of the table and nothing on it */
@@ -310,6 +317,16 @@ protected:
 	int32 LocalSeat = INDEX_NONE;
 	/** Where the mouse has moved the pointer: to the right and up, one before the eye */
 	FVector2D Pointer = FVector2D::ZeroVector;
+	/** G-178: how far he has turned his view away from the one that shows the table (pitch and yaw). [T] takes it back */
+	FRotator Turned = FRotator::ZeroRotator;
+	/** The right button is down, and so many degrees the mouse has moved since */
+	bool bTurning = false;
+	double TurnMoved = 0.0;
+	/** His view in the world */
+	FRotator ViewNow() const;
+	/** For TactileLocalInput: the right button turns the view while it is held. Let go without a move it was a click, and Action becomes that AltPress.
+	 *  False: there is nothing to do for the game. */
+	bool TakeTurnButton(ERYTactileAction& Action);
 	/** He came to the table seeing himself from behind, and gets that view back */
 	bool bWasThirdPerson = false;
 	/** G-174: he has the card with the points open */

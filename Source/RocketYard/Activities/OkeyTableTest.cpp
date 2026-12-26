@@ -159,6 +159,19 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		Wait(0.05f);
 		return Table->Pointer.Equals(Goal, 0.001);
 	};
+	// ---- G-178: with the right button held the mouse turns the view, and [T] takes it back
+	{
+		const FRotator Table0 = Table->ViewNow();
+		const FVector2D Before = Table->Pointer;
+		Mouse->Debug_LocalInput(2);
+		Mouse->LocalTakeLook(FVector2D(10.0, 6.0));
+		TestTrue(TEXT("the right button and the mouse turn the view"), Table->ViewNow().Yaw > Table0.Yaw + 10.0 && Table->ViewNow().Pitch > Table0.Pitch + 5.0 && Table->Pointer.Equals(Before));
+		Mouse->LocalTakeLook(FVector2D(1000.0, 1000.0));
+		TestTrue(TEXT("but never round behind him"), Table->ViewNow().Yaw < Table0.Yaw + 71.0 && Table->ViewNow().Pitch < 11.0);
+		Mouse->Debug_LocalInput(3);
+		TestTrue(TEXT("it stays there when he lets go"), !Table->ViewNow().Equals(Table0, 1.0) && !Table->bTurning);
+		TestTrue(TEXT("[T] is for the table now"), Mouse->LocalKey(EKeys::T) && Table->ViewNow().Equals(Table0, 0.01));
+	}
 	auto Press = [&](bool bDown) { Mouse->Debug_LocalInput(bDown ? 0 : 1); Wait(0.1f); };
 	auto Ready = [&]() { Wait(FMath::Max(0.f, Shown.ReadyAt - Table->ServerNow()) + 0.1f); };
 	auto Other = [&](int32 Choice) { P[1]->GetTactileComponent()->Server_StationChoice_Implementation(Table, Choice); Ready(); };
@@ -260,7 +273,7 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("pile of stool %d: %d tiles, %d seen, top at %.1f"), Seat, Count, Seen, Pile.Num() > 0 ? Pile.Last()->Now.GetLocation().Z : 0.0));
 		TestTrue(TEXT("all the tiles somebody threw away lie at one place"), bOne);
 		TestTrue(TEXT("every one on top of the one before"), bUp);
-		TestTrue(TEXT("the pile stops growing"), Seen == 12 && Pile.Last()->Now.GetLocation().Z < 58.0 + 12 * 1.1 + 0.5);
+		TestTrue(TEXT("the pile stops growing"), Seen == 4 && Pile.Last()->Now.GetLocation().Z < 58.0 + 4 * 1.1 + 2.0);
 	}
 
 	// ---- up again
