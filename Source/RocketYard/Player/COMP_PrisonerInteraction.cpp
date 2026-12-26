@@ -81,8 +81,7 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	}
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{
-		Prisoner()->GetToolsComponent()->Server_SlapHeldFish();
-		return;
+		return; // both hands hold it; G-177: it is slapped with the left button only (UCOMP_PrisonerTools::HandlePrimaryUse)
 	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
 	{
@@ -725,8 +724,9 @@ float UCOMP_PrisonerInteraction::GetOddityCharge() const
 
 void UCOMP_PrisonerInteraction::Server_UseOddity_Implementation(float Charge)
 {
-	// Who, how far, how often: ACaveOddity::HandleUse - his own hands or seat, the server's own trace, the find's cooldown
-	if (FMath::IsFinite(Charge) && !Prisoner()->bIsTased && ACaveOddity::HandleUse(Prisoner(), FMath::Clamp(Charge, 0.f, 1.f)))
+	// Who, how far, how often: ACaveOddity::HandleUse - his own hands or seat, the server's own trace, the find's cooldown.
+	// G-177: not in the moment after the slap that knocked the fish out, or a third click in a row would open it with the scalpel
+	if (FMath::IsFinite(Charge) && !Prisoner()->bIsTased && !Prisoner()->GetToolsComponent()->IsSlapLocked() && ACaveOddity::HandleUse(Prisoner(), FMath::Clamp(Charge, 0.f, 1.f)))
 	{
 		Multicast_PlayBallAnim(false);
 	}

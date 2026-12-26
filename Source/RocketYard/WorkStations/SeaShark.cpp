@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "Environment/SeaWaterVolume.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -654,7 +655,7 @@ void ASeaShark::Interact_Implementation(AController* Interactor)
 	}
 	if (!AFishSurgery::CanBegin(Who))
 	{
-		SeaSharkLocal::Tell(Who, TEXT("Neşter için iki elin de boş olmalı!"), ENotifySeverity::Warning);
+		SeaSharkLocal::Tell(Who, Who->GetCharacterMovement()->IsMovingOnGround() ? FString(TEXT("Neşter için iki elin de boş olmalı!")) : AFishSurgery::WhyNot(), ENotifySeverity::Warning);
 		return;
 	}
 	AFishSurgery* Begun = AFishSurgery::BeginWithShark(Who, OnItsBack(), WeightKg);

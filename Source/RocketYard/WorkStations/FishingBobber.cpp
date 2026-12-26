@@ -774,7 +774,8 @@ void AFishingBobber::ServerSnapLine()
 void AFishingBobber::ServerGotOff()
 {
 	Multicast_PlayFishingSFX(0, GetActorLocation());
-	Tell(CasterPrisoner, BobberState == EFishingBobberState::AtShore ? TEXT("Balık kıyıda kurtuldu! Gelince fareyi hızla yukarı çek.") : TEXT("Balık iğneden kurtuldu!"));
+	Tell(CasterPrisoner, Fight.GetRow().bStraightReel ? TEXT("Olta sahipsiz kaldı, misina toplandı.") // G-177: junk hangs there until nobody cares
+		: BobberState == EFishingBobberState::AtShore ? TEXT("Balık kıyıda kurtuldu! Gelince fareyi hızla yukarı çek.") : TEXT("Balık iğneden kurtuldu!"));
 	ServerFinishSoon();
 }
 
@@ -969,6 +970,10 @@ float AFishingBobber::GetReelTurn() const
 	}
 	const EFishPhase Phase = Fight.GetPhase();
 	const bool bRuns = Phase == EFishPhase::Run;
+	if (Fight.GetRow().bStraightReel)
+	{
+		return HandsNow().bHeld ? 900.f : 0.f; // G-177: steadily, all the way
+	}
 	if (!HandsNow().bHeld)
 	{
 		return bRuns ? -700.f * (1.f - Fight.GetCounter()) : 0.f; // the fish takes line out
@@ -1254,7 +1259,7 @@ void AFishingBobber::UpdateFishingLineVisual(float DeltaTime)
 	const EFishPhase Phase = Fight.GetPhase();
 	const float Tension = bFight ? LineTension : 0.f;
 	const bool bHeld = bFight && HandsNow().bHeld;
-	const float Want = !bFight ? 0.f : Phase == EFishPhase::Slack ? (bHeld ? 0.45f : 0.05f) : Phase == EFishPhase::Run || Phase == EFishPhase::Shore ? 0.85f
+	const float Want = !bFight ? 0.f : Fight.GetRow().bStraightReel ? (bHeld ? 0.85f : 0.3f) : Phase == EFishPhase::Slack ? (bHeld ? 0.45f : 0.05f) : Phase == EFishPhase::Run || Phase == EFishPhase::Shore ? 0.85f
 		: Phase == EFishPhase::Tell ? 0.7f : bHeld ? 0.6f : 0.3f;
 	Taut = FMath::FInterpTo(Taut, FMath::Max(Want, FMath::Min(1.f, Tension * 1.25f)), DeltaTime, 7.f);
 	const float Red = FMath::SmoothStep(0.3f, 1.f, Tension);
@@ -1334,7 +1339,8 @@ void AFishingBobber::UpdateFightFx(float DeltaTime)
 
 	// splashes where the fish thrashes, faster while it runs; none while it is deep, hardly any when it is worn out
 	SplashClock -= DeltaTime;
-	if (SplashClock <= 0.f && Phase != EFishPhase::Slack && Fight.GetDepth() < 0.5f && !bJumping)
+	const bool bLiesStill = Fight.GetRow().bStraightReel && ReelSpeed < 0.02f; // G-177: junk splashes only where it is dragged
+	if (SplashClock <= 0.f && Phase != EFishPhase::Slack && Fight.GetDepth() < 0.5f && !bJumping && !bLiesStill)
 	{
 		const bool bEdge = Phase == EFishPhase::Shore;
 		SplashClock = bEdge ? 0.3f : FMath::Lerp(0.8f, 0.2f, FMath::Min(1.f, Pull));

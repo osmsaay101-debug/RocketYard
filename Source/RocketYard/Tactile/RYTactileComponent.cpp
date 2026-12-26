@@ -23,6 +23,8 @@ namespace
 	constexpr float HandSendSeconds = 0.05f; // a hand game's inputs go to the server this often
 	constexpr float HandStuckSeconds = 4.f;  // his copy ended but the server says nothing (it waits TaskLateSteps, then the way back): step back
 
+	constexpr double StationWaitSeconds = 4.0; // G-177: so long a hand game waits for its station to reach this machine
+
 	/** The clock of the hand games. Not the world's time: that one is cut short in a long hitch while the player's
 	 *  copy runs on, and every later input would be judged too early */
 	double TaskClock()
@@ -426,6 +428,7 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		{
 			HitStopRemaining = FMath::Max(0.f, HitStopRemaining - DeltaTime);
 		}
+		LocalBeginWaitingTask();
 		LocalRunTask(DeltaTime);
 		LocalHideBystanders(DeltaTime);
 		if (AActor* S = LocalStation.Get())
@@ -455,6 +458,7 @@ void URYTactileComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	bEndingPlay = true; // close the local side for good: its cosmetics, the held prop, the movement lock
 	LocalBeginOrEnd();
+	WaitingTask.Seed = 0;
 	LocalDropTask();
 	LocalShowBystanders();
 	Super::EndPlay(EndPlayReason);
@@ -468,6 +472,7 @@ void URYTactileComponent::OnRep_ActiveStation()
 	if (P && P->IsLocallyControlled())
 	{
 		LocalBeginOrEnd();
+		LocalBeginWaitingTask();
 	}
 }
 
@@ -891,19 +896,53 @@ void URYTactileComponent::LocalSendTaskInputs(AActor* InStation, const std::vect
 
 void URYTactileComponent::Client_TaskBegin_Implementation(AActor* InStation, int32 Seed, const TArray<float>& Params)
 {
+	WaitingTask.Seed = 0;
+	if (InStation)
+	{
+		LocalBeginTask(InStation, Seed, Params, TaskClock());
+		return;
+	}
+	// G-177: this call has overtaken the station it speaks of. It was refused here, and no guest could ever open a fish
+	WaitingTask.Seed = Seed;
+	WaitingTask.Params = Params;
+	WaitingTask.Since = TaskClock();
+	WaitingTask.Before = ActiveStation.Get();
+}
+
+void URYTactileComponent::LocalBeginWaitingTask()
+{
+	if (WaitingTask.Seed == 0)
+	{
+		return;
+	}
+	const FWaitingTask Task = WaitingTask;
+	if (IsValid(ActiveStation) && ActiveStation.Get() != Task.Before.Get())
+	{
+		WaitingTask.Seed = 0;
+		LocalBeginTask(ActiveStation, Task.Seed, Task.Params, Task.Since); // it catches up with the server's copy
+	}
+	else if (TaskClock() - Task.Since > StationWaitSeconds)
+	{
+		WaitingTask.Seed = 0;
+		Server_TaskRefused(Task.Seed); // the server ends the session, the station gives back what it was given
+	}
+}
+
+void URYTactileComponent::LocalBeginTask(AActor* InStation, int32 Seed, const TArray<float>& Params, double Since)
+{
 	const ACH_Prisoner* P = Prisoner();
 	const APC_PrisonerController_K2* PC = P ? Cast<APC_PrisonerController_K2>(P->GetController()) : nullptr;
 	const IRYTactileStation* TS = Cast<IRYTactileStation>(InStation);
 	const TSharedPtr<FRYTaskLogic> Rules = TS && P && P->IsLocallyControlled() ? TS->MakeHandGame() : nullptr;
 	if (!Rules || (PC && PC->IsWindowOpen()))
 	{
-		Server_TaskRefused(Seed); // another window is up, or the station is not known here yet
+		Server_TaskRefused(Seed); // another window is up
 		return;
 	}
 	LocalDropTask();
 	LocalTask = Rules;
 	LocalTaskStation = InStation;
-	LocalTaskClock = TaskClock();
+	LocalTaskClock = Since;
 	LocalTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
 }
 
