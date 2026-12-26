@@ -11,7 +11,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/RYHandPoses.h"
-#include "Player/RYHandTune.h"
+
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
@@ -1422,12 +1422,10 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	FRYToolHold Hold;
 	Hold.Grip = ToolRel.TransformPosition(Setup.Grip);
 	Hold.Shaft = ToolRel.GetUnitAxis(EAxis::Z);
-	const FString Slot = FString::Printf(TEXT("tool%d"), EquippedToolSlot);
-	Hold.Elbow = RYTune::TV(*(Slot + TEXT(".elbow")), Setup.ViewElbow);
-	Hold.OtherElbow = RYTune::TV(*(Slot + TEXT(".other")), Setup.OtherElbow);
-	const FVector Rolls = RYTune::TV(*(Slot + TEXT(".roll")), FVector(Setup.Roll, Setup.OtherRoll, 0.0));
-	Hold.Roll = static_cast<float>(Rolls.X);
-	Hold.OtherRoll = static_cast<float>(Rolls.Y);
+	Hold.Elbow = Setup.ViewElbow;
+	Hold.OtherElbow = Setup.OtherElbow;
+	Hold.Roll = Setup.Roll;
+	Hold.OtherRoll = Setup.OtherRoll;
 	Hold.Fingers = Hold.OtherFingers = Setup.Thick > 0.f ? FRYHandRig::RoundHandle(Setup.Thick) : FRYFingers(ERYHandPose::Stock);
 	Hold.HandScale = Setup.ViewScale / Setup.BodyScale;
 	Hold.OtherGrip = ToolRel.TransformPosition(Setup.OtherGrip);
@@ -1582,10 +1580,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				else
 				{
 					Prisoner()->EquippedToolMesh->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-					const FString Slot = FString::Printf(TEXT("tool%d"), ToolIdx + 1);
-					const FVector Rot = RYTune::TV(*(Slot + TEXT(".rot")), FVector(BaseToolRelRot.Pitch, BaseToolRelRot.Yaw, BaseToolRelRot.Roll));
-					BaseToolRelRot = FRotator(Rot.X, Rot.Y, Rot.Z);
-					BaseToolRelLoc = ViewToolLocation(ToolIdx, BaseToolRelRot) + RYTune::TV(*(Slot + TEXT(".off")), FVector::ZeroVector);
+					BaseToolRelLoc = ViewToolLocation(ToolIdx, BaseToolRelRot);
 					Prisoner()->EquippedToolMesh->SetRelativeTransform(FTransform(BaseToolRelRot, BaseToolRelLoc, FVector(Setup.ViewScale)));
 					if (!bWasThere)
 					{
@@ -1969,24 +1964,19 @@ void UCOMP_PrisonerTools::ShowBlow(float DeltaSeconds)
 	const FBlow& Blow = bDrawsTool ? DrawBlow : bRod ? (ActiveFishingBobber ? HookBlow : CastBlow) : Prisoner()->GetPowerTool(EquippedToolSlot) ? NetBlow // no other machine strikes
 		: EquippedToolSlot == Axe + 1 ? ChopBlow : DigBlow;
 	const float Back = SwingContactTime * BlowBack;
-	const FString Kind(&Blow == &DrawBlow ? TEXT("draw") : &Blow == &HookBlow ? TEXT("hook") : &Blow == &CastBlow ? TEXT("cast") : &Blow == &NetBlow ? TEXT("net") : &Blow == &ChopBlow ? TEXT("chop") : TEXT("dig"));
-	const FVector BackLoc = RYTune::TV(*(Kind + TEXT(".backloc")), Blow.BackLoc), HitLoc = RYTune::TV(*(Kind + TEXT(".hitloc")), Blow.HitLoc);
-	const FVector T1 = RYTune::TV(*(Kind + TEXT(".backturn")), FVector(Blow.BackTurn.Pitch, Blow.BackTurn.Yaw, Blow.BackTurn.Roll));
-	const FVector T2 = RYTune::TV(*(Kind + TEXT(".hitturn")), FVector(Blow.HitTurn.Pitch, Blow.HitTurn.Yaw, Blow.HitTurn.Roll));
-	const FRotator BackTurn(T1.X, T1.Y, T1.Z), HitTurn(T2.X, T2.Y, T2.Z);
-	FVector Loc = HitLoc;
-	FRotator Turn = HitTurn;
+	FVector Loc = Blow.HitLoc;
+	FRotator Turn = Blow.HitTurn;
 	if (BlowTime < Back)
 	{
 		const float Part = FMath::InterpEaseOut(0.f, 1.f, BlowTime / Back, 2.f);
-		Loc = FMath::Lerp(BlowFromLoc, BackLoc, static_cast<double>(Part));
-		Turn = FMath::Lerp(BlowFromTurn, BackTurn, Part);
+		Loc = FMath::Lerp(BlowFromLoc, Blow.BackLoc, static_cast<double>(Part));
+		Turn = FMath::Lerp(BlowFromTurn, Blow.BackTurn, Part);
 	}
 	else if (BlowTime < SwingContactTime)
 	{
 		const float Part = FMath::Pow((BlowTime - Back) / (SwingContactTime - Back), 1.9f); // faster and faster
-		Loc = FMath::Lerp(BackLoc, HitLoc, static_cast<double>(Part));
-		Turn = FMath::Lerp(BackTurn, HitTurn, Part);
+		Loc = FMath::Lerp(Blow.BackLoc, Blow.HitLoc, static_cast<double>(Part));
+		Turn = FMath::Lerp(Blow.BackTurn, Blow.HitTurn, Part);
 	}
 	else if (bRod && !bDrawsTool)
 	{
@@ -1995,8 +1985,8 @@ void UCOMP_PrisonerTools::ShowBlow(float DeltaSeconds)
 	else
 	{
 		const float Part = FMath::SmoothStep(0.f, 1.f, (BlowTime - SwingContactTime) / BlowHome);
-		Loc = HitLoc * (1.0 - Part);
-		Turn = HitTurn * (1.f - Part);
+		Loc = Blow.HitLoc * (1.0 - Part);
+		Turn = Blow.HitTurn * (1.f - Part);
 		BlowTime = Part < 1.f ? BlowTime : -1.f;
 	}
 	Prisoner()->EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc + Loc);

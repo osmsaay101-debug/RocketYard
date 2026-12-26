@@ -1747,7 +1747,7 @@ def shoes_workboot2():
     """The work boots of the prison store, resoled again and again: the steel shows through the left toe, a piece of belt is sewn on the right one, one is laced with twine. A: leather."""
     av = Avatar("Shoes_WorkBoot", 1024)
     av.title, av.colours = "İş Botu", ("#5A4C42",)
-    w_, l_, shaft, top_, toe_ = (SHOE[k] for k in ("w", "l", "shaft", "top", "toe"))
+    w_, l_, toe_ = (SHOE[k] for k in ("w", "l", "toe"))
     cap = lambda q: q[:, 1] + .084 + .3 * np.clip(q[:, 0] ** 2 / .05, 0, 1)                         # < 0 on the toe cap
     HOLE = A(.018, -.136)
     hole = lambda P, q: np.where(left_(P) & (q[:, 2] > .05), np.hypot((q[:, 0] - HOLE[0]) / 1.35, q[:, 1] - HOLE[1]) - .0170 - .010 * (vnoise(P, 70, 5) - .5), 9).astype(F)
@@ -1755,15 +1755,17 @@ def shoes_workboot2():
                    pts=[(-.034, -.020), (.030, -.026), (.036, .016), (-.020, .026)], kind="hide", thread="#E3D3AE"), seed=61)
 
     def shape(q):
-        """The old boot without its laces, so every pair of trousers falls over it as before."""
+        """The old boot's foot; its shaft stands round the leg, so a bare leg goes into it and trousers fall over it."""
+        z, lg = q[:, 2], base.legs(q + FC)
         d = ell(q, (0, -l_ * .52, .045), (w_ * 1.03, l_ * .52, .070 * toe_))
         d = smin(d, cone(q, (0, -l_ * .35, .055), (0, l_ * .52, .062), w_ * .80, w_ * .92), .04)
-        d = smin(d, cone(q, (0, l_ * .50, .06), (0, l_ * .55, top_), w_ * .92, shaft * .86), .05)
-        return smin(np.maximum(d, .02 - q[:, 2]), torus(q, (0, l_ * .55, top_ - .008), shaft * .80, .013), .008)
+        d = smin(d, smax(np.maximum(lg - F(.0045), .060 - z), z - .176, .006), .034)
+        d = smin(d, smax(lg - F(.0095), np.abs(z - .1660) - .0100, .008), .005)                     # padded collar
+        return np.maximum(d, .02 - z)
 
     def throat(q):
         """< 0 over the tongue, between the two rows of eyelets."""
-        return smax(np.abs(q[:, 0]) - .0170 - .10 * np.clip(q[:, 1] + .070, 0, .1), -(q[:, 1] + .070) - 6 * q[:, 0] ** 2, .010)
+        return np.maximum(smax(np.abs(q[:, 0]) - .0170 - .10 * np.clip(q[:, 1] + .070, 0, .1), -(q[:, 1] + .070) - 6 * q[:, 0] ** 2, .010), q[:, 1] - .060)
 
     def up(P):
         q = foot_(P)
@@ -1825,6 +1827,8 @@ def shoes_workboot2():
         st = mix(st, hexc("#7A4A2A"), step(.0, -.0075, -h - .0085) * step(.35, .65, vnoise(P, 90, 13)) * .8)       # rust along the rim
         col = mix(col, st, inn)
         col = mix(col, hexc("#B9B2A0"), bell(z - .086 - .010 * vnoise(P, (22, 22, 4), 14), 0, .0022) * .45 * step(.4, .6, vnoise(P, 14, 15)))      # tide line of old wet
+        lg = base.legs(P)
+        col = mix(col, DK * .5, bell(lg - .0060, .0, .0022) * bell(z, .155, .004) * .8)
         col, on = MD.paint(col, c, DK * .5)
         m = np.maximum.reduce([on, inn, rag * .9, sc * .65])
         return tinted(mud(col, c, 1.15, .085), 1 - m, rough=mix(F(.66), F(.34), inn), metal=.85 * inn)
@@ -1841,7 +1845,7 @@ def shoes_workboot2():
         rg = np.abs(z - .0245)
         col = mix(col, hexc("#15110E"), bell(rg, 0, .0016) * .7)                                    # two layers of an old tyre
         return dict(col=mud(col, c, 1.5, .060), rough=.88, M=np.zeros((len(P), 3), F))
-    items = [(up, up_paint), (sole, sole_paint)]
+    items = [(up, up_paint), (sole, sole_paint), (lambda P: ankle(P, -.0010, .212), sock_paint(None, 5, .92, "#8F897A"))]
     for sx in (1, -1):
         kind = rope_paint("#CDB386", 7, .0130) if sx < 0 else None
         L, R = [on_boot(sx, -.0265, k, .0015) for k in KS], [on_boot(sx, .0265, k, .0015) for k in KS]
@@ -1881,7 +1885,7 @@ def top_tanktop2():
     part = next(p for p in av.parts if p.name == "tank")
     sdf, paint, det = part.sdf, part.paint, part.detail
     MD = Mend(dict(at=(-.118, .772), on="F", pts=[(-.044, -.036), (.038, -.040), (.044, .032), (-.036, .040)], kind="stripe", turn=8),
-              dict(at=(.120, .800), on="B", pts=[(-.036, -.034), (.040, -.030), (.034, .036), (-.040, .032)], kind="tick", turn=15, sew="run"), seed=71)
+              dict(at=(.158, .768), on="B", pts=[(-.036, -.034), (.040, -.030), (.034, .036), (-.040, .032)], kind="tick", turn=15, sew="run"), seed=71)
     DU = lambda P: np.stack([P[:, 0] - .150, P[:, 2] - .790], 1)
 
     def dn(P):

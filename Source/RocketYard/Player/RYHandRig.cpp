@@ -13,9 +13,7 @@ namespace RYHandRigLocal
 	/** The arms of the own view are cut off half way up the upper arm (avatar_kit_g161.py, export_arms); a thick sleeve is this wide there (cm) */
 	constexpr double CutAt = 0.5;
 	constexpr double CutRadius = 8.5;
-	/** The widest view anybody has: 110 degrees at 16:9, and higher than that at 4:3 */
-	constexpr double ViewWide = 1.43;
-	constexpr double ViewHigh = 0.8;
+
 	/** Degrees a wrist bends freely, and how many more it gives before the forearm has to follow */
 	constexpr double WristEasy = 26.0;
 	constexpr double WristGives = 20.0;
@@ -221,9 +219,9 @@ double FRYHandRig::CutEndSeen(int32 Side, const FVector& Elbow, const FVector& T
 {
 	const FVector End = Elbow + ToShoulder * (Longer * Sides[Side].UpperLength * (1.0 - CutAt));
 	const double Ahead = FMath::Max(0.0, End.X);
-	static const double Low = 1.0 / FMath::Sqrt(1.0 + FMath::Square(ViewHigh)), Aside = 1.0 / FMath::Sqrt(1.0 + FMath::Square(ViewWide));
 	// Outside by the lower edge, by one of the sides, or behind the eye
-	return CutRadius - FMath::Max3((-End.Z - Ahead * ViewHigh) * Low, (FMath::Abs(End.Y) - Ahead * ViewWide) * Aside, -End.X);
+	return CutRadius - FMath::Max3((-End.Z - Ahead * ViewHigh) / FMath::Sqrt(1.0 + FMath::Square(ViewHigh)),
+		(FMath::Abs(End.Y) - Ahead * ViewWide) / FMath::Sqrt(1.0 + FMath::Square(ViewWide)), -End.X);
 }
 
 FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVector& Fingers, const FVector& Anchor, const FVector& Pole) const
@@ -258,11 +256,10 @@ FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVec
 	FVector Up = (Anchor - Arm.Elbow).GetSafeNormal(1.e-4, FVector::DownVector);
 	if (CutEndSeen(Side, Arm.Elbow, Up) > 0.0)
 	{
-		// Out of the view the shorter way: down, or aside and past the eye
+		// Down out of the view, as arms hang; only where even the longest one does not get out there: aside, past the eye
 		const double Out1 = Side == Right ? 1.0 : -1.0;
 		const FVector Below = FVector(-0.45, Out1 * 0.3, -0.84).GetSafeNormal(), Beside = FVector(-0.72, Out1 * 0.68, -0.12).GetSafeNormal();
-		const double Better = CutEndSeen(Side, Arm.Elbow, Below) - CutEndSeen(Side, Arm.Elbow, Beside);
-		const FVector Away = FMath::Lerp(Below, Beside, FMath::SmoothStep(-2.0, 2.0, Better)).GetSafeNormal();
+		const FVector Away = FMath::Lerp(Below, Beside, FMath::SmoothStep(0.0, 4.0, CutEndSeen(Side, Arm.Elbow, Below, LongestUpper))).GetSafeNormal();
 		double Enough = 1.0, TooLittle = 0.0;
 		for (int32 i = 0; i < 9; ++i)
 		{

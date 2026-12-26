@@ -679,7 +679,7 @@ class Specs(Worn):
             Q = V + sum((out[n] * F(w) for n, w in sh.items() if n in out), np.zeros_like(V))
             d = f.dist(Q, **sh)
             worst = []
-            for g in ("front", "bridge", "arm", "skin", "mix"):
+            for g in ("front", "bridge", "arm", "skin", "mix", "dome"):
                 m = self.go == g
                 if m.any():
                     i = int(np.argmin(np.where(m, d, 9)))
@@ -1632,12 +1632,49 @@ def string(av, tip):
 PATCH = ((0, .0600), (30, .0590), (60, .0455), (90, .0395), (120, .0440), (150, .0530), (180, .0500), (210, .0470), (240, .0480), (270, .0500), (300, .0510), (330, .0555), (360, .0600))
 
 
+class Patch(Specs):
+    """The eye patch is stiff. Shapes of the face carry it: its edge (rim, a line) goes with the skin it lies on, its middle with the middle of the edge.
+    Lids do not carry it, they only push it out where the skin rises under it. In no shape does the leather lie deeper in the skin than at rest."""
+    rim, LIDS = None, ("Blink", "LidLow", "LidTop")
+
+    def carry(self, V):
+        f, out, L = face(), super().carry(V), np.asarray(self.rim, np.float64)
+        c, m = L.mean(0), np.where(self.go == "dome")[0]
+        turn, far = (lambda P: np.arctan2(P[:, 2] - c[2], P[:, 0] - c[0])), (lambda P: np.hypot(P[:, 0] - c[0], P[:, 2] - c[2]))
+        aL, a = turn(L), turn(V[m])
+        v = np.clip(far(V[m]) / np.interp(a, aL, far(L), period=TAU), 0, 1)[:, None]
+        for n in self.CUPS:
+            R = f.move(n, L).astype(np.float64)
+            for _ in range(2):
+                R = .25 * np.roll(R, 1, 0) + .5 * R + .25 * np.roll(R, -1, 0)
+            out[n][m] = R.mean(0) * (1 - v) + np.stack([np.interp(a, aL, R[:, i], period=TAU) for i in range(3)], 1) * v
+        for n in ("HeadWide", "EarSize"):
+            out[n][m] = skin_shape(n, V[m])
+        near = np.where(np.linalg.norm(V[:, None] - L[None], axis=2).min(1) < .030)[0]
+        near = np.union1d(near, m)
+        Q = V[near].astype(np.float64)
+        N = grad(f.sdf, Q.astype(F), .006).astype(np.float64)
+        N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+        keep = np.minimum(f.dist(Q), .0034)
+        round_ = np.clip(1 - np.linalg.norm(Q[:, None] - Q[None], axis=2) / .016, 0, 1)              # what is pushed takes its neighbours along
+        for n in self.CUPS + self.LIDS + ("HeadWide",):
+            d = np.zeros_like(Q) if n in self.LIDS else out[n][near].astype(np.float64)
+            push = np.zeros(len(Q))
+            for w in (1., -1.)[:1 if n in AK.ONE_WAY else 2]:
+                k = np.zeros(len(Q))
+                for _ in range(3):
+                    k += np.maximum(keep - f.dist(Q + d * w + N * k[:, None], **{n: w}), 0)
+                push += w * (round_ * k).max(1)
+            out.setdefault(n, np.zeros_like(V))[near] = d + N * push[:, None]
+        return out
+
+
 def glasses_eyepatch():
     """A leather patch over his right eye; its strap runs up between the brows, round the head and back over the right ear. A: leather."""
-    av = Specs("Glasses_Eyepatch", "Göz Bandı", (dye("#2B2422", 1.0),))
-    av.LENS, av.CUPS = {}, tuple(n for n in Face.SHAPES if n not in AK.ONE_WAY + ("HeadSize", "HeadWide", "EarSize", "MouthWide", "MouthCurve", "LipThick", "LidTop", "Fat", "Bulk", "Thin"))
+    av = Patch("Glasses_Eyepatch", "Göz Bandı", (dye("#2B2422", 1.0),))
+    av.LENS, av.CUPS = {}, tuple(n for n in Face.SHAPES if n not in AK.ONE_WAY + ("HeadSize", "HeadWide", "EarSize", "MouthWide", "MouthCurve", "LipThick", "LidTop", "LidLow", "Fat", "Bulk", "Thin"))
     f, n = face(), 32
-    skin = on_face((.0915, 1.4105), PATCH, n, .0026, -1)
+    skin = av.rim = on_face((.0915, 1.4105), PATCH, n, .0026, -1)
     S, E0 = loop_at(skin), A(-.0913, -.1145, 1.4105)
     ctr = A(-.0913, -.1790, 1.4105)
 
@@ -1650,7 +1687,7 @@ def glasses_eyepatch():
         q[:, 1] = e[:, 1] + (y - e[:, 1]) * (1 - v ** 7)
         near = np.array([[f.front(float(a) + .006 * math.cos(t) * k, float(b) + .006 * math.sin(t) * k) for t, k in [(0, 0)] + [(i * TAU / 6, 1) for i in range(6)]] for a, b in q[:, [0, 2]]])
         skin_y = near[:, 0] * v ** 14 + near.min(1) * (1 - v ** 14)                                   # clear of lids and the corner of the eye
-        q[:, 1] = np.minimum(q[:, 1], skin_y - .0004 - .0046 * (1 - v ** 9))
+        q[:, 1] = np.minimum(q[:, 1], skin_y - .0004 - .0056 * (1 - v ** 16))
         return q
     o = Sheet(form, n + 1, 9, .0012, both=False, out=E0 + A(0, .03, 0))
     P2 = np.concatenate([skin, skin[:1]])
@@ -1662,8 +1699,8 @@ def glasses_eyepatch():
         a = np.arctan2(P[:, 2] - ctr[2], -(P[:, 0] - ctr[0]))
         return (1 - v) * F(.050), a * F(.050)
     line = lambda P: (lambda q: (q[0] - F(.0068), q[1]))(rim_(P))
-    av.put("patch", o, leather_p(0, 3, 1.0, line=line), go="skin", detail=leather_h(3, line))
-    av.put("welt", Tube(skin, .0031, up=on_skin(skin), closed=True, both=False, n=5), leather_p(0, 9, .86), go="skin")
+    av.put("patch", o, leather_p(0, 3, 1.0, line=line), go="dome", detail=leather_h(3, line))
+    av.put("welt", Tube(skin, .0031, up=on_skin(skin), closed=True, both=False, n=5), leather_p(0, 9, .86), go="dome")
     front_ = [(x, f.front(x, z) - .002, z) for x, z in ((-.0420, 1.4430), (-.0300, 1.4485), (-.0170, 1.4585), (0, 1.4725), (.0200, 1.4890), (.0420, 1.5040), (.0720, 1.5180), (.1050, 1.5290))]
 
     def at(a, z, s):
@@ -2220,18 +2257,25 @@ class Pair(Pinned):
 
 
 def extra_dealer_face():
-    """The dealer's dice earrings (their design out of build_traders_b_g50.py), hung on the lobes of the new head; the long pin ends in the lobe."""
+    """The dealer's dice (out of build_traders_b_g50.py) on the lobes of the new head: a stud, a chain of beads and the dice just below the hem of her bob, which would hide them higher up."""
     import avatar_traders_g161 as TR
     lobe, k = lobe_point(), F(.90)
     av = Pair("Extra_DealerFace", "Zar Küpe", npc=True, at=lobe[None])
     p = TR.Old(av, "casino")["earrings"]
-    was = A(.180, -.012, 1.352)                                                                      # the lobe there
+    was, low = A(.180, -.012, 1.352), A(.012, 0, -.026)                                              # the lobe there; how much lower and further out the dice hang now
 
     def side(P):
         s = np.where(P[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1)).astype(F)
-        return (was + (P * s - lobe) / k) * s
-    box = ((-lobe[0] - .035, lobe[1] - .035, lobe[2] - .085), (lobe[0] + .035, lobe[1] + .035, lobe[2] + .035))
-    av.lump("earrings", [(lambda P: (lambda q: np.maximum(p.sdf(q), q[:, 2] - F(1.3560)) * k)(side(P)), lambda c: p.paint(TR.like(c, side(c.P))))], box, 700, .0018, go="skin", uv=1.5)
+        return (was + (P * s - lobe - low) / k) * s
+    box = ((-lobe[0] - .040, lobe[1] - .035, lobe[2] - .100), (lobe[0] + .040, lobe[1] + .035, lobe[2] - .020))
+    av.lump("dice", [(lambda P: (lambda q: np.maximum(p.sdf(q), q[:, 2] - F(1.3365)) * k)(side(P)), lambda c: p.paint(TR.like(c, side(c.P))))], box, 560, .0018, go="skin", uv=1.5)
+    gold = lambda c: dict(col=mix(hexc("#A9741F"), hexc("#F6D982"), np.clip(.45 + .6 * c.up + .4 * (vnoise(c.P, 260, 4) - .5), 0, 1)), rough=.26, metal=.85)
+    top = lobe + low + (A(.176, -.012, 1.3345) - was) * k
+    line = curve([lobe + A(.0010, 0, -.0010), lobe + A(.0060, 0, -.0110), top], 12)
+    t = np.linspace(0, 1, 25)
+    line = np.stack([np.interp(t, np.linspace(0, 1, len(line)), line[:, i]) for i in range(3)], 1)
+    av.put("chain", Tube(line, np.where(np.arange(25) % 2, .0031, .0011), up=(0, 1, 0), n=6), gold, go="skin")
+    av.put("stud", Ball(lobe + A(.0052, 0, .0020), (.0050, .0050, .0050), fine=1), gold, go="skin")
     return av
 
 

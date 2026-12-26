@@ -82,6 +82,10 @@ struct ROCKETYARD_API FRYHandRig
 	// ---- writing bones (component space). Turn and Wrist: the hand in component space
 	void PoseHand(int32 Side, const FQuat* Turns, const FQuat& Turn, const FVector& Wrist, TArray<FTransform>& Bones) const;
 
+	/** G-167: how far he sees to the side and down (tangents of half the view): no arm may end in there. Until somebody tells: 110 degrees at 16:9, and higher, for 4:3 */
+	double ViewWide = 1.43;
+	double ViewHigh = 0.8;
+
 	/** G-167: an arm behind a hand that is already in its place. Nobody sees where it begins, so the hand leads and the shoulder gives way */
 	struct FArm
 	{
@@ -90,11 +94,11 @@ struct ROCKETYARD_API FRYHandRig
 		double Longer = 1.0; // the upper arm, where only a longer one leads out of the view
 	};
 	/** In view axes (x forward, z up, the eye at zero): the forearm comes from the elbow of an arm between Anchor and Wrist, bent towards Pole, but it never breaks the
-	 *  wrist (Fingers: which way they point); the upper arm runs towards Anchor and leaves the widest view before the mesh is cut off */
+	 *  wrist (Fingers: which way they point); the upper arm runs towards Anchor and leaves the view before the mesh is cut off */
 	FArm LayArm(int32 Side, const FVector& Wrist, const FVector& Fingers, const FVector& Anchor, const FVector& Pole) const;
 	/** Any axes. Both bones roll with the hand (Turn), so that neither the wrist nor the elbow is wrung out; what is left over ends in the shoulder, which is never seen */
 	void PoseArm(int32 Side, const FArm& Arm, const FVector& Wrist, const FQuat& Turn, TArray<FTransform>& Bones) const;
-	/** How much of an arm's cut end (view axes) reaches into the widest view, cm; 0 or less: nothing */
+	/** How much of an arm's cut end (view axes) reaches into the view, cm; 0 or less: nothing */
 	double CutEndSeen(int32 Side, const FVector& Elbow, const FVector& ToShoulder, double Longer = 1.0) const;
 
 	/** The grip frame of a hand of a body, relative to its bone RightHand / LeftHand (+Z towards the thumb, +X along the fingers).

@@ -1918,17 +1918,26 @@ namespace RYAnim
 void FAnimNode_RYCharacter::KeepArmsOffBody(FPoseContext& Out) const
 {
 	const FVector3f Shape = Proxy->Inputs.BodyShape;
-	if (Shape.X < 0.f || AimIndices.Num() == 0 || !ThighIndex[0].IsValid() || !ThighIndex[1].IsValid())
+	if (Shape.X < 0.f || AimIndices.Num() == 0 || !PelvisIndex.IsValid() || !ThighIndex[0].IsValid() || !ThighIndex[1].IsValid())
 	{
 		return;
 	}
-	constexpr int32 Num = 5; // elbow, middle of the forearm, wrist, knuckles, fingers
-	static constexpr double Free[Num] = { 5.0, 4.5, 3.5, 3.0, 2.0 };  // more room than that beside the skin is not kept
-	static constexpr double Thick[Num] = { 4.5, 3.0, 0.5, 1.0, 0.5 }; // the least from the skin of a thigh
-	const bool bHeavy = FMath::Max3(Shape.X, Shape.Y, Shape.Z) > 0.03f;
+	constexpr int32 Most = 7; // elbow, middle of the forearm, wrist, knuckles, tips of three fingers
+	static constexpr double Free[Most] = { 5.0, 4.5, 3.5, 3.0, 1.5, 1.5, 1.5 };  // more room than that beside the trunk's skin is not kept
+	static constexpr double Least[Most] = { 0.0, 2.0, 2.0, 1.0, 0.0, 0.0, 0.0 }; // with something in both hands never less than that
+	static constexpr double Thick[Most] = { 4.5, 3.0, 0.5, 1.0, 0.0, 0.0, 0.0 }; // the least from the skin of a thigh
 	FCompactPose& Pose = Out.Pose;
+
+	// A machine, a crate or a swung tool is in both hands: they stay together
+	const auto WeightOf = [this](ERYAnimOverlay Overlay) { return static_cast<double>(OverlayWeights[static_cast<int32>(Overlay)]); };
+	const double Shot = FMath::Clamp(static_cast<double>(UpperSlotWeight), 0.0, 1.0);
+	const double Machine = (1.0 - Shot) * FMath::Max3(WeightOf(ERYAnimOverlay::Carry), WeightOf(ERYAnimOverlay::VacuumHold), WeightOf(ERYAnimOverlay::SawHold));
+	const double Held = FMath::Max(Machine, Shot * WeightOf(ERYAnimOverlay::ToolHold));
+	const bool bTrunk = Held > 0.01 || FMath::Max3(Shape.X, Shape.Y, Shape.Z) > 0.03f;
+
 	const FTransform ToRest = RYAnim::ComponentSpace(Pose, AimIndices[0]).Inverse() * SpineRest;
 	const FTransform FromRest = ToRest.Inverse();
+	const FVector Up = FromRest.TransformVectorNoScale(FVector::UpVector);
 	const FVector2D Middle(SpineRest.GetLocation().X, SpineRest.GetLocation().Y + 0.7);
 	FVector Thigh[2], Shank[2];
 	for (int32 L = 0; L < 2; ++L)
@@ -1937,56 +1946,130 @@ void FAnimNode_RYCharacter::KeepArmsOffBody(FPoseContext& Out) const
 		Shank[L] = RYAnim::ComponentSpace(Pose, KneeIndex[L]).GetLocation() - Thigh[L];
 	}
 
+	struct FSide
+	{
+		FTransform Parent, Arm, Elbow, Hand;
+		FVector S, E0, W0, E, W;             // shoulder; elbow and wrist of the clip, and now
+		FVector To, Pole, Goal, Way, Step;
+		FVector OfHand[Most];
+		double Keep[Most] = {};
+		double Upper = 0.0, Lower = 0.0, Near = 0.0;
+		int32 Num = 3;
+		FVector2D WristWay;
+		FQuat Round = FQuat::Identity;       // a hand that lies on the belly goes on facing it on its way round
+
+		double Longest() const { return (Upper + Lower) * 0.998; }
+		FVector At(int32 K) const { return K == 0 ? E : K == 1 ? (E + W) * 0.5 : K == 2 ? W : W + Round.RotateVector(OfHand[K]); }
+		void Solve(const FVector& Wrist, const FVector& Knee)
+		{
+			const FVector Line = (Wrist - S).GetSafeNormal(KINDA_SMALL_NUMBER, FVector::DownVector);
+			const double Far = FMath::Clamp(FVector::Dist(Wrist, S), FMath::Abs(Upper - Lower) + 0.01, (Upper + Lower) * 0.999);
+			const double Along = (Upper * Upper - Lower * Lower + Far * Far) / (2.0 * Far);
+			E = S + Line * Along + FVector::VectorPlaneProject(Knee - S, Line).GetSafeNormal() * FMath::Sqrt(FMath::Max(0.0, Upper * Upper - Along * Along));
+			W = S + Line * Far;
+		}
+	};
+	FSide Sides[2];
 	for (int32 H = 0; H < 2; ++H)
 	{
-		if (!HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid() || !PalmIndex[H][1].IsValid() || TipIndices[H].Num() == 0)
+		if (!HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid() || !PalmIndex[H][1].IsValid())
 		{
-			continue;
+			return;
 		}
-		const FTransform Parent = RYAnim::ComponentSpace(Pose, Pose.GetParentBoneIndex(ArmIndex[H]));
-		const FTransform Arm = Pose[ArmIndex[H]] * Parent, Elbow = Pose[ElbowIndex[H]] * Arm, Hand = Pose[HandIndex[H]] * Elbow;
-		const FVector S = Arm.GetLocation(), E0 = Elbow.GetLocation(), W0 = Hand.GetLocation();
-		const FVector Knuckles = (Pose[PalmIndex[H][1]] * Hand).GetLocation() - W0;
-		const FVector Fingers = FMath::Lerp(Knuckles, RYAnim::ComponentSpace(Pose, TipIndices[H][0]).GetLocation() - W0, 0.7);
-		const double Upper = FVector::Dist(S, E0), Lower = FVector::Dist(E0, W0);
-		FVector E = E0, W = W0;
-		auto PointAt = [&](int32 K) { return K == 0 ? E : K == 1 ? (E + W) * 0.5 : K == 2 ? W : W + (K == 3 ? Knuckles : Fingers); };
-		auto Solve = [&](const FVector Wrist, const FVector Pole)
+		FSide& A = Sides[H];
+		A.Parent = RYAnim::ComponentSpace(Pose, Pose.GetParentBoneIndex(ArmIndex[H]));
+		A.Arm = Pose[ArmIndex[H]] * A.Parent;
+		A.Elbow = Pose[ElbowIndex[H]] * A.Arm;
+		A.Hand = Pose[HandIndex[H]] * A.Elbow;
+		A.S = A.Arm.GetLocation();
+		A.E = A.E0 = A.Elbow.GetLocation();
+		A.W = A.W0 = A.Hand.GetLocation();
+		A.Upper = FVector::Dist(A.S, A.E0);
+		A.Lower = FVector::Dist(A.E0, A.W0);
+		A.OfHand[A.Num++] = (Pose[PalmIndex[H][1]] * A.Hand).GetLocation() - A.W0;
+		for (int32 I = 0; I < TipIndices[H].Num() && A.Num < Most; ++I)
 		{
-			const FVector To = Wrist - S;
-			const FVector Line = To.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::DownVector);
-			const double Far = FMath::Clamp(To.Size(), FMath::Abs(Upper - Lower) + 0.01, (Upper + Lower) * 0.999);
-			const double Along = (Upper * Upper - Lower * Lower + Far * Far) / (2.0 * Far);
-			E = S + Line * Along + FVector::VectorPlaneProject(Pole - S, Line).GetSafeNormal() * FMath::Sqrt(FMath::Max(0.0, Upper * Upper - Along * Along));
-			W = S + Line * Far;
-		};
+			FCompactPoseBoneIndex Bone = TipIndices[H][I];
+			FTransform Tip = Pose[Bone];
+			for (Bone = Pose.GetParentBoneIndex(Bone); Bone.IsValid() && Bone != HandIndex[H]; Bone = Pose.GetParentBoneIndex(Bone))
+			{
+				Tip = Tip * Pose[Bone];
+			}
+			A.OfHand[A.Num++] = (Tip * A.Hand).GetLocation() - A.W0;
+		}
+	}
+	const double Gap = FVector::Dist(Sides[0].W0, Sides[1].W0);
+	const double Pair = FMath::Max(1.0 - FMath::Clamp((Gap - 28.0) / 8.0, 0.0, 1.0), Held * (1.0 - FMath::Clamp((Gap - 48.0) / 10.0, 0.0, 1.0)));
 
-		// How free every point is of the plain body: so free it stays
-		double Keep[Num];
-		for (int32 K = 0; bHeavy && K < Num; ++K)
+	const auto WayOf = [&Middle](const FVector& RestPoint) { return FVector2D(RestPoint.X - Middle.X, RestPoint.Y - Middle.Y); };
+	const auto Together = [&Sides, Pair](const FVector& Left, const FVector& Right)
+	{
+		const FVector Common = Left.SizeSquared() > Right.SizeSquared() ? Left : Right;
+		Sides[0].To += FMath::Lerp(Left, Common, Pair);
+		Sides[1].To += FMath::Lerp(Right, Common, Pair);
+	};
+	// One arm is too short: the other hand waits for it
+	const auto Within = [&Sides, &Together]()
+	{
+		for (int32 I = 0; I < 3; ++I)
 		{
-			const FVector P = ToRest.TransformPosition(PointAt(K));
-			const FVector2D Way(P.X - Middle.X, P.Y - Middle.Y);
+			FVector Back[2];
+			for (int32 H = 0; H < 2; ++H)
+			{
+				const FVector Reach = Sides[H].To - Sides[H].S;
+				Back[H] = Reach.GetSafeNormal() * -FMath::Max(0.0, Reach.Size() - Sides[H].Longest());
+			}
+			if (Back[0].IsNearlyZero() && Back[1].IsNearlyZero())
+			{
+				return;
+			}
+			Together(Back[0], Back[1]);
+		}
+	};
+
+	// How free every point is of the plain body: so free it stays
+	for (FSide& A : Sides)
+	{
+		A.WristWay = WayOf(ToRest.TransformPosition(A.W0));
+		for (int32 K = 0; bTrunk && K < A.Num; ++K)
+		{
+			const FVector P = ToRest.TransformPosition(A.At(K));
+			const FVector2D Off = WayOf(P);
 			FVector Plain, Grown;
 			RYAnim::GirthAt(P.Z, Shape, Plain, Grown);
-			Keep[K] = FMath::Min(Free[K], Way.Size() - RYAnim::Reach(Plain, Way.GetSafeNormal()));
+			const double Room = Off.Size() - (Off.Size() > 0.1 ? RYAnim::Reach(Plain, Off.GetSafeNormal()) : 0.0);
+			A.Keep[K] = FMath::Min(Free[K], Room);
+			A.Keep[K] += FMath::Max(0.0, Least[K] - A.Keep[K]) * Held;
+			A.Near = K == 2 ? (1.0 - FMath::Clamp((Room - 4.0) / 6.0, 0.0, 1.0)) * (1.0 - Pair) : A.Near;
 		}
-		bool bMoved = false;
-		for (int32 Round = 0; Round < 6; ++Round)
+	}
+	// Crouching, the thighs come up to where a machine is held: it is held higher
+	const double Lift = Machine * (1.0 - FMath::Clamp((RYAnim::ComponentSpace(Pose, PelvisIndex).GetLocation().Z - 46.0) / 16.0, 0.0, 1.0));
+	bool bMoved = Lift > 0.01;
+	if (bMoved)
+	{
+		for (FSide& A : Sides)
 		{
-			FVector Need[Num], HandNeed = FVector::ZeroVector;
-			double Most = 0.0, HandMost = 0.0;
-			for (int32 K = 0; K < Num; ++K)
+			A.Solve(A.W0 + FVector(0.0, 7.0, 15.0) * Lift, A.E0 + FVector(0.0, 3.5, 7.5) * Lift);
+		}
+	}
+	for (int32 Pass = 0; Pass < 9; ++Pass)
+	{
+		double Largest = 0.0;
+		for (FSide& A : Sides)
+		{
+			FVector Need[Most], OfTheHand = FVector::ZeroVector;
+			for (int32 K = 0; K < A.Num; ++K)
 			{
 				Need[K] = FVector::ZeroVector;
-				const FVector At = PointAt(K);
-				if (bHeavy)
+				const FVector At = A.At(K);
+				if (bTrunk)
 				{
 					const FVector P = ToRest.TransformPosition(At);
-					const FVector2D Off(P.X - Middle.X, P.Y - Middle.Y), Way = Off.GetSafeNormal();
+					const FVector2D Off = WayOf(P), Way = Off.GetSafeNormal();
 					FVector Plain, Grown;
 					RYAnim::GirthAt(P.Z, Shape, Plain, Grown);
-					if (const double Lacks = Way.IsZero() ? 0.0 : RYAnim::Reach(Grown, Way) + Keep[K] - Off.Size(); Lacks > 0.0)
+					if (const double Lacks = Way.IsZero() ? 0.0 : RYAnim::Reach(Grown, Way) + A.Keep[K] - Off.Size(); Lacks > 0.0)
 					{
 						Need[K] = FromRest.TransformVectorNoScale(FVector(Way * Lacks, 0.0));
 					}
@@ -1994,43 +2077,66 @@ void FAnimNode_RYCharacter::KeepArmsOffBody(FPoseContext& Out) const
 				for (int32 L = 0; L < 2; ++L)
 				{
 					const double T = FMath::Clamp(((At - Thigh[L]) | Shank[L]) / FMath::Max(1.0, Shank[L].SizeSquared()), 0.0, 1.0);
-					const FVector Off = At - Thigh[L] - Shank[L] * T;
-					const double Dist = Off.Size(), Skin = FMath::Lerp(9.7, 8.2, T) + Shape.X * FMath::Lerp(3.5, 2.5, T) + Thick[K];
+					const FVector Beside = At - Thigh[L] - Shank[L] * T;
+					const double Dist = Beside.Size(), Skin = FMath::Lerp(9.7, 8.2, T) + Shape.X * FMath::Lerp(3.5, 2.5, T) + Thick[K];
 					if (Dist < Skin && Dist > 0.01)
 					{
-						Need[K] += Off * ((Skin - Dist) / Dist);
+						Need[K] += Beside * ((Skin - Dist) / Dist);
 					}
 				}
-				const double Size = Need[K].Size();
-				Most = FMath::Max(Most, Size);
-				if (K >= 2 && Size > HandMost)
+				Largest = FMath::Max(Largest, Need[K].Size());
+				if (K >= 2 && Need[K].SizeSquared() > OfTheHand.SizeSquared())
 				{
-					HandMost = Size;
-					HandNeed = Need[K];
+					OfTheHand = Need[K];
 				}
 			}
-			if (Most < 0.1)
-			{
-				break; // at once for nearly everybody
-			}
-			bMoved = true;
-			const FVector Goal = E + Need[0];
-			Solve(W + HandNeed + Need[1] * 0.5, Goal + Need[1]);
-			// The elbow cannot get away while the wrist stays: the wrist goes along
-			const FVector Way = Need[0].GetSafeNormal();
-			if (const double Rest = (Goal - E) | Way; Rest > 0.1)
-			{
-				Solve(W + Way * Rest, E + Way * Rest);
-			}
+			A.Step = OfTheHand + Need[1] * 0.5;
+			A.Goal = A.E + Need[0];
+			A.Pole = A.Goal + Need[1];
+			A.Way = Need[0].GetSafeNormal();
+			A.To = A.W;
 		}
-		if (!bMoved)
+		if (Largest < 0.1)
 		{
-			continue;
+			break; // at once for nearly everybody
 		}
-		// The bones go the shortest way, the hand takes half of the forearm's turn
-		const FQuat Fore = FQuat::FindBetweenVectors(W0 - E0, W - E);
-		const FQuat ArmTurn = FQuat::FindBetweenVectors(E0 - S, E - S) * Arm.GetRotation(), ElbowTurn = Fore * Elbow.GetRotation(), HandTurn = FQuat::Slerp(FQuat::Identity, Fore, 0.5) * Hand.GetRotation();
-		Pose[ArmIndex[H]].SetRotation((Parent.GetRotation().Inverse() * ArmTurn).GetNormalized());
+		bMoved = true;
+		Together(Sides[0].Step, Sides[1].Step);
+		for (int32 H = 0; H < 2; ++H)
+		{
+			// Too far in front of a big belly: round to its side
+			FSide& A = Sides[H];
+			A.To += FromRest.TransformVectorNoScale(FVector(H == 0 ? 2.0 : -2.0, 0.0, 0.0)) * (FMath::Max(0.0, FVector::Dist(A.To, A.S) - A.Longest()) * (1.0 - Pair));
+		}
+		Within();
+		for (FSide& A : Sides)
+		{
+			// The elbow cannot get away while the wrist stays: the wrist goes along
+			A.Solve(A.To, A.Pole);
+			A.Step = A.Way * FMath::Max(0.0, (A.Goal - A.E) | A.Way);
+			A.To = A.W;
+		}
+		Together(Sides[0].Step, Sides[1].Step);
+		Within();
+		for (FSide& A : Sides)
+		{
+			A.Solve(A.To, A.E + A.Step);
+			const FVector2D Now = WayOf(ToRest.TransformPosition(A.W));
+			A.Round = FQuat(Up, A.Near * FMath::Atan2(FVector2D::CrossProduct(A.WristWay, Now), FVector2D::DotProduct(A.WristWay, Now)));
+		}
+	}
+	if (!bMoved)
+	{
+		return;
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		// The bones go the shortest way, a free hand takes half of the forearm's turn
+		const FSide& A = Sides[H];
+		const FQuat Fore = FQuat::FindBetweenVectors(A.W0 - A.E0, A.W - A.E);
+		const FQuat ArmTurn = FQuat::FindBetweenVectors(A.E0 - A.S, A.E - A.S) * A.Arm.GetRotation(), ElbowTurn = Fore * A.Elbow.GetRotation();
+		const FQuat HandTurn = A.Round * FQuat::Slerp(FQuat::Identity, Fore, 0.5 * (1.0 - Pair)) * A.Hand.GetRotation();
+		Pose[ArmIndex[H]].SetRotation((A.Parent.GetRotation().Inverse() * ArmTurn).GetNormalized());
 		Pose[ElbowIndex[H]].SetRotation((ArmTurn.Inverse() * ElbowTurn).GetNormalized());
 		Pose[HandIndex[H]].SetRotation((ElbowTurn.Inverse() * HandTurn).GetNormalized());
 	}

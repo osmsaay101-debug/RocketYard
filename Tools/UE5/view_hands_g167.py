@@ -114,6 +114,7 @@ class Man:
         self.who, self.things, self.first = who, [], True
         self.p = A.spawn_actor_from_class(unreal.CH_Prisoner, at + V(0, 0, 88.2), R(0, 0, yaw))
         self.cam, self.tools = self.p.first_person_camera, self.p.get_tools_component()
+        self.cam.set_field_of_view(FOV)
         self.hands = self.p.get_component_by_class(unreal.RYFirstPersonHands)
         T.give_tools_for_test(self.p)
         if not T.dress_for_test(self.p.mesh, "None", row(WHO[who])):

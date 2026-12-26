@@ -877,9 +877,15 @@ def trader(name):
     """These hands are never in the body: only joints that are bent or rolled too far give way, the rest of the character stays."""
     k = take(name)
     for s in BOTH:
-        soften(k, s, 56.)
+        soften(k, s, 60. if name == "Trader_Drunkard_Idle" else 56.)                                 # his mug hand would come into the other hand
         unroll(k, s, 110.)
     return k
+
+
+@recipe("Trader_Canteen_Idle", "Trader_Canteen_Greet", "Trader_Canteen_Wipe")
+def keeper(name):
+    """Clean as they were; only his own belly needs room (SELLERS)."""
+    return take(name)
 
 
 @recipe("Trader_Casino_Idle")
@@ -1315,8 +1321,15 @@ def rest(name):
 
 
 # ================================================================================================ the run
+# The sellers are played without the game's graph, so what it does with the arms of heavy bodies is part of their clips: fat, belly and bulk of their looks (presets in Tools/UE5/avatar_g161.json)
+SELLERS = dict(Trader_Canteen=(.5, .4, 0.), Trader_Drunkard=(.6, .5, 0.), Trader_Mafia=(.6, 0., .3), Trader_GuardShip=(0., .4, 0.))
+
+
 def make(name):
     k = RECIPES[name](name)
+    for who, shape in SELLERS.items():
+        if name.startswith(who):
+            k.G = K.off_body(Take.B, k.G, *shape)
     for n in k.note:
         print("   ", name, n)
     if k.loop:

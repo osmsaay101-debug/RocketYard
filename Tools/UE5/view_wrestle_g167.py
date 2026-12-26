@@ -14,9 +14,8 @@ studio()
 table = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.ArmWrestleTable"), V(0, 0, 0))
 cdo = unreal.get_default_object(table.get_class())
 eye_up, eye_on, pitch = (cdo.get_editor_property(n) for n in ("seated_eye_height", "seated_eye_forward", "side_view_pitch"))
-seats = [c for c in table.get_components_by_class(unreal.SceneComponent) if "SeatAnchor" in c.get_name()]
-seats.sort(key=lambda c: c.get_world_location().x)
-at = [c.get_world_location() for c in seats]
+x = cdo.get_editor_property("stool_distance") - cdo.get_editor_property("seat_hips_back")           # AArmWrestleTable::SideSeatLocal
+at = [V(-x, 0, 0), V(x, 0, 0)]
 log("seats %s eye %s" % (at, (eye_up, eye_on, pitch)))
 men = [person(who, V(p.x, p.y, 0), "Sit_ArmWrestle" if unreal.load_asset(RIG + "/Anim_Prisoner_V3_Sit_ArmWrestle") else "ArmWrestle", .3, yaw - 90) for who, p, yaw in zip(("Prisoner_2", "Prisoner_6"), at, (0, 180))]
 unreal.AutomationLibrary.finish_loading_before_screenshot()
