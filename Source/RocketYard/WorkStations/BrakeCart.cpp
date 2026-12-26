@@ -215,6 +215,7 @@ void ABrakeCart::LetGo()
 {
 	Motion.bLocked = Motion.bLoose = false;
 	bLetRun = bSprung = false;
+	StoodFor = 0.f;
 	Send(true);
 }
 
@@ -564,7 +565,8 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 	}
 	else if (!Motion.bLocked)
 	{
-		bLetRun = bLetRun && !bHands && !bBrakeman; // now somebody has it
+		StoodFor = Motion.Speed == 0.f ? StoodFor + DeltaSeconds : 0.f;
+		bLetRun = bLetRun && !bHands && !bBrakeman && StoodFor < 1.f; // now somebody has it, or it has run out on the level
 		if (bSprung && Motion.Along > GateAlong + 40.f)
 		{
 			bLetRun = bSprung = false; // out of the elevator: not down the whole mine without anybody on it

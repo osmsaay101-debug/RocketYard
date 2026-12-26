@@ -221,6 +221,8 @@ private:
 	double HandsAt = -100.0;
 	float HandsSpeed = 0.f;
 	float HandsFor = 0.f;
+	/** G-174: for how long it has stood with the brake off */
+	float StoodFor = 0.f;
 	/** G-174: the brake caught then */
 	double CaughtAt = -100.0;
 	/** G-174: somebody let it run without having it in his hands (the lever, the tremor); from the elevator only as far as the hall */
