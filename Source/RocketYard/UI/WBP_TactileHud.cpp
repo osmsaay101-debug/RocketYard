@@ -406,7 +406,7 @@ void UWBP_TactileHud::BuildInfoRow()
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 	InfoRow.Root->SetVisibility(ESlateVisibility::Collapsed);
-	InfoRow.Root->SetRenderOpacity(0.72f);
+	InfoRow.Root->SetRenderOpacity(0.9f);
 
 	USizeBox* CapSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_Info_CapSize"));
 	CapSize->SetMinDesiredWidth(26.f);

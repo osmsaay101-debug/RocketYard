@@ -826,7 +826,7 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 {
 	if (bInfoOpen)
 	{
-		Out.StatusTail = Out.Meters.Num() > 0 ? FText::GetEmpty() : Out.StatusTail; // the clock stands on the card
+		Out.StatusTail = FText::GetEmpty(); // the clock and the points stand on the card
 		Out.Info = FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Kapat"));
 		return;
 	}
