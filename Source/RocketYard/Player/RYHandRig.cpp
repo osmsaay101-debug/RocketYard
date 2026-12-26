@@ -256,10 +256,11 @@ FRYHandRig::FArm FRYHandRig::LayArm(int32 Side, const FVector& Wrist, const FVec
 	FVector Up = (Anchor - Arm.Elbow).GetSafeNormal(1.e-4, FVector::DownVector);
 	if (CutEndSeen(Side, Arm.Elbow, Up) > 0.0)
 	{
-		// Down out of the view, as arms hang; only where even the longest one does not get out there: aside, past the eye
+		// Down out of the view, as arms hang; aside, past the eye, only where that hides more of the longest arm's end
 		const double Out1 = Side == Right ? 1.0 : -1.0;
 		const FVector Below = FVector(-0.45, Out1 * 0.3, -0.84).GetSafeNormal(), Beside = FVector(-0.72, Out1 * 0.68, -0.12).GetSafeNormal();
-		const FVector Away = FMath::Lerp(Below, Beside, FMath::SmoothStep(0.0, 4.0, CutEndSeen(Side, Arm.Elbow, Below, LongestUpper))).GetSafeNormal();
+		const double Better = CutEndSeen(Side, Arm.Elbow, Below, LongestUpper) - FMath::Max(0.0, CutEndSeen(Side, Arm.Elbow, Beside, LongestUpper));
+		const FVector Away = FMath::Lerp(Below, Beside, FMath::SmoothStep(0.0, 4.0, Better)).GetSafeNormal();
 		double Enough = 1.0, TooLittle = 0.0;
 		for (int32 i = 0; i < 9; ++i)
 		{

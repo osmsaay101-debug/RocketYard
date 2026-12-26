@@ -262,14 +262,14 @@
   },
   "Prisoner_3": {
    "title": "Fıçı",
-   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_WorkBoot"],
+   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_Clogs"],
    "shapes": {"Weight": 0.95, "Belly": 0.6, "Cheeks": 0.6, "HeadWide": 0.3, "NoseWide": 0.4, "EarSize": 0.1, "LidLow": 0.5, "LidTilt": -0.2, "BrowUp": 0.7, "BrowTilt": -0.3, "BrowOne": 0.2, "MouthCurve": 0.75, "MouthSide": 0.3},
    "colors": {"Hair": "Hair_Red", "Brows": "Hair_Red", "Beard": "Hair_Red", "Moustache": "Hair_Red", "Skin": "Skin_Rosy", "Eyes": "Eyes_Green"},
    "marks": {"Freckles": 0.6, "Stubble": 0.25}
   },
   "Pick_3": {
    "title": "Fıçı",
-   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_WorkBoot"],
+   "parts": ["Hair_Horseshoe", "Moustache_Handlebar", "Brows_Bushy", "Top_StripedShirt", "Pants_Striped", "Shoes_Clogs"],
    "shapes": {"Weight": 0.95, "Belly": 0.6, "Cheeks": 0.6, "HeadWide": 0.3, "NoseWide": 0.4, "EarSize": 0.1, "LidLow": 0.5, "LidTilt": -0.2, "BrowUp": 0.7, "BrowTilt": -0.3, "BrowOne": 0.2, "MouthCurve": 0.75, "MouthSide": 0.3},
    "colors": {"Hair": "Hair_Red", "Brows": "Hair_Red", "Beard": "Hair_Red", "Moustache": "Hair_Red", "Skin": "Skin_Rosy", "Eyes": "Eyes_Green"},
    "marks": {"Freckles": 0.6, "Stubble": 0.25}

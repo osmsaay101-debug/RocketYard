@@ -27,14 +27,16 @@ for i, m in enumerate(men):
 for m in men:                                                                  # as the game does: his own arms are not drawn at the table
     for b in ("RightArm", "LeftArm"):
         m.skeletal_mesh_component.hide_bone_by_name(b, unreal.PhysBodyOp.PBO_NONE)
-wide, own = Camera(900, 620), Camera(900, 620)
+wide, own = Camera(900, 620), Camera(960, 540)
 for tilt, wait, name in ((0., False, "mid"), (.85, False, "win"), (-.85, False, "lose"), (0., True, "wait")):
+    A.destroy_actor(table)                                                      # a new one each time: the world stands still, moved arms would not be drawn
+    table = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.ArmWrestleTable"), V(0, 0, 0))
     table.preview_arms(tilt, wait, bones[0]["R"], bones[0]["L"])
     unreal.AutomationLibrary.finish_loading_before_screenshot()
-    wide.look(V(-30, 260, 170), V(0, 0, 88), 48, [table] + men)
+    wide.look(V(-30, 200, 150), V(0, 0, 88), 40, [table])
     wide.shoot("wr_%s_side" % name, 10)
     eye = V(at[0].x + eye_on, at[0].y, eye_up)
     turn = unreal.MathLibrary.get_forward_vector(R(0, pitch, 0))
-    own.look(eye, eye + turn * 100, 90, [table, men[1]])
+    own.look(eye, eye + turn * 100, 90, [table])
     own.shoot("wr_%s_own" % name, 10)
 log("DONE")

@@ -728,6 +728,15 @@ class LongTash(Avatar):
         return out
 
 
+class SkinBeard(Avatar):
+    """A short beard that lies on the skin: it goes down with the chin exactly like the skin under it (the shape for hanging beards let the chin come through)."""
+    def _shapes(self, V, pid, parts):
+        out = super()._shapes(V, pid, parts)
+        if "MouthOpen" in out:
+            out["MouthOpen"] = LOOK.m_open(V, "Skin")
+        return out
+
+
 def beard(name, title, colour, M, cap, tris=2700, vox=.0036, box_=None, mouth=lips, paint=None, k=.006, cls=Avatar):
     av = cls("Beard_" + name)
     av.title, av.colours = title, (colour,) if isinstance(colour, str) else colour
@@ -754,7 +763,7 @@ def short_beard():
     env = lambda P: visage(P) - F(.002)
     R = roots(env, lambda P: rg(P) + .010, .0215, 3, low=-.97)
     M = Tress(comb(env, R, jaw_flow, .062, .0155, lambda t: .002 + .004 * t, 4, vary=.15), 1.55, 330, 4, .0016)
-    return beard("Short", "Kısa Sakal", BROWN, M, lambda P: smax(visage(P) - F(.0085), rg(P), .009), 2600)
+    return beard("Short", "Kısa Sakal", BROWN, M, lambda P: smax(visage(P) - F(.0085), rg(P), .009), 2600, cls=SkinBeard)
 
 
 def big_beard(name, title, colour, cheeks, end, floor, gap, r, wave, seed, mid=1.272, tail=.05, flat=1.3, curl=0., side=1., skin=.005, top=1.50, clear=None):

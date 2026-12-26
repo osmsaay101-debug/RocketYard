@@ -1830,6 +1830,11 @@ FVector AArmWrestleTable::ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft)
 			return GetActorTransform().InverseTransformPosition(M->GetBoneLocation(Bone));
 		}
 	}
+	else if (IsValid(P))
+	{
+		// G-167: my own upper arm is drawn a little longer, backwards: its end would stand in the lower corner of the view
+		Guess += (Guess - Rest.Fore.GetLocation()) * 0.25f;
+	}
 	return ToSide(Side, Guess);
 }
 

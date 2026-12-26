@@ -1617,7 +1617,7 @@ def shoes_clogs():
     """Clogs cut out of a beam, a broad strap of old leather nailed on, thick socks darned at toe and heel. A: socks. B: the wool they are darned with."""
     av = Avatar("Shoes_Clogs", 1024)
     av.title, av.colours = "Takunya", ("#8B8A84", "#7C3B33")
-    TOP = lambda P: np.where(left_(P), F(.214), F(.196))
+    TOP = lambda P: np.where(left_(P), F(.198), F(.188))                                             # stays inside the legs of every pair of trousers
 
     def foot(q):
         d = ell(q, (0, -.064, .092), (.0800, .0960, .0465))
@@ -1627,10 +1627,10 @@ def shoes_clogs():
     def sock(P):
         q = foot_(P)
         d = smin(foot(q), cone(q, (-.010, FL_ * .47, .098), (-.020, FL_ * .46, .165), .0585, .0595), .03)
-        d = smin(d, base.legs(P) - F(.0030) - .0030 * step(.020, .012, TOP(P) - P[:, 2]), .012)
+        d = smin(d, base.legs(P) - F(.0022) - .0022 * step(.020, .012, TOP(P) - P[:, 2]), .012)
         a, _ = leg_uv(P)
         s = np.where(left_(P), 0, 1.7)
-        for z0, t, ph, h in ((.126, .022, 0., .0075), (.148, -.018, 1.2, .0070), (.168, .014, 2.6, .0060)):      # slipped down in folds
+        for z0, t, ph, h in ((.118, .020, 0., .0075), (.138, -.016, 1.2, .0070), (.158, .012, 2.6, .0050)):      # slipped down in folds
             d = d - F(h) * T.fold(P[:, 2] - z0 - t * np.cos(a - ph - s), .0090) * step(.105, .115, P[:, 2])
         return smax(smax(d, P[:, 2] - TOP(P), .004), .048 - q[:, 2], .006)
 
