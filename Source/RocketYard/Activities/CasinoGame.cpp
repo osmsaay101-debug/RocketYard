@@ -16,6 +16,7 @@
 #include "Core/RYLookTypes.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
+#include "Core/RYMatchStats.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -117,6 +118,7 @@ void ACasinoGame::EndRound(UWorld* World, const TCHAR* Game, const FCasinoPayee&
 {
 	UE_LOG(LogTemp, Log, TEXT("RY casino: %s, %s, stake $%d, payout $%d"), Game, *Who.Name, Stake, Back);
 	PayPlayer(World, Who, Back);
+	RYStats::Add(Who.State.IsValid() ? Who.State.Get() : World ? RYCasinoShip::StateOf(World, Who.Key) : nullptr, ERYStat::Gambled, Back - Stake); // G-173
 	const ACasinoShipBase* Ship = World && IsBigWin(Rules(), Stake, Back) ? RYCasinoShip::ShipOf(World) : nullptr;
 	if (!Ship)
 	{

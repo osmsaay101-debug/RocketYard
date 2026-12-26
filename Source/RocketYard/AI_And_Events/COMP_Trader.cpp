@@ -1,6 +1,7 @@
 #include "AI_And_Events/COMP_Trader.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Core/RYTrade.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
@@ -120,6 +121,7 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 
 	// With a yes the price is below the end of the haggling (FRYHaggleRow::MostOver), so this fits an int
 	OutPaid = Asked * Stash->TakeItem(true, ItemId, Quantity);
+	RYStats::AddSale(Seller, ItemId, OutPaid / Asked, OutPaid); // G-173
 	if (!bToVault)
 	{
 		Stash->AddPersonalCoins(OutPaid);

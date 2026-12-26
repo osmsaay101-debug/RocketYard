@@ -30,6 +30,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_Stamina.h"
 #include "Core/PS_Prisoner.h"
+#include "Core/RYMatchStats.h"
 #include "Core/RY_SaveGame.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
@@ -114,7 +115,7 @@ void AGM_PrisonIsland::InitGame(const FString& MapName, const FString& Options, 
 		{
 			for (const FRYPrisonerRecord& Rec : PendingLoad->Players)
 			{
-				OfflineRecords.Add(Rec.PlayerKey, Rec);
+				OfflineRecords.Add(Rec.PlayerKey, Rec).Stats.bEscaped = false; // G-173: the rocket stands on its pad again
 			}
 			UE_LOG(LogTemp, Log, TEXT("RY save: loading day %d with %d prisoners"), PendingLoad->Day, PendingLoad->Players.Num());
 		}
@@ -237,6 +238,7 @@ void AGM_PrisonIsland::AttachRecord(APS_Prisoner* PS)
 		}
 		Found.PlayerKey = Key;
 		PS->SetPendingRecord(Found);
+		PS->Stats = Found.Stats; // G-173
 		UE_LOG(LogTemp, Log, TEXT("RY rejoin: %s gets back $%d, %d+%d items, %.0f suspicion, #%d"), *Key, Found.Coins,
 			Found.LegalBasket.Num(), Found.SecretStash.Num(), Found.Suspicion, Found.PrisonerNumber);
 	}
@@ -662,6 +664,7 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 			if (bComplete)
 			{
 				Stash->AddPersonalCoins(QuotaRewardCash);
+				RYStats::Add(*It, ERYStat::Earned, QuotaRewardCash); // G-173
 				Stash->ReduceSuspicion(20.f);
 			}
 			else

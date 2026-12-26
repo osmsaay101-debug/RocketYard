@@ -5,6 +5,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -240,6 +241,7 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	const int32 Confiscated = Stash->ConfiscateContraband();
 	Stash->ResetSuspicion();
 	Stash->bIsInSolitaryCell = true;
+	RYStats::Add(Prisoner, ERYStat::Caught); // G-173
 
 	const FVector Spot = GetActorTransform().TransformPosition(InsideFromHinge + FVector(Sitting.Num() % 2 ? -110.f : 0.f, 0.f, 0.f));
 	Prisoner->TeleportTo(Spot, GetActorRotation(), false, true);

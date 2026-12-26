@@ -1,6 +1,7 @@
 #include "WorkStations/FishingNet.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Environment/SeaWaterVolume.h"
@@ -284,6 +285,7 @@ void AFishingNet::ServerSpill()
 	if (Fish > 0)
 	{
 		UCOMP_PrisonerWatch::HonestWork(Thrower, static_cast<float>(Fish));
+		RYStats::Add(Thrower, ERYStat::Fish, Fish); // G-173
 	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController()))
 	{

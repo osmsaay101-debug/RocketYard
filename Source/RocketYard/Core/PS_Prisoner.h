@@ -27,6 +27,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
 	int32 PrisonerNumber = 0;
 
+	/** G-173: what he did in this match, for the table at the end; the server counts (RYStats::Add) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
+	FRYMatchStats Stats;
+
 	/** G-50 (server): which of the prisoner bodies this player has; picked once and kept on rejoin (the pawn replicates it) */
 	int32 LookIndex = -1;
 

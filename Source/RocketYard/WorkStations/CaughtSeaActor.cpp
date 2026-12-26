@@ -3,6 +3,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -523,6 +524,7 @@ void ACaughtSeaActor::GiveFishTo(ACH_Prisoner* To)
 		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, To->GetController(), EWorkJobType::Fishing, To->GetActorLocation(),
 			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
 		LastFishGiven = bCoop ? 2 : 1;
+		RYStats::Add(To, ERYStat::Fish, LastFishGiven); // G-173
 		To->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
 		ACaveOddity::GiveGoods(To, Fish, true); // G-166: it stays in the hands it was slapped in, whatever tool he carries
 		if (bCoop)

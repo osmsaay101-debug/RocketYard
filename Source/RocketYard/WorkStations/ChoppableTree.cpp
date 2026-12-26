@@ -7,6 +7,7 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/CaveOddity.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYMatchStats.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -196,6 +197,7 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	WoodItem.Quantity = FMath::Max(1, WoodAmount);
 	WoodItem.QuotaValue = 1;
 	Stash->AddLegalItem(WoodItem);
+	RYStats::Add(Prisoner, ERYStat::Wood, WoodItem.Quantity); // G-173
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{

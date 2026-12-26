@@ -8,6 +8,7 @@ void APS_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(APS_Prisoner, PrisonerNumber);
+	DOREPLIFETIME(APS_Prisoner, Stats); // G-173. Not in CopyProperties: the next match begins at 0; a rejoin gets them in AGM_PrisonIsland::AttachRecord
 }
 
 FString APS_Prisoner::GetPlayerKey() const
@@ -42,6 +43,7 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 	Out.JoinSlot = JoinSlot;
 	Out.PrisonerNumber = PrisonerNumber;
 	Out.LookIndex = LookIndex;
+	Out.Stats = Stats; // G-173
 	if (LiveStash && !bRecordPending)
 	{
 		Out.Coins = LiveStash->PersonalBlackMarketCoins;

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RYMatchStats.h"
 #include "RY_PersistTypes.generated.h"
 
 /** G-126: cigarettes of one brand in somebody's pocket */
@@ -86,6 +87,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	/** G-126: cigarettes (older saves: none) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<FRYPocketPack> Cigarettes;
+
+	/** G-173: what he did in this match (older saves: nothing yet) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	FRYMatchStats Stats;
 
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;
