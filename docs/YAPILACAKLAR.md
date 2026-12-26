@@ -4552,6 +4552,7 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
     - [ ] Derleme geçiyor.
     - [ ] Oyun testinde bir yumruk torbayı eskisinin en az iki katı sallıyor; misafir aynı sallantıyı görüyor.
     - [ ] Üst üste yumrukta torba direğe girmiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
