@@ -3,6 +3,7 @@
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_SeaJunk.h"
 #include "Player/COMP_Stamina.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/CaveOddity.h"
@@ -10,6 +11,7 @@
 #include "Core/RYMatchStats.h"
 #include "Core/RYEconomy.h"
 #include "Core/RYTrade.h"
+#include "Environment/SeaWaterVolume.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -24,6 +26,7 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "TimerManager.h"
 
@@ -431,6 +434,7 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 
 void AChoppableTree::ServerFallFinished()
 {
+	SweepTrunk(FallDuration); // G-212: a server that stood still for a moment has missed the end of the fall
 	SetTreeState(ETreeState::Stump);
 	SpawnFallenLogs();
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerStartRegrow, RespawnDelaySeconds, false);
@@ -440,6 +444,7 @@ void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
 	SawnHealth = 0.f;
+	BlowSum = FVector::ZeroVector;
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
@@ -463,7 +468,9 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	// G-68: a blow on the sparkle counts for two; the server judges it from its own camera ray
 	const bool bSpark = IsSparkHit(ImpactPoint, SwingDir);
 	// G-82: a better axe bites deeper; the level is the server's own
-	CurrentHealth -= (bSpark ? FMath::Max(1, SparkBlows) : 1) * UCOMP_PrisonerTools::GetChopPower(Chopper->GetToolLevel(UCOMP_PrisonerTools::Axe));
+	const float Bite = (bSpark ? FMath::Max(1, SparkBlows) : 1) * UCOMP_PrisonerTools::GetChopPower(Chopper->GetToolLevel(UCOMP_PrisonerTools::Axe));
+	NoteBlow(SwingDir, FMath::Min(Bite, CurrentHealth));
+	CurrentHealth -= Bite;
 	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
 	StartNotch(ImpactPoint, Chopper, false);
 	UpdateNotchVisual(); // the host gets no OnRep
@@ -518,17 +525,17 @@ void AChoppableTree::StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* 
 	}
 }
 
-void AChoppableTree::Fell(FVector FallDir)
+void AChoppableTree::NoteBlow(const FVector& Dir, float Wood)
 {
+	BlowSum += Dir.GetSafeNormal2D() * FMath::Max(0.f, Wood);
+}
 
-	FallDir.Z = 0.f;
-	if (FallDir.IsNearlyZero())
-	{
-		FallDir = FVector(1.f, 0.f, 0.f);
-	}
-	FallDir.Normalize();
-	FallDirWorld = FallDir;
-	bKnockbackApplied = false;
+void AChoppableTree::Fell(const FVector& Dir)
+{
+	FallDirWorld = FRYTrunkFall::Weigh(BlowSum, Dir, LastBlowWeight); // G-212
+	SweptTo = 0.f;
+	bSwept = false;
+	Struck.Reset();
 	SetTreeState(ETreeState::Falling);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 }
@@ -556,35 +563,129 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	PlayChopFx(ImpactPoint, Kind, Chopper);
 }
 
-void AChoppableTree::CheckFallingTreeKnockback()
+// ---------------------------------------------------------------- G-212: who is under it
+
+FVector FRYTrunkFall::Weigh(const FVector& Blows, const FVector& Last, double LastWeight)
 {
-	if (!HasAuthority() || bKnockbackApplied || !GetWorld())
+	const FVector Late = Last.GetSafeNormal2D();
+	const FVector All = FVector(Blows.X, Blows.Y, 0.0) + Late * FMath::Max(0.0, LastWeight);
+	return All.SizeSquared() > 0.0625 ? All.GetSafeNormal() : Late.IsZero() ? FVector::ForwardVector : Late;
+}
+
+void FRYTrunkFall::At(double Degrees, FVector& OutRoot, FVector& OutTip) const
+{
+	double Sin, Cos;
+	FMath::SinCos(&Sin, &Cos, FMath::DegreesToRadians(Degrees));
+	OutRoot = Hinge + (FVector::UpVector * Sin - Dir * Cos) * Back;
+	OutTip = OutRoot + (FVector::UpVector * Cos + Dir * Sin) * Length;
+}
+
+bool FRYTrunkFall::Meets(double FromDegrees, double ToDegrees, const FVector& Middle, double HalfHeight, double BodyRadius) const
+{
+	const FVector Upright(0.0, 0.0, FMath::Max(0.0, HalfHeight - BodyRadius));
+	const int32 Pieces = FMath::Clamp(FMath::CeilToInt32(FMath::Abs(ToDegrees - FromDegrees) / 2.0), 1, 60); // the thin end moves less than its own thickness in one
+	for (int32 i = 0; i <= Pieces; ++i)
+	{
+		FVector RootEnd, TipEnd, OnTrunk, OnBody;
+		At(FMath::Lerp(FromDegrees, ToDegrees, static_cast<double>(i) / Pieces), RootEnd, TipEnd);
+		FMath::SegmentDistToSegmentSafe(RootEnd, TipEnd, Middle - Upright, Middle + Upright, OnTrunk, OnBody);
+		const double Thick = Radius * (1.0 - 0.5 * FVector::Dist(RootEnd, OnTrunk) / FMath::Max(1.0, Length));
+		if (FVector::DistSquared(OnTrunk, OnBody) <= FMath::Square(Thick + BodyRadius))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FVector FRYTrunkFall::SideOf(const FVector& Point) const
+{
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Dir);
+	return FVector::DotProduct(Point - Hinge, Right) < 0.0 ? -Right : Right;
+}
+
+FRYTrunkFall AChoppableTree::TrunkNow() const
+{
+	// The same hinge, side and size as the tree everybody sees (ApplyStateVisuals)
+	const bool bCut = NotchHeight > 0.f && bTrunkMeasured;
+	FRYTrunkFall Out;
+	Out.Hinge = GetActorTransform().TransformPosition(FallHinge);
+	Out.Dir = FVector(FallDirWorld).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	Out.Back = bCut ? CutRadius * 0.9 : 0.0;
+	Out.Radius = bCut ? FMath::Min(CutRadius * (TreeRest() * GetActorTransform()).GetScale3D().X, 45.0) : TrunkSurfaceRadius;
+	Out.Length = FMath::Max(100.0, TreeHeightCm - (Out.Hinge.Z - GetActorLocation().Z)) * TrunkPart;
+	return Out;
+}
+
+void AChoppableTree::SweepTrunk(float Elapsed)
+{
+	if (!HasAuthority() || bSwept || TreeState != ETreeState::Falling || !GetWorld())
 	{
 		return;
 	}
-	bKnockbackApplied = true;
+	constexpr float Down = FallDuration * FallTouchDown;
+	const float From = SweptTo;
+	SweptTo = FMath::Max(From, FallAngle(FMath::Min(Elapsed, Down)));
+	bSwept = Elapsed >= Down; // it lies: nobody stumbles over it any more
 
-	const FVector BaseLoc = GetActorLocation();
+	const FRYTrunkFall Trunk = TrunkNow();
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
-		ACH_Prisoner* Prisoner = *It;
-		if (!Prisoner)
+		// The one who felled it is a prisoner like the others: only the trunk's own way counts
+		ACH_Prisoner* Who = *It;
+		const UCapsuleComponent* Body = Who->GetCapsuleComponent();
+		if (Struck.Contains(Who) || !Body || !Trunk.Meets(From, SweptTo, Who->GetActorLocation(), Body->GetScaledCapsuleHalfHeight(), Body->GetScaledCapsuleRadius()))
 		{
 			continue;
 		}
-		const FVector ToP = Prisoner->GetActorLocation() - BaseLoc;
-		const float Along = FVector::DotProduct(ToP, FallDirWorld);
-		const float SideDist = (ToP - FallDirWorld * Along).Size2D();
-		if (Along > 120.f && Along < 580.f && SideDist < 150.f)
+		Struck.Add(Who);
+		if (UCOMP_SeaJunk* Knock = Who->GetSeaJunk())
 		{
-			const FVector LaunchVel = (FallDirWorld * 520.f) + FVector(0.f, 0.f, 340.f);
-			Prisoner->LaunchCharacter(LaunchVel, true, true);
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+			Knock->Fling(PushOut(*Who, Trunk.SideOf(Who->GetActorLocation())), KnockSeconds, TEXT("AĞAÇ ÜSTÜNE DÜŞTÜ!")); // refuses who sits, lies already or flies as an admin
+		}
+	}
+}
+
+FVector AChoppableTree::PushOut(const ACH_Prisoner& Who, const FVector& Aside) const
+{
+	const UWorld* World = GetWorld();
+	const float Radius = Who.GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float Half = Who.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Pull = FMath::Max(100.f, -Who.GetCharacterMovement()->GetGravityZ());
+	const float InAir = 2.f * PushUp / Pull;
+	const FVector From = Who.GetActorLocation();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(TreePush), false, &Who);
+
+	auto IsSafe = [&](const FVector& Push)
+	{
+		// The way there, from the knees up: what is lower he stumbles over, and a gentle slope is no wall
+		const FVector End = From + Push * InAir + Push.GetSafeNormal() * 40.0; // he slides a little
+		const FVector Knees(0.0, 0.0, Half * 0.4f);
+		FHitResult Hit;
+		if (World->SweepSingleByChannel(Hit, From + Knees, End + Knees, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius, FMath::Max(Radius, Half * 0.6f)), Params))
+		{
+			return false;
+		}
+		// Ground about as high as here, dry, with room for him
+		if (!ARYTreeDebris::FindGround(World, End, Half * 0.5f, Half + 150.f, Hit, this) || USeaWaterLibrary::IsPointInWater(this, Hit.ImpactPoint + FVector(0.0, 0.0, 20.0)))
+		{
+			return false;
+		}
+		const FVector Lies = Hit.ImpactPoint + FVector(0.0, 0.0, Half + 12.f);
+		return !World->OverlapBlockingTestByChannel(Lies, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius * 0.9f, FMath::Max(Radius * 0.9f, Half * 0.8f)), Params);
+	};
+	for (const float Part : { 1.f, 0.6f })
+	{
+		for (const float Way : { 1.f, -1.f }) // his own side of the trunk first
+		{
+			const FVector Push = Aside * (PushSide * Part * Way);
+			if (IsSafe(Push))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("AĞAÇ ÜSTÜNE DÜŞTÜ!")), ENotifySeverity::Danger);
+				return Push + FVector(0.0, 0.0, PushUp);
 			}
 		}
 	}
+	return FVector(0.0, 0.0, PushUp); // hemmed in: he goes down where he stood
 }
 
 int32 AChoppableTree::CountLogs() const
@@ -727,10 +828,7 @@ void AChoppableTree::Tick(float DeltaTime)
 		ApplyStateVisuals(Elapsed, false);
 		if (TreeState == ETreeState::Falling)
 		{
-			if (HasAuthority() && !bKnockbackApplied && FallAngle(Elapsed) >= 42.f)
-			{
-				CheckFallingTreeKnockback();
-			}
+			SweepTrunk(Elapsed); // G-212, server
 			if (!bFallThudDone && Elapsed >= FallDuration * FallTouchDown)
 			{
 				bFallThudDone = true;
@@ -1351,6 +1449,7 @@ void AChoppableTree::ApplySawCut(ACH_Prisoner* Sawyer, const FVector& ImpactPoin
 	NoteChopper(Sawyer);
 	const float Part = FMath::Min(CurrentHealth, MaxHealth * Seconds / FMath::Max(0.2f, SawSeconds));
 	SawnHealth += Part;
+	NoteBlow(GetActorLocation() - Sawyer->GetActorLocation(), Part);
 	CurrentHealth -= Part;
 	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
 	StartNotch(ImpactPoint, Sawyer, true);

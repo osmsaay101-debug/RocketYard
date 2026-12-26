@@ -428,6 +428,11 @@ bool ADormCanteen::CanHold(const ACH_Prisoner* Prisoner)
 		&& (!Prisoner->IsSeated() || ADormFixture::SatOn(Prisoner) || AClubStage::SatOn(Prisoner));
 }
 
+bool ADormCanteen::CanPoint(const ACH_Prisoner* Prisoner)
+{
+	return CanHold(Prisoner) && !Prisoner->IsSeated() && Prisoner->GetEquippedToolSlot() == 0 && !TreatOf(Prisoner) && !AClubStage::DrinkOf(Prisoner) && !UCOMP_Smoking::Smokes(Prisoner);
+}
+
 bool ADormCanteen::HasFullHand(const ACH_Prisoner* Prisoner)
 {
 	if (TreatOf(Prisoner) || AClubStage::DrinkOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
@@ -708,7 +713,9 @@ bool ADormCanteen::HandleClick(ACH_Prisoner* Prisoner)
 	const FCanteenTreat* Mine = TreatOf(Prisoner);
 	if (!Mine)
 	{
-		return false;
+		// G-210: like [E]. What he has in his hands keeps the button, and so does an open window
+		const APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
+		return PC && !PC->bShowMouseCursor && CanPoint(Prisoner) && HandleUseKey(Prisoner);
 	}
 	ADormCanteen* Canteen = Get(Prisoner);
 	FHeld* Shown = Canteen->HeldBy(Prisoner);
@@ -799,6 +806,11 @@ void ADormCanteen::UpdateShelf(float DeltaSeconds)
 			Products[i]->SetRelativeLocation(Row->Place + Lift * FMath::SmoothStep(0.f, 1.f, Lifted[i]));
 			Products[i]->SetCustomPrimitiveDataFloat(0, Lifted[i]); // the bright rim in M_Canteen_Lit
 		}
+	}
+	// G-210: only on his own screen
+	if (URYFirstPersonHands* Hands = LookedAt != INDEX_NONE && CanPoint(Mine) ? Mine->GetFirstPersonHands() : nullptr)
+	{
+		Hands->PointAt(Products[LookedAt]->GetComponentLocation() + FVector(0.0, 0.0, CanteenLocal::HalfProduct));
 	}
 }
 

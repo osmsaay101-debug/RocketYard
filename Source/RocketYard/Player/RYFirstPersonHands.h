@@ -128,6 +128,12 @@ public:
 	 *  where it looks and where the fingers point */
 	void HoldBounce(const FVector& At, const FVector& Palm, const FVector& Fingers);
 
+	/** G-210, every frame while he looks at something he can choose: the right forefinger points at it (world) and glides after it. Whatever he holds comes first */
+	void PointAt(const FVector& At);
+	/** The wrist and the turn (reference axes to view axes) of a right hand whose forefinger points straight at Target: its tip is Far from the eye and Beside the line
+	 *  of sight. All of it in one space, the eye at zero */
+	static void LayPointer(const FRYHandRig& Arms, const FVector& Target, const FVector& Beside, double Far, FVector& OutWrist, FQuat& OutTurn);
+
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. OnlySide: 0 = the left hand, 1 = the right one; below 0 it takes the free one */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
@@ -226,6 +232,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
 	float GestureRise = 0.58f;
 
+	// ---- the pointing finger (G-210); hand space
+	/** How far from the eye its tip is, how far beside the line to the thing (so that it does not cover it), and how fast it glides to the next one (1/s) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Point")
+	float PointReach = 56.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Point")
+	FVector PointBeside = FVector(0.0, 6.0, -10.0);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Point", meta = (ClampMin = "1.0"))
+	float PointSpeed = 10.f;
+
 	// ---- things between both hands (G-167)
 	/** Where the arms come from that carry something */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
@@ -244,7 +261,7 @@ protected:
 	float WidestGrip = 38.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat, Fish, Bounce };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat, Fish, Bounce, Point };
 
 	UPROPERTY(Transient)
 	TObjectPtr<URYFirstPersonSleeve> Sleeve;
@@ -350,6 +367,11 @@ private:
 	FVector BouncePalm = FVector::DownVector;
 	FVector BounceFingers = FVector::ForwardVector;
 	uint64 BounceFrame = 0;
+
+	FGoal PointGoal(float DeltaSeconds); // G-210
+	FVector PointTarget = FVector::ZeroVector; // world
+	FVector PointNow = FVector::ZeroVector;
+	uint64 PointFrame = 0;
 
 	FRYFishGrip FishGrip; // G-181
 	uint64 FishFrame = 0;

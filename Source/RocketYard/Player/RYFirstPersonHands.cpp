@@ -317,6 +317,42 @@ void URYFirstPersonHands::HoldBounce(const FVector& At, const FVector& Palm, con
 	BounceFrame = GFrameCounter;
 }
 
+void URYFirstPersonHands::PointAt(const FVector& At)
+{
+	if (PointFrame == 0 || GFrameCounter - PointFrame > 1)
+	{
+		PointNow = At; // the hand itself comes up softly
+	}
+	PointTarget = At;
+	PointFrame = GFrameCounter;
+}
+
+void URYFirstPersonHands::LayPointer(const FRYHandRig& Arms, const FVector& Target, const FVector& Beside, double Far, FVector& OutWrist, FQuat& OutTurn)
+{
+	constexpr int32 R = FRYHandRig::Right;
+	// The forefinger as the pose bends it, in reference axes
+	const int32 (&Bone)[4] = Arms.Sides[R].Finger[1];
+	const FVector Knuckle = Arms.Ref[Bone[0]].GetLocation();
+	FVector Tip = Knuckle;
+	FQuat Chain = FQuat::Identity;
+	for (int32 i = 1; i < 4 && Bone[i] != INDEX_NONE; ++i)
+	{
+		Chain = Chain * FRYHandRig::PoseTurn(R, ERYHandPose::Point, 3 + i - 1);
+		Tip += Chain.RotateVector(Arms.Ref[Bone[i]].GetLocation() - Arms.Ref[Bone[i - 1]].GetLocation());
+	}
+
+	FVector Way = Target.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	if (Way.X < 0.3)
+	{
+		Way = FVector::ForwardVector; // he has turned away meanwhile
+	}
+	const FVector TipAt = Way * FMath::Min(Far, 0.7 * FMath::Max(20.0, Target.Size())) + Beside;
+	const FVector Aim = (Target - TipAt).GetSafeNormal(UE_SMALL_NUMBER, Way);
+	const FQuat Hand = Arms.TurnByFingers(R, Aim, FVector(0.0, -0.55, -0.83));
+	OutTurn = (FQuat::FindBetweenNormals(Hand.RotateVector((Tip - Knuckle).GetSafeNormal()), Aim) * Hand).GetNormalized();
+	OutWrist = TipAt - OutTurn.RotateVector(Tip - Arms.Ref[Arms.Sides[R].Hand].GetLocation());
+}
+
 void URYFirstPersonHands::TickBeforeHandsOf(AActor& Thing, TWeakObjectPtr<ACH_Prisoner>& BeforeHandsOf, ACH_Prisoner* Prisoner)
 {
 	ACH_Prisoner* Old = BeforeHandsOf.Get();
@@ -712,6 +748,19 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::PushGoal(int32 Side, const FRYPu
 	return Goal;
 }
 
+URYFirstPersonHands::FGoal URYFirstPersonHands::PointGoal(float DeltaSeconds)
+{
+	PointNow = FMath::VInterpTo(PointNow, PointTarget, DeltaSeconds, PointSpeed);
+	FGoal Goal;
+	Goal.Mode = EMode::Point;
+	Goal.Fingers = ERYHandPose::Point;
+	Goal.Anchor = GestureAnchor;
+	// The hands are drawn this small and as much nearer; to them the thing is as much further away
+	const FVector Target = View().InverseTransformPosition(PointNow) / FMath::Max(0.1f, EmptyHandScale);
+	LayPointer(Rig, Target, PointBeside + FVector(0.0, 0.0, BreathSize * FMath::Sin(Clock * 1.5f)), PointReach, Goal.Wrist, Goal.Turn);
+	return Goal;
+}
+
 FQuat URYFirstPersonHands::FingerGoal(int32 Side, int32 Index) const
 {
 	const FHand& Hand = Hands[Side];
@@ -900,6 +949,11 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			Goals[0] = BetweenGoal(0, Thing);
 			Goals[1] = BetweenGoal(1, Thing);
 			Scale = HeldFrame != 0 && GFrameCounter - HeldFrame <= 1 ? HeldSize : 1.f;
+		}
+		else if (PointFrame != 0 && GFrameCounter - PointFrame <= 1 && !Push && !Prop) // G-210: only a hand that has nothing else to do
+		{
+			Goals[FRYHandRig::Left] = EmptyGoal(FRYHandRig::Left);
+			Goals[FRYHandRig::Right] = PointGoal(Dt);
 		}
 		else
 		{
