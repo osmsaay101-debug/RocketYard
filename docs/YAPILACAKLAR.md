@@ -4429,8 +4429,9 @@ Uygulama sırası: G-177 → G-169 → G-168 → G-170 → G-171 → G-172 → G
   - **Sorun:** (2026-12-26, kullanıcı) "oyunda bilek güreşi buglı kişi bir oturunca kişi 2 oturamıyor". Kod okunarak bulunan neden: `PlaceAtSide`, taburede biri duruyor mu diye her türlü oyuncu gövdesine bakıyor; oturanın masaya uzanan kol ve bacakları da sayılıyor. Okey ve pişti masasında aynı kontrol yalnız ayakta duran bedeni (kapsül) sayıyor.
   - **Yapılacak:** Kontrol yalnız kapsülü saysın; taburede gerçekten duran biri varsa yine oturulmasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda iki oyuncu karşılıklı oturuyor ve maç başlıyor.
+  - ⚠️ Kısmen: PR #201. Derleme geçti; hata oyunda yeniden üretilmedi ve düzeltme iki oyuncuyla denenmedi, kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
