@@ -111,6 +111,15 @@ def c_started():
     TL.move_later(srv(1), NEAR, 0.0)
 
 
+def c_place():
+    """The row really stands over his head on the host's screen; the alpha alone does not show that"""
+    row = T.widget(0, "NameTag0_Row", T.pc(0).get_name_tags())
+    head = T.pc(0).project_world_location_to_screen(other(0).mesh.get_socket_transform("Head").translation, True)
+    spot, k = row.get_editor_property("render_transform").translation, unreal.WidgetLayoutLibrary.get_viewport_scale(T.world(0))
+    aside, over = abs(spot.x * k - head.x), (head.y - spot.y * k) * 800.0 / T.pc(0).get_viewport_size()[0]          # 4 m away: 800 cm across
+    T.check("the name stands over his head", aside < 6.0 and 45.0 < over < 95.0, "%.0f px aside, about %.0f cm over the neck" % (aside, over))
+
+
 def c_near():
     now = clock()
     T.check("the clock runs on both sides", all(a - b > 1.0 for a, b in zip(S["clock"], now)), "%s -> %s" % (S["clock"], now))
@@ -151,5 +160,5 @@ def c_back():
 
 
 T.run("g170_names", [("until", 20.0, lambda: window(0) and window(1), "both windows open"), (1.0, c_waits), (3.0, c_still), (1.0, c_ready), (1.0, c_walk),
-                     (0.5, c_hint), (1.5, c_started), (2.0, c_near), (0.8, c_speaks), (3.0, c_silent), (1.5, c_between), (1.5, c_far), (1.5, c_wall),
+                     (0.5, c_hint), (1.5, c_started), (2.0, c_near), (0.3, c_place), (0.5, c_speaks), (3.0, c_silent), (1.5, c_between), (1.5, c_far), (1.5, c_wall),
                      (1.5, c_back)], tools=False)

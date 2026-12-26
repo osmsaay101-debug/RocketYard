@@ -22,7 +22,7 @@ struct ROCKETYARD_API FNameTagRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") float ShowSeconds = 0.25f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") float HideSeconds = 0.1f;
 	/** How far over the head bone it stands (cm); more with a bigger head */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") float AboveHead = 36.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") float AboveHead = 66.f;
 	/** Size of the letters, and the longest name before it is cut */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") int32 FontSize = 13;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|NameTag") int32 LongestName = 20;
