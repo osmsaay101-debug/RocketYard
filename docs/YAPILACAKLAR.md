@@ -373,5 +373,14 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
     - [ ] Kullanıcı kaydı beğendi.
     - [ ] Radyo oyunda yeni kaydı çalıyor.
 
+- [ ] **G-223** X-Ray aramasında oyuncu ne yapacağını ilk bakışta anlasın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-223-xray-anlasilir
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/XRaySearchMinigame.*`, `AI_And_Events/XRaySearchRules.h`, `UI/WBP_TactileHud.*`
+  - **Sorun:** Oyuncu aramada ne yapması gerektiğini anlamıyor: basacağı an, bırakacağı an ve eşyanın yeri belli değil.
+  - **Yapılacak:** Basma ve bırakma anı eşyanın üstünde işaretle gösterilir. İlk cepte oyuncu öğrenene kadar dedektör bekler. Kurallar buna göre sadeleşir.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.XRaySearch` geçiyor.
+    - [ ] Oyundan resimlerde eşya, dedektör ve basma işareti aynı anda net görünüyor.
+    - [ ] Kullanıcı oyunda denedi, ne yapacağını anladı.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
