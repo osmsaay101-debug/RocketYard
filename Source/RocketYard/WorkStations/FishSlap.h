@@ -59,6 +59,19 @@ struct FRYFishSlap
 		return Out;
 	}
 
+	/** G-235: how a living fish in the hands beats its tail, -1..1: a few soft strokes, then it rests a little. Never faster than eight a second */
+	static float Flap(float Clock)
+	{
+		const float Burst = 0.5f + 0.5f * FMath::Sin(1.7f * Clock);
+		return (0.25f + 0.75f * Burst * Burst) * FMath::Sin(7.5f * Clock);
+	}
+
+	/** ... it holds still for a slap: 1 = beats freely, 0 = the slap has it */
+	static float Free(float Time)
+	{
+		return Time < Contact ? 1.f - FMath::SmoothStep(0.f, DrawnBack, Time) : FMath::SmoothStep(0.3f, 0.8f, Time);
+	}
+
 	/** How far the fish's head is thrown aside, away from the hand (degrees). bLast: it stays there, limp */
 	static float Thrown(float Time, bool bLast)
 	{
