@@ -42,6 +42,8 @@ namespace
 	constexpr float FriskReach = 150.f;
 	constexpr float OrderGraceSeconds = 2.5f;       // Time to stop after being told to
 	constexpr float SearchSeconds = 3.f;
+	constexpr float StepLook = 1.8f, StepPause = 2.5f; // G-233: how long he looks where he heard somebody walk, and until he does so again
+	constexpr float DayCheckPause = 15.f;             // by day he goes after running feet only so often
 
 	const FVector BridgeCheckpoint(3730.f, -14345.f, 490.f);
 	const FVector BridgeFarEnd(5600.f, -14400.f, 490.f); // G-224: he walks from the X-ray to here and back
@@ -338,6 +340,7 @@ void AAI_GuardPatrol::DirectToLocation(const FVector& TargetLoc, float HoldSecon
 	DirectedLookAt = LookAt;
 	DirectedAct = ArrivalAct;
 	DirectedTimer = FMath::Max(2.f, HoldSeconds);
+	StepLookTimer = 0.f; // where he is sent now comes first
 	DirectedTravelTimer = FMath::Max(20.f, PatienceTo(TargetLoc)); // G-171: long enough to get there (G-132)
 	WaypointPauseTimer = 0.f;
 	NoProgressTimer = 0.f;
@@ -705,6 +708,8 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 	{
 		TaseCooldownTimer = FMath::Max(0.f, TaseCooldownTimer - DeltaSeconds);
 		ShoutCooldown = FMath::Max(0.f, ShoutCooldown - DeltaSeconds);
+		StepLookRest = FMath::Max(0.f, StepLookRest - DeltaSeconds);
+		StepCheckRest = FMath::Max(0.f, StepCheckRest - DeltaSeconds);
 
 		Act = EGuardAct::None;
 		PassTurn(DeltaSeconds); // G-171
@@ -734,6 +739,13 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			else if (TickTrick(DeltaSeconds))
 			{
 				// G-171: somebody keeps him busy
+			}
+			else if (StepLookTimer > 0.f)
+			{
+				StepLookTimer -= DeltaSeconds; // G-233
+				StepLookRest = StepPause;
+				Act = EGuardAct::Watch;
+				FaceTowards(StepLookAt, DeltaSeconds);
 			}
 			else if (DirectedTravelTimer > 0.f)
 			{
@@ -1578,7 +1590,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 		}
 		const FVector PLoc = Prisoner->GetActorLocation();
 		const float DistSq = FVector::DistSquared(PLoc, MyLoc);
-		if (DistSq > FMath::Square(SightDistance + 100.f))
+		if (DistSq > FMath::Square(FMath::Max(SightDistance + 100.f, FWatchRulesRow::Get().RunHeard)))
 		{
 			continue; // F7-08: far prisoners cost no trace
 		}
@@ -1622,23 +1634,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 				continue;
 			}
 
-			// G-130: sprint hearing (running nearby without crouching makes the guard turn and check!)
-			if (!bCrouched && Dist <= 750.f && AbsDZ <= 260.f && Prisoner->GetVelocity().Size2D() > 420.f)
-			{
-				if (Phase != EDayPhase::Night) // G-171: by day it is a noise like any other; a few times
-				{
-					if (!Turn.IsAway() && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
-					{
-						FallForTrick(EGuardTrick::Run, Prisoner, PLoc);
-					}
-				}
-				else if (!bIsAlerted && !FriskTarget.IsValid() && GetDownPhase() == 0 && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
-				{
-					DirectToLocation(PLoc, 4.f, PLoc, EGuardAct::Watch);
-					bDirectedByNoise = true;
-					NoiseListenTimer = 0.35f;
-				}
-			}
+			ReactToSteps(HearStepsOf(Prisoner), Prisoner); // G-233
 			continue;
 		}
 
@@ -1668,6 +1664,77 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 			FaceTowards(PLoc, 1.f);
 		}
 	}
+}
+
+ERYSteps AAI_GuardPatrol::HearStepsOf(const ACH_Prisoner* Prisoner) const
+{
+	const UCharacterMovementComponent* Move = Prisoner ? Prisoner->GetCharacterMovement() : nullptr;
+	if (!Move || Move->IsSwimming() || Prisoner->IsAdminSpectating() || GetDownPhase() != 0 || bBlind || bIsAlerted || TrickTimer > 0.f
+		|| FriskTarget.IsValid() || XRaySearch.IsValid() || RefereeOf.IsValid())
+	{
+		return ERYSteps::None; // whoever keeps him busy covers for the others
+	}
+	const FWatchRulesRow& Rules = FWatchRulesRow::Get();
+	const FVector At = Prisoner->GetActorLocation(), Off = At - GetActorLocation();
+	const ERYSteps Steps = Rules.StepsAt(Prisoner->bIsCrouched, Prisoner->GetVelocity().Size2D());
+	const float Reach = FMath::Min(Rules.HeardFrom(Steps), Turn.IsAway() ? FGuardRulesRow::Get().BreakHearing : UE_BIG_NUMBER); // on his break only what is close
+	if (Steps == ERYSteps::None || FMath::Abs(Off.Z) > 260.0 || Off.SizeSquared() > FMath::Square(Reach))
+	{
+		return ERYSteps::None;
+	}
+	return GetPhase() == EDayPhase::Night && IsLeftAlone(At) ? ERYSteps::None : Steps;
+}
+
+void AAI_GuardPatrol::ReactToSteps(ERYSteps Steps, ACH_Prisoner* Prisoner)
+{
+	const bool bOnErrand = DirectedTravelTimer > 0.f && !bDirectedByNoise;
+	if (Steps == ERYSteps::None || (bOnErrand && (bDirectedInHaste || SuspiciousTarget.IsValid() || PieceTarget.IsValid())))
+	{
+		return;
+	}
+	const FVector At = Prisoner->GetActorLocation();
+	const EDayPhase Phase = GetPhase();
+	const bool bNight = Phase == EDayPhase::Night;
+	const bool bStays = bOnErrand || Turn.IsAway() || (!bNight && (Post == EGuardPost::Bridge || (Post == EGuardPost::Dorm && Phase == EDayPhase::EveningBridgeCheck))); // G-224: the bridge is never left; nor does he get up from his break
+	if (Steps == ERYSteps::Run && !bStays)
+	{
+		if (!bNight && FallForTrick(EGuardTrick::Run, Prisoner, At)) // G-171: a few times it draws him off for long
+		{
+			return;
+		}
+		if (bNight || (Post != EGuardPost::Mine && StepCheckRest <= 0.f && TrickPause <= 0.f))
+		{
+			if (GoAndCheck(At))
+			{
+				StepCheckRest = bNight ? 0.f : DayCheckPause;
+				return;
+			}
+		}
+	}
+	ListenTo(At);
+}
+
+void AAI_GuardPatrol::ListenTo(const FVector& Where)
+{
+	if (StepLookTimer <= 0.f && StepLookRest <= 0.f)
+	{
+		StepLookTimer = StepLook;
+	}
+	StepLookAt = Where;
+}
+
+bool AAI_GuardPatrol::GoAndCheck(const FVector& Where)
+{
+	const bool bOnTheWay = bDirectedByNoise && DirectedTravelTimer > 0.f;
+	const float Listens = bOnTheWay ? NoiseListenTimer : 0.7f; // he stops short first, once
+	DirectToLocation(Where, 4.f, Where, EGuardAct::Watch);
+	if (DirectedTravelTimer <= 0.f)
+	{
+		return false; // not a place he goes to
+	}
+	bDirectedByNoise = true;
+	NoiseListenTimer = Listens;
+	return true;
 }
 
 void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)

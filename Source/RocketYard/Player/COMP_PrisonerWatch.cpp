@@ -13,6 +13,7 @@
 namespace
 {
 	constexpr float NearDistance = 1400.f; // a guard he cannot forget about
+	constexpr float WalkNoise = 0.5f, RunNoise = 1.f; // G-233: steps that a guard hears, on the scale of the ear: two waves and three
 }
 
 UCOMP_PrisonerWatch::UCOMP_PrisonerWatch()
@@ -27,6 +28,7 @@ void UCOMP_PrisonerWatch::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, Watched, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, Noise, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerWatch, bStepsHeard, COND_OwnerOnly);
 }
 
 void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -42,15 +44,17 @@ void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 
 	ERYWatched Is = ERYWatched::Unseen;
+	ERYSteps Steps = ERYSteps::None;
 	if (Stash && !Stash->bIsInSolitaryCell && !AGM_PrisonIsland::IsInFreeYard(World, At))
 	{
-		for (TActorIterator<AAI_GuardPatrol> It(World); It && Is != ERYWatched::Seen; ++It)
+		for (TActorIterator<AAI_GuardPatrol> It(World); It && (Is != ERYWatched::Seen || Steps != ERYSteps::Run); ++It)
 		{
 			if (It->GetDownPhase() != 0)
 			{
 				continue;
 			}
-			if (It->CanSeePrisoner(Prisoner))
+			Steps = FMath::Max(Steps, It->HearStepsOf(Prisoner));
+			if (Is == ERYWatched::Seen || It->CanSeePrisoner(Prisoner))
 			{
 				Is = ERYWatched::Seen;
 			}
@@ -67,7 +71,9 @@ void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Watched = Is;
 
 	const URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
-	Noise = static_cast<uint8>(FMath::RoundToInt(255.f * (Director ? Director->GetNoiseAt(At) : 0.f)));
+	const float Feet = Steps == ERYSteps::Run ? RunNoise : Steps == ERYSteps::Walk ? WalkNoise : 0.f;
+	Noise = static_cast<uint8>(FMath::RoundToInt(255.f * FMath::Max(Feet, Director ? Director->GetNoiseAt(At) : 0.f)));
+	bStepsHeard = Steps != ERYSteps::None;
 }
 
 bool UCOMP_PrisonerWatch::MakeNoise(const UObject* WorldContext, ACH_Prisoner* Who, const FVector& Where, ERYNoise Kind, float Scale)

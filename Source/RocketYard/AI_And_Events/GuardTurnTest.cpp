@@ -6,6 +6,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "UI/WBP_GuardEye.h"
+#include "WorkStations/FishSlap.h"
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardTurn.h"
 #include "AI_And_Events/GuardWays.h"
@@ -257,6 +259,29 @@ bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYFishInHandsTest, "RocketYard.FishSlap.Flap", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** G-235: the tail beats softly, and a slap takes over without a jump */
+bool FRYFishInHandsTest::RunTest(const FString& Parameters)
+{
+	float Most = 0.f, Jump = 0.f, FreeJump = 0.f;
+	constexpr float Step = 1.f / 60.f;
+	for (float T = 0.f; T < 60.f; T += Step)
+	{
+		Most = FMath::Max(Most, FMath::Abs(FRYFishSlap::Flap(T)));
+		Jump = FMath::Max(Jump, FMath::Abs(FRYFishSlap::Flap(T + Step) - FRYFishSlap::Flap(T)));
+	}
+	for (float T = 0.f; T < 1.5f; T += Step)
+	{
+		FreeJump = FMath::Max(FreeJump, FMath::Abs(FRYFishSlap::Free(T + Step) - FRYFishSlap::Free(T)));
+	}
+	AddInfo(FString::Printf(TEXT("beats up to %.2f, %.3f a frame at most; handed to a slap within %.2f a frame"), Most, Jump, FreeJump));
+	TestTrue(TEXT("it beats, and never further than all the way"), Most > 0.8f && Most <= 1.f);
+	TestTrue(TEXT("no frame jumps"), Jump < 0.15f && FreeJump < 0.3f);
+	TestTrue(TEXT("free before and after a slap, still when it hits"), FRYFishSlap::Free(0.f) == 1.f && FRYFishSlap::Free(1.5f) == 1.f && FRYFishSlap::Free(FRYFishSlap::Contact) == 0.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYGuardTricksTest, "RocketYard.Guard.Tricks", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FRYGuardTricksTest::RunTest(const FString& Parameters)
@@ -461,7 +486,7 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		Tick(World, 25.f); // he has looked at what he heard, and goes back to his post
 		const FVector Back = -Guard->GetActorForwardVector();
 		P->SetActorLocation(Guard->GetActorLocation() + Back * 1500.0, false, nullptr, ETeleportType::TeleportPhysics);
-		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 450.0, false, nullptr, ETeleportType::TeleportPhysics);
+		Friend->SetActorLocation(Guard->GetActorLocation() + Back * 700.0, false, nullptr, ETeleportType::TeleportPhysics);
 		Friend->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 		Friend->GetCharacterMovement()->SetDefaultMovementMode(); // the engine gives a pawn that nobody has ever controlled none
 		const FVector Across = FVector::CrossProduct(FVector::UpVector, Back);
@@ -477,6 +502,62 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("a chat: %.1f s; somebody running past at up to %.0f cm/s: %.1f s"), Chat, Fast, Guard->GetTrickSeconds()));
 		TestTrue(TEXT("he runs"), Fast > 420.f);
 		TestTrue(TEXT("a runner behind him keeps him busy for 10 to 15 s"), Guard->GetTrickSeconds() >= 9.9f && Guard->GetTrickSeconds() <= 15.f);
+
+		// G-233: how far he hears feet. Crouched: never, not even right beside him
+		Tick(World, 25.f);
+		UCharacterMovementComponent* Feet = Friend->GetCharacterMovement();
+		const auto Heard = [&](double Away, float Speed, bool bCrouched)
+		{
+			Friend->SetActorLocation(Guard->GetActorLocation() + Back * Away, false, nullptr, ETeleportType::TeleportPhysics);
+			Feet->SetMovementMode(MOVE_Walking);
+			Feet->Velocity = Across * Speed;
+			Friend->bIsCrouched = bCrouched;
+			const ERYSteps Steps = Guard->HearStepsOf(Friend);
+			Friend->bIsCrouched = false;
+			return Steps;
+		};
+		TestTrue(TEXT("nothing keeps him busy now"), Guard->GetTrickSeconds() == 0.f);
+		TestTrue(TEXT("walking is heard at 4.5 m"), Heard(450.0, 340.f, false) == ERYSteps::Walk);
+		TestTrue(TEXT("walking is not heard at 5.5 m"), Heard(550.0, 340.f, false) == ERYSteps::None);
+		for (float Rests = 0.f; Guard->GetTurn().IsAway() && Rests < 90.f; Rests += 1.f)
+		{
+			Tick(World, 1.f); // on his break he hears only what is close
+		}
+		TestTrue(TEXT("running is heard at 11 m"), Heard(1100.0, 640.f, false) == ERYSteps::Run);
+		TestTrue(TEXT("running is not heard at 13.5 m"), Heard(1350.0, 640.f, false) == ERYSteps::None);
+		TestTrue(TEXT("crouched he is not heard at 1 m"), Heard(100.0, 340.f, true) == ERYSteps::None);
+		TestTrue(TEXT("crouched he is not heard at any speed"), Heard(100.0, 640.f, true) == ERYSteps::None);
+		TestTrue(TEXT("standing is no sound"), Heard(300.0, 0.f, false) == ERYSteps::None);
+		TestTrue(TEXT("the ear says it, even beside a guard who is near"), UWBP_GuardEye::WordFor(ERYWatched::Near, 0.5f, true) == UWBP_GuardEye::EWord::Heard);
+
+		// Somebody walks behind him: he turns to him. Crouched: he does not
+		bool bListened = false;
+		const auto TurnsTo = [&](bool bCrouched)
+		{
+			const FVector Behind = -Guard->GetActorForwardVector();
+			Friend->SetActorLocation(Guard->GetActorLocation() + Behind * 400.0, false, nullptr, ETeleportType::TeleportPhysics);
+			double Best = -1.0;
+			bListened = false;
+			for (int32 i = 0; i < 30; ++i)
+			{
+				Feet->Velocity = FVector::CrossProduct(FVector::UpVector, Behind) * (i % 2 ? 300.0 : -300.0);
+				Friend->bIsCrouched = bCrouched;
+				Tick(World, 0.05f);
+				Best = FMath::Max(Best, FVector::DotProduct(Guard->GetActorForwardVector(), Behind));
+				bListened |= Guard->IsListening();
+			}
+			Friend->bIsCrouched = false;
+			return Best;
+		};
+		Feet->DisableMovement(); // only the speed counts here, he stays where he is
+		Feet->SetComponentTickEnabled(false);
+		const double Sneaks = TurnsTo(true);
+		const bool bHeardSneaking = bListened;
+		Tick(World, 4.f);
+		const double Walks = TurnsTo(false);
+		AddInfo(FString::Printf(TEXT("he turns to feet behind him: sneaking %.2f, walking %.2f"), Sneaks, Walks));
+		TestTrue(TEXT("walking behind him makes him turn round"), Walks > 0.6 && bListened);
+		TestTrue(TEXT("sneaking does not"), !bHeardSneaking);
 	}
 	FRYTestIsland::Clean(TEXT("RYGuardThrow"));
 	return true;

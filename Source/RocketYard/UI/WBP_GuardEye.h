@@ -24,13 +24,13 @@ public:
 	/** The rows of T_Scrap_GuardWords */
 	enum class EWord : int8 { None = -1, Hidden, Heard, Near, Seen };
 
-	/** The word for what they see and hear (Noise 0..1) */
-	static EWord WordFor(ERYWatched Watched, float Noise);
+	/** The word for what they see and hear (Noise 0..1). bSteps: a guard hears his feet, that is said even beside one who is near */
+	static EWord WordFor(ERYWatched Watched, float Noise, bool bSteps = false);
 	/** 0: no ear .. 3: three waves */
 	static int32 WavesFor(ERYWatched Watched, float Noise);
 
 	/** For pictures: this state at once, without a player */
-	void ShowForShot(ERYWatched Watched, float Noise);
+	void ShowForShot(ERYWatched Watched, float Noise, bool bSteps = false);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -49,6 +49,7 @@ private:
 	// what is known
 	ERYWatched Watched = ERYWatched::Unseen;
 	float Noise = 0.f;
+	bool bSteps = false;
 	bool bShot = false;
 
 	// what is shown
