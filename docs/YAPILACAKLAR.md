@@ -378,9 +378,11 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
   - **Sorun:** Oyuncu aramada ne yapması gerektiğini anlamıyor: basacağı an, bırakacağı an ve eşyanın yeri belli değil.
   - **Yapılacak:** Basma ve bırakma anı eşyanın üstünde işaretle gösterilir. İlk cepte oyuncu öğrenene kadar dedektör bekler. Kurallar buna göre sadeleşir.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.XRaySearch` geçiyor.
-    - [ ] Oyundan resimlerde eşya, dedektör ve basma işareti aynı anda net görünüyor.
+    - [x] Derleme ve `RocketYard.XRaySearch` geçiyor.
+    - [x] Oyundan resimlerde eşya, dedektör ve basma işareti aynı anda net görünüyor.
     - [ ] Kullanıcı oyunda denedi, ne yapacağını anladı.
+  - Not: Kamera dışarıdan bakıyor; eşyanın çevresinde halka, yanında "Bekle / Basılı tut / Bırakma / Bırak". Erken basma cezası kalktı, el en fazla bir cep boyu tutulabiliyor. Süreler `DT_GuardRules` içinde (`XRayWindow`, `XRayCross`), kamera `XRaySearchMinigame.cpp` başında (`ViewFrom`). İki oyunculu test 20/20; basma zorluğu elle denenmedi.
+  - ⚠️ Kısmen: yalnız kullanıcının denemesi kaldı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

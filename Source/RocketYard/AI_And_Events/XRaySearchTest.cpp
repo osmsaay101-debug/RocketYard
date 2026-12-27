@@ -29,14 +29,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYXRaySearchTest, "RocketYard.XRaySearch.Gate"
 
 namespace XRaySearchTest
 {
-	enum class EHand { Good, Idle, Late, Restless, LetsGo };
+	enum class EHand { Good, Idle, Restless, LetsGo, Clings };
 
-	/** Plays one search. After: seconds after the detector is in that a hand of flesh presses */
-	int32 Play(uint32 Seed, int32 Pieces, EHand Hand, double After, double& OutSeconds)
+	/** Plays one search. After: seconds after the sign that a hand of flesh presses */
+	int32 Play(uint32 Seed, int32 Pieces, EHand Hand, double After, double& OutSeconds, bool bLearns = false)
 	{
 		const FGuardRulesRow& R = FGuardRulesRow::Get();
 		RYSearch::FLogic L;
-		L.Start(Seed, { static_cast<float>(Pieces), static_cast<float>(R.XRayWindow.X), static_cast<float>(R.XRayWindow.Y), static_cast<float>(R.XRayCross.X), static_cast<float>(R.XRayCross.Y) });
+		L.Start(Seed, { static_cast<float>(Pieces), static_cast<float>(R.XRayWindow.X), static_cast<float>(R.XRayWindow.Y), static_cast<float>(R.XRayCross.X), static_cast<float>(R.XRayCross.Y), bLearns ? 1.f : 0.f });
 		FRYTaskInput Down, Up;
 		Down.Id = RYSearch::InHide;
 		Up.Id = RYSearch::InShow;
@@ -51,8 +51,11 @@ namespace XRaySearchTest
 				break;
 			case EHand::Good:
 			case EHand::LetsGo:
-				if (Z >= 0 && !L.bHeld && L.Time() >= L.Zone[Z].Enter + After) { L.Input(Down); }
-				else if (L.bHeld && (!L.bHidden || (Hand == EHand::LetsGo && L.Time() > L.Zone[Z].Enter + 0.25))) { L.Input(Up); }
+				if (Z >= 0 && !L.bHeld && L.Now() >= L.Zone[Z].Cue + After) { L.Input(Down); }
+				else if (L.bHeld && (!L.bHidden || (Hand == EHand::LetsGo && L.Now() > L.Zone[Z].Enter + 0.1))) { L.Input(Up); }
+				break;
+			case EHand::Clings:
+				L.Input(Down);
 				break;
 			default:
 				break;
@@ -171,21 +174,25 @@ bool FRYXRaySearchRulesTest::RunTest(const FString& Parameters)
 	double Longest = 0.0, Seconds = 0.0;
 	for (int32 Pieces = 1; Pieces <= 6; ++Pieces)
 	{
-		int32 Good = 0, Human = 0, Idle = 0, Restless = 0, LetsGo = 0;
+		int32 Good = 0, Human = 0, Learner = 0, Idle = 0, Restless = 0, LetsGo = 0, Clings = 0;
 		constexpr int32 Games = 300;
 		for (int32 Seed = 1; Seed <= Games; ++Seed)
 		{
-			Good += Play(Seed, Pieces, EHand::Good, -0.02, Seconds) == 1;
+			Good += Play(Seed, Pieces, EHand::Good, 0.0, Seconds) == 1;
 			Longest = FMath::Max(Longest, Seconds);
-			Human += Play(Seed, Pieces, EHand::Good, 0.17, Seconds) == 1;
+			Human += Play(Seed, Pieces, EHand::Good, 0.45, Seconds) == 1;
+			Learner += Play(Seed, Pieces, EHand::Good, 0.0, Seconds, true) == 1;
 			Idle += Play(Seed, Pieces, EHand::Idle, 0.0, Seconds) == 1;
 			Restless += Play(Seed, Pieces, EHand::Restless, 0.0, Seconds) == 1;
-			LetsGo += Play(Seed, Pieces, EHand::LetsGo, -0.02, Seconds) == 1;
+			LetsGo += Play(Seed, Pieces, EHand::LetsGo, 0.0, Seconds) == 1;
+			Clings += Play(Seed, Pieces, EHand::Clings, 0.0, Seconds) == 1;
 		}
-		AddInfo(FString::Printf(TEXT("%d pieces, of %d games: good hand %d, .17 s late %d, idle %d, restless %d, lets go %d; the longest %.1f s"), Pieces, Games, Good, Human, Idle, Restless, LetsGo, Longest));
+		AddInfo(FString::Printf(TEXT("%d pieces, of %d games: good hand %d, .45 s late %d, learns %d, idle %d, restless %d, lets go %d, clings %d; the longest %.1f s"), Pieces, Games, Good, Human, Learner, Idle, Restless, LetsGo, Clings, Longest));
 		TestEqual(TEXT("a good hand always gets through"), Good, Games);
 		TestEqual(TEXT("a little late is still in time"), Human, Games);
+		TestEqual(TEXT("whoever is searched for the first time gets through with it too"), Learner, Games);
 		TestEqual(TEXT("whoever does nothing is caught"), Idle, 0);
+		TestEqual(TEXT("nor holding on from the beginning"), Clings, 0);
 		TestEqual(TEXT("pressing all the time does not help"), Restless, 0);
 		TestEqual(TEXT("letting go in the middle neither"), LetsGo, 0);
 	}

@@ -63,12 +63,12 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float XRayStand = 80.f;
 
-	/** ... how long the moment is in which the piece has to be hidden, and how long the detector stays over a pocket (seconds): X with one piece, Y from three on */
+	/** ... how long the moment is in which he has to press (from the sign to the beep), and how long the detector stays over a pocket (seconds): X with one piece, Y from three on */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
-	FVector2D XRayWindow = FVector2D(0.55, 0.36);
+	FVector2D XRayWindow = FVector2D(1.0, 0.62);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
-	FVector2D XRayCross = FVector2D(1.1, 0.6);
+	FVector2D XRayCross = FVector2D(1.3, 0.75);
 
 	/** G-174: this long after such a pass a guard who gets there still stops him, as long as he is within HandSearchRange of the gate */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
