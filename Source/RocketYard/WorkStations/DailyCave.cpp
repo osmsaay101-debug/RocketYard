@@ -1749,12 +1749,12 @@ void ADailyCave::TickSeep(float Time)
 		}
 		const float Near = 1.f - FMath::Clamp(Far / Settings().GasSeepReach, 0.f, 1.f);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Hit.ImpactPoint, FMath::Lerp(0.05f, 0.26f, Near), Kind == ECaveRoom::HeavyGas ? 0.65f : 1.25f);
-		FRYBurstParams Wisp = FRYBurstParams::Smoke(FMath::Lerp(GasColorOf(Kind), SoilDust, 0.25f), FMath::RoundToInt(2.f + 4.f * Near));
-		Wisp.SizeCm = 1.1f; // a thread, not balls
-		Wisp.EndSizeScale = 1.7f;
-		Wisp.Life = 1.1f;
-		Wisp.Speed = 45.f;
-		Wisp.ConeDegrees = 14.f;
+		FRYBurstParams Wisp = FRYBurstParams::Smoke(GasColorOf(Kind) * 0.8f, FMath::RoundToInt(7.f + 8.f * Near));
+		Wisp.SizeCm = 1.5f; // a thread, not balls
+		Wisp.EndSizeScale = 1.5f;
+		Wisp.Life = 1.5f;
+		Wisp.Speed = 38.f;
+		Wisp.ConeDegrees = 11.f;
 		Wisp.Gravity = Kind == ECaveRoom::HeavyGas ? 45.f : -60.f;
 		URYTactileFX::Burst(this, Hit.ImpactPoint, Hit.ImpactNormal, Wisp);
 	}
