@@ -37,6 +37,9 @@ TIMES = {
     "launch": 240.0,     # chairs in, everybody seated, count down
     "crossing": 150.0,   # morning: from the cell to the silo
 }
+# G-227: stones with a find in one day's mine by players, the mean of 48 mines (test RocketYard.MinePlan prints it): silver, gold, diamond, emerald
+MINE_BEDS = {1: (7.0, 4.9, 1.3, 1.4), 2: (7.9, 5.4, 1.4, 1.2), 3: (8.8, 6.0, 1.6, 1.1), 4: (10.1, 7.4, 1.8, 1.5), 6: (12.0, 8.6, 1.8, 1.3), 8: (13.6, 10.4, 2.0, 1.5)}
+PEELED = 0.85      # G-228: not every crystal comes out whole
 HAGGLE = 1.02      # he asks for a little more and now and then he gets it
 LOST = 0.10        # taken by guards, X-ray and the mole
 POCKET = {1: 0.15, 2: 0.30}  # this part of his finds he keeps for himself (0.35 in a bigger team), the rest goes into the vault
@@ -178,8 +181,9 @@ def mine_row(n):
 @once
 def mine_seconds(n):
     """All of the soil, in seconds of one prisoner"""
+    part = {1: 0.7, 2: 0.8, 3: 0.92}                          # few prisoners leave the poor corners alone
     def soil(r):
-        return float(r["LineLength"]) * float(r["SoilDepth"]) * float(r["FullPart"]) / float(r["DigRadius"]) ** 2
+        return float(r["LineLength"]) * float(r["SoilDepth"]) * part.get(int(r["Players"]), 0.96) / float(r["DigRadius"]) ** 2
     return TIMES["mine_solo"] * soil(mine_row(n)) / soil(mine_row(1))
 
 
@@ -187,14 +191,13 @@ def mine_seconds(n):
 def mine(n):
     """What one day's mine holds: finds, coins the scale pays for odd things"""
     row = mine_row(n)
-    rocks = float(row["Stones"]) * sum(float(d["BuriedRocks"]) for d in CAVE_DAYS.values()) / len(CAVE_DAYS)
-    luck = (1 + float(CAVE["BonusLuck"])) / 2  # half of the rocks lie in the second half of the soil
-    draws = rocks + 2  # two old carts or chests
-    finds = {r["ItemId"]: draws * luck * float(r["Chance"]) / 100 for r in LUCK.values()}
-    steps = list(range(int(CAVE["PrizeFrom"]), 100, int(CAVE["PrizeEvery"])))
-    odd = float(row["BuriedFinds"]) + sum(1 for i in range(len(steps)) if i % 2 == 0)
-    gold = LUCK[CAVE["PrizeFind"]]["ItemId"]
-    finds[gold] = finds.get(gold, 0) + sum(1 for i in range(len(steps)) if i % 2 == 1) * float(CAVE["PrizeFindCount"])
+    players = int(row["Players"])
+    finds = {LUCK[k]["ItemId"]: v for k, v in zip(("Silver", "Gold", "Diamond", "Emerald"), MINE_BEDS[players])}
+    for k, r in LUCK.items():
+        if r["bPeel"] == "True":
+            finds[r["ItemId"]] *= PEELED
+    finds[LUCK["Silver"]["ItemId"]] += 0.6                    # two old carts or chests
+    odd = float(row["BuriedFinds"])
     usual = [float(r["Value"]) for k, r in ODD.items() if float(r["Value"]) > 0 and k != CAVE["LastPrize"]]
     return finds, odd * sum(usual) / len(usual), float(ODD[CAVE["LastPrize"]]["Value"])
 
