@@ -415,7 +415,7 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
   - Not: Admin panelindeki düğme "GARDİYAN GÖRMESİN" oldu. Sigortayı gardiyanın gözü önünde indirene gardiyan gelip üstünü arar.
   - ⚠️ Kısmen: eski bir kaydın açılışı denenmedi.
 
-- [x] **G-226** Ana menüdeki ahşap tabelalar küçülsün — ✅ 2026-12-27 · Kişi 3 · KOMMIT · PR #PRNO
+- [x] **G-226** Ana menüdeki ahşap tabelalar küçülsün — ✅ 2026-12-27 · Kişi 3 · 64626bd5 · PR #229
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainMenuBase.cpp`
   - **Sorun:** Tuşların arkasındaki ahşap çok büyük, arkadaki sahneyi kapatıyor.
   - **Yapılacak:** Tabelalar yazıya göre küçülür, direk incelir.
