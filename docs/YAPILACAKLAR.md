@@ -305,5 +305,34 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [ ] Kalan pencerelerin resimlerinde taşan ya da kapanan yazı yok.
     - [ ] Kullanıcı oyunda denedi.
 
+#### Roket: parça taşıma ve elle takma
+
+Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envantere gelmesin; siparişten sonraki gece helikopter yanardağın deliğinden bıraksın, oyuncular parçaları tek tek taşıyıp iskeleden rokete taksın, her parçanın takma oyunu kendine özgü ve 3B olsun.
+
+- [ ] **G-216** Roket mağarası temizlensin, roketin çevresine çıkılabilir iskele kurulsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-216-roket-iskele-helikopter
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/RocketSilo`, `Escape/RocketScaffold.*`
+  - **Bitti sayılır:**
+    - [ ] Mağaradaki eski iskeleler ve işe yaramayan eşyalar kalktı.
+    - [ ] İskelenin her katına, elde parça varken de yürüyerek çıkılıyor; her parçanın yerine kol uzanıyor.
+    - [ ] Roket kalkarken iskele yolu kapatmıyor.
+- [ ] **G-217** Sipariş, helikopter ve yanardağdan gece bırakma — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-216-roket-iskele-helikopter
+  - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `Escape/RocketDelivery.*`, `BlackMarketShipBase.*`, `GS_IslandState.*`, `RY_SaveGame.*`
+  - **Bitti sayılır:**
+    - [ ] Kara Borsa'dan alınan parça hemen gelmiyor, sipariş oluyor; sonraki gece helikopter getiriyor.
+    - [ ] Yük yanardağın deliğinden iniyor, sunucu ve istemci aynı şeyi görüyor.
+    - [ ] Sipariş ve inmiş ama takılmamış parçalar kayıttan geri geliyor; eski kayıtlardaki parçalar kaybolmuyor.
+- [ ] **G-218** Parçalar yükten alınıp elde taşınsın, yerine konsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-216-roket-iskele-helikopter
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Escape/RocketCargo.*`, `Player/COMP_PrisonerCarry.*`
+  - **Bitti sayılır:**
+    - [ ] Bir oyuncu bir seferde bir parça taşıyor; diğerleri elinde görüyor.
+    - [ ] Parça yalnız kendi yerine takılıyor, yer dünyada belli oluyor.
+    - [ ] Kaybolabilecek yere bırakılan parça geri geliyor.
+- [ ] **G-219** Eski roket mini oyunları kalksın, her parçaya özgü 3B takma oyunu gelsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-216-roket-iskele-helikopter
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `Escape/RocketFit*.*`, `DT_RocketParts`
+  - **Bitti sayılır:**
+    - [ ] Eski tezgâh ve 11 görev kodu yok.
+    - [ ] 12 parçanın 12 ayrı oyunu var, hepsi parçanın kendi yerinde oynanıyor; sonucu sunucu veriyor.
+    - [ ] Yarım kalan iş kaybolmuyor, iki oyunculu PIE denemesi geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
