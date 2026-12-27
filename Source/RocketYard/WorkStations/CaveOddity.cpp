@@ -1402,14 +1402,13 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		if (const ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr; Into && Into->Room() > 0)
 		{
-			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s   (%d/%d)"), *Upper(O->GetFindName()), Into->LoadNow(), Into->LoadNow() + Into->Room()));
+			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s"), *Upper(O->GetFindName()))); // G-230: how full it is one sees
 		}
 		return O->GoodsPrompt(Prisoner);
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsLoot())
 	{
 		const ACaveHopper* Into = HopperInReach(Prisoner);
-		const FString Load = Into ? FString::Printf(TEXT("   (%d/%d)"), Into->LoadNow(), Into->LoadNow() + Into->Room()) : FString();
 		FString Pocket;
 		FInventoryItemData Item;
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
@@ -1421,8 +1420,8 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		{
 			Pocket = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SOL TIK] CEBE AT") : TEXT("   CEBİN DOLU");
 		}
-		return FText::FromString((Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *Upper(O->GetFindName()), *Load)
-			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *Upper(O->GetFindName()), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT(""))) + Pocket);
+		return FText::FromString((Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s"), *Upper(O->GetFindName()))
+			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *Upper(O->GetFindName()), Into ? TEXT("   HAZNE DOLU") : TEXT(""))) + Pocket);
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
