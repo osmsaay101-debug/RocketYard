@@ -31,12 +31,11 @@ void AAI_GuardPatrol::CallToReferee(ASportsScoreboard* Board)
 	bRefereeWalks = true;
 	Sign = NextSign = EGuardAct::None;
 	SignTimer = NextSignTimer = 0.f;
-	StopFollowing(0.f);
 	TrickTimer = 0.f;
 	DirectedTravelTimer = 0.f;
 	if (FriskTarget.IsValid())
 	{
-		EndFrisk(0.f);
+		EndFrisk();
 	}
 	if (bIsAlerted)
 	{

@@ -1,6 +1,5 @@
 #include "Animation/ABP_Prisoner.h"
 
-#include "AI_And_Events/XRaySearchMinigame.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/GymStation.h"
@@ -170,18 +169,6 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
-	if (const AXRaySearch* Search = Prisoner->IsHandsUp() ? AXRaySearch::Of(Prisoner) : nullptr) // G-223
-	{
-		FVector At, Palm, Fingers;
-		if (Search->GetCoverHand(At, Palm, Fingers))
-		{
-			const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
-			Out.bCover = true;
-			Out.HoldAt[1] = Body.InverseTransformPosition(At);
-			Out.HoldPalm[1] = Body.InverseTransformVectorNoScale(Palm);
-			Out.HoldFingers[1] = Body.InverseTransformVectorNoScale(Fingers);
-		}
-	}
 	if (const AHoopFlight* Flight = AHoopFlight::Of(Prisoner))
 	{
 		Out.Mood = Flight->GetMood(); // G-179: the whole body plays its clip, the ball in it too

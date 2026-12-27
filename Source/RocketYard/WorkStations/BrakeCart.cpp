@@ -1692,10 +1692,6 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	ForceNetUpdate();
 	if (Next == EHopperPlace::OnChute)
 	{
-		if (LoadNow() > 0)
-		{
-			UCOMP_PrisonerWatch::HonestWork(Carrier); // G-156: he brings it to the scale
-		}
 		GetCave()->TipOut(this, Carrier);
 	}
 }

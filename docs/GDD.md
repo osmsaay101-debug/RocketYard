@@ -31,7 +31,7 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 | **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke | Olta gerilimi & zamanlama barı |
 
 ### Kota tutmazsa (Karar 2026-12-15, K3)
-- Kota tutmayan her gün herkese **+%15 şüphe** (şu anki davranış).
+- Şüphe seviyesi oyundan kalktı (G-225); kota tutmayan günün cezası açığın yarına eklenmesidir.
 - **1 gün tutmazsa:** eksik kalan miktar (açık) ertesi günün kotasına eklenir.
 - **2 gün üst üste tutmazsa:** ödül kesilir: o gece gece tekneleri **%25 daha az öder** (Kara Borsa fiyatları değişmez). Kesinti sabah biter.
 - **3 gün üst üste tutmazsa:** ertesi gün herkesin maksimum enerjisi **%20 düşer** (100 → 80). Kota tutunca bir sonraki gün normale döner.
@@ -51,11 +51,11 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 
 ---
 
-## 3. Değerli Buluntu, Şüphe Barı ve Dedektör Mini-Oyunu
+## 3. Değerli Buluntu ve Dedektör Mini-Oyunu
 Çalışırken nadir/değerli bir eşya çıktığında oyuncu anlık karar verir:
-1. **Gardiyana Teslim Et:** Oyuncunun **Şüphe Barı** azalır ve günlük kotaya katkı sağlar.
+1. **Gardiyana Teslim Et:** Günlük kotaya katkı sağlar.
 2. **Çal / Sakla:** Eşya bel çantasına (kaçak zula, 5 göz) girer; doluysa yere düşer. Normal eşyalar çantaya girmez, elde ya da tuktukta taşınır (2026-12-23, G-77). Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
-   - *Karar (2026-12-15, K2):* ibreli mini oyun yok. X-ray kapısı **anında** karar verir: açıkta kaçak varsa alarm çalar, mala el konur, şüphe +%25 artar ve yakındaki gardiyan uyarılır.
+   - *Karar (2026-12-15, K2):* şüphe ve anında el koyma kalktı (G-224, G-225). Kapıdaki gardiyan üst araması yapar: oyuncu cebindeki malı fareyle dedektörden kaçırır; ilk kaptırmada o cep, ikincide hepsi gider, elektroşok ve hücre gelir. Gardiyan yoksa yalnız alarm çalar.
    - Kaçağı geçirmenin üç yolu var (balığın içine saklamak 2026-12-23'te kaldırıldı): **X-ray'e dayanıklı çanta**, köprüden **korkuluğun üstünden atmak** ve **sigortayı indirip** X-ray'i kapatmak (sabotaj).
 
 ---

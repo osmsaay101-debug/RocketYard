@@ -64,7 +64,6 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 		return EContrabandPocketResult::Clean;
 	}
 
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController());
 	URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
 
@@ -105,10 +104,6 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 	if (WitnessGuard)
 	{
 		Result = EContrabandPocketResult::CaughtRedHanded;
-		if (Stash)
-		{
-			Stash->AddSuspicion(ContrabandSuspicionCaught);
-		}
 		WitnessGuard->ProvokeByPrisoner(Prisoner);
 		if (PC)
 		{
@@ -120,10 +115,6 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 	else if (NearbyGuard)
 	{
 		Result = EContrabandPocketResult::Suspicious;
-		if (Stash)
-		{
-			Stash->AddSuspicion(ContrabandSuspicionMild);
-		}
 		NearbyGuard->InvestigateSuspiciousPrisoner(Prisoner);
 		if (PC)
 		{
@@ -239,7 +230,6 @@ void URYGuardDirectorSubsystem::TickDirector()
 	{
 		MenaceGauge = FMath::Max(0.f, MenaceGauge - 10.f * DirectorTickInterval);
 		MenaceHighDuration = 0.f;
-		TickFollowers();
 		TickDayWatch(DirectorTickInterval);
 	}
 	else if (Phase == EDayPhase::Night)
@@ -249,39 +239,7 @@ void URYGuardDirectorSubsystem::TickDirector()
 	}
 	else if (Phase == EDayPhase::EveningBridgeCheck)
 	{
-		TickFollowers();
 		TickFuseHabit(DirectorTickInterval);
-	}
-}
-
-void URYGuardDirectorSubsystem::TickFollowers()
-{
-	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
-	{
-		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
-		if (Stash && !Stash->bIsInSolitaryCell && Stash->SuspicionLevel >= Rules.FollowFrom - 0.5f)
-		{
-			Followed.FindOrAdd(*It);
-		}
-	}
-	for (auto It = Followed.CreateIterator(); It; ++It)
-	{
-		ACH_Prisoner* Prisoner = It.Key().Get();
-		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-		if (!Stash || Stash->bIsInSolitaryCell || Stash->SuspicionLevel <= Rules.FollowUntil)
-		{
-			It.RemoveCurrent();
-			continue;
-		}
-		if (AAI_GuardPatrol::CallToFollow(GetWorld(), Prisoner) && !It.Value())
-		{
-			It.Value() = true;
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Şüphen tavan yaptı, gardiyan peşine takıldı! Üstünü aramadan kaçağı teslim et ya da rüşvet ver.")), ENotifySeverity::Danger);
-			}
-		}
 	}
 }
 
@@ -300,9 +258,9 @@ void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 	{
 		LastVisits.Add(-1000.0);
 	}
-	TArray<float> Worst, Since;
-	TArray<bool> Closed;
-	Worst.Init(-1.f, Areas.Num());
+	TArray<float> Since;
+	TArray<bool> People, Closed;
+	People.Init(false, Areas.Num());
 	for (int32 i = 0; i < Areas.Num(); ++i)
 	{
 		Since.Add(static_cast<float>(Now - LastVisits[i]));
@@ -314,7 +272,7 @@ void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 		const int32 i = It->IsAdminSpectating() || !Stash || Stash->bIsInSolitaryCell ? INDEX_NONE : RYGuardWays::AreaAt(It->GetActorLocation());
 		if (i != INDEX_NONE)
 		{
-			Worst[i] = FMath::Max(Worst[i], Stash->SuspicionLevel);
+			People[i] = true;
 		}
 	}
 	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
@@ -324,13 +282,12 @@ void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 		{
 			continue;
 		}
-		const int32 Next = RYGuardTurn::PickArea(Worst, Since, Closed);
+		const int32 Next = RYGuardTurn::PickArea(People, Since, Closed);
 		if (Next == INDEX_NONE)
 		{
 			break;
 		}
-		const FVector2D& Wait = FGuardRulesRow::Get().DutySeconds;
-		if (Guard->GetTurn().Spent < FMath::Lerp(Wait.X, Wait.Y, FMath::Clamp(Worst[Next] / 100.0, 0.0, 1.0)))
+		if (Guard->GetTurn().Spent < FGuardRulesRow::Get().DutySeconds)
 		{
 			continue;
 		}
@@ -338,7 +295,7 @@ void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 		LastVisits[Next] = Now;
 		Closed[Next] = true;
 		++DayWatchDispatchCount;
-		UE_LOG(LogTemp, Log, TEXT("[G-171] %s goes to the %s (suspicion %.0f)"), *Guard->GetName(), *Areas[Next].Name.ToString(), Worst[Next]);
+		UE_LOG(LogTemp, Log, TEXT("[G-171] %s goes to the %s"), *Guard->GetName(), *Areas[Next].Name.ToString());
 	}
 }
 
@@ -412,6 +369,14 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 				for (const FVector& P : ClosestGuard->PatrolWaypoints)
 				{
 					Retreat = !AGM_PrisonIsland::IsOnDormIsland(Retreat) || FVector::DistSquared2D(P, Harried) > FVector::DistSquared2D(Retreat, Harried) ? P : Retreat;
+				}
+			}
+			else if (ClosestGuard->GetPost() == EGuardPost::Bridge)
+			{
+				// G-224: nor does the one of the X-ray leave his bridge
+				for (const FVector& P : ClosestGuard->PatrolWaypoints)
+				{
+					Retreat = &P == &ClosestGuard->PatrolWaypoints[0] || FVector::DistSquared2D(P, Harried) > FVector::DistSquared2D(Retreat, Harried) ? P : Retreat;
 				}
 			}
 			ClosestGuard->DirectToLocation(Retreat, 25.f, Retreat + FVector(500.f, 0.f, 0.f), EGuardAct::Watch);

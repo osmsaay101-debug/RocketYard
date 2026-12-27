@@ -24,19 +24,10 @@ namespace GuardTurnsLocal
 	constexpr double StraightWay = 700.0; // straight there, without looking for a way
 	constexpr double MineReach = 2500.0; // a miner this near to the tour is his business
 
-	const FVector BridgeCheck(3730.f, -14345.f, 490.f);
-	// On the bridge, his back to the X-ray: its alarm (2400 cm) and a blown fuse still reach him there
-	const FVector BridgeBreak(5500.f, -14400.f, 490.f);
-
 	const TCHAR* NameOf(FGuardTurn::EStep Step)
 	{
 		static const TCHAR* const Names[] = { TEXT("duty"), TEXT("going"), TEXT("looking"), TEXT("leaving"), TEXT("resting") };
 		return Names[static_cast<int32>(Step)];
-	}
-
-	float SuspicionOf(const ACH_Prisoner* Prisoner)
-	{
-		return Prisoner && Prisoner->GetStashComponent() ? Prisoner->GetStashComponent()->SuspicionLevel : 0.f;
 	}
 
 	int32 NearestOf(TConstArrayView<FVector> Places, const FVector& At)
@@ -57,7 +48,7 @@ namespace GuardTurnsLocal
 bool AAI_GuardPatrol::HasTurns() const
 {
 	// In the evening the check stays manned, and at night the director pulls them off whoever they harry (G-106)
-	return Post == EGuardPost::Mine || (GetPhase() == EDayPhase::Day && (Post == EGuardPost::Road || Post == EGuardPost::Bridge));
+	return Post == EGuardPost::Mine || (GetPhase() == EDayPhase::Day && Post == EGuardPost::Road);
 }
 
 void AAI_GuardPatrol::GiveMineTour(const TArray<FVector>& Way, const FVector& Spot, const FVector& LookAt)
@@ -73,7 +64,6 @@ void AAI_GuardPatrol::GiveMineTour(const TArray<FVector>& Way, const FVector& Sp
 	TurnFor.Reset();
 	Route.Reset();
 	RouteGoal = FVector::ZeroVector;
-	StopFollowing(0.f);
 	bShowsEarly = true;
 	OnRep_ShowsEarly();
 }
@@ -109,21 +99,6 @@ void AAI_GuardPatrol::VisitNoise(const FVector& Where)
 	Turn.Begin(FGuardTurn::EStep::Going, PatienceTo(Where));
 }
 
-void AAI_GuardPatrol::StartShadow()
-{
-	ACH_Prisoner* For = TurnFor.Get();
-	if (For && !FollowTarget.IsValid() && FGuardRulesRow::Get().GetBand(GuardTurnsLocal::SuspicionOf(For)) == EGuardBand::High && CanFollow(For))
-	{
-		FollowTarget = For;
-		FollowTimer = 0.f;
-		FollowStuckTimer = 0.f;
-		NoProgressTimer = 0.f;
-		bShadowing = true;
-		WatchTarget.Reset();
-		Tell(For, TEXT("Gardiyan seni yakından izliyor. Biraz sabret, gidecek."), ENotifySeverity::Warning);
-	}
-}
-
 void AAI_GuardPatrol::SkipWorkPlaces()
 {
 	for (int32 n = 0; n < PatrolWaypoints.Num() && RYGuardWays::AreaAt(PatrolWaypoints[CurrentWaypointIndex]) != INDEX_NONE; ++n)
@@ -151,7 +126,7 @@ bool AAI_GuardPatrol::IsInTurnPlace(const FVector& Where) const
 
 ACH_Prisoner* AAI_GuardPatrol::PickWorst() const
 {
-	// The most suspicious one there; among the innocent whoever is the loudest
+	// The loudest one there
 	const URYGuardDirectorSubsystem* Director = GetWorld()->GetSubsystem<URYGuardDirectorSubsystem>();
 	ACH_Prisoner* Worst = nullptr;
 	float Most = -1.f;
@@ -161,7 +136,7 @@ ACH_Prisoner* AAI_GuardPatrol::PickWorst() const
 		{
 			continue;
 		}
-		const float Score = GuardTurnsLocal::SuspicionOf(*It) + (Director ? 40.f * Director->GetNoiseAt(It->GetActorLocation()) : 0.f) + (*It == TurnFor.Get() ? 5.f : 0.f);
+		const float Score = (Director ? 40.f * Director->GetNoiseAt(It->GetActorLocation()) : 0.f) + (*It == TurnFor.Get() ? 5.f : 0.f);
 		if (Score > Most)
 		{
 			Most = Score;
@@ -204,24 +179,12 @@ void AAI_GuardPatrol::PickNextStand(bool bStrolls)
 			Others.Add(It->GetActorLocation());
 		}
 	}
-	const EGuardBand Band = Rules.GetBand(GuardTurnsLocal::SuspicionOf(For));
-	const double Wanted = !For || Post == EGuardPost::Bridge ? 0.0 : (Band >= EGuardBand::High ? 400.0 : Rules.GetVisitDistance(Band));
+	const double Wanted = For ? Rules.PassDistance : 0.0;
 	const int32 Now = bStrolls ? GuardTurnsLocal::NearestOf(Stands, TurnStand) : INDEX_NONE;
-	const int32 Next = RYGuardTurn::PickStand(Stands, GetActorLocation(), For && Post != EGuardPost::Bridge ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
+	const int32 Next = RYGuardTurn::PickStand(Stands, GetActorLocation(), For ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
 	if (Next != INDEX_NONE)
 	{
 		TurnStand = Stands[Next];
-	}
-}
-
-void AAI_GuardPatrol::LeaveNow()
-{
-	if (HasTurns())
-	{
-		TurnPlace = GetActorLocation();
-		TurnRadius = FMath::Max(TurnRadius, 2000.0);
-		Turn.Begin(FGuardTurn::EStep::Leaving, 60.f);
-		OnTurnStep();
 	}
 }
 
@@ -229,13 +192,8 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 {
 	using EStep = FGuardTurn::EStep;
 	TrickPause = FMath::Max(0.f, TrickPause - DeltaSeconds);
-	const bool bFollows = FollowTarget.IsValid() && !bShadowing; // G-143: at 100 he does not leave
-	if (!HasTurns() || bFollows || (Post != EGuardPost::Mine && GetActorLocation().Z < -100.f))
+	if (!HasTurns() || (Post != EGuardPost::Mine && GetActorLocation().Z < -100.f))
 	{
-		if (bShadowing)
-		{
-			StopFollowing(0.f);
-		}
 		Turn.Begin(EStep::Duty, 0.f);
 		return;
 	}
@@ -254,10 +212,6 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 		{
 			StartVisit(PatrolWaypoints[FMath::RandRange(PatrolWaypoints.Num() / 3, PatrolWaypoints.Num() - 1)], GuardTurnsLocal::MineReach);
 		}
-		else if (Post == EGuardPost::Bridge)
-		{
-			StartVisit(GuardTurnsLocal::BridgeCheck, 1300.0);
-		}
 	}
 
 	if (Turn.Step == EStep::Going && !bDirectedByNoise && FVector::Dist2D(GetActorLocation(), TurnStand) < 220.0)
@@ -267,19 +221,16 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 		PickNextStand(false);
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	const ACH_Prisoner* For = TurnFor.Get();
-	const EGuardBand Band = Rules.GetBand(GuardTurnsLocal::SuspicionOf(For));
 	bool bThere = false;
 	if (Turn.Step == EStep::Going)
 	{
-		bThere = FVector::Dist2D(GetActorLocation(), TurnStand) < (bDirectedByNoise && DirectedTravelTimer > 0.f ? 420.0 : 220.0)
-			|| (For && Band >= EGuardBand::High && FVector::Dist2D(GetActorLocation(), For->GetActorLocation()) < 1000.0 && CanFollow(For));
+		bThere = FVector::Dist2D(GetActorLocation(), TurnStand) < (bDirectedByNoise && DirectedTravelTimer > 0.f ? 420.0 : 220.0);
 	}
 	else if (Turn.Step == EStep::Leaving)
 	{
 		bThere = FVector::Dist2D(GetActorLocation(), BreakSpot) < 130.0;
 	}
-	if (Turn.Advance(DeltaSeconds, bThere, Band, Rules, FMath::FRand()))
+	if (Turn.Advance(DeltaSeconds, bThere, Rules, FMath::FRand()))
 	{
 		OnTurnStep();
 	}
@@ -299,26 +250,15 @@ void AAI_GuardPatrol::OnTurnStep()
 		{
 			PickNextStand(false); // once he has had a look at where it came from he keeps his distance, like on any visit
 		}
-		StartShadow();
 		LookRound();
 	}
 	else if (Turn.Step == EStep::Leaving)
 	{
-		if (bShadowing)
-		{
-			StopFollowing(0.f);
-		}
-		WatchTarget.Reset();
 		if (bDirectedByNoise)
 		{
 			DirectedTravelTimer = 0.f;
 		}
-		if (Post == EGuardPost::Bridge)
-		{
-			BreakSpot = GuardTurnsLocal::BridgeBreak;
-			BreakLook = GuardTurnsLocal::BridgeBreak + FVector(1000.f, 0.f, 0.f);
-		}
-		else if (Post == EGuardPost::Road)
+		if (Post == EGuardPost::Road)
 		{
 			TArray<FVector> Spots, People;
 			for (const int32 i : RYGuardWays::Breaks())
@@ -363,7 +303,6 @@ bool AAI_GuardPatrol::TickTurn(float DeltaSeconds)
 		if (WalkFar(TurnStand, PatrolMoveSpeed, 120.f, DeltaSeconds) || NoProgressTimer > 5.f)
 		{
 			TurnFor = PickWorst();
-			StartShadow();
 			PickNextStand(true);
 			NoProgressTimer = 0.f;
 			LookRound();
@@ -414,7 +353,7 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 				Route.Add(PatrolWaypoints[To]);
 			}
 		}
-		else if (Post == EGuardPost::Road && FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay) // the bridge is straight
+		else if (Post == EGuardPost::Road && FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay)
 		{
 			RYGuardWays::FindWay(Here, Goal, Route);
 		}
@@ -463,7 +402,7 @@ float AAI_GuardPatrol::GetHearing() const
 
 bool AAI_GuardPatrol::FallForTrick(EGuardTrick Kind, ACH_Prisoner* Who, const FVector& Where)
 {
-	if (!HasAuthority() || bIsAlerted || bBlind || bInGate || FriskTarget.IsValid() || GetDownPhase() != 0 || TrickTimer > 0.f || TrickPause > 0.f)
+	if (!HasAuthority() || bIsAlerted || bBlind || bInGate || FriskTarget.IsValid() || XRaySearch.IsValid() || PieceTarget.IsValid() || GetDownPhase() != 0 || TrickTimer > 0.f || TrickPause > 0.f)
 	{
 		return false;
 	}
@@ -485,7 +424,6 @@ bool AAI_GuardPatrol::FallForTrick(EGuardTrick Kind, ACH_Prisoner* Who, const FV
 	TrickAge = 0.f;
 	TrickSpot = Where;
 	TrickWho = Who;
-	WatchTarget.Reset();
 	NoProgressTimer = 0.f;
 	if (bDirectedByNoise)
 	{
@@ -548,8 +486,8 @@ bool AAI_GuardPatrol::TickTrick(float DeltaSeconds)
 		RouteGoal = FVector::ZeroVector; // he stands somewhere else now
 		return false;
 	}
-	// He turns to it, and after a moment he walks there. From the side of somebody at 100 he only turns his head (G-143)
-	const bool bStays = TrickKind == EGuardTrick::Talk || (FollowTarget.IsValid() && !bShadowing) || TrickAge < 0.8f || NoProgressTimer > 2.f;
+	// He turns to it, and after a moment he walks there
+	const bool bStays = TrickKind == EGuardTrick::Talk || TrickAge < 0.8f || NoProgressTimer > 2.f;
 	if (bStays || FVector::Dist2D(GetActorLocation(), TrickStand) < 230.0)
 	{
 		Act = TrickKind == EGuardTrick::Talk ? EGuardAct::None : EGuardAct::Watch;

@@ -1,6 +1,8 @@
-// Rocket Yard - G-205, G-206, G-223: whoever goes through the live X-ray with contraband is searched instead of robbed. The alarm sounds, the way
-// through is shut, the guard at the gate comes over and goes over him with a hand detector; the prisoner covers what he carries with his
-// hand while it passes. He sees himself from outside meanwhile. The rules (XRaySearchRules.h) run on his machine and on the server, the server's copy decides.
+// Rocket Yard - G-205, G-206, G-224: whoever goes through the live X-ray with contraband is searched instead of robbed. The alarm sounds, the way
+// through is shut, the guard at the gate comes over and goes over him with a hand detector. At every pocket with something in it the prisoner
+// looks into it and pulls the goods out of the detector's light with the mouse. The first pocket he loses costs what was in it, the second
+// one everything, a shock and the cell. The rules (XRaySearchRules.h) run on his machine and on the server, the server's copy decides.
+// A guard who finds goods while he pats somebody down elsewhere searches him the same way, there and then, without the shut arch.
 // The actor is the search: as long as it is there and not over the passage is shut, and it goes by itself whatever happens to the two.
 #pragma once
 
@@ -14,6 +16,7 @@ class ABridgeDetectorGate;
 class ACH_Prisoner;
 class UBoxComponent;
 class UCameraComponent;
+class UPointLightComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -35,13 +38,18 @@ class ROCKETYARD_API AXRaySearch : public AActor, public IRYTactileStation
 public:
 	AXRaySearch();
 
-	/** Server: stops him if somebody can search him here and now. Null: nobody can (then the gate takes everything at once, as ever) */
+	/** Server: stops him if somebody can search him here and now. Null: nobody can */
 	static AXRaySearch* Begin(ABridgeDetectorGate* Gate, ACH_Prisoner* Prisoner);
+	/** G-224, server: this guard searches him where they stand */
+	static AXRaySearch* BeginBy(AAI_GuardPatrol* By, ACH_Prisoner* Prisoner);
 	/** The search he is in right now; null: none */
 	static AXRaySearch* Of(const ACH_Prisoner* Prisoner);
 
-	/** Server, once: the way is open again; bClean false: he loses what he carries. Every way out of a search leads through here */
-	void Finish(bool bClean);
+	/** Server, once: the way is open again. Taken: 0 nothing, 1 what was in one pocket (gone already), 2 everything he carries.
+	 *  bShock: and then the guard stuns him and has him taken to the cell. Every way out of a search leads through here */
+	void Finish(int32 Taken, bool bShock = false);
+	/** Server: he leaves in the middle of it */
+	void LoseAll() { Finish(2); }
 	/** Server: the guard stands before him */
 	void GuardArrived();
 
@@ -57,8 +65,6 @@ public:
 	AAI_GuardPatrol* GetGuard() const { return Guard; }
 	/** Any machine: where the guard's detector has to be right now (world); false: it hangs at his side */
 	bool GetDetectorPlace(FTransform& Out) const;
-	/** Any machine: the hand he covers a pocket with (world): where the palm lies, where palm and fingers look; false: it is up */
-	bool GetCoverHand(FVector& OutAt, FVector& OutPalm, FVector& OutFingers) const;
 	/** How the detector lies in the guard's right hand (that bone's space) */
 	static const FTransform& DetectorInHand();
 
@@ -74,13 +80,15 @@ public:
 	virtual bool TactileUseKeyWorks() const override { return true; }
 	virtual TSharedPtr<FRYTaskLogic> MakeHandGame() const override;
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void HandGameEvent(ACH_Prisoner* InPrisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual float HandGameEnding(int32 Outcome) const override { return Outcome == 1 ? 1.1f : 1.0f; }
 	virtual void TactileLocalBegin(ACH_Prisoner* InPrisoner) override;
 	virtual void TactileLocalInput(ACH_Prisoner* InPrisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
-	virtual bool TactileLocalLook(ACH_Prisoner* InPrisoner, const FVector2D& Move) override { return true; }
+	virtual bool TactileLocalLook(ACH_Prisoner* InPrisoner, const FVector2D& Move) override;
+	virtual bool TactilePointer(FVector& OutAt) const override;
 	virtual void TactileLocalTick(ACH_Prisoner* InPrisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* InPrisoner) override;
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
@@ -101,8 +109,10 @@ protected:
 	UPROPERTY(Replicated) FVector_NetQuantize10 Spot = FVector::ZeroVector;
 	/** For those who only watch: how far the detector is (RYSearch::FLogic::Along x 50) */
 	UPROPERTY(Replicated) int16 ShownAlong = -28;
-	/** ... and the pocket his hand lies on; -1 none */
-	UPROPERTY(Replicated) int8 ShownCover = -1;
+	/** ... and how far to the side over the pocket (x 50) */
+	UPROPERTY(Replicated) int8 ShownSway = 0;
+	/** Not at the arch: nothing is shut */
+	UPROPERTY(ReplicatedUsing = OnRep_State) bool bInPlace = false;
 
 	UFUNCTION() void OnRep_Who();
 	UFUNCTION() void OnRep_State();
@@ -113,6 +123,7 @@ private:
 	const FRYTaskLogic* Rules() const;
 	/** The middle of pocket Zone on the body that is seen here (0 chest, 1 waist, 2 leg), and the way out of the cloth */
 	FVector PocketAt(double Zone, FVector& OutOf) const;
+	static AXRaySearch* Start(ABridgeDetectorGate* Gate, AAI_GuardPatrol* By, ACH_Prisoner* Prisoner, const FTransform& At);
 	void LetGo();
 	void ShowBarrier();
 	void ShowDetector(float DeltaSeconds);
@@ -124,6 +135,7 @@ private:
 	float Alone = 0.f;
 	int32 Pieces = 1;
 	bool bLearns = false;
+	float ShockIn = -1.f;
 
 	// ---- every machine ----
 	/** The guard this machine has told about the search */
@@ -138,15 +150,26 @@ private:
 	float LampAge = 1.f;
 
 	// ---- his own machine ----
+	/** The inside of a pocket, far above the island: camera, cloth, lights and what he carries */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Pocket;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Wrap;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> PocketLight;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ScanLight;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Goods;
-	TArray<float> GoodsSize;
-	float Slide = 0.f; // 0 the piece lies open .. 1 it is covered
-	int32 HandZone = 0;
-	int32 Keys = 0;    // the button and [E] both count
-	int32 Why = 0;     // he was caught because (RYSearch::EvCaught)
-	FVector PieceAt = FVector::ZeroVector; // the next one the detector comes to
+	UPROPERTY() TObjectPtr<UStaticMesh> PocketMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> WrapMesh;
+	/** Where the mouse is in the pocket (RYSearch: X, Y) */
+	FVector2D Hand = FVector2D::ZeroVector;
+	FVector2D Shown = FVector2D::ZeroVector; // the goods, drawn a little softer than the rules move them
+	float Red = 0.f;
+	float GrabAgain = 0.f;
+	bool bPressed = false;
+	bool bInside = false;
 	bool bMine = false;
 	void TakeView(class APlayerController* PC);
 	void GiveViewBack(class APlayerController* PC);
-	void ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds);
+	/** A place in the pocket (RYSearch: X, Y), so far (cm) before its middle, in the world */
+	FVector InPocket(double X, double Y, double Before = 0.0) const;
+	void MakePocket();
+	void ShowPocket(const FRYTaskLogic& Logic, float DeltaSeconds);
 };

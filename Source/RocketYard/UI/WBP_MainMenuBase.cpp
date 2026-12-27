@@ -205,11 +205,11 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		S->SetPosition(Middle);
 		S->SetSize(Size);
 	};
-	const FVector2D PostSize(110.0, 880.0);
+	const FVector2D PostSize(58.0, 620.0);
 	UImage* Post = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("MenuPost"));
 	Post->SetBrush(RYKit::Picture(TEXT("Post"), PostSize));
 	Post->SetVisibility(ESlateVisibility::HitTestInvisible);
-	PutOnPost(Post, FVector2D(330.0, 715.0), PostSize);
+	PutOnPost(Post, FVector2D(270.0, 800.0), PostSize);
 
 	SignBoards.Reset();
 	auto MakeLandingBtn = [&](FName BtnName, const FString& Label, float Aside, float Turn, const FLinearColor& Fill = RYStyle::BtnFill) -> UButton*
@@ -219,8 +219,8 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		UOverlay* Board = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), Named(TEXT("Board")));
 		Board->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
 		Board->SetRenderTransformAngle(Turn);
-		const FVector2D BoardSize(500.0, 128.0);
-		PutOnPost(Board, FVector2D(330.0 + Aside, 400.0 + i * 108.0), BoardSize);
+		const FVector2D BoardSize(344.0, 80.0); // G-226: only a rim of wood round the tin
+		PutOnPost(Board, FVector2D(270.0 + Aside, 520.0 + i * 82.0), BoardSize);
 		auto Layer = [Board](UWidget* Child, EHorizontalAlignment Side, float Edge)
 		{
 			UOverlaySlot* S = Board->AddChildToOverlay(Child);
@@ -237,7 +237,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		};
 		Layer(Picture(TEXT("Wood"), *FString::Printf(TEXT("Plank%d"), i % 3), BoardSize), HAlign_Center, 0.f);
 
-		UButton* B = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, BtnName, Label, 26, Fill);
+		UButton* B = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, BtnName, Label, 21, Fill);
 		FButtonStyle Tin = B->GetStyle();
 		if (FSlateBrush Chosen; !Fill.Equals(RYStyle::BadFill) && RYKit::Button(RYStyle::Accent, Chosen))
 		{
@@ -247,12 +247,12 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 			B->SetStyle(Tin);
 		}
 		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT("Size")));
-		Size->SetWidthOverride(414.f);
-		Size->SetHeightOverride(86.f);
+		Size->SetWidthOverride(300.f);
+		Size->SetHeightOverride(58.f);
 		Size->AddChild(B);
 		Layer(Size, HAlign_Center, 0.f);
-		Layer(Picture(TEXT("ScrewL"), TEXT("Screw"), FVector2D(30.0, 30.0)), HAlign_Left, 56.f);
-		Layer(Picture(TEXT("ScrewR"), TEXT("Screw"), FVector2D(30.0, 30.0)), HAlign_Right, 56.f);
+		Layer(Picture(TEXT("ScrewL"), TEXT("Screw"), FVector2D(16.0, 16.0)), HAlign_Left, 30.f);
+		Layer(Picture(TEXT("ScrewR"), TEXT("Screw"), FVector2D(16.0, 16.0)), HAlign_Right, 30.f);
 		SignBoards.Add({ Board, B });
 		return B;
 	};

@@ -595,7 +595,7 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 		const APS_Prisoner* PS = GetPlayerState<APS_Prisoner>();
 		Avatar = PS && PS->Avatar.bSet ? PS->Avatar : FRYAvatarTables::Preset(*FString::Printf(TEXT("Prisoner_%d"), FMath::Max(0, LookIndex) + 1));
 		ApplyLook();
-		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money, bags and suspicion
+		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money and bags
 	}
 }
 
@@ -845,7 +845,7 @@ bool ACH_Prisoner::IsAdminCheatFromMode(EAdminCheat Cheat) const
 	case EAdminCheat::TaserImmunity:
 	case EAdminCheat::InfiniteOxygen:
 		return AdminGameMode != EAdminGameMode::Normal;
-	case EAdminCheat::NoSuspicion:
+	case EAdminCheat::Unseen:
 		return AdminGameMode == EAdminGameMode::Spectator;
 	default:
 		return false;

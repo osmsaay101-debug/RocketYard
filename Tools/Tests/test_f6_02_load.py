@@ -1,7 +1,7 @@
 # F6-02 part B: the game was closed after part A (test_f6_02_save_penalty.py) and is opened again from the save.
 # Run with PIE_EXTRA_ARGS="-RYLoadSave" (the menu's "load" button sets the same flag through URY_SaveSubsystem).
 #   the island opens on the saved day (5) with the saved vault, rocket parts, quota streak and targets, on both machines;
-#   the host and the client get back their money, suspicion and chest number (PIE ids change between launches,
+#   the host and the client get back their money and chest number (PIE ids change between launches,
 #   so the save matches them by join order: host = 0)
 import os, sys, json, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -43,8 +43,7 @@ def c_loaded():
             T.check("%s: nights without the black market %d (want %d, G-02)" % (sd, n, e["bm_nights"]), n == e["bm_nights"])
     for k, key in ((0, "host"), (1, "client")):
         st = spawn(k).get_stash_component()
-        got = {"coins": st.get_editor_property("personal_black_market_coins"), "number": spawn(k).get_prisoner_number(),
-               "susp": round(st.get_editor_property("suspicion_level"), 1)}
+        got = {"coins": st.get_editor_property("personal_black_market_coins"), "number": spawn(k).get_prisoner_number()}
         T.check("%s gets back %s (want %s)" % (key, got, e[key]), got == e[key])
         own = T.pawn(k).get_stash_component()
         T.check("%s sees its own money $%d and #%d on its machine" % (key, own.get_editor_property("personal_black_market_coins"), T.pawn(k).get_prisoner_number()),

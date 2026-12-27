@@ -1,5 +1,5 @@
 """
-G-143: DT_GuardRules from its CSV: what suspicion, contraband, bribes and the guards cost each other.
+G-143: DT_GuardRules from its CSV: bribes, the X-ray, the search and how the guards spend their day.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="<repo>/Tools/UE5/import_guard_rules_g143.py"
 """

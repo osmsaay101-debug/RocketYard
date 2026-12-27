@@ -702,14 +702,12 @@ void AFishingBobber::SpawnCatches(int32 First, bool bAnybodys)
 		if (All[i] == ESeaCatchType::Shark)
 		{
 			ASeaShark::Land(*CasterPrisoner, From, Target, HookSpot, WaterSurfaceZ, Kgs[i]); // G-164
-			UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
 			continue;
 		}
 		if (ACaughtSeaActor* CatchActor = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), From, FRotator::ZeroRotator, SpawnParams))
 		{
 			CatchActor->InitCatch(All[i], From, Target, HookSpot, WaterSurfaceZ, CasterPrisoner, Kgs[i]);
 			CatchActor->SetPlaceInCatch(Fish++, NumFish);
-			UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
 			if (bAnybodys)
 			{
 				CatchActor->LetAnybody();
@@ -751,8 +749,6 @@ void AFishingBobber::Interact_Implementation(AController* Interactor)
 		return;
 	}
 	Fish->InitCatch(RolledCatchType, At, ACaughtSeaActor::ShoreSpot(*Friend, 0, this), HookSpot, WaterSurfaceZ, Friend, RolledKg);
-	UCOMP_PrisonerWatch::HonestWork(CasterPrisoner);
-	UCOMP_PrisonerWatch::HonestWork(Friend);
 	const FString Name = Friend->GetPlayerState() ? Friend->GetPlayerState()->GetPlayerName() : FString(TEXT("Arkadaşın"));
 	Tell(CasterPrisoner, FString::Printf(TEXT("%s balığı kaptı, oltanı yeniden atabilirsin!"), *Name), true);
 	Multicast_PlayFishingSFX(2, At);

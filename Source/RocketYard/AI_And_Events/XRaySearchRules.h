@@ -1,10 +1,10 @@
-// Rocket Yard - G-205, G-223: the rules of the search at the X-ray. Plain C++, no engine headers (see Tactile/RYTaskRules.h).
+// Rocket Yard - G-224: the rules of the search at the X-ray. Plain C++, no engine headers (see Tactile/RYTaskRules.h).
 //
-// The guard's hand detector goes once from the chest over the waist to the legs. Contraband lies in one, two or all three of these pockets
-// (as many as there are pieces). The prisoner covers it with his hand: he presses when the detector comes and keeps pressing until it has
-// left. There are only two mistakes: the detector is over a pocket that is not covered (it beeps), and a hand that lies there too long (the
-// guard sees it). The more pieces, the faster the detector and the shorter all of it; from three on it also feints.
-// Whoever is searched for the first time learns it: before his first pocket the detector waits until he presses.
+// The guard's hand detector goes from the chest over the waist to the legs. What he carries lies in one, two or all three of these pockets;
+// more than three pieces share them as bundles, so that there is only one thing to move in each. At a pocket with something in it one looks
+// into it: the light of the detector goes slowly to and fro over it and follows the goods a little up and down; the prisoner takes them with
+// the mouse and pulls them out of its way until it has gone. The light may lie on them for a moment, not longer.
+// The first pocket he loses costs what was in it. The second one costs everything (and the third is not opened any more).
 #pragma once
 
 #include "Tactile/RYTaskRules.h"
@@ -14,109 +14,117 @@
 namespace RYSearch
 {
 	constexpr int Zones = 3; // chest, waist, legs
-	enum EParam { PaPieces, PaWindow1, PaWindow3, PaCross1, PaCross3, PaLearns };
-	enum EInput { InHide = 1, InShow = 2 };
+	enum EParam { PaPieces, PaSeconds, PaSpeed, PaFaster, PaAlarm, PaLearns };
+	enum EInput { InGrab = 1, InAim = 2, InDrop = 3 }; // A, B: the hand, x100
 	enum EEvent
 	{
-		EvEnter = 1, // A zone, B 1 = something is in it
-		EvHide,      // A zone
-		EvSaved,     // A zone
-		EvCaught,    // A zone, B 0 not covered, 1 let go, 2 covered too long
+		EvOpen = 1, // A zone: one looks into it now
+		EvGrab,
+		EvTouch,    // the light has just come over it
+		EvSaved,    // A zone
+		EvCaught,   // A zone, B how many pockets he has lost by now
 		EvClear
 	};
-	/** Where the detector is on its way: zone Z lies from Z + EdgeIn to Z + EdgeOut, between them it touches nothing */
-	constexpr double EdgeIn = 0.22, EdgeOut = 0.78;
+	enum EPhase { PhWalk, PhOpen, PhScan, PhShut };
+
+	/** The pocket from inside: X to the right, Y up, both from its middle */
+	constexpr double HalfWide = 1.0, HalfHigh = 0.62;
+	/** The detector's light */
+	constexpr double LightR = 0.24;
 	constexpr double StartAt = -0.55;
-	/** Letting go this little before the detector has left does no harm */
-	constexpr double LetGo = 0.15;
-	/** Here it is on its way into a pocket for sure (a feint turns round before): from now on it is time to press */
-	constexpr double CueAt = 0.04, FeintTo = 0.01;
-	/** This part of the moment lies before the detector is in */
-	constexpr double Before = 0.6;
-	/** He may cover for as long as one pocket takes, and this much longer (one piece, three pieces) */
-	constexpr double Spare1 = 0.8, Spare3 = 0.6;
-	/** So long the detector waits for somebody who is still learning */
+	/** Outside: from one pocket to the next */
+	constexpr double WalkSeconds = 0.75;
+	constexpr double OpenSeconds = 0.9, ShutSeconds = 0.55, LostSeconds = 1.25;
+	/** So long the detector waits at the edge for somebody who has never done it */
 	constexpr double LearnWait = 8.0;
+
+	/** How big a bundle of N pieces is, and how fast (pocket halves a second) he can pull it */
+	inline double SizeOf(int N) { return 0.13 + 0.025 * (std::min(N, 5) - 1); }
+	inline double PullOf(int N) { return 1.9 - 0.18 * (std::min(N, 5) - 1); }
 
 	class FLogic : public FRYTaskLogic
 	{
 	public:
-		struct FKey { double At, Along; };
-		struct FZone
-		{
-			double Cue = 0, Enter = 0, Leave = 0;
-			bool bLoaded = false, bSaved = false, bTold = false;
-		};
-
-		FZone Zone[Zones];
-		std::vector<FKey> Way;
 		int Pieces = 1;
-		double Window = 0.5, Cross = 1.0;
-		double End = 0;
-		bool bHeld = false, bHidden = false;
-		double Most = 2.5;     // so long he may cover
-		double Covered = 0;    // so long he has by now
-		double Waited = 0;     // the detector has stood still for him
+		int Loaded[Zones] = { 0, 0, 0 }; // so many pieces lie in it
+		bool bLost[Zones] = { false, false, false };
+		bool bDone[Zones] = { false, false, false };
+		int Lost = 0;
+		int Opened = 0;
+		EPhase Phase = PhWalk;
+		int Zone = 0;          // where the detector is, or goes to
+		double In = 0;         // seconds of this phase
+		double GoodsX = 0, GoodsY = 0;
+		double HandX = 0, HandY = 0;
+		double GripX = 0, GripY = 0;
+		bool bHeld = false;
+		double LightX = -1.4, LightY = 0;
+		int Way = 1;
+		double Alarm = 0;      // 0 .. 1: then he has it
+		bool bTouches = false;
 		bool bLearns = false;
-		int CaughtAt = -1;
-		double StoodAt = 0;
+		double Waited = 0;
+		bool bTaken = false;   // he has pulled at something at least once
 
-		/** The detector's own clock: it stands while it waits for him, and when it has found something */
-		double Now() const { return (CaughtAt >= 0 ? StoodAt : Time()) - Waited; }
-		double Along() const { return AlongAt(Now()); }
-		double AlongAt(double T) const
+		double Size() const { return SizeOf(Loaded[Zone]); }
+		/** One looks into a pocket */
+		bool IsInside() const { return Phase != PhWalk; }
+		double Speed() const { return Param(PaSpeed, 0.85) * std::pow(Param(PaFaster, 1.15), Opened - 1) * (bLearns ? 0.8 : 1.0); }
+		double Seconds() const { return Param(PaSeconds, 5.5); }
+		/** What is left of the search of this pocket, 1 .. 0 */
+		double Left() const { return Phase == PhOpen ? 1.0 : Phase == PhScan ? std::fmin(std::fmax(1.0 - In / Seconds(), 0.0), 1.0) : 0.0; }
+		/** Where the detector is on the body: zone Z from Z to Z + 1 */
+		double Along() const
 		{
-			for (size_t I = 1; I < Way.size(); ++I)
-			{
-				if (T < Way[I].At)
-				{
-					const double A = (T - Way[I - 1].At) / std::fmax(Way[I].At - Way[I - 1].At, 1e-6);
-					return Way[I - 1].Along + (Way[I].Along - Way[I - 1].Along) * std::fmin(std::fmax(A, 0.0), 1.0);
-				}
-			}
-			return Way.empty() ? StartAt : Way.back().Along;
+			if (Phase != PhWalk) { return Zone + 0.5; }
+			const double From = Zone == 0 ? StartAt : Zone - 0.5;
+			return From + (Zone + 0.5 - From) * std::fmin(In / WalkSeconds, 1.0);
 		}
-		/** The next pocket with something in it that the detector has not passed yet; -1 none */
-		int Next() const
+		/** 0 far from the goods .. 1 on them: what its beep follows */
+		double Near() const
 		{
-			for (int Z = 0; Z < Zones; ++Z)
-			{
-				if (Zone[Z].bLoaded && !Zone[Z].bSaved) { return Z; }
-			}
-			return -1;
+			if (Phase != PhScan) { return 0; }
+			const double Off = Distance() - LightR - Size();
+			return 1.0 - std::fmin(std::fmax(Off / 0.8, 0.0), 1.0);
 		}
+		double Distance() const { return std::hypot(GoodsX - LightX, GoodsY - LightY); }
 		/** In which pocket piece I lies */
 		int ZoneOf(int I) const
 		{
-			int Loaded[Zones], N = 0;
-			for (int Z = 0; Z < Zones; ++Z) { if (Zone[Z].bLoaded) { Loaded[N++] = Z; } }
-			return N > 0 ? Loaded[I % N] : 0;
+			int At[Zones], N = 0;
+			for (int Z = 0; Z < Zones; ++Z) { if (Loaded[Z] > 0) { At[N++] = Z; } }
+			return N > 0 ? At[I % N] : 0;
 		}
-		/** 0 far from the next pocket with something in it .. 1 in it: what the detector's beep follows */
-		double Near() const
-		{
-			const int Z = Next();
-			if (Z < 0) { return 0; }
-			const double Off = std::fabs(Along() - (Z + 0.5)) - (EdgeOut - EdgeIn) * 0.5;
-			return 1.0 - std::fmin(std::fmax(Off / 1.2, 0.0), 1.0);
-		}
-		double Until(int Z) const { return Zone[Z].Enter + Window * (1.0 - Before); }
-		/** It is time to press */
-		bool IsCue() const { const int Z = Next(); return Z >= 0 && !bHidden && Now() >= Zone[Z].Cue; }
-		/** 0 the detector is far away .. 1 it is time to press */
-		double Coming() const
-		{
-			const int Z = Next();
-			return Z < 0 ? 0 : std::fmin(std::fmax(1.0 - (Z + CueAt - Along()) / 0.55, 0.0), 1.0);
-		}
-		/** What is left of the time he may cover, 1 .. 0 */
-		double Left() const { return std::fmin(std::fmax(1.0 - Covered / Most, 0.0), 1.0); }
 
+		/** A good hand: to the side the light is not on, and behind its back whenever it can */
 		virtual void Bot(std::vector<FRYTaskInput>& Out) override
 		{
-			FRYTaskInput In;
-			if (IsCue() && !bHeld) { In.Id = InHide; Out.push_back(In); }
-			else if (bHeld && !bHidden) { In.Id = InShow; Out.push_back(In); }
+			if (Phase != PhScan && Phase != PhOpen) { return; }
+			FRYTaskInput I;
+			if (!bHeld)
+			{
+				I.Id = InGrab;
+				I.A = int16_t(GoodsX * 100); I.B = int16_t(GoodsY * 100);
+				Out.push_back(I);
+				return;
+			}
+			if (StepIndex >= BotNext) { Flee(BotX, BotY); BotNext = StepIndex + 15; } // it makes up its mind four times a second
+			I.Id = InAim;
+			I.A = int16_t((BotX + GripX) * 100); I.B = int16_t((BotY + GripY) * 100);
+			Out.push_back(I);
+		}
+		/** Where a good hand would pull the goods */
+		void Flee(double& X, double& Y) const
+		{
+			const double MaxX = HalfWide - Size(), MaxY = HalfHigh - Size();
+			// over or under it: where there is more room; the side it is on stays until the other one is clearly better
+			const double Side = LightY > 0.03 ? -1 : LightY < -0.03 ? 1 : (GoodsY >= LightY ? 1 : -1);
+			const double Ahead = (GoodsX - LightX) * Way; // > 0: it comes towards them
+			Y = Side * MaxY;
+			X = Ahead > 0 && Ahead < 0.75 ? LightX - Way * 0.6 : GoodsX;
+			X = std::fmin(std::fmax(X, -MaxX), MaxX);
+			// not through the light: first to the other side, then past it
+			if (Ahead > 0 && (GoodsY - LightY) * Side < LightR + Size() * 0.8) { X = GoodsX + Way * 0.3; X = std::fmin(std::fmax(X, -MaxX), MaxX); }
 		}
 
 	protected:
@@ -124,118 +132,132 @@ namespace RYSearch
 		{
 			Pieces = std::max(1, int(Param(PaPieces, 1) + 0.5));
 			bLearns = Param(PaLearns, 0) > 0.5;
-			const double Hard = std::fmin((Pieces - 1) * 0.5, 1.0) * (bLearns ? 0.4 : 1.0);
-			Window = Param(PaWindow1, 0.55) + (Param(PaWindow3, 0.36) - Param(PaWindow1, 0.55)) * Hard;
-			Cross = Param(PaCross1, 1.1) + (Param(PaCross3, 0.6) - Param(PaCross1, 1.1)) * Hard;
-			const int Loaded = std::min(Pieces, int(Zones));
-			for (int Left = Loaded; Left > 0;)
+			for (int Left = std::min(Pieces, int(Zones)); Left > 0;)
 			{
 				const int Z = Rng.Int(0, Zones - 1);
-				if (!Zone[Z].bLoaded) { Zone[Z].bLoaded = true; --Left; }
+				if (Loaded[Z] == 0) { Loaded[Z] = 1; --Left; }
 			}
-			Most = Window + Cross + Spare1 + (Spare3 - Spare1) * Hard;
-			double T = 0.9;
-			Way.push_back({ 0.0, StartAt });
-			for (int Z = 0; Z < Zones; ++Z)
-			{
-				Way.push_back({ T, double(Z) - 0.1 });
-				T += Rng.Range(0.20, 0.75);
-				Way.push_back({ T, double(Z) - 0.1 });
-				if (Pieces >= Zones && Rng.Unit() < 0.4) // a feint
-				{
-					Way.push_back({ T + 0.25, Z + FeintTo });
-					Way.push_back({ T + 0.5, double(Z) - 0.1 });
-					T += 0.5 + Rng.Range(0.15, 0.4);
-					Way.push_back({ T, double(Z) - 0.1 });
-				}
-				T += 0.25;
-				Zone[Z].Cue = T;
-				Way.push_back({ T, Z + CueAt });
-				T += Window * Before;
-				Zone[Z].Enter = T;
-				Way.push_back({ T, Z + EdgeIn });
-				T += Cross;
-				Zone[Z].Leave = T;
-				Way.push_back({ T, Z + EdgeOut });
-				T += 0.25;
-			}
-			Way.push_back({ T, Zones - 0.1 });
-			End = T + 0.15;
+			int N = 0, At[Zones];
+			for (int Z = 0; Z < Zones; ++Z) { if (Loaded[Z]) { At[N++] = Z; } }
+			for (int I = N; I < Pieces; ++I) { ++Loaded[At[I % N]]; }
+			In = -0.5; // a breath
 		}
 
 		virtual void OnStep() override
 		{
-			const int Z = Next();
-			// Still learning: it stands before the first pocket until he presses
-			const bool bFirst = bLearns && Z >= 0 && !AnySaved();
-			if (bFirst && !bHidden && Waited < LearnWait && Now() - Dt >= Zone[Z].Cue) { Waited += Dt; }
-			const double T = Now();
-			for (int I = 0; I < Zones; ++I)
+			In += Dt;
+			switch (Phase)
 			{
-				FZone& It = Zone[I];
-				if (!It.bTold && T >= It.Enter)
+			case PhWalk:
+				if (In < WalkSeconds) { return; }
+				if (Loaded[Zone] == 0 || bDone[Zone]) { Next(); return; }
+				Open();
+				return;
+			case PhOpen:
+				Pull();
+				LightX = -Way * (HalfWide + 0.42 - 0.12 * std::fmax(In, 0.0) / OpenSeconds);
+				if (bLearns && Opened == 1 && !bTaken && Waited < LearnWait)
 				{
-					It.bTold = true;
-					Event(EvEnter, I, It.bLoaded ? 1 : 0);
+					Waited += Dt;
+					In = std::fmin(In, OpenSeconds * 0.5);
 				}
-			}
-			if (bHeld && Z >= 0 && !bFirst)
-			{
-				Covered += Dt;
-				if (Covered > Most) { Caught(Z, 2); return; }
-			}
-			if (Z >= 0)
-			{
-				if (!bHidden && T > Until(Z)) { Caught(Z, 0); return; }
-				if (bHidden && T >= Zone[Z].Leave)
-				{
-					bHidden = false; // the next pocket needs his hand anew
-					Zone[Z].bSaved = true;
-					Event(EvSaved, Z);
-				}
-			}
-			if (T >= End)
-			{
-				Event(EvClear);
-				Finish(1, Pieces);
+				if (In >= OpenSeconds) { Phase = PhScan; In = 0; }
+				return;
+			case PhScan:
+				Pull();
+				Search();
+				return;
+			case PhShut:
+				if (In >= (bLost[Zone] ? LostSeconds : ShutSeconds)) { Next(); }
+				return;
 			}
 		}
 
-		virtual void OnInput(const FRYTaskInput& In) override
+		virtual void OnInput(const FRYTaskInput& I) override
 		{
-			const int Z = Next();
-			if (In.Id == InHide)
+			const double X = std::fmin(std::fmax(I.A / 100.0, -HalfWide), HalfWide), Y = std::fmin(std::fmax(I.B / 100.0, -HalfHigh), HalfHigh);
+			if (I.Id == InAim || I.Id == InGrab) { HandX = X; HandY = Y; }
+			if (I.Id == InDrop) { bHeld = false; }
+			else if (I.Id == InGrab && !bHeld && (Phase == PhOpen || Phase == PhScan) && std::hypot(HandX - GoodsX, HandY - GoodsY) < Size() + 0.12)
 			{
-				if (bHeld) { return; }
-				bHeld = true;
-				Covered = 0;
-				if (Z < 0) { return; }
-				bHidden = true; // (after Until he is caught already)
-				Event(EvHide, Z);
-			}
-			else if (In.Id == InShow)
-			{
-				bHeld = false;
-				if (!bHidden || Z < 0) { return; }
-				bHidden = false;
-				if (Now() >= Zone[Z].Leave - LetGo)
-				{
-					Zone[Z].bSaved = true;
-					Event(EvSaved, Z);
-				}
-				else if (Now() >= Zone[Z].Enter) { Caught(Z, 1); }
-				// (let go again before it was there: he may still press once more in time)
+				bHeld = bTaken = true;
+				GripX = HandX - GoodsX;
+				GripY = HandY - GoodsY;
+				Event(EvGrab, Zone);
 			}
 		}
 
 	private:
-		bool AnySaved() const { return Zone[0].bSaved || Zone[1].bSaved || Zone[2].bSaved; }
-		void Caught(int Z, int Why)
+		double BotX = 0, BotY = 0;
+		int BotNext = 0;
+		void Next()
 		{
-			StoodAt = Time();
-			CaughtAt = Z;
-			Event(EvCaught, Z, Why);
-			Finish(2, 0);
+			bDone[Zone] = true;
+			if (Zone + 1 < Zones)
+			{
+				++Zone;
+				Phase = PhWalk;
+				In = 0;
+				return;
+			}
+			Event(EvClear);
+			Finish(1, Lost);
+		}
+		void Open()
+		{
+			++Opened;
+			Phase = PhOpen;
+			In = 0;
+			Alarm = 0;
+			bTouches = bHeld = false;
+			Way = Rng.Unit() < 0.5 ? 1 : -1; // it comes in from the other side
+			LightX = -Way * (HalfWide + 0.42);
+			LightY = Rng.Range(-0.15, 0.15);
+			GoodsX = Way * Rng.Range(0.0, 0.45);
+			GoodsY = -(HalfHigh - Size()) * Rng.Range(0.55, 1.0); // they lie at the bottom
+			Event(EvOpen, Zone);
+		}
+		void Pull()
+		{
+			if (!bHeld) { return; }
+			const double MaxX = HalfWide - Size(), MaxY = HalfHigh - Size();
+			const double X = std::fmin(std::fmax(HandX - GripX, -MaxX), MaxX), Y = std::fmin(std::fmax(HandY - GripY, -MaxY), MaxY);
+			const double DX = X - GoodsX, DY = Y - GoodsY, Far = std::hypot(DX, DY), Most = PullOf(Loaded[Zone]) * Dt;
+			const double K = Far > Most ? Most / Far : 1.0;
+			GoodsX += DX * K;
+			GoodsY += DY * K;
+		}
+		void Search()
+		{
+			LightX += Way * Speed() * Dt;
+			const double Edge = HalfWide - LightR * 0.4;
+			if (LightX * Way > Edge) { LightX = Way * Edge; Way = -Way; }
+			// it feels where they are, but only slowly
+			const double Seek = 0.30 * Dt, Most = 0.36, Off = GoodsY - LightY;
+			LightY = std::fmin(std::fmax(LightY + std::fmin(std::fmax(Off, -Seek), Seek), -Most), Most);
+
+			const bool bNow = Distance() < LightR + Size() * 0.7;
+			if (bNow && !bTouches) { Event(EvTouch, Zone); }
+			bTouches = bNow;
+			const double Alarms = Param(PaAlarm, 0.8) * (bLearns ? 1.5 : 1.0);
+			Alarm = std::fmax(0.0, Alarm + (bNow ? Dt / Alarms : -Dt * 0.12));
+			if (Alarm >= 1.0)
+			{
+				bLost[Zone] = true;
+				++Lost;
+				Phase = PhShut;
+				In = 0;
+				bHeld = false;
+				Event(EvCaught, Zone, Lost);
+				if (Lost >= 2) { Finish(2, Lost); }
+			}
+			else if (In >= Seconds())
+			{
+				Phase = PhShut;
+				In = 0;
+				bHeld = bTouches = false;
+				Event(EvSaved, Zone);
+			}
 		}
 	};
 }

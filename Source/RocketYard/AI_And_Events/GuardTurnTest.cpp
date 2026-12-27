@@ -1,4 +1,4 @@
-// G-171 without starting the game: how long a guard stays and how long he is away, what suspicion makes of it, how a friend keeps him busy,
+// G-171 without starting the game: how long a guard stays and how long he is away, how a friend keeps him busy,
 // and the same measured with a real guard in a mine and on a flat island. All with the real tables.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Guard; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
@@ -78,8 +78,8 @@ namespace GuardTurnTestLocal
 		}
 	}
 
-	/** Watches them for so long. Suspicion is held at Level, below 0 = left alone */
-	FSeen Look(UWorld* World, const AAI_GuardPatrol* Guard, ACH_Prisoner* Prisoner, float Level, float Seconds)
+	/** Watches them for so long */
+	FSeen Look(UWorld* World, const AAI_GuardPatrol* Guard, ACH_Prisoner* Prisoner, float Seconds)
 	{
 		FSeen Out;
 		EStep Last = Guard->GetTurn().Step;
@@ -87,10 +87,6 @@ namespace GuardTurnTestLocal
 		float Since = 0.f, Away = 0.f, FreeNow = 0.f;
 		for (; Out.Total < Seconds; Out.Total += Step)
 		{
-			if (Level >= 0.f)
-			{
-				Prisoner->GetStashComponent()->SuspicionLevel = Level;
-			}
 			Tick(World, Step * 0.5f);
 			const EStep Now = Guard->GetTurn().Step;
 			Since += Step;
@@ -125,8 +121,8 @@ namespace GuardTurnTestLocal
 			FreeNow = bShut ? FreeNow + Step : 0.f;
 			Out.LongestFree = FMath::Max(Out.LongestFree, FreeNow);
 		}
-		Out.Line = FString::Printf(TEXT("%.0f s at suspicion %.0f: visits %s s; breaks %s s; away with the way there %s s; nearest on a visit %.0f cm (%s), on a break %.0f cm; nobody near for %.0f s in all, %.0f s at a stretch"),
-			Out.Total, Level, *FSeen::List(Out.Visits), *FSeen::List(Out.Breaks), *FSeen::List(Out.Aways), Out.Nearest, *Out.NearestAt, Out.LeastRest, Out.Free, Out.LongestFree);
+		Out.Line = FString::Printf(TEXT("%.0f s: visits %s s; breaks %s s; away with the way there %s s; nearest on a visit %.0f cm (%s), on a break %.0f cm; nobody near for %.0f s in all, %.0f s at a stretch"),
+			Out.Total, *FSeen::List(Out.Visits), *FSeen::List(Out.Breaks), *FSeen::List(Out.Aways), Out.Nearest, *Out.NearestAt, Out.LeastRest, Out.Free, Out.LongestFree);
 		return Out;
 	}
 
@@ -162,7 +158,6 @@ bool FRYGuardTurnTest::RunTest(const FString& Parameters)
 
 	// An hour of visits, one straight after the other: 12 s to get there, 9 s to the break
 	FRandomStream Dice(171);
-	for (const EGuardBand Band : { EGuardBand::Low, EGuardBand::Mid, EGuardBand::High })
 	{
 		FGuardTurn Turn;
 		TArray<float> Visits, Breaks;
@@ -178,19 +173,19 @@ bool FRYGuardTurnTest::RunTest(const FString& Parameters)
 			Away += Turn.IsAway() ? Step : 0.f;
 			const EStep Was = Turn.Step;
 			const bool bThere = (Was == EStep::Going && Turn.Spent > 12.f) || (Was == EStep::Leaving && Turn.Spent > 9.f);
-			if (Turn.Advance(Step, bThere, Band, Rules, Dice.FRand()))
+			if (Turn.Advance(Step, bThere, Rules, Dice.FRand()))
 			{
 				TestTrue(TEXT("one step leads to the next"), static_cast<int32>(Turn.Step) == (static_cast<int32>(Was) + 1) % 5);
 				Was == EStep::Looking ? Visits.Add(Turn.LastSpent) : 0;
 				Was == EStep::Resting ? Breaks.Add(Turn.LastSpent) : 0;
 			}
 		}
-		const FVector2D& Long = Band == EGuardBand::High ? Rules.ShadowSeconds : Rules.VisitSeconds;
+		const FVector2D& Long = Rules.VisitSeconds;
 		TestTrue(TEXT("many visits in an hour"), Visits.Num() > 30);
 		TestTrue(TEXT("each visit is as long as the table says"), Within(Visits, Long.X, Long.Y));
 		TestTrue(TEXT("each break is as long as the table says"), Within(Breaks, Rules.BreakSeconds.X, Rules.BreakSeconds.Y));
 		TestTrue(TEXT("after each visit nobody comes for at least that long"), LeastAway >= Rules.BreakSeconds.X);
-		AddInfo(FString::Printf(TEXT("band %d: %d visits of %.1f to %.1f s, breaks of %.1f to %.1f s, at least %.1f s away"), static_cast<int32>(Band), Visits.Num(),
+		AddInfo(FString::Printf(TEXT("%d visits of %.1f to %.1f s, breaks of %.1f to %.1f s, at least %.1f s away"), Visits.Num(),
 			FMath::Min(Visits), FMath::Max(Visits), FMath::Min(Breaks), FMath::Max(Breaks), LeastAway));
 	}
 
@@ -198,13 +193,13 @@ bool FRYGuardTurnTest::RunTest(const FString& Parameters)
 	Lost.Begin(EStep::Going, 5.f);
 	for (float t = 0.f; t < 5.2f; t += Step)
 	{
-		Lost.Advance(Step, false, EGuardBand::Mid, Rules, 0.5f);
+		Lost.Advance(Step, false, Rules, 0.5f);
 	}
 	TestTrue(TEXT("who cannot get there leaves"), Lost.Step == EStep::Leaving);
 	Lost.Left = 3.f;
 	for (float t = 0.f; t < 3.2f; t += Step)
 	{
-		Lost.Advance(Step, false, EGuardBand::Mid, Rules, 0.5f);
+		Lost.Advance(Step, false, Rules, 0.5f);
 	}
 	TestTrue(TEXT("and has his break even where he got stuck"), Lost.Step == EStep::Resting);
 	return true;
@@ -215,22 +210,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYGuardBandsTest, "RocketYard.Guard.Bands", EA
 
 bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 {
-	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	const TPair<float, EGuardBand> Wanted[] = { { 0.f, EGuardBand::Low }, { 34.9f, EGuardBand::Low }, { 35.f, EGuardBand::Mid }, { 74.9f, EGuardBand::Mid },
-		{ 75.f, EGuardBand::High }, { 99.f, EGuardBand::High }, { 100.f, EGuardBand::Full } };
-	for (const TPair<float, EGuardBand>& W : Wanted)
-	{
-		TestTrue(FString::Printf(TEXT("the band of %.1f"), W.Key), Rules.GetBand(W.Key) == W.Value);
-	}
-	TestTrue(TEXT("he keeps farther away from the innocent"), Rules.GetVisitDistance(EGuardBand::Low) > Rules.GetVisitDistance(EGuardBand::Mid) + 300.0);
-	TestTrue(TEXT("nobody innocent is stared at or asked for money"), Rules.WatchFrom >= Rules.MidFrom && Rules.BribeFrom >= Rules.MidFrom);
-	TestTrue(TEXT("he does not search whom he walks beside"), Rules.ShadowSeconds.Y < Rules.FollowGrace);
-
-	// What gets rid of him: from 100, one piece handed in is enough, one bribe is not
-	TestTrue(TEXT("handing in is worth at least twice a bribe"), Rules.BoxRelief >= 2.f * Rules.BribeRelief && Rules.FindRelief >= 2.f * Rules.BribeRelief);
-	TestTrue(TEXT("one piece in the box and he lets go"), 100.f - Rules.BoxRelief <= Rules.FollowUntil);
-	TestTrue(TEXT("one bribe and he stays"), 100.f - Rules.BribeRelief > Rules.FollowUntil);
-
 	// Where he stands on a visit: a row of places every 2 m, the prisoner at the fourth
 	TArray<FVector> Row;
 	for (int32 i = 0; i <= 20; ++i)
@@ -251,14 +230,14 @@ bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and far enough from everybody else"), RYGuardTurn::PickRest(Row, Row[0], People, 1500.0), 16);
 	TestEqual(TEXT("else the loneliest"), RYGuardTurn::PickRest(Row, Row[0], People, 1.0e6), 20);
 
-	// Who gets the next visit: four places, somebody at 10 in the first, somebody at 90 in the second, nobody in the others
-	const float Worst[] = { 10.f, 90.f, -1.f, -1.f };
+	// Who gets the next visit: four places, somebody in the first two, nobody in the others
+	const bool People4[] = { true, true, false, false };
 	float Since[] = { 1000.f, 1000.f, 1000.f, 1000.f };
 	int32 Times[] = { 0, 0, 0, 0 };
 	for (int32 n = 0; n < 40; ++n)
 	{
 		bool Closed[] = { false, false, false, false };
-		const int32 At = RYGuardTurn::PickArea(Worst, Since, Closed);
+		const int32 At = RYGuardTurn::PickArea(People4, Since, Closed);
 		if (!TestTrue(TEXT("there is always one"), At != INDEX_NONE))
 		{
 			return true;
@@ -270,10 +249,10 @@ bool FRYGuardBandsTest::RunTest(const FString& Parameters)
 		Since[At] = 0.f;
 		++Times[At];
 	}
-	AddInfo(FString::Printf(TEXT("40 visits: %d to the one at 10, %d to the one at 90, %d and %d where nobody is"), Times[0], Times[1], Times[2], Times[3]));
-	TestTrue(TEXT("the suspicious one more often, the other one too, and nobody looks at trees"), Times[1] > Times[0] && Times[0] > 5 && Times[2] + Times[3] == 0);
+	AddInfo(FString::Printf(TEXT("40 visits: %d and %d to those with somebody in them, %d and %d where nobody is"), Times[0], Times[1], Times[2], Times[3]));
+	TestTrue(TEXT("both the same, and nobody looks at trees"), FMath::Abs(Times[1] - Times[0]) <= 1 && Times[2] + Times[3] == 0);
 	const bool AllClosed[] = { true, true, true, true };
-	TestEqual(TEXT("none while a guard is there or has just been"), RYGuardTurn::PickArea(Worst, Since, AllClosed), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("none while a guard is there or has just been"), RYGuardTurn::PickArea(People4, Since, AllClosed), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 
@@ -388,31 +367,6 @@ bool FRYGuardAwningTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the corridor is inside up to its end"), Inside(0.0, End * 800.0, 96.0));
 		TestTrue(TEXT("the cells are inside"), Inside(End * 450.0, 0.0, 96.0) && Inside(End * 450.0, 700.0, 96.0));
 	}
-
-	// And a guard who follows somebody at 100 lets go of him in there, but not under the awning
-	FRYTestIsland::Clean(TEXT("RYGuardAwning"));
-	{
-		FRYTestIsland Island(TEXT("RYGuardAwning"), false);
-		FActorSpawnParameters Always;
-		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const FVector Out = Dorm.TransformPosition(Middle + FVector(0.0, 950.0, 96.0));
-		const FVector In = Dorm.TransformPosition(Middle + FVector(0.0, 700.0, 96.0));
-		ACH_Prisoner* P = GuardTurnTestLocal::Put(Island.World, Out);
-		AAI_GuardPatrol* Guard = Island.World->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), Dorm.TransformPosition(Middle + FVector(300.0, 1250.0, 96.0)), FRotator::ZeroRotator, Always);
-		if (TestTrue(TEXT("a prisoner and the dorm's guard"), P && Guard && Guard->GetPost() == EGuardPost::Dorm && Island.State))
-		{
-			TestTrue(TEXT("it is day"), Island.State->CurrentPhase == EDayPhase::Day);
-			P->GetStashComponent()->SuspicionLevel = 100.f;
-			TestTrue(TEXT("he comes to him under the awning"), AAI_GuardPatrol::CallToFollow(Island.World, P));
-			P->SetActorLocation(In, false, nullptr, ETeleportType::TeleportPhysics);
-			GuardTurnTestLocal::Tick(Island.World, 0.2f);
-			P->GetStashComponent()->SuspicionLevel = 100.f;
-			TestFalse(TEXT("inside he lets go of him"), Guard->IsFollowing(P) || AAI_GuardPatrol::CallToFollow(Island.World, P));
-			P->SetActorLocation(Out, false, nullptr, ETeleportType::TeleportPhysics);
-			TestTrue(TEXT("and before the door he comes again"), AAI_GuardPatrol::CallToFollow(Island.World, P));
-		}
-	}
-	FRYTestIsland::Clean(TEXT("RYGuardAwning"));
 	return true;
 }
 
@@ -492,7 +446,6 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		const FVector Here = Guard->GetActorLocation();
 		P->SetActorLocation(Here + FVector(0.0, 150.0, 4.0), false, nullptr, ETeleportType::TeleportPhysics);
 		Friend->SetActorLocation(Here + FVector(0.0, -500.0, 4.0), false, nullptr, ETeleportType::TeleportPhysics);
-		P->GetStashComponent()->SuspicionLevel = 0.f;
 		IInteractableInterface::Execute_Interact(Guard, PC);
 		const float Chat = Guard->GetTrickSeconds();
 		TestTrue(TEXT("a chat keeps him busy for 10 to 15 s"), Chat >= 10.f && Chat <= 15.f);
@@ -503,7 +456,6 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		Tick(World, 0.1f);
 		TestTrue(TEXT("left standing he minds his business again"), Guard->GetTrickSeconds() == 0.f);
 		TestTrue(TEXT("and then he hears again"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(World, Friend, Goods) != EContrabandPocketResult::Clean);
-		Friend->GetStashComponent()->SuspicionLevel = 0.f;
 
 		// Somebody runs past behind him (a pawn without a controller: it moves without a player's machine)
 		Tick(World, 25.f); // he has looked at what he heard, and goes back to his post
@@ -580,47 +532,18 @@ bool FRYGuardMineTest::RunTest(const FString& Parameters)
 		const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 		const FVector Hall = Cave->GetActorLocation();
 
-		const FSeen Low = Look(World, Guard, Miner, 20.f, 300.f);
-		const FSeen Mid = Look(World, Guard, Miner, 60.f, 300.f);
-		const FSeen High = Look(World, Guard, Miner, 85.f, 300.f);
-		AddInfo(Low.Line);
-		AddInfo(Mid.Line);
-		AddInfo(High.Line);
-		for (const FSeen* S : { &Low, &Mid, &High })
-		{
-			const FString Name = S == &Low ? TEXT("at 20: ") : (S == &Mid ? TEXT("at 60: ") : TEXT("at 85: "));
-			const FVector2D& Long = S == &High ? Rules.ShadowSeconds : Rules.VisitSeconds;
-			TestTrue(Name + TEXT("he comes and goes several times"), S->Visits.Num() >= 2 && S->Breaks.Num() >= 2);
-			TestTrue(Name + TEXT("his visits are as long as the table says"), Within(S->Visits, FMath::Min(Long.X, Rules.VisitSeconds.X), Long.Y + 2.f));
-			TestTrue(Name + TEXT("his breaks are as long as the table says"), Within(S->Breaks, Rules.BreakSeconds.X, Rules.BreakSeconds.Y));
-			TestTrue(Name + TEXT("nobody near for half a minute and more"), S->LongestFree >= 30.f);
-			TestTrue(Name + TEXT("on his break he is far away"), S->LeastRest > 1500.f);
-			TestEqual(*(Name + TEXT("and does not look at the tunnel")), S->Facing, 0);
-		}
-		TestTrue(TEXT("the more suspicious, the nearer he comes"), Low.Nearest > Mid.Nearest && Mid.Nearest > High.Nearest);
-		TestTrue(TEXT("he keeps his distance from the innocent"), Low.Nearest > 900.f);
-		TestTrue(TEXT("he walks at the side of somebody at 85"), High.Nearest < 450.f);
-
-		// At 100 he stays, longer than on any visit, until something is handed in
-		Look(World, Guard, Miner, 100.f, 110.f); // he may be on his break when it happens
-		const FSeen Full = Look(World, Guard, Miner, 100.f, 90.f);
-		AddInfo(FString::Printf(TEXT("at 100: following %d, %.0f cm away, nobody near for %.0f of %.0f s"), Guard->IsFollowing(Miner) ? 1 : 0,
-			FVector::Dist(Guard->GetActorLocation(), Miner->GetActorLocation()), Full.Free, Full.Total));
-		TestTrue(TEXT("at 100 he does not leave him"), Guard->IsFollowing(Miner) && Full.Free < 1.f && Guard->GetTurn().Step == EStep::Duty);
-		Miner->GetStashComponent()->ReduceSuspicion(Rules.BoxRelief);
-		float Later = 0.f;
-		while (Guard->IsFollowing(Miner) && Later < 15.f)
-		{
-			Tick(World, Step * 0.5f);
-			Later += Step;
-		}
-		AddInfo(FString::Printf(TEXT("he lets go of him %.1f s after that"), Later)); // a pat-down that has begun is brought to its end
-		TestTrue(TEXT("one piece handed in and he goes on his break"), !Guard->IsFollowing(Miner) && Guard->GetTurn().IsAway());
-		TestTrue(TEXT("the place is known to be free now"), AAI_GuardPatrol::IsWindowOpen(World, Miner->GetActorLocation()));
+		const FSeen Seen = Look(World, Guard, Miner, 420.f);
+		AddInfo(Seen.Line);
+		TestTrue(TEXT("he comes and goes several times"), Seen.Visits.Num() >= 2 && Seen.Breaks.Num() >= 2);
+		TestTrue(TEXT("his visits are as long as the table says"), Within(Seen.Visits, Rules.VisitSeconds.X, Rules.VisitSeconds.Y + 2.f));
+		TestTrue(TEXT("his breaks are as long as the table says"), Within(Seen.Breaks, Rules.BreakSeconds.X, Rules.BreakSeconds.Y));
+		TestTrue(TEXT("nobody near for half a minute and more"), Seen.LongestFree >= 30.f);
+		TestTrue(TEXT("on his break he is far away"), Seen.LeastRest > 1500.f);
+		TestEqual(TEXT("and does not look at the tunnel"), Seen.Facing, 0);
+		TestTrue(TEXT("he keeps his distance"), Seen.Nearest > 900.f);
 
 		// Two of them: he stands before the miner, a friend throws something behind his back
 		ACH_Prisoner* Friend = Put(World, Cave->GetActorTransform().TransformPosition(Plan.OnTrack(FMath::Max(700.f, Along - 1300.f)) + FVector(0.0, 0.0, 100.0)));
-		Miner->GetStashComponent()->SuspicionLevel = 40.f;
 		const FVector Before = Cave->GetActorTransform().TransformPosition(Plan.OnTrack(Along - 500.f) + FVector(0.0, 0.0, 96.0));
 		Guard->GiveMineTour(TArray<FVector>(Guard->PatrolWaypoints), Hall + FVector(-40.0, -395.0, 96.0), Hall + FVector(-40.0, -900.0, 96.0));
 		Guard->TeleportTo(Before, (Miner->GetActorLocation() - Before).Rotation(), false, true);
@@ -702,8 +625,6 @@ bool FRYGuardRoadTest::RunTest(const FString& Parameters)
 		EStep Last = Guard->GetTurn().Step;
 		for (; Total < 1200.f; Total += Step)
 		{
-			Farmer->GetStashComponent()->SuspicionLevel = 10.f;
-			Woodman->GetStashComponent()->SuspicionLevel = 45.f;
 			Tick(World, Step * 0.5f);
 			Since += Step;
 			const EStep Is = Guard->GetTurn().Step;
@@ -740,13 +661,13 @@ bool FRYGuardRoadTest::RunTest(const FString& Parameters)
 		}
 		const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 		AddInfo(FString::Printf(TEXT("%.0f s: visits %s s; breaks %s s"), Total, *FSeen::List(Visits), *FSeen::List(Breaks)));
-		AddInfo(FString::Printf(TEXT("visits to the farm (10) %d, to the logging camp (45) %d, elsewhere %d; nearest on a break %.0f cm"), Times[FarmAt], Times[WoodAt],
+		AddInfo(FString::Printf(TEXT("visits to the farm %d, to the logging camp %d, elsewhere %d; nearest on a break %.0f cm"), Times[FarmAt], Times[WoodAt],
 			Times[0] + Times[1] + Times[2] + Times[3] - Times[FarmAt] - Times[WoodAt], LeastRest));
 		AddInfo(FString::Printf(TEXT("farmer: a guard within 25 m for %.0f s, eye shut for %.0f s, %.0f s at a stretch; woodman: %.0f s, %.0f s, %.0f s"), With[0], Free[0], Longest[0], With[1], Free[1], Longest[1]));
 		TestTrue(TEXT("several visits"), Visits.Num() >= 5 && Breaks.Num() >= 4);
 		TestTrue(TEXT("each visit is 15 to 25 s"), Within(Visits, Rules.VisitSeconds.X, Rules.VisitSeconds.Y));
 		TestTrue(TEXT("each break is 30 to 50 s"), Within(Breaks, Rules.BreakSeconds.X, Rules.BreakSeconds.Y));
-		TestTrue(TEXT("both get their visits, the suspicious one at least as many"), Times[FarmAt] >= 2 && Times[WoodAt] >= Times[FarmAt]);
+		TestTrue(TEXT("both get their visits"), Times[FarmAt] >= 2 && Times[WoodAt] >= 2);
 		TestTrue(TEXT("on his break he is far from both"), LeastRest > 0.9f * Rules.BreakAway);
 		TestTrue(TEXT("nobody has him around half the time"), With[0] < 0.5f * Total && With[1] < 0.5f * Total);
 	}

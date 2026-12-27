@@ -169,8 +169,6 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	const FString Left = FString::Printf(TEXT("Fazla %d adet yarının kotasına kalıyor."), Rest);
 	if (TotalDelivered > 0)
 	{
-		Stash->ReduceSuspicion(FMath::Min(10.f, TotalDelivered * 0.5f));
-		UCOMP_PrisonerWatch::HonestWork(Prisoner); // G-156
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak günlük kotaya teslim edildi! %s"), TotalDelivered, Rest > 0 ? *Left : TEXT(""))), ENotifySeverity::Success);
 	}
 	else if (Rest > 0)

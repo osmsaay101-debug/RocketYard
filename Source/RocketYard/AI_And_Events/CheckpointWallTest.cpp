@@ -209,7 +209,7 @@ bool FRYCheckpointWallTest::RunTest(const FString& Parameters)
 			}
 			return bLeft;
 		};
-		TestFalse(TEXT("the x-ray takes contraband that is thrown through"), Throw(true));
+		TestTrue(TEXT("G-224: contraband that is thrown through stays where it falls until a guard fetches it"), Throw(true));
 		TestTrue(TEXT("it leaves clean things alone"), Throw(false));
 		Bridge.Gate->DisablePowerForSeconds(60.f);
 		TestTrue(TEXT("without power it sees nothing"), Throw(true));

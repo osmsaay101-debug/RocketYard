@@ -741,7 +741,6 @@ FString URYTestLibrary::RecordForTest(ACH_Prisoner* Prisoner, bool bFill)
 		GM->RestorePrisoner(Prisoner);
 		Now = PS->BuildRecord(Prisoner->GetStashComponent());
 	}
-	Now.Suspicion = 0.f; // sinks by itself
 	FRYPrisonerRecord::StaticStruct()->ExportText(Out, &Now, nullptr, nullptr, PPF_None, nullptr);
 #endif
 	return Out;

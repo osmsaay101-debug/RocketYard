@@ -1,12 +1,12 @@
 # G-171 - Guards come, look around and leave again. On the real island, over a few minutes: when is a guard near somebody who works, when not?
-# The host cuts wood in the logging camp, the client works in the mine's tunnel; both are held at suspicion 45. The game runs at double speed so
+# The host cuts wood in the logging camp, the client works in the mine's tunnel. The game runs at double speed so
 # that more rounds fit in; all the times below are the game's own seconds.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 V, G = unreal.Vector, unreal.GameplayStatics
-SPEED, LONG, SUSPICION = 2.0, 330.0, 45.0
+SPEED, LONG = 2.0, 330.0
 STEPS = ("round", "going", "looking", "leaving", "resting")
 S = {"begin": None, "last": 0.0}
 
@@ -21,7 +21,6 @@ class Watch:
         self.eye = pawn.get_component_by_class(unreal.COMP_PrisonerWatch)
 
     def sample(self, t, dt):
-        self.pawn.get_stash_component().set_editor_property("suspicion_level", SUSPICION)
         self.total += dt
         at = self.pawn.get_actor_location()
         off = min((g.get_actor_location() - at).length() for g in self.guards)

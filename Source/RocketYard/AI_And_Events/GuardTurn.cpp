@@ -27,7 +27,7 @@ void FGuardTurn::Begin(EStep Next, float Seconds)
 	Spent = 0.f;
 }
 
-bool FGuardTurn::Advance(float DeltaSeconds, bool bThere, EGuardBand Band, const FGuardRulesRow& Rules, float Chance)
+bool FGuardTurn::Advance(float DeltaSeconds, bool bThere, const FGuardRulesRow& Rules, float Chance)
 {
 	Spent += DeltaSeconds;
 	if (Step == EStep::Duty)
@@ -41,7 +41,7 @@ bool FGuardTurn::Advance(float DeltaSeconds, bool bThere, EGuardBand Band, const
 	case EStep::Going:
 		if (bThere)
 		{
-			Begin(EStep::Looking, GuardTurnLocal::Between(Band >= EGuardBand::High ? Rules.ShadowSeconds : Rules.VisitSeconds, Chance));
+			Begin(EStep::Looking, GuardTurnLocal::Between(Rules.VisitSeconds, Chance));
 			return true;
 		}
 		break;
@@ -111,14 +111,13 @@ int32 RYGuardTurn::PickStand(TConstArrayView<FVector> Places, const FVector& Her
 	return Best;
 }
 
-int32 RYGuardTurn::PickArea(TConstArrayView<float> Suspicion, TConstArrayView<float> Since, TConstArrayView<bool> Closed)
+int32 RYGuardTurn::PickArea(TConstArrayView<bool> People, TConstArrayView<float> Since, TConstArrayView<bool> Closed)
 {
 	int32 Best = INDEX_NONE;
 	float Most = -1.f;
-	for (int32 i = 0; i < Suspicion.Num(); ++i)
+	for (int32 i = 0; i < People.Num(); ++i)
 	{
-		// A place with somebody at 60 comes up as if nobody had been there for two and a half minutes longer
-		const float Score = FMath::Min(Since[i], 1000.f) + (Suspicion[i] >= 0.f ? 10000.f + 2.5f * Suspicion[i] : 0.f);
+		const float Score = FMath::Min(Since[i], 1000.f) + (People[i] ? 10000.f : 0.f);
 		if (!Closed[i] && Score > Most)
 		{
 			Most = Score;

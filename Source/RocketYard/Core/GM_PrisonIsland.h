@@ -36,9 +36,6 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
 	float NightDuration = 840.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float SuspicionInspectionThreshold = 50.f;
-
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> DailyQuotasTable;
 

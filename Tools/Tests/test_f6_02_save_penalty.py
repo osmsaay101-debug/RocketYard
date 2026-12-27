@@ -1,5 +1,5 @@
 # F6-02 part A: missed-quota penalties (DT_QuotaPenalty, GDD section 2 / K3) and the morning save. 2 players.
-#   day 1 missed  -> streak 1, +15 suspicion, the missing amount is added to day 2's targets (on both HUDs)
+#   day 1 missed  -> streak 1, the missing amount is added to day 2's targets (on both HUDs)
 #   day 2 missed  -> streak 2: tonight the boats pay 25% less, the same price on the client
 #   day 3 missed  -> streak 3: day 4 everyone's maximum energy is 80% (the client's own bar too)
 #   day 4 done    -> streak 0, the boats pay full again, day 5 energy is back to 100%
@@ -105,7 +105,6 @@ def s_start():
     saves(0).delete_save()
     for g in T.actors(0, unreal.AI_GuardPatrol):
         g.set_actor_location(g.get_actor_location() + unreal.Vector(0, 40000, 0), False, True)
-    S["susp0"] = {k: spawn(k).get_stash_component().get_editor_property("suspicion_level") for k in (0, 1)}
     S["d1"] = quotas()
     T.log("table day 1: %s, rows %s" % (base_targets(1), [list(unreal.DataTableFunctionLibrary.get_data_table_column_as_string(unreal.load_asset("/Game/Data/DT_DailyQuotas"), c)) for c in ("ResourceId", "BaseTargetAmount")]))
     T.check("day 1 targets are the plain table targets %s" % {r: v[1] for r, v in S["d1"].items()}, {r: v[1] for r, v in S["d1"].items()} == base_targets(1))
@@ -117,8 +116,6 @@ def c_day1_missed():
     d = {str(k): v for k, v in T.gm().get_carried_deficit().items()}
     T.log("carried deficit: %s" % d)
     T.check("all of day 1's missing amount is carried %s" % d, d == {r: v[1] for r, v in S["d1"].items()})
-    up = {k: round(spawn(k).get_stash_component().get_editor_property("suspicion_level") - S["susp0"][k]) for k in (0, 1)}
-    T.check("everyone +15 suspicion %s" % up, all(v == 15 for v in up.values()))
     T.check("the boats still pay full after one missed day (%.2f)" % pay(), pay() == 1.0)
     S["deficit1"] = d
 
@@ -191,7 +188,6 @@ def s_before_day5_save():
     gs().set_editor_property("rocket_parts_owned", parts)
     spawn(0).get_stash_component().set_editor_property("personal_black_market_coins", 222)
     spawn(1).get_stash_component().set_editor_property("personal_black_market_coins", 111)
-    spawn(1).get_stash_component().set_editor_property("suspicion_level", 44.0)
     gs().set_editor_property("nights_since_black_market", 1)   # G-02: no black market tonight; saved, it comes the first night after loading
 
 
@@ -203,8 +199,8 @@ def c_day5():
     T.check("the day-5 save: day %d, vault $%d, %d prisoners (%s)" % (sm.day, sm.shared_vault_coins, sm.player_count, sm.saved_at_text),
             sm.valid and sm.day == 5 and sm.shared_vault_coins == 777 and sm.player_count == 2)
     exp = {"day": 5, "vault": 777, "parts": ["RocketFrame"], "streak": 0, "targets": targets, "bm_nights": gs().get_editor_property("nights_since_black_market"),
-           "host": {"coins": 222, "number": T.pawn(0).get_prisoner_number(), "susp": round(spawn(0).get_stash_component().get_editor_property("suspicion_level"), 1)},
-           "client": {"coins": 111, "number": T.pawn(1).get_prisoner_number(), "susp": round(spawn(1).get_stash_component().get_editor_property("suspicion_level"), 1)}}
+           "host": {"coins": 222, "number": T.pawn(0).get_prisoner_number()},
+           "client": {"coins": 111, "number": T.pawn(1).get_prisoner_number()}}
     with open(EXPECT, "w") as f:
         json.dump(exp, f)
     T.log("expected after loading: %s" % exp)

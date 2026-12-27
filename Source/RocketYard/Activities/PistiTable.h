@@ -1,4 +1,4 @@
-// Rocket Yard - G-08, G-109: the card table of the dorm, just for fun (no stake, no suspicion): Pisti for two or two against two,
+// Rocket Yard - G-08, G-109: the card table of the dorm, just for fun (no stake): Pisti for two or two against two,
 // Batak with bidding for two to four, Batak two against two, and both with four cards to take up and bury (G-141).
 //
 // Played at the table itself: [F] sits down on a free stool, the right button changes the game before the deal, the left button deals

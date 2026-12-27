@@ -252,8 +252,8 @@ void AGM_PrisonIsland::AttachRecord(APS_Prisoner* PS)
 		Found.PlayerKey = Key;
 		PS->SetPendingRecord(Found);
 		PS->Stats = Found.Stats; // G-173
-		UE_LOG(LogTemp, Log, TEXT("RY rejoin: %s gets back $%d, %d+%d items, %.0f suspicion, #%d"), *Key, Found.Coins,
-			Found.LegalBasket.Num(), Found.SecretStash.Num(), Found.Suspicion, Found.PrisonerNumber);
+		UE_LOG(LogTemp, Log, TEXT("RY rejoin: %s gets back $%d, %d+%d items, #%d"), *Key, Found.Coins,
+			Found.LegalBasket.Num(), Found.SecretStash.Num(), Found.PrisonerNumber);
 	}
 	else
 	{
@@ -284,7 +284,7 @@ void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
 				// a moment later: a joining client builds its HUD after the pawn arrives
-				const FText Msg = FText::FromString(FString::Printf(TEXT("Tekrar hoş geldin #%d! Paran, zulan ve şüphen yerinde."), PS->PrisonerNumber));
+				const FText Msg = FText::FromString(FString::Printf(TEXT("Tekrar hoş geldin #%d! Paran ve zulan yerinde."), PS->PrisonerNumber));
 				FTimerHandle Handle;
 				GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(PC, [PC, Msg]()
 				{
@@ -314,7 +314,7 @@ float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
 	}
 	if (AXRaySearch* Search = AXRaySearch::Of(Prisoner))
 	{
-		Search->Finish(false); // G-205: leaving in the middle of it saves nothing either
+		Search->LoseAll(); // G-205: leaving in the middle of it saves nothing
 	}
 	if (ADormCanteen* Canteen = ADormCanteen::Get(this))
 	{
@@ -329,7 +329,6 @@ float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
 		// Stunned, the guard was about to take him: leaving is no way out
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 		Stash->ConfiscateContraband();
-		Stash->ResetSuspicion();
 		RYStats::Add(Prisoner, ERYStat::Caught);
 		return SolitaryCell->GetSentence();
 	}
@@ -376,8 +375,8 @@ void AGM_PrisonIsland::Logout(AController* Exiting)
 		FRYPrisonerRecord Rec = PS->BuildRecord(Pawn ? Pawn->GetStashComponent() : nullptr);
 		Rec.OfflineSince = FMath::Max(0.001, GetWorld()->GetTimeSeconds());
 		OfflineRecords.Add(Rec.PlayerKey, Rec);
-		UE_LOG(LogTemp, Log, TEXT("RY logout: kept %s ($%d, %d+%d items, %.0f suspicion, #%d)"), *Rec.PlayerKey, Rec.Coins,
-			Rec.LegalBasket.Num(), Rec.SecretStash.Num(), Rec.Suspicion, Rec.PrisonerNumber);
+		UE_LOG(LogTemp, Log, TEXT("RY logout: kept %s ($%d, %d+%d items, #%d)"), *Rec.PlayerKey, Rec.Coins,
+			Rec.LegalBasket.Num(), Rec.SecretStash.Num(), Rec.PrisonerNumber);
 	}
 	Super::Logout(Exiting);
 }
@@ -803,17 +802,12 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 			{
 				Stash->AddPersonalCoins(FRYEconomyRow::Get().QuotaNightPay);
 				RYStats::Add(*It, ERYStat::Earned, FRYEconomyRow::Get().QuotaNightPay); // G-173
-				Stash->ReduceSuspicion(20.f);
-			}
-			else
-			{
-				Stash->AddSuspicion(15.f);
 			}
 		}
 	}
 	TellEveryone(bComplete
-		? FString::Printf(TEXT("Günlük kota TAMAM! Herkese $%d ve -%%20 şüphe. Bu gece koğuşun kapısı açık, avlu serbest."), FRYEconomyRow::Get().QuotaNightPay)
-		: FString::Printf(TEXT("Kota tutmadı (%d/%d). Müdür kızgın: herkese +%%15 şüphe. Eksik kalan yarına eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
+		? FString::Printf(TEXT("Günlük kota TAMAM! Herkese $%d. Bu gece koğuşun kapısı açık, avlu serbest."), FRYEconomyRow::Get().QuotaNightPay)
+		: FString::Printf(TEXT("Kota tutmadı (%d/%d). Müdür kızgın. Eksik kalan yarına eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 
 	if (!bComplete)
@@ -848,10 +842,9 @@ void AGM_PrisonIsland::RunNightRollCall()
 		UCOMP_PrisonerStash* Stash = It->GetStashComponent();
 		if (Stash && !It->IsAdminSpectating() && !IsOnDormIsland(It->GetActorLocation()))
 		{
-			Stash->AddSuspicion(30.f);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! (+%30 şüphe) Gardiyanlar seni arıyor.")), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! Gardiyanlar seni arıyor.")), ENotifySeverity::Danger);
 			}
 		}
 	}

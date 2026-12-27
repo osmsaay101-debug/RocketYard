@@ -499,7 +499,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 3. Stash, Coins & Live Inventory Refresh (suspicion: UWBP_GuardEye)
+			// 3. Stash, Coins & Live Inventory Refresh
 			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 			{
 				int32 TotalItems = 0;

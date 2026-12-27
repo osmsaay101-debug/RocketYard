@@ -2041,7 +2041,6 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 
 	const EBreak How = !Shape ? EBreak::Plain : (FRockVein::IsClean(Work.FromVein, Work.All, Set.CleanShare) ? EBreak::Clean : EBreak::Rough);
 	StoneWorks.Remove(Rock);
-	UCOMP_PrisonerWatch::HonestWork(Miner);
 	bTouched = true;
 	SetBit(State.Broken, Rock);
 	const uint8 Luck = DrawLuck(Miner->GetController());

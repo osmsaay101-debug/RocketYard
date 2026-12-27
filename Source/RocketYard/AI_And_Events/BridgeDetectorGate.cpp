@@ -186,15 +186,18 @@ void ABridgeDetectorGate::ScanPiece(AItemPickupActor* Piece)
 		return;
 	}
 	const FString Label = Piece->ItemData.DisplayName.IsEmpty() ? Piece->ItemData.ItemId.ToString() : Piece->ItemData.DisplayName.ToString();
-	Piece->Destroy();
 	Multicast_PlayGateFeedback(true);
-	AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), 4.f);
+	const bool bComes = AAI_GuardPatrol::CallToPiece(GetWorld(), GetActorLocation(), Piece); // G-224
+	if (!bComes)
+	{
+		AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), 4.f);
+	}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
 		if (PC && PC->GetPawn() && FVector::Dist(PC->GetPawn()->GetActorLocation(), GetActorLocation()) < 2000.0)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("X-RAY ALARMI! Kapıdan atılan kaçağa el konuldu: %s"), *Label)), ENotifySeverity::Danger);
+			PC->Client_ShowStatusMessage(FText::FromString(bComes ? FString::Printf(TEXT("X-RAY ALARMI! Gardiyan %s için geliyor, önce sen kap!"), *Label) : FString::Printf(TEXT("X-RAY ALARMI! %s yerde, gardiyan yok."), *Label)), bComes ? ENotifySeverity::Danger : ENotifySeverity::Warning);
 		}
 	}
 }
@@ -244,60 +247,17 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 	ScanPrisoner(Cast<ACH_Prisoner>(OtherActor));
 }
 
-void ABridgeDetectorGate::TakeEverything(ACH_Prisoner* Prisoner, AAI_GuardPatrol* By)
-{
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!Stash)
-	{
-		return;
-	}
-	if (APlayerState* PS = Prisoner->GetPlayerState())
-	{
-		PlayerCooldownEndTime.FindOrAdd(PS) = GetWorld()->GetTimeSeconds() + 10.f;
-	}
-	const int32 Confiscated = Stash->ConfiscateContraband();
-	Stash->AddSuspicion(25.f);
-	bool bGuardAlerted = By != nullptr;
-	if (AAI_GuardPatrol* NearestGuard = By ? nullptr : AAI_GuardPatrol::FindNearest(GetWorld(), Prisoner->GetActorLocation(), 2400.f))
-	{
-		NearestGuard->ProvokeByPrisoner(Prisoner);
-		bGuardAlerted = true;
-	}
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
-			? FString::Printf(TEXT("X-RAY ALARMI! %d açık kaçak eşyaya el konuldu! (Kutuya teslim etsen şüphen düşerdi.)"), Confiscated)
-			: FString::Printf(TEXT("X-RAY ALARMI! %d kaçak eşyaya el konuldu (+25%% Şüphe)!"), Confiscated)), ENotifySeverity::Danger);
-	}
-}
-
-void ABridgeDetectorGate::SearchOver(ACH_Prisoner* Prisoner, AAI_GuardPatrol* By, bool bClean)
+void ABridgeDetectorGate::SearchOver(ACH_Prisoner* Prisoner)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 	Search.Reset();
-	if (IsValid(Prisoner))
+	if (APlayerState* PS = IsValid(Prisoner) ? Prisoner->GetPlayerState() : nullptr)
 	{
-		if (!bClean)
-		{
-			TakeEverything(Prisoner, By);
-		}
-		else
-		{
-			if (APlayerState* PS = Prisoner->GetPlayerState())
-			{
-				PlayerCooldownEndTime.FindOrAdd(PS) = GetWorld()->GetTimeSeconds() + 10.f; // time to walk through
-			}
-			Multicast_PlayGateFeedback(false);
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
-			{
-				// Away from the dorm he is not sent there
-				const bool bHome = Prisoner->GetActorLocation().X < GetActorLocation().X;
-				PC->Client_ShowStatusMessage(bHome ? INVTEXT("Gardiyan: Temiz, yürü git koğuşa.") : INVTEXT("Gardiyan: Temiz, yürü git."), ENotifySeverity::Success);
-			}
-		}
+		PlayerCooldownEndTime.FindOrAdd(PS) = GetWorld()->GetTimeSeconds() + 10.f; // time to walk through
+		Multicast_PlayGateFeedback(false);
 	}
 	// Whoever stood in the arch meanwhile has not been looked at yet
 	TArray<AActor*> Inside;
@@ -342,7 +302,7 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 	}
 
 	// 1) Sabotaged fuse box: the X-ray is dead, but a guard at the gate searches by hand (G-143). He has two hands: while he is
-	// at one prisoner the next one slips by, and that leaves only suspicion
+	// at one prisoner the next one slips by
 	if (bIsPowerDisabled)
 	{
 		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
@@ -352,18 +312,15 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		}
 		if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
 		{
-			const float Cost = FGuardRulesRow::Get().UnsearchedPass;
-			Stash->AddSuspicion(Cost);
 			SlippedThrough.Add(Prisoner, Now + FGuardRulesRow::Get().GateMemory); // G-174
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("X-Ray kapalı, arayan olmadı: kaçakla geçtin! (+%%%.0f şüphe)"), Cost)), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(INVTEXT("X-Ray kapalı, arayan olmadı: kaçakla geçtin!"), ENotifySeverity::Success);
 			return;
 		}
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray kapalı, arayan yok.")), ENotifySeverity::Success);
 		return;
 	}
 
-	// 2) Powered X-ray and open contraband: a guard at the gate searches him by hand (G-205); without one it is taken at once
+	// 2) Powered X-ray and open contraband: a guard at the gate searches him by hand (G-205). Without one it only sounds (G-224)
 	if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
 	{
 		if (AXRaySearch* Begun = AXRaySearch::Begin(this, Prisoner))
@@ -374,7 +331,10 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 			return;
 		}
 		Multicast_PlayGateFeedback(true);
-		TakeEverything(Prisoner, nullptr);
+		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
+		SlippedThrough.Add(Prisoner, Now + FGuardRulesRow::Get().GateMemory); // a guard who gets there in time still stops him
+		AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), 4.f);
+		PC->Client_ShowStatusMessage(INVTEXT("X-RAY ALARMI! Gardiyan yok, kaçağın sende. Çabuk uzaklaş!"), ENotifySeverity::Warning);
 		return;
 	}
 

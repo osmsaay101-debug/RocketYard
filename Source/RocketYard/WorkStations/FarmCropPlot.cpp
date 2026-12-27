@@ -2229,7 +2229,6 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	{
 		UCOMP_PrisonerWatch::MakeNoise(this, Prisoner, GetActorLocation(), ERYNoise::CornYank);
 	}
-	UCOMP_PrisonerWatch::HonestWork(Prisoner);
 	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, bYanked ? FCornPullRow::Get().MoleYank : FCornPullRow::Get().MoleQuiet);
 }
 

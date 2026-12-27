@@ -368,8 +368,6 @@ private:
 	FTransform ToolPlace = FTransform::Identity;
 	FTransform ToolInHand = FTransform::Identity;
 	bool bToolOneHand = false;
-	float CoverWeight = 0.f;
-	FVector CoverAt = FVector::ZeroVector, CoverPalm = FVector::UpVector, CoverFingers = FVector::ForwardVector;
 
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
@@ -435,7 +433,6 @@ private:
 	/** G-61: the palms against what is carried */
 	void ApplyHold(FPoseContext& Out) const;
 	void ApplyToolPlace(FPoseContext& Out) const;
-	void ApplyCover(FPoseContext& Out) const;
 	/** Two-bone arm: the wrist goes to WristCS, the elbow stays on the side where the pose has it */
 	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const;
 	void ApplyAim(FPoseContext& Out) const;
@@ -1044,13 +1041,6 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	}
 	OverlayTime += DeltaTime;
 	HoldWeight = FMath::FInterpConstantTo(HoldWeight, In.bHold && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 6.f);
-	if (In.bCover)
-	{
-		CoverAt = In.HoldAt[1]; // kept while the arm goes back
-		CoverPalm = In.HoldPalm[1];
-		CoverFingers = In.HoldFingers[1];
-	}
-	CoverWeight = FMath::FInterpConstantTo(CoverWeight, In.bCover ? 1.f : 0.f, DeltaTime, In.bCover ? 9.f : 5.f);
 	if (In.bToolPlaced)
 	{
 		ToolPlace = In.ToolPlace; // kept while the arms come back
@@ -1469,25 +1459,6 @@ void FAnimNode_RYCharacter::ApplyHold(FPoseContext& Out) const
 		const FQuat Turn = FQuat::Slerp(FQuat::Identity, To * From.Inverse(), HoldWeight);
 		PutHand(Out, H, FMath::Lerp(Palm[H], In.HoldAt[H], static_cast<double>(HoldWeight)) - Turn.RotateVector(ToPalm[H]), Turn * Wrist[H].GetRotation(), false);
 	}
-}
-
-void FAnimNode_RYCharacter::ApplyCover(FPoseContext& Out) const
-{
-	constexpr int32 H = 1;
-	if (CoverWeight <= 0.001f || !HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid() || !PalmIndex[H][0].IsValid() || !PalmIndex[H][1].IsValid() || !PalmIndex[H][2].IsValid())
-	{
-		return;
-	}
-	const FTransform Wrist = RYAnim::ComponentSpace(Out.Pose, HandIndex[H]);
-	const FVector Middle = (Out.Pose[PalmIndex[H][1]] * Wrist).GetLocation() - Wrist.GetLocation();
-	const FVector Across = (Out.Pose[PalmIndex[H][0]] * Wrist).GetLocation() - (Out.Pose[PalmIndex[H][2]] * Wrist).GetLocation();
-	const FVector Out3 = FVector::CrossProduct(Middle, Across).GetSafeNormal(); // out of the palm
-	const FVector ToPalm = Middle * 0.75 + Out3 * (Middle.Size() * 0.28);
-	const FQuat From = FRotationMatrix::MakeFromXZ(Middle.GetSafeNormal(), Out3).ToQuat();
-	const FQuat Turn = FRotationMatrix::MakeFromZX(CoverPalm, CoverFingers).ToQuat() * From.Inverse();
-	const double A = FMath::SmoothStep(0.0, 1.0, static_cast<double>(CoverWeight));
-	const FQuat Now = FQuat::Slerp(FQuat::Identity, Turn, A);
-	PutHand(Out, H, FMath::Lerp(Wrist.GetLocation(), CoverAt - Turn.RotateVector(ToPalm), A), Now * Wrist.GetRotation(), false);
 }
 
 void FAnimNode_RYCharacter::ApplyToolPlace(FPoseContext& Out) const
@@ -2212,7 +2183,6 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	KeepArmsOffBody(Output); // the last of what the clips do; from here on the hands go to real things
 	ApplyHold(Output);
 	ApplyToolPlace(Output);
-	ApplyCover(Output);
 	ApplyPushHands(Output, PushHands);
 	ApplySeatHold(Output);
 	ApplySmokeDraw(Output);

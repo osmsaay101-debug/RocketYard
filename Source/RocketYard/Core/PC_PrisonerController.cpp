@@ -9,7 +9,6 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
-#include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/COMP_Trader.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "EngineUtils.h"
@@ -31,7 +30,7 @@ void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& Found
 	}
 
 	// G-106: no 2D choice popup. The item goes straight into the hidden stash (or drops if full),
-	// and nearby/seeing guards react in 3 tiers (clean / suspicious+frisk / caught red-handed).
+	// and nearby/seeing guards react in 3 tiers (clean / heard+frisk / caught red-handed).
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	if (!Prisoner || !Stash)
@@ -105,14 +104,13 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 
 	if (bHandOverToGuard)
 	{
-		Prisoner->GetStashComponent()->ReduceSuspicion(FGuardRulesRow::Get().FindRelief);
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
 			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
 		}
 		Client_ShowStatusMessage(FText::FromString(bTimedOut
-			? TEXT("Seçim süresi doldu: eşya otomatik gardiyana teslim edildi (-Şüphe, +Kota).")
-			: TEXT("Değerli eşya gardiyana teslim edildi (-Şüphe, +Kota).")), ENotifySeverity::Success);
+			? TEXT("Seçim süresi doldu: eşya otomatik gardiyana teslim edildi (+Kota).")
+			: TEXT("Değerli eşya gardiyana teslim edildi (+Kota).")), ENotifySeverity::Success);
 	}
 	else
 	{

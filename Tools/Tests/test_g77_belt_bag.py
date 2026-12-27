@@ -1,6 +1,6 @@
 # G-77 - the belt bag: five slots, contraband only (host and guest).
 #   1 goods never get in: they are pieces before his feet, whichever way they are handed over
-#   2 five kinds fit, more of the same kind goes onto its slot, a sixth kind falls to the ground; the find prompt with a full bag adds no suspicion
+#   2 five kinds fit, more of the same kind goes onto its slot, a sixth kind falls to the ground
 #   3 a save from before (nine kinds, a basket, a stuffed fish): nothing is lost, the goods come out once, nothing new gets in
 #   4 the window has five slots, more only while the old save fills them; dragging with the mouse moves and drops
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g77_belt_bag.py
@@ -88,14 +88,13 @@ def c_full(k):
     T.check("%s: five kinds fit, the same kind stacks, the sixth kind falls" % WHO[k],
             bag(k) == want and bag(k, True) == want and slots(k) == slots(k, True) == [0, 1, 2, 3, 4] and ground("Late%d" % k) == 1,
             "%s %s ground %d" % (bag(k), slots(k), ground("Late%d" % k)))
-    S["susp", k] = stash(k).get_editor_property("suspicion_level")
     LIB.offer_contraband_later(srv(k).get_controller(), item("Found%d" % k))
 
 
 def c_choice(k):
-    T.check("%s: a find with a full bag lies on the ground, no suspicion" % WHO[k],
-            "Found%d" % k not in bag(k) and ground("Found%d" % k) == 1 and stash(k).get_editor_property("suspicion_level") <= S["susp", k],
-            "ground %d suspicion %.0f -> %.0f" % (ground("Found%d" % k), S["susp", k], stash(k).get_editor_property("suspicion_level")))
+    T.check("%s: a find with a full bag lies on the ground" % WHO[k],
+            "Found%d" % k not in bag(k) and ground("Found%d" % k) == 1,
+            "ground %d" % ground("Found%d" % k))
 
 
 def cells(k):

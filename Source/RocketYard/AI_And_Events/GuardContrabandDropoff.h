@@ -11,7 +11,7 @@ class USoundBase;
 
 /**
  * Physical Contraband Surrender Drop-Box beside the bridge Guard Checkpoint.
- * Prisoners can press [E] to hand over stolen contraband items: less suspicion (BoxRelief of DT_GuardRules, more than any bribe) and quota.
+ * Prisoners can press [E] to hand over stolen contraband items for the quota.
  * G-143: its flap swings open for each piece and falls shut again.
  */
 UCLASS(Blueprintable)

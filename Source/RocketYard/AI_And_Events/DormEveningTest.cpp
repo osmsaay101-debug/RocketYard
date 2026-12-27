@@ -171,7 +171,7 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 		ACH_Prisoner* Inmate = nullptr;
 		const auto Troubled = [&]
 		{
-			return Inmate->GetStashComponent()->SuspicionLevel;
+			return Yard.Guard->bIsAlerted || Inmate->IsTased() ? 1.f : 0.f;
 		};
 
 		for (int32 Evening = 0; Evening < 5; ++Evening)
@@ -263,10 +263,10 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 					Worst = FMath::Max(Worst, Troubled() - Before);
 					return Watching(false);
 				});
-				AddInfo(FString::Printf(TEXT("%sone guard in the yard at %d of %d looks, he walked %.0f m; suspicion of the one outside +%.0f"), *Name, Alone, Looks, Walked / 100.0, Worst));
+				AddInfo(FString::Printf(TEXT("%sone guard in the yard at %d of %d looks, he walked %.0f m; after the one outside: %.0f"), *Name, Alone, Looks, Walked / 100.0, Worst));
 				TestEqual(Name + TEXT("one guard in the yard all the time"), Alone, Looks);
 				TestTrue(Name + TEXT("he walks his round"), Walked > 5000.0);
-				TestTrue(Name + TEXT("whoever is outside is suspected"), Worst > 0.f);
+				TestTrue(Name + TEXT("whoever is outside is chased"), Worst > 0.f);
 				TestTrue(Name + TEXT("the dorm stays locked"), Yard.Door->IsLocked());
 			}
 			TestFalse(Name + TEXT("the bridge was never open for a prisoner"), bEverOpen);

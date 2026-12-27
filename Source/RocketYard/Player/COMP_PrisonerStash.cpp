@@ -65,7 +65,6 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	// F1-12: Stash arrays and personal cash replicate strictly to owning client (COND_OwnerOnly)
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SecretStash, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, PersonalBlackMarketCoins, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SuspicionLevel, COND_OwnerOnly); // G-176: nobody reads from another who is smuggling
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, bHasXRayProofBag, COND_OwnerOnly);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSoilVacuum);
@@ -349,36 +348,6 @@ void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhe
 	EnsureValidSlots();
 }
 
-void UCOMP_PrisonerStash::AddSuspicion(float Amount)
-{
-	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
-	if (Prisoner && Prisoner->HasAdminCheat(EAdminCheat::NoSuspicion))
-	{
-		return;
-	}
-
-	if (GetOwner() && GetOwner()->HasAuthority())
-	{
-		SuspicionLevel = FMath::Clamp(SuspicionLevel + Amount, 0.f, 100.f);
-	}
-}
-
-void UCOMP_PrisonerStash::ReduceSuspicion(float Amount)
-{
-	if (GetOwner() && GetOwner()->HasAuthority())
-	{
-		SuspicionLevel = FMath::Clamp(SuspicionLevel - Amount, 0.f, 100.f);
-	}
-}
-
-void UCOMP_PrisonerStash::ResetSuspicion()
-{
-	if (GetOwner() && GetOwner()->HasAuthority())
-	{
-		SuspicionLevel = 0.f;
-	}
-}
-
 void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority())
@@ -413,7 +382,6 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 		}
 	}
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
-	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
 	bHasXRayProofBag = Record.bHasXRayProofBag;
 	bHasSoilVacuum = Record.bHasSoilVacuum;
 	bHasChainSaw = Record.bHasChainSaw;
@@ -439,6 +407,28 @@ int32 UCOMP_PrisonerStash::ConfiscateContraband()
 
 	SecretStash.Empty();
 	return TotalConfiscated;
+}
+
+int32 UCOMP_PrisonerStash::ConfiscatePieces(TFunctionRef<bool(int32)> Which)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || bHasXRayProofBag)
+	{
+		return 0;
+	}
+	int32 Piece = 0, Taken = 0;
+	for (int32 i = 0; i < SecretStash.Num(); ++i)
+	{
+		const int32 Had = FMath::Max(1, SecretStash[i].Quantity);
+		int32 Gone = 0;
+		for (int32 n = 0; n < Had; ++n)
+		{
+			Gone += Which(Piece++) ? 1 : 0;
+		}
+		SecretStash[i].Quantity = Had - Gone;
+		Taken += Gone;
+	}
+	SecretStash.RemoveAll([](const FInventoryItemData& Item) { return Item.Quantity <= 0; });
+	return Taken;
 }
 
 int32 UCOMP_PrisonerStash::ClearAllInventoryForShark()

@@ -32,11 +32,6 @@ struct ROCKETYARD_API FRocketCrewRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float RestTime = 40.f;
 	/** The first moment of the listening does not count (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float Mercy = 0.35f;
-	/** Suspicion for the one who was heard, for the others in the silo, and what everybody loses if nobody was heard */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float HeardLoudest = 15.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float HeardOthers = 5.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float QuietRelief = 5.f;
-	/** Faster on foot than this is heard, and a thing that flies or falls faster than that (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float RunSpeed = 420.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hush") float ThrowSpeed = 450.f;
 	/** So far around the rocket's pad (cm) is "in the silo" */
