@@ -44,5 +44,10 @@ void URY_SaveGame::Upgrade()
 			Player.OwnedTools = UCOMP_PrisonerTools::AllTools;
 		}
 	}
+	if (SaveVersion < 4)
+	{
+		// G-218: until then the parts went on in the order of their numbers; what was bought lies at the pallet now
+		RocketPartsMask = (1 << FMath::Clamp(RocketPartsBuilt, 0, ARocketSiteBase::PartCount)) - 1;
+	}
 	SaveVersion = CurrentVersion;
 }

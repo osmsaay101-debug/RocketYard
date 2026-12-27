@@ -4,6 +4,7 @@
 #include "GameFramework/PhysicsVolume.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -68,7 +69,7 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 		// G-45: the hopper of the mine cart is heavy
 		const ACaveHopper* Hopper = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
 		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner) // G-52: heavy finds
-			* ARocketChair::PaceOf(Prisoner); // G-53
+			* ARocketChair::PaceOf(Prisoner) * ARocketCargo::PaceOf(Prisoner); // G-53, G-218
 	}
 	return Base;
 }

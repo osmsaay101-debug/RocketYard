@@ -12,7 +12,7 @@ class ROCKETYARD_API URY_SaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 3;
+	static constexpr int32 CurrentVersion = 4;
 
 	/** Stays 1 here: values equal to the class default are not written, so a file without a version is version 1.
 	 *  WriteSave puts CurrentVersion in */
@@ -36,15 +36,24 @@ public:
 	UPROPERTY()
 	int32 RocketPartsBuilt = 0;
 
+	/** G-218: which of them (ARocketSiteBase::PartsMask); saves before version 4 had always the first ones */
+	UPROPERTY()
+	int32 RocketPartsMask = 0;
+
+	/** Delivered, not on the rocket yet */
 	UPROPERTY()
 	TArray<FName> RocketPartsOwned;
+
+	/** G-217: ordered, not delivered yet */
+	UPROPERTY()
+	TArray<FRocketOrder> RocketPartsOrdered;
 
 	UPROPERTY()
 	TArray<FRYSavedChair> RocketChairs;
 
-	/** G-175: the task at hand of the next part as far as it is (FRocketKeptWork::Data), and what the tasks look like (older saves: -1, a new one) */
+	/** G-219: the parts that hang in their places, as far as they are fitted, and what the fitting games look like (older saves: -1, a new one) */
 	UPROPERTY()
-	TArray<uint8> RocketWork;
+	TArray<FRYSavedFit> RocketFits;
 
 	UPROPERTY()
 	int32 RocketTaskLook = -1;

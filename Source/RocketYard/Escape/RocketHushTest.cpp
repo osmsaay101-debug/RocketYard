@@ -1,11 +1,10 @@
-// G-160 without starting the game: the noise in the silo, the guard who listens, and the lever beside the rig.
+// G-160 without starting the game: the noise in the silo and the guard who listens.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.RocketHush; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Escape/RocketHush.h"
-#include "Escape/RocketRigHelper.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYRocketHushTest, "RocketYard.RocketHush", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -98,47 +97,6 @@ bool FRYRocketHushTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The rocket leaves: no hush now"), Silo.Step() == ERYHushNews::CalledOff && Silo.Step() == ERYHushNews::None);
 		Silo.Hush.Make(Silo.Now, 500.f);
 		TestTrue(TEXT("And none begins"), Silo.Wait(2.0) == ERYHushNews::None && Silo.Hush.Phase == ERYHush::Calm);
-	}
-	{
-		// the lever
-		const FRocketCrewRow Set;
-		FRYLeverLogic Lever;
-		double Now = 10.0;
-		auto Wait = [&](double Seconds, bool bLoaded)
-		{
-			for (const double End = Now + Seconds; Now < End;)
-			{
-				Now += Tick;
-				if (Lever.Step(Now, bLoaded, 0.7f, Set))
-				{
-					return true;
-				}
-			}
-			return false;
-		};
-		TestFalse(TEXT("Nobody holds it, nobody helps"), Lever.Helps());
-		Lever.Take(Now, 0.5f, Set);
-		TestTrue(TEXT("Taken, it helps"), Lever.Helps());
-		TestFalse(TEXT("Nothing pulls while nobody works"), Wait(60.0, false));
-		const double From = Now;
-		TestTrue(TEXT("The load shifts while somebody works"), Wait(Set.ShiftMax + 1.0, true) && Lever.Lean == 1 && Lever.Helps());
-		TestTrue(TEXT("Not at once, not too late"), Now - From > Set.ShiftMin * 0.4 && Now - From < Set.ShiftMax + 0.2);
-		TestFalse(TEXT("An answer to an older shift counts for nothing"), Lever.Pull(Now, static_cast<uint8>(Lever.Serial - 1), -1, 0.5f, Set));
-		TestTrue(TEXT("Pulled back the other way it is steady"), Lever.Pull(Now, Lever.Serial, -1, 0.5f, Set) && Lever.Lean == 0 && Lever.Helps());
-		TestTrue(TEXT("It shifts again"), Wait(Set.ShiftMax + 1.0, true));
-		TestTrue(TEXT("Pulled along with the load it slips"), Lever.Pull(Now, Lever.Serial, 1, 0.5f, Set) && !Lever.Helps());
-		TestFalse(TEXT("It stays down until he has it"), Wait(10.0, true));
-		TestTrue(TEXT("He has it again"), Lever.Pull(Now, Lever.Serial, -1, 0.5f, Set) && Lever.Helps());
-		TestTrue(TEXT("And once more"), Wait(Set.ShiftMax + 1.0, true) && Lever.Helps());
-		TestTrue(TEXT("Nobody pulls: it slips"), Wait(Set.ShiftTime + 0.2, true) && !Lever.Helps());
-		Lever.Let();
-		TestTrue(TEXT("Let go"), !Lever.Helps() && Lever.Lean == 0 && !Wait(20.0, true));
-
-		uint8 Serial = 0;
-		int32 Way = 0;
-		TestTrue(TEXT("What he sends arrives"), FRYLeverLogic::Unpack(FRYLeverLogic::Pack(200, 1), Serial, Way) && Serial == 200 && Way == 1
-			&& FRYLeverLogic::Unpack(FRYLeverLogic::Pack(255, -1), Serial, Way) && Serial == 255 && Way == -1);
-		TestTrue(TEXT("Nonsense does not"), !FRYLeverLogic::Unpack(-1, Serial, Way) && !FRYLeverLogic::Unpack(512, Serial, Way));
 	}
 	return true;
 }

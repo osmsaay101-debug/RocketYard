@@ -263,9 +263,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static float GetSolitaryLeftForTest(ACH_Prisoner* Prisoner);
 
-	/** G-175, server: what is kept at the rocket's rig, "look: bytes"; Put not empty: that is kept there now */
+	/** G-219, server: what is kept of the parts that hang at the rocket, "look: #number bytes"; Hang > 0: that part hangs now, so far fitted */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
-	static FString RocketWorkForTest(UObject* WorldContext, const TArray<uint8>& Put, int32 Look);
+	static FString RocketWorkForTest(UObject* WorldContext, int32 Hang, const TArray<uint8>& Put, int32 Look);
+
+	/** G-217, server: as if bought from the smuggler; bTonight: the helicopter comes now */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void OrderRocketPartForTest(UObject* WorldContext, FName PartId, bool bTonight);
 
 	/** G-175, server: he lays a fish before him and begins to work on it */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

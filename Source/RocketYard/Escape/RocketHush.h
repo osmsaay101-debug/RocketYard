@@ -1,4 +1,4 @@
-// Rocket Yard - G-160: the noise in the rocket silo and the hush. The work at the rig is loud; when it was too loud a guard stops behind
+// Rocket Yard - G-160: the noise in the rocket silo and the hush. Fitting parts is loud; when it was too loud a guard stops behind
 // the hidden door and listens. No guard can come in here: what counts is whether anybody makes a noise while he listens.
 // The rules are FRYHushLogic (server only, no world needed), the numbers DT_RocketCrew. ARocketSiteBase keeps them and tells every machine
 // the state (FRocketHushState); ARocketHushShow is what one machine shows and plays of it.
@@ -11,26 +11,13 @@
 
 class USpotLightComponent;
 
-/** The one row ("Default") of DT_RocketCrew: two at the rig, the noise they make and the hush */
+/** The one row ("Default") of DT_RocketCrew: the noise the work at the rocket makes and the hush */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRocketCrewRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** While someone holds the lever: how much faster a bolt may turn, how much more heat the seam takes (times), how much wider the green
-	 *  band is at either end (of the whole dial), and what is left of the noise (times) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float HelpSpeed = 1.45f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float HelpHeat = 1.35f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float HelpBand = 0.035f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float HelpNoise = 0.4f;
-
-	/** The load on the lever shifts after so many seconds; he has ShiftTime to pull it back, else it slips and the help is off */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float ShiftMin = 4.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float ShiftMax = 7.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float ShiftTime = 1.8f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Lever") float SlipNoise = 10.f;
-
-	/** One eighth of a turn of a bolt. A clank, a stroke of the pump, the torch and a mistake are RocketWork and RocketMiss of DT_Watch */
+	/** A click, wet foam, one notch of a crank. A hammer, a clank and a mistake are RocketWork and RocketMiss of DT_Watch */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float TurnNoise = 0.4f;
 	/** This much noise brings the guard to the door */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float NoiseFull = 100.f;
@@ -117,8 +104,6 @@ struct FRocketHushState
 	/** 0..100 */
 	UPROPERTY() uint8 Noise = 0;
 	UPROPERTY() bool bHeard = false;
-	/** How many times somebody was heard while a task was open: each time half of it came loose (RYRocket::InSetback) */
-	UPROPERTY() int32 Setbacks = 0;
 	UPROPERTY() double Since = 0.0;
 };
 

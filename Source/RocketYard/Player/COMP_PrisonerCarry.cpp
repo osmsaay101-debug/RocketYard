@@ -22,6 +22,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Environment/SeaWaterVolume.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -409,7 +410,7 @@ void UCOMP_PrisonerCarry::DropThing()
 {
 	ACH_Prisoner* P = Prisoner();
 	AActor* Thing = CarriedActor;
-	if (ACaveOddity::HandleDrop(P) || ARocketChair::HandleDrop(P))
+	if (ACaveOddity::HandleDrop(P) || ARocketChair::HandleDrop(P) || ARocketCargo::HandleDrop(P))
 	{
 		return;
 	}
@@ -501,7 +502,7 @@ void UCOMP_PrisonerCarry::LoseAtSea(const FVector& Dry)
 		Odd->Destroy(); // G-183: carried fish/goods/loot are lost when eaten by the shark
 		return;
 	}
-	const bool bFindsBack = Thing->IsA<ACaveOddity>() || Thing->IsA<ASportsBall>() || Thing->IsA<AGymWeight>() || Thing->IsA<ACaveHopper>() || Thing->IsA<ARocketChair>();
+	const bool bFindsBack = Thing->IsA<ACaveOddity>() || Thing->IsA<ASportsBall>() || Thing->IsA<AGymWeight>() || Thing->IsA<ACaveHopper>() || Thing->IsA<ARocketChair>() || Thing->IsA<ARocketCargo>();
 	if (!bFindsBack && IsValid(Thing) && !Thing->GetAttachParentActor())
 	{
 		FVector Middle, Half;
@@ -653,7 +654,7 @@ bool UCOMP_PrisonerCarry::FillBodyHold(FRYAnimInputs& Out) const
 void UCOMP_PrisonerCarry::RefreshCarryPoint()
 {
 	const AActor* Thing = CarriedActor.Get();
-	const bool bFollows = Thing && !Thing->IsA<ASportsBall>() && !Thing->IsA<ACaveOddity>() && !Thing->IsA<ARocketChair>() && !Thing->IsA<ACaveHopper>() && !Thing->IsA<AGymWeight>();
+	const bool bFollows = Thing && !Thing->IsA<ASportsBall>() && !Thing->IsA<ACaveOddity>() && !Thing->IsA<ARocketChair>() && !Thing->IsA<ARocketCargo>() && !Thing->IsA<ACaveHopper>() && !Thing->IsA<AGymWeight>();
 	SetComponentTickEnabled(bFollows);
 	if (!bFollows && bCarryPointMoved)
 	{

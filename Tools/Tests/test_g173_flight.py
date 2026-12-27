@@ -119,8 +119,20 @@ def c_end():
 
 SHOTS = {2: "ignition", 5: "liftoff", 8: "climb_low", 14: "climb_middle", 21: "climb_high", 27: "nearly_gone"}
 steps = [(3.0, s_setup), (2.0, s_board), (2.0, s_launch)]
+
+
+def see_pad(n):
+    """G-216: the planks of the scaffold are out of the rocket's way"""
+    pad = [c for c in site(0).get_components_by_class(unreal.SceneComponent) if c.get_name() == "PadRoot"][0].get_world_transform()
+    at = [unreal.MathLibrary.transform_location(pad, unreal.Vector(*p)) for p in ((330, 330, 1150), (0, 0, 420))]
+    T.capture(0, at[0], at[1], "pad_%d" % n)
+
+
+steps.insert(2, (1.9, lambda: see_pad(0)))
 for n in range(1, 31):
     steps.append((1.0, lambda n=n: c_second(n)))
+    if n in (1, 3, 5, 6):
+        steps.append((0.0, lambda n=n: see_pad(n)))
     if n in SHOTS:
         steps.append((0.05, lambda n=n: (T.shot(0, "host_" + SHOTS[n]), see_client("client_" + SHOTS[n]))))
 steps += [("until", 6.0, lambda: bool(screen(0)) and bool(screen(1)), "the end screens"), (1.0, c_end), (1.0, lambda: None)]

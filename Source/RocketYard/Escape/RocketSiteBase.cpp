@@ -1,11 +1,11 @@
 #include "Escape/RocketSiteBase.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
+#include "Escape/RocketDelivery.h"
+#include "Escape/RocketFitSpot.h"
 #include "Escape/RocketFlightView.h"
 #include "Escape/RocketLaunchButton.h"
 #include "Escape/RocketPrelaunchFX.h"
-#include "Escape/RocketRigHelper.h"
-#include "Escape/RocketTasks.h"
-#include "Escape/RocketTaskView.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -37,8 +37,13 @@ namespace
 	// In front of the launch pad, facing the cave passage the prisoners arrive through
 	const FVector ConsoleSpot(-1800.f, 9560.f, 120.f);
 	constexpr float ConsoleYaw = -90.f;
+	/** G-217: where the pallet lands (rocket space): beside the scaffold, under the open sky of the crater */
+	const FVector DropPlace(-690.f, 0.f, -65.f);
 
-	// The rocket as seen from the console: behind it on the pad, its door towards it
+	/** G-216: the console itself, from the actor on: the ring of the scaffold is where it stood */
+	const FVector ConsoleSide(60.f, 330.f, 0.f);
+
+	// The rocket as seen from the actor: behind it on the pad, its door towards it
 	const FVector RocketOffset(-440.f, 0.f, 65.f);
 	constexpr float RocketYaw = -90.f;
 
@@ -55,12 +60,7 @@ namespace
 		return PartNumber == 7 || PartNumber == 10;
 	}
 
-	const FVector LadderFoot(0.f, 288.f, 0.f);
-	const FVector LadderTop(0.f, 216.f, 207.f);
 	const FVector RedButton(4.f, 9.f, 284.f);
-	// Nobody may stay this near when it lifts off (from the rocket's middle)
-	constexpr float PadRadius = 345.f;
-
 	// The door begins to shut this long (s) before lift-off
 	constexpr float DoorShutTime = 1.6f;
 
@@ -168,40 +168,51 @@ int32 ARocketSiteBase::GetPartPrice(const UObject* WorldContextObject, FName Par
 	return URocketYardScalingLibrary::GetTeamPrice(WorldContextObject, GetPartCost(PartId));
 }
 
-int32 ARocketSiteBase::GetPartTask(int32 Number)
-{
-	const FRocketPartRow* Row = FindPart(GetPartAt(Number));
-	for (int32 k = 0; Row && !Row->Task.IsNone() && k < RYRocket::NumTasks; ++k)
-	{
-		if (Row->Task == FName(RYRocket::TaskName(k)))
-		{
-			return k;
-		}
-	}
-	return FMath::Max(0, Number - 1) % TasksPerStage; // a table from before: bolts, seam, gauge
-}
-
 bool ARocketSiteBase::HasPartReady(FName PartId) const
 {
 	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
 	return IslandState && !PartId.IsNone() && IslandState->RocketPartsOwned.Contains(PartId);
 }
 
-bool ARocketSiteBase::IsPartOwnedOrInstalled(FName PartId) const
+bool ARocketSiteBase::IsPartOrdered(FName PartId) const
 {
-	const int32 Number = GetPartNumber(PartId);
-	return (Number > 0 && Number <= PartsBuilt) || HasPartReady(PartId);
+	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	return IslandState && IslandState->RocketPartsOrdered.ContainsByPredicate([PartId](const FRocketOrder& Order) { return Order.PartId == PartId; });
 }
 
-int32 ARocketSiteBase::CountPartsAtHand(const APC_PrisonerController* Player) const
+bool ARocketSiteBase::IsPartOwnedOrInstalled(FName PartId) const
 {
-	const int32 StageEnd = FMath::Min((GetWorkStage() + 1) * TasksPerStage, PartCount);
-	int32 Count = 0;
-	while (PartsBuilt + Count < StageEnd && PlayerHasPart(Player, GetPartAt(PartsBuilt + Count + 1)))
+	return HasPart(GetPartNumber(PartId)) || HasPartReady(PartId) || IsPartOrdered(PartId);
+}
+
+int32 ARocketSiteBase::GetWorkStage() const
+{
+	constexpr int32 Stages = PartCount / TasksPerStage, Whole = (1 << TasksPerStage) - 1;
+	for (int32 Stage = 0; Stage < Stages; ++Stage)
 	{
-		++Count;
+		if (((PartsMask >> (Stage * TasksPerStage)) & Whole) != Whole)
+		{
+			return Stage;
+		}
 	}
-	return Count;
+	return Stages - 1;
+}
+
+int32 ARocketSiteBase::GetStageTasksDone() const
+{
+	return FMath::CountBits(static_cast<uint64>((PartsMask >> (GetWorkStage() * TasksPerStage)) & ((1 << TasksPerStage) - 1)));
+}
+
+FName ARocketSiteBase::GetNextPartId() const
+{
+	for (int32 Number = 1; Number <= PartCount; ++Number)
+	{
+		if (!HasPart(Number))
+		{
+			return GetPartAt(Number);
+		}
+	}
+	return NAME_None;
 }
 
 // ---------------------------------------------------------------------------------------------------------- setting up
@@ -223,6 +234,7 @@ ARocketSiteBase::ARocketSiteBase()
 
 	ConsoleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ConsoleMesh"));
 	ConsoleMesh->SetupAttachment(Root);
+	ConsoleMesh->SetRelativeLocation(ConsoleSide); // G-216: beside the door, outside the scaffold
 	ConsoleMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConsoleFinder(TEXT("/Game/Art/Props/Gameplay/SM_RocketConsole.SM_RocketConsole"));
 	if (ConsoleFinder.Succeeded())
@@ -232,19 +244,17 @@ ARocketSiteBase::ARocketSiteBase()
 
 	ConsoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ConsoleLight"));
 	ConsoleLight->SetupAttachment(Root);
-	ConsoleLight->SetRelativeLocation(FVector(70.f, 0.f, 210.f));
+	ConsoleLight->SetRelativeLocation(ConsoleSide + FVector(70.f, 0.f, 210.f));
 	ConsoleLight->SetIntensityUnits(ELightUnits::Lumens);
 	ConsoleLight->SetIntensity(700.f);
 	ConsoleLight->SetAttenuationRadius(700.f);
 	ConsoleLight->SetLightColor(FLinearColor(0.55f, 0.85f, 1.f));
 	ConsoleLight->SetCastShadows(false);
 
-	FDockNpc::CreateInteractBox(this, Root, FVector(-5.f, 0.f, 75.f), FVector(42.f, 92.f, 75.f));
+	FDockNpc::CreateInteractBox(this, Root, ConsoleSide + FVector(-5.f, 0.f, 75.f), FVector(42.f, 92.f, 75.f));
 
 	BuildRocket();
-	// The assembly rig next to the console (bolts, seam, fuel tank and gauge)
-	BuildRig();
-	BuildCans();
+	BuildScaffold();
 }
 
 void ARocketSiteBase::BuildRocket()
@@ -276,7 +286,7 @@ void ARocketSiteBase::BuildRocket()
 
 	PadMesh = Mesh(TEXT("PadMesh"), PadRoot, Asset(TEXT("SM_RocketScrap_Pad")), true);
 	SkeletonMeshes.Add(Mesh(TEXT("RocketFrame"), RocketRoot, Asset(TEXT("SM_RocketScrap_Frame")), true));
-	SkeletonMeshes.Add(Mesh(TEXT("RocketFloor"), RocketRoot, Asset(TEXT("SM_RocketScrap_Floor")), true));
+	SkeletonMeshes.Add(Mesh(TEXT("RocketFloor"), RocketRoot, Asset(TEXT("SM_RocketScrap_Floor2")), true));
 	for (int32 i = 1; i <= PartCount; ++i)
 	{
 		PartMeshes.Add(Mesh(FString::Printf(TEXT("RocketPart_%02d"), i), RocketRoot, Asset(*FString::Printf(TEXT("SM_RocketPart_%02d"), i)), true));
@@ -291,7 +301,7 @@ void ARocketSiteBase::BuildRocket()
 		PartDetails.Add(Detail);
 	}
 	DoorLeaf = Mesh(TEXT("DoorLeaf"), RocketRoot, Asset(TEXT("SM_RocketPart_06_Door")), true);
-	// Open, it stands beside the ladder: it must not catch the one who climbs
+	// Open, it stands beside the plank: it must not catch the one who walks in
 	DoorLeaf->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	DoorYaw = DoorOpenYaw;
 	DoorLeaf->SetRelativeLocationAndRotation(DoorHinge, FRotator(0.f, DoorYaw, 0.f));
@@ -311,34 +321,22 @@ void ARocketSiteBase::BuildRocket()
 	CabinLight->MaxDrawDistance = 2500.f;
 	CabinLight->MaxDistanceFadeRange = 500.f;
 
-	// The ladder: a plank as steep as its poles, its upper face through foot and top, and a flat one over the sill
-	const FVector Up = LadderTop - LadderFoot;
-	const FRotator Steep = FRotationMatrix::MakeFromXY(Up, FVector::ForwardVector).Rotator();
-	const FVector Outward = FRotationMatrix(Steep).GetUnitAxis(EAxis::Z);
-	const FVector Middle = (LadderTop + LadderFoot) * 0.5 - Outward * 5.0;
-	const FVector Extents[] = { FVector(Up.Size() * 0.5, 36.f, 5.f), FVector(48.f, 20.f, 4.f) };
-	const FVector Places[] = { Middle, FVector(0.f, LadderTop.Y - 20.f, LadderTop.Z - 4.f) };
-	for (int32 i = 0; i < 2; ++i)
-	{
-		UBoxComponent* Box = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Ladder_%d"), i));
-		Box->SetupAttachment(RocketRoot);
-		Box->SetMobility(EComponentMobility::Movable);
-		Box->SetRelativeLocationAndRotation(Places[i], i == 0 ? Steep : FRotator::ZeroRotator);
-		Box->SetBoxExtent(Extents[i]);
-		Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		Box->SetCollisionObjectType(ECC_WorldDynamic);
-		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
-		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-		Box->SetCanEverAffectNavigation(false);
-		Box->SetGenerateOverlapEvents(false);
-		LadderBoxes.Add(Box);
-	}
-	LadderBoxes[0]->SetWalkableSlopeOverride(FWalkableSlopeOverride(WalkableSlope_Increase, 80.f));
-	LadderBoxes[0]->ComponentTags.Add(URYPrisonerMovementComponent::LadderTag);
+	// The step over the sill of the door, from the plank of deck 1 in
+	SillStep = CreateDefaultSubobject<UBoxComponent>(TEXT("SillStep"));
+	SillStep->SetupAttachment(RocketRoot);
+	SillStep->SetMobility(EComponentMobility::Movable);
+	SillStep->SetRelativeLocation(FVector(0.f, 196.f, 204.f));
+	SillStep->SetBoxExtent(FVector(48.f, 22.f, 4.f));
+	SillStep->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	SillStep->SetCollisionObjectType(ECC_WorldDynamic);
+	SillStep->SetCollisionResponseToAllChannels(ECR_Ignore);
+	SillStep->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	SillStep->SetCanEverAffectNavigation(false);
+	SillStep->SetGenerateOverlapEvents(false);
 
-	// Three site lamps on the silo's floor; only the strong one throws shadows
+	// Three site lamps on the cave's floor under the scaffold, clear of where parts are fitted; only the strong one throws shadows
 	struct FLamp { float X, Y, Lumens, AimZ, Outer, Inner; };
-	const FLamp Lamps[] = { { 395.f, 235.f, 200.f, 400.f, 55.f, 10.f }, { -400.f, 200.f, 380.f, 800.f, 42.f, 3.f }, { 330.f, -340.f, 330.f, 760.f, 44.f, 3.f } }; // the far nose gets the most, the tanks beside a lamp little
+	const FLamp Lamps[] = { { 285.f, 100.f, 240.f, 420.f, 55.f, 10.f }, { -250.f, -175.f, 380.f, 760.f, 46.f, 3.f }, { 150.f, -262.f, 330.f, 760.f, 46.f, 3.f } };
 	UStaticMesh* LampModel = Asset(TEXT("SM_RocketScrap_WorkLamp"));
 	UStaticMesh* PaneModel = Asset(TEXT("SM_RocketScrap_WorkLampPane"));
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Lamps); ++i)
@@ -371,28 +369,12 @@ void ARocketSiteBase::BuildRocket()
 		WorkLights.Add(Light);
 	}
 
-	// Bought parts wait in crates on the console's other side
-	UStaticMesh* CrateModel = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/Props/Gameplay/SM_TradeCrate.SM_TradeCrate")).Object;
-	const FTransform Crates[] = {
-		FTransform(FRotator(0.f, 14.f, 0.f), FVector(-20.f, 165.f, 0.f)),
-		FTransform(FRotator(0.f, -9.f, 0.f), FVector(-35.f, 262.f, 0.f)),
-		FTransform(FRotator(0.f, 31.f, 0.f), FVector(45.f, 225.f, 0.f)) };
-	for (int32 i = 0; i < UE_ARRAY_COUNT(Crates); ++i)
-	{
-		UStaticMeshComponent* Crate = Mesh(FString::Printf(TEXT("PartCrate_%d"), i), RootComponent, CrateModel, true);
-		Crate->SetRelativeTransform(Crates[i]);
-		PartCrates.Add(Crate);
-	}
 }
 
 void ARocketSiteBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	// The editor shows the rig where RigOffset / RigYaw put it, and the rocket of the first day
-	PlaceRig();
-	UpdateRig();
-	ShowParts();
-	UpdateCrates();
+	ShowParts(); // the editor shows the rocket of the first day
 }
 
 void ARocketSiteBase::BeginPlay()
@@ -423,17 +405,7 @@ void ARocketSiteBase::BeginPlay()
 		TaskLook = bLookLoaded ? TaskLook : static_cast<uint8>(FMath::RandRange(0, 250)); // G-173; the game mode has put a save in before this
 	}
 	ShowParts();
-	UpdateCrates();
-	PlaceRig();
-	for (UStaticMeshComponent* Mark : BandMarks)
-	{
-		if (URYTactileFX::ShowsCosmetics(this))
-		{
-			URYTactileFX::Paint(Mark, FLinearColor(0.08f, 0.8f, 0.16f), 1.6f); // the green band is easy to find
-		}
-	}
-	UpdateRig();
-	SpawnRigHelper();
+	SpawnFitSpots();
 }
 
 void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -442,13 +414,15 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(ResultTimerHandle);
 	}
-	// The worker is not left at a site that is gone
 	if (HasAuthority())
 	{
-		ServerEndRigSession(ERYTactileEndReason::Interrupted);
-		if (IsValid(RigHelper))
+		for (TActorIterator<ARocketFitSpot> It(GetWorld()); It; ++It)
 		{
-			RigHelper->Destroy();
+			It->Destroy(); // nobody is left at work at a site that is gone
+		}
+		if (IsValid(Delivery))
+		{
+			Delivery->Destroy();
 		}
 	}
 	if (IsValid(LaunchButton))
@@ -458,10 +432,6 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (IsValid(HushShow))
 	{
 		HushShow->Destroy();
-	}
-	if (IsValid(TaskView))
-	{
-		TaskView->Destroy();
 	}
 	if (IsValid(PrelaunchFX))
 	{
@@ -474,16 +444,12 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(ARocketSiteBase, PartsBuilt);
+	DOREPLIFETIME(ARocketSiteBase, PartsMask);
 	DOREPLIFETIME(ARocketSiteBase, SeatedPrisoners);
 	DOREPLIFETIME(ARocketSiteBase, bLaunchCountdownActive);
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
 	DOREPLIFETIME(ARocketSiteBase, LaunchedAt);
-	DOREPLIFETIME(ARocketSiteBase, WorkPulse);
-	DOREPLIFETIME(ARocketSiteBase, RigHelper);
-	DOREPLIFETIME(ARocketSiteBase, WorkerAtRig);
-	DOREPLIFETIME(ARocketSiteBase, KeptWork);
 	DOREPLIFETIME(ARocketSiteBase, Hush);
 	DOREPLIFETIME(ARocketSiteBase, TaskLook);
 }
@@ -502,50 +468,76 @@ void ARocketSiteBase::ShowParts()
 	};
 	for (int32 i = 0; i < PartMeshes.Num(); ++i)
 	{
-		Show(PartMeshes[i], i < PartsBuilt, true);
+		Show(PartMeshes[i], HasPart(i + 1), true);
 	}
 	for (int32 i = 0; i < PartDetails.Num(); ++i)
 	{
-		Show(PartDetails[i], i < PartsBuilt, HasPumps(i + 1));
+		Show(PartDetails[i], HasPart(i + 1), HasPumps(i + 1));
 	}
-	Show(DoorLeaf, PartsBuilt >= 6, true);
-	Show(HelmGlow, PartsBuilt >= 11, false);
-	Show(Igniter, PartsBuilt >= 12, true);
-	CabinLight->SetVisibility(PartsBuilt >= 11);
+	Show(DoorLeaf, HasPart(6), true);
+	Show(HelmGlow, HasPart(11), false);
+	Show(Igniter, HasPart(12), true);
+	CabinLight->SetVisibility(HasPart(11));
 	if (LaunchButton)
 	{
-		LaunchButton->SetUsable(PartsBuilt >= 11 && !bHasLaunched);
+		LaunchButton->SetUsable(HasPart(11) && !bHasLaunched);
 	}
 }
 
-void ARocketSiteBase::OnRep_PartsBuilt(int32 OldValue)
+void ARocketSiteBase::OnRep_PartsMask(int32 OldValue)
 {
+	PartsBuilt = FMath::CountBits(static_cast<uint64>(PartsMask));
 	ShowParts();
-	UpdateRig();
-	UpdateCrates();
+	RefreshFitSpots();
 	// One part went on just now: a heavy knock and dust at the rocket. A loaded or joined game brings many at once
-	if (PartsBuilt == OldValue + 1 && ShowsWorkHere() && PartMeshes.IsValidIndex(PartsBuilt - 1))
+	const int32 New = PartsMask & ~OldValue;
+	if (New != 0 && (New & (New - 1)) == 0 && ShowsWorkHere())
 	{
-		const FBoxSphereBounds Bounds = PartMeshes[PartsBuilt - 1]->Bounds;
-		URYTactileFX::Sound(this, StepDoneSound, ERYProcSfx::Thud, Bounds.Origin, 1.f, 0.8f);
-		URYTactileFX::Puff(this, Bounds.Origin - FVector(0.f, 0.f, Bounds.BoxExtent.Z), FVector::UpVector, FLinearColor(0.5f, 0.45f, 0.4f), 1.6f);
-	}
-}
-
-void ARocketSiteBase::UpdateCrates()
-{
-	// RocketPartsOwned comes with the game state; its arrival calls nobody here, so this looks twice a second
-	NextCrateCheck = 0.5f;
-	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
-	const int32 Waiting = IslandState ? IslandState->RocketPartsOwned.Num() : 0;
-	for (int32 i = 0; i < PartCrates.Num(); ++i)
-	{
-		if (PartCrates[i] && PartCrates[i]->IsVisible() != (i < Waiting))
+		const int32 Index = FMath::CountTrailingZeros(static_cast<uint32>(New));
+		if (PartMeshes.IsValidIndex(Index))
 		{
-			PartCrates[i]->SetVisibility(i < Waiting);
-			PartCrates[i]->SetCollisionEnabled(i < Waiting ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+			const FBoxSphereBounds Bounds = PartMeshes[Index]->Bounds;
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Bounds.Origin, 1.f, 0.8f);
+			URYTactileFX::Puff(this, Bounds.Origin - FVector(0.f, 0.f, Bounds.BoxExtent.Z), FVector::UpVector, FLinearColor(0.5f, 0.45f, 0.4f), 1.2f);
 		}
 	}
+}
+
+void ARocketSiteBase::RefreshFitSpots()
+{
+	if (GetWorld())
+	{
+		for (TActorIterator<ARocketFitSpot> It(GetWorld()); It; ++It)
+		{
+			It->Refresh();
+		}
+	}
+}
+
+bool ARocketSiteBase::ShowsWorkHere() const
+{
+	// A player who just joined gets the parts with the site itself: that is no work being done now
+	const UWorld* World = GetWorld();
+	if (!World || !World->GetGameInstance() || !URYTactileFX::ShowsCosmetics(this) || (!HasAuthority() && GetGameTimeSinceCreation() < 1.f))
+	{
+		return false;
+	}
+	const APlayerController* Local = World->GetGameInstance()->GetFirstLocalPlayerController(World);
+	if (!Local)
+	{
+		return false;
+	}
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Local->GetPlayerViewPoint(ViewLoc, ViewRot);
+	return FVector::DistSquared(ViewLoc, PadRoot->GetComponentLocation()) < FMath::Square(4000.0);
+}
+
+void ARocketSiteBase::Debug_ShowParts(int32 Count)
+{
+	PartsMask = (1 << FMath::Clamp(Count, 0, PartCount)) - 1;
+	PartsBuilt = FMath::Clamp(Count, 0, PartCount);
+	ShowParts();
 }
 
 void ARocketSiteBase::UpdateDoor(float DeltaSeconds)
@@ -569,11 +561,7 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UpdateDoor(DeltaSeconds);
-	NextCrateCheck -= DeltaSeconds;
-	if (NextCrateCheck <= 0.f)
-	{
-		UpdateCrates();
-	}
+	UpdateFlaps(DeltaSeconds);
 	if (bHasLaunched)
 	{
 		TickFlight(DeltaSeconds);
@@ -581,8 +569,6 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
-		TurnShownBolts(DeltaSeconds);
-		UpdateCans(DeltaSeconds);
 		UpdateHushView(DeltaSeconds);
 		SwitchPrelaunch(bLaunchCountdownActive && !bHasLaunched); // G-173
 	}
@@ -591,8 +577,6 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	ServerCheckWorker();
-	ServerKeepWork(false);
 	ServerTickHush(DeltaSeconds);
 	if (!bHasLaunched && SeatedPrisoners.Num() > 0)
 	{
@@ -633,30 +617,6 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	const URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
-	if (HasAuthority() && Tactile && CountPartsAtHand(PC) > 0)
-	{
-		// G-24: the next part is ready, so this is the assembly. How often: not while he is at it already
-		if (Tactile->IsWorkingAt(this))
-		{
-			return;
-		}
-		if (!CanUseRig(PC))
-		{
-			const APlayerState* Busy = RigWorker.IsValid() ? RigWorker->PlayerState.Get() : nullptr;
-			// G-160: whoever would have to wait can help
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Tezgâhta %s çalışıyor%s"), IsValid(Busy) ? *Busy->GetPlayerName() : TEXT("biri"),
-				IsValid(RigHelper) && RigHelper->IsFree() ? TEXT(". Yandaki kola asıl!") : TEXT(", kol da tutuluyor."))), ENotifySeverity::Info);
-			return;
-		}
-		// How far: the server's own measure, the reach of the session
-		if (FVector::Dist(PC->GetPawn()->GetActorLocation(), TactileAnchor()) <= TactileRange())
-		{
-			ServerBeginWork(PC);
-		}
-		return;
-	}
-
 	// The rocket panel: how far it is, what is missing, how many chairs it has
 	PC->Client_OpenRocketAssemblyUI(this);
 }
@@ -667,55 +627,229 @@ FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(TEXT("[E] Roket Paneli"));
 	}
-	const FString Next = GetPartLabel(GetNextPartId());
-	// The prompt is drawn for this machine's own player
-	const APC_PrisonerController* Local = GetWorld() ? Cast<APC_PrisonerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
-	const bool bReady = CountPartsAtHand(Local) > 0;
-	if (bReady && IsValid(WorkerAtRig) && Local && WorkerAtRig != Local->GetPawn() && IsValid(RigHelper) && RigHelper->IsFree())
-	{
-		return FText::FromString(TEXT("Tezgâh dolu. Yandaki kola asıl!")); // G-160
-	}
-	return FText::FromString(bReady
-		? FString::Printf(TEXT("[E] Montaj Tezgâhı: %s (%d/%d)"), *Next, PartsBuilt + 1, PartCount)
-		: FString::Printf(TEXT("[E] Roket Paneli: %s lazım"), *Next));
+	return FText::FromString(FString::Printf(TEXT("[E] Roket Paneli (%d/%d)"), PartsBuilt, PartCount));
 }
 
 // ---------------------------------------------------------------------------------------------------------- server: parts
 
-void ARocketSiteBase::SetPartsBuilt(int32 Count)
+void ARocketSiteBase::SetPartsMask(int32 Mask)
 {
-	const int32 Old = PartsBuilt;
-	PartsBuilt = FMath::Clamp(Count, 0, PartCount);
-	ServerForgetWork(); // G-160: what was begun belonged to the part that is on now
-	OnRep_PartsBuilt(Old); // the listen-server host gets no OnRep
+	const int32 Old = PartsMask;
+	PartsMask = Mask & ((1 << PartCount) - 1);
+	OnRep_PartsMask(Old); // the listen-server host gets no OnRep
 	ForceNetUpdate();
 	if (AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
 		IslandState->RocketPartsBuilt = PartsBuilt;
 		IslandState->RocketProgressPercent = 100.f * PartsBuilt / PartCount;
-		// What is on the rocket does not wait in a crate
-		IslandState->RocketPartsOwned.RemoveAll([this](FName PartId) { return GetPartNumber(PartId) <= PartsBuilt; });
+		// What is on the rocket neither lies in the cave nor is on its way
+		IslandState->RocketPartsOwned.RemoveAll([this](FName PartId) { return HasPart(GetPartNumber(PartId)); });
+		IslandState->RocketPartsOrdered.RemoveAll([this](const FRocketOrder& Order) { return HasPart(GetPartNumber(Order.PartId)); });
 		IslandState->OnRocketProgressUpdated.Broadcast(IslandState->RocketPartsBuilt, IslandState->RocketProgressPercent);
 		IslandState->ForceNetUpdate();
 	}
+	for (int32 Number = 1; Number <= PartCount; ++Number)
+	{
+		if (HasPart(Number))
+		{
+			RemoveCargo(Number);
+		}
+	}
 }
 
-bool ARocketSiteBase::BuildNextPart(APC_PrisonerController* Player)
+bool ARocketSiteBase::HasFreeParts(const APC_PrisonerController* Player) const
 {
-	if (!HasAuthority() || bHasLaunched || IsFinished() || !PlayerHasPart(Player, GetNextPartId()))
+	const ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	return Stash && Stash->HasInfiniteItems();
+}
+
+bool ARocketSiteBase::FitPart(APC_PrisonerController* Player, int32 Number)
+{
+	if (!HasAuthority() || bHasLaunched || !IsPartOpen(Number))
 	{
 		return false;
 	}
-	SetPartsBuilt(PartsBuilt + 1); // takes the part from the team's, too
+	const int32 Stage = GetWorkStage();
+	SetPartsMask(PartsMask | (1 << (Number - 1))); // takes the part from the team's, too
 	RYStats::Add(Player, ERYStat::RocketParts); // G-173
+	const FString Label = GetPartLabel(GetPartAt(Number));
 	if (IsFinished())
 	{
 		TellEveryone(GetWorld(), TEXT("ROKET HAZIR! Sandalyene otur, kalkış düğmesi kumanda masasında."), ENotifySeverity::Success);
 	}
+	else
+	{
+		TellEveryone(GetWorld(), FString::Printf(TEXT("%s takıldı! Roket %d/%d.%s"), *Label, PartsBuilt, PartCount,
+			GetWorkStage() != Stage ? TEXT(" Sıradaki üç parça takılabilir.") : TEXT("")), ENotifySeverity::Success);
+	}
 	return true;
 }
 
-void ARocketSiteBase::ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSavedChair>& InChairs)
+// ---------------------------------------------------------------------------------------------------------- server: orders and loads
+
+ARocketFitSpot* ARocketSiteBase::GetFitSpot(int32 Number) const
+{
+	for (TActorIterator<ARocketFitSpot> It(GetWorld()); It; ++It)
+	{
+		if (It->GetNumber() == Number)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void ARocketSiteBase::SpawnFitSpots()
+{
+	if (!HasAuthority() || !GetWorld() || GetFitSpot(1))
+	{
+		return;
+	}
+	for (int32 Number = 1; Number <= PartCount; ++Number)
+	{
+		const FTransform Where = ARocketFitSpot::PlaceOnRocket(Number) * PadRoot->GetComponentTransform();
+		if (ARocketFitSpot* Spot = GetWorld()->SpawnActorDeferred<ARocketFitSpot>(ARocketFitSpot::StaticClass(), Where, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Spot->SetFlags(RF_Transient);
+			Spot->ServerSetup(this, Number);
+			Spot->FinishSpawning(Where);
+		}
+	}
+}
+
+FTransform ARocketSiteBase::GetDropPlace() const
+{
+	return FTransform(FRotator(0.f, 7.f, 0.f), DropPlace) * PadRoot->GetComponentTransform();
+}
+
+FTransform ARocketSiteBase::FindCargoSpot(const AActor* Ignored) const
+{
+	// Two rings round the pallet, on the cave's floor, never on it: the next one lands there
+	const FTransform Drop = GetDropPlace();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RocketCargoSpot), false, Ignored);
+	Params.AddIgnoredActor(Delivery);
+	FTransform First;
+	bool bFirst = true;
+	for (int32 i = 0; i < 24; ++i)
+	{
+		const bool bInner = i < 10;
+		const float Angle = bInner ? i * 36.f + 18.f : (i - 10) * 25.7f;
+		const FVector Way = FRotator(0.f, Angle, 0.f).Vector();
+		const FVector Over = Drop.TransformPosition(Way * (bInner ? 168.0 : 265.0) + FVector(0.0, 0.0, 110.0));
+		const FRotator Facing(0.f, Drop.Rotator().Yaw + Angle + (i * 47) % 30 - 15, 0.f);
+		FHitResult Down;
+		if (!GetWorld()->LineTraceSingleByChannel(Down, Over, Over - FVector(0.0, 0.0, 260.0), ECC_WorldStatic, Params) || Down.ImpactNormal.Z < 0.8)
+		{
+			continue;
+		}
+		if (bFirst)
+		{
+			bFirst = false;
+			First = FTransform(Facing, Down.ImpactPoint);
+		}
+		if (!GetWorld()->OverlapBlockingTestByChannel(Down.ImpactPoint + FVector(0.0, 0.0, 48.0), Facing.Quaternion(), ECC_Pawn, FCollisionShape::MakeBox(FVector(26.0, 38.0, 38.0)), Params))
+		{
+			return FTransform(Facing, Down.ImpactPoint);
+		}
+	}
+	return bFirst ? FTransform(Drop.Rotator(), Drop.TransformPosition(FVector(168.0, 0.0, 0.0))) : First;
+}
+
+void ARocketSiteBase::RemoveCargo(int32 Number)
+{
+	if (HasAuthority() && GetWorld())
+	{
+		for (TActorIterator<ARocketCargo> It(GetWorld()); It; ++It)
+		{
+			if (It->GetNumber() == Number)
+			{
+				It->ServerRemove();
+			}
+		}
+	}
+}
+
+void ARocketSiteBase::SpawnCargo(int32 Number)
+{
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	if (ARocketCargo* Cargo = GetWorld()->SpawnActor<ARocketCargo>(ARocketCargo::StaticClass(), GetDropPlace(), Params))
+	{
+		Cargo->ServerSetup(this, Number);
+	}
+}
+
+void ARocketSiteBase::ServerUnpack(const TArray<uint8>& Numbers)
+{
+	for (const uint8 Number : Numbers)
+	{
+		const ARocketFitSpot* Spot = GetFitSpot(Number);
+		if (HasAuthority() && !HasPart(Number) && !(Spot && Spot->IsHung()))
+		{
+			RemoveCargo(Number); // never two of one part
+			SpawnCargo(Number);
+		}
+	}
+}
+
+void ARocketSiteBase::SpawnDelivery(const TArray<uint8>& Numbers, bool bLiesThere)
+{
+	if (IsValid(Delivery))
+	{
+		Delivery->ServerOpen(); // nobody opened the last one: its loads must not go with it
+		Delivery->Destroy();
+	}
+	const FTransform Where = GetDropPlace();
+	Delivery = GetWorld()->SpawnActorDeferred<ARocketDelivery>(ARocketDelivery::StaticClass(), Where, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Delivery)
+	{
+		Delivery->SetFlags(RF_Transient);
+		Delivery->ServerSetup(this, Numbers, bLiesThere);
+		Delivery->FinishSpawning(Where);
+		if (bLiesThere)
+		{
+			Delivery->ServerOpen();
+		}
+	}
+}
+
+void ARocketSiteBase::ServerSendOrders()
+{
+	AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	if (!HasAuthority() || bHasLaunched || !IslandState)
+	{
+		return;
+	}
+	TArray<uint8> Numbers;
+	for (int32 i = IslandState->RocketPartsOrdered.Num() - 1; i >= 0; --i)
+	{
+		const FRocketOrder Order = IslandState->RocketPartsOrdered[i];
+		const int32 Number = GetPartNumber(Order.PartId);
+		if (Order.DueDay <= IslandState->CurrentDay && Number > 0)
+		{
+			IslandState->RocketPartsOrdered.RemoveAt(i);
+			if (!HasPart(Number))
+			{
+				IslandState->RocketPartsOwned.AddUnique(Order.PartId);
+				Numbers.AddUnique(static_cast<uint8>(Number));
+			}
+		}
+	}
+	if (Numbers.Num() > 0)
+	{
+		Numbers.Sort();
+		IslandState->OnRocketProgressUpdated.Broadcast(IslandState->RocketPartsBuilt, IslandState->RocketProgressPercent);
+		IslandState->ForceNetUpdate();
+		SpawnDelivery(Numbers, false);
+		TellEveryone(GetWorld(), TEXT("Siparişin yolda! Helikopter yanardağın deliğinden bırakacak."), ENotifySeverity::Info);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------- server: saves
+
+void ARocketSiteBase::ApplyLoadedRocket(int32 InPartsMask, const TArray<FRYSavedChair>& InChairs)
 {
 	if (!HasAuthority())
 	{
@@ -723,13 +857,63 @@ void ARocketSiteBase::ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSave
 	}
 	HushLogic = FRYHushLogic(); // G-160: a loaded game begins quietly
 	PublishHush();
-	SetPartsBuilt(InPartsBuilt);
+	SetPartsMask(InPartsMask);
 	for (const FRYSavedChair& Chair : InChairs)
 	{
 		if (CountChairs(false) < MaxSeats)
 		{
 			SpawnChair(Chair.Look, Chair.Slot);
 		}
+	}
+}
+
+void ARocketSiteBase::SaveWork(TArray<FRYSavedFit>& OutFits, int32& OutLook) const
+{
+	OutLook = TaskLook;
+	OutFits.Reset();
+	for (TActorIterator<ARocketFitSpot> It(GetWorld()); It; ++It)
+	{
+		if (It->IsHung() && !HasPart(It->GetNumber()))
+		{
+			It->Save(OutFits.AddDefaulted_GetRef());
+		}
+	}
+}
+
+void ARocketSiteBase::ApplyLoadedWork(const TArray<FRYSavedFit>& InFits, int32 InLook)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (InLook >= 0)
+	{
+		TaskLook = static_cast<uint8>(FMath::Clamp(InLook, 0, 250)); // the kept work belongs to it
+		bLookLoaded = true;
+	}
+	SpawnFitSpots();
+	for (const FRYSavedFit& Fit : InFits)
+	{
+		if (ARocketFitSpot* Spot = GetFitSpot(Fit.Number); Spot && !HasPart(Fit.Number))
+		{
+			Spot->ApplyLoaded(Fit);
+		}
+	}
+	// What was delivered lies at the open pallet again
+	const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+	TArray<uint8> Waiting;
+	for (const FName PartId : IslandState ? IslandState->RocketPartsOwned : TArray<FName>())
+	{
+		const int32 Number = GetPartNumber(PartId);
+		const ARocketFitSpot* Spot = GetFitSpot(Number);
+		if (Number > 0 && !HasPart(Number) && !(Spot && Spot->IsHung()))
+		{
+			Waiting.AddUnique(static_cast<uint8>(Number));
+		}
+	}
+	if (Waiting.Num() > 0)
+	{
+		SpawnDelivery(Waiting, true);
 	}
 }
 
@@ -752,8 +936,7 @@ bool ARocketSiteBase::AdminCompleteRocket()
 	{
 		return false;
 	}
-	ServerEndRigSession(ERYTactileEndReason::Finished);	// whoever works at the rig lets go now, as after the last task
-	SetPartsBuilt(PartCount);
+	SetPartsMask((1 << PartCount) - 1); // whoever works at a part lets go now (ARocketFitSpot::Refresh)
 	// A tied chair for everyone who plays; the loose ones stay where they are
 	const int32 Wanted = URocketYardScalingLibrary::GetActivePlayerCount(this);
 	for (int32 Slot = 0; Slot < MaxSeats && CountChairs(true) < Wanted && CountChairs(false) < MaxSeats; ++Slot)
@@ -811,14 +994,14 @@ int32 ARocketSiteBase::FindFreeSlot(const FVector& Near) const
 
 FTransform ARocketSiteBase::FindDeliverySpot(const AActor* Ignored) const
 {
-	// In front of the pad, between it and the console, outside the way to the ladder
+	// In front of the scaffold, outside the way to its stairs
 	const FTransform Pad = PadRoot->GetComponentTransform();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RocketChairDelivery), false, Ignored);
 	FTransform First;
 	for (int32 i = 0; i < 16; ++i)
 	{
 		const float Side = i % 2 == 0 ? 1.f : -1.f;
-		const FVector Local(Side * (95.f + 58.f * (i / 2 % 4)), i < 8 ? 385.f : 445.f, 0.f);
+		const FVector Local(Side * (95.f + 58.f * (i / 2 % 4)), i < 8 ? 525.f : 585.f, 0.f);
 		const FVector Over = Pad.TransformPosition(Local + FVector(0.f, 0.f, 60.f));
 		const FRotator Facing(0.f, Pad.Rotator().Yaw + 180.f + (i * 53) % 40 - 20, 0.f);
 		FHitResult Down;
@@ -835,7 +1018,7 @@ FTransform ARocketSiteBase::FindDeliverySpot(const AActor* Ignored) const
 			return FTransform(Facing, Down.ImpactPoint);
 		}
 	}
-	return First.GetLocation().IsZero() ? FTransform(Pad.TransformPosition(FVector(95.f, 385.f, -65.f))) : First;
+	return First.GetLocation().IsZero() ? FTransform(Pad.TransformPosition(FVector(95.f, 525.f, -65.f))) : First;
 }
 
 ARocketChair* ARocketSiteBase::SpawnChair(int32 Look, int32 Slot)
@@ -935,7 +1118,7 @@ void ARocketSiteBase::UseLaunchButton(APC_PrisonerController* Player)
 {
 	const ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
 	// Who: an awake prisoner in the rocket. How far: by the server's measure. How often: UseInterval
-	if (!HasAuthority() || !Prisoner || !LaunchButton || !Player->PlayerState || bHasLaunched || PartsBuilt < 11 || Prisoner->IsTased() || !IsInRocket(Prisoner)
+	if (!HasAuthority() || !Prisoner || !LaunchButton || !Player->PlayerState || bHasLaunched || !HasPart(11) || Prisoner->IsTased() || !IsInRocket(Prisoner)
 		|| FVector::DistSquared(Prisoner->GetActorLocation(), LaunchButton->GetActorLocation()) > FMath::Square(UseDistance) || WasUsedJustNow(Player))
 	{
 		return;
@@ -991,7 +1174,7 @@ bool ARocketSiteBase::StartLaunchCountdown(float Seconds)
 
 FVector ARocketSiteBase::GetOutsideSpot() const
 {
-	// In front of the console, on the side the prisoners come from
+	// In front of the scaffold, on the side the prisoners come from
 	return GetActorLocation() + GetActorForwardVector() * 170.f + FVector(0.f, 0.f, 95.f);
 }
 
@@ -1005,7 +1188,7 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 	bHasLaunched = true;
 	bLaunchCountdownActive = false;
 
-	// Whoever is on the pad, on the ladder or in the rocket without a chair is put out; it leaves with the passengers only
+	// Whoever is on the pad, on the scaffold or in the rocket without a chair is put out; it leaves with the passengers only
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
@@ -1013,7 +1196,7 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 		if (Prisoner && !Prisoner->IsSeated())
 		{
 			const FVector Local = RocketRoot->GetComponentTransform().InverseTransformPosition(Prisoner->GetActorLocation());
-			if (Local.SizeSquared2D() < FMath::Square(PadRadius) && Local.Z > -80.f && Local.Z < 1000.f)
+			if (IsOnScaffold(Local))
 			{
 				TeleportPrisoner(Prisoner, PC, GetOutsideSpot(), FRotator(0.f, GetActorRotation().Yaw + 180.f, 0.f));
 			}

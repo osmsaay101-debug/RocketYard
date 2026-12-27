@@ -12,6 +12,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "Core/RYUseKeys.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketSiteBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -167,7 +168,7 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 		OutUse = ERYUse::Hold;
 		return true;
 	}
-	if (ARocketChair::CarriedBy(P))
+	if (ARocketChair::CarriedBy(P) || ARocketCargo::CarriedBy(P))
 	{
 		OutUse = ERYUse::Take;
 		return true;
@@ -963,6 +964,11 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	{
 		Hopper->UseWhileCarried(Prisoner()); // G-45
 		return;
+	}
+
+	if (ARocketCargo::HandleInteract(Prisoner()))
+	{
+		return; // G-218: a part of the rocket in the hands
 	}
 
 	if (ARocketChair::HandleInteract(Prisoner()))

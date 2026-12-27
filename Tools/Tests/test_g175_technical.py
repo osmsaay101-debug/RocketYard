@@ -273,7 +273,7 @@ def s_world():
     first = sorted(quotas())[0]
     T.gm().add_resource_to_quota(first, 999)
     T.gm().add_resource_to_quota(sorted(quotas())[1], 1)
-    L.rocket_work_for_test(T.world(0), [1, 0, 2], 77)
+    L.rocket_work_for_test(T.world(0), 7, [1, 0, 2], 77)
     put(0, V(OPEN.x + 600, OPEN.y - 300, ground(OPEN.x + 600, OPEN.y - 300) + 100))
 
 
@@ -284,7 +284,7 @@ def s_lay_host():
 
 def s_save():
     T.check("saved in the middle of the day", T.gm().save_island_now())
-    e = {"day": T.gs(0).get_editor_property("current_day"), "quotas": quotas(), "coins": coins(0), "record": record(0), "work": str(L.rocket_work_for_test(T.world(0), [], 0)),
+    e = {"day": T.gs(0).get_editor_property("current_day"), "quotas": quotas(), "coins": coins(0), "record": record(0), "work": str(L.rocket_work_for_test(T.world(0), 0, [], 0)),
          "drum": rows("Drum")[0][1:4], "disco": rows("Disco")[0][1:4]}
     with open(EXPECT, "w") as f:
         json.dump(e, f)
@@ -302,7 +302,7 @@ def c_loaded():
     now = record(0)
     T.check("the host's bag, tools, cigarettes, counts, number, look", now == e["record"] and not filled(now), "missing %s, was %s NOW %s" % (filled(now), e["record"], now))
     T.check("the full goods did not pay a second time ($%d)" % coins(0), coins(0) == e["coins"])
-    work = str(L.rocket_work_for_test(T.world(0), [], 0))
+    work = str(L.rocket_work_for_test(T.world(0), 0, [], 0))
     T.check("the work begun on the rocket: %s" % work, work == e["work"])
     for name in ("Drum", "Disco"):
         got = rows(name)

@@ -13,6 +13,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
@@ -109,7 +110,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			// G-53: a rocket chair in the hands or under him
 			if (!bShowPrompt)
 			{
-				RawPrompt = ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				RawPrompt = ARocketCargo::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn())); // G-218: a part of the rocket
+				RawPrompt = RawPrompt.IsEmpty() ? ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn())) : RawPrompt;
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
