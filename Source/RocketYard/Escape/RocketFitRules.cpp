@@ -26,7 +26,8 @@ namespace RYFit
 		bLeft = bRight = false;
 		for (int I = 0; I < Num; ++I)
 		{
-			const double Kept = Params.size() >= size_t(PaKept + Num) ? Param(PaKept + I, 0) : 0;
+			// a job saved while this game still had another number of pieces is begun anew
+			const double Kept = Params.size() == size_t(PaKept + Num) ? Param(PaKept + I, 0) : 0;
 			Done[I] = Kept >= 0 ? Clamp(Kept / 240, 0, 1) : 0;
 		}
 		Rng.Seed(uint32_t(Clamp(Param(PaLook, 0), 0, 255)) * 31u + uint32_t(Number)); // whoever goes on finds the same board
@@ -183,275 +184,279 @@ namespace RYFit
 
 	// ------------------------------------------------------------------------------------------------------ 2, tail sheets
 
-	void FBlister::Lay()
+	void FSeam::Lay()
 	{
-		for (int I = 0; I < Num; ++I)
+		for (int I = 0; I < Cells; ++I)
 		{
-			Gate[I] = I == 0 ? Rng.Int(0, 2) : (Gate[I - 1] + Rng.Int(1, 2)) % 3;
-			// on the other side of the sheet than its gap
-			StartX[I] = Gate[I] == 0 ? Rng.Range(-18, -6) : Gate[I] == 1 ? Rng.Range(6, 18) : Rng.Range(-16, 16);
-			StartY[I] = Gate[I] == 2 ? Rng.Range(-9, -4) : Rng.Range(-8, 8);
+			Fill[I] = I % PerPiece < int(Done[I / PerPiece] * PerPiece + 0.5) ? 1 : 0;
+			Age[I] = 9;
 		}
-		Next();
+		bArc = false;
 	}
 
-	void FBlister::Next()
+	void FSeam::Work()
 	{
-		const int I = First();
-		if (I < Num)
+		Bad = std::fmax(0, Bad - Dt);
+		for (double& A : Age)
 		{
-			X = StartX[I];
-			Y = StartY[I];
+			A += Dt;
 		}
-		VX = VY = 0;
-	}
-
-	void FBlister::Work()
-	{
-		Popped += Dt;
-		const int I = First();
-		const double DX = X - HX, DY = Y - HY, D = Far(DX, DY);
-		if (bLeft && D < Palm)
+		const bool bInside = std::fabs(HX) < EndX + 1.5;
+		if (!bLeft || !bInside || std::fabs(HY - JointY(HX)) > Near)
 		{
-			if (D < 1.6 && Speed < 40)
+			if (bLeft && bArc && bInside)
 			{
-				// pressed right on its middle: it shoots off to any side
-				const double A = Rng.Range(0, 2 * Pi);
-				VX = 75 * std::cos(A);
-				VY = 75 * std::sin(A);
-				Slip(0, X, Y);
+				Bad = 0.8;
+				Slip(0, HX, HY); // it spatters on the bare sheet
 			}
-			else
-			{
-				const double Push = (Palm - D) * 55;
-				VX += DX / std::fmax(D, 0.5) * Push * Dt * 10;
-				VY += DY / std::fmax(D, 0.5) * Push * Dt * 10;
-			}
-		}
-		VX -= VX * 7 * Dt;
-		VY -= VY * 7 * Dt;
-		const double V = Far(VX, VY);
-		if (V > 90)
-		{
-			VX *= 90 / V;
-			VY *= 90 / V;
-		}
-		X += VX * Dt;
-		Y += VY * Dt;
-		if ((Side += V * Dt) > 9)
-		{
-			Side = 0;
-			Knock(KnTin, X, Y); // the sheet crackles
-		}
-		const int G = Gate[I];
-		const bool bOut = (G == 0 && X > SideX && std::fabs(Y) < GateHalf) || (G == 1 && X < -SideX && std::fabs(Y) < GateHalf) || (G == 2 && Y > SideY && std::fabs(X) < GateHalf);
-		if (bOut)
-		{
-			Popped = 0;
-			Knock(KnHiss, X, Y);
-			Piece(I);
-			Next();
+			bArc = false;
 			return;
 		}
-		if (std::fabs(X) > SideX) { X = Sign(X) * SideX; VX *= -0.4; }
-		if (std::fabs(Y) > SideY) { Y = Sign(Y) * SideY; VY *= -0.4; }
+		bArc = true;
+		if ((Crackle -= Dt) <= 0)
+		{
+			Crackle = 0.09;
+			Knock(KnWeld, HX, JointY(HX));
+		}
+		bool bOpen = false;
+		for (int I = 0; I < Cells; ++I)
+		{
+			if (Fill[I] >= 1 || std::fabs(CellX(I) - HX) > Reach)
+			{
+				continue;
+			}
+			bOpen = true;
+			if ((Fill[I] += Dt / Melts) >= 1)
+			{
+				Fill[I] = 1;
+				Age[I] = 0;
+				const int P = I / PerPiece;
+				int Closed = 0;
+				for (int K = 0; K < PerPiece; ++K)
+				{
+					Closed += Fill[P * PerPiece + K] >= 1 ? 1 : 0;
+				}
+				Done[P] = double(Closed) / PerPiece;
+				if (Closed == PerPiece)
+				{
+					Piece(P);
+				}
+			}
+		}
+		if (bOpen && Speed > Fast && Bad <= 0)
+		{
+			Bad = 0.8;
+			Slip(1, HX, HY);
+		}
 	}
 
-	void FBlister::BotHand(FBotHand& Hand)
+	void FSeam::BotHand(FBotHand& Hand)
 	{
-		double GX, GY;
-		GateAt(Gate[First()], GX, GY);
-		const double D = std::fmax(0.5, Far(GX - X, GY - Y)), UX = (GX - X) / D, UY = (GY - Y) / D;
-		const double BX = X - UX * 6.2, BY = Y - UY * 6.2; // behind it
-		const double TX = BX - Hand.X, TY = BY - Hand.Y, T = Far(TX, TY);
-		// is the hand on the far side already?
-		const bool bBehind = (X - Hand.X) * UX + (Y - Hand.Y) * UY > 3.5 && std::fabs((X - Hand.X) * UY - (Y - Hand.Y) * UX) < 2.5;
-		Hand.bLeft = bBehind;
-		const double S = std::fmin(T, bBehind ? 0.45 : 1.2);
-		if (T > 0.01)
-		{
-			Hand.X += TX / T * S;
-			Hand.Y += TY / T * S;
-		}
+		const double To = CellX(Gap()) + 1.0, Way = To - Hand.X;
+		const bool bThere = std::fabs(Way) < 2.6;
+		Hand.X += Clamp(Way, bThere ? -0.45 : -1.2, bThere ? 0.45 : 1.2);
+		Hand.Y = JointY(Hand.X);
+		Hand.bLeft = bThere && (bLeft || Speed < 14) && std::fabs(HY - JointY(HX)) < 1;
 	}
 
 	// ------------------------------------------------------------------------------------------------------ 3, sill
 
-	void FWedge::Lay()
+	void FSill::Lay()
 	{
-		for (int I = 0; I < Num; ++I)
-		{
-			Start[I][0] = -Rng.Range(4.5, 8);
-			Start[I][1] = -Rng.Range(4.5, 8);
-		}
-		const int I = First();
-		for (int S = 0; S < 2; ++S)
-		{
-			End[S] = I < Num ? Start[I][S] : 0;
-		}
+		Loose = Rng.Int(0, 1);
+		Shift = Rng.Range(1.5, 4) * (Rng.Unit() < 0.5 ? -1 : 1);
+		End = Done[0] >= 1 ? 0 : Rest;
 	}
 
-	void FWedge::Button(bool bRightOne, bool bOn)
+	void FSill::Button(bool bRightOne, bool bOn)
 	{
-		Side = HX < 0 ? 0 : 1;
-		const double At = Side == 0 ? -WedgeX : WedgeX;
 		if (bRightOne)
 		{
-			if (bOn)
-			{
-				End[Side] = std::fmax(-9, End[Side] - 1.1);
-				Knock(KnSqueak, At, -14);
-			}
 			return;
 		}
-		if (bOn)
-		{
-			Drawn = 0;
-			return;
-		}
-		if (Swing > 0.2)
-		{
-			End[Side] = std::fmin(4, End[Side] + Lift(Drawn));
-			End[1 - Side] = std::fmax(-9, End[1 - Side] - Lift(Drawn) * 0.15); // the beam tips on the other wedge
-			Swing = 0;
-			Knock(KnWood, At, -14);
-			if (End[Side] > 2.5)
-			{
-				Slip(0, At, 4); // far too high: the wedge jumps out
-				End[Side] = -4;
-			}
-		}
-		Drawn = 0;
-	}
-
-	void FWedge::Work()
-	{
-		Swing += Dt;
-		if (bLeft)
-		{
-			Drawn = std::fmin(1, Drawn + Dt / DrawTime);
-		}
-		else
-		{
-			Side = HX < 0 ? 0 : 1;
-		}
-		Rests = std::fabs(End[0]) <= Fit && std::fabs(End[1]) <= Fit && !bLeft ? Rests + Dt : 0;
-		if (Rests > 0.6)
-		{
-			const int I = First();
-			Rests = 0;
-			Piece(I);
-			Knock(KnThud, 0, 4);
-			if (I + 1 < Num)
-			{
-				End[0] = Start[I + 1][0];
-				End[1] = Start[I + 1][1];
-			}
-		}
-	}
-
-	void FWedge::BotHand(FBotHand& Hand)
-	{
-		if (bLeft)
-		{
-			const double Want = Clamp((-End[Side] - 0.5) / 3.0, 0, 1);
-			Hand.bLeft = Drawn < Want;
-			return;
-		}
-		if (Swing < 0.3 || bRight)
-		{
-			return;
-		}
-		const int S = std::fabs(End[0]) > std::fabs(End[1]) ? 0 : 1;
-		if (std::fabs(End[S]) <= Fit * 0.9)
-		{
-			return;
-		}
-		Hand.X = S == 0 ? -WedgeX : WedgeX;
-		Hand.Y = -10;
-		if (Side == S)
-		{
-			(End[S] < 0 ? Hand.bLeft : Hand.bRight) = true;
-		}
-	}
-
-	// ------------------------------------------------------------------------------------------------------ 4, hull sheets
-
-	void FStretch::Button(bool bRightOne, bool bOn)
-	{
+		Held = -1;
 		if (!bOn)
 		{
 			return;
 		}
-		if (!bRightOne)
+		if (Done[0] < 1)
 		{
-			Off = Edge - HX;
-			Knock(KnClick, Edge, HY);
+			Knock(KnClick, SideX(Loose), Mark + End);
 			return;
 		}
-		const int I = First();
-		const double Over = Edge - RibAt(I);
-		if (bLeft && Over >= 0 && Over <= Window && std::fabs(Sheet) <= Level)
+		const int I = HX < 0 ? 0 : 1;
+		if (Done[1 + I] < 1 && Far(HX - SideX(I), HY - Mark) < 12)
 		{
-			Knock(KnHammer, RibAt(I), 0);
-			Piece(I);
-		}
-		else
-		{
-			Slip(!bLeft ? 0 : Over < 0 ? 1 : 2, RibAt(I), 0); // the hook finds no edge
+			Held = I;
+			Last = std::atan2(HY - Mark, HX - SideX(I));
+			Knock(KnClick, SideX(I), Mark);
 		}
 	}
 
-	void FStretch::Work()
+	void FSill::Work()
 	{
-		Phase += Dt;
-		const int I = First();
-		if (!bLeft)
+		if (Done[0] < 1)
 		{
-			Edge += (Held() - Edge) * std::fmin(1, Dt * 9); // it springs back
-			Sheet *= 1 - 6 * Dt;
+			// it is heavy: it follows late and never lies quite still
+			Sag = 0.45 * std::sin(Time() * 1.6) + 0.25 * std::sin(Time() * 2.7 + 1);
+			const double Goal = bLeft ? Clamp(HY * 0.55 + Shift - Sag, Rest, 7) : Rest;
+			End += (Goal - End) * std::fmin(1, Dt * (bLeft ? 6 : 4));
+			Holds = bLeft && std::fabs(End) <= Fit * (Holds > 0 ? 1.6 : 1) ? Holds + Dt : 0;
+			if (Holds > HoldFor)
+			{
+				End = Holds = 0;
+				bLeft = false; // the bolt goes through; he lets go
+				Knock(KnThud, SideX(Loose), Mark);
+				Piece(0);
+			}
 			return;
 		}
-		// the farther from the last hook the harder it pulls back, and it trembles
-		const double Out = std::fmax(0, Edge - Held());
-		const double Goal = std::fmax(Held(), HX + Off - Out * 0.12) + 0.05 * Out * std::sin(Phase * 7);
-		Edge += (Goal - Edge) * std::fmin(1, Dt * 8);
-		Sheet += (HY - Sheet) * std::fmin(1, Dt * 8);
-		if (Edge > RibAt(I) + Tears)
+		if (Held < 0)
 		{
-			Slip(3, Edge, 0); // torn out of his glove
-			bLeft = false;
-			Edge -= 4;
+			return;
+		}
+		const double Now = std::atan2(HY - Mark, HX - SideX(Held));
+		const double By = Clamp(-Wrap(Now - Last), -0.35, 0.35);
+		Last = Now;
+		Angle[Held] += By;
+		if (By <= 0)
+		{
+			return; // backward it only rattles, that is what a ratchet is for
+		}
+		double& Tight = Done[1 + Held];
+		Tight = std::fmin(1, Tight + By / (2 * Pi) / Turns);
+		if ((Clicks += By) > Pi / 6)
+		{
+			Clicks = 0;
+			Knock(KnRatchet, SideX(Held), Mark);
+		}
+		if (Tight >= 1)
+		{
+			Knock(KnThud, SideX(Held), Mark);
+			Piece(1 + Held);
+			Held = -1;
 		}
 	}
 
-	void FStretch::BotHand(FBotHand& Hand)
+	void FSill::BotHand(FBotHand& Hand)
 	{
-		const int I = First();
+		if (Done[0] < 1)
+		{
+			Hand.bLeft = true;
+			Hand.Y += Clamp((Sag - Shift) / 0.55 - Hand.Y, -0.4, 0.4);
+			return;
+		}
+		if (Held < 0)
+		{
+			const int I = Done[1] < 1 ? 0 : 1;
+			Hand.X = SideX(I);
+			Hand.Y = Mark + 6;
+			Hand.bLeft = !bLeft && Far(HX - Hand.X, HY - Hand.Y) < 0.5;
+			return;
+		}
 		Hand.bLeft = true;
-		if (!bLeft)
+		Hand.X = SideX(Held) + 6 * std::cos(Last - 0.10);
+		Hand.Y = Mark + 6 * std::sin(Last - 0.10);
+	}
+
+	// ------------------------------------------------------------------------------------------------------ 4, hull sheets
+
+	void FRivet::Button(bool bRightOne, bool bOn)
+	{
+		if (bRightOne || !bOn)
 		{
-			Hand.X = Edge;
-			Hand.Y = 0;
 			return;
 		}
-		const double Want = RibAt(I) + 1.2;
-		Hand.X += Clamp((Want - Edge) * 0.2, -0.4, 0.4);
-		Hand.Y = 0;
-		Hand.bRight = !bRight && std::fabs(Edge - Want) < 0.7;
+		if (Done[0] < 1)
+		{
+			Knock(KnClick, Edge, 0);
+			return;
+		}
+		if (Jab < 0.12)
+		{
+			return;
+		}
+		Jab = 0;
+		for (int I = 0; I < 4; ++I)
+		{
+			if (Done[1 + I] < 1 && Far(HX - HoleX, HY - HoleY(I)) < Near)
+			{
+				Knock(KnHammer, HoleX, HoleY(I));
+				Piece(1 + I);
+				return;
+			}
+		}
+		Knock(KnTin, HX, HY);
+	}
+
+	void FRivet::Work()
+	{
+		Jab += Dt;
+		if (Done[0] >= 1)
+		{
+			return;
+		}
+		const double Start = From + 1.5, Goal = bLeft ? Clamp(HX, Start, Shut + 1) : Start; // let go, it rolls up again
+		Edge += Clamp((Goal - Edge) * 9, -Pulls, Pulls) * Dt;
+		if (Edge >= Shut - 0.4)
+		{
+			Edge = Shut;
+			bLeft = false; // now the rivet gun
+			Knock(KnThud, Shut, 0);
+			Piece(0);
+		}
+	}
+
+	void FRivet::BotHand(FBotHand& Hand)
+	{
+		if (Done[0] < 1)
+		{
+			Hand.bLeft = true;
+			Hand.X = std::fmin(28, Hand.X + 0.9);
+			return;
+		}
+		const int I = First() - 1;
+		const double DX = HoleX - Hand.X, DY = HoleY(I) - Hand.Y, D = Far(DX, DY);
+		if (D > 0.3)
+		{
+			Hand.X += DX / D * std::fmin(D, 0.8);
+			Hand.Y += DY / D * std::fmin(D, 0.8);
+		}
+		Hand.bLeft = !bLeft && D < 0.6 && Jab > 0.25;
 	}
 
 	// ------------------------------------------------------------------------------------------------------ 5, nose
 
-	void FLower::Lay()
+	void FCone::Lay()
 	{
-		X = Rng.Range(5, 9) * (Rng.Unit() < 0.5 ? -1 : 1);
+		const bool bSits = Done[0] >= 1;
+		X = bSits ? 0 : Rng.Range(5, 9) * (Rng.Unit() < 0.5 ? -1 : 1);
+		Y = bSits ? Bottom : Top;
+		Closes = Done[1] >= 1 ? 1 : 0;
 		Hook = 0;
-		Y = Top;
 	}
 
-	void FLower::Work()
+	void FCone::Button(bool bRightOne, bool bOn)
 	{
+		if (bOn && Done[0] >= 1 && Closes <= 0)
+		{
+			Closes = Dt;
+			Knock(KnRatchet, 0, Bottom);
+		}
+	}
+
+	void FCone::Work()
+	{
+		if (Done[0] >= 1)
+		{
+			if (Closes > 0 && (Closes += Dt / Snaps) >= 1)
+			{
+				Closes = 1;
+				Knock(KnHammer, 3, Bottom);
+				Piece(1);
+			}
+			return;
+		}
 		const double Want = Clamp(HX, -20, 20) - Hook;
 		Hook += Clamp(Want, -45 * Dt, 45 * Dt);
 		if ((Gust -= Dt) < 0)
@@ -461,7 +466,6 @@ namespace RYFit
 		}
 		VX += (-Pull * Pull * (X - Hook) - 0.25 * VX) * Dt;
 		X += VX * Dt;
-		bGoesDown = bLeft;
 		if (bLeft)
 		{
 			Y -= 6 * Dt;
@@ -470,33 +474,37 @@ namespace RYFit
 		{
 			Y = std::fmin(Top, Y + 9 * Dt);
 		}
-		if (Y > Ground())
+		if (Y > Bottom)
 		{
 			return;
 		}
-		const int I = First();
 		if (std::fabs(X) <= Fit && std::fabs(VX) < 14)
 		{
-			Knock(KnThud, 0, Ground());
-			Piece(I);
-			Y = Top;
-			X = Hook + Rng.Range(4, 7) * (Rng.Unit() < 0.5 ? -1 : 1);
-			VX = 0;
+			X = VX = 0;
+			Y = Bottom;
+			bLeft = bRight = false; // the clamp wants a press of its own
+			Knock(KnThud, 0, Bottom);
+			Piece(0);
 		}
 		else
 		{
-			Slip(std::fabs(X) > Fit ? 0 : 1, X, Ground());
-			Y = Ground() + 3.5;
+			Slip(std::fabs(X) > Fit ? 0 : 1, X, Bottom);
+			Y = Bottom + 3.5;
 			VX += Sign(X) * 14;
 		}
 	}
 
-	void FLower::BotHand(FBotHand& Hand)
+	void FCone::BotHand(FBotHand& Hand)
 	{
+		if (Done[0] >= 1)
+		{
+			Hand.bRight = !bRight;
+			return;
+		}
 		Hand.X = Clamp(-3.0 * VX / (Pull * Pull), -9, 9);
 		Hand.Y = 0;
-		Hand.bLeft = std::fabs(X) < 1.2 && std::fabs(VX) < 6 && (Y > Ground() + 1 || std::fabs(X) < 1);
-		Hand.bRight = !Hand.bLeft && Y < Ground() + 1.5;
+		Hand.bLeft = std::fabs(X) < 1.2 && std::fabs(VX) < 6 && (Y > Bottom + 1 || std::fabs(X) < 1);
+		Hand.bRight = !Hand.bLeft && Y < Bottom + 1.5;
 	}
 
 	// ------------------------------------------------------------------------------------------------------ 6, portholes
@@ -571,6 +579,7 @@ namespace RYFit
 			Angle[I] = 0;
 			Held = -1;
 			Knock(KnThud, SeatX(I), 0);
+			Knock(KnPop, SeatX(I), 0); // its latch
 			Piece(I);
 		}
 	}
@@ -825,23 +834,13 @@ namespace RYFit
 	{
 		for (int I = 0; I < Num; ++I)
 		{
-			const int P = Rng.Int(1 + I * 8, 5 + I * 8); // one on each third of the pipe
+			const int P = Rng.Int(2 + I * 12, 9 + I * 12); // one on each half of the pipe
 			LeakX[I] = Pipe[P][0];
 			LeakY[I] = Pipe[P][1];
 		}
 		for (bool& F : Foam)
 		{
 			F = false;
-		}
-	}
-
-	void FLeak::Tally(int& Of, int& Is) const
-	{
-		Of = Num;
-		Is = 0;
-		for (int I = 0; I < Num; ++I)
-		{
-			Is += Done[I] >= 1 ? 1 : 0;
 		}
 	}
 
@@ -947,52 +946,73 @@ namespace RYFit
 			BotAt = (BotAt + 1) % NumPoints;
 			return;
 		}
-		Hand.X += DX / D * std::fmin(D, 0.22);
-		Hand.Y += DY / D * std::fmin(D, 0.22);
+		Hand.X += DX / D * std::fmin(D, 0.4);
+		Hand.Y += DY / D * std::fmin(D, 0.4);
 	}
 
 	// ------------------------------------------------------------------------------------------------------ 9, tanks
 
 	void FRoll::Lay()
 	{
-		for (int I = 0; I < Num; ++I)
-		{
-			const double S = Rng.Unit() < 0.5 ? -1 : 1;
-			From[I] = 26 * S;
-			Goal[I] = (I == 0 ? 9 : -9) * S; // the first over one hump, the others over two
-		}
-		Next();
-	}
-
-	void FRoll::Next()
-	{
-		const int I = First();
-		X = I < Num ? From[I] : 9;
-		VX = 0;
+		const double S = Rng.Unit() < 0.5 ? -1 : 1;
+		Goal = 9 * S;
+		X = Done[0] >= 1 ? Goal : 26 * S;
+		Closes = Done[1] >= 1 ? 1 : 0;
+		HoseX = Done[2] >= 1 ? PlugX() : RestX();
+		HoseY = Done[2] >= 1 ? PlugY : RestY;
 	}
 
 	void FRoll::Button(bool bRightOne, bool bOn)
 	{
-		if (!bRightOne || !bOn)
+		if (!bOn || Done[0] < 1)
 		{
 			return;
 		}
-		const int I = First();
-		if (std::fabs(X - Goal[I]) <= Fit && std::fabs(VX) <= Slow)
+		if (Done[1] < 1)
 		{
-			Knock(KnHammer, Goal[I], Height(Goal[I]));
-			Piece(I);
-			Next();
+			if (Closes <= 0)
+			{
+				Closes = Dt;
+				Knock(KnRatchet, Goal, Axis);
+			}
 		}
-		else
+		else if (!bRightOne && Far(HX - HoseX, HY - HoseY) < 7)
 		{
-			Slip(std::fabs(X - Goal[I]) > Fit ? 0 : 1, X, Height(X) + 6);
-			VX += Sign(X - Goal[I]) * 6;
+			bHose = true;
+			Knock(KnClick, HoseX, HoseY);
 		}
 	}
 
 	void FRoll::Work()
 	{
+		if (Done[0] >= 1 && Done[1] < 1)
+		{
+			if (Closes > 0 && (Closes += Dt / Snaps) >= 1)
+			{
+				Closes = 1;
+				bLeft = false; // the hose wants a press of its own
+				Knock(KnHammer, Goal, Axis + Radius);
+				Piece(1);
+			}
+			return;
+		}
+		if (Done[0] >= 1)
+		{
+			bHose = bHose && bLeft;
+			const double Way = std::fmin(1, Dt * (bHose ? 11 : 5));
+			HoseX += ((bHose ? HX : RestX()) - HoseX) * Way;
+			HoseY += ((bHose ? HY : RestY) - HoseY) * Way;
+			if (bHose && Far(HoseX - PlugX(), HoseY - PlugY) < Plugs)
+			{
+				HoseX = PlugX();
+				HoseY = PlugY;
+				bHose = false;
+				Knock(KnPop, HoseX, HoseY);
+				Knock(KnHiss, HoseX, HoseY);
+				Piece(2);
+			}
+			return;
+		}
 		const double Slope = 0.768 * std::sin(2 * Pi * (X + 27) / 18);
 		double A = -90 * Slope / (1 + Slope * Slope) - 0.35 * VX;
 		bPushes = bLeft && std::fabs(HX - X) < Reach;
@@ -1002,7 +1022,6 @@ namespace RYFit
 		}
 		VX += A * Dt;
 		X += VX * Dt;
-		Turned += VX * Dt / 6.5;
 		if (std::fabs(X) > End)
 		{
 			if (std::fabs(VX) > 12)
@@ -1012,23 +1031,44 @@ namespace RYFit
 			X = Sign(X) * End;
 			VX *= -0.3;
 		}
+		Rests = std::fabs(X - Goal) <= Fit && std::fabs(VX) <= Slow ? Rests + Dt : 0;
+		if (Rests > 0.15)
+		{
+			X = Goal;
+			VX = 0;
+			bLeft = bPushes = false;
+			Knock(KnThud, X, Height(X));
+			Piece(0);
+		}
 	}
 
 	void FRoll::BotHand(FBotHand& Hand)
 	{
-		const int I = First();
-		const double G = Goal[I];
+		if (Done[0] >= 1 && Done[1] < 1)
+		{
+			Hand.bLeft = !bLeft;
+			return;
+		}
+		if (Done[0] >= 1)
+		{
+			const double DX = (bHose ? PlugX() : HoseX) - Hand.X, DY = (bHose ? PlugY : HoseY) - Hand.Y, D = Far(DX, DY);
+			if (D > 0.05)
+			{
+				Hand.X += DX / D * std::fmin(D, 0.6);
+				Hand.Y += DY / D * std::fmin(D, 0.6);
+			}
+			Hand.bLeft = bHose || (!bLeft && D < 1);
+			return;
+		}
 		Hand.bLeft = true;
 		Hand.Y = -2;
-		if (std::fabs(X - G) < 7)
+		if (std::fabs(X - Goal) < 7)
 		{
-			// in the right hollow: he brakes it
-			Hand.X = X + Clamp(-VX * 0.5, -8, 8);
-			Hand.bRight = !bRight && std::fabs(X - G) < Fit * 0.8 && std::fabs(VX) < Slow * 0.7;
+			Hand.X = X + Clamp(-VX * 0.5, -8, 8); // in the right hollow: he brakes it
 			return;
 		}
 		// he pushes the way it goes, and at rest toward the goal
-		const double Way = std::fabs(VX) < 1.5 ? Sign(G - X) : Sign(VX);
+		const double Way = std::fabs(VX) < 1.5 ? Sign(Goal - X) : Sign(VX);
 		Hand.X = X + Way * 8;
 	}
 
@@ -1046,7 +1086,7 @@ namespace RYFit
 			return;
 		}
 		const int I = HX < -8.5 ? 0 : HX > 8.5 ? 2 : 1;
-		if (Done[I] < 1 && std::fabs(HY - CrankY) < 9)
+		if (Done[I] < 1 && std::fabs(HY - CrankY) < 12)
 		{
 			Held = I;
 			Last = std::atan2(HY - CrankY, HX - JackX(I));
@@ -1124,39 +1164,44 @@ namespace RYFit
 
 	void FTune::Lay()
 	{
+		// how far beside his hand the chip sits in the tweezers: it never starts over its socket
+		OffX = Rng.Range(9, 15) * (Rng.Unit() < 0.5 ? -1 : 1);
+		OffY = Rng.Range(-9, 5);
+		ChipX = Done[0] >= 1 ? 0 : OffX;
+		ChipY = Done[0] >= 1 ? SocketY : OffY;
 		for (int K = 0; K < 3; ++K)
 		{
-			Start[K] = K == 2 ? 0.5 : Rng.Range(0.05, 0.25);
-		}
-		for (int R = 0; R < Num; ++R)
-		{
-			for (int K = 0; K < 3; ++K)
+			Knob[K] = K == 2 ? 0.5 : Rng.Range(0.05, 0.25);
+			do
 			{
-				const double Before = R == 0 ? Start[K] : Goal[R - 1][K];
-				double New = Before;
-				while (K < KnobsOf(R) && std::fabs(New - Before) < 0.28)
-				{
-					New = Rng.Range(0.08, 0.92);
-				}
-				Goal[R][K] = New;
+				Goal[K] = Rng.Range(0.08, 0.92);
 			}
+			while (std::fabs(Goal[K] - Knob[K]) < 0.28);
+			Knob[K] = IsDone() ? Goal[K] : Knob[K];
 		}
-		const int R = First();
-		for (int K = 0; K < 3; ++K)
-		{
-			Knob[K] = R == 0 || R >= Num ? (R == 0 ? Start[K] : Goal[Num - 1][K]) : Goal[R - 1][K];
-		}
+		On = IsDone() ? 1 : 0;
 	}
 
 	bool FTune::Matches(double Ease) const
 	{
-		const int R = First();
-		bool bAll = R < Num;
+		bool bAll = On >= 1;
 		for (int K = 0; bAll && K < 3; ++K)
 		{
-			bAll = std::fabs(Knob[K] - Goal[R][K]) <= Fit * Ease;
+			bAll = std::fabs(Knob[K] - Goal[K]) <= Fit * Ease;
 		}
 		return bAll;
+	}
+
+	int FTune::PadAt() const
+	{
+		for (int I = 0; I < Pads; ++I)
+		{
+			if (Done[1 + I] < 1 && Far(HX - PadX(I), HY - PadY(I)) < PadFit)
+			{
+				return I;
+			}
+		}
+		return -1;
 	}
 
 	void FTune::Button(bool bRightOne, bool bOn)
@@ -1166,11 +1211,29 @@ namespace RYFit
 			return;
 		}
 		Held = -1;
-		if (!bOn || First() >= Num)
+		if (!bOn)
 		{
 			return;
 		}
-		for (int K = 0; K < KnobsOf(First()); ++K)
+		if (Done[0] < 1)
+		{
+			const double D = Far(ChipX, ChipY - SocketY);
+			if (D <= ChipFit)
+			{
+				ChipX = 0;
+				ChipY = SocketY;
+				bLeft = false; // now the soldering iron
+				Knock(KnPop, 0, SocketY);
+				Piece(0);
+			}
+			else if (D < 9 && Lifts <= 0)
+			{
+				Lifts = 0.5;
+				Slip(0, ChipX, ChipY); // a leg stands beside its hole
+			}
+			return;
+		}
+		for (int K = 0; On >= 1 && K < 3; ++K)
 		{
 			if (Far(HX - KnobX(K), HY - KnobY) < 8)
 			{
@@ -1183,6 +1246,43 @@ namespace RYFit
 
 	void FTune::Work()
 	{
+		if (Done[0] < 1)
+		{
+			Lifts = std::fmax(0, Lifts - Dt);
+			const double Way = std::fmin(1, Dt * 9);
+			ChipX += (HX + OffX + 0.5 * std::sin(Time() * 1.9) - ChipX) * Way;
+			ChipY += (HY + OffY + 0.4 * std::sin(Time() * 2.6 + 1) - ChipY) * Way;
+			return;
+		}
+		if (!IsSoldered())
+		{
+			const int I = bLeft ? PadAt() : -1;
+			if (I < 0)
+			{
+				Ticks = 0;
+				return;
+			}
+			if ((Ticks -= Dt) <= 0)
+			{
+				Ticks = 0.14;
+				Knock(KnSolder, PadX(I), PadY(I));
+			}
+			if ((Done[1 + I] += Dt / Solders) >= 1)
+			{
+				Piece(1 + I);
+				Ticks = 0;
+			}
+			return;
+		}
+		if (On < 1)
+		{
+			if ((On += Dt / 0.7) >= 1)
+			{
+				On = 1;
+				Knock(KnPop, 0, 5);
+			}
+			return;
+		}
 		if (Held >= 0)
 		{
 			const double Now = std::atan2(HY - KnobY, HX - KnobX(Held));
@@ -1198,26 +1298,49 @@ namespace RYFit
 		Holds = Matches(Holds > 0 ? 1.3 : 1) ? Holds + Dt : 0;
 		if (Holds > HoldFor)
 		{
-			Holds = 0;
 			Knock(KnPop, 0, 5);
-			Piece(First());
+			Piece(Tuned);
 		}
 	}
 
 	void FTune::BotHand(FBotHand& Hand)
 	{
-		const int R = First();
-		if (Held >= 0 && std::fabs(Knob[Held] - Goal[R][Held]) > Fit * 0.4)
+		if (Done[0] < 1)
 		{
-			const double By = Clamp((Goal[R][Held] - Knob[Held]) * 2, -0.12, 0.12);
+			const double DX = -ChipX, DY = SocketY - ChipY, D = Far(DX, DY);
+			Hand.X += Clamp(DX * 0.1, -0.5, 0.5);
+			Hand.Y += Clamp(DY * 0.1, -0.5, 0.5);
+			Hand.bLeft = !bLeft && D < ChipFit * 0.6;
+			return;
+		}
+		if (!IsSoldered())
+		{
+			const int I = First() - 1;
+			const double DX = PadX(I) - Hand.X, DY = PadY(I) - Hand.Y, D = Far(DX, DY);
+			if (D > 0.05)
+			{
+				Hand.X += DX / D * std::fmin(D, 0.6);
+				Hand.Y += DY / D * std::fmin(D, 0.6);
+			}
+			Hand.bLeft = D < 1;
+			return;
+		}
+		if (On < 1)
+		{
+			Hand.bLeft = false;
+			return;
+		}
+		if (Held >= 0 && std::fabs(Knob[Held] - Goal[Held]) > Fit * 0.4)
+		{
+			const double By = Clamp((Goal[Held] - Knob[Held]) * 2, -0.12, 0.12);
 			Hand.bLeft = true;
 			Hand.X = KnobX(Held) + 5 * std::cos(Last - By);
 			Hand.Y = KnobY + 5 * std::sin(Last - By);
 			return;
 		}
-		for (int K = 0; Held < 0 && K < KnobsOf(R); ++K)
+		for (int K = 0; Held < 0 && K < 3; ++K)
 		{
-			if (std::fabs(Knob[K] - Goal[R][K]) > Fit * 0.5)
+			if (std::fabs(Knob[K] - Goal[K]) > Fit * 0.5)
 			{
 				Hand.X = KnobX(K) + 5;
 				Hand.Y = KnobY;
@@ -1229,142 +1352,158 @@ namespace RYFit
 
 	// ------------------------------------------------------------------------------------------------------ 12, thrusters
 
-	void FPuff::Lay()
+	void FIgnite::Lay()
 	{
-		for (int I = 0; I < Num; ++I)
+		const int By = Rng.Int(1, 2); // no lead goes straight across
+		for (int I = 0; I < Leads; ++I)
 		{
-			Speeds[I] = Rng.Range(1.3, 2.3);
-			Amp[I] = Rng.Range(0.12, 0.34);
-			Shift[I] = Rng.Range(0, 2 * Pi);
+			Pole[I] = (I + By) % Leads;
+			PlugX[I] = Done[I] >= 1 ? PoleX : RestX;
+			PlugY[I] = RowY(Done[I] >= 1 ? Pole[I] : I);
 		}
+		// what is kept of the test is only how it looks to the others; it is begun anew
+		bOn = Done[Leads] > 0;
+		Gauge = bOn ? 0.6 : 0;
+		Holds = 0;
 	}
 
-	void FPuff::Tally(int& Of, int& Is) const
+	void FIgnite::PlugIn(int I)
 	{
-		Of = Num;
-		Is = 0;
-		for (int I = 0; I < Num; ++I)
-		{
-			Is += Done[I] >= 1 ? 1 : 0;
-		}
+		PlugX[I] = PoleX;
+		PlugY[I] = RowY(Pole[I]);
+		Held = -1;
+		Knock(KnPop, PlugX[I], PlugY[I]);
+		Piece(I);
 	}
 
-	void FPuff::Button(bool bRightOne, bool bOn)
+	void FIgnite::Button(bool bRightOne, bool bPress)
 	{
 		if (bRightOne)
 		{
 			return;
 		}
-		if (bOn)
+		if (IsPlugged())
 		{
-			Steam = Dt;
-			return;
-		}
-		if (Steam <= 0)
-		{
-			return;
-		}
-		const double F = Force(Steam);
-		Steam = 0;
-		for (FRing& R : Rings)
-		{
-			if (R.Age < 0)
+			if (bPress && !bOn && Far(HX - LeverX, HY - LeverY) < 8)
 			{
-				R.X = FromX + Length * std::cos(Angle);
-				R.Y = FromY + Length * std::sin(Angle);
-				R.VX = F * std::cos(Angle);
-				R.VY = F * std::sin(Angle);
-				R.Age = 0;
-				Knock(KnHiss, R.X, R.Y);
+				bOn = true;
+				bLeft = false; // the test wants a press of its own
+				Knock(KnClick, LeverX, LeverY);
+			}
+			return;
+		}
+		if (bPress)
+		{
+			double Best = 6.5;
+			for (int I = 0; I < Leads; ++I)
+			{
+				const double D = Far(HX - PlugX[I] + 2, HY - PlugY[I] + 2); // by its body, it hangs down to the left
+				if (Done[I] < 1 && D < Best)
+				{
+					Best = D;
+					Held = I;
+				}
+			}
+			if (Held >= 0)
+			{
+				Knock(KnClick, PlugX[Held], PlugY[Held]);
+			}
+			return;
+		}
+		const int I = Held;
+		Held = -1;
+		for (int P = 0; I >= 0 && P < Leads; ++P)
+		{
+			if (Far(PlugX[I] - PoleX, PlugY[I] - RowY(P)) < Near)
+			{
+				if (Pole[I] == P)
+				{
+					PlugIn(I);
+				}
+				else
+				{
+					Slip(0, PoleX, RowY(P)); // the wrong colour: a spark
+				}
 				return;
 			}
 		}
 	}
 
-	void FPuff::Work()
+	void FIgnite::Work()
 	{
-		const double Want = Clamp(std::atan2(HY - FromY, std::fmax(1, HX - FromX)), -0.3, 1.2);
-		Angle += (Want - Angle) * std::fmin(1, Dt * 9); // it is heavy
-		for (int I = 0; I < Num; ++I)
+		for (int I = 0; I < Leads; ++I)
 		{
-			Sway[I] = Amp[I] * std::sin(Time() * Speeds[I] + Shift[I]);
-		}
-		if (Steam > 0 && (Steam += Dt) > Bursts)
-		{
-			Steam = 0;
-			bLeft = false;
-			Slip(0, FromX, FromY); // it blows off
-		}
-		for (FRing& R : Rings)
-		{
-			if (R.Age < 0)
+			if (Done[I] >= 1)
 			{
 				continue;
 			}
-			R.Age += Dt;
-			R.VX -= R.VX * 0.5 * Dt;
-			R.VY += (-R.VY * 0.5 - 14) * Dt;
-			R.X += R.VX * Dt;
-			R.Y += R.VY * Dt;
-			for (int I = 0; I < Num; ++I)
+			const double Way = std::fmin(1, Dt * (I == Held ? 14 : 6));
+			PlugX[I] += ((I == Held ? HX : RestX) - PlugX[I]) * Way;
+			PlugY[I] += ((I == Held ? HY : RowY(I)) - PlugY[I]) * Way;
+			if (I == Held && Far(PlugX[I] - PoleX, PlugY[I] - RowY(Pole[I])) < Snaps)
 			{
-				double X, Y;
-				CanAt(I, X, Y);
-				if (Done[I] < 1 && Far(R.X - X, R.Y - Y) < Hits)
-				{
-					Knock(KnTin, X, Y);
-					Piece(I);
-					R.Age = -1;
-					break;
-				}
-			}
-			if (R.Age > 2 || std::fabs(R.X) > 40 || R.Y < -24 || R.Y > 24)
-			{
-				R.Age = -1;
+				PlugIn(I);
+				bLeft = false;
 			}
 		}
-	}
-
-	void FPuff::BotHand(FBotHand& Hand)
-	{
-		int I = 0;
-		while (I < Num && Done[I] >= 1)
-		{
-			++I;
-		}
-		if (I >= Num)
+		if (!IsPlugged())
 		{
 			return;
 		}
-		// tries angles on paper: where is the tin when the ring gets there
-		const double F = Force(Full);
-		double Best = 1e9, Good = Angle;
-		for (double A = -0.2; A < 1.15; A += 0.02)
+		const bool bFeeds = bOn && bLeft;
+		Rate += ((bFeeds ? 0.6 : -0.5) - Rate) * std::fmin(1, Dt * 6);
+		Gauge = Clamp(Gauge + Rate * Dt, 0, 1);
+		if (bOn && Gauge > 0.08 && (Roars -= Dt) <= 0)
 		{
-			double X = FromX + Length * std::cos(A), Y = FromY + Length * std::sin(A), VX = F * std::cos(A), VY = F * std::sin(A);
-			for (double T = 0; T < 1.2; T += Dt * 2)
+			Roars = 0.22;
+			Knock(KnFlame, -9, -13);
+		}
+		if (Gauge >= RedFrom)
+		{
+			Gauge = 0.2;
+			Rate = Holds = 0;
+			bLeft = false;
+			Slip(1, -9, -13); // it blows off
+		}
+		Holds = Gauge >= GreenFrom && Gauge <= GreenTo ? Holds + Dt : std::fmax(0, Holds - Dt * 0.4);
+		Done[Leads] = std::fmin(0.95, Holds / HoldFor);
+		if (Holds >= HoldFor)
+		{
+			Knock(KnThud, -9, -13);
+			Piece(Leads);
+		}
+	}
+
+	void FIgnite::BotHand(FBotHand& Hand)
+	{
+		auto Go = [&Hand](double X, double Y)
+		{
+			const double DX = X - Hand.X, DY = Y - Hand.Y, D = Far(DX, DY);
+			if (D > 0.05)
 			{
-				VX -= VX * 0.5 * Dt * 2;
-				VY += (-VY * 0.5 - 14) * Dt * 2;
-				X += VX * Dt * 2;
-				Y += VY * Dt * 2;
-				const double S = Amp[I] * std::sin((Time() + T) * Speeds[I] + Shift[I]);
-				const double D = Far(X - CanX(I) - String * std::sin(S), Y - Line + String * std::cos(S));
-				if (D < Best)
-				{
-					Best = D;
-					Good = A;
-				}
+				Hand.X += DX / D * std::fmin(D, 0.6);
+				Hand.Y += DY / D * std::fmin(D, 0.6);
 			}
-		}
-		Hand.X = FromX + 30 * std::cos(Good);
-		Hand.Y = FromY + 30 * std::sin(Good);
-		bool bFlying = false;
-		for (const FRing& R : Rings)
+			return D;
+		};
+		if (!IsPlugged())
 		{
-			bFlying |= R.Age >= 0;
+			if (Held >= 0)
+			{
+				Hand.bLeft = true;
+				Go(PoleX, RowY(Pole[Held]));
+				return;
+			}
+			const int I = First();
+			Hand.bLeft = Go(PlugX[I] - 2, PlugY[I] - 2) < 0.5 && !bLeft;
+			return;
 		}
-		Hand.bLeft = !bFlying && !(Steam >= Full && std::fabs(Angle - Good) < 0.02);
+		if (!bOn)
+		{
+			Hand.bLeft = Go(LeverX, LeverY) < 1 && !bLeft;
+			return;
+		}
+		Hand.bLeft = Gauge + Rate * 0.12 < (GreenFrom + GreenTo) / 2;
 	}
 
 	// ------------------------------------------------------------------------------------------------------
@@ -1374,17 +1513,17 @@ namespace RYFit
 		switch (Number)
 		{
 		case 1: return std::make_unique<FSpring>();
-		case 2: return std::make_unique<FBlister>();
-		case 3: return std::make_unique<FWedge>();
-		case 4: return std::make_unique<FStretch>();
-		case 5: return std::make_unique<FLower>();
+		case 2: return std::make_unique<FSeam>();
+		case 3: return std::make_unique<FSill>();
+		case 4: return std::make_unique<FRivet>();
+		case 5: return std::make_unique<FCone>();
 		case 6: return std::make_unique<FPorthole>();
 		case 7: return std::make_unique<FPipes>();
 		case 8: return std::make_unique<FLeak>();
 		case 9: return std::make_unique<FRoll>();
 		case 10: return std::make_unique<FJacks>();
 		case 11: return std::make_unique<FTune>();
-		case 12: return std::make_unique<FPuff>();
+		case 12: return std::make_unique<FIgnite>();
 		default: return nullptr;
 		}
 	}

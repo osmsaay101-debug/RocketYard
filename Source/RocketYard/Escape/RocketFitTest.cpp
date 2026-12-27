@@ -83,6 +83,14 @@ bool FRYRocketFitTest::RunTest(const FString& Parameters)
 			Next.Play(90.0);
 			TestTrue(FString::Printf(TEXT("game %d, look %d: taken over"), Number, Look), Next.bSame && Next.Mine->Outcome == 1);
 		}
+		// a job that was saved before the games were changed (G-232): so many pieces each had then
+		static constexpr int32 Were[] = { 3, 4, 3, 4, 3, 3, 16, 3, 3, 3, 3, 5 };
+		std::vector<float> Old(1 + Were[Number - 1], 0.f);
+		Old[1] = 240.f;
+		FRun Resumed(Number, Old);
+		TestTrue(FString::Printf(TEXT("game %d: an old save begins anew or keeps its first piece"), Number), (Resumed.Mine->Done[0] >= 1) == (Resumed.Mine->Num == Were[Number - 1]));
+		Resumed.Play(90.0);
+		TestTrue(FString::Printf(TEXT("game %d: an old save can be finished"), Number), Resumed.bSame && Resumed.Mine->Outcome == 1);
 		AddInfo(FString::Printf(TEXT("fitting game %d: %.1f s at most"), Number, Longest));
 	}
 

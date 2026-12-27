@@ -17,13 +17,16 @@ namespace RocketFitView
 {
 	// The models of Tools/Blender/build_rocket_fit_g216.py are made for these places
 	const TCHAR* const Models[] = {
-		TEXT("LegBoard"), TEXT("LegRod"), TEXT("LegSpring"), TEXT("LegPin"), TEXT("TailSheet"), TEXT("Blister"), TEXT("Gate"), TEXT("SillBoard"), TEXT("SillBeam"), TEXT("SillPost"),
-		TEXT("LevelBubble"), TEXT("WedgeL"), TEXT("HullBoard"), TEXT("HullSheet"), TEXT("HullCurl"), TEXT("HullHook"), TEXT("NoseBoard"), TEXT("NoseRing1"), TEXT("NoseRing2"), TEXT("NoseRing3"),
-		TEXT("NoseRope"), TEXT("NoseHook"), TEXT("PortBoard"), TEXT("PortGlass"), TEXT("PipeBoard"), TEXT("PipeStraight"), TEXT("PipeElbow"), TEXT("PipeTee"), TEXT("PipeFuel_Straight"),
-		TEXT("PipeFuel_Elbow"), TEXT("PipeFuel_Tee"), TEXT("OxyBoard"), TEXT("Sponge"), TEXT("Foam_A"), TEXT("Foam_B"), TEXT("Foam_C"), TEXT("LeakBubble"), TEXT("TapeRoll"), TEXT("TapeWrap"),
-		TEXT("RollBoard"), TEXT("RollTank"), TEXT("RollLatch"), TEXT("EngineBoard"), TEXT("EngineBlock"), TEXT("Jack"), TEXT("JackScrew"), TEXT("JackHead"), TEXT("TvBoard"), TEXT("TvKnob"),
-		TEXT("TvTick"), TEXT("TvLamp"), TEXT("PuffBoard"), TEXT("PuffNozzle"), TEXT("PuffCan"), TEXT("PuffRing"),
-		TEXT("Hand"), TEXT("Sleeve"), TEXT("Hammer") };
+		TEXT("LegBoard"), TEXT("LegRod"), TEXT("LegSpring"), TEXT("LegPin"), TEXT("SeamBoard"), TEXT("SeamBead"), TEXT("SillBoard"), TEXT("SillBeam"),
+		TEXT("LevelBubble"), TEXT("SillBolt"), TEXT("HullBoard"), TEXT("HullSheet"), TEXT("HullCurl"), TEXT("HullEdge"), TEXT("RivetHead"),
+		TEXT("NoseBoard"), TEXT("NoseCone"), TEXT("NoseRope"), TEXT("NoseHook"), TEXT("NoseClamp"), TEXT("NoseLever"), TEXT("PortBoard"), TEXT("PortGlass"),
+		TEXT("PipeBoard"), TEXT("PipeStraight"), TEXT("PipeElbow"), TEXT("PipeTee"), TEXT("PipeFuel_Straight"), TEXT("PipeFuel_Elbow"), TEXT("PipeFuel_Tee"),
+		TEXT("OxyBoard"), TEXT("Sponge"), TEXT("Foam_A"), TEXT("Foam_B"), TEXT("Foam_C"), TEXT("LeakBubble"), TEXT("TapeRoll"), TEXT("TapeWrap"),
+		TEXT("RollBoard"), TEXT("RollTank"), TEXT("RollLatch"), TEXT("HoseEnd"), TEXT("HoseBit"), TEXT("EngineBoard"), TEXT("EngineBlock"), TEXT("Jack"),
+		TEXT("JackScrew"), TEXT("JackHead"), TEXT("TvBoard"), TEXT("TvKnob"), TEXT("TvTick"), TEXT("TvLamp"), TEXT("ChipBoard"), TEXT("Chip"),
+		TEXT("SolderDot"), TEXT("TestBoard"), TEXT("PuffNozzle"), TEXT("TestFlame"), TEXT("TestNeedle"), TEXT("TestLever"), TEXT("PoleR"), TEXT("PoleB"),
+		TEXT("PoleY"), TEXT("PlugR"), TEXT("PlugB"), TEXT("PlugY"), TEXT("LeadR"), TEXT("LeadB"), TEXT("LeadY"), TEXT("Hand"), TEXT("Sleeve"),
+		TEXT("Hammer"), TEXT("Torch"), TEXT("Iron"), TEXT("RivetGun"), TEXT("Tweezers"), TEXT("Ratchet"), TEXT("Mark") };
 
 	constexpr float SeenFrom = 2500.f; // cm
 	/** Where the arms come from: out to the player, aside and below the picture (cm). The hand itself is always at what it holds */
@@ -38,7 +41,8 @@ namespace RocketFitView
 	FQuat Roll(double Degrees) { return FRotator(0.0, 0.0, Degrees).Quaternion(); }
 	/** Its face while it waits, at the lower right edge of the picture: nothing that is worked at lies there */
 	const FVector HammerWaits = At(14.0, 24.5, -11.0);
-
+	/** From a tool's tip to its grip, and from a plug to its tail (TOOL and PLUG of the Blender script) */
+	const FVector ToolWay = At(0.48, 0.52, -0.71).GetSafeNormal(), PlugWay = At(0.55, -0.55, -0.63).GetSafeNormal();
 
 	/** The worker's eye is half a metre away: the puffs of URYTactileFX are opaque balls of 10-20 cm and would cover all he sees */
 	FRYBurstParams Grit(const FLinearColor& Color, int32 Count)
@@ -51,6 +55,20 @@ namespace RocketFitView
 	{
 		FRYBurstParams P = FRYBurstParams::Steam(Count);
 		P.Speed = 150.f; P.Life = 0.5f; P.SizeCm = 0.8f; P.EndSizeScale = 2.2f;
+		return P;
+	}
+	/** Small glowing bits that fall */
+	FRYBurstParams Glints(int32 Count, float Speed)
+	{
+		FRYBurstParams P = FRYBurstParams::WeldSparks(Count);
+		P.Speed = Speed; P.Gravity = 500.f; P.Life = 0.4f; P.SizeCm = 0.35f; P.EndSizeScale = 0.3f;
+		return P;
+	}
+	/** A thin thread of smoke */
+	FRYBurstParams Wisp(const FLinearColor& Color, int32 Count)
+	{
+		FRYBurstParams P = FRYBurstParams::Smoke(Color, Count);
+		P.Speed = 22.f; P.Gravity = -30.f; P.Life = 0.9f; P.SizeCm = 0.5f; P.EndSizeScale = 2.6f;
 		return P;
 	}
 }
@@ -110,6 +128,16 @@ ARocketFitView::ARocketFitView()
 	WorkLight->SetSourceRadius(8.f);
 	WorkLight->SetCastShadows(false);
 	WorkLight->SetVisibility(false);
+
+	// What burns: the welding arc, the thruster's flame
+	WorkGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("WorkGlow"));
+	WorkGlow->SetupAttachment(RootComponent);
+	WorkGlow->SetMobility(EComponentMobility::Movable);
+	WorkGlow->SetIntensityUnits(ELightUnits::Candelas);
+	WorkGlow->SetAttenuationRadius(70.f);
+	WorkGlow->SetSpecularScale(0.4f);
+	WorkGlow->SetCastShadows(false);
+	WorkGlow->SetVisibility(false);
 
 	for (const TCHAR* Name : RocketFitView::Models)
 	{
@@ -177,7 +205,12 @@ UStaticMeshComponent* ARocketFitView::Put(const TCHAR* Mesh, const FTransform& W
 		Kind->Shown.Add(New);
 	}
 	UStaticMeshComponent* Piece = Kind->Shown[Kind->Used++];
+	const bool bTurnsOver = (Piece->GetRelativeScale3D().Y < 0.0) != (Where.GetScale3D().Y < 0.0);
 	Piece->SetRelativeTransform(Where);
+	if (bTurnsOver)
+	{
+		Piece->MarkRenderStateDirty(); // a right hand becomes a left one: its kept draw commands would show it inside out
+	}
 	Piece->SetVisibility(true);
 	return Piece;
 }
@@ -231,6 +264,39 @@ void ARocketFitView::PutHammer(const FVector& Contact, const FVector& Strike, co
 	PutHand(Pose.TransformPosition(Head + Handle * 15.0), Pose.GetRotation().RotateVector(-Handle));
 }
 
+void ARocketFitView::PutTool(const TCHAR* Mesh, const FVector& Tip)
+{
+	using namespace RocketFitView;
+	Put(Mesh, FTransform(Tip));
+	PutHand(Tip + ToolWay * 14.0, -ToolWay);
+}
+
+void ARocketFitView::PutMark(const FVector& Where, double Size, const FLinearColor& Color, bool bBeats)
+{
+	const float Beat = bBeats ? 0.5f + 0.5f * FMath::Sin(static_cast<float>(Clock) * 7.f) : 0.5f;
+	Tint(Put(TEXT("Mark"), FTransform(FQuat::Identity, Where, FVector(Size * (1.0 + 0.08 * Beat)))), Color, 1.2f + 1.6f * Beat);
+}
+
+void ARocketFitView::PutLine(const TCHAR* Bit, const FVector& A, const FVector& B, const FVector& C, const FVector& D, int32 Count)
+{
+	FVector From = A;
+	for (int32 I = 1; I <= Count; ++I)
+	{
+		const double T = static_cast<double>(I) / Count, S = 1.0 - T;
+		const FVector To = A * (S * S * S) + B * (3.0 * S * S * T) + C * (3.0 * S * T * T) + D * (T * T * T);
+		Put(Bit, FTransform(FRotationMatrix::MakeFromZ(To - From).ToQuat(), From, FVector(1.0, 1.0, FMath::Max(0.05, (To - From).Size()))));
+		From = To;
+	}
+}
+
+void ARocketFitView::Shine(const FVector& Where, const FLinearColor& Color, float Candelas)
+{
+	WorkGlow->SetRelativeLocation(Where);
+	WorkGlow->SetLightColor(Color);
+	WorkGlow->SetIntensity(Candelas);
+	WorkGlow->SetVisibility(true);
+}
+
 float ARocketFitView::Slide(float& Now, double Goal, float Speed) const
 {
 	Now = bFresh ? static_cast<float>(Goal) : FMath::FInterpTo(Now, static_cast<float>(Goal), Step, Speed);
@@ -244,6 +310,7 @@ void ARocketFitView::Draw(const RYFit::FGame& Game, bool bHands)
 		Kind.Value.Used = 0;
 	}
 	Tinted.Reset();
+	WorkGlow->SetVisibility(false);
 	Clock += Step;
 	if (Game.Number != Board)
 	{
@@ -254,17 +321,17 @@ void ARocketFitView::Draw(const RYFit::FGame& Game, bool bHands)
 	switch (Game.Number)
 	{
 	case 1: DrawSpring(Game, bHands); break;
-	case 2: DrawBlister(Game, bHands); break;
-	case 3: DrawWedge(Game, bHands); break;
-	case 4: DrawStretch(Game, bHands); break;
-	case 5: DrawLower(Game, bHands); break;
+	case 2: DrawSeam(Game, bHands); break;
+	case 3: DrawSill(Game, bHands); break;
+	case 4: DrawRivet(Game, bHands); break;
+	case 5: DrawCone(Game, bHands); break;
 	case 6: DrawPorthole(Game, bHands); break;
 	case 7: DrawPipes(Game, bHands); break;
 	case 8: DrawLeak(Game, bHands); break;
 	case 9: DrawRoll(Game, bHands); break;
 	case 10: DrawJacks(Game, bHands); break;
 	case 11: DrawTune(Game, bHands); break;
-	case 12: DrawPuff(Game, bHands); break;
+	case 12: DrawIgnite(Game, bHands); break;
 	default: break;
 	}
 
@@ -322,139 +389,199 @@ void ARocketFitView::DrawSpring(const RYFit::FGame& Game, bool bHands)
 	PutHammer(At(Tip + 9.4, 0.0, 0.0), At(-1.0, 0.0, 0.0), At(0.3, 0.7, -0.65), G.Swing);
 }
 
-void ARocketFitView::DrawBlister(const RYFit::FGame& Game, bool bHands)
+void ARocketFitView::DrawSeam(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FBlister& G = static_cast<const RYFit::FBlister&>(Game);
-	const bool bDone = G.IsDone();
-	const int32 I = FMath::Min(G.First(), G.Num - 1);
-	Put(TEXT("TailSheet"), FTransform::Identity);
-	for (int32 K = 0; K < 3; ++K)
+	using FSeam = RYFit::FSeam;
+	const FSeam& G = static_cast<const FSeam&>(Game);
+	Put(TEXT("SeamBoard"), FTransform::Identity);
+	for (int32 I = 0; I < FSeam::Cells; ++I)
 	{
-		const bool bOpen = !bDone && G.Gate[I] == K;
-		Slide(Eyes.Aside[K], bOpen ? 1.0 : 0.0, 9.f);
-		const FQuat Side = Roll(K == 0 ? -90.0 : K == 1 ? 90.0 : 0.0);
-		const FVector Where = K == 0 ? At(1.4, 29.5, 0.0) : K == 1 ? At(1.4, -29.5, 0.0) : At(1.4, 0.0, 16.5);
-		UStaticMeshComponent* Flap = Put(TEXT("Gate"), FTransform(Side * FRotator(-118.0 * Eyes.Aside[K], 0.0, 0.0).Quaternion(), Where));
-		if (bOpen && bHands)
+		if (G.Fill[I] < 0.12)
 		{
-			Tint(Flap, Green, 0.4f + 0.2f * FMath::Sin(static_cast<float>(Clock) * 5.f));
+			continue;
+		}
+		const double X = FSeam::CellX(I), Slope = FSeam::JointY(X + 0.5) - FSeam::JointY(X - 0.5);
+		const double Size = 0.55 + 0.45 * G.Fill[I];
+		UStaticMeshComponent* Bead = Put(TEXT("SeamBead"), FTransform(Roll(FMath::RadiansToDegrees(FMath::Atan(Slope))), At(0.4, X, FSeam::JointY(X)), FVector(Size)));
+		// white hot under the torch, then orange, then dark red, then it is steel again
+		const double Heat = G.Fill[I] < 1 ? 1.0 : FMath::Exp(-G.Age[I] * 0.9);
+		if (Heat > 0.05)
+		{
+			Tint(Bead, FMath::Lerp(FLinearColor(0.22f, 0.05f, 0.02f), FLinearColor(1.f, 0.42f, 0.08f), static_cast<float>(FMath::Sqrt(Heat))), 0.15f + 6.f * static_cast<float>(Heat * Heat));
 		}
 	}
-	if (!bDone)
+	if (!bHands || G.IsDone())
 	{
-		// it is squeezed where the palm is, and those that wait lie flat until it is their turn
-		const double Speed = FVector2D(G.VX, G.VY).Size();
-		const double Long = 1.0 + FMath::Min(0.35, Speed / 160.0);
-		const double Way = FMath::RadiansToDegrees(FMath::Atan2(G.VY, G.VX));
-		const double Wobble = 1.0 + 0.05 * FMath::Sin(Clock * 9.0);
-		Put(TEXT("Blister"), FTransform(Roll(Speed > 2.0 ? Way : 0.0), At(0.6, G.X, G.Y), FVector(Wobble, Long, 1.0 / Long)));
+		return;
 	}
-	if (bHands && !bDone)
+	const int32 Gap = G.Gap();
+	const double GapX = FSeam::CellX(FMath::Min(Gap, FSeam::Cells - 1));
+	if (!G.bArc || FMath::Abs(GapX - G.HX) > 4.0)
 	{
-		Slide(Eyes.Swing, G.bLeft ? 1.7 : 5.5, 22.f);
-		PutHand(At(Eyes.Swing + 1.0, G.HX, G.HY), At(0.15, -0.2, 1.0));
+		PutMark(At(1.0, GapX, FSeam::JointY(GapX)), 0.8, Green); // here it goes on
+	}
+	const FVector Tip = At(Slide(Eyes.Swing, G.bLeft ? 0.9 : 3.5, 20.f), G.HX, G.HY);
+	PutTool(TEXT("Torch"), Tip);
+	if (G.bArc)
+	{
+		const float Flicker = FMath::FRandRange(0.7f, 1.f);
+		Tint(Put(TEXT("SolderDot"), FTransform(FQuat::Identity, Tip - FVector(0.5, 0.0, 0.0), FVector(0.6 + 0.3 * Flicker))), FLinearColor(0.65f, 0.85f, 1.f), 22.f * Flicker);
+		Shine(Tip + FVector(9.0, 0.0, 0.0), FLinearColor(0.6f, 0.8f, 1.f), 0.9f * Flicker);
 	}
 }
 
-void ARocketFitView::DrawWedge(const RYFit::FGame& Game, bool bHands)
+void ARocketFitView::DrawSill(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FWedge& G = static_cast<const RYFit::FWedge&>(Game);
-	const bool bDone = G.IsDone();
-	const double Left = Slide(Eyes.Aside[0], bDone ? 0.0 : G.End[0], 26.f), Right = Slide(Eyes.Aside[1], bDone ? 0.0 : G.End[1], 26.f);
-	constexpr double Mark = 4.0, Out = 4.0, GroundTop = -17.0, WedgeHigh = 8.4, WedgeLong = 13.0;
+	using FSill = RYFit::FSill;
+	const FSill& G = static_cast<const FSill&>(Game);
+	const bool bLevel = G.Done[0] >= 1;
+	const double Side = G.Loose == 0 ? -1.0 : 1.0;
+	const double End = Slide(Eyes.Aside[0], bLevel ? 0.0 : G.End, 30.f);
 	Put(TEXT("SillBoard"), FTransform::Identity);
-	const FQuat Tilt = Roll(FMath::RadiansToDegrees(FMath::Atan2(Right - Left, RYFit::FWedge::WedgeX * 2.0)));
-	const FTransform Beam(Tilt, At(Out, 0.0, Mark + (Left + Right) * 0.5));
+	const FTransform Beam(Roll(Side * FMath::RadiansToDegrees(FMath::Atan2(End, 2.0 * FSill::BoltX))), At(4.0, 0.0, FSill::Mark + End * 0.5));
 	Put(TEXT("SillBeam"), Beam);
-	Put(TEXT("LevelBubble"), FTransform(Tilt, Beam.TransformPosition(At(4.35, FMath::Clamp((Right - Left) * 1.1, -6.4, 6.4), 0.4))));
-	double Struck[2] = {};
-	for (int32 S = 0; S < 2; ++S)
+	UStaticMeshComponent* Bubble = Put(TEXT("LevelBubble"), FTransform(Beam.GetRotation(), Beam.TransformPosition(At(4.95, FMath::Clamp(Side * End * 1.1, -6.5, 6.5), 0.35))));
+	if (bLevel || FMath::Abs(G.End) <= FSill::Fit * 1.3)
 	{
-		const double Way = S == 0 ? -1.0 : 1.0;
-		// the post hangs from the beam's end; the wedge is as far under it as its foot is high
-		const double Foot = Mark + (S == 0 ? Left : Right) - 2.5 - 10.5;
-		Put(TEXT("SillPost"), FTransform(At(Out, Way * RYFit::FWedge::WedgeX, Foot)));
-		const double Thick = FMath::Clamp((Foot - GroundTop) / WedgeHigh, 0.02, 1.0);
-		const double Middle = RYFit::FWedge::WedgeX + (0.5 - Thick) * WedgeLong;
-		Struck[S] = Middle + WedgeLong * 0.5;
-		Put(TEXT("WedgeL"), FTransform(FQuat::Identity, At(Out, Way * Middle, GroundTop), FVector(1.0, -Way, 1.4)));
+		Tint(Bubble, FLinearColor(0.75f, 1.f, 0.55f), 1.4f);
 	}
-	if (!bHands || bDone)
+	constexpr double Face = 2.7; // of the beam before its middle
+	FVector Bolt[2];
+	for (int32 I = 0; I < 2; ++I)
 	{
-		return;
-	}
-	const double Way = G.Side == 0 ? -1.0 : 1.0;
-	Slide(Eyes.Share[0], Way, 14.f);
-	// from the front and the side: straight from the side the hand would be out of the picture
-	PutHammer(At(Out + 3.4, Way * (Struck[G.Side] - 0.6), GroundTop + 5.0), At(-0.62, -Way * 0.78, 0.0), At(0.70, -Way * 0.62, 0.30), G.Swing);
-}
-
-void ARocketFitView::DrawStretch(const RYFit::FGame& Game, bool bHands)
-{
-	using namespace RocketFitView;
-	const RYFit::FStretch& G = static_cast<const RYFit::FStretch&>(Game);
-	const bool bDone = G.IsDone();
-	const double Edge = bDone ? RYFit::FStretch::RibAt(G.Num - 1) + 0.6 : G.Edge, Tilt = bDone ? 0.0 : G.Sheet * 0.7;
-	Put(TEXT("HullBoard"), FTransform::Identity);
-	const FQuat Skew = Roll(FMath::RadiansToDegrees(FMath::Atan2(Tilt, 40.0)));
-	Put(TEXT("HullSheet"), FTransform(Skew, At(2.5, RYFit::FStretch::From, 0.0), FVector(1.0, FMath::Max(0.05, (Edge - RYFit::FStretch::From) / 10.0), 1.0)));
-	const FVector Curl = At(4.5, Edge + 2.0, Tilt);
-	Put(TEXT("HullCurl"), FTransform(Skew, Curl));
-	for (int32 K = 0; K < G.Num; ++K)
-	{
-		const bool bOn = bDone || G.Done[K] >= 1;
-		const float In = Slide(Eyes.Share[K], bOn ? 1.0 : 0.0, 18.f);
-		if (bOn)
+		// the beam hangs on the one; the other goes in when it is level
+		const bool bThere = bLevel || I != G.Loose;
+		const float Far = Slide(Eyes.Share[I], bThere ? 0.0 : 1.0, 7.f);
+		const double Out = 2.6 * (1.0 - G.Done[1 + I]) + 14.0 * Far;
+		Bolt[I] = Beam.TransformPosition(At(Face + Out, FSill::SideX(I), 0.0));
+		if (bThere)
 		{
-			Put(TEXT("HullHook"), FTransform(At(FMath::Lerp(9.0, 3.4, static_cast<double>(In)), RYFit::FStretch::RibAt(K), 0.0)));
+			Put(TEXT("SillBolt"), FTransform(Beam.GetRotation() * Roll(-360.0 * FSill::Turns * G.Done[1 + I]), Bolt[I]));
 		}
 	}
-	if (!bHands || bDone)
+	if (!bHands || G.IsDone())
 	{
 		return;
 	}
-	// the next hook waits before its rib and lights up when the edge is under it
-	const int32 I = G.First();
-	const double Over = G.Edge - RYFit::FStretch::RibAt(I);
-	UStaticMeshComponent* Hook = Put(TEXT("HullHook"), FTransform(FRotator(-35.0, 0.0, 0.0), At(9.0, RYFit::FStretch::RibAt(I), 0.0)));
-	if (G.bLeft && Over >= 0 && Over <= RYFit::FStretch::Window && FMath::Abs(G.Sheet) <= RYFit::FStretch::Level)
+	if (!bLevel)
 	{
-		Tint(Hook, Green, 1.2f);
+		const double Off = Slide(Eyes.Swing, G.bLeft ? 0.0 : 1.0, 14.f);
+		PutHand(Beam.TransformPosition(At(3.4 + 4.0 * Off, Side * 21.8, -1.6 - 3.0 * Off)), Beam.TransformVector(At(0.0, 1.0, 0.0)), Side < 0);
+		return;
 	}
-	PutHand(Curl + (G.bLeft ? At(4.2, 0.0, 0.0) : At(8.0, (G.HX - G.Edge) * 0.4, (G.HY - Tilt) * 0.6)), At(0.0, 0.0, 1.0), true);
+	int32 I = G.Held >= 0 ? G.Held : G.HX < 0 ? 0 : 1;
+	I = G.Done[1 + I] >= 1 ? 1 - I : I;
+	const FVector2D Arm(G.HX - FSill::SideX(I), G.HY - FSill::Mark);
+	const float Want = static_cast<float>(G.Held >= 0 ? FMath::RadiansToDegrees(FMath::Atan2(Arm.Y, Arm.X)) : 60.0);
+	Eyes.Share[4 + I] = bFresh ? Want : FMath::FixedTurn(Eyes.Share[4 + I], Want, 900.f * Step);
+	const double A = FMath::DegreesToRadians(Eyes.Share[4 + I]);
+	const FVector Handle = At(0.06, FMath::Cos(A), FMath::Sin(A));
+	Put(TEXT("Ratchet"), FTransform(Roll(Eyes.Share[4 + I] - 90.0), Bolt[I] + At(0.5, 0.0, 0.0)));
+	PutHand(Bolt[I] + At(3.6, 0.0, 0.0) + Handle * 14.0, -Handle, I == 0);
+	if (G.Held < 0)
+	{
+		PutMark(Bolt[I] + At(2.2, 0.0, 0.0), 1.15, Green);
+	}
 }
 
-void ARocketFitView::DrawLower(const RYFit::FGame& Game, bool bHands)
+void ARocketFitView::DrawRivet(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FLower& G = static_cast<const RYFit::FLower&>(Game);
-	static const TCHAR* const Rings[] = { TEXT("NoseRing1"), TEXT("NoseRing2"), TEXT("NoseRing3") };
-	Put(TEXT("NoseBoard"), FTransform::Identity);
-	const int32 I = G.First();
-	for (int32 K = 0; K < I && K < 3; ++K)
+	using FRivet = RYFit::FRivet;
+	const FRivet& G = static_cast<const FRivet&>(Game);
+	const bool bShut = G.Done[0] >= 1;
+	Put(TEXT("HullBoard"), FTransform::Identity);
+	const double Edge = bShut ? FRivet::HoleX - 1.6 : G.Edge;
+	Put(TEXT("HullSheet"), FTransform(FQuat::Identity, At(2.5, FRivet::From, 0.0), FVector(1.0, FMath::Max(0.05, (Edge - FRivet::From) / 10.0), 1.0)));
+	// the roll gets thinner the more of it lies on the ribs
+	const double Thick = FMath::Lerp(1.0, 0.45, FMath::Clamp((G.Edge - FRivet::From) / (FRivet::Shut - FRivet::From), 0.0, 1.0));
+	const FVector Curl = At(2.5 + 2.0 * Thick, Edge + 2.0 * Thick, 0.0);
+	if (!bShut)
 	{
-		Put(Rings[K], FTransform(At(0.0, 0.0, RYFit::FLower::Bottom + RYFit::FLower::Ring * K)));
+		Put(TEXT("HullCurl"), FTransform(Roll(0.0), Curl, FVector(Thick, Thick, 1.0)));
 	}
-	constexpr double Pulley = 19.0;
-	if (I >= 3)
+	else
+	{
+		Put(TEXT("HullEdge"), FTransform(At(2.5, FRivet::HoleX, 0.0)));
+	}
+	int32 Next = INDEX_NONE;
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const FVector Hole = At(3.72, FRivet::HoleX, FRivet::HoleY(I));
+		const bool bIn = G.Done[1 + I] >= 1;
+		const float Cool = Slide(Eyes.Share[I], bIn ? 0.0 : 1.0, 5.f);
+		if (bIn)
+		{
+			UStaticMeshComponent* Head = Put(TEXT("RivetHead"), FTransform(FQuat::Identity, Hole, FVector(1.0 + 0.5 * FMath::Max(0.f, Cool - 0.6f))));
+			if (Cool > 0.08f)
+			{
+				Tint(Head, FLinearColor(1.f, 0.4f, 0.08f), 5.f * Cool * Cool);
+			}
+		}
+		else if (Next == INDEX_NONE)
+		{
+			Next = I;
+		}
+	}
+	if (!bHands || G.IsDone())
 	{
 		return;
 	}
-	const FVector Load = At(0.0, G.X, G.Y);
-	const FVector Hang = Load + FVector(0.0, 0.0, RYFit::FLower::Ring + 1.0), Over = At(0.0, G.Hook, Pulley + 3.0);
-	const FQuat Lean = Roll(FMath::RadiansToDegrees(FMath::Atan2(G.X - G.Hook, 22.0)) * 0.6);
-	Put(Rings[I], FTransform(Lean, Load));
-	Put(TEXT("NoseHook"), FTransform(Lean, Hang));
-	Put(TEXT("NoseRope"), FTransform(FRotationMatrix::MakeFromZX(Over - Hang, FVector::ForwardVector).ToQuat(), Hang + (Over - Hang).GetSafeNormal() * 2.0, FVector(1.0, 1.0, FMath::Max(0.1, (Over - Hang).Size() / 10.0))));
-	if (bHands)
+	if (!bShut)
 	{
-		// both hands at the rope's end, beside the picture
-		const double Pull = FMath::Fmod(G.Y * 0.5 + 100.0, 3.0);
-		PutHand(At(16.0, 20.0 + G.Hook * 0.4, -3.0 - Pull), FVector::UpVector);
-		PutHand(At(17.0, 21.0 + G.Hook * 0.4, -10.0 + Pull), FVector::UpVector, true);
+		PutHand(Curl + At((G.bLeft ? 5.4 : 8.5) * Thick, 0.0, 0.0), At(0.0, 0.0, 1.0), true);
+		return;
 	}
+	if (Next != INDEX_NONE)
+	{
+		PutMark(At(4.4, FRivet::HoleX, FRivet::HoleY(Next)), 0.85, Green);
+	}
+	const double Off = Slide(Eyes.Swing, G.Jab < 0.09 ? 0.0 : 1.0, G.Jab < 0.09 ? 60.f : 16.f);
+	PutTool(TEXT("RivetGun"), At(4.4 + 3.6 * Off, G.HX, G.HY));
+}
+
+void ARocketFitView::DrawCone(const RYFit::FGame& Game, bool bHands)
+{
+	using namespace RocketFitView;
+	using FCone = RYFit::FCone;
+	const FCone& G = static_cast<const FCone&>(Game);
+	const bool bSits = G.Done[0] >= 1;
+	Put(TEXT("NoseBoard"), FTransform::Identity);
+	const FVector Load = At(0.0, G.X, G.Y), Over = At(0.0, G.Hook, 32.0);
+	const FVector Hang = Load + FVector(0.0, 0.0, FCone::High + 1.0);
+	const FQuat Lean = Roll(bSits ? 0.0 : FMath::RadiansToDegrees(FMath::Atan2(G.X - G.Hook, 30.0)) * 0.7);
+	Put(TEXT("NoseCone"), FTransform(Lean, Load));
+	Put(TEXT("NoseHook"), FTransform(Lean, Hang));
+	Put(TEXT("NoseRope"), FTransform(FRotationMatrix::MakeFromZX(Over - Hang, FVector::ForwardVector).ToQuat(), Hang + (Over - Hang).GetSafeNormal() * 7.4, FVector(1.0, 1.0, FMath::Max(0.1, ((Over - Hang).Size() - 7.0) / 10.0))));
+	// the clamp waits round the frame, comes up to the joint and its lever falls shut
+	const float Shut = Slide(Eyes.Share[0], G.Closes, 40.f);
+	const double Up = FCone::Bottom - 4.2 * (1.0 - FMath::Min(1.0, Shut * 1.7));
+	const FQuat Lever = FRotator(0.0, 80.0 * (1.0 - FMath::Clamp(Shut * 2.4 - 1.4, 0.0, 1.0)), 0.0).Quaternion() * FQuat::Identity;
+	const FVector Pin = At(9.3, 3.4, Up);
+	UStaticMeshComponent* Band = Put(TEXT("NoseClamp"), FTransform(At(0.0, 0.0, Up)));
+	Put(TEXT("NoseLever"), FTransform(Lever.Inverse(), Pin));
+	if (!bHands || G.IsDone())
+	{
+		return;
+	}
+	if (bSits)
+	{
+		if (Shut < 0.1f)
+		{
+			Tint(Band, Green, 0.35f + 0.25f * FMath::Sin(static_cast<float>(Clock) * 7.f));
+		}
+		PutHand(Pin + Lever.Inverse().RotateVector(At(1.2, -9.6, 0.0)), Lever.Inverse().RotateVector(At(0.0, 1.0, 0.0)));
+		return;
+	}
+	// he holds the rope's other end, beside the work
+	for (int32 K = 0; K < 5; ++K)
+	{
+		Put(TEXT("NoseRope"), FTransform(At(12.0, 25.0, -24.0 + K * 10.0)));
+	}
+	const double Pull = FMath::Fmod(G.Y * 0.8 + 100.0, 4.0);
+	PutHand(At(12.0, 25.0, -8.0 + Pull), FVector::UpVector);
 }
 
 void ARocketFitView::DrawPorthole(const RYFit::FGame& Game, bool bHands)
@@ -567,41 +694,60 @@ void ARocketFitView::DrawLeak(const RYFit::FGame& Game, bool bHands)
 void ARocketFitView::DrawRoll(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FRoll& G = static_cast<const RYFit::FRoll&>(Game);
-	const bool bDone = G.IsDone();
-	const int32 I = FMath::Min(G.First(), G.Num - 1);
+	using FRoll = RYFit::FRoll;
+	const FRoll& G = static_cast<const FRoll&>(Game);
+	const bool bLies = G.Done[0] >= 1, bStrapped = G.Done[1] >= 1;
 	Put(TEXT("RollBoard"), FTransform::Identity);
-	constexpr double Radius = 6.5;
-	auto Tank = [this](double X, double Turned)
+	// it lies on the curve, in a hollow on both of its sides: as high as the highest of what is under it lifts it
+	double Up = -100.0;
+	for (double Aside = -FRoll::Radius + 0.25; Aside < FRoll::Radius; Aside += 0.25)
 	{
-		// it lies on the curve, in a hollow on both of its sides: as high as the highest of what is under it lifts it
-		double Up = -100.0;
-		for (double Aside = -Radius + 0.25; Aside < Radius; Aside += 0.25)
-		{
-			Up = FMath::Max(Up, RYFit::FRoll::Height(X + Aside) + FMath::Sqrt(Radius * Radius - Aside * Aside));
-		}
-		const FVector Axis = At(4.0, X, Up);
-		Put(TEXT("RollTank"), FTransform(Roll(-FMath::RadiansToDegrees(Turned)), Axis));
-		return Axis;
-	};
-	const double Goal = G.Goal[I];
-	if (bDone)
+		Up = FMath::Max(Up, FRoll::Height(G.X + Aside) + FMath::Sqrt(FMath::Square(FRoll::Radius) - Aside * Aside));
+	}
+	const FVector Axis = At(4.0, G.X, Up);
+	Put(TEXT("RollTank"), FTransform(Roll(-FMath::RadiansToDegrees((G.X - G.Goal) / FRoll::Radius)), Axis));
+	// the strap is hinged at the bed and leans back against the hull until it is thrown over the tank
+	const float Shut = Slide(Eyes.Share[0], G.Closes, 40.f);
+	const FQuat Tilt = FRotator(64.0 * (1.0 - Shut), 0.0, 0.0).Quaternion();
+	const FTransform Bed(Tilt, At(4.0, G.Goal, FRoll::Axis - 2.0));
+	UStaticMeshComponent* Strap = Put(TEXT("RollLatch"), Bed);
+	// the hose hangs from above
+	const bool bPlugged = G.Done[2] >= 1;
+	const FVector Hose = At(Slide(Eyes.Aside[1], bPlugged ? 7.2 : G.bHose ? 9.5 : 8.0, 16.f), G.HoseX, G.HoseY);
+	Put(TEXT("HoseEnd"), FTransform(Hose));
+	const FVector Neck = Hose + At(4.2, 0.0, 3.3);
+	PutLine(TEXT("HoseBit"), Neck, Neck + At(0.0, 0.0, 7.0), At(7.0, G.RestX(), 15.0), At(5.0, G.RestX(), 27.0), 18);
+	if (!bHands || G.IsDone())
 	{
-		Put(TEXT("RollLatch"), FTransform(Tank(Goal, 0.0) - FVector(0.0, 0.0, 2.0)));
 		return;
 	}
-	const FVector Axis = Tank(G.X, G.Turned);
-	// the clamp stands open over the hollow it belongs to
-	UStaticMeshComponent* Latch = Put(TEXT("RollLatch"), FTransform(FRotator(-55.0, 0.0, 0.0), At(9.0, Goal, RYFit::FRoll::Height(Goal) + 4.5)));
-	if (bHands)
+	const bool bLeftHand = G.Goal > 0;
+	if (!bLies)
 	{
-		const bool bThere = FMath::Abs(G.X - Goal) <= RYFit::FRoll::Fit;
-		Tint(Latch, bThere ? Green : Amber, bThere ? 1.f : 0.25f);
 		const double Side = G.HX < G.X ? -1.0 : 1.0;
-		const bool bOn = G.bLeft && G.bPushes;
 		// he leans into it from the other side of where it shall go
-		const FVector Palm = bOn ? Axis + At(4.5, -Side * 5.6, 0.5) : At(12.0, G.HX, G.HY);
+		const FVector Palm = G.bLeft && G.bPushes ? Axis + At(4.5, -Side * 6.2, 0.5) : At(12.0, G.HX, G.HY);
 		PutHand(Palm, At(0.2, 0.0, 1.0), Side > 0);
+	}
+	else if (!bStrapped)
+	{
+		if (Shut < 0.1f)
+		{
+			Tint(Strap, Green, 0.5f + 0.3f * FMath::Sin(static_cast<float>(Clock) * 7.f));
+		}
+		PutHand(Bed.TransformPosition(At(5.5, bLeftHand ? -5.0 : 5.0, 8.6)), At(0.0, 1.0, 0.0), bLeftHand);
+	}
+	else
+	{
+		if (G.bHose)
+		{
+			PutMark(At(8.2, G.PlugX(), FRoll::PlugY), 0.95, Green);
+		}
+		else
+		{
+			PutMark(Hose + At(0.6, 0.0, 0.0), 1.05, Green);
+		}
+		PutHand(G.bHose ? Neck + At(0.0, 0.0, 2.5) : At(14.0, G.HX, G.HY), At(0.0, 0.1, 1.0), bLeftHand);
 	}
 }
 
@@ -628,99 +774,183 @@ void ARocketFitView::DrawJacks(const RYFit::FGame& Game, bool bHands)
 		Put(TEXT("Jack"), FTransform(At(Front, X, Ground)));
 		const double Rod = FMath::Max(1.0, Head - Ground - Foot);
 		Put(TEXT("JackScrew"), FTransform(Roll(0.0) * FRotator(0.0, FMath::RadiansToDegrees(G.Angle[I]), 0.0).Quaternion(), At(Front, X, Ground + Foot), FVector(1.0, 1.0, Rod / 10.0)));
-		UStaticMeshComponent* Top = Put(TEXT("JackHead"), FTransform(At(Front, X, Head)));
+		// the crank goes round with the mouse: up on the screen is away from him
+		const bool bHis = bHands && G.Held == I;
+		if (bHis)
+		{
+			const float Want = static_cast<float>(-FMath::RadiansToDegrees(FMath::Atan2(G.HY - RYFit::FJacks::CrankY, G.HX - X)) - 33.7);
+			Eyes.Share[4 + I] = bFresh ? Want : FMath::FixedTurn(Eyes.Share[4 + I], Want, 900.f * Step);
+		}
+		const FTransform Crank(FRotator(0.0, Eyes.Share[4 + I], 0.0), At(Front, X, Head));
+		UStaticMeshComponent* Top = Put(TEXT("JackHead"), Crank);
+		if (bHis)
+		{
+			PutHand(Crank.TransformPosition(At(5.0, 7.6, 0.4)), At(0.0, 0.0, 1.0));
+		}
 		const bool bHigh = bHands && G.Lean > RYFit::FJacks::Creaks && G.Raised(I) >= FMath::Max3(G.Raised(0), G.Raised(1), G.Raised(2)) - 0.01;
 		if (bHigh)
 		{
 			Tint(Top, Red, 0.9f); // this one is ahead
 		}
 	}
-	if (bHands && !G.IsDone())
+	if (bHands && !G.IsDone() && G.Held < 0)
 	{
-		const bool bOn = G.Held >= 0;
-		const double Front = bOn && G.Held == 1 ? 20.0 : 12.0;
-		PutHand(At(Front, G.HX, G.HY), bOn ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0));
+		PutHand(At(24.0, G.HX, G.HY), At(0.2, 0.2, 1.0));
 	}
 }
 
 void ARocketFitView::DrawTune(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FTune& G = static_cast<const RYFit::FTune&>(Game);
-	const bool bDone = G.IsDone();
-	const int32 R = FMath::Min(G.First(), G.Num - 1);
+	using FTune = RYFit::FTune;
+	const FTune& G = static_cast<const FTune&>(Game);
+	const bool bDone = G.IsDone(), bSoldered = G.IsSoldered(), bIn = G.Done[0] >= 1;
 	const bool bFits = bDone || G.Matches(1.0);
 	Put(TEXT("TvBoard"), FTransform::Identity);
-	auto Wave = [this](const double* K, const FLinearColor& Color, float Glow, double Front)
+	const double On = G.On;
+	auto Wave = [this, On](const double* K, const FLinearColor& Color, float Glow, double Front)
 	{
 		constexpr int32 Bits = 34;
 		constexpr double Wide = 38.0 / Bits;
-		double Before = RYFit::FTune::Wave(K, -19.0);
+		double Before = On * FTune::Wave(K, -19.0);
 		for (int32 I = 0; I < Bits; ++I)
 		{
 			const double X = -19.0 + (I + 1) * Wide;
-			const double Now = RYFit::FTune::Wave(K, X);
+			const double Now = On * FTune::Wave(K, X);
 			const FVector2D Way(Wide, Now - Before);
 			Tint(Put(TEXT("TvTick"), FTransform(Roll(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X))), At(Front, X - Wide * 0.5, 5.0 + (Now + Before) * 0.5), FVector(1.0, (Way.Size() + 0.25) / 0.7, 1.0))), Color, Glow);
 			Before = Now;
 		}
 	};
-	Wave(G.Goal[R], FLinearColor(0.9f, 0.32f, 0.03f), 0.7f, 0.6);
-	Wave(bDone ? G.Goal[R] : G.Knob, bFits ? FLinearColor(0.4f, 1.f, 0.35f) : FLinearColor(0.1f, 0.75f, 0.45f), bFits ? 3.2f : 1.5f, 1.0);
+	if (On > 0.03)
+	{
+		const float Warm = static_cast<float>(On);
+		Wave(G.Goal, FLinearColor(0.9f, 0.32f, 0.03f), 0.7f * Warm, 0.6);
+		Wave(bDone ? G.Goal : G.Knob, bFits ? FLinearColor(0.4f, 1.f, 0.35f) : FLinearColor(0.1f, 0.75f, 0.45f), (bFits ? 3.2f : 1.5f) * Warm, 1.0);
+	}
 	for (int32 K = 0; K < 3; ++K)
 	{
-		const bool bUsed = K < RYFit::FTune::KnobsOf(R);
-		Slide(Eyes.Share[K], bUsed ? 1.0 : 0.0, 8.f);
-		if (Eyes.Share[K] > 0.02f)
-		{
-			// a knob that is not wanted yet is not there: the seat is empty
-			const FQuat Turn = Roll(135.0 - 270.0 * G.Knob[K]);
-			Put(TEXT("TvKnob"), FTransform(Turn, At(FMath::Lerp(6.0, 1.0, static_cast<double>(Eyes.Share[K])), RYFit::FTune::KnobX(K), RYFit::FTune::KnobY), FVector(FMath::Max(0.05f, Eyes.Share[K]))));
-		}
-		const bool bLit = bDone || G.Done[K] >= 1;
+		Put(TEXT("TvKnob"), FTransform(Roll(135.0 - 270.0 * G.Knob[K]), At(1.0, FTune::KnobX(K), FTune::KnobY)));
+		const bool bLit = K == 0 ? bIn : K == 1 ? bSoldered : bDone;
 		Tint(Put(TEXT("TvLamp"), FTransform(At(1.2, -6.0 + 6.0 * K, 18.5))), bLit ? Green : FLinearColor(0.05f, 0.03f, 0.02f), bLit ? 3.f : 0.05f);
 	}
-	if (bHands && !bDone)
+	// the drawer with the chip's board: it is pushed in to the left when all is soldered
+	const float Away = Slide(Eyes.Aside[0], bSoldered ? 1.0 : 0.0, 5.f);
+	if (Away < 0.95f)
+	{
+		const double Aside = -76.0 * Away;
+		Put(TEXT("ChipBoard"), FTransform(At(6.0, Aside, 0.0)));
+		const FVector Chip = bIn ? At(6.7, Aside, FTune::SocketY) : At(11.0 + 1.5 * FMath::Sin(FMath::Min(1.0, G.Lifts * 2.0) * UE_DOUBLE_PI), G.ChipX, G.ChipY);
+		Put(TEXT("Chip"), FTransform(Roll(bIn ? 0.0 : 4.0 * FMath::Sin(G.Lifts * 40.0) * G.Lifts), Chip));
+		const int32 At0 = bIn && G.bLeft ? G.PadAt() : INDEX_NONE;
+		const bool bOver = !bIn && FVector2D(G.ChipX, G.ChipY - FTune::SocketY).Size() <= FTune::ChipFit;
+		int32 Next = INDEX_NONE;
+		for (int32 I = 0; I < FTune::Pads; ++I)
+		{
+			const FVector Pad = At(6.5, Aside + FTune::PadX(I), FTune::PadY(I));
+			const double Is = G.Done[1 + I];
+			const float Hot = Slide(Eyes.Share[I], At0 == I ? 1.0 : 0.0, At0 == I ? 12.f : 1.6f);
+			if (Is > 0.02)
+			{
+				UStaticMeshComponent* Dot = Put(TEXT("SolderDot"), FTransform(FQuat::Identity, Pad, FVector(FMath::Pow(Is, 0.4))));
+				if (Hot > 0.05f)
+				{
+					Tint(Dot, FLinearColor(1.f, 0.5f, 0.15f), 0.2f + 3.f * Hot * Hot);
+				}
+			}
+			Next = Is < 1 && Next == INDEX_NONE ? I : Next;
+			if (bHands && !bIn)
+			{
+				PutMark(Pad + At(0.2, 0.0, 0.0), 0.8, bOver ? Green : Amber, false); // here its four long legs have to come to lie
+			}
+		}
+		if (bHands && bIn && !bSoldered && At0 == INDEX_NONE && Next != INDEX_NONE)
+		{
+			PutMark(At(7.2, FTune::PadX(Next), FTune::PadY(Next)), 0.9, Green);
+		}
+		if (bHands && !bIn)
+		{
+			PutTool(TEXT("Tweezers"), Chip + At(1.4, 5.8, -1.6));
+		}
+		else if (bHands && !bSoldered)
+		{
+			PutTool(TEXT("Iron"), At(Slide(Eyes.Swing, G.bLeft ? 7.7 : 10.5, 20.f), G.HX, G.HY));
+		}
+	}
+	if (bHands && bSoldered && !bDone && On >= 1)
 	{
 		PutHand(At(G.Held >= 0 ? 5.0 : 9.0, G.HX, G.HY), G.Held >= 0 ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0));
 	}
 }
 
-void ARocketFitView::DrawPuff(const RYFit::FGame& Game, bool bHands)
+void ARocketFitView::DrawIgnite(const RYFit::FGame& Game, bool bHands)
 {
 	using namespace RocketFitView;
-	const RYFit::FPuff& G = static_cast<const RYFit::FPuff&>(Game);
-	constexpr double Front = 5.0;
-	Put(TEXT("PuffBoard"), FTransform::Identity);
-	const float Full = FMath::Clamp(static_cast<float>(G.Steam / RYFit::FPuff::Full), 0.f, 1.f);
-	const double Shake = G.Steam > 0 ? 0.8 * Full * FMath::Sin(Clock * 55.0) : 0.0;
-	const FQuat Aim = Roll(FMath::RadiansToDegrees(G.Angle) + Shake);
-	const FVector Pivot = At(Front, RYFit::FPuff::FromX, RYFit::FPuff::FromY);
-	Put(TEXT("PuffNozzle"), FTransform(Aim, Pivot, FVector(1.0 + 0.06 * Full)));
-	for (int32 I = 0; I < G.Num; ++I)
+	using FIgnite = RYFit::FIgnite;
+	const FIgnite& G = static_cast<const FIgnite&>(Game);
+	static const TCHAR* const Poles[] = { TEXT("PoleR"), TEXT("PoleB"), TEXT("PoleY") };
+	static const TCHAR* const Plugs[] = { TEXT("PlugR"), TEXT("PlugB"), TEXT("PlugY") };
+	static const TCHAR* const Bits[] = { TEXT("LeadR"), TEXT("LeadB"), TEXT("LeadY") };
+	const bool bDone = G.IsDone(), bPlugged = G.IsPlugged();
+	Put(TEXT("TestBoard"), FTransform::Identity);
+	int32 Next = INDEX_NONE;
+	for (int32 I = 0; I < FIgnite::Leads; ++I)
 	{
-		const bool bHit = G.Done[I] >= 1;
-		const float Falls = Slide(Eyes.Share[I], bHit ? 1.0 : 0.0, 5.f);
-		if (Falls > 0.97f)
+		const bool bIn = G.Done[I] >= 1;
+		Next = !bIn && Next == INDEX_NONE ? I : Next;
+		Put(Poles[I], FTransform(At(1.1, FIgnite::PoleX, FIgnite::RowY(G.Pole[I]))));
+		const FVector Plug = At(Slide(Eyes.Share[I], bIn ? 1.9 : G.Held == I ? 5.0 : 3.0, 22.f), G.PlugX[I], G.PlugY[I]);
+		Put(Plugs[I], FTransform(Plug));
+		const FVector Tail = Plug + At(1.1, 0.0, 0.0) + PlugWay * 7.2, Box = At(-0.4, -24.8, FIgnite::RowY(I) - 3.0);
+		PutLine(Bits[I], Box, Box + At(2.0, 7.0, -1.0), Tail + PlugWay * 6.0, Tail, 16);
+	}
+	// the thruster: the more pressure the longer its flame
+	const float Fire = G.bOn ? static_cast<float>(G.Gauge) : 0.f;
+	Put(TEXT("PuffNozzle"), FTransform(Roll(Fire * 0.8 * FMath::Sin(Clock * 55.0)), At(5.0, -24.0, -13.0)));
+	const float Burns = Slide(Eyes.Aside[0], bDone ? 0.7 : Fire, 18.f);
+	if (Burns > 0.06f)
+	{
+		const bool bRed = Burns > FIgnite::GreenTo;
+		const double Flick = 1.0 + 0.10 * FMath::Sin(Clock * 47.0) + 0.06 * FMath::Sin(Clock * 83.0);
+		const FVector Mouth = At(5.0, -12.0, -13.0);
+		Tint(Put(TEXT("TestFlame"), FTransform(FQuat::Identity, Mouth, FVector(0.55 + 0.5 * Burns, (0.35 + 1.9 * Burns) * Flick, 0.55 + 0.5 * Burns))), bRed ? FLinearColor(1.f, 0.10f, 0.02f) : FLinearColor(1.f, 0.30f, 0.03f), 4.f);
+		Tint(Put(TEXT("TestFlame"), FTransform(FQuat::Identity, Mouth + At(1.6, 0.0, 0.0), FVector(0.35 + 0.35 * Burns, (0.25 + 1.1 * Burns) * Flick, 0.35 + 0.35 * Burns))), FLinearColor(1.f, 0.75f, 0.25f), 9.f);
+		Shine(Mouth + At(8.0, 6.0, 0.0), FLinearColor(1.f, 0.5f, 0.15f), static_cast<float>(1.2 * Burns * Flick));
+	}
+	const double Shake = G.Gauge > FIgnite::GreenTo ? 2.0 * FMath::Sin(Clock * 60.0) : 0.0;
+	Put(TEXT("TestNeedle"), FTransform(Roll(215.0 - 250.0 * Slide(Eyes.Aside[1], bDone ? 0.67 : G.Gauge, 25.f) + Shake), At(0.55, 20.5, 7.5)));
+	const double Tip = Slide(Eyes.Aside[2], G.bOn || bDone ? 34.0 : -34.0, 22.f);
+	const FVector Pin = At(1.9, FIgnite::LeverX, FIgnite::LeverY);
+	const FQuat Lever = FRotator(Tip, 0.0, 0.0).Quaternion();
+	Put(TEXT("TestLever"), FTransform(Lever, Pin));
+	const bool bLit = G.bOn || bDone;
+	const float Blink = 0.5f + 0.5f * FMath::Sin(static_cast<float>(Clock) * 7.f);
+	Tint(Put(TEXT("TvLamp"), FTransform(At(1.5, FIgnite::LeverX - 8.4, FIgnite::LeverY + 2.4))), bLit ? Green : bPlugged ? Amber : FLinearColor(0.05f, 0.03f, 0.02f), bLit ? 3.f : bPlugged ? 3.f * Blink : 0.05f);
+	if (!bHands || bDone)
+	{
+		return;
+	}
+	if (!bPlugged)
+	{
+		if (G.Held >= 0)
 		{
-			continue;
+			PutMark(At(2.6, FIgnite::PoleX, FIgnite::RowY(G.Pole[G.Held])), 1.1, Green);
+			PutHand(At(Eyes.Share[G.Held] + 1.1, G.PlugX[G.Held], G.PlugY[G.Held]) + PlugWay * 5.2, -PlugWay, true);
 		}
-		const FQuat Hangs = Roll(FMath::RadiansToDegrees(G.Sway[I]) + Falls * 200.0);
-		Put(TEXT("PuffCan"), FTransform(Hangs, At(Front - Falls * 2.0, RYFit::FPuff::CanX(I) + Falls * 5.0, RYFit::FPuff::Line - Falls * Falls * 40.0)));
-	}
-	for (const RYFit::FPuff::FRing& R : G.Rings)
-	{
-		if (R.Age >= 0)
+		else
 		{
-			const float Old = FMath::Clamp(static_cast<float>(R.Age) / 1.4f, 0.f, 1.f);
-			const FQuat Way = Roll(FMath::RadiansToDegrees(FMath::Atan2(R.VY, R.VX)));
-			Tint(Put(TEXT("PuffRing"), FTransform(Way, At(Front, R.X, R.Y), FVector(0.7 + 0.8 * Old))), FMath::Lerp(FLinearColor(0.85f, 0.85f, 0.8f), FLinearColor(0.3f, 0.3f, 0.3f), Old), 0.5f - 0.4f * Old);
+			PutMark(At(4.6, G.PlugX[Next], G.PlugY[Next]), 0.85, Green);
+			PutHand(At(11.0, G.HX, G.HY) + PlugWay * 3.0, -PlugWay, true);
 		}
+		return;
 	}
-	if (bHands && !G.IsDone())
+	if (!G.bOn)
 	{
-		PutHand(Pivot + Aim.RotateVector(At(3.5, 3.0, -1.0)), Aim.RotateVector(At(0.0, 1.0, 0.2)));
+		PutMark(Pin + At(3.0, 0.0, 0.0), 1.7, Green);
+		PutHand(At(12.0, G.HX, G.HY), At(0.2, -0.3, 1.0));
+		return;
 	}
+	PutHand(Pin + Lever.RotateVector(At(6.0, 0.6, -0.6)), At(0.1, 1.0, 0.1));
 }
 
 // ---------------------------------------------------------------------------------------------------------- what is heard and said
@@ -752,6 +982,18 @@ void ARocketFitView::KnockSound(int32 Kind, const FVector& Where, bool bNear)
 	case RYFit::KnThud: URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Where, 0.9f * Loud, 0.9f * Pitch); break;
 	case RYFit::KnTin: URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Where, 0.6f * Loud, 0.55f * Pitch); break;
 	case RYFit::KnSqueak: URYTactileFX::Sound(this, nullptr, ERYProcSfx::Squeak, Where, 0.35f * Loud, 0.55f * Pitch); break;
+	case RYFit::KnWeld:
+		URYTactileFX::SoundThrottled(this, ArcSound, 0.16f, nullptr, ERYProcSfx::Arc, Where, 0.45f * Loud, Pitch);
+		URYTactileFX::Burst(this, Where, Front, Glints(4, 150.f));
+		break;
+	case RYFit::KnSolder:
+		URYTactileFX::SoundThrottled(this, ArcSound, 0.3f, nullptr, ERYProcSfx::Sizzle, Where, 0.5f * Loud, 1.3f * Pitch);
+		URYTactileFX::Burst(this, Where, FVector::UpVector, Wisp(FLinearColor(0.75f, 0.77f, 0.8f), 2));
+		break;
+	case RYFit::KnFlame:
+		URYTactileFX::SoundThrottled(this, ArcSound, 0.2f, nullptr, ERYProcSfx::Hiss, Where, 0.5f * Loud, 0.55f * Pitch);
+		URYTactileFX::Burst(this, Where, -GetActorRightVector(), Wisp(FLinearColor(0.2f, 0.2f, 0.2f), 2));
+		break;
 	default: // a mistake
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Where, 0.8f * Loud, 1.25f * Pitch);
 		URYTactileFX::Burst(this, Where, Front, Grit(FLinearColor(0.35f, 0.3f, 0.26f), 6));
@@ -773,8 +1015,12 @@ void ARocketFitView::GameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event
 		}
 		break;
 	case RYFit::EvPiece:
+		if (Game.Number == 2)
+		{
+			break; // the seam is one piece of work, however it is kept
+		}
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, GetActorLocation(), 0.9f, 1.25f);
-		if (!Game.IsDone())
+		if (!Game.IsDone() && Game.Number != 4)
 		{
 			OutNote = TEXT("Oldu, sıradaki!");
 			OutTone = ERYTactileHudTone::Good;
@@ -784,17 +1030,17 @@ void ARocketFitView::GameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event
 	{
 		static const TCHAR* const Words[RYFit::NumGames][4] = {
 			{ TEXT("Delikler üst üste değil!") },
-			{ TEXT("Tam ortasına basma, kenarından it.") },
-			{ TEXT("Fazla vurdun, kama fırladı!") },
-			{ TEXT("Önce sacı çek."), TEXT("Sac daha kancaya gelmedi."), TEXT("Sacı kancanın altına hizala."), TEXT("Elinden kaçtı!") },
+			{ TEXT("Çizgiden çıktın, geri dön."), TEXT("Çok hızlı, yavaşla.") },
+			{ TEXT("Olmadı.") },
+			{ TEXT("Olmadı.") },
 			{ TEXT("Kenara çarptı! Tam üstünde indir."), TEXT("Çok sallanıyor, önce durdur.") },
 			{ TEXT("Dişler yuvaya denk değil, çevir.") },
 			{ TEXT("Püskürdü! Boru yanlış dönük.") },
 			{ TEXT("Burada kaçak yok.") },
-			{ TEXT("Yeri burası değil."), TEXT("Daha yuvarlanıyor, dursun.") },
-			{ TEXT("Motor kaydı! Üçünü eşit kaldır.") },
 			{ TEXT("Olmadı.") },
-			{ TEXT("Fazla sıkıştı, patladı!") } };
+			{ TEXT("Motor kaydı! Üçünü eşit kaldır.") },
+			{ TEXT("Bacaklar eğilecek, hizala.") },
+			{ TEXT("Rengi tutmuyor!"), TEXT("Kırmızıya girdi, geri tepti!") } };
 		KnockSound(RYFit::NumKnocks, Where, true);
 		URYTactileFX::CameraKick(Prisoner, FVector(-1.3f, 0.3f, 0.f), FRotator(0.f, 0.f, 1.f));
 		const TCHAR* Word = Words[FMath::Clamp(Game.Number - 1, 0, RYFit::NumGames - 1)][FMath::Clamp(static_cast<int32>(Event.A), 0, 3)];
@@ -831,58 +1077,82 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 	case 1:
 	{
 		const bool bFits = bL && FMath::Abs(static_cast<const RYFit::FSpring&>(Game).Rod) <= RYFit::FSpring::Fit;
-		OutStatus = bFits ? TEXT("Delikler tuttu, çak!") : TEXT("Amortisörü yaya karşı it");
+		OutStatus = bFits ? TEXT("Tuttu, çak!") : TEXT("Delikleri üst üste getir");
 		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Basılı tut: kolu kavra"), !bL);
-		Key(TEXT("Mouse"), TEXT("Yukarı it, delikleri üst üste tut"), bL && !bFits);
-		Key(TEXT("RMB"), TEXT("Pimi çak"), bFits);
+		Key(TEXT("LMB"), TEXT("Tut"), !bL);
+		Key(TEXT("Mouse"), TEXT("Yukarı it"), bL && !bFits);
+		Key(TEXT("RMB"), TEXT("Çak"), bFits);
 		break;
 	}
 	case 2:
-		OutStatus = TEXT("Havayı açık kapaktan dışarı sür");
-		Key(TEXT("LMB"), TEXT("Basılı tut: avucunla bastır"), !bL);
-		Key(TEXT("Mouse"), TEXT("Kabarcığın arkasından it"), bL);
+	{
+		const RYFit::FSeam& G = static_cast<const RYFit::FSeam&>(Game);
+		const int32 Gap = G.Gap();
+		bool bLeftOut = false;
+		for (int32 I = Gap + 3; I < RYFit::FSeam::Cells; ++I)
+		{
+			bLeftOut |= G.Fill[I] >= 1;
+		}
+		OutStatus = bLeftOut ? TEXT("Boşluk kaldı, kapat") : TEXT("Dikişi boydan boya çek");
+		Out.StatusTone = bLeftOut ? ERYTactileHudTone::Warn : Out.StatusTone;
+		Key(TEXT("LMB"), TEXT("Kaynak yap"), !G.bArc);
+		Key(TEXT("Mouse"), TEXT("Çizgiyi izle"), G.bArc);
 		break;
+	}
 	case 3:
-		OutStatus = TEXT("Eşiği çizgiye getir, kabarcık ortada dursun");
-		Key(TEXT("LMB"), TEXT("Basılı tut, bırak: kamaya vur"), true);
-		Key(TEXT("RMB"), TEXT("Kamayı biraz çek"));
-		Key(TEXT("Mouse"), TEXT("Sol ya da sağ kama"));
+	{
+		const RYFit::FSill& G = static_cast<const RYFit::FSill&>(Game);
+		if (G.Done[0] < 1)
+		{
+			const bool bFits = bL && FMath::Abs(G.End) <= RYFit::FSill::Fit * 1.3;
+			OutStatus = bFits ? TEXT("Kabarcık ortada, bekle") : TEXT("Kabarcığı ortaya getir");
+			Good(bFits);
+			Key(TEXT("LMB"), TEXT("Kirişi tut"), !bL);
+			Key(TEXT("Mouse"), TEXT("Kaldır, indir"), bL);
+			break;
+		}
+		OutStatus = TEXT("İki cıvatayı sık");
+		Key(TEXT("LMB"), TEXT("Kolu tut"), G.Held < 0);
+		Key(TEXT("Mouse"), TEXT("Saat yönünde çevir"), G.Held >= 0);
 		break;
+	}
 	case 4:
 	{
-		const RYFit::FStretch& G = static_cast<const RYFit::FStretch&>(Game);
-		const double Over = G.IsDone() ? 0.0 : G.Edge - RYFit::FStretch::RibAt(G.First());
-		const bool bFits = bL && Over >= 0 && Over <= RYFit::FStretch::Window;
-		OutStatus = bFits ? TEXT("Kancayı tak!") : TEXT("Sacı sıradaki kancaya kadar çek");
-		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Basılı tut: sacı tut"), !bL);
-		Key(TEXT("Mouse"), TEXT("Sağa çek"), bL && !bFits);
-		Key(TEXT("RMB"), TEXT("Kancayı tak"), bFits);
+		const bool bShut = Game.Done[0] >= 1;
+		OutStatus = bShut ? TEXT("Dört perçini bas") : TEXT("Sacı sağa çek, kapat");
+		Key(TEXT("LMB"), bShut ? TEXT("Perçinle") : TEXT("Tut"), bShut || !bL);
+		Key(TEXT("Mouse"), bShut ? TEXT("Sıradaki delik") : TEXT("Sağa çek"), !bShut && bL);
 		break;
 	}
 	case 5:
-		OutStatus = TEXT("Halkayı alttakinin tam üstüne indir");
+		if (Game.Done[0] >= 1)
+		{
+			OutStatus = TEXT("Oturdu, kelepçeyi kapat!");
+			Good(true);
+			Key(TEXT("RMB"), TEXT("Kilitle"), true);
+			break;
+		}
+		OutStatus = TEXT("Koniyi tam üstüne indir");
 		Key(TEXT("Mouse"), TEXT("Salınımı karşıla"), !bL);
-		Key(TEXT("LMB"), TEXT("Basılı tut: indir"), bL);
+		Key(TEXT("LMB"), TEXT("İndir"), bL);
 		Key(TEXT("RMB"), TEXT("Kaldır"));
 		break;
 	case 6:
 	{
 		const RYFit::FPorthole& G = static_cast<const RYFit::FPorthole&>(Game);
 		const bool bFits = G.Held >= 0 && FMath::Abs(G.Angle[G.Held]) <= RYFit::FPorthole::Fit;
-		OutStatus = bFits ? TEXT("Dişler yuvada, it!") : TEXT("Camı dişleri yuvaya gelene kadar çevir");
+		OutStatus = bFits ? TEXT("Dişler yuvada, it!") : TEXT("Dişleri yuvaya çevir");
 		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Basılı tut: camı tut"), G.Held < 0);
+		Key(TEXT("LMB"), TEXT("Camı tut"), G.Held < 0);
 		Key(TEXT("Mouse"), TEXT("Çevir"), G.Held >= 0 && !bFits);
-		Key(TEXT("RMB"), TEXT("Basılı tut: içeri it"), bFits);
+		Key(TEXT("RMB"), TEXT("İçeri it"), bFits);
 		break;
 	}
 	case 7:
 		OutStatus = TEXT("Vanadan motora yol yap");
-		Key(TEXT("LMB"), TEXT("Boruyu çevir"));
+		Key(TEXT("LMB"), TEXT("Çevir"));
 		Key(TEXT("RMB"), TEXT("Ters çevir"));
-		Key(TEXT("LMB"), TEXT("Soldaki vana: yakıtı aç"));
+		Key(TEXT("LMB"), TEXT("Soldaki vana: aç"));
 		break;
 	case 8:
 	{
@@ -892,48 +1162,96 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		{
 			bOpen |= G.Done[I] < 1 && G.Done[I] >= RYFit::FLeak::Found;
 		}
-		OutStatus = bOpen ? TEXT("Kaçak bulundu, bantla!") : TEXT("Boruyu köpükle, kaçağı bul");
-		Key(TEXT("LMB"), TEXT("Basılı tut: köpük sür"), !bOpen);
-		Key(TEXT("RMB"), TEXT("Kaçakta basılı tut, yukarı aşağı sar"), bOpen);
+		OutStatus = bOpen ? TEXT("Kaçak bulundu, bantla!") : TEXT("Köpükle, kaçağı bul");
+		Key(TEXT("LMB"), TEXT("Köpük sür"), !bOpen);
+		Key(TEXT("RMB"), TEXT("Tut, yukarı aşağı sar"), bOpen);
 		break;
 	}
 	case 9:
 	{
 		const RYFit::FRoll& G = static_cast<const RYFit::FRoll&>(Game);
-		const int32 I = FMath::Min(G.First(), G.Num - 1);
-		const bool bThere = FMath::Abs(G.X - G.Goal[I]) <= RYFit::FRoll::Fit && FMath::Abs(G.VX) <= RYFit::FRoll::Slow;
-		OutStatus = bThere ? TEXT("Yerinde, kilitle!") : TEXT("Tankı sallayıp tümsekten aşır");
-		Good(bThere);
-		Key(TEXT("LMB"), TEXT("Basılı tut: it"), !bL);
-		Key(TEXT("Mouse"), TEXT("Sallandığı yöne it"), bL && !bThere);
-		Key(TEXT("RMB"), TEXT("Kelepçeyi kapat"), bThere);
+		if (G.Done[0] < 1)
+		{
+			OutStatus = TEXT("Tankı sallayıp yatağa aşır");
+			Key(TEXT("LMB"), TEXT("İt"), !bL);
+			Key(TEXT("Mouse"), TEXT("Sallandığı yöne it"), bL);
+		}
+		else if (G.Done[1] < 1)
+		{
+			OutStatus = TEXT("Yerinde, kayışı kapat!");
+			Good(true);
+			Key(TEXT("LMB"), TEXT("Kilitle"), true);
+		}
+		else
+		{
+			OutStatus = TEXT("Yakıt hortumunu tak");
+			Key(TEXT("LMB"), TEXT("Hortumu tut"), !G.bHose);
+			Key(TEXT("Mouse"), TEXT("Tanka götür"), G.bHose);
+		}
 		break;
 	}
 	case 10:
 	{
 		const RYFit::FJacks& G = static_cast<const RYFit::FJacks&>(Game);
 		const bool bLeans = G.Lean > RYFit::FJacks::Creaks;
-		OutStatus = bLeans ? TEXT("Yana yatıyor! Öbür krikolara geç.") : TEXT("Motoru üç krikoyla eşit kaldır");
+		OutStatus = bLeans ? TEXT("Yatıyor, öbürüne geç!") : TEXT("Üçünü eşit kaldır");
 		Out.StatusTone = bLeans ? ERYTactileHudTone::Warn : Out.StatusTone;
-		Key(TEXT("LMB"), TEXT("Basılı tut: kolu tut"), G.Held < 0);
+		Key(TEXT("LMB"), TEXT("Kolu tut"), G.Held < 0);
 		Key(TEXT("Mouse"), TEXT("Saat yönünde çevir"), G.Held >= 0);
 		break;
 	}
 	case 11:
 	{
 		const RYFit::FTune& G = static_cast<const RYFit::FTune&>(Game);
-		const bool bFits = G.Matches(1.0);
-		OutStatus = bFits ? TEXT("Tuttu, bekle") : TEXT("Yeşil dalgayı turuncunun üstüne getir");
-		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Basılı tut: düğmeyi tut"), G.Held < 0);
-		Key(TEXT("Mouse"), TEXT("Çevir"), G.Held >= 0 && !bFits);
+		if (G.Done[0] < 1)
+		{
+			const bool bOver = FVector2D(G.ChipX, G.ChipY - RYFit::FTune::SocketY).Size() <= RYFit::FTune::ChipFit;
+			OutStatus = bOver ? TEXT("Tam üstünde, bastır!") : TEXT("Çipi yuvaya hizala");
+			Good(bOver);
+			Key(TEXT("Mouse"), TEXT("Hizala"), !bOver);
+			Key(TEXT("LMB"), TEXT("Bastır"), bOver);
+		}
+		else if (!G.IsSoldered())
+		{
+			OutStatus = TEXT("Dört köşeyi lehimle");
+			Key(TEXT("Mouse"), TEXT("Bacağa götür"), !bL && G.PadAt() < 0);
+			Key(TEXT("LMB"), TEXT("Basılı tut: lehimle"), bL || G.PadAt() >= 0);
+		}
+		else
+		{
+			const bool bFits = G.Matches(1.0);
+			OutStatus = bFits ? TEXT("Tuttu, bekle") : TEXT("Yeşil dalgayı turuncuya oturt");
+			Good(bFits);
+			Key(TEXT("LMB"), TEXT("Düğmeyi tut"), G.Held < 0);
+			Key(TEXT("Mouse"), TEXT("Çevir"), G.Held >= 0 && !bFits);
+		}
 		break;
 	}
 	case 12:
-		OutStatus = TEXT("Tenekeleri duman halkasıyla düşür");
-		Key(TEXT("Mouse"), TEXT("Nişan al"));
-		Key(TEXT("LMB"), TEXT("Basılı tut, bırak: üfle"), true);
+	{
+		const RYFit::FIgnite& G = static_cast<const RYFit::FIgnite&>(Game);
+		if (!G.IsPlugged())
+		{
+			OutStatus = TEXT("Kabloyu kendi rengine tak");
+			Key(TEXT("LMB"), TEXT("Fişi tut"), G.Held < 0);
+			Key(TEXT("Mouse"), TEXT("Kutba götür"), G.Held >= 0);
+		}
+		else if (!G.bOn)
+		{
+			OutStatus = TEXT("Şalteri kaldır");
+			Key(TEXT("LMB"), TEXT("Şalter"), true);
+		}
+		else
+		{
+			const bool bGreen = G.Gauge >= RYFit::FIgnite::GreenFrom && G.Gauge <= RYFit::FIgnite::GreenTo;
+			const bool bHigh = G.Gauge > RYFit::FIgnite::GreenTo;
+			OutStatus = bHigh ? TEXT("Fazla basınç, bırak!") : bGreen ? TEXT("Yeşilde, böyle tut") : TEXT("İbreyi yeşile getir");
+			Good(bGreen);
+			Out.StatusTone = bHigh ? ERYTactileHudTone::Warn : Out.StatusTone;
+			Key(TEXT("LMB"), TEXT("Basınç ver"), !bHigh);
+		}
 		break;
+	}
 	default:
 		break;
 	}
