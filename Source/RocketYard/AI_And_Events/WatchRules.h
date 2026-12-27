@@ -14,8 +14,6 @@ enum class ERYNoise : uint8
 	MineMiss,    // a blow beside it
 	LineSnap,    // the fishing line tore, the net was lost
 	CornYank,    // a cob torn off in a hurry
-	RocketWork,  // a ratchet, the pump, the torch
-	RocketMiss,  // a stripped thread, a burnt seam, a burst hose
 	GoodsBreak,  // something dear cracked on the ground
 	Throw        // G-171: something thrown comes down; the guards near it look that way
 };
@@ -39,8 +37,6 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float MineMiss = 9.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float LineSnap = 45.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float CornYank = 16.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketWork = 2.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketMiss = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float GoodsBreak = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float Throw = 12.f;
 
