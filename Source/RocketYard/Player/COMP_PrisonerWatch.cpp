@@ -2,7 +2,6 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "Core/GM_PrisonIsland.h"
-#include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -39,12 +38,8 @@ void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		return;
 	}
-	const FWatchRulesRow& Rules = FWatchRulesRow::Get();
-	const double Now = World->GetTimeSeconds();
 	const FVector At = Prisoner->GetActorLocation();
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-	const AGS_IslandState* GS = World->GetGameState<AGS_IslandState>();
-	const bool bNight = GS && GS->CurrentPhase == EDayPhase::Night;
+	const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 
 	ERYWatched Is = ERYWatched::Unseen;
 	if (Stash && !Stash->bIsInSolitaryCell && !AGM_PrisonIsland::IsInFreeYard(World, At))
@@ -70,20 +65,9 @@ void UCOMP_PrisonerWatch::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		Is = ERYWatched::Hidden;
 	}
 	Watched = Is;
-	if (Is == ERYWatched::Seen)
-	{
-		LastSeen = Now;
-	}
 
 	const URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
 	Noise = static_cast<uint8>(FMath::RoundToInt(255.f * (Director ? Director->GetNoiseAt(At) : 0.f)));
-
-	HonestLeft = FMath::Min(Rules.HonestPerMinute, HonestLeft + Rules.HonestPerMinute * DeltaTime / 60.f);
-	// Forgotten slowly while no guard has him in view; at 100 the one at his side goes on looking (G-143)
-	if (Stash && !bNight && Now - LastSeen > Rules.QuietAfter && Stash->SuspicionLevel > Rules.QuietFloor && Stash->SuspicionLevel < 100.f)
-	{
-		Stash->ReduceSuspicion(FMath::Min(Rules.QuietRelief * DeltaTime, Stash->SuspicionLevel - Rules.QuietFloor));
-	}
 }
 
 bool UCOMP_PrisonerWatch::MakeNoise(const UObject* WorldContext, ACH_Prisoner* Who, const FVector& Where, ERYNoise Kind, float Scale)
@@ -95,24 +79,6 @@ bool UCOMP_PrisonerWatch::MakeNoise(const UObject* WorldContext, ACH_Prisoner* W
 		AAI_GuardPatrol::CallToTrick(World, EGuardTrick::Throw, Who, Where); // G-171
 	}
 	return Director && Director->AddNoise(Who, Where, FWatchRulesRow::Get().LoudnessOf(Kind) * Scale);
-}
-
-void UCOMP_PrisonerWatch::HonestWork(ACH_Prisoner* Who, float Scale)
-{
-	UCOMP_PrisonerWatch* Watch = Who && Who->HasAuthority() ? Who->GetWatchComponent() : nullptr;
-	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
-	const AGS_IslandState* GS = Watch ? Who->GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
-	if (!Watch || !Stash || Stash->SuspicionLevel <= 0.f || (GS && GS->CurrentPhase == EDayPhase::Night)
-		|| Who->GetWorld()->GetTimeSeconds() - Watch->LastSeen > 1.5)
-	{
-		return; // nobody saw it
-	}
-	const float Relief = FMath::Min(FWatchRulesRow::Get().HonestRelief * Scale, Watch->HonestLeft);
-	if (Relief > 0.1f)
-	{
-		Watch->HonestLeft -= Relief;
-		Stash->ReduceSuspicion(Relief);
-	}
 }
 
 bool UCOMP_PrisonerWatch::IsInCover(const ACH_Prisoner* Who)

@@ -30,7 +30,7 @@ namespace
 		{ EAdminCheat::InfiniteStamina, TEXT("STAMINA BİTMESİN") },
 		{ EAdminCheat::TaserImmunity,   TEXT("ELEKTROŞOK ETKİLEMESİN") },
 		{ EAdminCheat::InfiniteOxygen,  TEXT("OKSİJEN BİTMESİN") },
-		{ EAdminCheat::NoSuspicion,     TEXT("ŞÜPHE ARTMASIN") },
+		{ EAdminCheat::Unseen,          TEXT("GARDİYAN GÖRMESİN") },
 		{ EAdminCheat::DoubleSpeed,     TEXT("2X HIZ") },
 	};
 
@@ -89,12 +89,11 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BİTMESİN")), 0.51f, 0.41f, 0.87f, 0.48f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROŞOK ETKİLEMESİN")), 0.13f, 0.49f, 0.49f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSİJEN BİTMESİN")), 0.51f, 0.49f, 0.87f, 0.56f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("ŞÜPHE ARTMASIN")), 0.13f, 0.57f, 0.49f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("GARDİYAN GÖRMESİN")), 0.13f, 0.57f, 0.49f, 0.64f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ")), 0.51f, 0.57f, 0.87f, 0.64f, 12);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("İŞLEMLER"), 13, RYStyle::TextMain), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("STAMINA DOLDUR")), ActionRowX[0], ActionRow1Y1, ActionRowX[0] + ActionRowWidth, ActionRow1Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("ŞÜPHEYİ SIFIRLA")), ActionRowX[1], ActionRow1Y1, ActionRowX[1] + ActionRowWidth, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER")), ActionRowX[2], ActionRow1Y1, ActionRowX[2] + ActionRowWidth, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action7"), TEXT("TÜM ALETLER")), ActionRowX[3], ActionRow1Y1, ActionRowX[3] + ActionRowWidth, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKİ FAZ")), ActionRowX[0], ActionRow2Y1, ActionRowX[0] + ActionRowWidth, ActionRow2Y2, 12);
@@ -180,8 +179,8 @@ void UWBP_AdminPanel::NativeConstruct()
 			}));
 		}
 
-		UButton* ActBtns[] = { Btn_Action0, Btn_Action1, Btn_Action2, Btn_Action3, Btn_Action4, Btn_Action5, Btn_Action6, Btn_Action7 };
-		const EAdminAction Acts[] = { EAdminAction::RefillVitals, EAdminAction::ResetSuspicion, EAdminAction::GiveCash, EAdminAction::NextPhase,
+		UButton* ActBtns[] = { Btn_Action0, Btn_Action2, Btn_Action3, Btn_Action4, Btn_Action5, Btn_Action6, Btn_Action7 };
+		const EAdminAction Acts[] = { EAdminAction::RefillVitals, EAdminAction::GiveCash, EAdminAction::NextPhase,
 			EAdminAction::ToggleTimeFreeze, EAdminAction::CompleteRocket, EAdminAction::CompleteQuota, EAdminAction::GiveTools };
 		static_assert(UE_ARRAY_COUNT(ActBtns) == UE_ARRAY_COUNT(Acts), "one designer button per action");
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Acts); ++i)
@@ -238,6 +237,10 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 	{
 		Btn_Cheat6->SetVisibility(ESlateVisibility::Collapsed); // G-44: a saved panel of 7 cheats; there are 6 now
 	}
+	if (Btn_Action1)
+	{
+		Btn_Action1->SetVisibility(ESlateVisibility::Collapsed); // G-225: a saved panel with one button more
+	}
 	const bool bNoRocket = AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETİ KUR"));
 	const bool bNoQuota = AddMissing(Btn_Action6, TEXT("Btn_Action6"), TEXT("KOTAYI DOLDUR"));
 	const bool bNoTools = AddMissing(Btn_Action7, TEXT("Btn_Action7"), TEXT("TÜM ALETLER")); // G-150
@@ -246,11 +249,11 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 		return;	// the saved panel has every button: keep its own layout
 	}
 	Anchor(WidgetTree->FindWidget(TEXT("Txt_SectionActions")), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2);
-	UButton* FirstRow[] = { Btn_Action0, Btn_Action1, Btn_Action2, Btn_Action7 };
+	UButton* FirstRow[] = { Btn_Action0, Btn_Action2, Btn_Action7 };
 	UButton* SecondRow[] = { Btn_Action3, Btn_Action4, Btn_Action6, Btn_Action5 };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(SecondRow); ++i)
 	{
-		Anchor(FirstRow[i], ActionRowX[i], ActionRow1Y1, ActionRowX[i] + ActionRowWidth, ActionRow1Y2);
+		Anchor(i < UE_ARRAY_COUNT(FirstRow) ? FirstRow[i] : nullptr, ActionRowX[i], ActionRow1Y1, ActionRowX[i] + ActionRowWidth, ActionRow1Y2);
 		Anchor(SecondRow[i], ActionRowX[i], ActionRow2Y1, ActionRowX[i] + ActionRowWidth, ActionRow2Y2);
 	}
 	Anchor(Btn_Close, CloseX1, CloseY1, CloseX2, CloseY2);
@@ -373,9 +376,8 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 		});
 	};
 	AddAction(ActionGrid, 0, 0, TEXT("STAMINA DOLDUR"), EAdminAction::RefillVitals);
-	AddAction(ActionGrid, 1, 1, TEXT("ŞÜPHEYİ SIFIRLA"), EAdminAction::ResetSuspicion);
-	AddAction(ActionGrid, 2, 2, TEXT("+$500 VER"), EAdminAction::GiveCash);
-	AddAction(ActionGrid, 3, 7, TEXT("TÜM ALETLER"), EAdminAction::GiveTools);
+	AddAction(ActionGrid, 1, 2, TEXT("+$500 VER"), EAdminAction::GiveCash);
+	AddAction(ActionGrid, 2, 7, TEXT("TÜM ALETLER"), EAdminAction::GiveTools);
 	AddAction(ActionGrid2, 0, 3, TEXT("SONRAKİ FAZ"), EAdminAction::NextPhase);
 	Txt_TimeFreeze = AddAction(ActionGrid2, 1, 4, TEXT("ZAMANI DURDUR"), EAdminAction::ToggleTimeFreeze);
 	AddAction(ActionGrid2, 2, 6, TEXT("KOTAYI DOLDUR"), EAdminAction::CompleteQuota);

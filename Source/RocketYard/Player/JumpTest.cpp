@@ -273,10 +273,9 @@ bool FRYFindChoiceTest::RunTest(const FString& Parameters)
 	const auto Count = [Stash]() { int32 N = 0; for (const FInventoryItemData& It : Stash->SecretStash) { N += FMath::Max(1, It.Quantity); } return N; };
 	TestEqual(TEXT("not twice"), Count(), 1);
 	Now = Offer();
-	Stash->SuspicionLevel = 50.f;
 	Yard.PC->Server_SubmitContrabandChoice(Now, true);
 	Yard.Wait(0.3f);
-	TestTrue(TEXT("handed in: not in the bag, less suspicion"), Count() == 1 && Stash->SuspicionLevel < 49.f);
+	TestTrue(TEXT("handed in: not in the bag"), Count() == 1);
 	Now = Offer();
 	Yard.Wait(31.f);
 	Yard.PC->Server_SubmitContrabandChoice(Now, false);

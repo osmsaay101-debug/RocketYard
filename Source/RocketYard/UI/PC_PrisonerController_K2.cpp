@@ -177,9 +177,6 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	case EAdminAction::RefillVitals:
 		Prisoner->AdminRefillVitals();
 		break;
-	case EAdminAction::ResetSuspicion:
-		Stash->ResetSuspicion();
-		break;
 	case EAdminAction::GiveCash:
 		Stash->AddPersonalCoins(500);
 		break;

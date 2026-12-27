@@ -11,9 +11,9 @@ class ACH_Prisoner;
 UENUM(BlueprintType)
 enum class EContrabandPocketResult : uint8
 {
-	/** No guard within hearing/suspicion range (> 1400 cm): +0 suspicion. */
+	/** No guard within hearing range (> 1400 cm). */
 	Clean,
-	/** Guard nearby (<= 1400 cm) without line of sight: mild suspicion + comes to frisk. */
+	/** Guard nearby (<= 1400 cm) without line of sight: comes to frisk. */
 	Suspicious,
 	/** Guard directly saw the prisoner pocketing contraband: red-handed chase/arrest. */
 	CaughtRedHanded
@@ -33,8 +33,6 @@ class ROCKETYARD_API URYGuardDirectorSubsystem : public UWorldSubsystem
 
 public:
 	static constexpr float ContrabandHearRadius = 1400.f;
-	static constexpr float ContrabandSuspicionMild = 12.f;
-	static constexpr float ContrabandSuspicionCaught = 35.f;
 	static constexpr float MenaceRadius = 1500.f;
 	static constexpr float MenaceHighThreshold = 80.f;
 	static constexpr float MenaceHighHoldSeconds = 15.f;
@@ -79,7 +77,6 @@ private:
 	void TickNightMenace(float DeltaSeconds);
 	void TickFuseHabit(float DeltaSeconds);
 	/** G-143: whoever is at 100 has a guard at his side */
-	void TickFollowers();
 
 	FTimerHandle DirectorTimerHandle;
 
@@ -93,9 +90,6 @@ private:
 	TArray<FNoisePlace> NoisePlaces;
 	float LevelNow(const FNoisePlace& Place) const;
 	FNoisePlace* PlaceOf(const FVector& Where);
-
-	/** G-143: once at 100, until it is down to FollowUntil (or the cell); one guard may hand him over to the next meanwhile. True: he was told */
-	TMap<TWeakObjectPtr<ACH_Prisoner>, bool> Followed;
 
 	UPROPERTY(Transient)
 	float MenaceGauge = 0.f;

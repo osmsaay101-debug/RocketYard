@@ -36,7 +36,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	UTexture2D* Tex_Bolt        = LoadCHUD(TEXT("T_CHUD_IconBolt"));
 	UTexture2D* Tex_Backpack    = LoadCHUD(TEXT("T_CHUD_IconBackpack"));
 
-	// 1B. BOTTOM-LEFT: THE GUARD'S EYE (SUSPICION) OVER THE ENERGY BAR (YELLOW)
+	// 1B. BOTTOM-LEFT: THE GUARD'S EYE OVER THE ENERGY BAR (YELLOW)
 	UVerticalBox* BarsStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("BottomLeftBarsStack"));
 	TableHidden.Add(BarsStack);
 	if (UCanvasPanelSlot* BS = Canvas->AddChildToCanvas(BarsStack))

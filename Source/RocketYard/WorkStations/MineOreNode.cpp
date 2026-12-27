@@ -415,7 +415,6 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 
 	// 5th hit: shatter and physically drop raw Ore pickup(s) onto the cave floor!
 	bIsDepleted = true;
-	UCOMP_PrisonerWatch::HonestWork(Miner); // G-157
 	RefreshVisuals();
 	ForceNetUpdate();
 	Multicast_PlayHitFX(HitLocation, FxNormal, 2, static_cast<uint8>(StrongStreak), Miner);

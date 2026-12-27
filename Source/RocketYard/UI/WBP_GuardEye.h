@@ -1,7 +1,6 @@
 // Rocket Yard — G-194: what the guards know of this player, as paint sprayed through a stencil like the marks on a prison crate. The eye is
 // what they see: shut, half open while one is near, wide and red in a broken ring while one really sees him. The ear is what they hear of
-// him, one to three waves. One word under them. Nothing here moves by itself but the red ring. No number and no bar: his suspicion shows
-// in what the guards do. Reads UCOMP_PrisonerWatch of the local prisoner.
+// him, one to three waves. One word under them. Nothing here moves by itself but the red ring. No number and no bar. Reads UCOMP_PrisonerWatch of the local prisoner.
 
 #pragma once
 

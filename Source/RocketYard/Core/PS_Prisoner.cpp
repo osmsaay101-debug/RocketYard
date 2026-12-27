@@ -47,7 +47,6 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 	if (LiveStash && !bRecordPending)
 	{
 		Out.Coins = LiveStash->PersonalBlackMarketCoins;
-		Out.Suspicion = LiveStash->SuspicionLevel;
 		Out.LegalBasket.Reset(); // goods are pieces in the world: an old save's basket was emptied before him, once
 		Out.SecretStash = LiveStash->SecretStash;
 		Out.bHasXRayProofBag = LiveStash->bHasXRayProofBag;

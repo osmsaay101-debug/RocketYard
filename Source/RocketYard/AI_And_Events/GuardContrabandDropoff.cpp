@@ -1,5 +1,4 @@
 #include "AI_And_Events/GuardContrabandDropoff.h"
-#include "AI_And_Events/GuardRules.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
@@ -131,7 +130,7 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Surrender 1 contraband item from SecretStash -> less suspicion + quota credit
+	// Surrender 1 contraband item from SecretStash -> quota credit
 	FInventoryItemData Item = Stash->SecretStash[0];
 	if (Item.Quantity > 1)
 	{
@@ -142,8 +141,6 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 		Stash->SecretStash.RemoveAt(0);
 	}
 
-	const float Relief = FGuardRulesRow::Get().BoxRelief;
-	Stash->ReduceSuspicion(Relief);
 	if (AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr)
 	{
 		GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
@@ -155,11 +152,11 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 	{
 		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Gardiyan kutusuna teslim edildi: %s (-%%%.0f şüphe, +Kota)"), *Label, Relief)), ENotifySeverity::Success);
+			TEXT("Gardiyan kutusuna teslim edildi: %s (+Kota)"), *Label)), ENotifySeverity::Success);
 	}
 }
 
 FText AGuardContrabandDropoff::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(FString::Printf(TEXT("[E] Kaçak Eşyayı Teslim Et (-%%%.0f Şüphe)"), FGuardRulesRow::Get().BoxRelief));
+	return INVTEXT("[E] Kaçak Eşyayı Teslim Et (+Kota)");
 }

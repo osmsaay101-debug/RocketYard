@@ -52,9 +52,6 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 Coins = 0;
 
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
-	float Suspicion = 0.f;
-
 	/** The basket for goods. Only saves written before G-77 still hold one (UCOMP_PrisonerStash::RestoreFromRecord) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<FInventoryItemData> LegalBasket;

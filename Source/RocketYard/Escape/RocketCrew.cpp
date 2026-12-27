@@ -137,14 +137,7 @@ void ARocketSiteBase::ServerTickHush(float DeltaSeconds)
 			Tell(TEXT("Gardiyan vazgeçip gitti."), ENotifySeverity::Info);
 			break;
 		}
-		for (ACH_Prisoner* Prisoner : InSilo)
-		{
-			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-			{
-				Stash->ReduceSuspicion(Set.QuietRelief);
-			}
-		}
-		Tell(TEXT("Gardiyan gitti. Şüphe azaldı."), ENotifySeverity::Success);
+		Tell(TEXT("Gardiyan bir şey duymadı, gitti."), ENotifySeverity::Success);
 		break;
 	default:
 		break;
@@ -156,14 +149,7 @@ void ARocketSiteBase::ServerTickHush(float DeltaSeconds)
 		{
 			const bool bFirst = !HushLogic.bHeard;
 			HushLogic.Hear(Now, Set);
-			for (ACH_Prisoner* Prisoner : InSilo)
-			{
-				if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-				{
-					Stash->AddSuspicion(Prisoner == Loud ? Set.HeardLoudest : Set.HeardOthers);
-				}
-			}
-			Tell(TEXT("Gardiyan duydu! Şüphe arttı."), ENotifySeverity::Danger);
+			Tell(TEXT("Gardiyan duydu!"), ENotifySeverity::Danger);
 			for (TActorIterator<ARocketFitSpot> It(GetWorld()); It && bFirst; ++It)
 			{
 				if (It->GetWorker() == Loud)

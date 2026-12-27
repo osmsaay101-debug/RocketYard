@@ -239,7 +239,6 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const int32 Confiscated = Stash->ConfiscateContraband();
-	Stash->ResetSuspicion();
 	RYStats::Add(Prisoner, ERYStat::Caught); // G-173
 	PutInside(Prisoner, SentenceSeconds);
 
@@ -544,12 +543,7 @@ void ASolitaryCell::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome
 		return;
 	}
 	// No check for a too fast unlock: the rules run on the server's clock, and five pins take a second to lift at the very least
-	ACH_Prisoner* Prisoner = GetPrisoner(PC);
-	if (Prisoner && Prisoner->GetStashComponent())
-	{
-		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-	}
-	Tell(PC, TEXT("Kilit açıldı! Gardiyana görünmeden çık (şüphe +%10)."), ENotifySeverity::Success);
+	Tell(PC, TEXT("Kilit açıldı! Gardiyana görünmeden çık."), ENotifySeverity::Success);
 	OpenDoor(TEXT("Kilit açıldı, sessizce çık."), ENotifySeverity::Success, PC);
 }
 

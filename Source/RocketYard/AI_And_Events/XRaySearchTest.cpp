@@ -1,5 +1,5 @@
-// G-205 without starting the game: the rules of the search (a good hand gets through, an idle or a restless one does not), and the search itself
-// at a gate: guard, shut way, both endings, and every way it can be broken off.
+// G-205, G-224 without starting the game: the rules of the search (a good hand gets through, an idle one does not), and the search itself at a
+// gate: guard, shut way, what one lost pocket costs and what two, and every way it can be broken off.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.XRaySearch; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
@@ -29,38 +29,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYXRaySearchTest, "RocketYard.XRaySearch.Gate"
 
 namespace XRaySearchTest
 {
-	enum class EHand { Good, Idle, Restless, LetsGo, Clings };
-
-	/** Plays one search. After: seconds after the sign that a hand of flesh presses */
-	int32 Play(uint32 Seed, int32 Pieces, EHand Hand, double After, double& OutSeconds, bool bLearns = false)
+	/** Plays one search. Good: a good hand; else he never touches anything. Out: how many pockets he lost */
+	int32 Play(uint32 Seed, int32 Pieces, bool bGood, int32& OutLost, double& OutSeconds, bool bLearns = false)
 	{
 		const FGuardRulesRow& R = FGuardRulesRow::Get();
 		RYSearch::FLogic L;
-		L.Start(Seed, { static_cast<float>(Pieces), static_cast<float>(R.XRayWindow.X), static_cast<float>(R.XRayWindow.Y), static_cast<float>(R.XRayCross.X), static_cast<float>(R.XRayCross.Y), bLearns ? 1.f : 0.f });
-		FRYTaskInput Down, Up;
-		Down.Id = RYSearch::InHide;
-		Up.Id = RYSearch::InShow;
-		for (int32 i = 0; i < 60 * 40 && L.Outcome == 0; ++i)
+		L.Start(Seed, { static_cast<float>(Pieces), R.PocketSeconds, R.PocketSpeed, R.PocketFaster, R.PocketAlarm, bLearns ? 1.f : 0.f });
+		std::vector<FRYTaskInput> Hand;
+		for (int32 i = 0; i < 60 * 70 && L.Outcome == 0; ++i)
 		{
 			L.Step();
-			const int32 Z = L.Next();
-			switch (Hand)
+			if (bGood && L.Outcome == 0)
 			{
-			case EHand::Restless:
-				L.Input(i % 12 < 6 ? Down : Up);
-				break;
-			case EHand::Good:
-			case EHand::LetsGo:
-				if (Z >= 0 && !L.bHeld && L.Now() >= L.Zone[Z].Cue + After) { L.Input(Down); }
-				else if (L.bHeld && (!L.bHidden || (Hand == EHand::LetsGo && L.Now() > L.Zone[Z].Enter + 0.1))) { L.Input(Up); }
-				break;
-			case EHand::Clings:
-				L.Input(Down);
-				break;
-			default:
-				break;
+				Hand.clear();
+				L.Bot(Hand);
+				for (const FRYTaskInput& In : Hand) { L.Input(In); }
 			}
 		}
+		OutLost = L.Lost;
 		OutSeconds = L.Time();
 		return L.Outcome;
 	}
@@ -152,7 +138,6 @@ namespace XRaySearchTest
 			Guard = Spawn<AAI_GuardPatrol>(FVector(-600.0, 110.0, 100.0));
 			UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 			Stash->ConfiscateContraband();
-			Stash->ResetSuspicion();
 			Gate->ResetDailyChecks();
 			Prisoner->TeleportTo(FVector(-400.0, 110.0, 95.0), FRotator::ZeroRotator, false, true);
 			Run(0.3f);
@@ -172,31 +157,30 @@ bool FRYXRaySearchRulesTest::RunTest(const FString& Parameters)
 {
 	using namespace XRaySearchTest;
 	double Longest = 0.0, Seconds = 0.0;
+	int32 Lost = 0;
 	for (int32 Pieces = 1; Pieces <= 6; ++Pieces)
 	{
-		int32 Good = 0, Human = 0, Learner = 0, Idle = 0, Restless = 0, LetsGo = 0, Clings = 0;
+		int32 Good = 0, Learner = 0, Idle = 0, Both = 0;
 		constexpr int32 Games = 300;
 		for (int32 Seed = 1; Seed <= Games; ++Seed)
 		{
-			Good += Play(Seed, Pieces, EHand::Good, 0.0, Seconds) == 1;
+			Good += Play(Seed, Pieces, true, Lost, Seconds) == 1 && Lost == 0;
 			Longest = FMath::Max(Longest, Seconds);
-			Human += Play(Seed, Pieces, EHand::Good, 0.45, Seconds) == 1;
-			Learner += Play(Seed, Pieces, EHand::Good, 0.0, Seconds, true) == 1;
-			Idle += Play(Seed, Pieces, EHand::Idle, 0.0, Seconds) == 1;
-			Restless += Play(Seed, Pieces, EHand::Restless, 0.0, Seconds) == 1;
-			LetsGo += Play(Seed, Pieces, EHand::LetsGo, 0.0, Seconds) == 1;
-			Clings += Play(Seed, Pieces, EHand::Clings, 0.0, Seconds) == 1;
+			Learner += Play(Seed, Pieces, true, Lost, Seconds, true) == 1 && Lost == 0;
+			const int32 End = Play(Seed, Pieces, false, Lost, Seconds);
+			Idle += Lost == 0;
+			Both += End == (Pieces > 1 ? 2 : 1);
+			Longest = FMath::Max(Longest, Seconds);
+			Play(Seed, Pieces, false, Lost, Seconds, true);
+			Longest = FMath::Max(Longest, Seconds);
 		}
-		AddInfo(FString::Printf(TEXT("%d pieces, of %d games: good hand %d, .45 s late %d, learns %d, idle %d, restless %d, lets go %d, clings %d; the longest %.1f s"), Pieces, Games, Good, Human, Learner, Idle, Restless, LetsGo, Clings, Longest));
-		TestEqual(TEXT("a good hand always gets through"), Good, Games);
-		TestEqual(TEXT("a little late is still in time"), Human, Games);
-		TestEqual(TEXT("whoever is searched for the first time gets through with it too"), Learner, Games);
-		TestEqual(TEXT("whoever does nothing is caught"), Idle, 0);
-		TestEqual(TEXT("nor holding on from the beginning"), Clings, 0);
-		TestEqual(TEXT("pressing all the time does not help"), Restless, 0);
-		TestEqual(TEXT("letting go in the middle neither"), LetsGo, 0);
+		AddInfo(FString::Printf(TEXT("%d pieces, of %d games: good hand %d, learns %d, idle and kept all %d; the longest %.1f s"), Pieces, Games, Good, Learner, Idle, Longest));
+		TestTrue(TEXT("a good hand gets through"), Good >= Games * (Pieces < 5 ? 0.95 : 0.5));
+		TestTrue(TEXT("whoever is searched for the first time too"), Learner >= Games * (Pieces < 5 ? 0.95 : 0.5));
+		TestTrue(TEXT("whoever does nothing is caught"), Idle < Games * 0.03);
+		TestTrue(TEXT("with one piece that is one pocket, with more the second ends it"), Both > Games * 0.97);
 	}
-	TestTrue(TEXT("no search is longer than the gate allows"), Longest < 20.0);
+	TestTrue(TEXT("no search is longer than the gate allows"), Longest < 50.0);
 	return true;
 }
 
@@ -224,21 +208,28 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 	FTransform Place;
 	Yard.Run(1.f);
 	TestTrue(TEXT("his detector is at the prisoner"), Yard.Search() && Yard.Search()->GetDetectorPlace(Place) && FVector::Dist(Place.GetLocation(), Yard.Prisoner->GetActorLocation()) < 130.0);
-	Yard.Run(25.f, [&] { return !Yard.Search(); });
-	TestTrue(TEXT("he keeps them, no suspicion, the way is open, nobody runs after him"), Yard.Carried() == 3 && Stash->SuspicionLevel < 1.f && !Yard.IsShut() && !Yard.Guard->bIsAlerted);
+	Yard.Run(40.f, [&] { return !Yard.Search(); });
+	TestTrue(TEXT("he keeps them, the way is open, nobody runs after him"), Yard.Carried() == 3 && !Yard.IsShut() && !Yard.Guard->bIsAlerted);
 	TestFalse(TEXT("his hands are down"), Yard.Prisoner->IsHandsUp());
 	Yard.Run(1.5f);
 	TestTrue(TEXT("and he can walk"), !Tactile->GetActiveStation() && !Yard.PC->IsMoveInputIgnored());
 	Tactile->Debug_SetTaskBot(false);
 
-	// ---- 2. He does nothing
+	// ---- 2. He does nothing: with one piece it is only that one, with three everything, the shock and the cell
 	Yard.Go(1);
 	TestNotNull(TEXT("stopped again"), Yard.Search());
-	Yard.Run(30.f, [&] { return !Yard.Search(); });
-	TestTrue(TEXT("caught: everything gone, suspicion, the way is open"), Yard.Carried() == 0 && Stash->SuspicionLevel > 20.f && !Yard.IsShut());
+	Yard.Run(40.f, [&] { return !Yard.Search(); });
+	TestTrue(TEXT("one pocket: it is gone, the way is open"), Yard.Carried() == 0 && !Yard.IsShut());
 	Yard.Run(1.6f);
-	TestTrue(TEXT("the guard comes with the taser"), Yard.Guard->bIsAlerted || Yard.Prisoner->IsTased());
-	Yard.Run(8.f, [&] { return !Yard.Prisoner->IsTased() && !Yard.Prisoner->IsGettingUp() && !Yard.Guard->bIsAlerted; });
+	TestTrue(TEXT("no shock for one"), !Yard.Guard->bIsAlerted && !Yard.Prisoner->IsTased());
+	Yard.Go(3);
+	Yard.Run(40.f, [&] { return !Yard.Search() || Yard.Carried() < 3; });
+	TestTrue(TEXT("the first of three: only what was in it, and the search goes on"), Yard.Carried() == 2 && Yard.Search() && !Yard.Prisoner->IsTased());
+	Yard.Run(40.f, [&] { return !Yard.Search(); });
+	TestTrue(TEXT("the second: everything"), Yard.Carried() == 0 && !Yard.IsShut());
+	Yard.Run(1.2f);
+	TestTrue(TEXT("the shock, and then the cell"), Yard.Prisoner->IsTased() && Yard.Prisoner->IsArrestPending());
+	Yard.Run(8.f, [&] { return !Yard.Prisoner->IsTased() && !Yard.Prisoner->IsGettingUp(); });
 
 	// ---- 3. [E] is a hand like the left button, not a step back
 	Yard.Go(1);
@@ -246,17 +237,17 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 	Yard.Prisoner->GetInteractionComponent()->HandleInteractRelease();
 	TestNotNull(TEXT("[E] does not end the search"), Yard.Search());
 
-	// ---- 4. Every way it can be broken off leaves the way open and saves nothing
-	struct FBreak { const TCHAR* Name; TFunction<void()> Do; };
+	// ---- 4. Every way it can be broken off leaves the way open. His fault: everything is gone; the guard's: he keeps it
+	struct FBreak { const TCHAR* Name; TFunction<void()> Do; int32 Keeps; };
 	const FBreak Breaks[] = {
-		{ TEXT("he steps back"), [&] { Tactile->LocalRequestEnd(); } },
-		{ TEXT("his player is gone"), [&] { Yard.PC->UnPossess(); } },
-		{ TEXT("he is stunned"), [&] { Yard.Prisoner->ApplyTaserStun(0.5f); } },
-		{ TEXT("he is carried off"), [&] { Yard.Prisoner->TeleportTo(FVector(-3000.0, 110.0, 95.0), FRotator::ZeroRotator, false, true); } },
-		{ TEXT("the guard is thrown over"), [&] { Yard.Guard->Fling(FVector(-300.0, 0.0, 200.0)); } },
-		{ TEXT("the guard is blinded"), [&] { Yard.Guard->BlindWithUndies(); } },
-		{ TEXT("the guard is gone"), [&] { Yard.Guard->Destroy(); } },
-		{ TEXT("the search is taken away"), [&] { Yard.Search()->Destroy(); } },
+		{ TEXT("he steps back"), [&] { Tactile->LocalRequestEnd(); }, 0 },
+		{ TEXT("his player is gone"), [&] { Yard.PC->UnPossess(); }, 0 },
+		{ TEXT("he is stunned"), [&] { Yard.Prisoner->ApplyTaserStun(0.5f); }, 0 },
+		{ TEXT("he is carried off"), [&] { Yard.Prisoner->TeleportTo(FVector(-3000.0, 110.0, 95.0), FRotator::ZeroRotator, false, true); }, 0 },
+		{ TEXT("the guard is thrown over"), [&] { Yard.Guard->Fling(FVector(-300.0, 0.0, 200.0)); }, 1 },
+		{ TEXT("the guard is blinded"), [&] { Yard.Guard->BlindWithUndies(); }, 1 },
+		{ TEXT("the guard is gone"), [&] { Yard.Guard->Destroy(); }, 1 },
+		{ TEXT("the search is taken away"), [&] { Yard.Search()->Destroy(); }, 1 },
 	};
 	for (const FBreak& It : Breaks)
 	{
@@ -283,7 +274,7 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 			It.Do();
 			Yard.Run(0.6f);
 			TestTrue(*(Name + TEXT(": the way is open")), !Yard.Search() && !Yard.IsShut());
-			TestTrue(*(Name + TEXT(": nothing is saved, his hands are free")), Yard.Carried() == 0 && !Yard.Prisoner->IsHandsUp() && !Tactile->GetActiveStation());
+			TestTrue(*(Name + TEXT(": what he keeps, and his hands are free")), Yard.Carried() == It.Keeps && !Yard.Prisoner->IsHandsUp() && !Tactile->GetActiveStation());
 			if (!Yard.Prisoner->GetController())
 			{
 				Yard.PC->Possess(Yard.Prisoner);
@@ -306,15 +297,16 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("it ends by itself"), !Yard.Search() && !Yard.IsShut());
 
-	// ---- 6. Nobody at the gate: as ever, at once
+	TestTrue(TEXT("and he keeps it"), Yard.Carried() == 1);
+
+	// ---- 6. Nobody at the gate: it sounds, nothing else
 	Yard.Go(2);
 	if (AXRaySearch* Left = Yard.Search())
 	{
-		Left->Finish(false);
+		Left->LoseAll();
 	}
 	Yard.Run(4.f);
 	Yard.Guard->Destroy();
-	Stash->ResetSuspicion();
 	Yard.Gate->ResetDailyChecks();
 	Yard.Prisoner->TeleportTo(FVector(-400.0, 110.0, 95.0), FRotator::ZeroRotator, false, true);
 	Yard.Run(0.3f);
@@ -323,7 +315,8 @@ bool FRYXRaySearchTest::RunTest(const FString& Parameters)
 	Gem.Category = EItemCategory::Contraband;
 	Stash->AddContrabandItem(Gem);
 	Yard.Prisoner->TeleportTo(FVector(-130.0, 110.0, 95.0), FRotator::ZeroRotator, false, true);
-	TestTrue(TEXT("without a guard everything is taken at once and the way stays open"), !Yard.Search() && Yard.Carried() == 0 && Stash->SuspicionLevel > 20.f && !Yard.IsShut());
+	Yard.Run(0.2f);
+	TestTrue(TEXT("without a guard he keeps it and the way stays open"), !Yard.Search() && Yard.Carried() == 1 && !Yard.IsShut());
 	return true;
 }
 

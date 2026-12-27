@@ -9,7 +9,7 @@
 class UCOMP_PrisonerStash;
 
 /**
- * F6-01: the prisoner as a player, not as a body. The money, both bags, the suspicion and the chest number belong
+ * F6-01: the prisoner as a player, not as a body. The money, both bags, and the chest number belong
  * here and outlive the pawn: when the player leaves, the game mode keeps this record (by Steam id) and gives it back
  * when they join again. While a pawn is possessed its stash component is the live copy that the gameplay code uses.
  */

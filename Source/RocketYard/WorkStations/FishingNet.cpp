@@ -284,7 +284,6 @@ void AFishingNet::ServerSpill()
 	LastSpilled = Fish;
 	if (Fish > 0)
 	{
-		UCOMP_PrisonerWatch::HonestWork(Thrower, static_cast<float>(Fish));
 		RYStats::Add(Thrower, ERYStat::Fish, Fish); // G-173
 	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController()))

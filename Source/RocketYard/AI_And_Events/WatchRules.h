@@ -1,4 +1,4 @@
-// Rocket Yard — G-155: what the guards hear and see of the work, and what honest work is worth.
+// Rocket Yard — G-155: what the guards hear and see of the work.
 
 #pragma once
 
@@ -46,14 +46,6 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float NoiseReach = 3200.f;
 	/** After one came, the place is left alone this long (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float NoiseRest = 30.f;
-
-	/** Suspicion lost for one piece of honest work under a guard's eyes, and the most in a minute */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Honest") float HonestRelief = 1.5f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Honest") float HonestPerMinute = 10.f;
-	/** Seen by nobody this long (seconds) he is slowly forgotten: this much a second, down to QuietFloor. By day only */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Honest") float QuietAfter = 20.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Honest") float QuietRelief = 0.12f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Honest") float QuietFloor = 15.f;
 
 	/** In the standing corn: crouched he is seen only from this near (cm), walking from HideWalk; faster than HideSpeed (cm/s) the corn gives him away */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hide") float HideCrouch = 260.f;

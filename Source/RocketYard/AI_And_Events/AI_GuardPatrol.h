@@ -47,12 +47,12 @@ enum class EGuardPost : uint8
 };
 
 /**
- * Day: patrol, and pat down prisoners with high suspicion. Evening: man the checkpoints and send everyone to the dorm.
+ * Day: patrol, and pat down whoever is heard hiding something. Evening: man the checkpoints and send everyone to the dorm.
  * Night: curfew patrol with a lamp. Runners and attackers are chased and tased; whoever is caught red-handed goes to solitary.
  * G-127: the dorm's guard keeps watch in the yard only on a night after a missed quota; on the others he spends it across the bridge.
- * G-143: outside the night the suspicious are looked at, the longer and the more often the more suspicious they are, and a guard
- * walks at the side of whoever is at 100 until that is down again. All the numbers are in DT_GuardRules.
  * G-171: he comes to a work place, looks around for a while and leaves for a break far away (FGuardTurn, AI_GuardPatrol_Turns.cpp).
+ * G-224: the one at the X-ray is always there: he walks up and down the bridge and stands at the arch as soon as somebody comes near it.
+ * Whatever a pat-down finds, the prisoner gets the game of AXRaySearch for it. All the numbers are in DT_GuardRules.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter, public IInteractableInterface
@@ -66,7 +66,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** A bribe ends a pat-down or lowers suspicion; with a clean record the guard just talks */
+	/** A bribe ends a pat-down; otherwise the guard just talks */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Give; }
@@ -113,8 +113,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float TaseStunDuration = 3.5f;
 
+	/** This long in his light at night and he has seen him; near him it goes faster */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float NightSpotSuspicionPerSecond = 15.f;
+	float NightSpotSeconds = 3.3f;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	bool CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const;
@@ -127,15 +128,12 @@ public:
 	bool CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
-	bool PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner);
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	void ProvokeByPrisoner(ACH_Prisoner* Offender);
 
 	/** Server: send the guard to a place (sabotaged fuse box, evening gate, a brawl) and keep them busy there for HoldSeconds */
 	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds, const FVector& LookAt, EGuardAct ArrivalAct = EGuardAct::Inspect);
 
-	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look; no suspicion by itself. Returns how many go */
+	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look. Returns how many go */
 	static int32 CallToNoise(UWorld* World, const FVector& Where, float Range, int32 Most);
 
 	/** G-106, server: assigns this guard to patrol inside the mine (exempt from evening bridge duty & Z < -100 respawn). */
@@ -152,17 +150,17 @@ public:
 
 	/** G-205, server: who can search this prisoner at the live X-ray: near enough, by day, and with his hands free. Null: nobody */
 	static AAI_GuardPatrol* FindXRaySearcher(UWorld* World, const FVector& Gate, const ACH_Prisoner* Prisoner);
-	/** ... he goes over to him; the search tells him when it is over */
+	/** ... he goes over to him; the search tells him when it is over. Taken: so many pockets he found something in, 2 and he stuns him */
 	void BeginXRaySearch(AXRaySearch* Search);
-	void EndXRaySearch(ACH_Prisoner* Prisoner, bool bClean);
+	void EndXRaySearch(ACH_Prisoner* Prisoner, int32 Taken);
+	float GetStunSeconds() const { return TaseStunDuration; }
+	/** G-224, server: contraband flew through the X-ray; a guard who is near walks to it and takes it away, if it is still there. False: nobody is */
+	static bool CallToPiece(UWorld* World, const FVector& Gate, class AItemPickupActor* Piece);
 	/** ... and nothing keeps him from it now */
 	bool IsAtXRaySearch(const AXRaySearch* Search) const;
 	AXRaySearch* GetXRaySearch() const { return XRaySearch.Get(); }
 	/** Every machine: the search whose detector he has in his hand (set by the search itself) */
 	TWeakObjectPtr<AXRaySearch> ShownSearch;
-
-	/** G-143, server: a prisoner who was at 100 gets a guard at his side; asked every few seconds. True when one sets out just now */
-	static bool CallToFollow(UWorld* World, ACH_Prisoner* Prisoner);
 
 	/** G-143: what this prisoner would have to pay him now */
 	int32 GetBribePrice(const ACH_Prisoner* Prisoner) const;
@@ -185,8 +183,6 @@ public:
 	/** G-171, server: how near (cm) a pocket has to be filled for him to notice without seeing it */
 	float GetHearing() const;
 	const FGuardTurn& GetTurn() const { return Turn; }
-	/** Server: he walks at this one's side, for a visit (G-171) or until he is calm again (G-143) */
-	bool IsFollowing(const ACH_Prisoner* Prisoner) const { return Prisoner && FollowTarget == Prisoner; }
 	/** G-171, server: 0 own round, 1 going there, 2 looking round, 3 leaving, 4 on his break */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	int32 GetTurnStep() const { return static_cast<int32>(Turn.Step); }
@@ -301,26 +297,17 @@ private:
 	TWeakObjectPtr<AXRaySearch> XRaySearch;
 	TWeakObjectPtr<ACH_Prisoner> XRayDone;
 	float XRayTimer = 0.f;
-	bool bXRayClean = false;
+	int32 XRayTaken = 0;
 	void TickXRaySearch(float DeltaSeconds);
-	/** G-143: at the dead X-ray, not because of the prisoner's suspicion */
-	bool bGateSearch = false;
+	/** G-224: the piece he goes to fetch */
+	TWeakObjectPtr<class AItemPickupActor> PieceTarget;
+	/** G-224: how far he has made somebody out at night, 0 .. 1 */
+	TMap<TWeakObjectPtr<ACH_Prisoner>, float> Spotted;
+	/** ... on for this long (seconds) with him in sight. True: now he has seen him */
+	bool Spot(ACH_Prisoner* Prisoner, float Seconds);
 	float FriskTimer = 0.f;
-	float FriskCooldown = 0.f;
 	float ShoutCooldown = 0.f;
 	FVector FriskSpot = FVector::ZeroVector;
-
-	// G-143: a look at somebody suspicious, or (WatchTarget empty) the time until the next one
-	UPROPERTY(Transient)
-	TWeakObjectPtr<ACH_Prisoner> WatchTarget;
-	float WatchTimer = 0.f;
-
-	// G-143: the prisoner whose side he does not leave
-	UPROPERTY(Transient)
-	TWeakObjectPtr<ACH_Prisoner> FollowTarget;
-	float FollowTimer = 0.f; // time spent near him
-	float FollowStuckTimer = 0.f;
-	float FollowRestTimer = 0.f;
 
 	// Walking
 	FVector MoveGoal = FVector::ZeroVector;
@@ -339,13 +326,11 @@ private:
 	FVector TurnPlace = FVector::ZeroVector; // the work place he looks after, and how far it reaches
 	double TurnRadius = 0.0;
 	UPROPERTY(Transient)
-	TWeakObjectPtr<ACH_Prisoner> TurnFor; // the most suspicious one there
+	TWeakObjectPtr<ACH_Prisoner> TurnFor; // the loudest one there
 	FVector TurnStand = FVector::ZeroVector;
 	float NextStandAt = 0.f;
 	FVector BreakSpot = FVector::ZeroVector;
 	FVector BreakLook = FVector::ZeroVector;
-	/** FollowTarget only for this visit, not because he is at 100 */
-	bool bShadowing = false;
 	TArray<FVector> Route;
 	int32 RouteAt = 0;
 	FVector RouteGoal = FVector::ZeroVector;
@@ -394,9 +379,7 @@ private:
 	/** What he does in this step. False: his own round */
 	bool TickTurn(float DeltaSeconds);
 	bool TickTrick(float DeltaSeconds);
-	void LeaveNow();
 	void VisitNoise(const FVector& Where);
-	void StartShadow();
 	void LookRound();
 	/** bStrolls: not where he stands already */
 	void PickNextStand(bool bStrolls);
@@ -416,25 +399,18 @@ private:
 	void TickDirected(float DeltaSeconds);
 	void TickDuty(float DeltaSeconds);
 	void LookForPrisoners(float DeltaSeconds);
-	/** G-143: true while he stands and looks at somebody suspicious */
-	bool TickWatch(float DeltaSeconds);
-	ACH_Prisoner* PickSuspect() const;
-	/** G-143: true while he is at the side of FollowTarget, or on the way there */
-	bool TickFollow(float DeltaSeconds);
-	bool CanFollow(const ACH_Prisoner* Prisoner) const;
-	void StopFollowing(float Rest);
-	/** G-143: somebody walks at his side and still gives him time: no pat-down */
-	bool IsGivenTime(const ACH_Prisoner* Prisoner) const;
 	/** Neither in the cell, nor tased, nor an invisible admin, nor in a place where he is left alone */
 	bool IsFairGame(const ACH_Prisoner* Prisoner) const;
 	bool HasLineTo(const ACH_Prisoner* Prisoner) const;
 	void BeginFrisk(ACH_Prisoner* Prisoner);
-	void EndFrisk(float Cooldown);
+	void EndFrisk();
 	void StopChase();
 
 	/** Walks straight at the goal, stepping around whatever is in the way. Returns true on arrival. */
 	bool WalkTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 	void FaceTowards(const FVector& Location, float DeltaSeconds);
+	/** G-224: the one at the X-ray: somebody comes near it, so he stands there and looks at him */
+	bool TickArch(float DeltaSeconds);
 	void HoldPost(const FVector& Spot, const FVector& LookAt, float DeltaSeconds);
 
 	/** G-127: at night nobody is troubled here: the cells, the pier, and the whole yard when it is free */

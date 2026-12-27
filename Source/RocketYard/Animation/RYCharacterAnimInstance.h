@@ -229,8 +229,6 @@ struct FRYAnimInputs
 	FVector HoldAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FVector HoldPalm[2] = { FVector::UpVector, FVector::UpVector };
 	FVector HoldFingers[2] = { FVector::ForwardVector, FVector::ForwardVector };
-	/** G-223: only the right palm lies on a place like that (HoldAt[1] ..), also while his hands are up */
-	bool bCover = false;
 	/** G-84: the tool in the right hand has its own place in the world (a saw in its cut) and both arms go with it: where the tool is
 	 *  (the mesh component's space), and how it sits in the hand (the right hand bone's space) */
 	bool bToolPlaced = false;

@@ -19,7 +19,7 @@ enum class EAdminCheat : uint8
 	InfiniteStamina,
 	TaserImmunity,
 	InfiniteOxygen,
-	NoSuspicion,
+	Unseen,	// G-225: no guard sees him
 	DoubleSpeed,
 	InfiniteItems	// G-13: acts as if every item is held in unlimited amounts; nothing is used up
 };
@@ -28,7 +28,6 @@ UENUM(BlueprintType)
 enum class EAdminAction : uint8
 {
 	RefillVitals,
-	ResetSuspicion,
 	GiveCash,
 	NextPhase,
 	ToggleTimeFreeze,

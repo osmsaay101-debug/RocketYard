@@ -27,9 +27,6 @@ public:
 	int32 PersonalBlackMarketCoins = 0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
-	float SuspicionLevel = 0.f;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bHasXRayProofBag = false;
 
 	/** Diving tank from the black market: twice the air */
@@ -95,20 +92,14 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddContrabandItem(const FInventoryItemData& NewItem);
 
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
-	void AddSuspicion(float Amount);
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
-	void ReduceSuspicion(float Amount);
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
-	void ResetSuspicion();
-
-	/** F6-01: server; puts a player's kept money, bags and suspicion back on a new pawn */
+	/** F6-01: server; puts a player's kept money and bags back on a new pawn */
 	void RestoreFromRecord(const struct FRYPrisonerRecord& Record);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	int32 ConfiscateContraband();
+
+	/** G-224, server: takes only the pieces for which Which says yes (counted one by one, in the order they lie in SecretStash). Returns how many */
+	int32 ConfiscatePieces(TFunctionRef<bool(int32)> Which);
 
 	/** G-183: eaten by the open-sea shark; clears all carried contraband items regardless of bag upgrades */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")

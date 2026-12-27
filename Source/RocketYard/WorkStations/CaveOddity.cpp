@@ -1557,10 +1557,6 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 			else if (Cave && !O->IsJunk() && Cave->IsAtScale(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
-				if (!IsValid(O))
-				{
-					UCOMP_PrisonerWatch::HonestWork(Prisoner); // G-156: he gives it to the camp and does not pocket it
-				}
 			}
 			else
 			{

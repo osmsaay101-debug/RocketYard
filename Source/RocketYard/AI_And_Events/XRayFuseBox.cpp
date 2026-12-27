@@ -67,9 +67,6 @@ void AXRayFuseBox::BeginPlay()
 	PowerDisableDuration = Rules.FuseSeconds;
 	SabotageCooldownDuration = Rules.FuseRest;
 	PullsPerDay = Rules.FusePulls;
-	SabotageSuspicion = Rules.FuseSuspicion;
-	NearGuardExtraSuspicion = Rules.FuseNearGuard;
-	SeenByGuardExtraSuspicion = Rules.FuseSeen;
 }
 
 void AXRayFuseBox::LookForSaboteur(float DeltaSeconds)
@@ -81,8 +78,7 @@ void AXRayFuseBox::LookForSaboteur(float DeltaSeconds)
 	}
 	SeenCheckTimer = 0.f;
 	ACH_Prisoner* Who = PulledBy.Get();
-	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
-	if (!Stash || !bIsSabotaged || FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > 300.0)
+	if (!Who || !bIsSabotaged || FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > 300.0)
 	{
 		PulledBy.Reset(); // he got away from it unseen
 		return;
@@ -92,10 +88,10 @@ void AXRayFuseBox::LookForSaboteur(float DeltaSeconds)
 		if (It->CanSeePrisoner(Who))
 		{
 			PulledBy.Reset();
-			Stash->AddSuspicion(SeenByGuardExtraSuspicion);
+			It->InvestigateSuspiciousPrisoner(Who); // G-225: he comes and searches him
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Gardiyan seni şalterin başında gördü! (+%%%.0f şüphe)"), SeenByGuardExtraSuspicion)), ENotifySeverity::Danger);
+				PC->Client_ShowStatusMessage(INVTEXT("Gardiyan seni şalterin başında gördü, üstünü aramaya geliyor!"), ENotifySeverity::Danger);
 			}
 			return;
 		}
@@ -269,44 +265,14 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	// F5-10: pulling the fuse costs suspicion, more so with a guard nearby (and more again if one sees it)
-	bool bGuardNear = false;
-	bool bSeen = false;
-	const float Suspicion = ComputeSabotageSuspicion(Prisoner, bGuardNear, bSeen);
-	if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-	{
-		Stash->AddSuspicion(Suspicion);
-	}
-	PulledBy = bSeen ? nullptr : Prisoner; // G-174: not seen yet
+	PulledBy = Prisoner; // G-174: not seen yet
 	SeenCheckTimer = 0.f;
 
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 			TEXT("SİGORTA İNDİRİLDİ! X-Ray %.0f sn kapalı. Gardiyan kapıya koşuyor, geceni elle arayacak!"), Outage)), ENotifySeverity::Success);
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Şüpheyi çektin: +%.0f%s"), Suspicion,
-			bSeen ? TEXT(" (gardiyan seni gördü!)") : (bGuardNear ? TEXT(" (yakında gardiyan vardı)") : TEXT("")))),
-			bGuardNear ? ENotifySeverity::Danger : ENotifySeverity::Warning);
 	}
-}
-
-float AXRayFuseBox::ComputeSabotageSuspicion(const ACH_Prisoner* Saboteur, bool& bOutGuardNear, bool& bOutSeen) const
-{
-	bOutGuardNear = false;
-	bOutSeen = false;
-	if (!Saboteur || !GetWorld())
-	{
-		return 0.f;
-	}
-	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
-	{
-		if (FVector::Dist(It->GetActorLocation(), Saboteur->GetActorLocation()) <= NearGuardRadius)
-		{
-			bOutGuardNear = true;
-			bOutSeen = bOutSeen || It->CanSeePrisoner(Saboteur);
-		}
-	}
-	return SabotageSuspicion + (bOutGuardNear ? NearGuardExtraSuspicion : 0.f) + (bOutSeen ? SeenByGuardExtraSuspicion : 0.f);
 }
 
 FText AXRayFuseBox::GetInteractPrompt_Implementation() const
