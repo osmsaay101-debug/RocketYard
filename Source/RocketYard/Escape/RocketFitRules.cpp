@@ -22,7 +22,7 @@ namespace RYFit
 
 	void FGame::OnStart()
 	{
-		HX = HY = Speed = DoneT = Noisy = LastX = LastY = 0;
+		HX = HY = Speed = DoneT = LastX = LastY = 0;
 		bLeft = bRight = false;
 		for (int I = 0; I < Num; ++I)
 		{
@@ -61,7 +61,6 @@ namespace RYFit
 
 	void FGame::OnStep()
 	{
-		Noisy = std::fmax(0, Noisy - Dt);
 		if (DoneT > 0)
 		{
 			DoneT += Dt;
@@ -1387,30 +1386,6 @@ namespace RYFit
 		case 11: return std::make_unique<FTune>();
 		case 12: return std::make_unique<FPuff>();
 		default: return nullptr;
-		}
-	}
-
-	void Setback(int Number, std::vector<uint8_t>& Kept)
-	{
-		if (Number == 7)
-		{
-			return;
-		}
-		if (Number == 10)
-		{
-			// the engine sinks as a whole, or one side would run ahead
-			uint8_t Low = 240;
-			for (const uint8_t V : Kept) { Low = V < Low ? V : Low; }
-			for (uint8_t& V : Kept) { V = uint8_t(Low / 2); }
-			return;
-		}
-		for (size_t I = Kept.size(); I-- > 0;)
-		{
-			if (Kept[I] > 0)
-			{
-				Kept[I] = 0;
-				return;
-			}
 		}
 	}
 }

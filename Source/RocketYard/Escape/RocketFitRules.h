@@ -54,8 +54,6 @@ namespace RYFit
 		/** For the strip: so many of so many */
 		virtual void Tally(int& Of, int& Is) const { Of = Num; Is = First(); }
 		void Keep(std::vector<uint8_t>& Out) const;
-		/** Something in his hand made a noise a moment ago */
-		bool IsLoud() const { return Noisy > 0; }
 		/** The hand goes round this point; false: it is free */
 		virtual bool Hub(double& X, double& Y) const { return false; }
 		virtual void BotHand(FBotHand& Hand) = 0;
@@ -69,8 +67,8 @@ namespace RYFit
 		virtual void Work() = 0;
 
 		void Piece(int I) { Done[I] = 1; Event(EvPiece, I); }
-		void Knock(int Kind, double X, double Y) { Event(EvKnock, Kind, X, Y); if (Kind != KnClick && Kind != KnWet) { Noisy = 0.3; } }
-		void Slip(int Word, double X, double Y) { Event(EvSlip, Word, X, Y); Noisy = 0.4; }
+		void Knock(int Kind, double X, double Y) { Event(EvKnock, Kind, X, Y); }
+		void Slip(int Word, double X, double Y) { Event(EvSlip, Word, X, Y); }
 
 		virtual void OnStart() override;
 		virtual void OnStep() override;
@@ -78,13 +76,10 @@ namespace RYFit
 
 	private:
 		void TakeHand(const FRYTaskInput& In);
-		double Noisy = 0, LastX = 0, LastY = 0;
+		double LastX = 0, LastY = 0;
 	};
 
 	std::unique_ptr<FGame> MakeGame(int Number);
-
-	/** What is kept of a game (Keep) loses the last thing that was done; the pipes stay as they are */
-	void Setback(int Number, std::vector<uint8_t>& Kept);
 
 	inline double Clamp(double V, double Lo, double Hi) { return V < Lo ? Lo : V > Hi ? Hi : V; }
 	/** -Pi..Pi */

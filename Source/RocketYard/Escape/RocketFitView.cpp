@@ -22,17 +22,23 @@ namespace RocketFitView
 		TEXT("NoseRope"), TEXT("NoseHook"), TEXT("PortBoard"), TEXT("PortGlass"), TEXT("PipeBoard"), TEXT("PipeStraight"), TEXT("PipeElbow"), TEXT("PipeTee"), TEXT("PipeFuel_Straight"),
 		TEXT("PipeFuel_Elbow"), TEXT("PipeFuel_Tee"), TEXT("OxyBoard"), TEXT("Sponge"), TEXT("Foam_A"), TEXT("Foam_B"), TEXT("Foam_C"), TEXT("LeakBubble"), TEXT("TapeRoll"), TEXT("TapeWrap"),
 		TEXT("RollBoard"), TEXT("RollTank"), TEXT("RollLatch"), TEXT("EngineBoard"), TEXT("EngineBlock"), TEXT("Jack"), TEXT("JackScrew"), TEXT("JackHead"), TEXT("TvBoard"), TEXT("TvKnob"),
-		TEXT("TvTick"), TEXT("TvLamp"), TEXT("PuffBoard"), TEXT("PuffNozzle"), TEXT("PuffCan"), TEXT("PuffRing") };
+		TEXT("TvTick"), TEXT("TvLamp"), TEXT("PuffBoard"), TEXT("PuffNozzle"), TEXT("PuffCan"), TEXT("PuffRing"),
+		TEXT("Hand"), TEXT("Sleeve"), TEXT("Hammer") };
 
 	constexpr float SeenFrom = 2500.f; // cm
+	/** Where the arms come from: out to the player, aside and below the picture (cm). The hand itself is always at what it holds */
+	constexpr double ElbowFront = 27.0, ElbowAside = 17.0, ElbowUp = -48.0;
+	/** The hammer: how long its face stays on what it struck (s) */
+	constexpr double HammerRests = 0.06;
 	const FLinearColor Green(0.08f, 0.8f, 0.16f), Amber(1.f, 0.45f, 0.06f), Red(0.9f, 0.05f, 0.02f), Fuel(1.f, 0.28f, 0.02f);
 
 	/** Board space (cm): Right and Up as the player sees it, Front out of the board to him */
 	FVector At(double Front, double Right, double Up) { return FVector(Front, -Right, Up); }
 	/** Counterclockwise for the player */
 	FQuat Roll(double Degrees) { return FRotator(0.0, 0.0, Degrees).Quaternion(); }
+	/** Its face while it waits, at the lower right edge of the picture: nothing that is worked at lies there */
+	const FVector HammerWaits = At(14.0, 24.5, -11.0);
 
-	const FVector Elbow = At(52.0, 22.0, -44.0), LeftElbow = At(52.0, -24.0, -44.0);
 
 	/** The worker's eye is half a metre away: the puffs of URYTactileFX are opaque balls of 10-20 cm and would cover all he sees */
 	FRYBurstParams Grit(const FLinearColor& Color, int32 Count)
@@ -105,18 +111,11 @@ ARocketFitView::ARocketFitView()
 	WorkLight->SetCastShadows(false);
 	WorkLight->SetVisibility(false);
 
-	auto Load = [this](const FString& Key, const FString& Folder, const FString& Asset)
-	{
-		ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(*FString::Printf(TEXT("/Game/Art/%s/%s.%s"), *Folder, *Asset, *Asset));
-		Pieces.Add(FName(*Key)).Mesh = Finder.Object;
-	};
 	for (const TCHAR* Name : RocketFitView::Models)
 	{
-		Load(Name, TEXT("Rocket/Fit"), FString::Printf(TEXT("SM_Fit_%s"), Name));
+		ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(*FString::Printf(TEXT("/Game/Art/Rocket/Fit/SM_Fit_%s.SM_Fit_%s"), Name, Name));
+		Pieces.Add(FName(Name)).Mesh = Finder.Object;
 	}
-	Load(TEXT("Hammer"), TEXT("Tactile"), TEXT("SM_Task_Hammer"));
-	Load(TEXT("Glove"), TEXT("Tactile"), TEXT("SM_Task_Glove"));
-	Load(TEXT("Can"), TEXT("Tactile"), TEXT("SM_Rig_TinCan"));
 }
 
 void ARocketFitView::Tick(float DeltaSeconds)
@@ -128,7 +127,7 @@ void ARocketFitView::Tick(float DeltaSeconds)
 		Step = DeltaSeconds;
 		Draw(*Shown, false);
 	}
-	if (!Shown || (Settles <= 0.f && Noise <= 0.f))
+	if (!Shown || Settles <= 0.f)
 	{
 		SetActorTickEnabled(false);
 	}
@@ -154,22 +153,6 @@ void ARocketFitView::ShowOthers(const TSharedPtr<RYFit::FGame>& Game)
 		Draw(*Shown, false);
 	}
 	SetActorTickEnabled(Shown.IsValid());
-}
-
-void ARocketFitView::SetNoise(float Loud, bool bJump)
-{
-	Noise = Loud;
-	if (bJump)
-	{
-		CanSwing.Kick(FMath::FRandRange(160.f, 300.f));
-		CanSway.Kick(FMath::FRandRange(-160.f, 160.f));
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, GetActorLocation(), 0.6f, 1.7f);
-	}
-	if (Shown && (Noise > 0.f || bJump))
-	{
-		Settles = FMath::Max(Settles, 1.5f);
-		SetActorTickEnabled(true);
-	}
 }
 
 UStaticMeshComponent* ARocketFitView::Put(const TCHAR* Mesh, const FTransform& Where)
@@ -215,28 +198,37 @@ void ARocketFitView::Tint(UStaticMeshComponent* Piece, const FLinearColor& Color
 	}
 }
 
-void ARocketFitView::PutGlove(const FVector& Grip, const FVector& Thumb, const FVector& Elbow, bool bLeft)
+void ARocketFitView::PutHand(const FVector& Grip, const FVector& Thumb, bool bLeft)
 {
-	// the glove's bar is its Z; its arm leaves 27 degrees beside its X
+	using namespace RocketFitView;
+	// The hand's bar is its Z and its wrist lies at Wrist; the sleeve is a piece of its own, so that the arm can come from the edge whatever is held
+	static const FVector Wrist(6.9, -5.9, -2.8);
 	const float Side = bLeft ? -1.f : 1.f;
+	const FVector Elbow = At(ElbowFront, -Grip.Y * 0.5 + ElbowAside * Side, ElbowUp);
 	const FVector Up = Thumb.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	const FVector Arm = Elbow - Grip;
-	const FQuat Turn = FRotationMatrix::MakeFromZX(Up, Arm - Up * (Arm | Up)).ToQuat() * FRotator(0.f, 27.1f * Side, 0.f).Quaternion();
-	Put(TEXT("Glove"), FTransform(Turn, Grip, FVector(1.f, Side, 1.f)));
+	const FQuat Turn = FRotationMatrix::MakeFromZX(Up, Arm - Up * (Arm | Up)).ToQuat() * FRotator(0.f, 44.f * Side, 0.f).Quaternion();
+	const FTransform Hand(Turn, Grip, FVector(1.f, Side, 1.f));
+	Put(TEXT("Hand"), Hand);
+	const FVector From = Hand.TransformPosition(Wrist);
+	Put(TEXT("Sleeve"), FTransform(FRotationMatrix::MakeFromXZ(Elbow - From, FVector::ForwardVector).ToQuat(), From, FVector(1.f, Side, 1.f)));
 }
 
-void ARocketFitView::PutHammer(const FVector& Contact, const FVector& Strike, const FVector& HandleTo, double Lift)
+void ARocketFitView::PutHammer(const FVector& Contact, const FVector& Strike, const FVector& HandleTo, double Since)
 {
-	// the model strikes along -X, its handle goes down to the player's right; it swings about the hand at the handle's end
-	const FVector Handle = RocketFitView::At(0.30, 0.70, -0.65).GetSafeNormal();
-	const FVector Head(5.1, 0.0, 0.0);
-	const FVector Pivot = Head + Handle * 24.0;
-	const FQuat Swing(FVector(0.0, 0.65, -0.70).GetSafeNormal(), 0.65 * Lift);
-	const FTransform Struck(Swing, Pivot - Swing.RotateVector(Pivot));
-	const FQuat Turn = FRotationMatrix::MakeFromXZ(Strike, HandleTo).ToQuat() * FRotationMatrix::MakeFromXZ(-FVector::ForwardVector, Handle).ToQuat().Inverse();
-	const FTransform Pose = Struck * FTransform(Turn, Contact);
+	using namespace RocketFitView;
+	// the model strikes along -X, its handle goes down to the player's right
+	static const FVector Handle = At(0.30, 0.70, -0.65).GetSafeNormal();
+	static const FVector Head(3.9, 0.0, 0.0);
+	const FQuat Own = FRotationMatrix::MakeFromXZ(-FVector::ForwardVector, Handle).ToQuat().Inverse();
+	const FTransform Struck(FRotationMatrix::MakeFromXZ(Strike, HandleTo).ToQuat() * Own, Contact);
+	const FTransform Waits(FRotationMatrix::MakeFromXZ(At(-0.55, -0.75, 0.35), At(0.25, 0.55, -0.80)).ToQuat() * Own, HammerWaits);
+	const double Away = Slide(Eyes.Swing, Since < HammerRests ? 0.0 : 1.0, Since < HammerRests ? 60.f : 17.f);
+	FTransform Pose;
+	Pose.Blend(Struck, Waits, Away);
+	Pose.AddToTranslation(At(7.0 * FMath::Sin(UE_DOUBLE_PI * Away), 0.0, 0.0)); // over the things that stand out of the board
 	Put(TEXT("Hammer"), Pose);
-	PutGlove(Pose.TransformPosition(Head + Handle * 17.0), Pose.GetRotation().RotateVector(-Handle), RocketFitView::Elbow);
+	PutHand(Pose.TransformPosition(Head + Handle * 15.0), Pose.GetRotation().RotateVector(-Handle));
 }
 
 float ARocketFitView::Slide(float& Now, double Goal, float Speed) const
@@ -275,23 +267,6 @@ void ARocketFitView::Draw(const RYFit::FGame& Game, bool bHands)
 	case 12: DrawPuff(Game, bHands); break;
 	default: break;
 	}
-
-	// the can at the corner tells how loud it is
-	CanTimer -= Step;
-	if (Noise > 0.f && CanTimer <= 0.f)
-	{
-		CanTimer = FMath::Lerp(0.4f, 0.07f, Noise) * FMath::FRandRange(0.7f, 1.3f);
-		const float Hard = FMath::Lerp(20.f, 320.f, Noise * Noise);
-		CanSwing.Kick(FMath::FRandRange(-1.f, 1.f) * Hard);
-		CanSway.Kick(FMath::FRandRange(-0.7f, 0.7f) * Hard);
-		if (Noise > 0.2f)
-		{
-			URYTactileFX::SoundThrottled(this, CanSound, 0.09f, nullptr, ERYProcSfx::Click, GetActorLocation(), 0.1f + 0.35f * Noise, FMath::FRandRange(1.5f, 2.1f));
-		}
-	}
-	CanSwing.Update(0.f, Step, 1.8f, 0.09f);
-	CanSway.Update(0.f, Step, 1.7f, 0.09f);
-	Put(TEXT("Can"), FTransform(FRotator(FMath::Clamp(CanSwing.Value, -5.f, 50.f), 0.f, FMath::Clamp(CanSway.Value, -28.f, 28.f)), RocketFitView::At(6.0, -30.5, 18.0)));
 
 	bFresh = false;
 	for (TPair<FName, FRocketFitPieces>& Kind : Pieces)
@@ -338,15 +313,13 @@ void ARocketFitView::DrawSpring(const RYFit::FGame& Game, bool bHands)
 	}
 	if (G.bLeft)
 	{
-		PutGlove(At(5.5, 0.0, Rod - 24.0), At(0.0, 1.0, 0.0), LeftElbow, true);
+		PutHand(At(4.2, 0.0, Rod - 24.3), At(0.0, 1.0, 0.0), true);
 	}
 	else
 	{
-		PutGlove(At(9.0, G.HX * 0.3 - 6.0, -17.0 + G.HY * 0.2), At(0.0, 1.0, 0.0), LeftElbow, true);
+		PutHand(At(9.0, G.HX * 0.3 - 6.0, -17.0 + G.HY * 0.2), At(0.0, 1.0, 0.0), true);
 	}
-	const double Lift = G.Swing < 0.08 ? 0.0 : FMath::Min(1.0, (G.Swing - 0.08) * 5.0);
-	Slide(Eyes.Swing, Lift, 60.f);
-	PutHammer(At(Tip + 9.4, 0.0, 0.0), At(-1.0, 0.0, 0.0), At(0.3, 0.7, -0.65), Eyes.Swing);
+	PutHammer(At(Tip + 9.4, 0.0, 0.0), At(-1.0, 0.0, 0.0), At(0.3, 0.7, -0.65), G.Swing);
 }
 
 void ARocketFitView::DrawBlister(const RYFit::FGame& Game, bool bHands)
@@ -380,7 +353,7 @@ void ARocketFitView::DrawBlister(const RYFit::FGame& Game, bool bHands)
 	if (bHands && !bDone)
 	{
 		Slide(Eyes.Swing, G.bLeft ? 1.7 : 5.5, 22.f);
-		PutGlove(At(Eyes.Swing + 1.0, G.HX, G.HY), At(0.15, -0.2, 1.0), Elbow);
+		PutHand(At(Eyes.Swing + 1.0, G.HX, G.HY), At(0.15, -0.2, 1.0));
 	}
 }
 
@@ -414,10 +387,8 @@ void ARocketFitView::DrawWedge(const RYFit::FGame& Game, bool bHands)
 	}
 	const double Way = G.Side == 0 ? -1.0 : 1.0;
 	Slide(Eyes.Share[0], Way, 14.f);
-	const double Lift = G.bLeft ? 0.25 + 0.65 * G.Drawn : G.Swing < 0.1 ? 0.0 : 0.3;
-	Slide(Eyes.Swing, Lift, G.Swing < 0.1 ? 60.f : 16.f);
 	// from the front and the side: straight from the side the hand would be out of the picture
-	PutHammer(At(Out + 3.4, Way * (Struck[G.Side] - 0.6), GroundTop + 5.0), At(-0.62, -Way * 0.78, 0.0), At(0.70, -Way * 0.62, 0.30), Eyes.Swing);
+	PutHammer(At(Out + 3.4, Way * (Struck[G.Side] - 0.6), GroundTop + 5.0), At(-0.62, -Way * 0.78, 0.0), At(0.70, -Way * 0.62, 0.30), G.Swing);
 }
 
 void ARocketFitView::DrawStretch(const RYFit::FGame& Game, bool bHands)
@@ -452,7 +423,7 @@ void ARocketFitView::DrawStretch(const RYFit::FGame& Game, bool bHands)
 	{
 		Tint(Hook, Green, 1.2f);
 	}
-	PutGlove(Curl + (G.bLeft ? At(4.2, 0.0, 0.0) : At(8.0, (G.HX - G.Edge) * 0.4, (G.HY - Tilt) * 0.6)), At(0.0, 0.0, 1.0), LeftElbow, true);
+	PutHand(Curl + (G.bLeft ? At(4.2, 0.0, 0.0) : At(8.0, (G.HX - G.Edge) * 0.4, (G.HY - Tilt) * 0.6)), At(0.0, 0.0, 1.0), true);
 }
 
 void ARocketFitView::DrawLower(const RYFit::FGame& Game, bool bHands)
@@ -481,8 +452,8 @@ void ARocketFitView::DrawLower(const RYFit::FGame& Game, bool bHands)
 	{
 		// both hands at the rope's end, beside the picture
 		const double Pull = FMath::Fmod(G.Y * 0.5 + 100.0, 3.0);
-		PutGlove(At(16.0, 20.0 + G.Hook * 0.4, -3.0 - Pull), FVector::UpVector, Elbow);
-		PutGlove(At(17.0, 21.0 + G.Hook * 0.4, -10.0 + Pull), FVector::UpVector, LeftElbow, true);
+		PutHand(At(16.0, 20.0 + G.Hook * 0.4, -3.0 - Pull), FVector::UpVector);
+		PutHand(At(17.0, 21.0 + G.Hook * 0.4, -10.0 + Pull), FVector::UpVector, true);
 	}
 }
 
@@ -501,12 +472,12 @@ void ARocketFitView::DrawPorthole(const RYFit::FGame& Game, bool bHands)
 		if (bHands && G.Held == K)
 		{
 			const double Shake = G.bRight ? 0.12 * FMath::Sin(Clock * 60.0) : 0.0;
-			PutGlove(At(Now + 2.8, RYFit::FPorthole::SeatX(K) + Shake, 0.0), Turn.RotateVector(At(0.0, 1.0, 0.0)), Elbow);
+			PutHand(At(Now + 2.8, RYFit::FPorthole::SeatX(K) + Shake, 0.0), Turn.RotateVector(At(0.0, 1.0, 0.0)));
 		}
 	}
 	if (bHands && G.Held < 0 && !G.IsDone())
 	{
-		PutGlove(At(9.0, G.HX, G.HY), At(0.0, 0.3, 1.0), Elbow);
+		PutHand(At(9.0, G.HX, G.HY), At(0.0, 0.3, 1.0));
 	}
 }
 
@@ -537,7 +508,7 @@ void ARocketFitView::DrawPipes(const RYFit::FGame& Game, bool bHands)
 	if (bHands && !G.IsDone())
 	{
 		const double Press = G.bLeft || G.bRight ? 0.0 : 2.0;
-		PutGlove(At(6.0 + Press, G.HX + 1.5, G.HY - 2.0), At(0.2, -0.4, 1.0), Elbow);
+		PutHand(At(6.0 + Press, G.HX + 1.5, G.HY - 2.0), At(0.2, -0.4, 1.0));
 	}
 }
 
@@ -583,13 +554,13 @@ void ARocketFitView::DrawLeak(const RYFit::FGame& Game, bool bHands)
 	{
 		const FVector Roll3 = At(6.0, G.HX, G.HY);
 		Put(TEXT("TapeRoll"), FTransform(Roll(-G.HY * 18.0), Roll3));
-		PutGlove(Roll3 + At(1.6, 1.0, -1.2), At(1.0, 0.0, 0.0), Elbow);
+		PutHand(Roll3 + At(1.6, 1.0, -1.2), At(1.0, 0.0, 0.0));
 	}
 	else
 	{
 		const double Front = Slide(Eyes.Swing, G.bLeft ? 4.4 : 8.0, 20.f);
 		Put(TEXT("Sponge"), FTransform(Roll(8.0 * FMath::Sin(Clock * 3.0)), At(Front, G.HX, G.HY)));
-		PutGlove(At(Front + 3.0, G.HX, G.HY), At(0.0, 1.0, 0.2), Elbow);
+		PutHand(At(Front + 3.0, G.HX, G.HY), At(0.0, 1.0, 0.2));
 	}
 }
 
@@ -630,7 +601,7 @@ void ARocketFitView::DrawRoll(const RYFit::FGame& Game, bool bHands)
 		const bool bOn = G.bLeft && G.bPushes;
 		// he leans into it from the other side of where it shall go
 		const FVector Palm = bOn ? Axis + At(4.5, -Side * 5.6, 0.5) : At(12.0, G.HX, G.HY);
-		PutGlove(Palm, At(0.2, 0.0, 1.0), Side > 0 ? LeftElbow : Elbow, Side > 0);
+		PutHand(Palm, At(0.2, 0.0, 1.0), Side > 0);
 	}
 }
 
@@ -668,7 +639,7 @@ void ARocketFitView::DrawJacks(const RYFit::FGame& Game, bool bHands)
 	{
 		const bool bOn = G.Held >= 0;
 		const double Front = bOn && G.Held == 1 ? 20.0 : 12.0;
-		PutGlove(At(Front, G.HX, G.HY), bOn ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0), Elbow);
+		PutHand(At(Front, G.HX, G.HY), bOn ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0));
 	}
 }
 
@@ -711,7 +682,7 @@ void ARocketFitView::DrawTune(const RYFit::FGame& Game, bool bHands)
 	}
 	if (bHands && !bDone)
 	{
-		PutGlove(At(G.Held >= 0 ? 5.0 : 9.0, G.HX, G.HY), G.Held >= 0 ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0), Elbow);
+		PutHand(At(G.Held >= 0 ? 5.0 : 9.0, G.HX, G.HY), G.Held >= 0 ? At(1.0, 0.0, 0.0) : At(0.2, 0.2, 1.0));
 	}
 }
 
@@ -748,7 +719,7 @@ void ARocketFitView::DrawPuff(const RYFit::FGame& Game, bool bHands)
 	}
 	if (bHands && !G.IsDone())
 	{
-		PutGlove(Pivot + Aim.RotateVector(At(3.5, 3.0, -1.0)), Aim.RotateVector(At(0.0, 1.0, 0.2)), At(52.0, -6.0, -44.0));
+		PutHand(Pivot + Aim.RotateVector(At(3.5, 3.0, -1.0)), Aim.RotateVector(At(0.0, 1.0, 0.2)));
 	}
 }
 

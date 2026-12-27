@@ -5,7 +5,6 @@
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "Escape/RocketFlight.h"
-#include "Escape/RocketHush.h"
 #include "Tactile/RYTactileFX.h"
 #include "RocketSiteBase.generated.h"
 
@@ -36,7 +35,6 @@ struct FRYSavedFit;
  * - G-216: the scaffold (RocketScaffold.cpp): stairs, three decks and a plank from each to the rocket; the planks fold up for the launch.
  * - The room in the rocket is real: up to deck 1, over its plank, through the door. Up to eight chairs (ARocketChair) are carried in and tied
  *   down there; nothing is teleported.
- * - G-160: the work is loud; too loud and a guard listens behind the hidden door (RocketHush.h, RocketCrew.cpp).
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
  * Everything that flies hangs on RocketRoot; every machine moves it by itself, from the server's time of the ignition (G-173, RocketFlight.h).
  */
@@ -110,17 +108,6 @@ public:
 	bool HasFreeParts(const APC_PrisonerController* Player) const;
 	/** How the boards of this rocket's fitting games are laid out: the server throws it once */
 	int32 GetFitLook() const { return TaskLook; }
-
-	// ---- G-160: the noise the work makes (RocketCrew.cpp)
-
-	/** Every machine: a guard is behind the door, nobody may make a noise */
-	bool IsHushed() const { return FRYHushLogic::IsHush(Hush.Phase); }
-	/** Server: something was Loud loud in the silo (0..100 of DT_RocketCrew NoiseFull) */
-	void ServerNoise(float Loud);
-	/** So near to the rocket's pad that the guard would hear him */
-	bool IsInSilo(const AActor* Actor) const;
-	/** Every machine: how loud it is, 0..1 */
-	float GetNoise() const { return Hush.Phase == ERYHush::Calm ? Hush.Noise / 100.f : 0.f; }
 
 	/** The stage worked at now, 0..3: the first that misses a part */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -369,26 +356,6 @@ protected:
 	void RemoveCargo(int32 Number);
 	void SpawnDelivery(const TArray<uint8>& Numbers, bool bLiesThere);
 
-	// ---- G-160 (RocketCrew.cpp)
-
-	UPROPERTY(Transient, ReplicatedUsing = OnRep_Hush)
-	FRocketHushState Hush;
-	UFUNCTION()
-	void OnRep_Hush(const FRocketHushState& Old);
-
-	double ServerNow() const;
-
-	// server
-	void ServerTickHush(float DeltaSeconds);
-	/** The one who makes a noise right now, or null */
-	ACH_Prisoner* FindLoudest(const TArray<ACH_Prisoner*>& InSilo, const FRocketCrewRow& Set) const;
-	void PublishHush();
-	/** By this machine's clock (FPlatformTime), like the steps of the work */
-	double ListenStart = 0.0;
-	FRYHushLogic HushLogic;
-
-	// every machine
-	void UpdateHushView(float DeltaSeconds);
 	/** GetFitLook */
 	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
 	uint8 TaskLook = 0;
@@ -399,11 +366,4 @@ protected:
 	/** The show before the launch: each machine has its own */
 	UPROPERTY(Transient)
 	TObjectPtr<ARocketPrelaunchFX> PrelaunchFX;
-
-	UPROPERTY(Transient)
-	TObjectPtr<ARocketHushShow> HushShow;
-	/** DT_RocketCrew stays loaded while there is a site (FRocketCrewRow::Get) */
-	UPROPERTY(Transient)
-	TObjectPtr<const UObject> CrewTable;
-	float DimTimer = 0.f;
 };
