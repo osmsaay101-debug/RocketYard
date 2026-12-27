@@ -40,6 +40,7 @@ namespace
 	const FVector2D SignArrowSize(92.0, 48.0);
 	constexpr float SignRingSize = 104.f;
 	const FVector2D SignArrowAway(72.0, 66.0); // from the middle of the mouse
+	constexpr double SignBeside = 66.0;        // G-223: from the middle of a ring round a thing to the word and the mouse left of it
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
 	constexpr float PopSeconds = 0.28f;
@@ -132,6 +133,7 @@ namespace
 		S.bSignNow = false;
 		S.SignWord = FText::GetEmpty();
 		S.SignTone = ERYTactileHudTone::Neutral;
+		S.bSignAt = false;
 	}
 }
 
@@ -469,7 +471,7 @@ void UWBP_TactileHud::BuildSigns()
 	{
 		S->SetAnchors(FAnchors(SignPlace.X, SignPlace.Y, SignPlace.X, SignPlace.Y));
 		S->SetAlignment(FVector2D(0.5f, 0.5f));
-		S->SetSize(FVector2D(300.f, 260.f));
+		S->SetSize(FVector2D(900.f, 260.f));
 	}
 	SignRoot->SetVisibility(ESlateVisibility::Collapsed);
 	auto Put = [this](UWidget* W, const FVector2D& Size, const FVector2D& At)
@@ -604,6 +606,10 @@ bool UWBP_TactileHud::PollState()
 
 	URYTactileComponent* Tactile = P->GetTactileComponent();
 	AActor* Station = Tactile ? Tactile->GetActiveStation() : nullptr;
+	if (!Station && Tactile && bSignsApplied)
+	{
+		Station = Tactile->GetEndingStation(); // the sign says how it ended
+	}
 	IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
 	if (TS)
 	{
@@ -860,8 +866,10 @@ void UWBP_TactileHud::AnimateSigns(float Dt)
 	}
 	else
 	{
-		SignMouse->SetRenderTranslation(FVector2D::ZeroVector);
+		SignMouse->SetRenderTranslation(bSignBeside ? FVector2D(-SignBeside - 0.5 * SignTape->GetDesiredSize().X, -20.0) : FVector2D::ZeroVector);
 	}
+	SignTape->SetRenderTranslation(bSignBeside ? FVector2D(-SignBeside - 0.5 * SignTape->GetDesiredSize().X, MouseShown == ERYMouseSign::None ? -74.0 : -36.0) : FVector2D::ZeroVector);
+	SignRing->SetRenderScale(FVector2D(1.f, 1.f) * (bSignBeside ? 1.f + 0.12f * Beat : 1.f));
 }
 
 void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHudMeter& M)
@@ -961,6 +969,10 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	const ACH_Prisoner* P = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 	const URYTactileComponent* Tactile = P ? P->GetTactileComponent() : nullptr;
 	const AActor* Station = Tactile ? Tactile->GetActiveStation() : nullptr;
+	if (!Station && Tactile && bSignsApplied)
+	{
+		Station = Tactile->GetEndingStation();
+	}
 	if (PollTimer <= 0.f || Station != LastStation.Get())
 	{
 		// idle: a slower read (a station change still wakes it at once)
@@ -989,6 +1001,7 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 
 	MovePointer(Station);
+	MoveSigns();
 	Animate(InDeltaTime);
 	MoveTag();
 }
@@ -1029,6 +1042,24 @@ void UWBP_TactileHud::MoveTag()
 	{
 		S->SetAnchors(FAnchors(Part.X, Part.Y, Part.X, Part.Y));
 		TagTape->SetRenderOpacity(EaseOut(ShowAlpha));
+	}
+}
+
+void UWBP_TactileHud::MoveSigns()
+{
+	if (!bWantVisible)
+	{
+		return; // they fade where they are
+	}
+	bSignBeside = PolledState.bSignAt;
+	FVector2D Part = SignPlace;
+	if (bSignsApplied && PolledState.bSignAt)
+	{
+		ScreenPart(PolledState.SignAt, Part);
+	}
+	if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(SignRoot->Slot))
+	{
+		S->SetAnchors(FAnchors(Part.X, Part.Y, Part.X, Part.Y));
 	}
 }
 

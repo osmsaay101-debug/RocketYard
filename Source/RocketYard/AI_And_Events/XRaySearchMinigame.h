@@ -1,6 +1,6 @@
-// Rocket Yard - G-205, G-206: whoever goes through the live X-ray with contraband is searched instead of robbed. The alarm sounds, the way
-// through is shut, the guard at the gate comes over and goes over him with a hand detector; the prisoner slides what he carries out of its
-// way in the right moment. The rules (XRaySearchRules.h) run on his machine and on the server, the server's copy decides.
+// Rocket Yard - G-205, G-206, G-223: whoever goes through the live X-ray with contraband is searched instead of robbed. The alarm sounds, the way
+// through is shut, the guard at the gate comes over and goes over him with a hand detector; the prisoner covers what he carries with his
+// hand while it passes. He sees himself from outside meanwhile. The rules (XRaySearchRules.h) run on his machine and on the server, the server's copy decides.
 // The actor is the search: as long as it is there and not over the passage is shut, and it goes by itself whatever happens to the two.
 #pragma once
 
@@ -13,8 +13,7 @@ class AAI_GuardPatrol;
 class ABridgeDetectorGate;
 class ACH_Prisoner;
 class UBoxComponent;
-class UCOMP_Avatar;
-class USkeletalMeshComponent;
+class UCameraComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -58,6 +57,8 @@ public:
 	AAI_GuardPatrol* GetGuard() const { return Guard; }
 	/** Any machine: where the guard's detector has to be right now (world); false: it hangs at his side */
 	bool GetDetectorPlace(FTransform& Out) const;
+	/** Any machine: the hand he covers a pocket with (world): where the palm lies, where palm and fingers look; false: it is up */
+	bool GetCoverHand(FVector& OutAt, FVector& OutPalm, FVector& OutFingers) const;
 	/** How the detector lies in the guard's right hand (that bone's space) */
 	static const FTransform& DetectorInHand();
 
@@ -90,6 +91,9 @@ protected:
 	/** What one sees of it: red beams across the arch */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TArray<TObjectPtr<UStaticMeshComponent>> Beams;
 
+	/** What he sees himself through while he is searched */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<UCameraComponent> View;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Who) TObjectPtr<ACH_Prisoner> Prisoner;
 	UPROPERTY(ReplicatedUsing = OnRep_Who) TObjectPtr<AAI_GuardPatrol> Guard;
 	UPROPERTY(ReplicatedUsing = OnRep_State) EXRaySearch State = EXRaySearch::Coming;
@@ -97,6 +101,8 @@ protected:
 	UPROPERTY(Replicated) FVector_NetQuantize10 Spot = FVector::ZeroVector;
 	/** For those who only watch: how far the detector is (RYSearch::FLogic::Along x 50) */
 	UPROPERTY(Replicated) int16 ShownAlong = -28;
+	/** ... and the pocket his hand lies on; -1 none */
+	UPROPERTY(Replicated) int8 ShownCover = -1;
 
 	UFUNCTION() void OnRep_Who();
 	UFUNCTION() void OnRep_State();
@@ -117,6 +123,7 @@ private:
 	float Age = 0.f;
 	float Alone = 0.f;
 	int32 Pieces = 1;
+	bool bLearns = false;
 
 	// ---- every machine ----
 	/** The guard this machine has told about the search */
@@ -131,18 +138,15 @@ private:
 	float LampAge = 1.f;
 
 	// ---- his own machine ----
-	/** What he sees when he looks down at himself: his own clothes, without head and arms */
-	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Front;
-	UPROPERTY(Transient) TObjectPtr<UCOMP_Avatar> FrontClothes;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Goods;
 	TArray<float> GoodsSize;
-	float Slide = 0.f; // 0 the hand waits .. 1 it has pushed the piece aside
+	float Slide = 0.f; // 0 the piece lies open .. 1 it is covered
 	int32 HandZone = 0;
 	int32 Keys = 0;    // the button and [E] both count
-	FRotator LookBefore = FRotator::ZeroRotator;
-	FText Said;
-	ERYTactileHudTone SaidTone = ERYTactileHudTone::Neutral;
+	int32 Why = 0;     // he was caught because (RYSearch::EvCaught)
+	FVector PieceAt = FVector::ZeroVector; // the next one the detector comes to
 	bool bMine = false;
-	void PlaceFront(const FVector& Eye, float Yaw);
+	void TakeView(class APlayerController* PC);
+	void GiveViewBack(class APlayerController* PC);
 	void ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds);
 };

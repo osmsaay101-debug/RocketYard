@@ -203,6 +203,9 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bSignNow = false;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText SignWord;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone SignTone = ERYTactileHudTone::Neutral;
+	/** G-223: the ring lies round this place in the world, mouse and word beside it */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bSignAt = false;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FVector SignAt = FVector::ZeroVector;
 };
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))

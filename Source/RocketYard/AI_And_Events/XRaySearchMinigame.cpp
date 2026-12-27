@@ -13,14 +13,12 @@
 #include "Core/RYTrade.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerStash.h"
-#include "Player/RYFirstPersonHands.h"
-#include "Player/RYHandPoses.h"
-#include "Player/RYHandRig.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
@@ -37,17 +35,19 @@ namespace XRaySearch
 	constexpr float AtMost = 60.f;       // whatever happens
 	constexpr float Linger = 2.5f;       // the actor stays for the ending on his screen
 
-	// His own body as he sees it when he looks down (the mesh's space: faces +Y, its left is +X)
-	constexpr double LeansBack = 70.0;            // far more than it could be: so chest, belt and thigh lie one behind the other in his view
-	constexpr double NeckHeight = 118.0;
-	const FVector NeckFromEye(0.0, 0.0, -44.0); // ahead, right, up
-	constexpr float OwnSize = 0.85f;             // a little smaller, so that the guard before him has room
-	const FVector Pockets[3] = { FVector(9.0, 12.5, 97.0), FVector(-8.0, 13.5, 75.0), FVector(14.0, 7.0, 55.0) };
-	// The same three on the standing body everybody else sees: ahead, right, up from the middle of the capsule
-	const FVector OnBody[3] = { FVector(12.5, -9.0, 9.0), FVector(13.5, 8.0, -13.0), FVector(6.0, -14.0, -38.0) };
+	// The three pockets on the standing body: ahead, right, up from the middle of the capsule (his right hand has to get there)
+	const FVector OnBody[3] = { FVector(14.0, 7.0, 9.0), FVector(15.0, 2.0, -14.0), FVector(9.0, 13.0, -38.0) };
+
+	// He sees himself from the guard's side, past the guard: ahead, right, up from the middle of his capsule
+	const FVector ViewFrom(135.0, 118.0, 22.0);
+	const FVector ViewTo(12.0, 4.0, -2.0);
+	constexpr float ViewAngle = 58.f;
 
 	constexpr double PaddleAt = 27.0; // from the middle of the handle to the middle of the paddle
-	constexpr float PieceSize = 7.f;
+	constexpr float PieceSize = 9.f;
+
+	/** Server: who has been searched before (whoever has not learns it first) */
+	TSet<TWeakObjectPtr<const APlayerState>> Knows;
 }
 
 const FTransform& AXRaySearch::DetectorInHand()
@@ -87,6 +87,12 @@ AXRaySearch::AXRaySearch()
 		Beams.Add(Beam);
 	}
 
+	View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
+	View->SetupAttachment(Barrier);
+	View->SetUsingAbsoluteLocation(true);
+	View->SetUsingAbsoluteRotation(true);
+	View->SetFieldOfView(XRaySearch::ViewAngle);
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Wand(TEXT("/Game/Art/Security/SM_HandDetector.SM_HandDetector"));
 	DetectorMesh = Wand.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> BeepFinder(TEXT("/Game/Audio/Environment/SFX_Detector_Beep.SFX_Detector_Beep"));
@@ -105,6 +111,7 @@ void AXRaySearch::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AXRaySearch, State);
 	DOREPLIFETIME(AXRaySearch, Spot);
 	DOREPLIFETIME(AXRaySearch, ShownAlong);
+	DOREPLIFETIME(AXRaySearch, ShownCover);
 }
 
 // =====================================================================================================================
@@ -178,6 +185,7 @@ void AXRaySearch::GuardArrived()
 		return;
 	}
 	State = EXRaySearch::Scanning;
+	bLearns = IsValid(Prisoner) && !XRaySearch::Knows.Contains(Prisoner->GetPlayerState());
 	OnRep_State();
 	ForceNetUpdate();
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
@@ -222,6 +230,10 @@ void AXRaySearch::Finish(bool bClean)
 
 void AXRaySearch::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
 {
+	if (PC && PC->PlayerState)
+	{
+		XRaySearch::Knows.Add(PC->PlayerState);
+	}
 	Finish(Outcome == 1);
 }
 
@@ -239,7 +251,7 @@ TSharedPtr<FRYTaskLogic> AXRaySearch::MakeHandGame() const
 void AXRaySearch::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
 {
 	const FGuardRulesRow& R = FGuardRulesRow::Get();
-	Out = { static_cast<float>(FMath::Max(1, Pieces)), static_cast<float>(R.XRayWindow.X), static_cast<float>(R.XRayWindow.Y), static_cast<float>(R.XRayCross.X), static_cast<float>(R.XRayCross.Y) };
+	Out = { static_cast<float>(FMath::Max(1, Pieces)), static_cast<float>(R.XRayWindow.X), static_cast<float>(R.XRayWindow.Y), static_cast<float>(R.XRayCross.X), static_cast<float>(R.XRayCross.Y), bLearns ? 1.f : 0.f };
 }
 
 // =====================================================================================================================
@@ -263,6 +275,7 @@ void AXRaySearch::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		Finish(false); // somebody took it away in the middle
 	}
+	GiveViewBack(GetWorld()->GetFirstPlayerController());
 	LetGo();
 	Super::EndPlay(Reason);
 }
@@ -361,7 +374,9 @@ void AXRaySearch::Tick(float DeltaSeconds)
 		}
 		if (const FRYTaskLogic* Logic = Tactile->GetServerTask())
 		{
-			ShownAlong = static_cast<int16>(FMath::RoundToInt(static_cast<const RYSearch::FLogic*>(Logic)->Along() * 50.0));
+			const RYSearch::FLogic* L = static_cast<const RYSearch::FLogic*>(Logic);
+			ShownAlong = static_cast<int16>(FMath::RoundToInt(L->Along() * 50.0));
+			ShownCover = static_cast<int8>(L->bHidden ? L->Next() : -1);
 		}
 	}
 	if (GetNetMode() == NM_DedicatedServer)
@@ -379,18 +394,14 @@ FVector AXRaySearch::PocketAt(double Zone, FVector& OutOf) const
 	const double At = FMath::Clamp(Zone, 0.0, 2.0);
 	const int32 A = FMath::Min(static_cast<int32>(At), 1);
 	const double T = At - A;
-	if (bMine && Front)
-	{
-		const FTransform& On = Front->GetComponentTransform();
-		const double Out = FrontClothes ? 1.0 + (FrontClothes->GetBellyGrowth() - 1.0) * 0.8 : 1.0;
-		FVector P = FMath::Lerp(XRaySearch::Pockets[A], XRaySearch::Pockets[A + 1], T);
-		P.Y *= Out;
-		OutOf = On.GetUnitAxis(EAxis::Y);
-		return On.TransformPosition(P);
-	}
 	const FRotationMatrix Turn(FRotator(0.0, Prisoner ? Prisoner->GetActorRotation().Yaw : 0.0, 0.0));
 	OutOf = Turn.GetUnitAxis(EAxis::X);
-	return (Prisoner ? Prisoner->GetActorLocation() : GetActorLocation()) + Turn.TransformVector(FMath::Lerp(XRaySearch::OnBody[A], XRaySearch::OnBody[A + 1], T));
+	FVector P = FMath::Lerp(XRaySearch::OnBody[A], XRaySearch::OnBody[A + 1], T);
+	if (const UCOMP_Avatar* Worn = Prisoner ? Prisoner->GetAvatarComponent() : nullptr)
+	{
+		P.X *= 1.0 + (Worn->GetBellyGrowth() - 1.0) * (At < 1.5 ? 0.9 : 0.3); // a big belly stands out further
+	}
+	return (Prisoner ? Prisoner->GetActorLocation() : GetActorLocation()) + Turn.TransformVector(P);
 }
 
 bool AXRaySearch::GetDetectorPlace(FTransform& Out) const
@@ -407,12 +418,29 @@ bool AXRaySearch::GetDetectorPlace(FTransform& Out) const
 	const double Away = Along < 0.0 || Along > 3.0 ? 1.0 : FMath::SmoothStep(0.20, 0.46, Off);
 	const FVector Forward = FRotator(0.0, Prisoner->GetActorRotation().Yaw, 0.0).Vector();
 	const FVector Right = FVector::UpVector ^ Forward;
-	const FVector Paddle = On + OutOf * (7.0 + 9.0 * Away) - FVector::UpVector * (FMath::Min(Along, 0.0) * 14.0);
+	const FVector Paddle = On + OutOf * (7.0 + 9.0 * Away) + FVector::UpVector * ((FMath::Max(0.5 - Along, 0.0) - FMath::Max(Along - 2.5, 0.0)) * 26.0); // it comes from above, so that he sees what he has to cover
 	// The handle comes from the guard's right hand, which is on the prisoner's left; the flat side looks at the cloth
-	FVector Shaft = bMine ? Right * 0.45 - Forward * 0.90 : Right * 0.90 - Forward * 0.44;
-	Shaft = (Shaft - OutOf * (Shaft | OutOf) * (bMine ? 1.0 : 0.6)).GetSafeNormal();
+	FVector Shaft = Right * 0.90 - Forward * 0.44;
+	Shaft = (Shaft - OutOf * (Shaft | OutOf) * 0.6).GetSafeNormal();
 	const FQuat Turn = FRotationMatrix::MakeFromZX(Shaft, -OutOf).ToQuat();
 	Out = FTransform(Turn, Paddle - Shaft * XRaySearch::PaddleAt);
+	return true;
+}
+
+bool AXRaySearch::GetCoverHand(FVector& OutAt, FVector& OutPalm, FVector& OutFingers) const
+{
+	const RYSearch::FLogic* L = static_cast<const RYSearch::FLogic*>(Rules());
+	const int32 Zone = L ? (L->bHidden ? L->Next() : -1) : State == EXRaySearch::Scanning ? ShownCover : -1;
+	if (Zone < 0 || !IsValid(Prisoner))
+	{
+		return false;
+	}
+	FVector Out;
+	OutAt = PocketAt(Zone, Out) + Out * 3.0;
+	OutPalm = -Out;
+	// Across the chest; the further down the more the fingers point down the leg
+	const FVector Left = Out ^ FVector::UpVector;
+	OutFingers = (Left * (1.0 - 0.35 * Zone) + FVector::UpVector * (0.25 - 0.55 * Zone)).GetSafeNormal();
 	return true;
 }
 
@@ -484,37 +512,11 @@ void AXRaySearch::TactileLocalBegin(ACH_Prisoner* Who)
 	bMine = true;
 	Keys = 0;
 	Slide = 0.f;
-	Said = INVTEXT("Kımıldama! Gardiyan geliyor.");
-	SaidTone = ERYTactileHudTone::Warn;
-	if (!Who || !Who->GetController() || Front)
+	Why = 0;
+	if (!Who || !Who->GetController() || Goods.Num() > 0)
 	{
 		return;
 	}
-	LookBefore = Who->GetControlRotation();
-	Front = NewObject<USkeletalMeshComponent>(this, NAME_None, RF_Transient);
-	Front->SetSkeletalMesh(UCOMP_Avatar::BodyMesh());
-	Front->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Front->SetCastShadow(false);
-	Front->SetUsingAbsoluteLocation(true);
-	Front->SetUsingAbsoluteRotation(true);
-	Front->SetUsingAbsoluteScale(true);
-	Front->SetWorldScale3D(FVector(XRaySearch::OwnSize));
-	Front->SetupAttachment(RootComponent);
-	Front->RegisterComponent();
-	FrontClothes = NewObject<UCOMP_Avatar>(this, NAME_None, RF_Transient);
-	FrontClothes->bFaceMoves = false;
-	FrontClothes->SetLeader(Front);
-	FrontClothes->RegisterComponent();
-	if (const UCOMP_Avatar* Worn = Who->GetAvatarComponent())
-	{
-		FrontClothes->Wear(Worn->GetLook());
-	}
-	for (const TCHAR* Bone : { TEXT("Neck"), TEXT("LeftArm"), TEXT("RightArm"), TEXT("LeftLeg"), TEXT("RightLeg") })
-	{
-		Front->HideBoneByName(Bone, PBO_None);
-	}
-	Front->SetVisibility(false, true);
-
 	const UCOMP_PrisonerStash* Stash = Who->GetStashComponent();
 	for (const FInventoryItemData& Item : Stash->SecretStash)
 	{
@@ -564,48 +566,46 @@ void AXRaySearch::HandGameEvent(ACH_Prisoner* Who, const FRYTaskEvent& Event, co
 	{
 	case RYSearch::EvHide:
 		URYTactileFX::Sound(this, ClothSound, ERYProcSfx::Rustle, Here, 0.8f);
-		Said = INVTEXT("Basılı tut!");
-		SaidTone = ERYTactileHudTone::Good;
-		break;
-	case RYSearch::EvEarly:
-		URYTactileFX::Sound(this, ClothSound, ERYProcSfx::Rustle, Here, 0.9f, 1.2f);
-		Said = INVTEXT("Erken! Bir daha kıpırdarsan anlar.");
-		SaidTone = ERYTactileHudTone::Bad;
 		break;
 	case RYSearch::EvSaved:
 		URYTactileFX::Sound(this, ClothSound, ERYProcSfx::Rustle, Here, 0.5f, 0.85f);
-		Said = INVTEXT("Fark etmedi.");
-		SaidTone = ERYTactileHudTone::Good;
 		break;
 	case RYSearch::EvCaught:
 		URYTactileFX::Sound(this, CaughtSound, ERYProcSfx::Click, Here, 1.f);
-		URYTactileFX::Kick(Who, 0.6f);
-		Said = Event.B == 1 ? INVTEXT("Erken bıraktın, dedektör öttü!") : Event.B == 2 ? INVTEXT("Elini gördü!") : INVTEXT("Dedektör öttü!");
-		SaidTone = ERYTactileHudTone::Bad;
-		break;
-	case RYSearch::EvClear:
-		Said = INVTEXT("Temiz.");
-		SaidTone = ERYTactileHudTone::Good;
+		Why = static_cast<int32>(Event.B);
 		break;
 	default:
 		break;
 	}
 }
 
-void AXRaySearch::PlaceFront(const FVector& Eye, float Yaw)
+void AXRaySearch::TakeView(APlayerController* PC)
 {
-	if (!Front)
+	const FVector Middle = Prisoner->GetActorLocation();
+	const FRotationMatrix Turn(FRotator(0.0, Prisoner->GetActorRotation().Yaw, 0.0));
+	const FVector To = Middle + Turn.TransformVector(XRaySearch::ViewTo);
+	FVector From = Middle + Turn.TransformVector(XRaySearch::ViewFrom);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XRayView), false, this);
+	Params.AddIgnoredActor(Prisoner);
+	Params.AddIgnoredActor(Guard);
+	FHitResult Hit;
+	if (GetWorld()->SweepSingleByChannel(Hit, To, From, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(10.f), Params))
 	{
-		return;
+		From = Hit.Location;
 	}
-	const FRotationMatrix Turn(FRotator(0.0, Yaw, 0.0));
-	const FVector Forward = Turn.GetUnitAxis(EAxis::X);
-	const double A = FMath::DegreesToRadians(XRaySearch::LeansBack);
-	const FVector Up = FVector::UpVector * FMath::Cos(A) - Forward * FMath::Sin(A);
-	const FVector Out = Forward * FMath::Cos(A) + FVector::UpVector * FMath::Sin(A);
-	const FVector Neck = Eye + Turn.TransformVector(XRaySearch::NeckFromEye);
-	const double High = XRaySearch::NeckHeight * Front->GetComponentScale().Z;
-	Front->SetWorldLocationAndRotation(Neck - Up * High, FRotationMatrix::MakeFromZY(Up, Out).ToQuat());
+	View->SetWorldLocationAndRotation(From, (To - From).Rotation());
+	if (PC->GetViewTarget() != this)
+	{
+		PC->SetViewTarget(this); // at once: on a way there he would look through his own head
+	}
+}
+
+void AXRaySearch::GiveViewBack(APlayerController* PC)
+{
+	if (PC && PC->GetViewTarget() == this && PC->GetPawn())
+	{
+		PC->SetViewTarget(PC->GetPawn());
+	}
 }
 
 void AXRaySearch::TactileLocalTick(ACH_Prisoner* Who, float DeltaSeconds, const FRYTactileAim& Aim)
@@ -616,25 +616,12 @@ void AXRaySearch::TactileLocalTick(ACH_Prisoner* Who, float DeltaSeconds, const 
 		return;
 	}
 	const FRYTaskLogic* Logic = Rules();
-	const bool bLooksDown = Logic != nullptr;
-	// He looks at the guard while he comes, then down at himself; the view goes a little with the detector
+	// He faces the guard; as soon as the detector is there he sees himself from outside
 	const FVector To = IsValid(Guard) ? Guard->GetActorLocation() - Who->GetActorLocation() : Who->GetActorForwardVector();
-	FRotator Want(0.0, To.Rotation().Yaw, 0.0);
-	if (bLooksDown)
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), FRotator(0.0, To.Rotation().Yaw, 0.0), DeltaSeconds, 5.f));
+	if (Logic)
 	{
-		const float Along = FMath::Clamp(SmoothAlong, 0.f, 3.f);
-		Want.Pitch = -65.f + 17.f * FMath::Clamp(Along - 0.4f, 0.f, 1.f);
-		Want.Yaw += FMath::Lerp(-2.5f, 2.f, Along / 3.f) - 2.f * Slide;
-	}
-	const FRotator Is = PC->GetControlRotation();
-	PC->SetControlRotation(FMath::RInterpTo(Is, Want, DeltaSeconds, bLooksDown ? 5.f : 4.f));
-
-	const UCameraComponent* Camera = Who->FindComponentByClass<UCameraComponent>();
-	const FVector Eye = Camera ? Camera->GetComponentLocation() : Aim.ViewLoc;
-	PlaceFront(Eye, static_cast<float>(PC->GetControlRotation().Yaw));
-	if (Front && bLooksDown && !Front->IsVisible())
-	{
-		Front->SetVisibility(true, true);
+		TakeView(PC);
 	}
 	ShowGoods(Logic, DeltaSeconds);
 }
@@ -653,69 +640,31 @@ void AXRaySearch::ShowGoods(const FRYTaskLogic* Logic, float DeltaSeconds)
 	{
 		HandZone = Next; // it goes on to the next pocket when it is back
 	}
-	const FQuat Body = Front ? Front->GetComponentQuat() : Prisoner->GetActorQuat();
-	const FVector Left = Body.GetAxisX(), Up = Body.GetAxisZ();
+	const FQuat Body = FRotator(0.0, Prisoner->GetActorRotation().Yaw, 0.0).Quaternion();
+	const FVector Right = Body.GetAxisY();
 	int32 InPocket[RYSearch::Zones] = {};
 	for (int32 i = 0; i < Goods.Num(); ++i)
 	{
 		const int32 Z = L->ZoneOf(i);
 		const int32 Nth = InPocket[Z]++;
 		FVector Out;
-		FVector At = PocketAt(Z, Out) + Out * 2.5 + Up * 1.5 + Left * (Nth * 4.5 - 1.0);
-		if (Z == HandZone)
+		const FVector Pocket = PocketAt(Z, Out);
+		if (Z == Next && Nth == 0)
 		{
-			At += (-Left * 10.0 - Out * 3.5) * Slide; // pushed aside, under the cloth
+			PieceAt = Pocket + Out * 2.5;
 		}
+		const float Under = Z == HandZone ? Slide : 0.f; // under his hand, into the cloth
 		Goods[i]->SetVisibility(true);
-		Goods[i]->SetWorldLocationAndRotation(At, Body * FRotator(20.f, 35.f + Nth * 50.f, 12.f).Quaternion());
-		Goods[i]->SetWorldScale3D(FVector(GoodsSize[i] * (Z == HandZone ? 1.f - 0.55f * Slide : 1.f)));
+		Goods[i]->SetWorldLocationAndRotation(Pocket + Out * (2.5 - 3.0 * Under) + Right * (Nth * 5.0), Body * FRotator(20.f, 35.f + Nth * 50.f, 12.f).Quaternion());
+		Goods[i]->SetWorldScale3D(FVector(GoodsSize[i] * (1.f - 0.5f * Under)));
 	}
-
-	// The left hand: beside the pocket it waits for, over the piece when he presses
-	URYFirstPersonHands* Hands = Prisoner->GetFirstPersonHands();
-	const UCameraComponent* Camera = Prisoner->FindComponentByClass<UCameraComponent>();
-	if (!Hands || !Camera)
-	{
-		return;
-	}
-	FVector Out;
-	const FVector Pocket = PocketAt(HandZone, Out);
-	const bool bTwitch = L->bHeld && !L->bHidden;
-	// It waits at his left side, clear of what he has to see
-	const double Side = Front ? FMath::Max(13.0, 24.0 - XRaySearch::Pockets[HandZone].X * XRaySearch::OwnSize) : 13.0;
-	const FVector Rest = Pocket + Left * Side + Out * 5.0;
-	const FVector Over = Pocket + Out * 4.5 + Left * (3.0 - 8.0 * Slide);
-	const FVector At = FMath::Lerp(Rest, Over, static_cast<double>(FMath::Max(Slide, bTwitch ? 0.35f : 0.f)));
-	// The palm on the cloth, the fingers across the chest, the further down the more they point down the leg
-	const FVector Fingers = (-Left - Up * (0.25 + 0.6 * HandZone)).GetSafeNormal();
-	const FQuat Turn = FRotationMatrix::MakeFromXZ(-Out, Fingers ^ -Out).ToQuat();
-	Hands->HoldSmall(FRYHandRig::Left, ERYHandPose::Cup, FTransform(Turn, At).GetRelativeTransform(FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation())), true);
 }
 
 void AXRaySearch::TactileLocalEnd(ACH_Prisoner* Who)
 {
 	APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
-	if (PC && Front)
-	{
-		PC->SetControlRotation(FRotator(0.0, LookBefore.Yaw, 0.0));
-	}
+	GiveViewBack(PC);
 	bMine = false;
-	if (FrontClothes)
-	{
-		FrontClothes->DestroyComponent();
-	}
-	FrontClothes = nullptr;
-	if (Front)
-	{
-		TArray<USceneComponent*> On;
-		Front->GetChildrenComponents(true, On);
-		for (USceneComponent* Child : On)
-		{
-			Child->DestroyComponent();
-		}
-		Front->DestroyComponent();
-	}
-	Front = nullptr;
 	for (UStaticMeshComponent* Piece : Goods)
 	{
 		Piece->DestroyComponent();
@@ -726,29 +675,51 @@ void AXRaySearch::TactileLocalEnd(ACH_Prisoner* Who)
 
 bool AXRaySearch::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
 {
+	// G-223: only signs, at the piece the detector comes to: wait, press, hold, let go
 	Out.Title = INVTEXT("X-RAY ARAMASI");
-	Out.bThin = true;
-	Out.Status = Said;
-	Out.StatusTone = SaidTone;
+	Out.bSigns = true;
 	const RYSearch::FLogic* L = static_cast<const RYSearch::FLogic*>(Rules());
-	if (L && Said.EqualTo(INVTEXT("Kımıldama! Gardiyan geliyor.")))
+	auto Say = [&Out](const FText& Word, ERYTactileHudTone Tone)
 	{
-		Out.Status = INVTEXT("Dedektör cebe girerken eşyayı sakla");
-		Out.StatusTone = ERYTactileHudTone::Neutral;
-	}
-	if (L)
+		Out.SignWord = Word;
+		Out.SignTone = Tone;
+	};
+	if (!L)
 	{
-		int32 Of = 0, Done = 0;
-		for (const RYSearch::FLogic::FZone& Z : L->Zone)
-		{
-			Of += Z.bLoaded ? 1 : 0;
-			Done += Z.bSaved ? 1 : 0;
-		}
-		Out.TallyOf = Of;
-		Out.TallyDone = Done;
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Basılı tut: sakla"), L->Next() >= 0));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Basılı tut: sakla")));
+		return true; // the guard comes (the alarm has said so)
 	}
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("ESC"), INVTEXT("Teslim ol")));
+	Out.bSignAt = !PieceAt.IsZero();
+	Out.SignAt = PieceAt;
+	if (L->Outcome == 2)
+	{
+		Say(Why == 1 ? INVTEXT("Erken bıraktın!") : Why == 2 ? INVTEXT("Elini çok tuttun!") : INVTEXT("Eşya açıkta kaldı!"), ERYTactileHudTone::Bad);
+	}
+	else if (L->bHidden)
+	{
+		Out.MouseSign = ERYMouseSign::Left;
+		Out.SignRing = static_cast<float>(L->Left());
+		Say(L->bLearns ? INVTEXT("Bırakma, dedektör geçsin") : INVTEXT("Bırakma"), ERYTactileHudTone::Good);
+	}
+	else if (L->Next() < 0)
+	{
+		Say(INVTEXT("Kurtardın"), ERYTactileHudTone::Good);
+	}
+	else if (L->bHeld)
+	{
+		Out.bSignNow = true;
+		Say(INVTEXT("Bırak!"), ERYTactileHudTone::Bad);
+	}
+	else if (L->IsCue())
+	{
+		Out.MouseSign = ERYMouseSign::Left;
+		Out.SignRing = 1.f;
+		Out.bSignNow = true;
+		Say(L->bLearns ? INVTEXT("Basılı tut, eşyayı ört!") : INVTEXT("Basılı tut!"), ERYTactileHudTone::Bad);
+	}
+	else
+	{
+		Out.SignRing = static_cast<float>(L->Coming());
+		Say(L->bLearns ? INVTEXT("Dedektörü bekle") : INVTEXT("Bekle"), ERYTactileHudTone::Neutral);
+	}
 	return true;
 }

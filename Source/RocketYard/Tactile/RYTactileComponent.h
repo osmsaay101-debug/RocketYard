@@ -63,6 +63,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
 	AActor* GetActiveStation() const { return ActiveStation; }
+	/** G-223: his own machine: the station whose ending is still played after the session is over; null: none */
+	AActor* GetEndingStation() const { return LocalWaitsForEnding() ? LocalStation.Get() : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
 	bool IsWorkingAt(const AActor* Station) const { return Station && ActiveStation == Station; }

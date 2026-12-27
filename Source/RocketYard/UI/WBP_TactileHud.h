@@ -145,6 +145,7 @@ private:
 	void BuildSigns();
 	void ApplySigns();
 	void AnimateSigns(float Dt);
+	void MoveSigns();
 
 	/** Reads the local player's station or tool job into PolledState; false: nothing to show */
 	bool PollState();
@@ -207,6 +208,7 @@ private:
 	float BottomOffsetApplied = -1.f;
 	bool bThinApplied = false;
 	bool bSignsApplied = false;
+	bool bSignBeside = false; // G-223: the ring lies round a thing
 	ERYMouseSign MouseShown = ERYMouseSign::None;
 	int32 SignRingFrame = -1;
 	float SignPop = 1.f;
