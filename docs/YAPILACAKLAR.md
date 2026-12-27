@@ -340,5 +340,18 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
     - [x] Yarım kalan iş kaybolmuyor, iki oyunculu PIE denemesi geçiyor.
   - Not: Kurallar `RocketFitRules.cpp`, görüntü `RocketFitView.cpp`. On ikisini de istemcide test botu bitirdi (8–36 sn); zorluğu gerçek oyuncuyla denenmedi.
 
+#### Arayüz düzeltmeleri
+
+- [ ] **G-220** Etkileşim tuşu tek ve doğru yerde dursun; balık tutma ekranı konseptteki gibi olsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-220-tus-yeri-balik
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Core/InteractableInterface.h`, `UI/RYKeyMark.*`, `UI/WBP_MainHUD_Tick.cpp`, `UI/WBP_TactileHud.*`, `Player/COMP_PrisonerTools.cpp`
+  - **Sorun:** Tuş, bakışın değdiği noktaya konuyor. Büyük ya da çok parçalı eşyada bakış oynadıkça yer değiştiriyor, bazen boşlukta duruyor. Balık tutarken eski karton panel ve uzun yazılar çıkıyor.
+  - **Yapılacak:** Her eşyanın tuşu tek ve sabit bir noktada olacak. Aynı anda tek tuş işareti görünecek. Balık tutarken panel yerine fare işareti, yön oku ve dolan halka çıkacak
+  - **Bitti sayılır:**
+    - [ ] Derleme hatasız.
+    - [ ] Aynı eşyaya dört yandan bakınca tuş eşyanın aynı noktasında duruyor.
+    - [ ] Ekranda aynı anda tek etkileşim işareti var.
+    - [ ] Balık tutarken karton panel yok; atma, vurma, sağa sola çekme ve sarma fare işaretiyle gösteriliyor.
+    - [ ] Kullanıcı oyunda denedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
