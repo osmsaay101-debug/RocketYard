@@ -219,6 +219,10 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 		}
 		for (UInstancedStaticMeshComponent* C : Stones)
 		{
+			if (C->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+			{
+				continue; // the metal in the stone lies at the same place
+			}
 			for (int32 k = 0; k < C->GetInstanceCount(); ++k)
 			{
 				FTransform At;
@@ -235,6 +239,7 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 				{
 					TestTrue(TEXT("a struck vein opens somewhere else"), FVector::Dist(Spot, Last) > 20.0);
 					Last = Spot;
+					Miner->SetActorRotation((-Way).Rotation());
 					Mine.Cave->HandlePickaxeHit(Miner, C, k, Spot - Way);
 					++Blows;
 				}

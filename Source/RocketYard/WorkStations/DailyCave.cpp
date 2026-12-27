@@ -2233,7 +2233,7 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 	{
 		// The trace ends at the hull; what the miner aims at is the drawn stone behind it
 		const FTransform Stone = RockTransform(Rock) * GetActorTransform();
-		const FVector Along = Miner->GetControlRotation().Vector();
+		const FVector Along = Miner->GetController() ? Miner->GetControlRotation().Vector() : Miner->GetActorForwardVector(); // none: only in a test
 		Met = Stone.TransformPosition(Shape->Meet(Stone.InverseTransformPosition(HitWorldLoc), Stone.InverseTransformVectorNoScale(Along)));
 		const FVector VeinSpot = bHasVein ? Stone.TransformPosition(Shape->GetSlot(Slot).Spot) : FVector::ZeroVector;
 		bVein = bHasVein && FVector::Dist(Met, VeinSpot) <= Set.VeinReach;
@@ -3914,12 +3914,21 @@ FString ADailyCave::Debug_Peel(ACH_Prisoner* Miner, int32 Blows, bool bOnCrystal
 		{
 			break;
 		}
+		if (!bOnCrystal)
+		{
+			Way = (RockTransform(Rock) * GetActorTransform()).TransformVectorNoScale(ShapeOf(Rock)->GetSlot(VeinOf(Rock)).Normal).GetSafeNormal();
+		}
+		Miner->SetActorRotation((-Way).Rotation()); // he looks at what he strikes, and the blow comes from outside
+		if (AController* Eyes = Miner->GetController())
+		{
+			Eyes->SetControlRotation((-Way).Rotation());
+		}
 		for (int32 i = 0; i < C->GetInstanceCount(); ++i)
 		{
 			FTransform At;
 			if (C->GetInstanceTransform(i, At, false) && FVector::DistSquared(At.GetLocation(), Layout->Rocks[Rock].At) < 4.0)
 			{
-				HandlePickaxeHit(Miner, C, i, Spot - Way * 12.0);
+				HandlePickaxeHit(Miner, C, i, Spot + Way * 30.0);
 				break;
 			}
 		}
