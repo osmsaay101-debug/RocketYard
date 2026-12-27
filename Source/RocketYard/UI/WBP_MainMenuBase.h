@@ -155,6 +155,11 @@ protected:
 
 	bool bLobbyOnlyMode = false;
 
+	/** G-221: which of the recorded views is behind the menu this time */
+	FString MenuScene;
+	/** the video is open, but its first picture is not there yet */
+	bool bMenuVideoWaiting = false;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMediaPlayer> MenuMediaPlayer;
 
@@ -236,6 +241,7 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void StartMenuBackgroundVideo();
+	void ShowMenuVideo();
 	void SetLobbyModalVisible(bool bVisible);
 	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
 	/** Reads the files of the saved games: when the menu or their list opens, not in the tick */
