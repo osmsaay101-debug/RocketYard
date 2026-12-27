@@ -422,5 +422,80 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
   - **Bitti sayılır:**
     - [x] Oyundan alınan resimde tabelalar küçük, yazılar rahat okunuyor.
 
+#### Maden, roket, gardiyan, okey ve balık planı (2026-12-27)
+
+G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. Hepsinde sonucu sunucu hesaplar.
+
+- [ ] **G-227** Madende kazı yüzdesi kalksın, derine indikçe zenginleşsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave*.*`, `DT_DailyCave`, `DT_CaveDays`, `DT_CaveTeam`, `DT_CaveLuck`
+  - **Sorun:** Ekranda "toprağın %X'i kazıldı" yazıyor, büyük ödül yüzdeye bağlı. Girişte de değerli maden çıkıyor.
+  - **Yapılacak:** Yüzde yazısı ve yüzdeye bağlı ödül kalkar. İlk %25 düz taş ve az gümüş (kotanın en fazla %30–40'ı), %25–65 gümüş, altın ve küçük garip eşyalar, %65–100 elmas, zümrüt ve en dipteki gizli odada Altın Klozet. Eski duvar fenerleri, gizli odaya 4 m kala boşluk sesi, kafa fenerinde kristal parıltısı. Raya engel konmaz, yaratık çıkmaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve maden testleri geçiyor.
+    - [ ] Ekranda kazı yüzdesi yok.
+    - [ ] Girişte altın, elmas, zümrüt ve garip eşya çıkmıyor; girişteki taş kotanın %40'ını geçmiyor.
+    - [ ] Ray hattında engel, madende yaratık yok.
+- [ ] **G-228** Maden yatakları görünüşünden anlaşılsın; elmas ve zümrüt etrafından soyulsun — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/RockVein.*`, `WorkStations/RYRockChips.*`, `WorkStations/DailyCave.*`, `Content/Art/DailyCave`
+  - **Sorun:** Kaya kırılmadan içinde ne olduğu anlaşılmıyor.
+  - **Yapılacak:** Düz taş, gümüş, altın, elmas ve zümrüt yatağının görünüşü ayrı olur. Elmas ve zümrütte kristale değil çevresindeki parlayan çatlaklara vurulur; temiz soyulan taş tam değer verir, kristale vurulursa çatlar ve ucuzlar.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.RockVein` geçiyor.
+    - [ ] Beş yatağın oyun resmi yan yana ayırt ediliyor.
+    - [ ] Hassas ve hoyrat kırma testleri geçiyor.
+- [ ] **G-229** Gazlı günde gaz yavaşça yayılsın ve bitsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Cave/CaveGasZone.*`, `WorkStations/DailyCave.*`
+  - **Sorun:** Gaz bir anda doluyor.
+  - **Yapılacak:** Zayıf cebe vurulunca tıslama ve jet başlar; bulut 6–10 saniyede 5–7 m'ye yayılır, 25–35 saniyede dağılır. Soluyanda ses ve hız etkisi 35–45 saniye sürer.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve gaz testi geçiyor.
+    - [ ] Bulut sunucuda ve istemcide aynı büyüyor, sonra kayboluyor.
+- [ ] **G-230** Vagon doldukça ağırlaşsın, %75'ten sonra iki kişi itsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/BrakeCart.*`, `WorkStations/BrakeCartRules.h`
+  - **Sorun:** Dolu vagonu da tek kişi itebiliyor.
+  - **Yapılacak:** %40'a kadar normal, %40–74 giderek yavaş ve gıcırtılı. %75'ten sonra tek kişiyle kımıldamaz, iki kişiyle yürür; oyunda tek oyuncu varsa çok yavaş gider. Ekrana yazı çıkmaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.BrakeCart` geçiyor.
+    - [ ] %30, %75+ (bir ve iki kişi) ve tek oyunculu testler geçiyor.
+    - [ ] Ekranda "iki kişi itin" gibi yazı yok.
+- [ ] **G-231** Roket takarken görüş açık olsun, gürültü ve gardiyan baskını kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Escape/RocketFit*.*`, `Escape/RocketHush.*`, `Escape/RocketCrew.cpp`, `UI/WBP_TactileHud.*`, `DT_Watch`
+  - **Sorun:** Elindeki alet, çekiç ve büyük panel parçayı kapatıyor; eldiven havada duruyor; gürültü gardiyanı çağırıyor.
+  - **Yapılacak:** Roket gürültüsü kapanır. Oyuna girince eldeki alet saklanır, çıkınca geri gelir. Çekiç sağ altta bekler, yalnız vururken gelir. Panel yerine altta ince şerit ve 2–3 kelimelik ipuçları. Eldiven, bilek ve tulum koluyla ekranın kenarından uzanır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun resimlerinde hedef nokta açık, elde alet yok, altta ince şerit var.
+    - [ ] Roket yaparken gardiyan gürültüye gelmiyor.
+- [ ] **G-232** 12 roket oyunu gerçek tamire benzesin, tekrar azalsın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `Escape/RocketFitRules.*`, `Escape/RocketFitView.*`, `Escape/RocketFitTest.cpp`
+  - **Sorun:** Aynı hareket üç dört kez tekrarlanıyor, bazı oyunlar gerçek işe benzemiyor.
+  - **Yapılacak:** Ayaklar 2 pim, kapı 2 cam, yalıtım 2 kaçak; yakıt hatları ve ana motor aynı. Kuyruk: kaynak dikişi. Eşik: terazi ve cırcır. Gövde: sacı kapat, 4 perçin. Burun: tek koni ve kelepçe. Yan tank: tek tank, kayış, hortum. Kumanda: çipi oturt, 4 lehim, tek tur dalga ayarı. İticiler: 3 kablo ve basınç testi.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, `RocketYard.RocketFit` 12/12.
+    - [ ] Her oyunun oyun resmine bakıldı.
+    - [ ] İki oyunculu denemede on ikisi de bitiyor.
+- [ ] **G-233** Gardiyan ayak sesini duysun, Ctrl ile yürüyen hiç duyulmasın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`, `Player/COMP_PrisonerWatch.cpp`, `DT_Watch`, `DT_GuardRules`
+  - **Sorun:** Yürüme ve koşmanın duyulduğu mesafe net değil; eğilen de duyulabiliyor.
+  - **Yapılacak:** Eğilen oyuncu hiç duyulmaz. Yürüyeni 450–500 cm'den duyup başını ve fenerini çevirir. Koşanı 1100–1300 cm'den duyup sesin yerine bakmaya gider. Sol alttaki kulak aynı eşiklerle çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Guard` geçiyor.
+    - [ ] Eğilme, yürüme ve koşma mesafeleri testle doğrulandı.
+    - [ ] Kulak göstergesi aynı sayıları kullanıyor.
+- [ ] **G-234** Okeyde ortaya tıklayıp el açma, ortaya veya yana atıp bitirme — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/OkeyTable.*`, `Activities/OkeyRules.*`
+  - **Sorun:** El açmak ve bitirmek için doğru yere denk getirmek gerekiyor; bitiş taşı normal atış sayılabiliyor.
+  - **Yapılacak:** 101'de açılabilir el varken masanın ortasına tıklayınca el açılır. Kalan taşlar bitiş eliyse son taş ortaya da yana da atılsa el biter.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.Okey` geçiyor.
+    - [ ] Yana atarak bitirme ve ortaya tıklayıp açma testleri geçiyor.
+- [ ] **G-235** Eldeki canlı balık titremesin, tokat net görünsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-227-235-maden-roket
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/CaughtSeaActor.*`, `WorkStations/FishSlap.h`, `Player/RYFirstPersonHands.*`
+  - **Sorun:** Balık eldeyken titriyor, garip açılara dönüyor.
+  - **Yapılacak:** Eldeyken fizik, çarpışma ve konum eşitlemesi kapanır; balık avuca kilitli durur, kuyruğunu yumuşak çırpar. Her tokat kısa ve net; bayılınca çırpınma yumuşakça durur.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve balık testleri geçiyor.
+    - [ ] Eldeki balığın konumu ardışık karelerde sıçramıyor (sunucu ve istemci).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
