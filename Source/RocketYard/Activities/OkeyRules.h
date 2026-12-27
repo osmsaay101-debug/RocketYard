@@ -63,7 +63,7 @@ enum class ERYOkeyNo : uint8
 	OpenFirst,
 	/** Hundred: the tile does not fit there */
 	DoesNotFit,
-	/** Plain: the other fourteen tiles are not all in groups */
+	/** The other tiles are not all in groups */
 	NotFinished
 };
 
@@ -101,7 +101,7 @@ struct FRYOkeyMeld
  * One hand from the deal to the last tile. Players sit in order 0..N-1 (2 to 4) and play in that order; "left" of a player is the one before him.
  *
  * A turn: one tile comes in (DrawStock or TakeLeft; the one who begins has it already), in 101 then any number of Open / AddTo, then one
- * goes out (Discard, or Finish in the plain game). No function changes anything when it does not return Yes.
+ * goes out (Discard, or Finish; Throw is whichever it is). No function changes anything when it does not return Yes.
  *
  * Runs: three or more following numbers of one colour. Plain: 12-13-1 counts, 13-1-2 does not. 101: 1 is only the lowest number.
  * Sets: three or four times the same number, every colour once. Pairs: two equal tiles. An okey may stand for any tile in them,
@@ -130,8 +130,11 @@ public:
 	ERYOkeyNo AddTo(int32 Player, int32 Meld, uint8 Tile);
 	/** Ends the turn. 101: with the last tile that finishes the hand. The stock empty after it: the hand ends without a winner. */
 	ERYOkeyNo Discard(int32 Player, uint8 Tile);
-	/** Plain: throws Tile into the middle and shows the other fourteen: all in runs and sets, or seven pairs */
+	/** Throws Tile away and shows the others. Plain: all fourteen in runs and sets, or seven pairs. G-234, 101: all that is left in his hand, in runs and
+	 *  sets or, if he opened with those, in pairs: it is laid down as by Open, so whoever has not opened yet needs his 101 */
 	ERYOkeyNo Finish(int32 Player, uint8 Tile);
+	/** G-234: a player throws that tile away, no matter where to: when he can finish with it he does, else it is a Discard */
+	ERYOkeyNo Throw(int32 Player, uint8 Tile, bool& bOutFinished);
 
 	/** For somebody who stops playing in the middle of his turn, 101: lays the tile he took from the left down somewhere, when it cannot be given
 	 *  back any more. That is always possible: Open and AddTo refuse whatever would leave it over. */
@@ -185,12 +188,15 @@ public:
 	static void Arrange(ERYOkeyMode InMode, const TArray<uint8>& Hand, uint8 InIndicator, bool bWantPairs, TArray<FGroup>& OutGroups, TArray<uint8>& OutRest);
 	/** Plain: the tile to throw into the middle so that the other fourteen finish (Closed: not possible). The okey if that works too: it counts double. */
 	static uint8 FindFinish(const TArray<uint8>& Fifteen, uint8 InIndicator);
+	/** G-234: whoever throws Tile out of this hand is through (see Finish). bOpened, bWithPairs, MinSum: 101 only */
+	static bool CanFinish(ERYOkeyMode InMode, const TArray<uint8>& Hand, uint8 Tile, uint8 InIndicator, bool bOpened, bool bWithPairs, int32 MinSum);
 	/** 101: the tile fits on that run or set; bOutFront: at its low end */
 	static bool Fits(const FRYOkeyMeld& Meld, uint8 Tile, uint8 InIndicator, bool& bOutFront);
 
 private:
 	/** Yes: a hand of that kind runs, it is his turn and he has his tile */
 	ERYOkeyNo MayAct(int32 Player, ERYOkeyMode InMode) const;
+	ERYOkeyNo FinishHundred(int32 Player, uint8 Tile);
 	/** 101: on any run or set on the table */
 	bool FitsAnywhere(uint8 Tile) const;
 	/** 101: with this hand and this table that tile can be laid down at once: on something on the table, or in a run, set or pair out of the hand */

@@ -252,6 +252,15 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- a few turns: he draws and throws with the pointer alone, the other one only plays along
+	/** What he throws away: never the last tile of a hand that is through, the game has to go on here (G-234) */
+	const auto Loose = [&](int32 Player)
+	{
+		const TArray<uint8>& Hand = Table->Rules.GetHand(Player);
+		const auto Ends = [&](uint8 Tile) { return FRYOkeyGame::CanFinish(ERYOkeyMode::Plain, Hand, Tile, Shown.Indicator, false, false, 0); };
+		const uint8 Best = Table->Rules.PickDiscard(Player);
+		const uint8* Any = Ends(Best) ? Hand.FindByPredicate([&](uint8 Tile) { return !Ends(Tile); }) : nullptr;
+		return Any ? *Any : Best;
+	};
 	int32 Turns = 0, Thrown = 0;
 	bool bDrew = true, bThrew = true, bTookLeft = false;
 	for (int32 Guard = 0; Guard < 40 && Turns < 16 && Shown.Phase == EOkeyPhase::Play; ++Guard)
@@ -261,7 +270,7 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		{
 			const int32 Player = Table->PlayerOfSeat(2);
 			if (Shown.bMustDraw) { Other(AOkeyTable::DrawChoice); }
-			Other(AOkeyTable::DiscardChoice + Table->Rules.PickDiscard(Player));
+			Other(AOkeyTable::DiscardChoice + Loose(Player));
 			continue;
 		}
 		++Turns;
@@ -283,7 +292,7 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 			Wait(0.3f);
 		}
 		const TArray<uint8> Hand = Mouse->GetStationPrivate();
-		const uint8 Tile = Table->Rules.PickDiscard(Table->PlayerOfSeat(0));
+		const uint8 Tile = Loose(Table->PlayerOfSeat(0));
 		const int32 Slot = SlotOf(Tile);
 		if (!TestTrue(TEXT("the tile stands on the rack"), Hand.Contains(Tile) && Slot != INDEX_NONE))
 		{
@@ -332,6 +341,91 @@ bool FRYOkeyTableTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("every one on top of the one before"), bUp);
 		TestTrue(TEXT("the pile stops growing"), Seen == 2 && Pile.Last()->Now.GetLocation().Z < 58.0 + 2 * 1.65);
 	}
+
+#if WITH_EDITOR
+	// ---- G-234: the last tile finishes the hand in the middle and aside; one click on the middle opens
+	{
+		using RYOkey::Make;
+		using EAim = AOkeyTable::EAim;
+		const FVector Stock(9.0, 0.0, 58.5), Cloth(12.0, -24.0, 58.0); // the middle, and a place between the middle and the groups of somebody else
+		/** He has these tiles and the turn; they stand on his rack so that no two that belong together touch */
+		auto Give = [&](bool bHundred, const TArray<uint8>& Hand)
+		{
+			Table->Shown.Phase = EOkeyPhase::Result;
+			if (Shown.bHundred != bHundred) { Table->ChangeGameKind(bHundred ? 1 : 0); }
+			const bool bDealt = Table->Deal(0) && Table->DealKnown(0, Hand) == Hand.Last();
+			Ready();
+			Wait(2.f);
+			for (uint8& Slot : Table->Rack) { Slot = RYOkey::Closed; }
+			for (int32 i = 0; i < Hand.Num(); ++i)
+			{
+				const int32 At = i * 5 % Hand.Num(); // 5 has no common divisor with 21 or 22; the hands of 15 go by 7
+				Table->Rack[Hand.Num() == 15 ? i * 7 % 15 : At] = Hand[i];
+			}
+			Table->ReadRack();
+			Table->Settle(false, true);
+			return bDealt && Shown.Phase == EOkeyPhase::Play && Table->IsMyTurn() && !Shown.bMustDraw;
+		};
+		/** Takes that tile from the rack and lets go of it there */
+		auto Carry = [&](uint8 Tile, const FVector& To, EAim Wanted)
+		{
+			bool bAll = PointAt(OnSlot(SlotOf(Tile)));
+			Press(true);
+			bAll &= Table->Held == Tile && PointAt(To) && Table->AimAt == Wanted;
+			Press(false);
+			Wait(1.4f); // a tile that the server does not take is back on the rack after 1.2 seconds
+			return bAll;
+		};
+		auto Aside = [&]() { return Table->NumThrown(0) > 0 ? PileTop(0) : Table->ThrownSpot(0, 0, 1); };
+		const int32 Me = Table->PlayerOfSeat(0);
+		auto Won = [&]() { return Shown.Phase == EOkeyPhase::Result && Shown.MoveKind == EOkeyMove::Finish && Table->Rules.GetWinner() == Table->PlayerOfSeat(0); };
+
+		const TArray<uint8> Plain = { Make(0, 1), Make(0, 2), Make(0, 3), Make(0, 4), Make(1, 9), Make(1, 10), Make(1, 11), Make(1, 12), Make(0, 7), Make(1, 7), Make(2, 7), Make(0, 13), Make(2, 13), Make(3, 13), Make(3, 5) };
+		TestTrue(TEXT("plain: a hand that is through"), Give(false, Plain));
+		TestTrue(TEXT("plain: the last tile thrown aside finishes"), Carry(Plain.Last(), Aside(), EAim::OwnThrown) && Won());
+		TestTrue(TEXT("plain: into the middle too"), Give(false, Plain) && Carry(Plain.Last(), Stock, EAim::Middle) && Won());
+		TestTrue(TEXT("plain: another tile thrown aside is only thrown away"), Give(false, Plain) && Carry(Make(0, 7), Aside(), EAim::OwnThrown) && Shown.Phase == EOkeyPhase::Play
+			&& Shown.MoveKind == EOkeyMove::Discard && Shown.Turn != 0);
+		TestTrue(TEXT("plain: and it does not go into the middle"), Give(false, Plain) && Carry(Make(0, 7), Stock, EAim::Middle) && Shown.Phase == EOkeyPhase::Play && Table->IsMyTurn()
+			&& Table->Rules.GetHand(Me).Num() == 15);
+
+		// 46 + 42 + 24 + 6 + 15 = 133, and five that belong to nothing
+		const TArray<uint8> Opens = { Make(0, 10), Make(0, 11), Make(0, 12), Make(0, 13), Make(1, 9), Make(1, 10), Make(1, 11), Make(1, 12), Make(0, 8), Make(2, 8), Make(3, 8), Make(3, 1), Make(3, 2), Make(3, 3),
+			Make(0, 5), Make(1, 5), Make(2, 5), Make(3, 9), Make(2, 1), Make(1, 2), Make(2, 12), Make(0, 2) };
+		TestTrue(TEXT("101: a hand that can open, but nothing of it stands together"), Give(true, Opens) && Table->RackSum < 101 && Table->BestSum >= 101 && Table->CanOpen());
+		TestTrue(TEXT("101: he points at the cloth in the middle"), PointAt(Cloth) && Table->AimAt == EAim::OwnArea);
+		Press(true);
+		Press(false);
+		Wait(0.3f);
+		TestTrue(TEXT("101: one click opens"), Table->Rules.HasOpened(Table->PlayerOfSeat(0)) && Shown.Melds.Num() >= 5 && Table->Rules.GetHand(Table->PlayerOfSeat(0)).Num() == 5 && Table->IsMyTurn());
+		Ready();
+		TestTrue(TEXT("101: an opened hand that is not through only throws away"), Carry(Make(3, 9), Aside(), EAim::OwnThrown) && Shown.Phase == EOkeyPhase::Play && Shown.MoveKind == EOkeyMove::Discard);
+
+		// 21 tiles in groups, 46 + 42 + 24 + 6 + 15 + 18 and the last one
+		TArray<uint8> Through = Opens;
+		Through.SetNum(17);
+		Through.Append({ Make(2, 9), Make(2, 10), Make(2, 11), Make(2, 12), Make(1, 2) });
+		TestTrue(TEXT("101: from the hand, thrown aside"), Give(true, Through) && Carry(Through.Last(), Aside(), EAim::OwnThrown) && Won() && Table->Rules.IsDoubleFinish());
+		TestTrue(TEXT("101: from the hand, into the middle"), Give(true, Through) && Carry(Through.Last(), Cloth, EAim::OwnArea) && Won());
+		TestTrue(TEXT("101: opens with one click on the very middle"), Give(true, Through) && PointAt(FVector(0.0, 0.0, 58.0)) && Table->AimAt == EAim::OwnArea && Table->CanOpen());
+		Press(true);
+		Press(false);
+		Wait(0.3f);
+		Ready();
+		TestTrue(TEXT("101: one tile stays"), Table->Rules.GetHand(Table->PlayerOfSeat(0)).Num() == 1 && Shown.Phase == EOkeyPhase::Play);
+		TestTrue(TEXT("101: and thrown aside it ends the hand"), Carry(Through.Last(), Aside(), EAim::OwnThrown) && Won());
+
+		// Nothing to open with
+		const TArray<uint8> Poor = { Make(0, 1), Make(0, 3), Make(0, 5), Make(0, 7), Make(0, 9), Make(0, 11), Make(1, 2), Make(1, 4), Make(1, 6), Make(1, 8), Make(1, 10), Make(1, 12), Make(2, 1), Make(2, 3),
+			Make(2, 5), Make(2, 7), Make(2, 9), Make(2, 11), Make(3, 2), Make(3, 4), Make(3, 6), Make(3, 8) };
+		TestTrue(TEXT("101: a poor hand"), Give(true, Poor) && !Table->CanOpen() && PointAt(Cloth));
+		Press(true);
+		Press(false);
+		Wait(0.3f);
+		TestTrue(TEXT("101: a click opens nothing"), !Table->Rules.HasOpened(Table->PlayerOfSeat(0)) && Table->Rules.GetHand(Table->PlayerOfSeat(0)).Num() == 22);
+		TestTrue(TEXT("101: thrown aside a tile is only thrown away"), Carry(Make(0, 1), Aside(), EAim::OwnThrown) && Shown.Phase == EOkeyPhase::Play && Shown.MoveKind == EOkeyMove::Discard);
+	}
+#endif
 
 	// ---- up again
 	P[0]->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Cancelled);

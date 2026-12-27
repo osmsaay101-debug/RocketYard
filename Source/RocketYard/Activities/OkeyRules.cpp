@@ -197,8 +197,9 @@ namespace RYOkeyLocal
 	class FSearch
 	{
 	public:
-		FSearch(ERYOkeyMode InMode, const TArray<uint8>& Hand, uint8 Indicator)
-			: Mode(InMode)
+		/** bAllOut, 101: as many tiles as possible count, as in the plain game, not the highest sum */
+		FSearch(ERYOkeyMode InMode, const TArray<uint8>& Hand, uint8 Indicator, bool bAllOut = false)
+			: bByTiles(InMode == ERYOkeyMode::Plain || bAllOut)
 			, Last(InMode == ERYOkeyMode::Plain ? 14 : 13)
 		{
 			for (const uint8 Tile : Hand)
@@ -217,9 +218,9 @@ namespace RYOkeyLocal
 			Run();
 		}
 
-		/** How many tiles are in groups (plain) */
+		/** How many tiles are in groups (when it goes by tiles) */
 		int32 GetCovered() const { return (GetScore() + RealScore - 1) / RealScore; }
-		/** The higher the better; plain: by the tiles, 101: by the sum */
+		/** The higher the better: by the tiles or by the sum */
 		int32 GetScore() const { return Total - Least; }
 
 		void GetGroups(TArray<TArray<uint8>>& OutGroups) const
@@ -366,7 +367,7 @@ namespace RYOkeyLocal
 			}
 			States.Reserve(1024);
 			// Plain: one tile over at first; 101: tiles worth eight. Twice as much each time, so that it never looks at far more than it has to.
-			for (Limit = (Mode == ERYOkeyMode::Plain ? 1 : 8) * RealScore; !Try(); )
+			for (Limit = (bByTiles ? 1 : 8) * RealScore; !Try(); )
 			{
 				Limit = Least < MAX_int32 ? Least : Limit * 2;
 			}
@@ -510,11 +511,11 @@ namespace RYOkeyLocal
 
 		int32 ScoreOf(int32 Number, bool bOkey) const
 		{
-			return Mode == ERYOkeyMode::Plain ? RealScore - (bOkey ? OkeyLess : 0) : Number * RealScore + 1;
+			return bByTiles ? RealScore - (bOkey ? OkeyLess : 0) : Number * RealScore + 1;
 		}
 
 		/** What an okey gives away there instead of standing for the highest number it could */
-		int32 OkeyWaste(int32 Number) const { return Mode == ERYOkeyMode::Plain ? 0 : (OkeyTop - Number) * RealScore; }
+		int32 OkeyWaste(int32 Number) const { return bByTiles ? 0 : (OkeyTop - Number) * RealScore; }
 
 		/** A state of the next step, if there is not already a better way to it */
 		void Keep(uint64 Key, int32 Waste, int32 From, uint32 Choice)
@@ -559,7 +560,7 @@ namespace RYOkeyLocal
 			return Slots[At];
 		}
 
-		ERYOkeyMode Mode;
+		bool bByTiles;
 		int32 Last;
 		FPlace Places[4][14];
 		FPlace Okeys;
@@ -631,6 +632,24 @@ namespace RYOkeyLocal
 		TArray<TArray<uint8>> Pairs;
 		FindPairs(Tiles, Indicator, Pairs);
 		return Tiles.Num() == 14 && Pairs.Num() == 7;
+	}
+
+	/** G-234, 101: all of these tiles in groups, nothing over. False: that is not possible */
+	bool AllInGroups(const TArray<uint8>& Tiles, uint8 Indicator, bool bWithPairs, TArray<TArray<uint8>>& OutGroups)
+	{
+		OutGroups.Reset();
+		if (bWithPairs)
+		{
+			FindPairs(Tiles, Indicator, OutGroups);
+			return OutGroups.Num() * 2 == Tiles.Num();
+		}
+		const FSearch Search(ERYOkeyMode::Hundred, Tiles, Indicator, true);
+		if (Tiles.Num() == 0 || Search.GetCovered() != Tiles.Num())
+		{
+			return Tiles.Num() == 0;
+		}
+		Search.GetGroups(OutGroups);
+		return true;
 	}
 
 	/** How near two tiles are to being in the same run or set */
@@ -753,6 +772,30 @@ uint8 FRYOkeyGame::FindFinish(const TArray<uint8>& Fifteen, uint8 InIndicator)
 		}
 	}
 	return Best;
+}
+
+bool FRYOkeyGame::CanFinish(ERYOkeyMode InMode, const TArray<uint8>& Hand, uint8 Tile, uint8 InIndicator, bool bOpened, bool bWithPairs, int32 MinSum)
+{
+	TArray<uint8> Others = Hand;
+	if (Others.RemoveSingle(Tile) == 0)
+	{
+		return false;
+	}
+	if (InMode == ERYOkeyMode::Plain)
+	{
+		return Others.Num() == 14 && (RYOkeyLocal::AreSevenPairs(Others, InIndicator) || RYOkeyLocal::FSearch(InMode, Others, InIndicator).GetCovered() == 14);
+	}
+	TArray<FGroup> Groups;
+	if (!RYOkeyLocal::AllInGroups(Others, InIndicator, bOpened && bWithPairs, Groups))
+	{
+		return false;
+	}
+	int32 Sum = 0;
+	for (const FGroup& Group : Groups)
+	{
+		Sum += bOpened ? 0 : SumOf(InMode, Group, InIndicator);
+	}
+	return bOpened || Sum >= MinSum;
 }
 
 bool FRYOkeyGame::Fits(const FRYOkeyMeld& Meld, uint8 Tile, uint8 InIndicator, bool& bOutFront)
@@ -1059,8 +1102,46 @@ ERYOkeyNo FRYOkeyGame::Discard(int32 Player, uint8 Tile)
 	return ERYOkeyNo::Yes;
 }
 
+ERYOkeyNo FRYOkeyGame::Throw(int32 Player, uint8 Tile, bool& bOutFinished)
+{
+	bOutFinished = Finish(Player, Tile) == ERYOkeyNo::Yes;
+	return bOutFinished ? ERYOkeyNo::Yes : Discard(Player, Tile);
+}
+
+ERYOkeyNo FRYOkeyGame::FinishHundred(int32 Player, uint8 Tile)
+{
+	const ERYOkeyNo Now = MayAct(Player, ERYOkeyMode::Hundred);
+	if (Now != ERYOkeyNo::Yes)
+	{
+		return Now;
+	}
+	TArray<uint8> Others = Hands[Player];
+	if (Others.RemoveSingle(Tile) == 0)
+	{
+		return ERYOkeyNo::NotYours;
+	}
+	TArray<FGroup> Groups;
+	if (!RYOkeyLocal::AllInGroups(Others, Indicator, bPairs[Player], Groups))
+	{
+		return ERYOkeyNo::NotFinished;
+	}
+	// The same two moves as by hand, with the same rules; it counts only if both are allowed
+	FRYOkeyGame After = *this;
+	const ERYOkeyNo Laid = Groups.Num() > 0 ? After.Open(Player, Groups) : ERYOkeyNo::Yes;
+	const ERYOkeyNo Thrown = Laid == ERYOkeyNo::Yes ? After.Discard(Player, Tile) : Laid;
+	if (Thrown == ERYOkeyNo::Yes)
+	{
+		*this = MoveTemp(After);
+	}
+	return Thrown;
+}
+
 ERYOkeyNo FRYOkeyGame::Finish(int32 Player, uint8 Tile)
 {
+	if (Mode == ERYOkeyMode::Hundred)
+	{
+		return FinishHundred(Player, Tile);
+	}
 	const ERYOkeyNo Now = MayAct(Player, ERYOkeyMode::Plain);
 	if (Now != ERYOkeyNo::Yes)
 	{

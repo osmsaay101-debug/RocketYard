@@ -106,7 +106,7 @@ namespace RYOkeyTable
 		case ERYOkeyNo::KeepOne:      return TEXT("Atmak için bir taş kalmalı.");
 		case ERYOkeyNo::OpenFirst:    return TEXT("Önce elini açmalısın.");
 		case ERYOkeyNo::DoesNotFit:   return TEXT("Taş oraya uymuyor.");
-		case ERYOkeyNo::NotFinished:  return TEXT("Elin bitmiyor: kalan 14 taş per olmalı.");
+		case ERYOkeyNo::NotFinished:  return TEXT("Elin bitmiyor: kalan taşların hepsi per olmalı.");
 		default:                      return nullptr; // too late or nothing there: he sees that himself
 		}
 	}
@@ -319,7 +319,9 @@ void AOkeyTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 	else if (Choice >= DiscardChoice && Choice < DiscardChoice + RYOkey::NumTiles)
 	{
 		const uint8 Tile = static_cast<uint8>(Choice - DiscardChoice);
-		Moved(Seat, EOkeyMove::Discard, Tile, Rules.Discard(Player, Tile));
+		bool bEnds = false;
+		const ERYOkeyNo Result = Rules.Throw(Player, Tile, bEnds); // G-234
+		Moved(Seat, bEnds ? EOkeyMove::Finish : EOkeyMove::Discard, Tile, Result);
 	}
 	else if (Choice >= FinishChoice && Choice < FinishChoice + RYOkey::NumTiles)
 	{
@@ -1493,7 +1495,21 @@ void AOkeyTable::ReadRack()
 	RackRuns.Reset();
 	RackPairs.Reset();
 	RackSum = 0;
+	BestRuns.Reset();
+	BestPairs.Reset();
+	BestSum = 0;
 	const ERYOkeyMode Mode = Shown.bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain;
+	if (Shown.bHundred && Shown.Phase == EOkeyPhase::Play)
+	{
+		const TArray<uint8> Hand = TilesOnRack();
+		TArray<uint8> Rest;
+		FRYOkeyGame::Arrange(Mode, Hand, Shown.Indicator, false, BestRuns, Rest);
+		FRYOkeyGame::Arrange(Mode, Hand, Shown.Indicator, true, BestPairs, Rest);
+		for (const FRYOkeyGame::FGroup& Group : BestRuns)
+		{
+			BestSum += FRYOkeyGame::SumOf(Mode, Group, Shown.Indicator);
+		}
+	}
 	for (int32 Row = 0; Row < 2; ++Row)
 	{
 		for (int32 First = 0; First < RowSlots;)
@@ -1558,22 +1574,110 @@ bool AOkeyTable::IsMyTurn() const
 		&& SentTile == RYOkey::Closed;
 }
 
+TArray<uint8> AOkeyTable::TilesOnRack() const
+{
+	TArray<uint8> Hand;
+	for (const uint8 Tile : Rack)
+	{
+		if (Tile != RYOkey::Closed)
+		{
+			Hand.Add(Tile);
+		}
+	}
+	return Hand;
+}
+
 bool AOkeyTable::CanOpen() const
 {
+	TArray<FRYOkeyGame::FGroup> Groups;
+	return FindOpening(Groups);
+}
+
+bool AOkeyTable::KeepOneTile(TArray<FRYOkeyGame::FGroup>& Groups, bool bPairs, int32 Need) const
+{
+	const auto Worth = [this, bPairs](const FRYOkeyGame::FGroup& Group) { return bPairs ? 1 : FRYOkeyGame::SumOf(ERYOkeyMode::Hundred, Group, Shown.Indicator); };
+	int32 Sum = 0;
+	for (const FRYOkeyGame::FGroup& Group : Groups)
+	{
+		Sum += Worth(Group);
+	}
+	for (FRYOkeyGame::FGroup& Group : Groups)
+	{
+		for (int32 i = 0; i < Group.Num() && !bPairs && Group.Num() > 3; ++i)
+		{
+			FRYOkeyGame::FGroup Less = Group;
+			Less.RemoveAt(i);
+			const int32 Left = Worth(Less);
+			if (Left > 0 && Sum - Worth(Group) + Left >= Need)
+			{
+				Group = MoveTemp(Less);
+				return true;
+			}
+		}
+	}
+	for (int32 g = 0; g < Groups.Num() && Groups.Num() > 1; ++g)
+	{
+		if (Sum - Worth(Groups[g]) >= Need)
+		{
+			Groups.RemoveAt(g);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AOkeyTable::FindOpening(TArray<FRYOkeyGame::FGroup>& Out) const
+{
+	Out.Reset();
 	if (!Shown.bHundred || !IsMyTurn() || Shown.bMustDraw)
 	{
 		return false;
 	}
 	const int32 Bit = 1 << LocalSeat;
-	return Shown.Opened & Bit ? (Shown.Pairs & Bit ? RackPairs.Num() > 0 : RackRuns.Num() > 0) : RackSum >= OpenSum || RackPairs.Num() >= OpenPairs;
+	const bool bOpened = (Shown.Opened & Bit) != 0, bWithPairs = (Shown.Pairs & Bit) != 0;
+	const int32 InHand = TilesOnRack().Num();
+	struct FWay { const TArray<FRYOkeyGame::FGroup>* Groups; int32 Worth; bool bPairs; };
+	const FWay Ways[] = { { &RackRuns, RackSum, false }, { &RackPairs, RackPairs.Num(), true }, { &BestRuns, BestSum, false }, { &BestPairs, BestPairs.Num(), true } };
+	// A tile he took from the left has to go down in this turn: groups with it first
+	for (const bool bNeedsTaken : { true, false })
+	{
+		for (const FWay& Way : Ways)
+		{
+			const int32 Need = bOpened ? 1 : Way.bPairs ? OpenPairs : OpenSum;
+			if (Way.Worth < Need || (bOpened && Way.bPairs != bWithPairs))
+			{
+				continue;
+			}
+			TArray<FRYOkeyGame::FGroup> Groups = *Way.Groups;
+			int32 Num = 0;
+			for (const FRYOkeyGame::FGroup& Group : Groups)
+			{
+				Num += Group.Num();
+			}
+			if (Num >= InHand && !KeepOneTile(Groups, Way.bPairs, Need))
+			{
+				continue;
+			}
+			if (bNeedsTaken && Shown.Taken != RYOkey::Closed && !Groups.ContainsByPredicate([this](const FRYOkeyGame::FGroup& Group) { return Group.Contains(Shown.Taken); }))
+			{
+				continue;
+			}
+			Out = MoveTemp(Groups);
+			return true;
+		}
+	}
+	return false;
 }
 
 void AOkeyTable::SendOpen()
 {
-	const int32 Bit = 1 << LocalSeat;
-	const bool bPairs = Shown.Opened & Bit ? (Shown.Pairs & Bit) != 0 : RackSum < OpenSum;
+	TArray<FRYOkeyGame::FGroup> Groups;
+	if (!FindOpening(Groups))
+	{
+		Groups = RackRuns.Num() > 0 ? RackRuns : BestRuns;
+	}
 	TArray<uint8> Layout;
-	for (const FRYOkeyGame::FGroup& Group : bPairs ? RackPairs : RackRuns)
+	for (const FRYOkeyGame::FGroup& Group : Groups)
 	{
 		Layout.Add(static_cast<uint8>(Group.Num()));
 		Layout.Append(Group);
@@ -1643,7 +1747,9 @@ AOkeyTable::EAim AOkeyTable::FindAim(const FRYTactileAim& Aim, int32& OutIndex, 
 	{
 		return Held == RYOkey::Closed ? EAim::Stock : EAim::Middle;
 	}
-	return Field.ExpandBy(0.5).IsInside(At) || MeldPlaces[0].ExpandBy(0.5).IsInside(At) ? EAim::OwnArea : EAim::Nothing;
+	// G-234, 101: all the cloth beyond his rack that is nothing else, also between the groups of two players
+	const bool bCloth = Shown.bHundred && At.X > MeldPlaces[0].Min.X - 0.5f && At.X < ClothHalf && FMath::Abs(At.Y) < ClothHalf;
+	return bCloth || Field.ExpandBy(0.5).IsInside(At) || MeldPlaces[0].ExpandBy(0.5).IsInside(At) ? EAim::OwnArea : EAim::Nothing;
 }
 
 void AOkeyTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
@@ -1753,6 +1859,9 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 		{
 		case EAim::Slot:
 			Held = Rack[AimIndex];
+			bHeldEnds = Held != RYOkey::Closed && Held != Shown.Taken
+				&& FRYOkeyGame::CanFinish(Shown.bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, TilesOnRack(), Held, Shown.Indicator, (Shown.Opened & (1 << LocalSeat)) != 0,
+					(Shown.Pairs & (1 << LocalSeat)) != 0, OpenSum);
 			break;
 		case EAim::Stock:
 			if (IsMyTurn() && Shown.bMustDraw)
@@ -1768,7 +1877,7 @@ void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 			break;
 		case EAim::OwnArea:
 		case EAim::Meld:
-			if (CanOpen())
+			if (Shown.bHundred && IsMyTurn())
 			{
 				SendOpen();
 			}
@@ -1799,9 +1908,9 @@ void AOkeyTable::DropHeld()
 	{
 		if (AimAt == EAim::OwnThrown)
 		{
-			Choice = DiscardChoice + Tile;
+			Choice = DiscardChoice + Tile; // G-234: the server finishes with it if that is possible
 		}
-		else if (AimAt == EAim::Middle && !Shown.bHundred)
+		else if (IsOverMiddle() && (bHeldEnds || (AimAt == EAim::Middle && !Shown.bHundred)))
 		{
 			Choice = FinishChoice + Tile;
 		}
@@ -1896,11 +2005,15 @@ int32 AOkeyTable::DealForTest(bool bHundred, int32 Seat)
 		return INDEX_NONE;
 	}
 	using RYOkey::Make;
-	const TArray<uint8> Hand = bHundred
+	return DealKnown(Seat, bHundred
 		? TArray<uint8>{ Make(0, 10), Make(0, 11), Make(0, 12), Make(0, 13), Make(1, 9), Make(1, 10), Make(1, 11), Make(1, 12), Make(0, 8), Make(2, 8), Make(3, 8), Make(3, 1), Make(3, 2), Make(3, 3),
 			Make(0, 5), Make(1, 5), Make(2, 5), Make(3, 9), Make(2, 1), Make(1, 2), Make(2, 12), Make(0, 2) }
 		: TArray<uint8>{ Make(0, 1), Make(0, 2), Make(0, 3), Make(0, 4), Make(1, 9), Make(1, 10), Make(1, 11), Make(1, 12), Make(0, 7), Make(1, 7), Make(2, 7), Make(0, 13), Make(2, 13), Make(3, 13),
-			Make(3, 5) };
+			Make(3, 5) });
+}
+
+int32 AOkeyTable::DealKnown(int32 Seat, const TArray<uint8>& Hand)
+{
 	// The others get what is left, well mixed; the next tile is the last one
 	TArray<uint8> Deck = Hand;
 	for (int32 i = 0; i < RYOkey::NumTiles; ++i)
@@ -1909,7 +2022,7 @@ int32 AOkeyTable::DealForTest(bool bHundred, int32 Seat)
 	}
 	Algo::Reverse(Deck);
 	FRYOkeyGame Known;
-	if (!Known.StartWith(bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, Order.Num(), PlayerOfSeat(Seat), Deck,
+	if (!Known.StartWith(Shown.bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, Order.Num(), PlayerOfSeat(Seat), Deck,
 		RYOkeyTable::PointsOf(WinPoints, DoubleWinPoints, IndicatorPoints, OpenSum, OpenPairs, PenaltyPoints)))
 	{
 		return INDEX_NONE;
@@ -2059,8 +2172,8 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		if (Held != RYOkey::Closed)
 		{
 			bLit = bTurn && !Shown.bMustDraw;
-			Does = AimAt == EAim::Slot ? INVTEXT("Bırak: buraya diz") : !bLit ? INVTEXT("Bırak") : AimAt == EAim::OwnThrown ? INVTEXT("Bırak: taşı at") : AimAt == EAim::Middle && !Shown.bHundred ? INVTEXT("Bırak: bitir")
-				: AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: taşı işle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: geri ver")
+			Does = AimAt == EAim::Slot ? INVTEXT("Bırak: buraya diz") : !bLit ? INVTEXT("Bırak") : bHeldEnds && (AimAt == EAim::OwnThrown || IsOverMiddle()) ? INVTEXT("Bırak: bitir")
+				: AimAt == EAim::OwnThrown ? INVTEXT("Bırak: taşı at") : AimAt == EAim::Meld && Shown.bHundred ? INVTEXT("Bırak: taşı işle") : AimAt == EAim::Left && Held == Shown.Taken ? INVTEXT("Bırak: geri ver")
 				: INVTEXT("Bırak");
 		}
 		else if (AimAt == EAim::Stock && bDraw)
@@ -2085,7 +2198,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 		}
 		else if (bTurn && !Shown.bMustDraw && !bLit)
 		{
-			Out.Controls.Add(FRYTactileHudControl(KeyMouse(), CanOpen() ? INVTEXT("Ortaya tıkla: aç") : INVTEXT("Atmak için sağ köşeye sürükle"), true));
+			Out.Controls.Add(FRYTactileHudControl(KeyMouse(), CanOpen() ? (Shown.Opened & Bit ? INVTEXT("Ortaya tıkla: indir") : INVTEXT("Ortaya tıkla: aç")) : INVTEXT("Atmak için sağ köşeye sürükle"), true));
 		}
 		Out.Controls.Add(FRYTactileHudControl(RMB, NextSort == ESort::Pairs ? INVTEXT("Çift diz") : NextSort == ESort::Colours ? INVTEXT("Renk diz") : INVTEXT("Seri diz")));
 	}
@@ -2126,7 +2239,13 @@ void AOkeyTable::HandNote(int32 Me, FRYTactileHudState& Out) const
 	Out.TagTone = Out.StatusTone == ERYTactileHudTone::Warn ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral;
 	if (!Shown.bHundred || !(Shown.Opened & (1 << Me))) // whoever has opened needs no sum any more
 	{
-		int32 Have = RackSum, Need = OpenSum, NeedPairs = OpenPairs;
+		int32 Have = RackSum, Need = OpenSum, NeedPairs = OpenPairs, HavePairs = RackPairs.Num();
+		if (Shown.bHundred && Have < Need && HavePairs < NeedPairs)
+		{
+			// G-234: he can open although his tiles do not stand together yet
+			Have = BestSum >= Need ? BestSum : Have;
+			HavePairs = BestSum < Need && BestPairs.Num() >= NeedPairs ? BestPairs.Num() : HavePairs;
+		}
 		if (!Shown.bHundred)
 		{
 			// All but the last tile have to stand in groups, or be seven pairs
@@ -2140,8 +2259,8 @@ void AOkeyTable::HandNote(int32 Me, FRYTactileHudState& Out) const
 			Have = FMath::Min(Have, Need);
 		}
 		Parts.Add(FString::Printf(TEXT("%s %d/%d"), Shown.bHundred ? TEXT("Seri") : TEXT("Per"), Have, Need));
-		Parts.Add(FString::Printf(TEXT("Çift %d/%d"), RackPairs.Num(), NeedPairs));
-		if (Have >= Need || RackPairs.Num() >= NeedPairs)
+		Parts.Add(FString::Printf(TEXT("Çift %d/%d"), HavePairs, NeedPairs));
+		if (Have >= Need || HavePairs >= NeedPairs)
 		{
 			Out.TagTone = ERYTactileHudTone::Good;
 		}
@@ -2213,8 +2332,8 @@ FString AOkeyTable::RulesText() const
 {
 	const FRYOkeyPoints Usual;
 	return Shown.bHundred
-		? FString::Printf(TEXT("El açmak için seri ve gruplardan en az %d sayı ya da %d çift gerekir.\nAçan, ortadaki perlere taş işler.\nSoldan alınan taş o turda kullanılır ya da geri verilir.\nElini açamayan %d, işlek taş ya da okey atan %d ceza yer.\n%d elin sonunda en az puanı olan kazanır."),
+		? FString::Printf(TEXT("El açmak için seri ve gruplardan en az %d sayı ya da %d çift gerekir.\nAçmak için ortaya tıklanır; açan, ortadaki perlere taş işler.\nSoldan alınan taş o turda kullanılır ya da geri verilir.\nElini açamayan %d, işlek taş ya da okey atan %d ceza yer.\n%d elin sonunda en az puanı olan kazanır."),
 			OpenSum, OpenPairs, Usual.NotOpened, PenaltyPoints, HundredHands)
-		: FString::Printf(TEXT("Sırası gelen bir taş çeker, bir taş atar.\n14 taş seri, grup ya da 7 çift olunca son taş ortaya bırakılır.\nGöstergenin bir fazlası okeydir, her taşın yerine geçer.\nKaybeden %d puan verir; çiftle ya da okey atarak bitene %d.\nPuanı ilk biten maçı bitirir."),
+		: FString::Printf(TEXT("Sırası gelen bir taş çeker, bir taş atar.\n14 taş seri, grup ya da 7 çift olunca son taş ortaya ya da yana atılır.\nGöstergenin bir fazlası okeydir, her taşın yerine geçer.\nKaybeden %d puan verir; çiftle ya da okey atarak bitene %d.\nPuanı ilk biten maçı bitirir."),
 			WinPoints, DoubleWinPoints);
 }
