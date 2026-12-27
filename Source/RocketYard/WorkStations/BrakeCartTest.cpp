@@ -130,8 +130,8 @@ struct FRYBrakeCartProbe
 		}
 	}
 
-	/** Before the lower end he pushes uphill, behind the upper end downhill */
-	void Stand(int32 i, bool bUphill, float Gap)
+	/** Before the lower end he pushes uphill, behind the upper end downhill; Side = cm beside the middle */
+	void Stand(int32 i, bool bUphill, float Gap, double Side = 0.0)
 	{
 		FMiner& M = Miners[i];
 		if (M.Who->IsSeated())
@@ -139,7 +139,7 @@ struct FRYBrakeCartProbe
 			Cart->GetOff(M.Who);
 		}
 		M.bPushes = false;
-		M.Who->TeleportTo(Cart->GetPushPlace(bUphill, Gap), (Cart->GetActorForwardVector() * (bUphill ? -1.0 : 1.0)).Rotation(), false, true);
+		M.Who->TeleportTo(Cart->GetPushPlace(bUphill, Gap) + Cart->GetActorRightVector() * Side, (Cart->GetActorForwardVector() * (bUphill ? -1.0 : 1.0)).Rotation(), false, true);
 		M.Who->GetCharacterMovement()->StopMovementImmediately();
 		M.PC->SetControlRotation((Cart->GetActorForwardVector() * (bUphill ? -1.0 : 1.0)).Rotation());
 	}
@@ -180,6 +180,17 @@ struct FRYBrakeCartProbe
 		M.Who->GetInteractionTrace(Start, End);
 		FHitResult Hit;
 		return World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(BrakeCartTest), false, M.Who)) && Hit.GetComponent() == At;
+	}
+
+	/** Closes the game: his controller goes, and his body with it */
+	void Quit(int32 i)
+	{
+		Miners[i].PC->Destroy();
+		if (IsValid(Miners[i].Who))
+		{
+			Miners[i].Who->Destroy();
+		}
+		Miners.RemoveAt(i);
 	}
 
 	void Press(int32 i) const { Miners[i].Who->GetInteractionComponent()->HandleInteract(); }
@@ -271,6 +282,23 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("somebody leans on it"), CatchesByItself(false, true, false));
 	TestFalse(TEXT("somebody let it run"), CatchesByItself(false, false, true));
 
+	// G-230: the load
+	TestEqual(TEXT("30% full: one has his full pace, whoever else plays"), LoadPace(0.3f, 1, 2), 1.f);
+	TestEqual(TEXT("40% full: still"), LoadPace(LightLoad, 1, 1), 1.f);
+	for (float Fill = 0.42f, Last = 1.f; Fill < HeavyLoad; Fill += 0.02f)
+	{
+		const float Pace = LoadPace(Fill, 1, 2);
+		TestTrue(FString::Printf(TEXT("%.0f%% full: slower than before, but it goes (%.2f)"), Fill * 100.f, Pace), Pace < Last && Pace > 0.5f);
+		Last = Pace;
+	}
+	for (const float Fill : { HeavyLoad, 0.9f, 1.f })
+	{
+		TestEqual(TEXT("75% full and more, two play, one pushes: it stays"), LoadPace(Fill, 1, 2), 0.f);
+		TestTrue(TEXT("two push: it goes"), LoadPace(Fill, 2, 2) >= 0.5f);
+		TestTrue(TEXT("the only player: about 30%"), FMath::IsNearlyEqual(LoadPace(Fill, 1, 1), 0.3f, 0.02f));
+	}
+	TestTrue(TEXT("one below it is not run over, whoever stands at the brake"), HoldsBack(true, -1, 60.f) && !HoldsBack(true, 1, 60.f) && !HoldsBack(true, 0, 60.f) && HoldsBack(false, 0, 60.f));
+
 	// ---- 2. The real track: a steep and fairly straight piece of it, with room for ten metres either way
 	float Slope = 0.f;
 	float Best = -1.e9f;
@@ -303,7 +331,7 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("up: %.0f cm in 3 s, %.0f cm/s, he was never more than %.0f cm behind"), Slope - Mine.Along(), Mine.Speed(), Mine.Miners[0].Gap));
 	TestTrue(TEXT("he pushes it uphill, the brake gives way by itself"), Slope - Mine.Along() > 2.f * Walk && FMath::Abs(Mine.Speed() + Walk) < 8.f && !Mine.Cart->IsBrakeSet());
 	TestTrue(TEXT("and stays at it"), Mine.Miners[0].Gap < 45.0 && Mine.Miners[0].Inside == 0);
-	auto LetsGo = [&](const TCHAR* Name)
+	auto LetsGo = [&](const FString& Name)
 	{
 		const float From = Mine.Along();
 		for (FRYBrakeCartProbe::FMiner& M : Mine.Miners)
@@ -313,9 +341,9 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 		Mine.Run(0.8f);
 		const float Stands = Mine.Along();
 		Mine.Run(4.f);
-		AddInfo(FString::Printf(TEXT("%s: it stood after %.0f cm and moved %.2f cm in the 4 s after that"), Name, FMath::Abs(Stands - From), FMath::Abs(Mine.Along() - Stands)));
-		TestTrue(FString(Name) + TEXT(": nobody has it, the brake catches"), Mine.Cart->IsBrakeSet() && !Mine.Cart->IsBrakeSetByHand() && FMath::Abs(Stands - From) < 60.f);
-		TestTrue(FString(Name) + TEXT(": and holds"), Mine.Along() == Stands && Mine.Speed() == 0.f);
+		AddInfo(FString::Printf(TEXT("%s: it stood after %.0f cm and moved %.2f cm in the 4 s after that"), *Name, FMath::Abs(Stands - From), FMath::Abs(Mine.Along() - Stands)));
+		TestTrue(Name + TEXT(": nobody has it, the brake catches"), Mine.Cart->IsBrakeSet() && !Mine.Cart->IsBrakeSetByHand() && FMath::Abs(Stands - From) < 60.f);
+		TestTrue(Name + TEXT(": and holds"), Mine.Along() == Stands && Mine.Speed() == 0.f);
 	};
 	LetsGo(TEXT("hands off uphill"));
 	Mine.Miners[0].bPushes = true;
@@ -340,15 +368,89 @@ bool FRYBrakeCartTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("downhill it goes at his pace and does not run away"), Mine.Along() - Slope > 2.f * Walk && Mine.Fastest < Walk + 8.f && Mine.Miners[0].Gap < 45.0 && Mine.Miners[0].Inside == 0);
 	LetsGo(TEXT("hands off downhill"));
 
-	// Full
-	Mine.Cart->Hopper->Stone = Set.CartCapacity;
+	// G-230: the load, for the only player there is
+	auto Load = [&](float Fill) { Mine.Cart->Hopper->Stone = FMath::CeilToInt(Fill * Set.CartCapacity); };
+	auto PushFor = [&](bool bUphill, float Seconds)
+	{
+		Mine.Cart->Debug_PlaceCart(Slope, false);
+		Mine.Stand(0, bUphill, 4.f);
+		Mine.Begin();
+		Mine.Miners[0].bPushes = true;
+		Mine.Run(Seconds);
+		return Mine.Speed();
+	};
+	Load(0.3f);
+	PushFor(true, 2.f);
+	TestTrue(FString::Printf(TEXT("30%% full: it goes as if it was empty (%.0f cm/s)"), Mine.Speed()), FMath::Abs(Mine.Speed() + Walk) < 8.f);
+	Load(0.6f);
+	PushFor(true, 2.f);
+	TestTrue(FString::Printf(TEXT("60%% full: slower (%.0f cm/s)"), Mine.Speed()), Mine.Speed() < -0.55f * Walk && Mine.Speed() > -0.9f * Walk);
+	for (const float Fill : { 0.75f, 1.f })
+	{
+		Load(Fill);
+		for (const bool bUphill : { true, false })
+		{
+			PushFor(bUphill, 0.f);
+			Mine.Run(3.f);
+			const float Goes = FMath::Abs(Mine.Speed());
+			TestTrue(FString::Printf(TEXT("%.0f%% full, the only player, %s: very slow, but it goes (%.0f cm/s)"), Fill * 100.f, bUphill ? TEXT("up") : TEXT("down"), Goes),
+				FMath::Abs(Goes - 0.3f * Walk) < 6.f && Mine.Cart->GetStuck() == 0 && Mine.Miners[0].Gap < 45.0);
+			AddInfo(TEXT("behind a slow one: ") + Mine.Where(0));
+			LetsGo(TEXT("hands off a full one"));
+		}
+	}
+
+	// Two play: one alone strains in vain, the second one gets it going
+	Mine.Join(2);
+	for (const bool bUphill : { true, false })
+	{
+		for (const bool bBehind : { false, true })
+		{
+			const FString Name = FString::Printf(TEXT("80%% full, two play, %s, the second %s him: "), bUphill ? TEXT("up") : TEXT("down"), bBehind ? TEXT("behind") : TEXT("beside"));
+			Load(0.8f);
+			Mine.Wait(1, Slope - 900.f);
+			PushFor(bUphill, 0.f);
+			const float Start = Mine.Along();
+			Mine.Run(3.f);
+			TestTrue(FString::Printf(TEXT("%sone alone does not move it (%.2f cm)"), *Name, Mine.Along() - Start), FMath::Abs(Mine.Along() - Start) < 1.f && Mine.Speed() == 0.f);
+			TestEqual(Name + TEXT("it strains"), Mine.Cart->GetStuck(), bUphill ? -1 : 1);
+			Mine.Stand(0, bUphill, 4.f, bBehind ? 0.0 : -36.0);
+			Mine.Stand(1, bUphill, bBehind ? 80.f : 4.f, bBehind ? 0.0 : 36.0);
+			Mine.Miners[0].bPushes = Mine.Miners[1].bPushes = true;
+			Mine.Run(0.6f);
+			TestTrue(FString::Printf(TEXT("%sthe wheels turn as soon as he leans on it (%.1f cm)"), *Name, Mine.Along() - Start), (Mine.Along() - Start) * (bUphill ? -1.f : 1.f) > 5.f && Mine.Cart->GetStuck() == 0);
+			Mine.Run(1.6f);
+			TestTrue(FString::Printf(TEXT("%stogether it goes (%.0f cm/s)"), *Name, Mine.Speed()), Mine.Speed() * (bUphill ? -1.f : 1.f) > 0.6f * Walk);
+			Mine.Miners[1].bPushes = false;
+			Mine.Run(1.2f);
+			const float Left = Mine.Along();
+			Mine.Run(2.f);
+			TestTrue(FString::Printf(TEXT("%sthe second one stops: it stands, on the hill too (%.2f cm)"), *Name, Mine.Along() - Left), Mine.Speed() == 0.f && FMath::Abs(Mine.Along() - Left) < 1.f && Mine.Cart->GetStuck() != 0);
+			LetsGo(Name + TEXT("hands off"));
+			TestEqual(Name + TEXT("nobody strains any more"), Mine.Cart->GetStuck(), 0);
+		}
+	}
+	// He lets the brake go with somebody below who holds against it; then the second one closes the game in the middle of a push
 	Mine.Cart->Debug_PlaceCart(Slope, false);
 	Mine.Stand(0, true, 4.f);
+	Mine.Sit(1, 0);
 	Mine.Begin();
 	Mine.Miners[0].bPushes = true;
-	Mine.Run(3.f);
-	TestTrue(FString::Printf(TEXT("full it goes slower, but it goes (%.0f cm/s)"), Mine.Speed()), Mine.Speed() < -0.5f * Walk && Mine.Speed() > -0.8f * Walk);
-	LetsGo(TEXT("hands off a full one"));
+	Mine.Run(0.8f);
+	Mine.Press(1);
+	Mine.Release(1);
+	Mine.Run(2.f);
+	TestTrue(FString::Printf(TEXT("the brakeman lets go of a full one: it does not run over the one below (%.1f cm)"), Mine.Along() - Slope), FMath::Abs(Mine.Along() - Slope) < 2.f && Mine.Miners[0].Inside == 0);
+	Mine.Cart->GetOff(Mine.Miners[1].Who);
+	PushFor(true, 0.f);
+	Mine.Stand(0, true, 4.f, -36.0);
+	Mine.Stand(1, true, 4.f, 36.0);
+	Mine.Miners[0].bPushes = Mine.Miners[1].bPushes = true;
+	Mine.Run(1.5f);
+	Mine.Quit(1);
+	Mine.Run(2.f);
+	TestTrue(FString::Printf(TEXT("the second one has left the game: the other goes on slowly (%.0f cm/s)"), Mine.Speed()), FMath::Abs(Mine.Speed() + 0.3f * Walk) < 6.f);
+	LetsGo(TEXT("hands off, he is alone now"));
 	Mine.Cart->Hopper->Stone = 0;
 
 	// Two: against each other, then one of them alone, then both together
