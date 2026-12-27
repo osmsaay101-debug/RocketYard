@@ -16,6 +16,7 @@
 #include "WorkStations/RYRockChips.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Async/ParallelFor.h"
+#include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Async/Async.h"
@@ -52,6 +53,14 @@ namespace
 	constexpr float OldLampGlow = 3.2f;
 	/** G-228: a crystal flashes and rings again when the headlamp has been away from it for so many seconds */
 	constexpr double GlintRests = 7.0;
+	/** G-229: thickness of the cloud, and of its core: yellow gas gathers under the ceiling, purple gas on the floor */
+	constexpr float GasThick = 1.05f;
+	constexpr float GasCoreThick = 1.5f;
+	/** Its billows: how far along the way the gas streams and to the side (parts of the cloud's radius), height (cm), size (part of the radius) */
+	const FVector4f GasBillowAt[] = { FVector4f(0.08f, 0.f, 0.f, 0.17f), FVector4f(0.24f, 0.05f, 30.f, 0.20f), FVector4f(0.40f, -0.05f, -25.f, 0.21f), FVector4f(0.58f, 0.04f, 25.f, 0.20f), FVector4f(0.74f, -0.02f, -5.f, 0.17f), FVector4f(0.36f, 0.32f, 5.f, 0.19f), FVector4f(0.36f, -0.32f, 15.f, 0.19f) };
+	constexpr float GasBillowWidest = 115.f;
+	constexpr float GasBillowThick = 0.55f;
+	constexpr float GasHoleZ = 118.f;
 	const FLinearColor PaleDust(0.62f, 0.55f, 0.43f);
 	const FLinearColor QuickGasColor(0.92f, 0.82f, 0.05f); // yellow
 	const FLinearColor HeavyGasColor(0.55f, 0.16f, 0.95f); // purple
@@ -134,6 +143,11 @@ ADailyCave::ADailyCave()
 	GlintSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_CrystalGlint.SFX_Mine_CrystalGlint"));
 	GemCrackSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_CrystalCrack.SFX_Mine_CrystalCrack"));
 	GemPeelSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_CrystalPeel.SFX_Mine_CrystalPeel"));
+	GasJetMesh = Mesh(TEXT("/Game/Art/DailyCave/SM_CaveGasJet.SM_CaveGasJet"));
+	GasBillowMesh = Mesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Billow(TEXT("/Game/Art/DailyCave/M_CaveGasBillow.M_CaveGasBillow"));
+	GasBillowMaterial = Billow.Object;
+	GasLeakSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_GasLeak_Loop.SFX_Mine_GasLeak_Loop"));
 	ShardsMesh = Mesh(TEXT("/Game/Art/DailyCave/SM_BreakRock_Shards.SM_BreakRock_Shards"));
 	WallLanternAsset = Mesh(TEXT("/Game/Art/DailyCave/SM_CaveWallLantern.SM_CaveWallLantern"));
 	PickSound = Sound(TEXT("/Game/Audio/Environment/SC_Mine_PickHit.SC_Mine_PickHit"));
@@ -1128,18 +1142,6 @@ void ADailyCave::ShowDay()
 		FogStart->Set(0.f, ECVF_SetByCode);
 	}
 
-	int32 Fog = 0;
-	for (const FCavePlace& Place : Layout->Places)
-	{
-		if (Place.Room != INDEX_NONE && IsGasRoom(Layout->Rooms[Place.Room].Kind) && GasFogs.IsValidIndex(Fog))
-		{
-			const ECaveRoom Gas = Layout->Rooms[Place.Room].Kind;
-			const FLinearColor& Color = GasColorOf(Gas);
-			GasFogs[Fog]->SetFogAlbedo(FLinearColor(0.3f, 0.3f, 0.3f) + Color * 0.65f);
-			GasFogs[Fog]->SetFogEmissive(Color * (Gas == ECaveRoom::HeavyGas ? 0.36f : 0.15f));
-			++Fog;
-		}
-	}
 	for (ULocalFogVolumeComponent* F : GasFogs)
 	{
 		F->SetVisibility(false); // TickGas shows those of open pockets
@@ -1450,12 +1452,12 @@ void ADailyCave::AddDig(const FCaveDig& Dig, bool bNow)
 	{
 		if (!IsOpen(i) && Layout->PlaceDistance(i, At) < Dig.Z + 35.f) // both walls are rough outwards: they meet a little before their planned lines do
 		{
-			OpenPlace(i, bNow);
+			OpenPlace(i, At, bNow);
 		}
 	}
 }
 
-void ADailyCave::OpenPlace(int32 Place, bool bNow)
+void ADailyCave::OpenPlace(int32 Place, const FVector2D& From, bool bNow)
 {
 	OpenedAt[Place] = bNow ? Now() : LongAgo;
 	if (!bNow)
@@ -1465,6 +1467,19 @@ void ADailyCave::OpenPlace(int32 Place, bool bNow)
 	ShowLights();
 	const FCavePlace& P = Layout->Places[Place];
 	const ECaveRoom Kind = P.Room != INDEX_NONE ? Layout->Rooms[P.Room].Kind : ECaveRoom::Hall;
+	if (HasAuthority() && IsGasRoom(Kind))
+	{
+		// G-229: it streams out of the hole the pick has made
+		const FCaveRoom& Room = Layout->Rooms[P.Room];
+		const FVector2D Way = (From - FVector2D(Room.At)).GetSafeNormal();
+		const FVector2D Hole = FVector2D(Room.At) + Way * Room.Radius;
+		FCaveLeak& Leak = State.Leaks.AddDefaulted_GetRef();
+		Leak.Place = static_cast<uint8>(Place);
+		Leak.At = FVector(Hole, Layout->FloorZ(Hole) + GasHoleZ);
+		Leak.Yaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)));
+		Leak.Start = Now();
+		ForceNetUpdate();
+	}
 	if (HasAuthority() && SoilLeft.Num() > 0)
 	{
 		// The room itself was never soil to dig
@@ -1494,7 +1509,10 @@ void ADailyCave::OpenPlace(int32 Place, bool bNow)
 		const FVector Middle = GetActorTransform().TransformPosition(Layout->PlaceMiddle(Place) + FVector(0.0, 0.0, 120.0));
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Middle, 1.f, 0.6f);
 		URYTactileFX::Sound(this, nullptr, IsGasRoom(Kind) ? ERYProcSfx::Hiss : ERYProcSfx::Rustle, Middle, 1.f, 0.6f);
-		URYTactileFX::Puff(this, Middle, FVector::UpVector, IsGasRoom(Kind) ? GasColorOf(Kind) : SoilDust, 3.f);
+		if (!IsGasRoom(Kind)) // the gas makes its own cloud
+		{
+			URYTactileFX::Puff(this, Middle, FVector::UpVector, SoilDust, 3.f);
+		}
 		URYTactileFX::ShakeNearby(this, Middle, 900.f, 0.4f);
 	}
 }
@@ -1534,35 +1552,211 @@ void ADailyCave::TickDigs()
 	}
 }
 
-float ADailyCave::GasReach(int32 Place, float Time) const
+FCaveGasLeak ADailyCave::GasRules() const
 {
-	const float Radius = Layout->Rooms[Layout->Places[Place].Room].Radius + 20.f;
-	const float Age = Time - OpenedAt[Place];
-	const float Lasts = FMath::Max(5.f, Settings().GasSpillSeconds);
-	return Radius + Settings().GasSpill * FMath::SmoothStep(0.f, 3.5f, Age) * (1.f - FMath::SmoothStep(Lasts, Lasts + 15.f, Age));
+	const FDailyCaveRow& Set = Settings();
+	FCaveGasLeak Rules;
+	Rules.Reach = Set.GasReach;
+	Rules.GrowSeconds = Set.GasGrowSeconds;
+	Rules.LeakSeconds = Set.GasLeakSeconds;
+	Rules.FadeSeconds = Set.GasFadeSeconds;
+	return Rules;
 }
 
 void ADailyCave::TickGas(float Time)
 {
-	int32 Fog = 0;
+	const FCaveGasLeak Rules = GasRules();
+	const bool bCosmetic = URYTactileFX::ShowsCosmetics(this) || !GetWorld()->IsGameWorld();
+	float Quick = 0.f;
+	float Heavy = 0.f;
+	bool bSlotUsed[MaxLeaks] = {};
+	for (int32 n = FMath::Max(0, State.Leaks.Num() - MaxLeaks); bCosmetic && n < State.Leaks.Num(); ++n)
+	{
+		const FCaveLeak& Leak = State.Leaks[n];
+		const float Age = Time - Leak.Start;
+		if (!Layout->Places.IsValidIndex(Leak.Place) || Layout->Places[Leak.Place].Room == INDEX_NONE || Rules.IsOver(Age))
+		{
+			continue;
+		}
+		const ECaveRoom Kind = Layout->Rooms[Layout->Places[Leak.Place].Room].Kind;
+		const bool bHeavy = Kind == ECaveRoom::HeavyGas;
+		const FLinearColor& Color = GasColorOf(Kind);
+		const float Radius = Rules.Radius(Age);
+		const float Dense = Rules.Density(Age);
+		const float Jet = Rules.Jet(Age);
+		const int32 Slot = n % MaxLeaks;
+		bSlotUsed[Slot] = true;
+		(bHeavy ? Heavy : Quick) = FMath::Max(bHeavy ? Heavy : Quick, Dense);
+
+		// The cloud, and its denser core that rolls slowly
+		const FVector Out = FRotator(0.f, Leak.Yaw, 0.f).Vector();
+		for (int32 k = 0; k < 2; ++k)
+		{
+			ULocalFogVolumeComponent* F = GasFogs[2 * Slot + k];
+			const float Size = k == 0 ? Radius : 0.55f * Radius;
+			const FVector Roll(0.06 * Radius * FMath::Sin(0.7f * Time + n), 0.06 * Radius * FMath::Cos(0.53f * Time), 0.0);
+			const FVector At = Leak.At + (k == 0 ? FVector::ZeroVector : Out * (0.22 * Radius) + Roll + FVector(0.0, 0.0, bHeavy ? -70.0 : 75.0));
+			const FTransform Wanted(FQuat::Identity, At, FVector(FMath::Max(0.02f, Size / ULocalFogVolumeComponent::GetBaseVolumeSize())));
+			F->SetRelativeTransform(Wanted);
+			F->SetFogAlbedo(FLinearColor(0.12f, 0.12f, 0.12f) + Color * 0.8f);
+			F->SetFogEmissive(Color * (bHeavy ? 0.22f : 0.085f));
+			F->SetRadialFogExtinction((k == 0 ? GasThick : GasCoreThick) * Dense);
+			F->SetHeightFogExtinction((k == 0 ? 0.6f : 0.f) * GasThick * Dense);
+			F->SetVisibility(Dense > 0.005f);
+		}
+
+		// The jet, its hiss and the billows
+		while (GasJets.Num() < MaxLeaks)
+		{
+			UMaterialInstanceDynamic* Rolling = GasBillowMaterial ? UMaterialInstanceDynamic::Create(GasBillowMaterial, this) : nullptr;
+			GasBillowLooks.Add(Rolling);
+			for (int32 k = 0; k < BillowsEach; ++k)
+			{
+				UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(this);
+				B->SetupAttachment(RootScene);
+				B->SetStaticMesh(GasBillowMesh);
+				B->SetMaterial(0, Rolling);
+				B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				B->SetCastShadow(false);
+				B->SetVisibility(false);
+				B->RegisterComponent();
+				GasBillows.Add(B);
+			}
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetupAttachment(RootScene);
+			C->SetStaticMesh(GasJetMesh);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->SetVisibility(false);
+			C->RegisterComponent();
+			GasJets.Add(C);
+			GasJetLooks.Add(GasJetMesh ? C->CreateDynamicMaterialInstance(0) : nullptr);
+			UAudioComponent* A = NewObject<UAudioComponent>(this);
+			A->SetupAttachment(RootScene);
+			A->bAutoActivate = false;
+			A->SetSound(GasLeakSound);
+			A->RegisterComponent();
+			GasHisses.Add(A);
+		}
+		GasJets[Slot]->SetRelativeTransform(FTransform(FRotator(0.f, Leak.Yaw, 0.f), Leak.At, FVector(0.4f + 0.6f * Jet)));
+		GasJets[Slot]->SetVisibility(Jet > 0.01f);
+		if (UMaterialInstanceDynamic* Look = GasJetLooks[Slot])
+		{
+			Look->SetVectorParameterValue(TEXT("Color"), Color);
+			Look->SetScalarParameterValue(TEXT("Strength"), Jet);
+		}
+		const FVector Side(-Out.Y, Out.X, 0.0);
+		for (int32 k = 0; k < BillowsEach; ++k)
+		{
+			const FVector4f& B = GasBillowAt[k];
+			const float Turn = 0.35f * Time + 1.9f * k;
+			const FVector Roll(12.0 * FMath::Sin(Turn), 12.0 * FMath::Cos(1.3f * Turn), 14.0 * FMath::Sin(0.8f * Turn));
+			const FVector At = Leak.At + Out * (B.X * Radius) + Side * (B.Y * Radius) + FVector(0.0, 0.0, FMath::Min(1.f, Radius / 300.f) * (B.Z + (bHeavy ? -35.f : 30.f))) + Roll;
+			const float Size = FMath::Min(GasBillowWidest, FMath::Max(14.f, B.W * Radius * 1.25f)) / 50.f; // the sphere has a radius of 50
+			GasBillows[Slot * BillowsEach + k]->SetRelativeTransform(FTransform(FRotator(0.f, 20.f * Turn, 0.f), At, FVector(Size, Size * 1.15f, Size * 0.85f)));
+			GasBillows[Slot * BillowsEach + k]->SetVisibility(GasBillowLooks[Slot] && Dense > 0.01f);
+		}
+		if (UMaterialInstanceDynamic* Rolling = GasBillowLooks[Slot])
+		{
+			Rolling->SetVectorParameterValue(TEXT("Color"), Color);
+			Rolling->SetScalarParameterValue(TEXT("Strength"), GasBillowThick * Dense);
+		}
+		UAudioComponent* Hiss = GasHisses[Slot];
+		if (Jet > 0.01f && GetWorld()->IsGameWorld())
+		{
+			Hiss->SetRelativeLocation(Leak.At);
+			Hiss->SetVolumeMultiplier(0.9f * Jet);
+			Hiss->SetPitchMultiplier(bHeavy ? 0.72f : 1.12f);
+			if (!Hiss->IsPlaying())
+			{
+				Hiss->Play();
+			}
+		}
+		else if (Hiss->IsPlaying())
+		{
+			Hiss->Stop();
+		}
+	}
+	for (int32 Slot = 0; Slot < MaxLeaks; ++Slot)
+	{
+		if (!bSlotUsed[Slot] && GasFogs[2 * Slot]->IsVisible())
+		{
+			GasFogs[2 * Slot]->SetVisibility(false);
+			GasFogs[2 * Slot + 1]->SetVisibility(false);
+		}
+		if (!bSlotUsed[Slot] && GasJets.IsValidIndex(Slot))
+		{
+			GasJets[Slot]->SetVisibility(false);
+			for (int32 k = 0; k < BillowsEach; ++k)
+			{
+				GasBillows[Slot * BillowsEach + k]->SetVisibility(false);
+			}
+			if (GasHisses[Slot]->IsPlaying())
+			{
+				GasHisses[Slot]->Stop();
+			}
+		}
+	}
+	// The vent in the pocket glows only while gas comes out of it
+	for (int32 i = 0; i < Layout->Lights.Num() && i < CaveLights.Num(); ++i)
+	{
+		const FDailyCaveLayout::FLight& L = Layout->Lights[i];
+		if (L.Kind >= FDailyCaveLayout::ELight::QuickVent && IsOpen(L.Place))
+		{
+			const FCaveLeak* Leak = State.Leaks.FindByPredicate([&L](const FCaveLeak& K) { return K.Place == L.Place; });
+			CaveLights[i]->SetIntensity(Leak ? SteadyLight(L, Settings()) * Rules.Density(Time - Leak->Start) * FMath::Clamp(Rules.Radius(Time - Leak->Start) / Rules.Reach, 0.15f, 1.f) : 0.f);
+		}
+	}
+	if (QuickGlow)
+	{
+		QuickGlow->SetScalarParameterValue(TEXT("Glow"), 5.f * Quick);
+	}
+	if (HeavyGlow)
+	{
+		HeavyGlow->SetScalarParameterValue(TEXT("Glow"), 5.f * Heavy);
+	}
+}
+
+void ADailyCave::TickSeep(float Time)
+{
+	if (Time < NextSeep)
+	{
+		return;
+	}
+	NextSeep = Time + FMath::FRandRange(0.5f, 0.9f);
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Camera || !IsInCave(Camera->GetCameraLocation(), true))
+	{
+		return;
+	}
+	const FVector Eye = Camera->GetCameraLocation();
+	const FVector2D Here(GetActorTransform().InverseTransformPosition(Eye));
 	for (int32 i = 0; i < Layout->Places.Num(); ++i)
 	{
 		const int32 Room = Layout->Places[i].Room;
-		if (Room == INDEX_NONE || !IsGasRoom(Layout->Rooms[Room].Kind) || !GasFogs.IsValidIndex(Fog))
+		const float Far = Room != INDEX_NONE && IsGasRoom(Layout->Rooms[Room].Kind) && !IsOpen(i) ? Layout->PlaceDistance(i, Here) : 1.0e6f;
+		if (Far > Settings().GasSeepReach)
 		{
 			continue;
 		}
-		ULocalFogVolumeComponent* F = GasFogs[Fog++];
-		if (!IsOpen(i))
+		const ECaveRoom Kind = Layout->Rooms[Room].Kind;
+		const FVector Middle = GetActorTransform().TransformPosition(Layout->PlaceMiddle(i) + FVector(FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(60.f, 165.f)));
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveSeep), false, UGameplayStatics::GetPlayerPawn(this, 0));
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Middle, ECC_Visibility, Params) || !Cast<UProceduralMeshComponent>(Hit.GetComponent()))
 		{
 			continue;
 		}
-		const FTransform Wanted(FQuat::Identity, Layout->Rooms[Room].At + FVector(0.0, 0.0, 90.0), FVector((GasReach(i, Time) + 50.f) / ULocalFogVolumeComponent::GetBaseVolumeSize()));
-		if (!F->IsVisible() || !F->GetRelativeTransform().Equals(Wanted, 0.002))
-		{
-			F->SetRelativeTransform(Wanted);
-			F->SetVisibility(true);
-		}
+		const float Near = 1.f - FMath::Clamp(Far / Settings().GasSeepReach, 0.f, 1.f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Hit.ImpactPoint, FMath::Lerp(0.05f, 0.26f, Near), Kind == ECaveRoom::HeavyGas ? 0.65f : 1.25f);
+		FRYBurstParams Wisp = FRYBurstParams::Smoke(FMath::Lerp(GasColorOf(Kind), SoilDust, 0.25f), FMath::RoundToInt(2.f + 4.f * Near));
+		Wisp.SizeCm = 1.1f; // a thread, not balls
+		Wisp.EndSizeScale = 1.7f;
+		Wisp.Life = 1.1f;
+		Wisp.Speed = 45.f;
+		Wisp.ConeDegrees = 14.f;
+		Wisp.Gravity = Kind == ECaveRoom::HeavyGas ? 45.f : -60.f;
+		URYTactileFX::Burst(this, Hit.ImpactPoint, Hit.ImpactNormal, Wisp);
 	}
 }
 
@@ -2287,25 +2481,26 @@ void ADailyCave::ServerGas()
 		}
 		const FVector At = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
 		const FCaveRoom* Gas = nullptr;
-		for (int32 i = 0; bInCave && !Gas && i < Layout->Places.Num(); ++i)
+		const FCaveGasLeak Rules = GasRules();
+		for (int32 i = State.Leaks.Num() - 1; bInCave && !Gas && i >= 0; --i) // the youngest first
 		{
-			const FCaveRoom* Room = IsOpen(i) && Layout->Places[i].Room != INDEX_NONE ? &Layout->Rooms[Layout->Places[i].Room] : nullptr;
-			if (!Room || !IsGasRoom(Room->Kind) || At.Z < Room->At.Z - 60.0 || At.Z > Room->At.Z + Room->Height)
+			const FCaveLeak& Leak = State.Leaks[i];
+			if (!Rules.Reaches(static_cast<float>(FVector::Dist2D(Leak.At, At)), Now() - Leak.Start) || FMath::Abs(At.Z - Leak.At.Z) > 330.0)
 			{
 				continue;
 			}
-			const float Far = static_cast<float>(FVector::Dist2D(Room->At, At));
-			if (Far < Room->Radius + 20.f)
+			// It floods what is open to the hole, not the tunnel behind a wall of soil. Round one corner it still gets
+			const FCaveRoom* Room = &Layout->Rooms[Layout->Places[Leak.Place].Room];
+			const FVector Out = FRotator(0.f, Leak.Yaw, 0.f).Vector();
+			const FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveGas), false, P);
+			for (const FVector& From : { FVector(Leak.At) + Out * 40.0, FVector(Leak.At) + Out * 150.0, Room->At + FVector(0.0, 0.0, 130.0) })
 			{
-				Gas = Room;
-			}
-			else if (Far < GasReach(i, Now()))
-			{
-				// It floods the tunnel that was dug to it, not the one behind a wall of soil
-				const FVector Vent = GetActorTransform().TransformPosition(Room->At + FVector(0.0, 0.0, 130.0));
-				const FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveGas), false, P);
 				FHitResult Hit;
-				Gas = GetWorld()->LineTraceSingleByChannel(Hit, Vent, P->GetActorLocation() + FVector(0.0, 0.0, 40.0), ECC_Visibility, Params) && Cast<UProceduralMeshComponent>(Hit.GetComponent()) ? nullptr : Room;
+				if (!GetWorld()->LineTraceSingleByChannel(Hit, GetActorTransform().TransformPosition(From), P->GetActorLocation() + FVector(0.0, 0.0, 40.0), ECC_Visibility, Params) || !Cast<UProceduralMeshComponent>(Hit.GetComponent()))
+				{
+					Gas = Room;
+					break;
+				}
 			}
 		}
 		if (!Gas)
@@ -2699,25 +2894,7 @@ void ADailyCave::Tick(float DeltaSeconds)
 		SteadyEye->BlendWeight = FMath::FInterpConstantTo(SteadyEye->BlendWeight, IsInCave(Camera->GetCameraLocation(), false) ? 1.f : 0.f, DeltaSeconds, 1.5f);
 	}
 
-	if (Time >= NextGasPuff)
-	{
-		NextGasPuff = Time + FMath::FRandRange(1.6f, 3.f);
-		const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
-		for (int32 i = 0; i < Layout->Places.Num(); ++i)
-		{
-			if (!IsOpen(i) || Layout->Places[i].Room == INDEX_NONE || !Me)
-			{
-				continue;
-			}
-			const FCaveRoom& Room = Layout->Rooms[Layout->Places[i].Room];
-			const FVector Vent = GetActorTransform().TransformPosition(Room.At + FVector(0.0, 0.0, 30.0));
-			if (IsGasRoom(Room.Kind) && FVector::Dist(Vent, Me->GetActorLocation()) < 1500.0)
-			{
-				URYTactileFX::Puff(this, Vent, FVector::UpVector, FMath::Lerp(GasColorOf(Room.Kind), FLinearColor(0.4f, 0.4f, 0.4f), 0.35f), 1.8f);
-				URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Vent, 0.35f, FMath::FRandRange(0.6f, 0.8f));
-			}
-		}
-	}
+	TickSeep(Time);
 }
 
 void ADailyCave::TickTremor(float Time)
@@ -3642,6 +3819,47 @@ void ADailyCave::Debug_LineUpBeds(const FVector& Middle, const FVector& Right, f
 	PlanNests();
 	ServerVeins({}, 0.f);
 	ShowDay();
+}
+
+FVector ADailyCave::Debug_StrikeGas(ACH_Prisoner* Miner, FVector& OutWay)
+{
+	OutWay = FVector::ForwardVector;
+	if (!HasAuthority() || !Miner || !Layout || SoilLeft.Num() == 0)
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector2D Here(GetActorTransform().InverseTransformPosition(Miner->GetActorLocation()));
+	int32 Place = INDEX_NONE;
+	for (int32 i = 0; i < Layout->Places.Num(); ++i)
+	{
+		if (!IsOpen(i) && Layout->Places[i].Room != INDEX_NONE && IsGasRoom(Layout->Rooms[Layout->Places[i].Room].Kind)
+			&& (Place == INDEX_NONE || Layout->PlaceDistance(i, Here) < Layout->PlaceDistance(Place, Here)))
+		{
+			Place = i;
+		}
+	}
+	if (Place == INDEX_NONE)
+	{
+		return FVector::ZeroVector;
+	}
+	const FVector2D To(Layout->PlaceMiddle(Place));
+	const FVector2D From(Layout->NearestOnTrack(To));
+	for (double Along = 0.0; Along < FVector2D::Distance(From, To) && !IsOpen(Place); Along += 12.0)
+	{
+		const FVector2D At = From + (To - From).GetSafeNormal() * Along;
+		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
+		const int32 Cell = C.Y * DigGrid().X + C.X;
+		if (SoilLeft.IsValidIndex(Cell) && SoilLeft[Cell])
+		{
+			TakeOut(Miner, { Cell }, GetActorTransform().TransformPosition(FVector(At, Layout->FloorZ(At) + 110.0)));
+		}
+	}
+	if (State.Leaks.Num() == 0 || State.Leaks.Last().Place != Place)
+	{
+		return FVector::ZeroVector;
+	}
+	OutWay = GetActorTransform().TransformVectorNoScale(FRotator(0.f, State.Leaks.Last().Yaw, 0.f).Vector());
+	return GetActorTransform().TransformPosition(State.Leaks.Last().At);
 }
 
 FString ADailyCave::Debug_Peel(ACH_Prisoner* Miner, int32 Blows, bool bOnCrystal)

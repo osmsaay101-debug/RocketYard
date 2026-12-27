@@ -13,6 +13,7 @@
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "ProceduralMeshComponent.h"
+#include "Cave/CaveGasLeak.h"
 #include "WorkStations/DailyCaveLayout.h"
 #include "WorkStations/RockVein.h"
 #include "DailyCave.generated.h"
@@ -25,6 +26,7 @@ class UCOMP_PrisonerStash;
 class APC_PrisonerController;
 class UDataTable;
 class UInstancedStaticMeshComponent;
+class UAudioComponent;
 class ULocalFogVolumeComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -93,9 +95,13 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") float SoilPerStone = 10.f;
 	/** G-227: the big prize, it stands in the hidden last room at the very bottom */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") FName LastPrize = TEXT("GoldToilet");
-	/** A gas pocket that is dug open floods the tunnel so far (cm), for so long */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasSpill = 360.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasSpillSeconds = 45.f;
+	/** G-229: a gas pocket that is struck open leaks: the cloud spreads so far from the hole (cm) in so many seconds, streams for so long, then thins out (FCaveGasLeak) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasReach = 600.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasGrowSeconds = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasLeakSeconds = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasFadeSeconds = 10.f;
+	/** Before that: so near a closed pocket (cm from its wall) one hears it hiss and sees a thin wisp come out of the soil */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasSeepReach = 480.f;
 	/** Yellow-green gas: thin voice, quick body */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float QuickGasSemitones = 7.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float QuickGasPace = 1.4f;
@@ -103,7 +109,7 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float HeavyGasSemitones = -7.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float HeavyGasPace = 0.6f;
 	/** How long both last after the last breath of it */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasEffectSeconds = 45.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasEffectSeconds = 40.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tremor") float TremorSeconds = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tremor") int32 StonesPerTremor = 4;
 	/** G-45: speed one prisoner pushes the cart with (cm/s), and the part of it every further one adds */
@@ -205,6 +211,21 @@ struct FCaveLuckRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") bool bTellEverybody = false;
 };
 
+/** G-229: a pocket that has been struck open */
+USTRUCT()
+struct FCaveLeak
+{
+	GENERATED_BODY()
+
+	/** Index of the hidden place */
+	UPROPERTY() uint8 Place = 0;
+	/** The hole (the mine's own coordinates) and the way the gas streams out of it */
+	UPROPERTY() FVector_NetQuantize At = FVector::ZeroVector;
+	UPROPERTY() float Yaw = 0.f;
+	/** Server time it began */
+	UPROPERTY() float Start = 0.f;
+};
+
 /** Everything the server tells about the cave; the rest follows from the seed */
 USTRUCT()
 struct FDailyCaveState
@@ -231,6 +252,8 @@ struct FDailyCaveState
 	UPROPERTY() TArray<uint8> Gems;
 	/** One bit per cart: already searched */
 	UPROPERTY() uint8 Searched = 0;
+	/** G-229: in the order they were opened */
+	UPROPERTY() TArray<FCaveLeak> Leaks;
 	/** Server time the last tremor began (0 = none yet) */
 	UPROPERTY() float TremorStart = 0.f;
 };
@@ -276,6 +299,10 @@ public:
 	/** G-228: a nest of crystals on this stone: middle of it, which way it looks, and how often it has been struck; false = there is none */
 	bool GetNest(int32 Rock, int32 Nest, FVector& OutSpot, FVector& OutWay, int32& OutStruck) const;
 	bool HasCrystals(int32 Rock) const;
+
+	/** G-229: how gas behaves here, and the pockets that have been opened today */
+	FCaveGasLeak GasRules() const;
+	const TArray<FCaveLeak>& GetLeaks() const { return State.Leaks; }
 
 	/** Where somebody who fainted in the cave wakes up */
 	FVector GetHallWakeLocation() const;
@@ -348,6 +375,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
 	/** G-228, picture on the host: five stones side by side on the corridor's floor (the mine's own coordinates): plain and every row of DT_CaveLuck */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_LineUpBeds(const FVector& Middle, const FVector& Right, float Yaw, int32 Size);
+	/** G-229: digs a tunnel from the corridor to the closed gas pocket nearest to the miner, until gas streams out; the hole in the world, zero = there is none */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FVector Debug_StrikeGas(ACH_Prisoner* Miner, FVector& OutWay);
 	/** G-228: real blows on the stone with crystals nearest to the miner: into the glowing crack, or onto the crystals; what came of it */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_Peel(ACH_Prisoner* Miner, int32 Blows, bool bOnCrystal);
 	/** G-157, editor picture: the cracks on every stone with a vein within Around of this place (the mine's own coordinates) after so many blows, the last one on the vein; "size x y z outx outy" per stone, the vein in the world */
@@ -363,6 +392,9 @@ public:
 
 	static constexpr int32 MaxCarts = 6;
 	static constexpr int32 MaxFogs = 8;
+	/** Clouds at one time: two fogs each */
+	static constexpr int32 MaxLeaks = MaxFogs / 2;
+	static constexpr int32 BillowsEach = 7;
 	static constexpr int32 NumRockMeshes = 6;
 	/** G-52: grid of the places where the pick bites */
 	static constexpr float DigCell = 25.f;
@@ -402,6 +434,13 @@ protected:
 	/** G-228: strips of metal by shape of stone and row of DT_CaveLuck, nests of crystals by row; made when the first one is needed */
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> BedMeshes;
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> GemVeins;
+	/** G-229: by slot of the leak: the jet out of the hole and its hiss */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> GasJets;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> GasJetLooks;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> GasHisses;
+	/** The rolling billows of each cloud (BillowsEach a slot), one look a slot */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> GasBillows;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> GasBillowLooks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> WallLook;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BlueFlame;
 	/** Glow in the two kinds of vents */
@@ -427,6 +466,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GlintSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GemCrackSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GemPeelSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> GasJetMesh;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> GasBillowMesh;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> GasBillowMaterial;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GasLeakSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> ShardsMesh;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> WallLanternAsset;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> PickSound;
@@ -552,13 +595,14 @@ private:
 	/** Takes over the bits this machine has not cut yet; bNow = in play: with new meshes and effects */
 	void ApplyDigs(bool bNow);
 	void AddDig(const FCaveDig& Dig, bool bNow);
-	void OpenPlace(int32 Place, bool bNow);
+	/** From = where the pick has come through */
+	void OpenPlace(int32 Place, const FVector2D& From, bool bNow);
 	void TickDigs();
 	void TickGas(float Time);
+	/** G-229: hiss and a wisp of colour where a closed pocket is near */
+	void TickSeep(float Time);
 	/** 0 = solid, 1 = a hidden place right behind the wall; OutTo = towards it */
 	float Hollow(const FVector2D& At, FVector2D* OutTo = nullptr) const;
-	/** The gas of an open pocket reaches so far from its middle now */
-	float GasReach(int32 Place, float Time) const;
 	FIntPoint DigGrid() const;
 	FVector2D DigPoint(int32 Index) const;
 	/** Digs that matter to each chunk */
@@ -663,7 +707,7 @@ private:
 	float NextDust = 0.f;
 	float NextLiftSound = 0.f;
 	bool bWasLiftMoving = false;
-	float NextGasPuff = 0.f;
+	float NextSeep = 0.f;
 	bool bLampsShaken = false;
 
 	// server only

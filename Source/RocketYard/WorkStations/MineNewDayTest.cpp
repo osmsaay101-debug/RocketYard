@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "HAL/PlatformProcess.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "ProceduralMeshComponent.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
@@ -290,6 +291,87 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(bRough ? TEXT("beaten: the crystal has all its cracks") : TEXT("peeled: the crystal is perfect"), Wear, bRough ? static_cast<int32>(ACaveOddity::MaxWear) : 0);
 	}
+	return true;
+}
+
+// G-229: a pocket of gas leaks, its cloud grows by the clock alone, changes who stands in it, and is over
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYMineGasTest, "RocketYard.MineGas", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYMineGasTest::RunTest(const FString& Parameters)
+{
+	const FCaveGasLeak Rules = GetDefault<ADailyCave>()->GasRules();
+	TestTrue(TEXT("it spreads for 6 to 10 seconds"), Rules.GrowSeconds >= 6.f && Rules.GrowSeconds <= 10.f);
+	TestTrue(TEXT("5 to 7 metres"), Rules.Reach >= 500.f && Rules.Reach <= 700.f);
+	TestTrue(TEXT("it leaks for 25 to 35 seconds"), Rules.LeakSeconds >= 25.f && Rules.LeakSeconds <= 35.f);
+	const float Effect = GetDefault<ADailyCave>()->GetSettings().GasEffectSeconds;
+	TestTrue(TEXT("the voice stays changed for 35 to 45 seconds"), Effect >= 35.f && Effect <= 45.f);
+	float Before = Rules.Radius(0.001f);
+	TestTrue(TEXT("it begins as big as the hole and not yet to be seen"), Before < 60.f && Rules.Density(0.001f) < 0.01f);
+	for (float Age = 0.1f; Age <= Rules.GrowSeconds; Age += 0.1f)
+	{
+		const float Now = Rules.Radius(Age);
+		TestTrue(TEXT("it only grows, without a jump"), Now >= Before && Now - Before < 0.1f * Rules.Reach);
+		Before = Now;
+	}
+	TestTrue(TEXT("after a second it is still small"), Rules.Radius(1.f) < 0.4f * Rules.Reach);
+	TestEqual(TEXT("then it is full"), Rules.Radius(Rules.GrowSeconds), Rules.Reach, 1.f);
+	const float End = Rules.LeakSeconds + Rules.FadeSeconds;
+	TestTrue(TEXT("it thins out"), Rules.Density(Rules.LeakSeconds + 0.5f * Rules.FadeSeconds) < 0.6f && Rules.Density(Rules.LeakSeconds) > 0.95f);
+	TestTrue(TEXT("and nothing is left"), Rules.IsOver(End) && Rules.Density(End) == 0.f && Rules.Radius(End) == 0.f && Rules.Jet(End) == 0.f && !Rules.Reaches(0.f, End));
+
+	MineNewDayTestLocal::FMine Mine;
+	if (!TestTrue(TEXT("a mine with a plan"), Mine.Cave && Mine.Cave->GetPlan() && Mine.World->GetGameState<AGS_IslandState>()))
+	{
+		return true;
+	}
+	Mine.World->GetGameState<AGS_IslandState>()->CurrentDay = 3; // the day of the gas
+	const double Start = FPlatformTime::Seconds();
+	for (int32 i = 0; i < 12 || (Mine.Blocked(Mine.Way()) > 0 && FPlatformTime::Seconds() - Start < 30.0); ++i)
+	{
+		FPlatformProcess::Sleep(0.02f);
+		Mine.Wait(0.1f);
+	}
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACH_Prisoner* Miner = Mine.World->SpawnActor<ACH_Prisoner>(Mine.Cave->GetHallWakeLocation(), FRotator::ZeroRotator, Always);
+	ACH_Prisoner* Other = Mine.World->SpawnActor<ACH_Prisoner>(Mine.Cave->GetHallWakeLocation() + FVector(0.0, 120.0, 0.0), FRotator::ZeroRotator, Always);
+	if (!TestTrue(TEXT("two prisoners"), Miner && Other))
+	{
+		return true;
+	}
+	TestEqual(TEXT("no gas in the morning"), Mine.Cave->GetLeaks().Num(), 0);
+	FVector Way;
+	const FVector Hole = Mine.Cave->Debug_StrikeGas(Miner, Way);
+	if (!TestTrue(TEXT("a pocket is struck open"), !Hole.IsZero() && Mine.Cave->GetLeaks().Num() == 1))
+	{
+		return true;
+	}
+	// The dug tunnel has to be cut out of the rock first; then he stands two metres before the hole
+	for (int32 i = 0; i < 10; ++i)
+	{
+		FPlatformProcess::Sleep(0.03f);
+		Mine.Wait(0.03f);
+	}
+	auto Hold = [&](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 0.25f)
+		{
+			Miner->SetActorLocation(Hole + Way * 200.0, false, nullptr, ETeleportType::TeleportPhysics);
+			Mine.Wait(0.25f);
+		}
+	};
+	const UCOMP_PrisonerStash* Voice = Miner->GetStashComponent();
+	Hold(0.5f);
+	TestEqual(TEXT("at first it has not come to him"), Voice->VoicePitchSemitones, 0.f);
+	Hold(4.f);
+	AddInfo(FString::Printf(TEXT("after 5 s: %.1f half tones, pace %.2f"), Voice->VoicePitchSemitones, Voice->BodyPace));
+	TestTrue(TEXT("then his voice and his pace change"), FMath::Abs(Voice->VoicePitchSemitones) > 5.f && !FMath::IsNearlyEqual(Voice->BodyPace, 1.f, 0.05f));
+	TestEqual(TEXT("whoever is far away breathes nothing"), Other->GetStashComponent()->VoicePitchSemitones, 0.f);
+	Hold(End);
+	TestTrue(TEXT("the leak is over"), Rules.IsOver(Mine.World->GetTimeSeconds() - Mine.Cave->GetLeaks()[0].Start));
+	Hold(Effect + 1.f);
+	TestEqual(TEXT("and where the cloud was his voice comes back"), Voice->VoicePitchSemitones, 0.f);
+	TestEqual(TEXT("and his pace"), Voice->BodyPace, 1.f, 0.01f);
 	return true;
 }
 
