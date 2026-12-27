@@ -702,14 +702,15 @@ void AXRaySearch::TakeView(APlayerController* PC)
 {
 	View->SetFieldOfView(bInside ? XRaySearch::PocketAngle : XRaySearch::ViewAngle);
 	FPostProcessSettings& P = View->PostProcessSettings;
-	P.bOverride_AutoExposureMethod = P.bOverride_AutoExposureApplyPhysicalCameraExposure = P.bOverride_AutoExposureBias = bInside;
+	P.bOverride_AutoExposureMethod = P.bOverride_AutoExposureApplyPhysicalCameraExposure = bInside;
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = bInside ? 0.f : -0.6f; // the lamps of the arch are right beside him
 	P.bOverride_AutoExposureSpeedUp = P.bOverride_AutoExposureSpeedDown = !bInside; // back outside the eye is there at once
 	P.AutoExposureSpeedUp = P.AutoExposureSpeedDown = 20.f;
 	if (bInside)
 	{
 		P.AutoExposureMethod = AEM_Manual; // the same at noon and in the evening
 		P.AutoExposureApplyPhysicalCameraExposure = false;
-		P.AutoExposureBias = 0.f;
 		View->SetWorldLocationAndRotation(GetActorLocation() + XRaySearch::PocketSet, FRotator::ZeroRotator);
 	}
 	else
@@ -834,7 +835,7 @@ void AXRaySearch::ShowPocket(const FRYTaskLogic& Logic, float DeltaSeconds)
 	}
 
 	// The detector behind the cloth: green, the more red the longer it has them
-	Red = FMath::FInterpTo(Red, bLost ? 1.f : L.bTouches ? 0.55f + 0.45f * static_cast<float>(L.Alarm) : 0.f, DeltaSeconds, 14.f);
+	Red = FMath::FInterpTo(Red, bLost ? 1.f : L.bTouches ? 0.85f + 0.15f * static_cast<float>(L.Alarm) : 0.f, DeltaSeconds, 22.f);
 	const FLinearColor Colour = FMath::Lerp(FLinearColor(0.10f, 1.f, 0.30f), FLinearColor(1.f, 0.05f, 0.02f), Red);
 	const float Pulse = FMath::Lerp(1.35f, 1.f, FMath::Clamp(LampAge / 0.12f, 0.f, 1.f));
 	const double X = L.LightX + (L.Phase == RYSearch::PhShut && !bLost ? L.Way * L.In * 2.0 : 0.0);

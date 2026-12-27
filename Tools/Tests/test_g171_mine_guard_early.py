@@ -1,4 +1,4 @@
-# G-171 - Is the mine's guard noticed before he is there? The client works in the tunnel at suspicion 85, the guard sets out from the hall and
+# G-171 - Is the mine's guard noticed before he is there? The client works in the tunnel, the guard sets out from the hall and
 # comes to him. On the client's machine: his boots between 20 and 15 m, and pictures of what the client sees at 20, 17 and 12 m.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -24,7 +24,6 @@ def s_setup():
 
 
 def comes():
-    S["c"].get_stash_component().set_editor_property("suspicion_level", 85.0)
     g, me = guard(1), T.pawn(1)
     eye, at = me.get_actor_location() + V(0, 0, 64), g.get_actor_location()
     d = (at - eye).length()

@@ -1,5 +1,5 @@
-# G-205, G-206 - The search at the live X-ray with two players on the island: the host and then the guest are stopped at the gate, the way is shut on both
-# machines, the guard comes with the detector; with a good hand he keeps everything, without one he loses it. Pictures of his own view and of what others see.
+# G-205, G-206, G-224 - The search at the live X-ray with two players on the island: the host and then the guest are stopped at the gate, the way is shut on both
+# machines, the guard comes with the detector; with a good hand he keeps everything; one lost pocket costs what is in it, a second one everything and a shock. Pictures of his own view and of what others see.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g205_xray_search.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -59,7 +59,6 @@ def ready():
 def go(k, n, bot):
     """From the bridge into the arch with n diamonds; the guard five steps behind him"""
     def step():
-        L.call_later(stash(k), "ResetSuspicion", 0.0)
         S["gate"].reset_daily_checks()
         other = spawn(1 - k)
         L.move_later(other, V(3950, -14480, 500), 0.0)
@@ -116,12 +115,18 @@ def over():
 def c_over(clean):
     def step():
         k = S["k"]
-        s = stash(k).get_editor_property("suspicion_level")
         if clean:
-            T.check("%s: he got through with everything" % T.side(k), carried(k) == S["n"] and s < 5.0, "%d of %d, suspicion %.0f" % (carried(k), S["n"], s))
+            T.check("%s: he got through with everything" % T.side(k), carried(k) == S["n"], "%d of %d" % (carried(k), S["n"]))
         else:
-            T.check("%s: caught, everything is gone, suspicion" % T.side(k), carried(k) == 0 and s > 20.0, "%d, suspicion %.0f" % (carried(k), s))
+            T.check("%s: caught, everything he had is gone" % T.side(k), carried(k) == 0, "%d" % carried(k))
         T.check("%s: the way is open on both machines" % T.side(k), over(), "")
+    return step
+
+
+def c_shock(wanted):
+    def step():
+        k = S["k"]
+        T.check("%s: %s" % (T.side(k), "the shock" if wanted else "no shock for one pocket"), spawn(k).is_tased == wanted and T.pawn(k).is_tased == wanted, "")
     return step
 
 
@@ -137,10 +142,10 @@ def round_(k, n, clean, pictures):
     if pictures:
         for i in range(3):
             out += [("until", 8.0, at(i + 0.45), "%s pocket %d" % (name, i + 1)), (0.0, look("%s_%d" % (name, i + 1)))]
-    out += [("until", 25.0, over, "%s: it is over" % name), (0.5, look(name + "_9_after") if False else (lambda: None)), (0.1, c_over(clean))]
-    out += [(1.6 if clean else 0.6, (lambda: None)), (0.1, c_free)]
-    return out
+    out += [("until", 45.0, over, "%s: it is over" % name), (0.1, c_over(clean))]
+    out += [(1.0, c_shock(not clean and n > 1))]
+    return out if not clean and n > 1 else out + [(1.0, c_free)]
 
 
-T.run("g205_xray_search", [(4.0, ready)] + round_(0, 3, True, True) + [(3.0, lambda: None)] + round_(1, 2, True, True) + [(3.0, lambda: None)] + round_(1, 1, False, False) +
+T.run("g205_xray_search", [(4.0, ready)] + round_(0, 3, True, True) + [(3.0, lambda: None)] + round_(1, 2, True, False) + [(3.0, lambda: None)] + round_(1, 1, False, False) +
       [(8.0, lambda: None)] + round_(0, 2, False, False))

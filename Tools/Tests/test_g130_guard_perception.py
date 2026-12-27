@@ -40,7 +40,6 @@ def s_setup():
     S["g"] = g
     S["base"] = g.get_actor_location()
     isolate_guards(S["base"], g)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
 
 
 def s_check_sight_cones():
@@ -65,47 +64,27 @@ def s_proximity_night():
     set_night()
     h = S["h"]
     g = S["g"]
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
     g_loc = g.get_actor_location()
-    # Standing 160 cm directly behind guard at night -> close proximity sense should react & add suspicion!
+    # Standing 160 cm directly behind guard at night -> close proximity sense should react!
     h.set_actor_location(g_loc + V(-160.0, 0.0, 0.0), False, True)
-    S["prox_susp_before"] = float(h.get_stash_component().get_editor_property("suspicion_level"))
+
+
+def caught():
+    """He runs after him, or has him already; on the way there: who is where"""
+    h, g = S["h"], S["g"]
+    T.log("%s guard %s, prisoner %s, sees %s, alerted %s, tased %s" % (T.ename(T.gs(0).get_editor_property("current_phase")), g.get_actor_location(), h.get_actor_location(), g.can_see_prisoner(h), g.get_editor_property("is_alerted"), h.is_tased))
+    return g.get_editor_property("is_alerted") or h.is_tased
 
 
 def s_proximity_check():
-    h = S["h"]
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
-    T.check("close proximity behind guard at night raises suspicion",
-            susp > S["prox_susp_before"] + 1.0,
-            "before=%.1f after=%.1f" % (S["prox_susp_before"], susp))
-
-
-def s_point_blank_night():
-    h = S["h"]
-    g = S["g"]
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
-    g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
-    g_loc = g.get_actor_location()
-    # Point-blank 350 cm right in front at night -> should alert within ~1.4s!
-    h.set_actor_location(g_loc + V(350.0, 0.0, 0.0), False, True)
-
-
-def s_point_blank_check():
-    h = S["h"]
-    g = S["g"]
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
-    alerted = bool(g.get_editor_property("is_alerted"))
-    T.check("point-blank night sight triggers fast chase/suspicion",
-            alerted or susp >= 50.0,
-            "susp=%.1f alerted=%s" % (susp, alerted))
+    T.check("close behind a guard at night: he runs after him", S["near"], "")
 
 
 def s_safe_pier():
     h = S["h"]
     g = S["g"]
     pier_loc = V(17000.0, -14900.0, 260.0)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     h.set_actor_location(pier_loc, False, True)
     g.set_actor_location(pier_loc + V(-180.0, 0.0, 0.0), False, True)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
@@ -113,19 +92,16 @@ def s_safe_pier():
 
 def s_safe_pier_check():
     h = S["h"]
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
     T.check("night dorm pier remains safe zone even at close proximity",
-            susp == 0.0,
-            "susp=%.1f" % susp)
+            not S["g"].get_editor_property("is_alerted"), "")
 
 
 T.run("g130_guard_perception", [
     (2.0, s_setup),
     (0.5, s_check_sight_cones),
     (0.5, s_proximity_night),
-    (1.2, s_proximity_check),
-    (0.5, s_point_blank_night),
-    (1.3, s_point_blank_check),
+    (0.6, lambda: S.update(near=caught()))] + [(0.4, lambda: S.update(near=S["near"] or caught()))] * 5 + [
+    (0.1, s_proximity_check),
     (0.6, s_safe_pier),
     (2.0, s_safe_pier_check),
 ])

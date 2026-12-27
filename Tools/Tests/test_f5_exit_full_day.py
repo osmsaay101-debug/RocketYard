@@ -81,11 +81,6 @@ def hidden(k, iid):
     return sum(max(1, i.quantity) for i in stash(k).get_editor_property("secret_stash") if str(i.item_id) == iid)
 
 
-def susp(k, own=False):
-    p = T.pawn(k) if own else spawn(k)
-    return p.get_stash_component().get_editor_property("suspicion_level")
-
-
 def coins(k, own=False):
     p = T.pawn(k) if own else spawn(k)
     return p.get_stash_component().get_editor_property("personal_black_market_coins")
@@ -282,7 +277,6 @@ def window(k):
 
 def s_offer(k):
     def f():
-        stash(k).set_editor_property("suspicion_level", 40.0)
         unreal.RYTestLibrary.offer_contraband_later(spc(k), item("Diamond", "Elmas", unreal.ItemCategory.CONTRABAND, 1, 120))
     return f
 
@@ -291,7 +285,6 @@ def s_choose(k, hand_over):
     def f():
         w = window(k)
         T.check("%s: the find's choice window is open on its screen" % T.side(k), w is not None)
-        S["susp_%d" % k] = susp(k)
         if w:
             later(w, "ChooseHandOverToGuard" if hand_over else "ChooseStealToStash", 0.0)
     return f
@@ -299,13 +292,13 @@ def s_choose(k, hand_over):
 
 def c_kept():
     T.log("client1 secret stash: %s" % [(str(i.item_id), i.quantity) for i in stash(1).get_editor_property("secret_stash")])
-    T.check("client1 kept the find: Diamond in its hidden stash on the server (%d), suspicion %.0f -> %.0f" % (hidden(1, "Diamond"), S["susp_1"], susp(1)),
-            hidden(1, "Diamond") == 1 and susp(1) > S["susp_1"])
+    T.check("client1 kept the find: Diamond in its hidden stash on the server (%d)" % hidden(1, "Diamond"),
+            hidden(1, "Diamond") == 1)
 
 
 def c_handed():
-    T.check("client2 handed it over: not in its stash, suspicion %.0f -> %.0f" % (S["susp_2"], susp(2)),
-            hidden(2, "Diamond") == 0 and susp(2) < S["susp_2"])
+    T.check("client2 handed it over: not in its stash",
+            hidden(2, "Diamond") == 0)
 
 
 # ------------------------------------------------------------ step 4: quota delivery
@@ -356,15 +349,13 @@ def gate():
 
 def s_xray(k):
     def f():
-        S["xs_%d" % k] = susp(k)
         spawn(k).set_actor_location(V(0, 0, 3000), False, True)
         unreal.RYTestLibrary.move_later(spawn(k), gate(), 0.1)
     return f
 
 
 def c_alarm():
-    T.check("client1: the hidden Diamond was taken at the X-ray (%d left), suspicion %.0f -> %.0f (+25)" % (hidden(1, "Diamond"), S["xs_1"], susp(1)),
-            hidden(1, "Diamond") == 0 and susp(1) >= S["xs_1"] + 24.9)
+    T.check("client1: without a guard at the X-ray it keeps the hidden Diamond (%d, G-224)" % hidden(1, "Diamond"), hidden(1, "Diamond") == 1)
 
 
 def s_to_dorm():
@@ -379,7 +370,6 @@ def s_to_dorm():
 
 def s_night():
     S["coins_n"] = {k: coins(k) for k in K}
-    S["susp_n"] = {k: susp(k) for k in K}
     advance()
 
 
@@ -388,10 +378,6 @@ def c_night():
         T.check("%s: HUD shows GECE" % T.side(k), T.text(k, "Txt_PhaseName") == "GECE")
     T.check("quota reward: +$150 for each prisoner %s" % {k: coins(k) - S["coins_n"][k] for k in K},
             all(coins(k) - S["coins_n"][k] == 150 for k in K))
-    T.check("roll call: client2 was missing, +30 suspicion (%.0f -> %.0f; the others -20 for the quota: %s)" % (
-        S["susp_n"][2], susp(2), {k: round(susp(k) - S["susp_n"][k]) for k in (0, 1)}),
-        abs(susp(2) - (max(0.0, S["susp_n"][2] - 20.0) + 30.0)) < 0.6 and all(susp(k) < S["susp_n"][k] or S["susp_n"][k] == 0 for k in (0, 1)))
-    T.check("client2 sees its own suspicion go up on its machine (%.0f)" % susp(2, True), abs(susp(2, True) - susp(2)) < 0.6)
     T.check("each client sees its own reward on its machine %s" % {k: coins(k, True) for k in (1, 2)}, all(coins(k, True) == coins(k) for k in (1, 2)))
 
 

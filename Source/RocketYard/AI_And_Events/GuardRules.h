@@ -58,7 +58,7 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 
 	/** ... so long (seconds, all in all in one pocket) the light may lie on the goods before he has them */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Pocket")
-	float PocketAlarm = 1.1f;
+	float PocketAlarm = 0.8f;
 
 	/** G-174: this long after such a pass a guard who gets there still stops him, as long as he is within HandSearchRange of the gate */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")

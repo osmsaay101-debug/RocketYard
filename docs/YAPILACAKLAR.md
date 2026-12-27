@@ -395,28 +395,32 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
     3. İlk kaptırmada yalnız o cepteki mal gider. İkincide arama biter, hepsi alınır, elektroşok ve hücre gelir.
     4. Gardiyan yokken alarm çalar ama hiçbir şey alınmaz. Kapıdan atılan malı gardiyan yürüyüp alır.
   - **Bitti sayılır:**
-    - [ ] Derleme ve `RocketYard.XRaySearch` geçiyor.
-    - [ ] Gardiyan gündüz köprüden ayrılmıyor, oyuncu yaklaşınca X-Ray'e geliyor.
-    - [ ] Gardiyan yokken kaçakla geçince mal oyuncuda kalıyor.
-    - [ ] Bir kaptırmada yalnız o cep, ikincide hepsi gidiyor; ikincide şok ve hücre geliyor.
-    - [ ] İki oyunculu denemede arama ev sahibinde ve misafirde çalışıyor.
+    - [x] Derleme ve `RocketYard.XRaySearch` geçiyor.
+    - [x] Gardiyan gündüz köprüden ayrılmıyor, oyuncu yaklaşınca X-Ray'e geliyor.
+    - [x] Gardiyan yokken kaçakla geçince mal oyuncuda kalıyor.
+    - [x] Bir kaptırmada yalnız o cep, ikincide hepsi gidiyor; ikincide şok ve hücre geliyor.
+    - [x] İki oyunculu denemede arama ev sahibinde ve misafirde çalışıyor.
     - [ ] Kullanıcı oyunda denedi.
+  - Not: G-223'teki basılı tutmalı oyunun yerini aldı. Üçten çok mal ceplere bohça olarak dağılır. Arama sürerken geri çekilen ya da kaçan oyuncu iki kez kaptırmış sayılır. Süre, hız ve tolerans `DT_GuardRules` içinde (`PocketSeconds`, `PocketSpeed`, `PocketFaster`, `PocketAlarm`), gardiyanın geldiği mesafe `ArchRange`. İki oyunculu deneme `Tools/Tests/test_g205_xray_search.py` 23/23; malı fareyle sürükleme elle denenmedi, denemede sürükleyen bottu.
+  - ⚠️ Kısmen: yalnız kullanıcının denemesi kaldı.
 
 - [ ] **G-225** Şüphe seviyesi oyundan kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-224-xray-cep
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `Player/COMP_PrisonerWatch.*`, `AI_And_Events/AI_GuardPatrol*.cpp`, `AI_And_Events/GuardRules.*`, `Core/GM_PrisonIsland.cpp`
   - **Sorun:** Ekrandaki göz gardiyanın görüp görmediğini zaten gösteriyor. Ayrı bir şüphe yüzdesi gereksiz ve anlaşılmıyor.
   - **Yapılacak:** Şüphe puanı, onu artıran ve azaltan her şey ve yazıları kalkar. Gardiyan yalnız gördüğüne ve duyduğuna göre davranır.
   - **Bitti sayılır:**
-    - [ ] Derleme hatasız; kodda ve ekrandaki yazılarda şüphe puanı kalmadı.
-    - [ ] Gece görülen oyuncunun peşine hâlâ düşülüyor.
+    - [x] Derleme hatasız; kodda ve ekrandaki yazılarda şüphe puanı kalmadı.
+    - [x] Gece görülen oyuncunun peşine hâlâ düşülüyor.
     - [ ] Eski kayıt sorunsuz açılıyor.
+  - Not: Admin panelindeki düğme "GARDİYAN GÖRMESİN" oldu. Sigortayı gardiyanın gözü önünde indirene gardiyan gelip üstünü arar.
+  - ⚠️ Kısmen: eski bir kaydın açılışı denenmedi.
 
-- [ ] **G-226** Ana menüdeki ahşap tabelalar küçülsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-224-xray-cep
+- [x] **G-226** Ana menüdeki ahşap tabelalar küçülsün — ✅ 2026-12-27 · Kişi 3 · KOMMIT · PR #PRNO
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainMenuBase.cpp`
   - **Sorun:** Tuşların arkasındaki ahşap çok büyük, arkadaki sahneyi kapatıyor.
   - **Yapılacak:** Tabelalar yazıya göre küçülür, direk incelir.
   - **Bitti sayılır:**
-    - [ ] Oyundan alınan resimde tabelalar küçük, yazılar rahat okunuyor.
+    - [x] Oyundan alınan resimde tabelalar küçük, yazılar rahat okunuyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

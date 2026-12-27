@@ -78,7 +78,6 @@ def s_setup():
     # Ensure clean slate for 3-tier tests
     move_all_guards_far(S["base_loc"], None)
     h.set_actor_location(S["base_loc"], False, True)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     S["h_before_clean"] = hidden_count(h, "Diamond")
 
 
@@ -94,17 +93,15 @@ def s_tier1_check():
     no_popup = (top is None) or (not top.get_class().get_name().startswith("WBP_ChoicePrompt"))
     T.check("tier1 clean: no WBP_ChoicePrompt popup opened", no_popup, "top=%s" % (top.get_class().get_name() if top else "None"))
     got_item = hidden_count(h, "Diamond") == S["h_before_clean"] + 1
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
     res = director().get_last_pocket_result()
-    T.check("tier1 clean: item pocketed with +0 suspicion", got_item and susp == 0.0 and res == unreal.ContrabandPocketResult.CLEAN,
-            "got=%s susp=%.1f res=%s" % (got_item, susp, res))
+    T.check("tier1 clean: item pocketed", got_item and res == unreal.ContrabandPocketResult.CLEAN,
+            "got=%s res=%s" % (got_item, res))
 
 
 def s_tier2_suspicious():
     h = S["h"]
     g = S["g"]
     move_all_guards_far(S["base_loc"], g)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     # Place guard 800 cm away FACING AWAY from prisoner (no line-of-sight cone)
     g.set_actor_location(S["base_loc"] + V(800.0, 0.0, 0.0), False, True)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
@@ -113,18 +110,16 @@ def s_tier2_suspicious():
 
 def s_tier2_check():
     h = S["h"]
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
     res = director().get_last_pocket_result()
-    T.check("tier2 suspicious: nearby guard without LoS adds +12 suspicion",
-            abs(susp - 12.0) < 0.5 and res == unreal.ContrabandPocketResult.SUSPICIOUS,
-            "susp=%.1f res=%s" % (susp, res))
+    T.check("tier2 suspicious: nearby guard without LoS comes to look",
+            res == unreal.ContrabandPocketResult.SUSPICIOUS,
+            "res=%s" % res)
 
 
 def s_tier3_caught():
     h = S["h"]
     g = S["g"]
     move_all_guards_far(S["base_loc"], g)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     # Place prisoner 850 cm directly in front of the guard's sight cone (clear LoS, won't be tased before check)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=180.0), True)
     h.set_actor_location(g.get_actor_location() + g.get_actor_forward_vector() * 850.0, False, True)
@@ -134,12 +129,11 @@ def s_tier3_caught():
 def s_tier3_check():
     h = S["h"]
     g = S["g"]
-    susp = float(h.get_stash_component().get_editor_property("suspicion_level"))
     alerted = bool(g.get_editor_property("is_alerted"))
     res = director().get_last_pocket_result()
-    T.check("tier3 caught: guard with LoS adds +35 suspicion and alerts",
-            susp >= 35.0 and alerted and res == unreal.ContrabandPocketResult.CAUGHT_RED_HANDED,
-            "susp=%.1f alerted=%s res=%s" % (susp, alerted, res))
+    T.check("tier3 caught: guard with LoS runs after him",
+            alerted and res == unreal.ContrabandPocketResult.CAUGHT_RED_HANDED,
+            "alerted=%s res=%s" % (alerted, res))
 
 
 def s_fishing_pier_check():
@@ -173,20 +167,15 @@ def s_night_safe_pier():
     g = S["g"]
     # Move host onto the dorm pier at night and put guard facing him
     pier_loc = V(17000.0, -14900.0, 260.0)
-    h.get_stash_component().set_editor_property("suspicion_level", 0.0)
     h.set_actor_location(pier_loc, False, True)
     g.set_actor_location(pier_loc + V(-500.0, 0.0, 0.0), False, True)
     g.set_actor_rotation(R(roll=0.0, pitch=0.0, yaw=0.0), True)
-    S["pier_susp_before"] = float(h.get_stash_component().get_editor_property("suspicion_level"))
     # Verify IsOnDormPier helper via direct check of guard reaction over 2s
 
 
 def s_night_safe_pier_check():
     h = S["h"]
-    susp_after = float(h.get_stash_component().get_editor_property("suspicion_level"))
-    T.check("night dorm pier is safe zone (no guard suspicion added)",
-            susp_after <= S["pier_susp_before"] + 0.01,
-            "before=%.1f after=%.1f" % (S["pier_susp_before"], susp_after))
+    T.check("night dorm pier is safe zone (nobody runs after him)", not S["g"].get_editor_property("is_alerted"), "")
 
 
 def s_fuse_sabotage_counter():

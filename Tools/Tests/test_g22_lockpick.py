@@ -3,7 +3,7 @@
 # - Pushing a pin three times without tension breaks the pick: the server says "failed", the host hears the snap, the
 #   client stays in the cell, his view comes back by itself and the lock is free again.
 # - Leaving early ([E] / Esc) gives the view back, sets nothing and keeps the client in the cell.
-# - The bot picks the lock on the client: the server agrees (5 pins), the door opens early, +10 suspicion, the host hears
+# - The bot picks the lock on the client: the server agrees (5 pins), the door opens early, the host hears
 #   the pins, and the client watches the lock turn.
 # - The host is locked up and picks once too, for the pictures.
 import os, sys, unreal
@@ -62,10 +62,6 @@ def views(k):
 
 def in_cell(k):
     return spawn(k).get_stash_component().get_editor_property("is_in_solitary_cell")
-
-
-def suspicion(k):
-    return spawn(k).get_stash_component().get_editor_property("suspicion_level")
 
 
 def stand(k, at, look):
@@ -160,13 +156,11 @@ def s_cancel():
 def s_bot():
     T.check("the client picks again", bool(state(1)))
     remember()
-    S["sus"] = suspicion(1)
     tactile(1).debug_set_task_bot(True)
 
 
 def door_watch():
-    """Until the door opens; the suspicion right then (it fades by itself)"""
-    S["sus_after"] = suspicion(1)
+    """Until the door opens"""
     return not in_cell(1)
 
 
@@ -175,8 +169,6 @@ def c_won():
     T.check("the server's copy opened the lock with 5 pins", t.last_task_outcome == 1 and t.last_task_grade == 5,
             "outcome %d grade %d" % (t.last_task_outcome, t.last_task_grade))
     T.check("the prisoner is free early", not in_cell(1))
-    gain = S["sus_after"] - S["sus"]
-    T.check("+10 suspicion", 8.0 < gain < 10.5, "+%.1f" % gain)
     T.check("the host heard the pins (>= 4: two clicks may come in one update)", more(0, "pin_click_sounds_played") >= 4,
             "+%d" % more(0, "pin_click_sounds_played"))
     T.check("no doubled clicks on the client (his own lock made them)", more(1, "pin_click_sounds_played") == 0)
