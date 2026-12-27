@@ -363,5 +363,15 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
     - [x] Menü her açıldığında dörtten biri geliyor, üst üste aynısı gelmiyor.
     - [x] Video açılana kadar aynı sahnenin ilk karesi görünüyor.
 
+- [ ] **G-222** Koğuş radyosunda telifsiz müzik: anonim türkünün ana ezgisi, kendi düzenlememiz — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-222-radyo-muzigi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Audio/Environment/SFX_DormRadio_Track.uasset`, `Tools/Audio/`
+  - **Sorun:** Radyoda bir şarkıcının kaydı çalıyor; hem ses kaydı hem düzenlemesi telifli.
+  - **Yapılacak:** Yalnız türkünün ana ezgisi notaya dökülür. Giriş, ritim ve eşlik yeniden yazılır, saz sesi hesapla üretilir. Kullanıcı beğenirse radyoya konur.
+  - **Bitti sayılır:**
+    - [ ] Yeni kayıtta eski kayıttan ses ya da eşlik yok; üreten betik ve notalar depoda.
+    - [ ] Kayıt döngüde başa sararken atlama yok.
+    - [ ] Kullanıcı kaydı beğendi.
+    - [ ] Radyo oyunda yeni kaydı çalıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
