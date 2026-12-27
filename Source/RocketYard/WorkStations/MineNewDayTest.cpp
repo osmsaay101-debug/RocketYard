@@ -14,6 +14,7 @@
 #include "HAL/PlatformProcess.h"
 #include "Player/CH_Prisoner.h"
 #include "ProceduralMeshComponent.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyCaveLayout.h"
 
@@ -190,7 +191,7 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 			continue;
 		}
 		++Open[R.Size];
-		First[R.Size] = First[R.Size] == INDEX_NONE ? i : First[R.Size];
+		First[R.Size] = First[R.Size] == INDEX_NONE && !Mine.Cave->HasCrystals(i) ? i : First[R.Size];
 		const FVector Local = Place.InverseTransformPosition(Spot);
 		const FVector2D Feet(Local + Place.InverseTransformVectorNoScale(Way) * 45.0);
 		TestTrue(FString::Printf(TEXT("stone %d: one can stand before its vein"), i), Plan.OpenDistance(Feet, false) < 0.f);
@@ -244,6 +245,51 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("a stone also breaks without ever meeting the vein"), Mine.Cave->Debug_BreakRock(Miner));
+
+	// G-228: two stones with crystals: one peeled with precise blows only, one beaten onto the crystals
+	Mine.Cave->Debug_LineUpBeds(FVector(Plan.OnTrack(Plan.TrackLength * 0.5f)), FVector::ForwardVector, 0.f, 1);
+	for (const bool bRough : { false, true })
+	{
+		int32 Rock = INDEX_NONE;
+		for (int32 i = 0; i < Plan.Rocks.Num() && Rock == INDEX_NONE; ++i)
+		{
+			FVector Spot;
+			FVector Way;
+			Rock = Mine.Cave->HasCrystals(i) && Mine.Cave->GetVein(i, Spot, Way) ? i : INDEX_NONE;
+		}
+		if (!TestTrue(TEXT("a stone with crystals and a glowing crack"), Rock != INDEX_NONE))
+		{
+			break;
+		}
+		Miner->SetActorLocation(Place.TransformPosition(Plan.Rocks[Rock].At + FVector(0.0, 0.0, 100.0)), false, nullptr, ETeleportType::TeleportPhysics);
+		const uint8 Bed = Plan.Rocks[Rock].Bed;
+		const FString First3 = Mine.Cave->Debug_Peel(Miner, bRough ? 3 : 1, bRough);
+		int32 Struck = 0;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			FVector Spot;
+			FVector Way;
+			int32 Num = 0;
+			Struck += Mine.Cave->GetNest(Rock, k, Spot, Way, Num) ? Num : 0;
+		}
+		TestEqual(bRough ? TEXT("every blow on the crystals is to be seen on them") : TEXT("a precise blow leaves them whole"), Struck, bRough ? 3 : 0);
+		const FString Rest = Mine.Cave->Debug_Peel(Miner, 30, bRough);
+		AddInfo(First3 + TEXT(" | ") + Rest);
+		FVector Gone;
+		TestFalse(TEXT("the stone gives way"), Mine.Cave->GetNest(Rock, 0, Gone, Gone, Struck));
+		Mine.Wait(1.2f);
+		int32 Wear = -1;
+		for (TActorIterator<ACaveOddity> It(Mine.World); It; ++It)
+		{
+			if (It->IsLoot() && It->GetLootLuck() == Bed && Wear < 0)
+			{
+				Wear = It->GetWear();
+				AddInfo(FString::Printf(TEXT("%s blows: wear %d, worth %d"), bRough ? TEXT("rough") : TEXT("precise"), Wear, It->GetValue()));
+				It->Destroy();
+			}
+		}
+		TestEqual(bRough ? TEXT("beaten: the crystal has all its cracks") : TEXT("peeled: the crystal is perfect"), Wear, bRough ? static_cast<int32>(ACaveOddity::MaxWear) : 0);
+	}
 	return true;
 }
 

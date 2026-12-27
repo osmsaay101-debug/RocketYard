@@ -52,6 +52,12 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float PairSeconds = 1.2f;
 	/** G-157: with this part of the work done on veins the find comes out whole, else it has a crack */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float CleanShare = 0.6f;
+	/** G-228: a stone with crystals: blows it takes, how near its middle (cm) a blow is in the glowing crack, and how near the middle of a nest it meets the crystals (for a nest of scale 1) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 GemHits = 16;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float GemVeinReach = 17.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float GemReach = 16.f;
+	/** G-228: the headlamp makes a crystal flash from so far away (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float GlintReach = 1100.f;
 	/** One or two players need only this part of the blows */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") float FewPlayersHitFactor = 0.7f;
 	/** Stone every rock gives, by size */
@@ -192,6 +198,9 @@ struct FCaveLuckRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") FLinearColor Color = FLinearColor::White;
 	/** G-76: what it looks like on the floor, in the hands and on the heap of the cart; origin in the middle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") TObjectPtr<UStaticMesh> Mesh = nullptr;
+	/** G-228: how its bed looks on the stone. A crystal: a nest of points (it brings its own material). Metal: the material of the strips */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") TObjectPtr<UStaticMesh> Nest = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") TObjectPtr<UMaterialInterface> Strips = nullptr;
 	/** Everybody in the cave hears of it */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") bool bTellEverybody = false;
 };
@@ -218,6 +227,8 @@ struct FDailyCaveState
 	UPROPERTY() TArray<uint8> Cracks;
 	/** G-157: one byte per rock: where its vein is (slot of FRockShape + 1); 0 = none, also while it is buried */
 	UPROPERTY() TArray<uint8> Veins;
+	/** G-228: one byte per rock: blows its nests of crystals have taken, two bits each */
+	UPROPERTY() TArray<uint8> Gems;
 	/** One bit per cart: already searched */
 	UPROPERTY() uint8 Searched = 0;
 	/** Server time the last tremor began (0 = none yet) */
@@ -261,6 +272,10 @@ public:
 
 	/** G-157: where the vein of this stone is now and which way is straight out of it (level, world); false = small, broken or still in the soil */
 	bool GetVein(int32 Rock, FVector& OutSpot, FVector& OutWay) const;
+
+	/** G-228: a nest of crystals on this stone: middle of it, which way it looks, and how often it has been struck; false = there is none */
+	bool GetNest(int32 Rock, int32 Nest, FVector& OutSpot, FVector& OutWay, int32& OutStruck) const;
+	bool HasCrystals(int32 Rock) const;
 
 	/** Where somebody who fainted in the cave wakes up */
 	FVector GetHallWakeLocation() const;
@@ -331,6 +346,10 @@ public:
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
+	/** G-228, picture on the host: five stones side by side on the corridor's floor (the mine's own coordinates): plain and every row of DT_CaveLuck */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_LineUpBeds(const FVector& Middle, const FVector& Right, float Yaw, int32 Size);
+	/** G-228: real blows on the stone with crystals nearest to the miner: into the glowing crack, or onto the crystals; what came of it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_Peel(ACH_Prisoner* Miner, int32 Blows, bool bOnCrystal);
 	/** G-157, editor picture: the cracks on every stone with a vein within Around of this place (the mine's own coordinates) after so many blows, the last one on the vein; "size x y z outx outy" per stone, the vein in the world */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") TArray<FString> Debug_ShowVeins(const FVector& Near, float Around, int32 Blows);
 	/** Editor picture: cage up or down, cart so far along the track, tipped to a side (-1, 0, 1), hopper place (EHopperPlace), load */
@@ -380,6 +399,9 @@ protected:
 	/** G-227: made in play, not in the constructor: a placed mine of an older map has no such component. Null until the first day is shown */
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> WallLanternMeshes;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> OldFlame;
+	/** G-228: strips of metal by shape of stone and row of DT_CaveLuck, nests of crystals by row; made when the first one is needed */
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> BedMeshes;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> GemVeins;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> WallLook;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BlueFlame;
 	/** Glow in the two kinds of vents */
@@ -399,6 +421,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> FlameMaterial;
 	/** G-157: glows where the cracks' vertex colour is red */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> CrackMaterial;
+	/** G-228: the vein of a stone with crystals, in their colour; strips of metal by shape of stone; sounds of the crystals */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> GemVeinMaterial;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TArray<TObjectPtr<UStaticMesh>> StripAssets;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GlintSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GemCrackSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> GemPeelSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> ShardsMesh;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> WallLanternAsset;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> PickSound;
@@ -445,10 +473,12 @@ private:
 		TWeakObjectPtr<UStaticMeshComponent> Mesh;
 		TWeakObjectPtr<UMaterialInstanceDynamic> Look;
 		TWeakObjectPtr<UPointLightComponent> Light;
+		/** G-228: its bed trembles with it */
+		TArray<TWeakObjectPtr<UStaticMeshComponent>> Bed;
 	};
 
 	// ---- G-157: veins ----
-	struct EStoneBlow { enum : uint8 { OnVein = 1, Pair = 2, OneLeft = 4 }; };
+	struct EStoneBlow { enum : uint8 { OnVein = 1, Pair = 2, OneLeft = 4, OnCrystal = 8 }; };
 	/** What a stone's breaking says about its find */
 	enum class EBreak : uint8 { Plain, Clean, Rough };
 	/** Null for small stones */
@@ -480,6 +510,27 @@ private:
 	void DrawCracks(FCrackedStone& Stone);
 	void HideCracks(int32 Rock);
 	void HideAllCracks();
+
+	// ---- G-228: beds ----
+	/** Slots of the nests by rock; follow from the plan */
+	TMap<int32, TArray<int32>> Nests;
+	void PlanNests();
+	/** Middle of the crystals, in the stone's own space */
+	FVector NestSpot(int32 Rock, int32 Slot) const;
+	/** In the mine's own coordinates */
+	FTransform NestTransform(int32 Rock, int32 Slot) const;
+	float NestScale(int32 Rock) const;
+	int32 StruckNest(int32 Rock, int32 Nest) const { return State.Gems.IsValidIndex(Rock) ? (State.Gems[Rock] >> (2 * Nest)) & 3 : 0; }
+	FLinearColor BedColor(int32 Rock) const;
+	/** Stones that stand there on this machine; ShowBeds() dresses them */
+	TSet<int32> StandingRocks;
+	TArray<uint8> ShownGems;
+	bool bBedsDirty = false;
+	void ShowBeds();
+	/** The headlamp meets crystals: they flash and ring, only for whoever wears it */
+	void TickGlints();
+	double NextGlintLook = 0.0;
+	TMap<int32, double> GlintedAt;
 
 	// ---- tables ----
 	const FDailyCaveRow& Settings() const;
@@ -573,7 +624,7 @@ private:
 	/** For a cart or a chest: by the odds of the part of the mine it stands in, never a crystal */
 	uint8 DrawLuck(const FVector2D& At) const;
 	/** G-75: what came out falls to the floor at Where; nothing goes into the cart or a bag by itself */
-	void DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil, EBreak How = EBreak::Plain);
+	void DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil, EBreak How = EBreak::Plain, int32 Wear = 0);
 	void SearchCart(int32 Cart, APC_PrisonerController* PC);
 	void Changed();
 	float Now() const;
@@ -629,6 +680,8 @@ private:
 	{
 		int32 All = 0;
 		int32 FromVein = 0;
+		/** G-228: blows on its crystals */
+		int32 OnCrystal = 0;
 		/** Veins struck so far */
 		int32 Stage = 0;
 		double LastAt = -1000.0;
@@ -640,6 +693,7 @@ private:
 	/** Who has read the two hints */
 	TSet<TWeakObjectPtr<AController>> ToldVein;
 	TSet<TWeakObjectPtr<AController>> ToldPair;
+	TSet<TWeakObjectPtr<AController>> ToldGem;
 	/** Something has been dug, broken or searched today: the mine keeps its size when somebody joins */
 	bool bTouched = false;
 	/** Soil that is still there, on the grid of the digs */

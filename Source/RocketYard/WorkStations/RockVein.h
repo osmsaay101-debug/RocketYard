@@ -57,6 +57,9 @@ struct FRockVeinAsk
 	/** The slot it was at; the new one is at least Move cm away when there is one */
 	int32 Last = INDEX_NONE;
 	float Move = 40.f;
+	/** G-228: the nests of crystals in it (the stone's own space). The vein opens beside one, never nearer than NestClear cm */
+	TArray<FVector> Nests;
+	float NestClear = 0.f;
 	/** Who struck last looks from here: mostly on his side */
 	bool bEye = false;
 	FVector Eye = FVector::ZeroVector;
@@ -94,6 +97,15 @@ struct FRockVein
 	static int32 Points(bool bOnVein, bool bPair, int32 VeinBlows) { return (bOnVein ? FMath::Max(1, VeinBlows) : 1) + (bPair ? 1 : 0); }
 	/** Enough of the work was done on veins: what is inside comes out whole */
 	static bool IsClean(int32 FromVein, int32 All, float Share) { return All > 0 && FromVein >= Share * All - 0.001f; }
+
+	// ---- G-228: a stone with crystals. The pick has to stay in the glowing cracks round them ----
+	/** Slots the nests of crystals sit at: all round the stone, so that one of them looks at whoever comes */
+	static TArray<int32> Nests(const FRockShape& Shape, const FTransform& Stone, int32 Size, int32 Seed, int32 Rock);
+	enum class EPeel : uint8 { Crack, Rough, Crystal };
+	/** What the pick has met. Along = the way it came, Vein = middle of the glowing crack (null = none), Nests = middles of the crystals; OutNest = the one it struck */
+	static EPeel Peel(const FVector& Met, const FVector& Along, const FVector* Vein, float VeinReach, TConstArrayView<FVector> Nests, float NestReach, int32& OutNest);
+	/** Cracks the crystal comes out with: one for every blow on the crystals, one more when too little of the work was done in the glowing cracks. 0 = perfect */
+	static int32 PeelWear(int32 OnCrystal, int32 FromVein, int32 All, float CleanShare, int32 Most);
 
 	/** Slot = the glowing vein (INDEX_NONE = none). VeinGrown and MarkGrown (of the last mark): 0..1 */
 	static void Draw(const FRockShape& Shape, int32 Slot, int32 Seed, float VeinGrown, TConstArrayView<FRockMark> Marks, float MarkGrown, FRockCracks& Out);

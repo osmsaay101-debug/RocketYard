@@ -53,7 +53,7 @@ float3 n = float3(Nrm.xy + (Det.xy * 2.0 - 1.0) * 0.55 * (1.0 - 0.6 * crack), Nr
 Normal = normalize(n);
 Rough = lerp(saturate(Orm.g - grain * 0.25), 0.30, speck);
 Glowing = GlowColor.rgb * (Glow * (3.2 * crack + 0.30 * band * band));
-float3 c = lerp(Bc.rgb * (1.0 + grain * 1.5), float3(0.95, 0.88, 0.72), speck * 0.6) * float3(0.30, 0.255, 0.185);   // under the headlamp a lighter stone burns out to white
+float3 c = lerp(lerp(dot(Bc.rgb, float3(0.35, 0.45, 0.2)).xxx, Bc.rgb, 0.4) * (1.0 + grain * 1.5), float3(0.90, 0.88, 0.85), speck * 0.6) * float3(0.128, 0.128, 0.134);   // G-228: grey, so that a bed stands out; under the headlamp a lighter stone burns out to white
 return c * (1.0 - band * lerp(0.15, 0.80, saturate(Glow))) * (1.0 - 0.45 * saturate(Glow));   // the stone steps back while its cracks shine
 """
 
