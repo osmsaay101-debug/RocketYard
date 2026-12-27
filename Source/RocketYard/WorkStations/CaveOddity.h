@@ -139,7 +139,7 @@ struct FCaveOddityRow : public FTableRowBase
 
 /** Something everybody hears and sees once */
 UENUM()
-enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit, Crack, Swing, Catch, Boom, Geyser, Slip };
+enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit, Crack, Swing, Catch, Boom, Geyser, Slip, Splash };
 
 UCLASS()
 class ROCKETYARD_API ACaveOddity : public AActor, public IInteractableInterface
@@ -636,6 +636,16 @@ private:
 	bool bTrodden = false;
 	/** G-156: somebody has had it in his hands; before that no hit counts */
 	bool bHandled = false;
+	/** G-236: its last holder has thrown it or let it go himself, and it has not come to rest since: the sea keeps it */
+	bool bLetGo = false;
+	/** G-236: it goes under and is gone in a moment */
+	bool bSunk = false;
+	/** Server: the sea takes it now, if it is in deep water and may be lost (true: it is sinking) */
+	bool Sink();
+	/** In water so shallow that one can stand there and pick it up */
+	bool IsInShallows() const;
+	/** Its holder lets it go himself: at the edge of a pier it falls into the sea before him and is not laid down behind his back */
+	void LetGo(const ACH_Prisoner* Who);
 	/** G-156: thrown and not come to rest yet: it can land in a basket */
 	bool bThrown = false;
 	FVector FlewFrom = FVector::ZeroVector;

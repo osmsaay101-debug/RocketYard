@@ -1197,7 +1197,7 @@ bool ACaveOddity::HandleDrop(ACH_Prisoner* Prisoner)
 	}
 	if (ACaveOddity* O = CarriedBy(Prisoner))
 	{
-		O->PutDown(nullptr, true);
+		O->LetGo(Prisoner);
 		return true;
 	}
 	if (ACaveOddity* O = HelpedBy(Prisoner))
@@ -1248,6 +1248,10 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 	const ADailyCave* Cave = ADailyCave::Get(World);
 	EachPiece(World, [&](ACaveOddity* O)
 	{
+		if (O->bSunk)
+		{
+			return; // G-236
+		}
 		FRYSavedGoods Saved;
 		Saved.bBasket = O->IsBasket(); // an empty one too
 		Saved.BasketLevel = O->BasketLevel;
