@@ -24,6 +24,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "UI/TradeGoodsStage.h"
 
 namespace
@@ -292,12 +293,10 @@ void UWBP_TradeWindow::RefreshCards()
 		{
 			continue;
 		}
-		const FRYTradeGoodsRow* Row = FRYTrade::FindGoods(G->Item.ItemId);
-		const bool bPaysMore = bSelling && Row && G->Price > Row->Value; // he is after this one
 		const bool bCut = bSelling && GetTrader() && GetTrader()->GetStrikes(G->Item.ItemId) > 0; // G-172: he was asked too much for it
 		Texts.Set(Card.Name, G->Item.DisplayName.ToString());
 		Texts.Set(Card.Price, G->bTaken ? FString(bSelling ? TEXT("Almıyor") : TEXT("Alındı")) : FString::Printf(TEXT("$%d"), G->Price));
-		Card.Price->SetColorAndOpacity(G->bTaken ? RYStyle::TextDim : bCut ? RYStyle::Bad : bPaysMore ? RYStyle::Good : RYStyle::Warn);
+		Card.Price->SetColorAndOpacity(G->bTaken ? RYKit::Ink : bCut ? RYKit::InkBad : RYKit::InkGood); // on paper
 		Texts.Set(Card.Count, bSelling ? FString::Printf(TEXT("x%d"), G->Item.Quantity) : FString());
 		Card.Picture->SetRenderOpacity(G->bTaken ? 0.35f : 1.f);
 		Show(Card.Rim, G->Item.ItemId == Chosen, ESlateVisibility::HitTestInvisible);
@@ -361,7 +360,7 @@ void UWBP_TradeWindow::RefreshWhoPays(const FGoods& G)
 		Who.RemoveFromEnd(TEXT(" Teknesi"));
 		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
 		FRocketYardUIBuilder::AddToVBox(Box_WhoPays, Line, 3.f);
-		const FLinearColor& Color = bHere ? RYStyle::TextMain : RYStyle::TextDim;
+		const FLinearColor& Color = bHere ? RYStyle::Good : RYStyle::TextDim;
 		Line->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeText(WidgetTree, NAME_None, Who, 15, Color))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		UTextBlock* Pays = FRocketYardUIBuilder::MakeText(WidgetTree, NAME_None, FString::Printf(TEXT("$%d"), Price), 15, Color);
 		Pays->SetAutoWrapText(false);
@@ -446,8 +445,8 @@ void UWBP_TradeWindow::HandleAskedEntered(const FText& Text, ETextCommit::Type C
 void UWBP_TradeWindow::SetToVault(bool bVault)
 {
 	bToVault = bVault;
-	FRocketYardUIBuilder::StyleButton(Btn_ToPocket, bToVault ? RYStyle::BtnFill : RYStyle::Accent);
-	FRocketYardUIBuilder::StyleButton(Btn_ToVault, bToVault ? RYStyle::Accent : RYStyle::BtnFill);
+	FRocketYardUIBuilder::StyleButton(Btn_ToPocket, bToVault ? RYStyle::BtnFill : RYStyle::Warn);
+	FRocketYardUIBuilder::StyleButton(Btn_ToVault, bToVault ? RYStyle::Warn : RYStyle::BtnFill);
 }
 
 void UWBP_TradeWindow::SendOffer()
@@ -526,12 +525,12 @@ void UWBP_TradeWindow::RefreshOffer()
 		const float Chance = Patience > 0.f ? Trader->GetChance(Me, G->Item, Asked) : 0.f;
 		Texts.Set(Txt_SellCount, FString::Printf(TEXT("Cebinde %d tane"), G->Item.Quantity));
 		Texts.Set(Txt_Count, FString::FromInt(Count));
-		Texts.Set(Txt_Chance, FString::Printf(TEXT("Kabul şansı: %%%d"), FMath::RoundToInt(Chance * 100.f)));
-		Bar_Chance->SetPercent(Chance);
-		Bar_Chance->SetFillColorAndOpacity(MeterColor(Chance));
-		Texts.Set(Txt_Patience, FString::Printf(TEXT("Sabrı: %%%d"), FMath::CeilToInt(Patience * 100.f)));
+		Texts.Set(Txt_Chance, FString::Printf(TEXT("Kabul %%%d"), FMath::RoundToInt(Chance * 100.f)));
+		Txt_Chance->SetColorAndOpacity(FSlateColor(MeterColor(Chance)));
+		Img_Needle->SetRenderTransformAngle(-120.f + 240.f * Chance); // T_Kit_Dial: red on the left, green on the right
+		Texts.Set(Txt_Patience, FString::Printf(TEXT("Sabrı %%%d"), FMath::CeilToInt(Patience * 100.f)));
 		Bar_Patience->SetPercent(Patience);
-		Bar_Patience->SetFillColorAndOpacity(MeterColor(Patience));
+		Txt_Patience->SetColorAndOpacity(FSlateColor(MeterColor(Patience)));
 		Texts.Set(Cast<UTextBlock>(Btn_Offer->GetContent()), FString::Printf(TEXT("TEKLİF ET  $%d"), Asked * Count));
 		Btn_Offer->SetIsEnabled(Patience > 0.f && !G->bTaken && OfferPause <= 0.f);
 		bAbsurd = Patience > 0.f && !G->bTaken && FRYTrade::IsAbsurd(Chance);

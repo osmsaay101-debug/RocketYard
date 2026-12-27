@@ -19,6 +19,7 @@
 #include "Engine/FontFace.h"
 #include "Fonts/CompositeFont.h"
 #include "Styling/CoreStyle.h"
+#include "UI/RYKit.h"
 
 namespace
 {
@@ -64,7 +65,7 @@ UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
 	StylePanel(Panel);
-	Panel->SetPadding(FMargin(26.f, 22.f, 26.f, 20.f));
+	Panel->SetPadding(FMargin(36.f, 32.f, 36.f, 32.f)); // the plate's own shadow lies in it too
 	return Panel;
 }
 
@@ -72,7 +73,7 @@ void FRocketYardUIBuilder::StylePanel(UBorder* Panel)
 {
 	if (Panel)
 	{
-		Panel->SetBrush(MakeRoundedBrush(RYStyle::PanelFill, RYStyle::GlassRim, 16.f, 1.5f));
+		Panel->SetBrush(RYKit::Panel()); // G-215
 		Panel->SetBrushColor(FLinearColor::White);
 	}
 }
@@ -80,9 +81,9 @@ void FRocketYardUIBuilder::StylePanel(UBorder* Panel)
 UBorder* FRocketYardUIBuilder::MakeCard(UWidgetTree* Tree, FName Name)
 {
 	UBorder* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	Card->SetBrush(MakeRoundedBrush(RYStyle::GlassFillHi, FLinearColor::Transparent, 10.f, 0.f));
+	Card->SetBrush(RYKit::Card());
 	Card->SetBrushColor(FLinearColor::White);
-	Card->SetPadding(FMargin(18.f, 8.f, 12.f, 8.f));
+	Card->SetPadding(FMargin(20.f, 10.f, 16.f, 11.f));
 	return Card;
 }
 
@@ -138,9 +139,13 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 	LabelWidget->SetJustification(ETextJustify::Center);
 	LabelWidget->SetShadowOffset(FVector2D::ZeroVector);
 
+	if (Fill.Equals(RYStyle::Warn))
+	{
+		LabelWidget->SetColorAndOpacity(FSlateColor(RYKit::Ink));
+	}
 	if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Btn->AddChild(LabelWidget)))
 	{
-		BtnSlot->SetPadding(FMargin(14.f, 7.f));
+		BtnSlot->SetPadding(FMargin(14.f, 9.f));
 		BtnSlot->SetHorizontalAlignment(HAlign_Center);
 		BtnSlot->SetVerticalAlignment(VAlign_Center);
 	}
@@ -154,6 +159,33 @@ void FRocketYardUIBuilder::StyleButton(UButton* Btn, const FLinearColor& Fill, f
 		return;
 	}
 	FButtonStyle Style;
+	if (FSlateBrush Tin; RYKit::Button(Fill, Tin)) // G-215
+	{
+		auto Lit = [&Tin](float Light, float Alpha = 1.f)
+		{
+			FSlateBrush B = Tin;
+			B.TintColor = FSlateColor(FLinearColor(Light, Light, Light, Alpha));
+			return B;
+		};
+		Style.SetNormal(Lit(0.84f));
+		Style.SetHovered(Lit(1.f));
+		Style.SetPressed(Lit(0.62f));
+		RYKit::Button(RYStyle::BtnFill, Tin);
+		Style.SetDisabled(Lit(0.5f, 0.6f));
+		Style.SetNormalPadding(FMargin(12.f, 6.f));
+		Style.SetPressedPadding(FMargin(12.f, 8.f, 12.f, 4.f));
+		Btn->SetStyle(Style);
+		Btn->SetBackgroundColor(FLinearColor::White);
+		if (UTextBlock* Lbl = Cast<UTextBlock>(Btn->GetContent())) // dark letters on yellow tin
+		{
+			const FLinearColor Now = Lbl->GetColorAndOpacity().GetSpecifiedColor();
+			if (Fill.Equals(RYStyle::Warn) || Now.Equals(RYKit::Ink))
+			{
+				Lbl->SetColorAndOpacity(FSlateColor(Fill.Equals(RYStyle::Warn) ? RYKit::Ink : RYStyle::TextMain));
+			}
+		}
+		return;
+	}
 	const FLinearColor Hover(FMath::Min(Fill.R * 1.25f, 1.f), FMath::Min(Fill.G * 1.25f, 1.f), FMath::Min(Fill.B * 1.25f, 1.f), Fill.A);
 	const FLinearColor Press(Fill.R * 0.8f, Fill.G * 0.8f, Fill.B * 0.8f, Fill.A);
 	Style.SetNormal(MakeRoundedBrush(Fill, FLinearColor::Transparent, Radius, 0.f));
@@ -190,6 +222,13 @@ UCheckBox* FRocketYardUIBuilder::MakeCheckBox(UWidgetTree* Tree, FName Name, boo
 		B.ImageSize = FVector2D(26.f, 26.f);
 		return B;
 	};
+	auto Key = [](const TCHAR* Name, float Light)
+	{
+		FSlateBrush B = RYKit::Picture(Name, FVector2D(42.f, 40.f));
+		B.TintColor = FSlateColor(FLinearColor(Light, Light, Light));
+		return B;
+	};
+	const bool bTin = RYKit::Texture(TEXT("Key")) != nullptr; // G-215
 	const FLinearColor Lit = RYStyle::WithAlpha(RYStyle::TextMain, 0.6f);
 	FCheckBoxStyle Style = Chk->GetWidgetStyle();
 	Style.SetCheckBoxType(ESlateCheckBoxType::CheckBox);
@@ -199,6 +238,15 @@ UCheckBox* FRocketYardUIBuilder::MakeCheckBox(UWidgetTree* Tree, FName Name, boo
 	Style.SetCheckedImage(Box(RYStyle::Accent, RYStyle::GlassRim));
 	Style.SetCheckedHoveredImage(Box(RYStyle::Accent, Lit));
 	Style.SetCheckedPressedImage(Box(RYStyle::Accent * 0.8f, Lit));
+	if (bTin)
+	{
+		Style.SetUncheckedImage(Key(TEXT("Key"), 0.7f));
+		Style.SetUncheckedHoveredImage(Key(TEXT("Key"), 1.f));
+		Style.SetUncheckedPressedImage(Key(TEXT("Key"), 0.5f));
+		Style.SetCheckedImage(Key(TEXT("KeyLit"), 0.88f));
+		Style.SetCheckedHoveredImage(Key(TEXT("KeyLit"), 1.f));
+		Style.SetCheckedPressedImage(Key(TEXT("KeyLit"), 0.7f));
+	}
 	Chk->SetWidgetStyle(Style);
 	Chk->SetIsChecked(bDefaultChecked);
 	return Chk;
@@ -253,8 +301,8 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 	}
 
 	W.Frame = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT(""), TEXT("PanelSize")));
-	W.Frame->SetWidthOverride(Size.X);
-	W.Frame->SetHeightOverride(Size.Y);
+	W.Frame->SetWidthOverride(Size.X + 16.f); // the plate's own shadow
+	W.Frame->SetHeightOverride(Size.Y + 16.f);
 	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W.Frame))
 	{
 		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
@@ -263,7 +311,7 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 		S->SetZOrder(ZOrder + 5);
 	}
 	UBorder* Panel = MakeDarkPanel(Tree, Named(TEXT(""), TEXT("Panel")));
-	Panel->SetPadding(FMargin(32.f, 26.f, 32.f, 24.f));
+	Panel->SetPadding(FMargin(42.f, 24.f, 42.f, 34.f));
 	W.Frame->AddChild(Panel);
 	W.Main = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), Named(TEXT(""), TEXT("Main")));
 	Panel->SetContent(W.Main);
@@ -273,15 +321,16 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
 	}
-	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(MakeHeading(Tree, Named(TEXT("Txt_"), TEXT("Title")), Title, 28)))
+	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(RYKit::TapeLine(Tree, Named(TEXT(""), TEXT("TitleTape")), Title, 21, -1.f, Named(TEXT("Txt_"), TEXT("Title")))))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetHorizontalAlignment(HAlign_Left);
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 	USizeBox* CloseSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT(""), TEXT("CloseSize")));
-	CloseSize->SetWidthOverride(44.f);
-	CloseSize->SetHeightOverride(44.f);
-	W.CloseX = MakeFlatButton(Tree, Named(TEXT("Btn_"), TEXT("CloseX")), TEXT("X"), 18, RYStyle::BtnFill);
+	CloseSize->SetWidthOverride(56.f);
+	CloseSize->SetHeightOverride(54.f);
+	W.CloseX = MakeFlatButton(Tree, Named(TEXT("Btn_"), TEXT("CloseX")), TEXT("X"), 18, RYStyle::BadFill);
 	CloseSize->AddChild(W.CloseX);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(CloseSize))
 	{
@@ -303,8 +352,8 @@ UHorizontalBox* FRocketYardUIBuilder::AddFooter(UWidgetTree* Tree, UVerticalBox*
 UButton* FRocketYardUIBuilder::AddFooterButton(UWidgetTree* Tree, UHorizontalBox* Footer, FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace)
 {
 	USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Size"), *Name.ToString()));
-	Size->SetHeightOverride(50.f);
-	Size->SetMinDesiredWidth(170.f);
+	Size->SetHeightOverride(56.f);
+	Size->SetMinDesiredWidth(180.f);
 	UButton* Btn = MakeFlatButton(Tree, Name, Label, 16, Fill);
 	Size->AddChild(Btn);
 	if (UHorizontalBoxSlot* S = Footer->AddChildToHorizontalBox(Size))
@@ -339,7 +388,7 @@ UHorizontalBox* FRocketYardUIBuilder::AddRow(UWidgetTree* Tree, UVerticalBox* Pa
 	}
 	USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_CtrlSize"), *Name.ToString()));
 	Size->SetWidthOverride(ControlWidth);
-	Size->SetHeightOverride(40.f);
+	Size->SetHeightOverride(42.f);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Size))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -431,7 +480,7 @@ UBorder* FRocketYardUIBuilder::AddAnchoredPanel(
 		CSlot->SetAnchors(FAnchors(AnchorMin.X, AnchorMin.Y, AnchorMax.X, AnchorMax.Y));
 		CSlot->SetAlignment(Alignment);
 		CSlot->SetPosition(Position);
-		CSlot->SetSize(Size);
+		CSlot->SetSize(Size + FVector2D(20.f, 24.f)); // G-215: the plate's own shadow and rim
 	}
 
 	if (OutInnerVBox)

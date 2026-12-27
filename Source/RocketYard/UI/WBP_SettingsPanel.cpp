@@ -1,6 +1,7 @@
 #include "UI/WBP_SettingsPanel.h"
 #include "Core/RYUseKeys.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "AudioDevice.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -104,7 +105,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
-	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(860.f, 640.f));
+	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(860.f, 790.f));
 	UVerticalBox* Main = Window.Main;
 	Bind(Window.CloseX, [this]() { ClosePanel(); });
 
@@ -258,7 +259,7 @@ void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FStr
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
 	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(Row))
 	{
-		S->SetPadding(FMargin(18.f, 1.f, 12.f, 1.f)); // eight rows fit over the footer
+		S->SetPadding(FMargin(18.f, 0.f, 12.f, 0.f)); // ten rows fit over the footer
 	}
 	UTextBlock* A = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Action"), *RowName.ToString()), Action, 14, RYStyle::TextMain);
 	A->SetAutoWrapText(false);
@@ -267,8 +268,7 @@ void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FStr
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UBorder* Cap = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, *FString::Printf(TEXT("%s_Cap"), *RowName.ToString()), Key);
-	Cap->SetPadding(FMargin(12.f, 3.f));
+	UBorder* Cap = RYKit::Key(WidgetTree, *FString::Printf(TEXT("%s_Cap"), *RowName.ToString()), Key, 11);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Cap))
 	{
 		S->SetVerticalAlignment(VAlign_Center);

@@ -181,6 +181,7 @@ bool UWBP_MainHUDBase::TryBindIslandState()
 
 void UWBP_MainHUDBase::NativeDestruct()
 {
+	ShowBagGoods(false);
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(IslandStateRetryTimer);

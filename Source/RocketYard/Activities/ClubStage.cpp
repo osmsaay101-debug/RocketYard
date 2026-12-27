@@ -1037,9 +1037,9 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 	{
 		if (Coins < Stage->TossCost)
 		{
-			return FText::FromString(FString::Printf(TEXT("Atacak paran yok (%d lazım)"), Stage->TossCost) + More);
+			return FText::FromString(FString::Printf(TEXT("Atacak paran yok ($%d lazım)"), Stage->TossCost) + More);
 		}
-		FString Line = FString::Printf(TEXT("%s Para At (%d)"), *Use, Stage->TossCost);
+		FString Line = FString::Printf(TEXT("%s Para At ($%d)"), *Use, Stage->TossCost);
 		if (!ClubLocal::IsDancer(Stage->Act.Who))
 		{
 			OutProgress = FMath::Clamp(static_cast<float>(Stage->PaidForReturn) / Stage->ReturnCost, 0.02f, 1.f);
@@ -1054,8 +1054,8 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 	case ELook::Drink:
 		if (const FRYClubDrinkRow* Drink = Stage->DrinkRow(Look.Index); Drink && !Mine)
 		{
-			return FText::FromString(Coins < Drink->Price ? FString::Printf(TEXT("%s: %d lazım"), *Drink->DisplayName.ToString(), Drink->Price)
-				: FString::Printf(TEXT("%s %s Al (%d)"), *Use, *Drink->DisplayName.ToString(), Drink->Price));
+			return FText::FromString(Coins < Drink->Price ? FString::Printf(TEXT("%s %s: $%d lazım"), *Use, *Drink->DisplayName.ToString(), Drink->Price)
+				: FString::Printf(TEXT("%s %s Al ($%d)"), *Use, *Drink->DisplayName.ToString(), Drink->Price));
 		}
 		break;
 	case ELook::Seat:

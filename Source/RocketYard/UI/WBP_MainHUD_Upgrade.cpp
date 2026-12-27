@@ -2,6 +2,7 @@
 // the right says what he has, what he gets and what it costs. The bench itself is AItemUpgradePreviewStage.
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/RYKit.h"
 #include "Components/ScaleBox.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -122,14 +123,9 @@ namespace RYUpgrade
 
 	void StyleCard(UButton* Card, bool bChosen)
 	{
-		const FLinearColor Rim = bChosen ? RYStyle::Accent : RYStyle::GlassRim;
-		const float Wide = bChosen ? 2.5f : 1.f;
-		const FLinearColor Fill = RYStyle::WithAlpha(bChosen ? RYStyle::GlassFillHi : RYStyle::GlassFill, 1.f); // the bench does not shine through
-		FButtonStyle Style;
-		Style.SetNormal(Build::MakeRoundedBrush(Fill, Rim, 10.f, Wide));
-		Style.SetHovered(Build::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::BtnFill, 0.92f), bChosen ? RYStyle::Accent : RYStyle::TextDim, 10.f, Wide));
-		Style.SetPressed(Build::MakeRoundedBrush(RYStyle::GlassFillHi, RYStyle::Accent, 10.f, Wide));
-		Style.SetDisabled(Style.Normal);
+		// G-215: dark tin, the chosen one navy with an orange rim (FToolCard::Rim)
+		Build::StyleButton(Card, bChosen ? RYStyle::BtnFill : RYStyle::GlassFillHi);
+		FButtonStyle Style = Card->GetStyle();
 		Style.SetNormalPadding(FMargin(0.f));
 		Style.SetPressedPadding(FMargin(0.f));
 		Card->SetStyle(Style);
@@ -138,9 +134,7 @@ namespace RYUpgrade
 	/** What he cannot press is no dim button: the reason on it must be read */
 	void StyleBuy(UButton* Button, bool bCanPress)
 	{
-		FButtonStyle Style = Button->GetStyle();
-		Style.SetNormal(bCanPress ? Build::MakeRoundedBrush(RYStyle::Accent, FLinearColor::Transparent, 8.f, 0.f) : Build::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::GlassRim, 8.f, 1.f));
-		Button->SetStyle(Style);
+		Build::StyleButton(Button, bCanPress ? RYStyle::Accent : RYStyle::GlassFillHi);
 		Button->SetVisibility(bCanPress ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
 	}
 
@@ -222,6 +216,7 @@ struct FRYUpgradePage
 		UButton* Button = nullptr;
 		UImage* Icon = nullptr;
 		TArray<UImage*> Notches;
+		UWidget* Rim = nullptr;
 		UImage* Coin = nullptr;
 		UTextBlock* State = nullptr;
 	};
@@ -306,10 +301,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	Fit->AddChild(Fixed(Tree, TEXT("UpgradePageSize"), On, PageSize.X, PageSize.Y));
 
 	// The title and the X, as every window has them
-	Place(On, Build::MakeHeading(Tree, TEXT("Txt_UpgradeTitle"), TEXT("ALET TEZGAHI"), 28), FVector2D(48.f, 54.f), FVector2D::ZeroVector);
-	UButton* CloseX = Build::MakeFlatButton(Tree, TEXT("Btn_UpgradeCloseX"), TEXT("X"), 18, RYStyle::BtnFill);
+	Place(On, RYKit::TapeLine(Tree, TEXT("UpgradeTitleTape"), TEXT("ALET TEZGAHI"), 23, -1.f, TEXT("Txt_UpgradeTitle")), FVector2D(44.f, 42.f), FVector2D::ZeroVector);
+	UButton* CloseX = Build::MakeFlatButton(Tree, TEXT("Btn_UpgradeCloseX"), TEXT("X"), 19, RYStyle::BadFill);
 	OnClick(CloseX, [this]() { CloseUpgradeMenu(); });
-	Place(On, CloseX, FVector2D(1828.f, 52.f), FVector2D(44.f, 44.f));
+	Place(On, CloseX, FVector2D(1808.f, 44.f), FVector2D(68.f, 64.f));
 	Page.Controls.Add(CloseX);
 
 	// The rail
@@ -328,11 +323,19 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		UButtonSlot* OverSlot = Cast<UButtonSlot>(Card.Button->AddChild(Over));
 		OverSlot->SetHorizontalAlignment(HAlign_Fill);
 		OverSlot->SetVerticalAlignment(VAlign_Fill);
-		OverSlot->SetPadding(FMargin(14.f, 0.f, 10.f, 0.f));
+		OverSlot->SetPadding(FMargin(0.f));
+		UImage* Rim = New<UImage>(Tree, Name + TEXT("_Rim"));
+		Rim->SetBrush(Build::MakeRoundedBrush(FLinearColor::Transparent, RYStyle::Accent, 14.f, 3.5f));
+		Card.Rim = Rim;
+		UOverlaySlot* RimSlot = Over->AddChildToOverlay(Rim);
+		RimSlot->SetHorizontalAlignment(HAlign_Fill);
+		RimSlot->SetVerticalAlignment(VAlign_Fill);
+		RimSlot->SetPadding(FMargin(4.f)); // on the plate, not on its shadow
 		UHorizontalBox* Row = New<UHorizontalBox>(Tree, Name + TEXT("_Row"));
 		UOverlaySlot* RowSlot = Over->AddChildToOverlay(Row);
 		RowSlot->SetHorizontalAlignment(HAlign_Fill);
 		RowSlot->SetVerticalAlignment(VAlign_Center);
+		RowSlot->SetPadding(FMargin(18.f, 0.f, 14.f, 0.f));
 		Card.Icon = Picture(Tree, Name + TEXT("_Icon"), ToolIcons[Tool], 92.f);
 		PutH(Row, Card.Icon);
 		UVerticalBox* Lines = New<UVerticalBox>(Tree, Name + TEXT("_Lines"));
@@ -347,18 +350,17 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		PutH(Foot, Card.Coin)->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 		Card.State = Build::MakeHeading(Tree, FName(*(Name + TEXT("_State"))), FString(), 15, RYStyle::TextDim);
 		PutH(Foot, Card.State);
-		UOverlaySlot* KeySlot = Over->AddChildToOverlay(Build::MakeKeyCap(Tree, FName(*(Name + TEXT("_Key"))), FString::FromInt(i + 1)));
+		UOverlaySlot* KeySlot = Over->AddChildToOverlay(RYKit::Key(Tree, FName(*(Name + TEXT("_Key"))), FString::FromInt(i + 1), 13));
 		KeySlot->SetHorizontalAlignment(HAlign_Right);
 		KeySlot->SetVerticalAlignment(VAlign_Bottom);
-		KeySlot->SetPadding(FMargin(0.f, 0.f, 4.f, 28.f));
+		KeySlot->SetPadding(FMargin(0.f, 0.f, 14.f, 16.f));
 	}
 
 	// The card
-	UBorder* Detail = Build::MakeGlassPanel(Tree, TEXT("UpgradeCard"), RYStyle::GlassRim, 12.f);
-	Detail->SetBrush(Build::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::GlassFill, 1.f), RYStyle::GlassRim, 12.f, 1.f));
-	Detail->SetPadding(FMargin(26.f, 20.f, 26.f, 26.f));
+	UBorder* Detail = Build::MakeDarkPanel(Tree, TEXT("UpgradeCard"));
+	Detail->SetPadding(FMargin(40.f, 38.f, 40.f, 44.f));
 	Page.Controls.Add(Detail);
-	Place(On, Fixed(Tree, TEXT("UpgradeCardSize"), Detail, 432.f, 0.f), FVector2D(1440.f, 134.f), FVector2D::ZeroVector);
+	Place(On, Fixed(Tree, TEXT("UpgradeCardSize"), Detail, 460.f, 0.f), FVector2D(1424.f, 122.f), FVector2D::ZeroVector);
 	UVerticalBox* Main = New<UVerticalBox>(Tree, TEXT("UpgradeCardMain"));
 	Detail->SetContent(Main);
 	UHorizontalBox* Head = New<UHorizontalBox>(Tree, TEXT("UpgradeCardHead"));
@@ -426,7 +428,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	Page.Buy = Build::MakeFlatButton(Tree, TEXT("Btn_UpgradeBuy"), FString(), 20, RYStyle::Accent);
 	Page.BuyLabel = Cast<UTextBlock>(Page.Buy->GetContent());
 	OnClick(Page.Buy, [this]() { BuyUpgrade(); });
-	PutV(Owned, Fixed(Tree, TEXT("UpgradeBuySize"), Page.Buy, 0.f, 62.f), 20.f);
+	PutV(Owned, Fixed(Tree, TEXT("UpgradeBuySize"), Page.Buy, 0.f, 72.f), 20.f);
 
 	UVerticalBox* Missing = New<UVerticalBox>(Tree, TEXT("UpgradeMissing"));
 	Page.Missing = Missing;
@@ -442,7 +444,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	Hint->SetContent(Hints);
 	auto AddHint = [&](const TCHAR* Name, const TCHAR* Key, const TCHAR* Text, float Before)
 	{
-		PutH(Hints, Build::MakeKeyCap(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key), Before);
+		PutH(Hints, RYKit::Key(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key, 12), Before);
 		PutH(Hints, Build::MakeHeading(Tree, FName(*FString::Printf(TEXT("Txt_UpgradeHint_%s"), Name)), Text, 14), 9.f);
 	};
 	AddHint(TEXT("Turn"), TEXT("SOL TIK"), TEXT("Basılı tut: çevir"), 0.f);
@@ -623,6 +625,7 @@ void UWBP_MainHUDBase::RefreshUpgradePage()
 		const int32 Price = FTools::GetUpgradePrice(Level);
 		const FRYUpgradePage::FToolCard& Card = Page.Cards[i];
 		StyleCard(Card.Button, Tool == SelectedUpgradeTool);
+		Show(Card.Rim, Tool == SelectedUpgradeTool);
 		Card.Icon->SetColorAndOpacity(State.bOwned[Tool] ? FLinearColor::White : FLinearColor(0.04f, 0.05f, 0.06f, 0.9f));
 		PaintNotches(Card.Notches, State.bOwned[Tool] ? Level : 0, false, 3.f);
 		Show(Card.Coin, State.bOwned[Tool] && Level < MostLevel);

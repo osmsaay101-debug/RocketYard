@@ -16,6 +16,7 @@ class UTextBlock;
 class UVerticalBox;
 class UWidgetTree;
 
+/** G-215: the panels, rows and buttons are painted tin now (RYKit); the colours below still say which. */
 /** G-93: the one look of every screen, taken from the settings window: dark slate panels with a thin rim, flat rounded
  *  buttons, an orange accent. A screen names its colours from here and never writes its own. */
 namespace RYStyle

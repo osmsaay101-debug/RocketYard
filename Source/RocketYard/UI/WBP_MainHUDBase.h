@@ -6,6 +6,7 @@
 #include "UI/RYTextCache.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "UI/RYScrapStyle.h"
+#include "UI/RYKeyMark.h"
 #include "WBP_MainHUDBase.generated.h"
 
 class UBorder;
@@ -55,9 +56,6 @@ struct FInventorySlotWidgets
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> QtyText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> NameText;
 };
 
 UCLASS(Abstract, Blueprintable)
@@ -159,12 +157,6 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_QuotaSummary;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Txt_SharedVault;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Txt_PersonalCash;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_ActiveNightBoat;
@@ -294,6 +286,17 @@ private:
 	void BuildLayout_InventoryWindow(class UCanvasPanel* Canvas);
 	/** G-77: one more slot at the end of the belt bag's grid */
 	void AddBagCell();
+	/** G-215: what he smuggles stands in the bag as models; the stage is there only while the bag is open */
+	void ShowBagGoods(bool bShow);
+	void RefreshBagPockets();
+	UPROPERTY(Transient)
+	TObjectPtr<class ATradeGoodsStage> BagStage;
+	struct FBagPocket
+	{
+		UImage* Tool = nullptr;
+		UBorder* Key = nullptr;
+	};
+	TArray<FBagPocket> BagPockets; // pickaxe, axe, rod, headlamp; the widget tree keeps the widgets
 	void BuildLayout_SplitPopup(class UCanvasPanel* Canvas);
 	void BuildLayout_DragGhost(class UCanvasPanel* Canvas);
 	void BuildLayout_PauseAndSettings(class UCanvasPanel* Canvas);
@@ -465,7 +468,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_HazardStamp;
 
-	// Prompt card beside the crosshair
+	// The keys (WorldMark, HandsMark)
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> InteractCardRoot;
 
@@ -481,13 +484,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_InteractTallow;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> Bar_InteractProgress;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_InteractKeyLabel;
-	UPROPERTY(Transient)
-	TObjectPtr<UWidget> InteractKeyBox;
+	/** G-215: the keys on the thing he looks at, and those of what is in his hands or under him */
+	FRYKeyMark WorldMark;
+	FRYKeyMark HandsMark;
 
 	// F2-02: top-right island status panel. Quota rows are built from GameState's DailyQuotas (DT_DailyQuotas).
 	UPROPERTY(Transient)

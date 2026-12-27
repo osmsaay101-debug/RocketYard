@@ -1,0 +1,48 @@
+# G-215: brings the pieces made by Tools/Blender/make_ui_kit_g215.py into /Game/UI/Theme/Kit (RYKit in the code).
+#   run: UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_ui_kit_g215.py <folder with the pictures>"
+import glob
+import os
+import sys
+
+import unreal
+
+DEST = "/Game/UI/Theme/Kit"
+LARGE = ("Wood", "Table", "Bag", "Panel", "Ring", "Post")  # a quarter of the memory; the small ones stay as they are
+for path in sorted(glob.glob(sys.argv[1] + "/T_Kit_*.png")):
+    name = os.path.basename(path)[:-4]
+    task = unreal.AssetImportTask()
+    for key, value in (("filename", path), ("destination_path", DEST), ("destination_name", name), ("automated", True), ("replace_existing", True), ("save", False)):
+        task.set_editor_property(key, value)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    texture = unreal.load_asset("%s/%s" % (DEST, name))
+    packed = name[6:] in LARGE or name.startswith("T_Kit_Plank") or name.startswith("T_Kit_Tool_")
+    for key, value in (("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI), ("never_stream", True), ("srgb", True), ("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS),
+                       ("compression_settings", unreal.TextureCompressionSettings.TC_BC7 if packed else unreal.TextureCompressionSettings.TC_EDITOR_ICON)):
+        texture.set_editor_property(key, value)
+    unreal.log_warning("VV %s %s" % (name, unreal.EditorAssetLibrary.save_loaded_asset(texture, False)))
+
+# Slate draws the corners of a stretched texture as large as the texture is; those of a material as large as the brush says.
+# So everything that is stretched (RYKit::Box) goes through one plain material, with an instance for each picture
+STRETCHED = ("Key", "KeyLit", "KeyOff", "KeyWide", "KeyWideLit", "BtnNavy", "BtnOrange", "BtnRed", "BtnYellow", "BtnGreen", "BtnDark", "Panel", "Tape", "Tag", "TagString")
+MEL, EAL, TOOLS = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary, unreal.AssetToolsHelpers.get_asset_tools()
+if not EAL.does_asset_exist(DEST + "/M_UI_Kit"):
+    mat = TOOLS.create_asset("M_UI_Kit", DEST, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    tex = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -600, 0)
+    tex.set_editor_property("parameter_name", "Picture")
+    tex.set_editor_property("texture", unreal.load_asset(DEST + "/T_Kit_BtnNavy"))
+    tint = MEL.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -600, 260)
+    for channel, tint_channel, out, y in (("RGB", "", unreal.MaterialProperty.MP_EMISSIVE_COLOR, 0), ("A", "A", unreal.MaterialProperty.MP_OPACITY, 200)):
+        product = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -250, y)
+        ok = [MEL.connect_material_expressions(tex, channel, product, "A"), MEL.connect_material_expressions(tint, tint_channel, product, "B"),
+              MEL.connect_material_property(product, "", out)]
+        unreal.log_warning("VV M_UI_Kit %s %s" % (channel, ok))
+    MEL.recompile_material(mat)
+    unreal.log_warning("VV M_UI_Kit %s" % EAL.save_loaded_asset(mat, False))
+for name in STRETCHED:
+    if not EAL.does_asset_exist("%s/MI_Kit_%s" % (DEST, name)):
+        mi = TOOLS.create_asset("MI_Kit_" + name, DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, unreal.load_asset(DEST + "/M_UI_Kit"))
+        MEL.set_material_instance_texture_parameter_value(mi, "Picture", unreal.load_asset("%s/T_Kit_%s" % (DEST, name)))
+        unreal.log_warning("VV MI_Kit_%s %s" % (name, EAL.save_loaded_asset(mi, False)))

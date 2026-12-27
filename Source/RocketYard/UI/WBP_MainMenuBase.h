@@ -132,7 +132,16 @@ protected:
 	TObjectPtr<UButton> Btn_MenuQuit;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UVerticalBox> CachedLandingStack;
+	TObjectPtr<UWidget> CachedLandingStack;
+
+	/** G-215: the boards of the sign post; the one under the mouse moves out a little (NativeTick). The widget tree keeps them */
+	struct FSignBoard
+	{
+		UWidget* Board = nullptr;
+		UButton* Button = nullptr;
+		float Out = 0.f;
+	};
+	TArray<FSignBoard> SignBoards;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_SettingsPanel> ActiveSettingsPanel;

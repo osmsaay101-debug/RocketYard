@@ -234,7 +234,7 @@ FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
 	}
 	if (const ACaveOddity* Piece = What == ERYInHands::Thing ? Cast<ACaveOddity>(CarriedActor) : nullptr; Piece && Piece->CanBeThrown())
 	{
-		return Key + TEXT(" Yere At, BASILI TUT: FIRLAT"); // G-156
+		return Key + TEXT(" Yere At, basılı tut: Fırlat"); // G-156
 	}
 	return Key + TEXT(" Yere At");
 }

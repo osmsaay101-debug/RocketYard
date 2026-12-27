@@ -3,6 +3,7 @@
 #include "Core/RY_SaveSubsystem.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -83,7 +84,7 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 		S->SetOffsets(FMargin(0.f));
 	}
 	USizeBox* Frame = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ResultPanelSize"));
-	Frame->SetWidthOverride(EndWindowWidth);
+	Frame->SetWidthOverride(EndWindowWidth + 20.f); // the plate's own shadow
 	// In the middle; smaller where the screen is narrow (4:3), never larger
 	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("ResultFit"));
 	Fit->SetStretch(EStretch::ScaleToFit);
@@ -95,14 +96,14 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 		S->SetOffsets(FMargin(24.f));
 	}
 	UBorder* Panel = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("ResultPanel"));
-	Panel->SetPadding(FMargin(32.f, 24.f, 32.f, 24.f));
+	Panel->SetPadding(FMargin(42.f, 32.f, 42.f, 38.f));
 	Frame->AddChild(Panel);
 	UVerticalBox* Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ResultMain"));
 	Panel->SetContent(Main);
 
-	Txt_ResultTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultTitle"), TEXT("MAÇ SONUCU"), 30, RYStyle::TextMain);
-	Txt_ResultTitle->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Main, Txt_ResultTitle, 2.f);
+	UBorder* TitleTape = RYKit::TapeLine(WidgetTree, TEXT("ResultTitleTape"), TEXT("MAÇ SONUCU"), 24, -1.f, TEXT("Txt_ResultTitle"));
+	Txt_ResultTitle = Cast<UTextBlock>(TitleTape->GetContent());
+	FRocketYardUIBuilder::AddToVBox(Main, TitleTape, 6.f, HAlign_Center);
 
 	Txt_ResultReason = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultReason"), TEXT(""), 17, RYStyle::TextDim);
 	Txt_ResultReason->SetJustification(ETextJustify::Center);
@@ -141,11 +142,11 @@ void UWBP_MatchEndBase::AddTable(UVerticalBox* Main)
 	{
 		auto Named = [Row](const TCHAR* What) { return FName(*FString::Printf(TEXT("Row%d_%s"), Row, What)); };
 		UBorder* Card = FRocketYardUIBuilder::MakeCard(WidgetTree, Named(TEXT("Card")));
-		Card->SetPadding(FMargin(18.f, 0.f, 12.f, 0.f));
+		Card->SetPadding(FMargin(18.f, 3.f, 12.f, 6.f));
 		Card->SetVisibility(ESlateVisibility::Collapsed);
 		if (UVerticalBoxSlot* S = Table->AddChildToVerticalBox(Card))
 		{
-			S->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+			S->SetPadding(FMargin(0.f, 0.f, 0.f, 1.f));
 		}
 		USizeBox* Height = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT("Size")));
 		Height->SetHeightOverride(EndRowHeight);
@@ -197,8 +198,12 @@ void UWBP_MatchEndBase::ShowLines(TArray<FRYMatchEndLine> Lines)
 			continue;
 		}
 		const FRYMatchEndLine& Line = Lines[Row];
-		RowCards[Row]->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(Line.bOwn ? RYStyle::BtnFill : RYStyle::GlassFillHi,
-			Line.bOwn ? RYStyle::Accent : FLinearColor::Transparent, 10.f, Line.bOwn ? 2.f : 0.f));
+		FSlateBrush Own = RYKit::Card();
+		if (Line.bOwn)
+		{
+			RYKit::Button(RYStyle::BtnFill, Own);
+		}
+		RowCards[Row]->SetBrush(Own);
 
 		const TObjectPtr<UTextBlock>* Texts = &RowTexts[Row * TextsPerRow];
 		auto Write = [](UTextBlock* Text, const FString& What, const FLinearColor& Colour)
@@ -206,7 +211,7 @@ void UWBP_MatchEndBase::ShowLines(TArray<FRYMatchEndLine> Lines)
 			Text->SetText(FText::FromString(What));
 			Text->SetColorAndOpacity(FSlateColor(Colour));
 		};
-		Write(Texts[0], Line.Name, RYStyle::TextMain);
+		Write(Texts[0], Line.Name, Line.bOwn ? RYStyle::Warn : RYStyle::TextMain);
 		Texts[1]->SetText(Titles[Row]);
 		Write(Texts[2], Line.Stats.bEscaped ? TEXT("KAÇTI") : TEXT("KALDI"), Line.Stats.bEscaped ? RYStyle::Good : RYStyle::TextDim);
 		for (int32 i = 0; i < UE_ARRAY_COUNT(EndStats); ++i)
@@ -316,9 +321,7 @@ void UWBP_MatchEndBase::InitMatchResult(bool bEscaped, const FText& Reason)
 		Txt_ResultTitle->SetText(bEscaped
 			? FText::FromString(TEXT("ADADAN KAÇTIN!"))
 			: FText::FromString(TEXT("KAYBETTİNİZ")));
-		Txt_ResultTitle->SetColorAndOpacity(FSlateColor(bEscaped
-			? RYStyle::Good
-			: RYStyle::Bad));
+		Txt_ResultTitle->SetColorAndOpacity(FSlateColor(bEscaped ? RYKit::InkGood : RYKit::InkBad)); // on tape
 	}
 
 	if (Txt_ResultReason)

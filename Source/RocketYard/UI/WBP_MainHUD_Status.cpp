@@ -4,6 +4,7 @@
 #include "UI/WBP_MainHUDInternal.h"
 #include "Engine/DataTable.h"
 #include "Escape/RocketSiteBase.h"
+#include "UI/RYKit.h"
 #include "UI/RYScrapStyle.h"
 
 namespace
@@ -39,6 +40,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 		CS->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
 		CS->SetPosition(FVector2D(19.f, 27.f));
 		CS->SetAutoSize(true);
+		CS->SetZOrder(11); // before the bag's dim glass (G-215)
 	}
 	UOverlay* CashOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudCashOv"));
 	CashBoxSize->AddChild(CashOv);
@@ -286,53 +288,45 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 		HazSlot->SetZOrder(25);
 	}
 
-	// 3C. Prompt strip over the hotbar: one line, the middle of the view stays free (G-114)
-	UVerticalBox* InteractCardVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InteractCardVBox"));
-
-	UHorizontalBox* InteractTitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractTitleRow"));
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, InteractTitleRow, 0.f, HAlign_Center);
-
-	// The key to press (its letter comes with the prompt)
-	USizeBox* KeyEBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("KeyEBox"));
-	KeyEBox->SetMinDesiredWidth(34.f);
-	KeyEBox->SetHeightOverride(31.f);
-	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(KeyEBox))
+	// 3C. G-215: the keys, on the thing he looks at (WorldMark) and beside his hands (HandsMark)
+	UCanvasPanel* Marks = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("InteractCard_Ov"));
+	Marks->SetVisibility(ESlateVisibility::Collapsed);
+	InteractCardRoot = Marks;
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Marks))
 	{
-		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(0.f, 0.f, 9.f, 0.f));
+		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		S->SetOffsets(FMargin(0.f));
+		S->SetZOrder(9); // behind the panels of the screen
 	}
-	UBorder* KeyCap = RYScrap::KeyTag(WidgetTree, TEXT("KeycapE"), TEXT("E"), 14);
-	KeyEBox->AddChild(KeyCap);
-	InteractKeyBox = KeyEBox;
-	Txt_InteractKeyLabel = Cast<UTextBlock>(KeyCap->GetContent());
+	WorldMark.Build(WidgetTree, Marks, TEXT("KeyMark_World"));
+	HandsMark.Build(WidgetTree, Marks, TEXT("KeyMark_Hands"));
 
+	// The whole line, for the tests; nobody sees it
 	Txt_InteractPrompt = RYScrap::Text(WidgetTree, TEXT("Txt_InteractPrompt"), 20);
-	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(Txt_InteractPrompt))
+	Txt_InteractPrompt->SetVisibility(ESlateVisibility::Collapsed);
+	Marks->AddChildToCanvas(Txt_InteractPrompt);
+
+	// What a mine support still needs: wood, metal, tallow
+	UBorder* MatPlate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InteractMatRow"));
+	MatPlate->SetBrush(RYKit::Card());
+	MatPlate->SetPadding(FMargin(20.f, 10.f, 20.f, 12.f));
+	MatPlate->SetVisibility(ESlateVisibility::Collapsed);
+	InteractMatRow = MatPlate;
+	UHorizontalBox* MatRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractMatCells"));
+	MatPlate->SetContent(MatRow);
+	if (UHorizontalBoxSlot* S = WorldMark.FirstRow()->AddChildToHorizontalBox(MatPlate))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-
-	// Material Cost Row for Shoring Frames (Wood + MetalSupport + Tallow — 3D-shaded icons!)
-	UHorizontalBox* MatRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InteractMatRow"));
-	MatRow->SetVisibility(ESlateVisibility::Collapsed);
-	InteractMatRow = MatRow;
-	if (UHorizontalBoxSlot* S = InteractTitleRow->AddChildToHorizontalBox(MatRow))
+	auto AddMaterial = [&](const FString& Tag, UTexture2D* IconTex, TObjectPtr<UTextBlock>& OutTxt, float RightPad)
 	{
-		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
-	}
-
-	auto AddMatCostBadge = [&](const FString& Tag, UTexture2D* IconTex, TObjectPtr<UTextBlock>& OutTxt, float RightPad)
-	{
-		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("CardMatIc_%s"), *Tag), IconTex, FVector2D(26.f, 26.f));
+		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("CardMatIc_%s"), *Tag), IconTex, FVector2D(34.f, 34.f));
 		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(Ic))
 		{
 			S->SetVerticalAlignment(VAlign_Center);
-			S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
+			S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 		}
-		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 14, RYScrap::Ink);
-		OutTxt->SetFont(RYScrap::BodyFont(19));
-		OutTxt->SetShadowOffset(FVector2D::ZeroVector);
+		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("CardMatVal_%s"), *Tag), TEXT("0/0"), 19, RYStyle::Bad);
 		OutTxt->SetAutoWrapText(false);
 		if (UHorizontalBoxSlot* S = MatRow->AddChildToHorizontalBox(OutTxt))
 		{
@@ -340,33 +334,16 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 			S->SetPadding(FMargin(0.f, 0.f, RightPad, 0.f));
 		}
 	};
-	AddMatCostBadge(TEXT("Wood"),   Tex_IconWood,         Txt_InteractWood,   12.f);
-	AddMatCostBadge(TEXT("Metal"),  Tex_IconMetalSupport, Txt_InteractMetal,  12.f);
-	AddMatCostBadge(TEXT("Tallow"), Tex_IconTallow,       Txt_InteractTallow,  0.f);
+	AddMaterial(TEXT("Wood"),   Tex_IconWood,         Txt_InteractWood,   16.f);
+	AddMaterial(TEXT("Metal"),  Tex_IconMetalSupport, Txt_InteractMetal,  16.f);
+	AddMaterial(TEXT("Tallow"), Tex_IconTallow,       Txt_InteractTallow,  0.f);
 
-	Txt_FishWeight = RYScrap::Text(WidgetTree, TEXT("Txt_FishWeight"), 14, RYScrap::InkDim);
-	Txt_FishWeight->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Txt_FishWeight, 1.f, HAlign_Center);
-
-	Bar_InteractProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_InteractProgress"), Col_CashGreen, 0.f);
-	Bar_InteractProgress->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(InteractCardVBox, Bar_InteractProgress, 3.f);
-
-	UOverlay* InteractCard = WrapInPanel(TEXT("InteractCard"), InteractCardVBox, FMargin(18.f, 9.f, 22.f, 8.f));
-	if (UImage* Glass = Cast<UImage>(InteractCard->GetChildAt(0)))
+	UBorder* Weight = RYKit::TapeLine(WidgetTree, TEXT("FishWeightTape"), FString(), 18, 0.8f, TEXT("Txt_FishWeight"));
+	Weight->SetVisibility(ESlateVisibility::Collapsed);
+	Txt_FishWeight = Cast<UTextBlock>(Weight->GetContent());
+	if (UVerticalBoxSlot* S = HandsMark.Root->AddChildToVerticalBox(Weight))
 	{
-		Glass->SetBrush(RYScrap::CardStrip());
-	}
-	InteractCard->SetVisibility(ESlateVisibility::Collapsed);
-	InteractCardRoot = InteractCard;
-	if (UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(InteractCard))
-	{
-		CardSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
-		CardSlot->SetAlignment(FVector2D(0.5f, 1.f));
-		// The hotbar reaches up to 131, the loot pop-up beside it to 164 at its highest
-		CardSlot->SetPosition(FVector2D(0.f, -170.f));
-		CardSlot->SetAutoSize(true);
-		CardSlot->SetZOrder(20);
+		S->SetHorizontalAlignment(HAlign_Left);
 	}
 }
 
@@ -512,10 +489,6 @@ void UWBP_MainHUDBase::HandleDailyQuotasUpdated(const TArray<FResourceQuotaEntry
 
 void UWBP_MainHUDBase::HandleSharedVaultUpdated(int32 NewVaultCoins)
 {
-	if (Txt_SharedVault)
-	{
-		Txt_SharedVault->SetText(FText::FromString(FString::Printf(TEXT("Ortak Kasa: $%d"), NewVaultCoins)));
-	}
 }
 
 void UWBP_MainHUDBase::HandleNightBoatChanged(FName BoatId, const FText& BoatDisplayName)
