@@ -441,6 +441,9 @@ protected:
 	/** The rolling billows of each cloud (BillowsEach a slot), one look a slot */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> GasBillows;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> GasBillowLooks;
+	/** The wisp that comes out of the soil in front of a closed pocket: the same jet, small and faint */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SeepJet;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SeepLook;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> WallLook;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BlueFlame;
 	/** Glow in the two kinds of vents */
@@ -708,6 +711,7 @@ private:
 	float NextLiftSound = 0.f;
 	bool bWasLiftMoving = false;
 	float NextSeep = 0.f;
+	float SeepStart = -100.f;
 	bool bLampsShaken = false;
 
 	// server only

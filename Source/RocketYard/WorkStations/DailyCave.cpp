@@ -61,6 +61,10 @@ namespace
 	constexpr float GasBillowWidest = 115.f;
 	constexpr float GasBillowThick = 0.55f;
 	constexpr float GasHoleZ = 118.f;
+	/** One wisp in front of a closed pocket: seconds, size (1 = the jet of an open hole), strength */
+	constexpr float SeepLasts = 1.9f;
+	constexpr float SeepSize = 0.36f;
+	constexpr float SeepStrength = 0.75f;
 	const FLinearColor PaleDust(0.62f, 0.55f, 0.43f);
 	const FLinearColor QuickGasColor(0.92f, 0.82f, 0.05f); // yellow
 	const FLinearColor HeavyGasColor(0.55f, 0.16f, 0.95f); // purple
@@ -1719,11 +1723,17 @@ void ADailyCave::TickGas(float Time)
 
 void ADailyCave::TickSeep(float Time)
 {
+	if (SeepJet && SeepLook)
+	{
+		const float Part = (Time - SeepStart) / SeepLasts;
+		SeepJet->SetVisibility(Part > 0.f && Part < 1.f);
+		SeepLook->SetScalarParameterValue(TEXT("Strength"), SeepStrength * FMath::Sin(UE_PI * FMath::Clamp(Part, 0.f, 1.f)));
+	}
 	if (Time < NextSeep)
 	{
 		return;
 	}
-	NextSeep = Time + FMath::FRandRange(0.5f, 0.9f);
+	NextSeep = Time + SeepLasts + FMath::FRandRange(0.1f, 0.8f);
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (!Camera || !IsInCave(Camera->GetCameraLocation(), true))
 	{
@@ -1749,14 +1759,26 @@ void ADailyCave::TickSeep(float Time)
 		}
 		const float Near = 1.f - FMath::Clamp(Far / Settings().GasSeepReach, 0.f, 1.f);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Hit.ImpactPoint, FMath::Lerp(0.05f, 0.26f, Near), Kind == ECaveRoom::HeavyGas ? 0.65f : 1.25f);
-		FRYBurstParams Wisp = FRYBurstParams::Smoke(GasColorOf(Kind) * 0.8f, FMath::RoundToInt(7.f + 8.f * Near));
-		Wisp.SizeCm = 1.5f; // a thread, not balls
-		Wisp.EndSizeScale = 1.5f;
-		Wisp.Life = 1.5f;
-		Wisp.Speed = 38.f;
-		Wisp.ConeDegrees = 11.f;
-		Wisp.Gravity = Kind == ECaveRoom::HeavyGas ? 45.f : -60.f;
-		URYTactileFX::Burst(this, Hit.ImpactPoint, Hit.ImpactNormal, Wisp);
+		if (!SeepJet && GasJetMesh)
+		{
+			SeepJet = NewObject<UStaticMeshComponent>(this);
+			SeepJet->SetupAttachment(RootScene);
+			SeepJet->SetStaticMesh(GasJetMesh);
+			SeepJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			SeepJet->SetCastShadow(false);
+			SeepJet->SetVisibility(false);
+			SeepJet->RegisterComponent();
+			SeepLook = SeepJet->CreateDynamicMaterialInstance(0);
+		}
+		if (SeepJet && SeepLook)
+		{
+			// yellow gas rises, purple gas sinks
+			const FVector Way = (Hit.ImpactNormal + FVector(0.0, 0.0, Kind == ECaveRoom::HeavyGas ? -0.9 : 0.9)).GetSafeNormal();
+			SeepJet->SetWorldTransform(FTransform(Way.Rotation(), Hit.ImpactPoint, FVector(SeepSize * (0.75f + 0.5f * Near))));
+			SeepLook->SetVectorParameterValue(TEXT("Color"), GasColorOf(Kind));
+			SeepStart = Time;
+			return; // one at a time
+		}
 	}
 }
 
