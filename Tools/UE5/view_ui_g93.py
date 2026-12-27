@@ -32,17 +32,11 @@ for _ in range(2):                                                          # th
     if "all" in ONLY:
         P.capture_upgrade_screen(world, 0, [3, 1, 1, 1, 1], [], 1000, OUT, "upgrade.png")
     if "hud" in ONLY:
-        shot("hud_card", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "TUKTUKU SUR", "KeycapE_Txt": "F", "Txt_HudCash": "CEP: $140   |   KASA: $1250"},
+        # G-215: the key on the thing itself needs a real game picture: the HUD places it while it ticks
+        shot("hud_notices", HUD, [], [], {"Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])
-        shot("hud_card_basket", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: MISIR SEPETI (3/20)", "KeycapE_Txt": "F"})
-        shot("hud_card_log", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: ODUN", "KeycapE_Txt": "E"})
-        for name, width in (("hud_card_long", 1920), ("hud_card_long_1610", 1728)):  # G-114: a long prompt with everything that can be near it
-            shot(name, HUD, ["InteractCard_Ov", "HazardStamp_Ov", "LootPop_Ov", "RadialProgressRoot", "Bar_Oxygen"] + ["HotbarCol_%d" % i for i in (5, 6, 8)], [],
-                 dict({"Txt_Quota" + q: "120 / 120" for q in ("Wood", "Stone", "Hay", "Fish")},                   # G-121: the longest numbers of a late day
-                      Txt_InteractPrompt="BASILI TUT: AT   -   [E] BIRAK   -   [Q] YERE AT", KeycapE_Txt="SOL TIK"), width=width)
         shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
         shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "KAZILAN TOPRAK %40"})
-        shot("hud_iskelet", HUD, ["InteractCard_Ov", "InteractMatRow", "Bar_InteractProgress"], [], {"Txt_InteractPrompt": "ISKELET KUR"})
         shot("hud_bag", HUD, ["InventoryBackdrop"])
         shot("hud_split", HUD, ["InventoryBackdrop", "SplitPopupRoot"])
         shot("hud_pause", HUD, ["PauseBackdrop"])

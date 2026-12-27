@@ -1,6 +1,7 @@
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "UI/WBP_CharacterEditor.h"
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_SavedGames.h"
@@ -18,6 +19,8 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
@@ -160,70 +163,87 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	}
 
 	// =========================================================================
-	// 3. LEFT VERTICAL STACK: 6 TRANSLUCENT ROUNDED BUTTONS (over open water)
+	// 3. LEFT: A SIGN POST (G-215): six boards with a tin plate each
 	// =========================================================================
-	UVerticalBox* LandingStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLandingStack"));
-	CachedLandingStack = LandingStack;
-	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(LandingStack))
+	UCanvasPanel* SignPost = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MenuLandingStack"));
+	CachedLandingStack = SignPost;
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(SignPost))
 	{
 		S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
-		S->SetPosition(FVector2D(106.f, 400.f));
-		S->SetSize(FVector2D(268.f, 574.f));
+		S->SetPosition(FVector2D::ZeroVector);
+		S->SetSize(FVector2D(700.f, 1080.f));
 		S->SetZOrder(12);
 	}
-
-	auto MakeLandingBtn = [&](FName BtnName, const FString& Label) -> UButton*
+	auto PutOnPost = [SignPost](UWidget* Child, const FVector2D& Middle, const FVector2D& Size)
 	{
-		UButton* B = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, Label);
-		if (UTexture2D* MedTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/CustomButtons/T_Btn_Medium.T_Btn_Medium")))
+		UCanvasPanelSlot* S = SignPost->AddChildToCanvas(Child);
+		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetPosition(Middle);
+		S->SetSize(Size);
+	};
+	const FVector2D PostSize(110.0, 880.0);
+	UImage* Post = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("MenuPost"));
+	Post->SetBrush(RYKit::Picture(TEXT("Post"), PostSize));
+	Post->SetVisibility(ESlateVisibility::HitTestInvisible);
+	PutOnPost(Post, FVector2D(330.0, 715.0), PostSize);
+
+	SignBoards.Reset();
+	auto MakeLandingBtn = [&](FName BtnName, const FString& Label, float Aside, float Turn, const FLinearColor& Fill = RYStyle::BtnFill) -> UButton*
+	{
+		const int32 i = SignBoards.Num();
+		auto Named = [&BtnName](const TCHAR* Part) { return FName(*FString::Printf(TEXT("%s_%s"), *BtnName.ToString(), Part)); };
+		UOverlay* Board = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), Named(TEXT("Board")));
+		Board->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+		Board->SetRenderTransformAngle(Turn);
+		const FVector2D BoardSize(500.0, 128.0);
+		PutOnPost(Board, FVector2D(330.0 + Aside, 400.0 + i * 108.0), BoardSize);
+		auto Layer = [Board](UWidget* Child, EHorizontalAlignment Side, float Edge)
 		{
-			FButtonStyle St = B->GetStyle();
-			auto MakeB = [&](const FLinearColor& Tint)
-			{
-				FSlateBrush Br;
-				Br.SetResourceObject(MedTex);
-				Br.DrawAs = ESlateBrushDrawType::Box;
-				Br.Margin = FMargin(0.14f, 0.25f);
-				Br.ImageSize = FVector2D(264.f, 82.f);
-				Br.TintColor = FSlateColor(Tint);
-				return Br;
-			};
-			St.SetNormal(MakeB(FLinearColor(0.32f, 0.34f, 0.31f, 0.86f)));
-			St.SetHovered(MakeB(FLinearColor(0.45f, 0.48f, 0.44f, 0.94f)));
-			St.SetPressed(MakeB(FLinearColor(0.22f, 0.24f, 0.22f, 0.92f)));
-			St.SetDisabled(MakeB(FLinearColor(0.20f, 0.21f, 0.20f, 0.60f)));
-			B->SetStyle(St);
-		}
-		if (UTextBlock* Lbl = Cast<UTextBlock>(B->GetChildAt(0)))
+			UOverlaySlot* S = Board->AddChildToOverlay(Child);
+			S->SetHorizontalAlignment(Side);
+			S->SetVerticalAlignment(VAlign_Center);
+			S->SetPadding(FMargin(Edge, 0.f));
+		};
+		auto Picture = [&](const TCHAR* Part, const TCHAR* Piece, const FVector2D& Size)
 		{
-			FSlateFontInfo FI = Lbl->GetFont();
-			FI.Size = 22;
-			Lbl->SetFont(FI);
-			Lbl->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-			Lbl->SetAutoWrapText(false);
-		}
-		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Size"), *BtnName.ToString()));
-		SB->SetWidthOverride(268.f);
-		SB->SetHeightOverride(82.f);
-		SB->AddChild(B);
-		if (UVerticalBoxSlot* VS = LandingStack->AddChildToVerticalBox(SB))
+			UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), Named(Part));
+			Img->SetBrush(RYKit::Picture(Piece, Size));
+			Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+			return Img;
+		};
+		Layer(Picture(TEXT("Wood"), *FString::Printf(TEXT("Plank%d"), i % 3), BoardSize), HAlign_Center, 0.f);
+
+		UButton* B = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, BtnName, Label, 26, Fill);
+		FButtonStyle Tin = B->GetStyle();
+		if (FSlateBrush Chosen; !Fill.Equals(RYStyle::BadFill) && RYKit::Button(RYStyle::Accent, Chosen))
 		{
-			VS->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+			Tin.SetHovered(Chosen); // the way he is about to go
+			Chosen.TintColor = FSlateColor(FLinearColor(0.7f, 0.7f, 0.7f));
+			Tin.SetPressed(Chosen);
+			B->SetStyle(Tin);
 		}
+		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT("Size")));
+		Size->SetWidthOverride(414.f);
+		Size->SetHeightOverride(86.f);
+		Size->AddChild(B);
+		Layer(Size, HAlign_Center, 0.f);
+		Layer(Picture(TEXT("ScrewL"), TEXT("Screw"), FVector2D(30.0, 30.0)), HAlign_Left, 56.f);
+		Layer(Picture(TEXT("ScrewR"), TEXT("Screw"), FVector2D(30.0, 30.0)), HAlign_Right, 56.f);
+		SignBoards.Add({ Board, B });
 		return B;
 	};
 
-	Btn_MenuNewGame    = MakeLandingBtn(TEXT("Btn_MenuNewGame"),    TEXT("Yeni Oyun"));
-	Btn_MenuSavedGames = MakeLandingBtn(TEXT("Btn_MenuSavedGames"), TEXT("Kay\u0131tl\u0131 Oyunlar"));
-	Btn_MenuCharacter  = MakeLandingBtn(TEXT("Btn_MenuCharacter"),  TEXT("Karakter")); // G-161
-	Btn_MenuLobby      = MakeLandingBtn(TEXT("Btn_MenuLobby"),      TEXT("Lobi"));
-	Btn_MenuSettings   = MakeLandingBtn(TEXT("Btn_MenuSettings"),   TEXT("Ayarlar"));
-	Btn_MenuQuit       = MakeLandingBtn(TEXT("Btn_MenuQuit"),       TEXT("\u00C7\u0131k\u0131\u015F Yap"));
+	Btn_MenuNewGame    = MakeLandingBtn(TEXT("Btn_MenuNewGame"),    TEXT("Yeni Oyun"), 0.f, -1.2f);
+	Btn_MenuSavedGames = MakeLandingBtn(TEXT("Btn_MenuSavedGames"), TEXT("Kay\u0131tl\u0131 Oyunlar"), 14.f, 0.8f);
+	Btn_MenuCharacter  = MakeLandingBtn(TEXT("Btn_MenuCharacter"),  TEXT("Karakter"), 4.f, -2.2f); // G-161
+	Btn_MenuLobby      = MakeLandingBtn(TEXT("Btn_MenuLobby"),      TEXT("Lobi"), 6.f, 1.1f);
+	Btn_MenuSettings   = MakeLandingBtn(TEXT("Btn_MenuSettings"),   TEXT("Ayarlar"), -8.f, -0.7f);
+	Btn_MenuQuit       = MakeLandingBtn(TEXT("Btn_MenuQuit"),       TEXT("\u00C7\u0131k\u0131\u015F Yap"), 10.f, 1.4f, RYStyle::BadFill);
 
 	// =========================================================================
 	// 4. CO-OP LOBBY MODAL (starts collapsed; opened via "Lobi" button)
 	// =========================================================================
-	const FRYWindow Lobby = FRocketYardUIBuilder::AddWindow(WidgetTree, Canvas, TEXT("Lobby"), TEXT("CO-OP LOBİ"), FVector2D(860.f, 640.f), 25);
+	const FRYWindow Lobby = FRocketYardUIBuilder::AddWindow(WidgetTree, Canvas, TEXT("Lobby"), TEXT("CO-OP LOBİ"), FVector2D(910.f, 700.f), 25);
 	CachedLobbyBackdrop = Lobby.Dim;
 	CachedLobbyWindow = Lobby.Frame;
 	Btn_LobbyCloseX = Lobby.CloseX;
@@ -236,7 +256,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 
 	// --- left: the buttons ---
 	USizeBox* RailSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LobbyRailSize"));
-	RailSize->SetWidthOverride(280.f);
+	RailSize->SetWidthOverride(296.f);
 	if (UHorizontalBoxSlot* S = Body->AddChildToHorizontalBox(RailSize))
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 20.f, 0.f));
@@ -363,7 +383,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 
 	if (WidgetTree)
 	{
-		if (!CachedLandingStack)        CachedLandingStack        = Cast<UVerticalBox>(WidgetTree->FindWidget(TEXT("MenuLandingStack")));
+		if (!CachedLandingStack)        CachedLandingStack        = WidgetTree->FindWidget(TEXT("MenuLandingStack"));
 	}
 	if (!bLobbyOnlyMode)
 	{
@@ -469,6 +489,15 @@ void UWBP_MainMenuBase::NativeDestruct()
 void UWBP_MainMenuBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	for (FSignBoard& Sign : SignBoards) // G-215
+	{
+		const float To = Sign.Button->IsHovered() ? 34.f : 0.f;
+		if (Sign.Out != To)
+		{
+			Sign.Out = FMath::FInterpConstantTo(Sign.Out, To, InDeltaTime, 260.f);
+			Sign.Board->SetRenderTranslation(FVector2D(Sign.Out, 0.f));
+		}
+	}
 
 	PlayerListRefreshTimer += InDeltaTime;
 	if (PlayerListRefreshTimer >= 0.75f)

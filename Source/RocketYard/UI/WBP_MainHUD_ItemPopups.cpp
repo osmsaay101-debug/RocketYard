@@ -9,7 +9,6 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	// 6. CTRL + CLICK SPLIT QUANTITY POPUP
 	// =========================================================================
 	SplitPopupRoot = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("SplitPopupRoot"));
-	SplitPopupRoot->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::PanelFill, 1.f), RYStyle::GlassRim, 16.f, 1.5f)); // lies on the bag: nothing shows through
 	SplitPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* SplitSlot = Canvas->AddChildToCanvas(SplitPopupRoot))
 	{

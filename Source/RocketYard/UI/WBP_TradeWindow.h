@@ -10,6 +10,7 @@
 class ABlackMarketShipBase;
 class ATradeGoodsStage;
 class UButton;
+class UCanvasPanel;
 class UCOMP_PrisonerStash;
 class UCOMP_Trader;
 class UEditableTextBox;
@@ -101,14 +102,12 @@ private:
 
 	// layout (WBP_TradeWindow_Layout.cpp)
 	void BuildLayout();
-	void BuildTopRow(UVerticalBox* Main);
-	void BuildCards(UHorizontalBox* Body);
+	void BuildTop(UCanvasPanel* Table, const FString& Title);
+	void BuildCards(UCanvasPanel* Table);
 	void BuildBuyPage(UVerticalBox* Page);
 	void BuildSellPage(UVerticalBox* Page);
 	/** "- [middle] +" in a row with a label */
 	void AddStepper(UVerticalBox* Page, const TCHAR* Name, const FString& Label, UWidget* Middle, TFunction<void()> Less, TFunction<void()> More);
-	/** A label and a number over a bar */
-	void AddMeter(UVerticalBox* Page, const TCHAR* Name, UTextBlock*& OutText, UProgressBar*& OutBar);
 	UButton* AddButton(UHorizontalBox* Row, FName Name, const FString& Label, int32 FontSize, float Width, float Height, const FLinearColor& Fill, TFunction<void()> Click);
 	USettingsPanelClick* MakeClick(TFunction<void()> Fn);
 
@@ -168,7 +167,7 @@ private:
 	UWidget* Row_Pages = nullptr;
 	UImage* Img_Buy = nullptr;
 	UImage* Img_Sell = nullptr;
-	UProgressBar* Bar_Chance = nullptr;
+	UImage* Img_Needle = nullptr; // G-215: the chance on a dial
 	UProgressBar* Bar_Patience = nullptr;
 	UEditableTextBox* Edit_Asked = nullptr;
 	USlider* Slider_Asked = nullptr;

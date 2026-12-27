@@ -295,6 +295,15 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
   - Not: Boy `TileScale`, yerler `MeldPlaces` (`OkeyTable.cpp`); masa ve bakış `SeatedGameTable.h`. İki oyuncuyla denendi, dört gerçek oyuncuyla elle oynanmadı.
 
 - [ ] **G-215** Yeni arayüz: tuş eşyanın üstünde, 3B görünümlü çanta, ticaret, menü ve pencereler — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-215-yeni-arayuz
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `UI/RYKit.*`, `UI/RYKeyMark.*`, `UI/RocketYardUIBuilder.*`, `UI/WBP_MainHUD_*`, `UI/WBP_TradeWindow*`, `UI/WBP_MainMenuBase.*`, `Tools/Blender/make_ui_kit_g215.py`
+  - **Sorun:** Etkileşim yazıları ekranın altında ve üstünde uzun uzun duruyor. Çanta, ticaret, menü ve pencereler düz kutulardan oluşuyor.
+  - **Yapılacak:** Onaylanan son konsept uygulanacak. Tuş eşyanın üstünde görünecek, yazı yalnızca gerektiğinde çıkacak. Çanta, ticaret, ana menü ve kalan pencereler 3B görünümlü parçalarla yapılacak. Oyun ekranının düzeni aynı kalacak.
+  - **Bitti sayılır:**
+    - [ ] Derleme hatasız.
+    - [ ] Tuş, oyundan alınan resimde bakılan eşyanın üstünde duruyor; alttaki etkileşim şeridi yok.
+    - [ ] Çanta, ticaret ve ana menü resimleri onaylanan konseptle aynı düzende.
+    - [ ] Kalan pencerelerin resimlerinde taşan ya da kapanan yazı yok.
+    - [ ] Kullanıcı oyunda denedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

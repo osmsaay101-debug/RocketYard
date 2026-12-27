@@ -79,7 +79,7 @@ namespace RYScrap
 	ROCKETYARD_API FSlateBrush Groove();    // the empty part of a meter
 
 	ROCKETYARD_API UTextBlock* Text(UWidgetTree* Tree, FName Name, int32 Size, const FLinearColor& Color = Ink, bool bTitle = false);
-	/** A key as a metal tag; its text is "<Name>_Txt" */
+	/** A key (RYKit::Key); its text is "<Name>_Txt" */
 	ROCKETYARD_API UBorder* KeyTag(UWidgetTree* Tree, FName Name, const FString& Key = FString(), int32 Size = 13);
 	/** Lit: this one now (Glow 0..1 makes it beat) */
 	ROCKETYARD_API void LightKeyTag(UBorder* Tag, bool bLit, float Glow = 0.f);

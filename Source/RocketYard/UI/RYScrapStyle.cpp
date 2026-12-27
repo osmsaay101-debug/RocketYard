@@ -11,6 +11,7 @@
 #include "Engine/FontFace.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "UI/RYKit.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "UObject/Package.h"
 
@@ -134,24 +135,14 @@ FString Upper(FString Line)
 
 	UBorder* KeyTag(UWidgetTree* Tree, FName Name, const FString& Key, int32 Size)
 	{
-		UBorder* Tag = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-		Tag->SetBrush(Box(TEXT("Key"), FMargin(0.22f, 0.4f), 0.62f));
-		Tag->SetPadding(FMargin(11.f, 5.f, 11.f, 4.f)); // the font sits high in its line
-		Tag->SetHorizontalAlignment(HAlign_Center);
-		Tag->SetVerticalAlignment(VAlign_Center);
-		Tag->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
-		UTextBlock* Txt = Text(Tree, *FString::Printf(TEXT("%s_Txt"), *Name.ToString()), Size, Ink, true);
-		Txt->SetText(FText::FromString(Key));
-		Tag->SetContent(Txt);
-		LightKeyTag(Tag, false);
-		return Tag;
+		return RYKit::Key(Tree, Name, Key, Size); // G-215: one look for every key
 	}
 
 	void LightKeyTag(UBorder* Tag, bool bLit, float Glow)
 	{
 		if (Tag)
 		{
-			Tag->SetBrushColor(bLit ? FMath::Lerp(Orange, Yellow, 0.35f * Glow) : Yellow);
+			RYKit::SetKey(Tag, bLit ? ERYKitKey::Lit : ERYKitKey::Plain);
 			const float Size = bLit ? 1.02f + 0.07f * Glow : 1.f;
 			Tag->SetRenderScale(FVector2D(Size, Size));
 		}

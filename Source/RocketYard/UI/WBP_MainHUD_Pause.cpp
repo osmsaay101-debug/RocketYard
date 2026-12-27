@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/RYKit.h"
 #include "UI/WBP_SettingsPanel.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Kismet/GameplayStatics.h"
@@ -30,7 +31,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	PauseBlur->AddChild(PauseCenterOv);
 
 	USizeBox* PauseShellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PauseShellSize"));
-	PauseShellSize->SetWidthOverride(380.f);
+	PauseShellSize->SetWidthOverride(420.f);
 	if (UOverlaySlot* S = PauseCenterOv->AddChildToOverlay(PauseShellSize))
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
@@ -39,7 +40,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 
 	UOverlay* PauseContentSwitch = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseRightPaneOv"));
 	UBorder* PauseCardBorder = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("PauseCard"));
-	PauseCardBorder->SetPadding(FMargin(28.f, 24.f));
+	PauseCardBorder->SetPadding(FMargin(44.f, 40.f, 44.f, 44.f));
 	PauseCardBorder->AddChild(PauseContentSwitch);
 	PauseShellSize->AddChild(PauseCardBorder);
 
@@ -52,8 +53,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
 
-	UTextBlock* PauseHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PauseTitle"), TEXT("DURAKLATILDI"), 22, Col_WarmCream);
-	PauseHdr->SetJustification(ETextJustify::Center);
+	UBorder* PauseHdr = RYKit::TapeLine(WidgetTree, TEXT("PauseTitleTape"), TEXT("DURAKLATILDI"), 21, -1.f, TEXT("Txt_PauseTitle"));
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, PauseHdr, 12.f, HAlign_Center);
 
 	UButton* BtnResume = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseResume"), TEXT("DEVAM ET"), RYStyle::Accent);

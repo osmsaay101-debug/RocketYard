@@ -104,7 +104,7 @@ def cells(k):
 
 def c_window(want, name, head):
     def f(k):
-        T.check("%s: %s: %d slots on the screen" % (WHO[k], name, want), cells(k) == want and T.text(k, "Txt_ContrabandHeaderCount") == head and T.widget(k, "LegalGrid") is None,
+        T.check("%s: %s: %d slots on the screen" % (WHO[k], name, want), cells(k) == want and T.text(k, "Txt_ContrabandHeaderCount") == "KAÇAK ZULA" and T.widget(k, "LegalGrid") is None,
                 "%d, %s" % (cells(k), T.text(k, "Txt_ContrabandHeaderCount")))
         T.shot(k, "%s_%s" % (name.replace(" ", "_"), WHO[k]))
     return f

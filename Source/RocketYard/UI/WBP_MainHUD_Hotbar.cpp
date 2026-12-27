@@ -101,7 +101,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		DockSlot->SetAlignment(FVector2D(0.5f, 1.f));
 		DockSlot->SetPosition(FVector2D(0.f, -36.f));
 		DockSlot->SetAutoSize(true);
-		DockSlot->SetZOrder(11); // before the bag's dim glass: with [Tab] he sees the tools and their keys too
+		DockSlot->SetZOrder(9); // behind the bag's dim glass: the tools stand in its pockets (G-215)
 	}
 
 	constexpr int32 NumTools = 8;

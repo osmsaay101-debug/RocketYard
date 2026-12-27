@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/RYKit.h"
 #include "UI/RYScrapStyle.h"
 #include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
@@ -56,12 +57,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		// The prompt card (or Held Flopping Fish double-slap prompt!)
+		// The keys: on the thing he looks at, or beside his hands for what he holds or sits on
 		if (InteractCardRoot && Txt_InteractPrompt)
 		{
 			bool bShowPrompt = false;
 			bool bShowMatRow = false;
 			bool bForceBarOnly = false;
+			bool bOnThing = false; // G-215: the prompt is about what he looks at
 			float MatProgress = 0.f;
 			FText RawPrompt;
 
@@ -220,7 +222,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								}
 								else if (MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
 								{
-									RawPrompt = FText::FromString(TEXT("İSKELET KUR"));
+									RawPrompt = RYUseKeys::Line(ERYUse::Use, TEXT("İSKELET KUR"));
 									bShowPrompt = true;
 
 									int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
@@ -230,20 +232,25 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 										if (Txt_InteractWood)
 										{
 											HudTexts.Set(Txt_InteractWood, FString::Printf(TEXT("%d/8"), WoodDone));
-											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? RYScrap::Green : RYScrap::Ink));
+											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? RYStyle::Good : RYStyle::Bad));
 										}
 										if (Txt_InteractMetal)
 										{
 											HudTexts.Set(Txt_InteractMetal, FString::Printf(TEXT("%d/4"), MetalDone));
-											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? RYScrap::Green : RYScrap::Ink));
+											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? RYStyle::Good : RYStyle::Bad));
 										}
 										if (Txt_InteractTallow)
 										{
 											HudTexts.Set(Txt_InteractTallow, FString::Printf(TEXT("%d/1"), TallowDone));
-											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? RYScrap::Green : RYScrap::Ink));
+											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? RYStyle::Good : RYStyle::Bad));
 										}
 										MatProgress = static_cast<float>(WoodDone + MetalDone + TallowDone) / 13.f;
 									}
+								}
+								bOnThing = bShowPrompt;
+								if (bOnThing)
+								{
+									WorldMark.Follow(Hit.GetComponent(), Hit.ImpactPoint);
 								}
 							}
 						}
@@ -270,6 +277,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (!BallPrompt.IsEmpty())
 				{
 					RawPrompt = BallPrompt;
+					bOnThing = false;
 					bShowPrompt = true;
 					bShowMatRow = false;
 					MatProgress = Hands->GetBallCharge();
@@ -283,33 +291,28 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (!GymPrompt.IsEmpty())
 				{
 					RawPrompt = GymPrompt;
+					bOnThing = false;
 					bShowPrompt = true;
 					bShowMatRow = false;
 					MatProgress = Hands->GetGymCharge();
 					bForceBarOnly = MatProgress > 0.f;
 				}
 			}
+			const FString OnThing = bOnThing ? RawPrompt.ToString().TrimStartAndEnd() : FString();
+			FString AtHands = bShowPrompt && !bOnThing ? RawPrompt.ToString().TrimStartAndEnd() : FString();
 			// G-103: the drop key, behind what the other keys do; not while a throw is being charged
 			if (Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetGymCharge() <= 0.f && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
 			{
 				const FString Drop = TactilePrisoner->GetCarryComponent()->GetDropHint(!bShowPrompt);
 				if (!Drop.IsEmpty())
 				{
-					RawPrompt = FText::FromString(bShowPrompt ? RawPrompt.ToString().TrimStartAndEnd() + TEXT("   -   ") + Drop : Drop);
+					AtHands = AtHands.IsEmpty() ? Drop : AtHands + TEXT("   -   ") + Drop;
 					bShowPrompt = true;
 				}
 			}
 			if (bShowPrompt)
 			{
-				FString TitleStr = RawPrompt.ToString().TrimStartAndEnd();
-				// G-94: the key cap shows the key the prompt names; one without a key ("Koltuklar Dolu") has no cap
-				const FString Key = RYUseKeys::TakeKeyOff(TitleStr);
-				if (Txt_InteractKeyLabel && InteractKeyBox)
-				{
-					HudTexts.Set(Txt_InteractKeyLabel, RYScrap::Upper(Key));
-					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-				}
-				HudTexts.Set(Txt_InteractPrompt, RYScrap::Upper(TitleStr));
+				HudTexts.Set(Txt_InteractPrompt, RYScrap::Upper(OnThing.IsEmpty() || AtHands.IsEmpty() ? OnThing + AtHands : OnThing + TEXT("   -   ") + AtHands));
 			}
 			if (Txt_FishWeight)
 			{
@@ -323,26 +326,28 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					Line = Alive ? FRYSeaCatch::WeightLine(ACaughtSeaActor::FishItem(Alive->CatchType, Alive->WeightKg), bHeavy)
 						: Held && Held->IsWholeFish() ? FRYSeaCatch::WeightLine(Held->GetGoods(), bHeavy) : FString();
 				}
-				Txt_FishWeight->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+				Txt_FishWeight->GetParent()->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				if (!Line.IsEmpty())
 				{
 					HudTexts.Set(Txt_FishWeight, Line);
-					Txt_FishWeight->SetColorAndOpacity(FSlateColor(bHeavy ? RYScrap::Green : RYScrap::InkDim));
+					Txt_FishWeight->SetColorAndOpacity(FSlateColor(bHeavy ? RYKit::InkGood : RYKit::Ink));
 				}
 			}
 			if (InteractMatRow)
 			{
-				InteractMatRow->SetVisibility(bShowMatRow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-			}
-			if (Bar_InteractProgress)
-			{
-				Bar_InteractProgress->SetPercent(MatProgress);
-				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+				InteractMatRow->SetVisibility(bShowMatRow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 			}
 			// G-114: at a station and with the bag open its place belongs to their panel
 			const APC_PrisonerController_K2* MyPC = Cast<APC_PrisonerController_K2>(PC);
 			const bool bFind = MyPC && MyPC->IsFindChoiceOpen(); // G-174: [E] answers that first
-			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen && !bFind ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			const bool bKeys = bShowPrompt && !bWorkingStation && !bIsInventoryOpen && !bFind;
+			InteractCardRoot->SetVisibility(bKeys ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			const float Ring = bShowMatRow || bForceBarOnly ? MatProgress : 0.f;
+			const FVector2D HudSize = MyGeometry.GetLocalSize();
+			WorldMark.Show(bKeys ? OnThing : FString(), false, bOnThing ? Ring : 0.f, PC, InDeltaTime);
+			WorldMark.PlaceOnThing(PC, HudSize);
+			HandsMark.Show(bKeys ? AtHands : FString(), true, bOnThing ? 0.f : Ring, PC, InDeltaTime);
+			HandsMark.PlaceAt(FVector2D(HudSize.X * 0.63, HudSize.Y - 190.0), 0.72f); // over the tools
 		}
 
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
@@ -474,11 +479,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			// 3. Stash, Coins & Live Inventory Refresh (suspicion: UWBP_GuardEye)
 			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 			{
-				if (Txt_PersonalCash)
-				{
-					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KİŞİSEL: $%d"), Stash->PersonalBlackMarketCoins));
-				}
-
 				int32 TotalItems = 0;
 				for (const FInventoryItemData& It : Stash->SecretStash) { TotalItems += FMath::Max(1, It.Quantity); }
 

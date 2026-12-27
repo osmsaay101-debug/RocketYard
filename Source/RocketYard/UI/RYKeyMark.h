@@ -1,0 +1,84 @@
+// Rocket Yard — G-215: the key that does something, shown on the thing itself instead of a line at the bottom of the screen. Words only
+// where he needs them: a price, a count, a reason why not, or which of several keys does what. What is said comes from the prompt lines
+// (IInteractableInterface::GetInteractPrompt and the HandsPrompts); this reads them, so no thing has to know about the picture.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+
+class APlayerController;
+class UBorder;
+class UCanvasPanel;
+class UHorizontalBox;
+class UImage;
+class UPrimitiveComponent;
+class UTextBlock;
+class UVerticalBox;
+class UWidgetTree;
+
+/** One key of a prompt line with what belongs to it */
+struct FRYKeyPart
+{
+	FString Key;    // "E", "Sol Tık"; empty: only words
+	FString Words;  // short, as a sentence
+	FString Tag;    // on the paper tag: "$50", "3/8", "4 sn"
+	FString Note;   // why not, or what to know
+	bool bHold = false; // to be held down
+	bool bOff = false;  // does nothing now
+	bool bPoor = false; // the tag says what he lacks
+
+	bool operator==(const FRYKeyPart& Other) const = default;
+};
+
+namespace RYKeyMarks
+{
+	/** "[E] Topu Al   -   [Sol Tık] Basılı Tut: Şut" as its two keys */
+	ROCKETYARD_API TArray<FRYKeyPart> Read(const FString& Line);
+}
+
+/** Up to five keys under each other, on a thing or beside the hands */
+struct FRYKeyMark
+{
+	static constexpr int32 MostRows = 5;
+
+	void Build(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name);
+	/** Every frame; an empty line hides it. bWords: also a single key says what it does. Progress: the ring round the key that is held */
+	void Show(const FString& Line, bool bWords, float Progress, const APlayerController* PC, float DeltaTime);
+	/** Where a thing is: its middle if it is small, else the place he looked at first */
+	void Follow(const UPrimitiveComponent* Thing, const FVector& HitPoint);
+	/** After Follow: brings the key to that place on the screen */
+	void PlaceOnThing(const APlayerController* PC, const FVector2D& Screen);
+	/** Its lower left corner, in the canvas */
+	void PlaceAt(const FVector2D& LowerLeft, float Scale);
+
+	UHorizontalBox* FirstRow() const { return Rows.Num() > 0 ? Rows[0].Root : nullptr; }
+	UVerticalBox* Root = nullptr; // the widgets are kept alive by their tree
+
+private:
+	struct FRow
+	{
+		UHorizontalBox* Root = nullptr;
+		class UWidget* Cell = nullptr;
+		UBorder* Key = nullptr;
+		UImage* Mouse = nullptr;
+		UImage* Ring = nullptr;
+		UBorder* Tag = nullptr;
+		UBorder* Tape = nullptr;
+		FKey Pressed;
+		bool bDown = false;
+		int32 RingFrame = -1;
+	};
+	void Write(const FString& Line, bool bWords);
+
+	TArray<FRow> Rows;
+	TArray<FRYKeyPart> Parts;
+	FString Shown;
+	bool bShownWords = false;
+	bool bHidden = true;
+	float Age = 0.f;
+	float LastScale = 1.f;
+
+	TWeakObjectPtr<const UPrimitiveComponent> On;
+	FVector Local = FVector::ZeroVector;
+};
