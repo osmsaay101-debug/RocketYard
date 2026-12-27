@@ -294,5 +294,7 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
     - [x] 101'de herkesin açtığı ayrı duruyor (kullanıcının sonraki isteği).
   - Not: Boy `TileScale`, yerler `MeldPlaces` (`OkeyTable.cpp`); masa ve bakış `SeatedGameTable.h`. İki oyuncuyla denendi, dört gerçek oyuncuyla elle oynanmadı.
 
+- [ ] **G-215** Yeni arayüz: tuş eşyanın üstünde, 3B görünümlü çanta, ticaret, menü ve pencereler — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-215-yeni-arayuz
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
