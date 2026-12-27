@@ -834,7 +834,7 @@ bool ACaveOddity::AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrim
 // The use key with goods in the hands
 // =====================================================================================================================
 
-ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint) const
+ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint, FHitResult* OutHit) const
 {
 	OutActor = nullptr;
 	FInventoryItemData Item;
@@ -856,6 +856,10 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	if (OutPoint)
 	{
 		*OutPoint = Hit.ImpactPoint;
+	}
+	if (OutHit)
+	{
+		*OutHit = Hit;
 	}
 	if (const ACaveOddity* Other = Cast<ACaveOddity>(At))
 	{

@@ -182,6 +182,8 @@ public:
 
 	/** Owning client: what the keys do for him here; OutProgress: above 0 fills the bar under it */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress);
+	/** G-220: where the key of the seat, the drink or the dancer he looks at stands (RYKeyPlaces.cpp) */
+	static bool LookPlace(const ACH_Prisoner* Prisoner, FVector& OutPlace);
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

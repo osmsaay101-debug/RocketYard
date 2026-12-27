@@ -21,6 +21,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "UI/RYScrapStyle.h"
 
 namespace
@@ -33,6 +34,12 @@ namespace
 	constexpr float PointerSize = 15.f; // G-128
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float EdgeLineWidth = 1000.f;    // G-174: a line at the lower edge never breaks before that
+	// G-220: the signs of the rod and the net: where on the screen (left of the reel), how large
+	const FVector2D SignPlace(0.545, 0.56);
+	const FVector2D SignMouseSize(50.0, 65.0);
+	const FVector2D SignArrowSize(92.0, 48.0);
+	constexpr float SignRingSize = 104.f;
+	const FVector2D SignArrowAway(72.0, 66.0); // from the middle of the mouse
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
 	constexpr float PopSeconds = 0.28f;
@@ -118,6 +125,13 @@ namespace
 		S.Info = FRYTactileHudControl();
 		S.Tag = FText::GetEmpty();
 		S.TagTone = ERYTactileHudTone::Neutral;
+		S.bSigns = false;
+		S.MouseSign = ERYMouseSign::None;
+		S.HintArrow = FVector2D::ZeroVector;
+		S.SignRing = -1.f;
+		S.bSignNow = false;
+		S.SignWord = FText::GetEmpty();
+		S.SignTone = ERYTactileHudTone::Neutral;
 	}
 }
 
@@ -282,6 +296,7 @@ void UWBP_TactileHud::BuildLayout()
 	}
 	BuildInfoRow();
 	BuildTag();
+	BuildSigns();
 }
 
 void UWBP_TactileHud::BuildMeterRow(int32 Index)
@@ -444,6 +459,44 @@ void UWBP_TactileHud::BuildTag()
 		S->SetZOrder(2); // under the pointer
 	}
 	TagTape->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UWBP_TactileHud::BuildSigns()
+{
+	UWidgetTree* Tree = WidgetTree;
+	SignRoot = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TactileHud_Signs"));
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(SignRoot))
+	{
+		S->SetAnchors(FAnchors(SignPlace.X, SignPlace.Y, SignPlace.X, SignPlace.Y));
+		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetSize(FVector2D(300.f, 260.f));
+	}
+	SignRoot->SetVisibility(ESlateVisibility::Collapsed);
+	auto Put = [this](UWidget* W, const FVector2D& Size, const FVector2D& At)
+	{
+		UCanvasPanelSlot* S = SignRoot->AddChildToCanvas(W);
+		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetPosition(At);
+		if (Size.IsZero())
+		{
+			S->SetAutoSize(true);
+		}
+		else
+		{
+			S->SetSize(Size);
+		}
+	};
+	SignRing = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("TactileHud_SignRing"));
+	Put(SignRing, FVector2D(SignRingSize), FVector2D::ZeroVector);
+	SignMouse = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("TactileHud_SignMouse"));
+	Put(SignMouse, SignMouseSize, FVector2D::ZeroVector);
+	SignArrow = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("TactileHud_SignArrow"));
+	SignArrow->SetBrush(RYKit::Picture(TEXT("Arrow"), SignArrowSize));
+	Put(SignArrow, SignArrowSize, FVector2D::ZeroVector);
+	SignTape = RYKit::TapeLine(Tree, TEXT("TactileHud_SignWord"), FString(), 18, -1.f);
+	SignText = Cast<UTextBlock>(SignTape->GetContent());
+	Put(SignTape, FVector2D::ZeroVector, FVector2D(0.0, 74.0));
 }
 
 // ------------------------------------------------------------------ state
@@ -609,6 +662,12 @@ bool UWBP_TactileHud::PollState()
 void UWBP_TactileHud::ApplyState()
 {
 	const FRYTactileHudState& S = PolledState;
+	bSignsApplied = S.bSigns;
+	if (bSignsApplied)
+	{
+		ApplySigns(); // G-220: they are all there is
+		return;
+	}
 
 	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
 	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied) || S.BottomOffset != BottomOffsetApplied) && PanelRoot)
@@ -746,6 +805,62 @@ void UWBP_TactileHud::ApplyState()
 	if (ControlSlot->GetPadding() != ControlPad)
 	{
 		ControlSlot->SetPadding(ControlPad);
+	}
+}
+
+void UWBP_TactileHud::ApplySigns()
+{
+	const FRYTactileHudState& S = PolledState;
+	if (S.MouseSign != MouseShown)
+	{
+		MouseShown = S.MouseSign;
+		SignPop = 0.f;
+		if (MouseShown != ERYMouseSign::None)
+		{
+			SignMouse->SetBrush(RYKit::Picture(MouseShown == ERYMouseSign::Left ? TEXT("MouseLeft") : MouseShown == ERYMouseSign::Right ? TEXT("MouseRight") : TEXT("Mouse"), SignMouseSize));
+		}
+	}
+	SetShown(SignMouse, MouseShown != ERYMouseSign::None);
+
+	const bool bArrow = !S.HintArrow.IsNearlyZero();
+	SetShown(SignArrow, bArrow);
+	if (bArrow)
+	{
+		SignArrow->SetRenderTransformAngle(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-S.HintArrow.Y, S.HintArrow.X))) + 180.f); // the picture points left
+	}
+	const int32 Frame = S.SignRing < 0.f ? -1 : FMath::Clamp(FMath::CeilToInt(S.SignRing * 31.f), 0, 31);
+	SetShown(SignRing, Frame >= 0);
+	if (Frame >= 0 && Frame != SignRingFrame)
+	{
+		SignRing->SetBrush(RYKit::Ring(Frame / 31.f, SignRingSize));
+	}
+	SignRingFrame = Frame;
+
+	SetTextIfChanged(SignText, S.SignWord);
+	SignText->SetColorAndOpacity(FSlateColor(S.SignTone == ERYTactileHudTone::Bad ? RYKit::InkBad : S.SignTone == ERYTactileHudTone::Good ? RYKit::InkGood : RYKit::Ink));
+	SetShown(SignTape, !S.SignWord.IsEmpty());
+}
+
+void UWBP_TactileHud::AnimateSigns(float Dt)
+{
+	const FRYTactileHudState& S = PolledState;
+	SignRoot->SetRenderOpacity(EaseOut(ShowAlpha));
+	SignPop = FMath::Min(SignPop + Dt / PopSeconds, 1.f);
+	const float Beat = S.bSignNow ? 0.5f + 0.5f * FMath::Sin(Time * 9.f) : 0.f;
+	const float Size = 1.f + 0.14f * (1.f - EaseOut(SignPop)) + 0.1f * Beat;
+	SignMouse->SetRenderScale(FVector2D(Size, Size));
+	if (!S.HintArrow.IsNearlyZero())
+	{
+		// it goes a little the way the hand is to go; quiet while he does it right
+		const FVector2D Way(S.HintArrow.X, -S.HintArrow.Y);
+		const float Go = S.bSignNow ? 9.f * Beat : 0.f;
+		SignArrow->SetRenderTranslation(Way * SignArrowAway + Way * Go);
+		SignArrow->SetRenderOpacity(S.bSignNow ? 1.f : 0.7f);
+		SignMouse->SetRenderTranslation(Way * Go);
+	}
+	else
+	{
+		SignMouse->SetRenderTranslation(FVector2D::ZeroVector);
 	}
 }
 
@@ -938,7 +1053,8 @@ void UWBP_TactileHud::Animate(float Dt)
 	// fade and slide in / out
 	const float OldAlpha = ShowAlpha;
 	ShowAlpha = FMath::Clamp(ShowAlpha + (bWantVisible ? Dt : -Dt) / FadeSeconds, 0.f, 1.f);
-	SetShown(PanelRoot, ShowAlpha > 0.f);
+	SetShown(PanelRoot, ShowAlpha > 0.f && !bSignsApplied);
+	SetShown(SignRoot, ShowAlpha > 0.f && bSignsApplied);
 	if (ShowAlpha != OldAlpha)
 	{
 		const float E = EaseOut(ShowAlpha);
@@ -947,6 +1063,11 @@ void UWBP_TactileHud::Animate(float Dt)
 	}
 	if (ShowAlpha <= 0.f)
 	{
+		return;
+	}
+	if (bSignsApplied)
+	{
+		AnimateSigns(Dt);
 		return;
 	}
 

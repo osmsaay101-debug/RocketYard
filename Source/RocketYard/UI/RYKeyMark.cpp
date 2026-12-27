@@ -9,7 +9,7 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
-#include "Components/PrimitiveComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -24,10 +24,8 @@ namespace
 	constexpr float KeyCellWide = 84.f;
 	constexpr float KeyCellHigh = 80.f;
 	constexpr float KeyRingSize = 132.f;
-	/** A thing up to this large (radius, cm) carries the key in its middle */
-	constexpr float SmallThing = 45.f;
-	/** On a larger one the key stays where it is until he looks this far beside it (cm) */
-	constexpr float KeyStays = 50.f;
+	/** A place that moves less than this on its thing (cm) is the same one: what breathes or sways does not shake the key */
+	constexpr float SamePlace = 8.f;
 
 	const TCHAR* const HoldWords = TEXT("BASILI TUT");
 
@@ -362,6 +360,7 @@ void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const AP
 		{
 			Root->SetVisibility(ESlateVisibility::Collapsed);
 			On.Reset();
+			bPlaced = false;
 		}
 		return;
 	}
@@ -409,33 +408,31 @@ void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const AP
 	}
 }
 
-void FRYKeyMark::Follow(const UPrimitiveComponent* Thing, const FVector& HitPoint)
+void FRYKeyMark::Follow(const FHitResult& Hit)
 {
-	if (!Thing)
+	Follow(Hit.GetActor(), RYKeyMarks::PlaceOn(Hit));
+}
+
+void FRYKeyMark::Follow(const AActor* Thing, const FVector& Place)
+{
+	const USceneComponent* Now = Thing ? Thing->GetRootComponent() : nullptr;
+	const FTransform At = Now ? Now->GetComponentTransform() : FTransform::Identity;
+	if (!bPlaced || On.Get() != Now || FVector::DistSquared(At.TransformPosition(Local), Place) > FMath::Square(SamePlace))
 	{
-		return;
-	}
-	const FTransform& At = Thing->GetComponentTransform();
-	const bool bNew = On.Get() != Thing;
-	On = Thing;
-	if (Thing->Bounds.SphereRadius <= SmallThing)
-	{
-		Local = At.InverseTransformPosition(Thing->Bounds.Origin);
-	}
-	else if (bNew || FVector::DistSquared(At.TransformPosition(Local), HitPoint) > FMath::Square(KeyStays))
-	{
-		Local = At.InverseTransformPosition(HitPoint);
+		bPlaced = true;
+		On = Now;
+		Local = At.InverseTransformPosition(Place);
 	}
 }
 
 void FRYKeyMark::PlaceOnThing(const APlayerController* PC, const FVector2D& Screen)
 {
-	const UPrimitiveComponent* Thing = On.Get();
-	if (bHidden || !Root || !PC || !Thing)
+	if (bHidden || !Root || !PC || !bPlaced)
 	{
 		return;
 	}
-	const FVector Place = Thing->GetComponentTransform().TransformPosition(Local);
+	const USceneComponent* Thing = On.Get();
+	const FVector Place = Thing ? Thing->GetComponentTransform().TransformPosition(Local) : Local;
 	FVector Eye;
 	FRotator Look;
 	PC->GetPlayerViewPoint(Eye, Look);
@@ -452,7 +449,9 @@ void FRYKeyMark::PlaceOnThing(const APlayerController* PC, const FVector2D& Scre
 	Root->SetRenderScale(FVector2D(LastScale));
 	if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Root->Slot))
 	{
-		S->SetPosition(At - FVector2D(KeyCellWide, KeyCellHigh) * 0.5 * LastScale);
+		// the key itself stands there; a line without a key stands there with its middle
+		const bool bNoKey = Parts.Num() == 1 && Parts[0].Key.IsEmpty();
+		S->SetPosition(At - (bNoKey ? FVector2D(Root->GetDesiredSize()) : FVector2D(KeyCellWide, KeyCellHigh)) * 0.5 * LastScale);
 	}
 }
 

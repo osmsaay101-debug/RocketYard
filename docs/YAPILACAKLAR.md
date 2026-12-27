@@ -347,10 +347,10 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
   - **Sorun:** Tuş, bakışın değdiği noktaya konuyor. Büyük ya da çok parçalı eşyada bakış oynadıkça yer değiştiriyor, bazen boşlukta duruyor. Balık tutarken eski karton panel ve uzun yazılar çıkıyor.
   - **Yapılacak:** Her eşyanın tuşu tek ve sabit bir noktada olacak. Aynı anda tek tuş işareti görünecek. Balık tutarken panel yerine fare işareti, yön oku ve dolan halka çıkacak
   - **Bitti sayılır:**
-    - [ ] Derleme hatasız.
-    - [ ] Aynı eşyaya dört yandan bakınca tuş eşyanın aynı noktasında duruyor.
-    - [ ] Ekranda aynı anda tek etkileşim işareti var.
-    - [ ] Balık tutarken karton panel yok; atma, vurma, sağa sola çekme ve sarma fare işaretiyle gösteriliyor.
+    - [x] Derleme hatasız.
+    - [x] Aynı eşyaya dört yandan bakınca tuş eşyanın aynı noktasında duruyor.
+    - [x] Ekranda aynı anda tek etkileşim işareti var.
+    - [x] Balık tutarken karton panel yok; atma, vurma, sağa sola çekme ve sarma fare işaretiyle gösteriliyor.
     - [ ] Kullanıcı oyunda denedi.
 
 ### Acil düzeltmeler

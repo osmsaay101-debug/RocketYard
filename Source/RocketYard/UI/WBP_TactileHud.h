@@ -15,6 +15,7 @@ class UBorder;
 class UCanvasPanel;
 class UHorizontalBox;
 class UHorizontalBoxSlot;
+class UImage;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
@@ -140,6 +141,10 @@ private:
 	void BuildControlRow(int32 Index);
 	void BuildInfoRow();
 	void BuildTag();
+	/** G-220: the signs beside the hands: mouse, arrow, ring, a word */
+	void BuildSigns();
+	void ApplySigns();
+	void AnimateSigns(float Dt);
 
 	/** Reads the local player's station or tool job into PolledState; false: nothing to show */
 	bool PollState();
@@ -185,6 +190,12 @@ private:
 	UPROPERTY(Transient) FRYTactileHudControlRow InfoRow;
 	UPROPERTY(Transient) TObjectPtr<UBorder> TagTape;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TagText;
+	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> SignRoot;
+	UPROPERTY(Transient) TObjectPtr<UImage> SignMouse;
+	UPROPERTY(Transient) TObjectPtr<UImage> SignArrow;
+	UPROPERTY(Transient) TObjectPtr<UImage> SignRing;
+	UPROPERTY(Transient) TObjectPtr<UBorder> SignTape;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SignText;
 
 	/** The last state read (reused, so polling does not allocate new arrays) */
 	FRYTactileHudState PolledState;
@@ -195,6 +206,10 @@ private:
 	float AsideHeightApplied = 0.6f;
 	float BottomOffsetApplied = -1.f;
 	bool bThinApplied = false;
+	bool bSignsApplied = false;
+	ERYMouseSign MouseShown = ERYMouseSign::None;
+	int32 SignRingFrame = -1;
+	float SignPop = 1.f;
 	ERYTactileHudTone TagTone = ERYTactileHudTone::Neutral;
 	bool bWantVisible = false;
 	float ShowAlpha = 0.f;

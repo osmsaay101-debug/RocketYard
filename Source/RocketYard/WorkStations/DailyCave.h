@@ -252,6 +252,7 @@ public:
 	/** [E]: search a cart, or (trial map) the elevator that skips to the next day's cave */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override { return FText::GetEmpty(); }
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;
 

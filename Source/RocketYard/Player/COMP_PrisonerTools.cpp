@@ -258,6 +258,20 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		return false;
 	}
 
+	// G-220: the rod and the net have no panel: signs beside the hands (the mouse, which way to pull it, how full), a word at most
+	auto Sign = [&Out](ERYMouseSign Mouse, bool bNow, float Ring = -1.f)
+	{
+		Out.bSigns = true;
+		Out.MouseSign = Mouse;
+		Out.bSignNow = bNow;
+		Out.SignRing = Ring;
+	};
+	auto Word = [&Out](const FText& Text, ERYTactileHudTone Tone)
+	{
+		Out.SignWord = Text;
+		Out.SignTone = Tone;
+	};
+
 	// ---- fishing. G-158: the line, the rod and the water show how it stands; here is only what to do now
 	if (EquippedToolSlot == 3)
 	{
@@ -265,18 +279,11 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		const AFishingBobber* Bobber = ActiveFishingBobber.Get();
 		if (!IsValid(Bobber) || Bobber->IsHidden())
 		{
-			Bobber = nullptr;
-		}
-		Out.bThin = true;
-		if (!Bobber)
-		{
 			if (!bChargingCast)
 			{
 				return false;
 			}
-			const bool bFull = CastChargeAlpha >= 0.95f;
-			SetStatus(bFull ? INVTEXT("Tam güç, bırak!") : INVTEXT("Güçleniyor..."), bFull ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
+			Sign(ERYMouseSign::Left, CastChargeAlpha >= 0.95f, FMath::Clamp(CastChargeAlpha, 0.f, 1.f)); // full: let go
 			return true;
 		}
 		if (Bobber->HasReachedLand())
@@ -289,58 +296,39 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			const EFishPhase Phase = Fight.GetPhase();
 			if (Fight.GetRow().bStraightReel)
 			{
-				SetStatus(INVTEXT("Direnmiyor, dümdüz çek"), ERYTactileHudTone::Neutral); // G-177: junk: one button, nothing to lean against
-				AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), true);
+				Sign(ERYMouseSign::Left, Bobber->ReelSpeed <= 0.02f); // G-177: junk: one button, nothing to lean against
 				return true;
 			}
 			if (Phase == EFishPhase::Shore)
 			{
-				SetStatus(INVTEXT("Kıyıda! Fareyi hızla yukarı çek"), ERYTactileHudTone::Good);
-				AddControl(INVTEXT("Mouse"), INVTEXT("Yukarı savur"), true);
-				AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: kaldır"), false);
+				Sign(ERYMouseSign::Move, true);
+				Out.HintArrow = FVector2D(0.0, 1.0); // out of the water with it
 				return true;
 			}
-			const bool bRuns = Phase == EFishPhase::Tell || Phase == EFishPhase::Run;
-			const bool bHolds = Phase == EFishPhase::Run && Fight.GetCounter() >= 0.5f;
 			const bool bReels = Bobber->ReelSpeed > 0.02f;
 			if (bReels && (Bobber->LineTension > 0.75f || (Phase == EFishPhase::Run && Bobber->LineTension > 0.45f)))
 			{
-				SetStatus(INVTEXT("Misina geriliyor, bırak!"), ERYTactileHudTone::Bad);
+				Sign(ERYMouseSign::Move, false);
+				Word(INVTEXT("Bırak!"), ERYTactileHudTone::Bad); // the line is about to go
+				return true;
 			}
-			else if (bRuns)
+			if (Phase == EFishPhase::Tell || Phase == EFishPhase::Run)
 			{
-				SetStatus(Fight.GetRun() == EFishRun::Deep ? INVTEXT("Derine dalıyor, yukarı bak") : Fight.GetRun() == EFishRun::Right ? INVTEXT("Sağa kaçıyor, sola yatır")
-					: INVTEXT("Sola kaçıyor, sağa yatır"), bHolds ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
+				// against the fish; quiet as soon as he holds it
+				Sign(ERYMouseSign::Move, Phase == EFishPhase::Tell || Fight.GetCounter() < 0.5f);
+				Out.HintArrow = Fight.GetRun() == EFishRun::Deep ? FVector2D(0.0, 1.0) : FVector2D(Fight.GetRun() == EFishRun::Right ? -1.0 : 1.0, 0.0);
+				return true;
 			}
-			else if (Phase == EFishPhase::Slack)
-			{
-				SetStatus(INVTEXT("Yoruldu, sar!"), ERYTactileHudTone::Good);
-			}
-			else
-			{
-				SetStatus(INVTEXT("Dinleniyor, sar"), ERYTactileHudTone::Neutral);
-			}
-			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: sar"), !bRuns);
-			AddControl(INVTEXT("Mouse"), INVTEXT("Oltayı ters yana yatır"), bRuns && !bHolds);
+			Sign(ERYMouseSign::Left, !bReels); // it is tired or rests: reel in
 			return true;
 		}
-		switch (Bobber->BobberState)
+		if (Bobber->BobberState == EFishingBobberState::Biting)
 		{
-		case EFishingBobberState::Flying:
-			SetStatus(INVTEXT("Olta havada"), ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Geri sar"), false);
+			Sign(ERYMouseSign::Left, true);
+			Word(INVTEXT("Çek!"), ERYTactileHudTone::Good);
 			return true;
-		case EFishingBobberState::Floating:
-			SetStatus(Bobber->Nibble > 0 ? INVTEXT("Kokluyor, bekle...") : INVTEXT("Mantar derine batınca çek"), Bobber->Nibble > 0 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Geri sar"), false);
-			return true;
-		case EFishingBobberState::Biting:
-			SetStatus(INVTEXT("Isırdı, şimdi!"), ERYTactileHudTone::Good);
-			AddControl(INVTEXT("LMB"), INVTEXT("Çek"), true);
-			return true;
-		default:
-			return false;
 		}
+		return false; // in the air or waiting: the float says it all
 	}
 
 	// ---- G-87: the throw net: the swing back, the wait, the pull
@@ -348,44 +336,25 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 	{
 		const UCOMP_FishingNet* Hand = Me->GetFishingNet();
 		const AFishingNet* Net = Hand->GetNet();
-		Out.Title = INVTEXT("BALIK AĞI");
 		if (!IsValid(Net))
 		{
 			const float Charge = Hand->GetCharge();
-			if (Charge > 0.f)
-			{
-				AddMeter(INVTEXT("ATIŞ GÜCÜ"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
-				SetStatus(Charge >= 0.95f ? INVTEXT("Tam güç! Bırak!") : INVTEXT("Güçleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-				AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
-				return true;
-			}
-			if (Hand->GetRestLeft() > 0.f)
-			{
-				SetStatus(INVTEXT("Ağı topluyorsun..."), ERYTactileHudTone::Neutral);
-				return true;
-			}
-			return false;
+			Sign(ERYMouseSign::Left, Charge >= 0.95f, FMath::Clamp(Charge, 0.f, 1.f));
+			return Charge > 0.f;
 		}
 		const int32 In = Net->GetNumCaught();
 		switch (Net->GetPhase())
 		{
-		case EFishingNetPhase::Flying:
-			SetStatus(INVTEXT("Ağ havada..."), ERYTactileHudTone::Neutral);
-			return true;
 		case EFishingNetPhase::Missed:
-			SetStatus(INVTEXT("Karaya düştü! Ağı denize at"), ERYTactileHudTone::Warn);
+			Sign(ERYMouseSign::None, false);
+			Word(INVTEXT("Karaya düştü"), ERYTactileHudTone::Bad);
 			return true;
 		case EFishingNetPhase::Soaking:
-			Out.Subtitle = INVTEXT("Bekledikçe balık girer");
-			SetStatus(In > 0 ? FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In)) : INVTEXT("Ağ boş, bekle..."), In > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), In > 0);
-			return true;
+			Sign(ERYMouseSign::Left, false);
+			Word(FText::FromString(FString::Printf(TEXT("%d av"), In)), ERYTactileHudTone::Good);
+			return In > 0;
 		case EFishingNetPhase::Hauled:
-			Out.Subtitle = FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In));
-			Out.Progress = FMath::Clamp(Net->GetProgress(), 0.f, 1.f);
-			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kıyıya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
-			SetStatus(Hand->IsOn() ? INVTEXT("Çekiyorsun!") : INVTEXT("Durma, çek!"), Hand->IsOn() ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
-			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), !Hand->IsOn());
+			Sign(ERYMouseSign::Left, !Hand->IsOn(), FMath::Clamp(Net->GetProgress(), 0.f, 1.f));
 			return true;
 		default:
 			return false;

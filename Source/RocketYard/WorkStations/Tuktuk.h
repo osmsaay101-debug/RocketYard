@@ -130,6 +130,7 @@ public:
 	/** [F] on the cab: get in, on the seat he looks at. [F] on the tailgate: open or shut it. [F] anywhere while it lies on its side: set it up. Pieces go on and off the bed by themselves (ACaveOddity::UseGoods) */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 

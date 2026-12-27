@@ -117,6 +117,7 @@ class ROCKETYARD_API ACasinoGame : public APrisonMiniGameActor, public IRYTactil
 	GENERATED_BODY()
 
 public:
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
 	ACasinoGame();
 
 	static const FCasinoRulesRow& Rules();

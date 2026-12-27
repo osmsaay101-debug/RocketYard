@@ -342,6 +342,8 @@ public:
 	static constexpr float BackPace = 0.85f;
 	/** Line for somebody who carries, helps, sits, or can take the other side; empty for everybody else */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
+	/** G-220: the thing that line is about, when it is before him and not in his hands: where its key stands (RYKeyPlaces.cpp) */
+	static bool HandsPlace(const ACH_Prisoner* Prisoner, FVector& OutPlace);
 	/** G-94: what a use key does with what he holds, helps to carry or sits on; false = nothing, or the station he aims at has it */
 	static bool FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse);
 	/** The use key has to be held to charge it (bowling ball) */
@@ -511,7 +513,7 @@ private:
 	/** Fill: corn or fish for the basket, from a stalk, the ground or still alive; Rack: where the empty basket goes back to; Scale: AFishScale (G-166); Grinder: ABaitGrinder (G-199) */
 	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack, Scale, Grinder };
 	/** What he aims at with this piece in his hands */
-	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr) const;
+	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr, FHitResult* OutHit = nullptr) const;
 	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there.
 	 *  G-103: bAtFeet = one step before him, whatever he aims at */
 	bool AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor, bool bAtFeet = false) const;

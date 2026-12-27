@@ -621,6 +621,11 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	PC->Client_OpenRocketAssemblyUI(this);
 }
 
+bool ARocketSiteBase::IsConsole(const UPrimitiveComponent* Part) const
+{
+	return Part && (Part == ConsoleMesh || Part->GetFName() == FName(TEXT("InteractBox"))); // the touch box round it, FDockNpc::CreateInteractBox
+}
+
 FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 {
 	if (IsFinished())
