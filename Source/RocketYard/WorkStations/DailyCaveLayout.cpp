@@ -7,6 +7,11 @@ namespace
 	/** Fall of the floor behind the hall: the cart rolls down by itself */
 	constexpr float Slope = 0.068f;
 	constexpr float SlopeFrom = 560.f;
+	/** G-227: the soil behind the far end is so deep, as long as the chunks reach (X of the last one) */
+	constexpr float DeepestBottom = 950.f;
+	constexpr float LastX = 8600.f;
+	/** So far from the middle of the track nothing stands that the cart could touch */
+	constexpr float BesideTrack = 92.f;
 
 	/** Two octaves of cheap waves, 0..1 */
 	float CaveWaves(const FVector& P, float Size)
@@ -107,6 +112,8 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	NoiseShift = FVector(Rand.FRandRange(0.f, 9000.f), Rand.FRandRange(0.f, 9000.f), 0.f);
 	EdgeShift = FVector2D(Rand.FRandRange(0.f, UE_TWO_PI), Rand.FRandRange(0.f, UE_TWO_PI));
 	SoilDepth = Order.SoilDepth;
+	MiddleFrom = Order.MiddleFrom;
+	DeepFrom = Order.DeepFrom;
 
 	FCaveRoom Hall;
 	Hall.Kind = ECaveRoom::Hall;
@@ -144,8 +151,11 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 
 	// The block with all of the soil in it
 	const double Around = SoilDepth + 75.0;
-	SoilMin = FVector2D(SoilFrom - 75.0, End.At.Y - End.Radius - Around);
-	SoilMax = FVector2D(End.At.X + End.Radius + Around, End.At.Y + End.Radius + Around);
+	BottomX = static_cast<float>(End.At.X);
+	BottomDepth = FMath::Max(SoilDepth, FMath::Min(DeepestBottom, LastX - BottomX - End.Radius));
+	const double Below = BottomDepth + 75.0;
+	SoilMin = FVector2D(SoilFrom - 75.0, End.At.Y - End.Radius - Below);
+	SoilMax = FVector2D(End.At.X + End.Radius + Below, End.At.Y + End.Radius + Below);
 	for (const FVector& P : Corridors[0].Points)
 	{
 		SoilMin.Y = FMath::Min(SoilMin.Y, P.Y - Corridors[0].HalfWidth - Around);
@@ -153,8 +163,10 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	}
 
 	MakeTrack();
+	PlaceTreasure(Rand);
 	PlaceHidden(Rand, Order);
 	PlaceRocks(Rand, Order);
+	PlaceBeds(Order);
 	PlaceFinds(Rand, Order);
 	PlaceProps(Rand, Order);
 }
@@ -289,7 +301,7 @@ FVector FDailyCaveLayout::OnTrack(float Along, FVector* OutDirection) const
 
 TArray<int8> FDailyCaveLayout::TightPlaces() const
 {
-	constexpr double Beside = 92.0;
+	constexpr double Beside = BesideTrack;
 	TArray<int8> Tight;
 	Tight.SetNumZeroed(Track.Num());
 	for (int32 i = 8; i + 1 < Track.Num(); ++i)
@@ -324,6 +336,34 @@ FVector FDailyCaveLayout::NearestOnTrack(const FVector2D& At) const
 	return Best;
 }
 
+float FDailyCaveLayout::DepthAt(const FVector2D& At) const
+{
+	double Best = 1.0e12;
+	double Along = 0.0;
+	double Before = 0.0;
+	for (int32 i = 0; i + 1 < Track.Num(); ++i)
+	{
+		const FVector2D A(Track[i]);
+		const FVector2D Step = FVector2D(Track[i + 1]) - A;
+		const double Part = FMath::Clamp(FVector2D::DotProduct(At - A, Step) / FMath::Max(1.0, Step.SizeSquared()), 0.0, 1.0);
+		const double Far = FVector2D::DistSquared(A + Step * Part, At);
+		const double Length = FVector::Dist(Track[i], Track[i + 1]);
+		if (Far < Best)
+		{
+			Best = Far;
+			Along = Before + Length * Part;
+		}
+		Before += Length;
+	}
+	return static_cast<float>(Along / FMath::Max(1.0, Before));
+}
+
+ECaveZone FDailyCaveLayout::ZoneAt(const FVector2D& At) const
+{
+	const float Depth = DepthAt(At);
+	return Depth < MiddleFrom ? ECaveZone::Entrance : (Depth < DeepFrom ? ECaveZone::Middle : ECaveZone::Deep);
+}
+
 bool FDailyCaveLayout::NearTrack(const FVector2D& At, float Distance) const
 {
 	for (int32 i = 0; i + 1 < Track.Num(); ++i)
@@ -353,7 +393,8 @@ float FDailyCaveLayout::SoilEdge(const FVector2D& At) const
 {
 	// A band along the main corridor and round its end, with an uneven border
 	const float Uneven = 32.f * FMath::Sin(static_cast<float>(At.X) / 430.f + static_cast<float>(EdgeShift.X)) + 32.f * FMath::Sin(static_cast<float>(At.Y) / 370.f + static_cast<float>(EdgeShift.Y));
-	return FMath::Max(OpenDistance(At, false) - SoilDepth - Uneven, SoilFrom + Uneven - static_cast<float>(At.X));
+	const float Depth = FMath::Lerp(SoilDepth, BottomDepth, FMath::SmoothStep(BottomX - 400.f, BottomX + 400.f, static_cast<float>(At.X)));
+	return FMath::Max(OpenDistance(At, false) - Depth - Uneven, SoilFrom + Uneven - static_cast<float>(At.X));
 }
 
 float FDailyCaveLayout::PlaceDistance(int32 Place, const FVector2D& At) const
@@ -570,6 +611,35 @@ float FDailyCaveLayout::CeilingAt(const FVector& Floor) const
 // What lies in the soil
 // =====================================================================================================================
 
+void FDailyCaveLayout::PlaceTreasure(FRandomStream& Rand)
+{
+	// Before everything else, so that it always finds its place: straight on or a little aside behind the far end
+	FVector Way;
+	OnTrack(TrackLength, &Way);
+	const float Ahead = FMath::Atan2(static_cast<float>(Way.Y), static_cast<float>(Way.X));
+	for (int32 Try = 0; Try < 600; ++Try)
+	{
+		FCaveRoom Room;
+		Room.Kind = ECaveRoom::Treasure;
+		Room.Radius = Try < 400 ? 205.f : 170.f;
+		const float Aside = Try < 200 ? 0.75f : 1.2f;
+		const float Angle = FMath::Clamp(Ahead + Rand.FRandRange(-Aside, Aside), -1.2f, 1.2f);
+		const float Soil = Try < 300 ? Rand.FRandRange(260.f, 420.f) : Rand.FRandRange(130.f, 260.f);
+		const FVector2D At = FVector2D(Rooms[1].At) + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (Rooms[1].Radius + Soil + Room.Radius);
+		if (SoilEdge(At) > -(Room.Radius + 50.f) || OpenDistance(At) < Room.Radius + 110.f)
+		{
+			continue;
+		}
+		Room.At = FVector(At, FloorZ(At));
+		Room.Height = 330.f;
+		Room.Yaw = FMath::RadiansToDegrees(Angle); // its far wall lies ahead of whoever digs in
+		FCavePlace Place;
+		Place.Room = Rooms.Add(Room);
+		Places.Add(Place);
+		return;
+	}
+}
+
 void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& Order)
 {
 	auto Anywhere = [&]() { return FVector2D(Rand.FRandRange(static_cast<float>(SoilMin.X), static_cast<float>(SoilMax.X)), Rand.FRandRange(static_cast<float>(SoilMin.Y), static_cast<float>(SoilMax.Y))); };
@@ -612,7 +682,7 @@ void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& O
 		}
 		const float Clear = Try < 3000 ? 185.f : 140.f;
 		const TArray<FVector2D> Round = RoundLine(Line, 4);
-		if (Round.ContainsByPredicate([&](const FVector2D& P) { return OpenDistance(P) < WayHalf + Clear || SoilEdge(P) > -(WayHalf + (Try < 3000 ? 60.f : 25.f)); }))
+		if (Round.ContainsByPredicate([&](const FVector2D& P) { return OpenDistance(P) < WayHalf + Clear || SoilEdge(P) > -(WayHalf + (Try < 3000 ? 60.f : 25.f)) || ZoneAt(P) == ECaveZone::Entrance; }))
 		{
 			continue;
 		}
@@ -623,8 +693,12 @@ void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& O
 	}
 
 	// ---- hidden rooms and gas pockets ----
+	// G-227: the first one lies half way, further ones with stones in them deep in; none at the entrance
+	bool bFirst = true;
 	for (const ECaveRoom Kind : Order.HiddenRooms)
 	{
+		const bool bHalfWay = !IsGasRoom(Kind) && bFirst;
+		bFirst &= !bHalfWay;
 		for (int32 Try = 0; Try < 6000; ++Try)
 		{
 			FCaveRoom Room;
@@ -633,6 +707,11 @@ void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& O
 			const FVector2D At = Anywhere();
 			// Later tries come nearer to the other places, never so near that the wall between them is thin
 			if (SoilEdge(At) > -(Room.Radius + 60.f) || OpenDistance(At) < Room.Radius + (Try < 1800 ? 185.f : 110.f))
+			{
+				continue;
+			}
+			const ECaveZone Zone = ZoneAt(At);
+			if (Zone == ECaveZone::Entrance || (Try < 4000 && (bHalfWay ? Zone != ECaveZone::Middle : Kind == ECaveRoom::Loot && Zone != ECaveZone::Deep)))
 			{
 				continue;
 			}
@@ -654,13 +733,24 @@ bool FDailyCaveLayout::RockNear(const FVector2D& At, float Distance) const
 
 void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Order)
 {
+	int32 EntranceLeft = Order.EntranceStone;
 	auto Put = [&](const FVector2D& At, uint8 Size, float Scale, float Gap)
 	{
+		// G-227: the entrance has only a part of the day's stone
+		const bool bEntrance = ZoneAt(At) == ECaveZone::Entrance;
+		while (bEntrance && Size > 0 && Order.StoneBySize[Size] > EntranceLeft)
+		{
+			--Size;
+		}
+		if (bEntrance && Order.StoneBySize[Size] > EntranceLeft)
+		{
+			return false;
+		}
 		FCaveRock Rock;
 		Rock.Scale = Scale;
 		Rock.Size = Size;
 		const float Radius = Rock.Radius();
-		if (At.Size() < HallRadius + 60.f + Radius || RockNear(At, Radius + Gap) || NearTrack(At, 80.f + Radius))
+		if (At.Size() < HallRadius + 60.f + Radius || RockNear(At, Radius + Gap) || NearTrack(At, BesideTrack + Radius))
 		{
 			return false; // the hall and the track stay free
 		}
@@ -668,6 +758,7 @@ void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Or
 		Rock.Yaw = Rand.FRandRange(0.f, 360.f);
 		Rock.Variant = static_cast<uint8>(Rand.RandRange(0, 1));
 		Rocks.Add(Rock);
+		EntranceLeft -= bEntrance ? Order.StoneBySize[Size] : 0;
 		return true;
 	};
 	auto AnySize = [&Rand]()
@@ -697,10 +788,14 @@ void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Or
 	// 2. The treasure room: stones side by side
 	for (const FCaveRoom& Room : Rooms)
 	{
-		if (Room.Kind == ECaveRoom::Loot)
+		if (Room.Kind == ECaveRoom::Loot || Room.Kind == ECaveRoom::Treasure)
 		{
 			for (int32 i = 0; i < 5; ++i)
 			{
+				if (Room.Kind == ECaveRoom::Treasure && (i == 2 || i == 3))
+				{
+					continue; // G-227: the side one digs in from; the prize must get out there
+				}
 				const float Angle = FMath::DegreesToRadians(Room.Yaw + 72.f * i);
 				const uint8 Size = i % 5 == 0 ? 2 : (i < 3 ? 1 : 0);
 				Put(FVector2D(Room.At) + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (Room.Radius - RockRadius[Size] * 0.35), Size, Rand.FRandRange(0.85f, 1.05f), -12.f);
@@ -729,11 +824,81 @@ void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Or
 		const float Side = (Rand.FRand() < 0.5f ? -1.f : 1.f) * Rand.FRandRange(125.f, 185.f);
 		const FVector2D At = FVector2D(P) + FVector2D(-Way.Y, Way.X).GetSafeNormal() * Side;
 		const bool bClear = !Rocks.ContainsByPredicate([&At](const FCaveRock& R) { return R.bLoose && FVector2D::Distance(At, FVector2D(R.At)) < 90.0; });
-		if (bClear && Put(At, 0, Rand.FRandRange(0.7f, 0.95f), 8.f))
+		if (bClear && ZoneAt(At) != ECaveZone::Entrance && Put(At, 0, Rand.FRandRange(0.7f, 0.95f), 8.f))
 		{
 			Rocks.Last().bLoose = true;
 			Rocks.Last().CeilingZ = CeilingAt(Rocks.Last().At);
 		}
+	}
+}
+
+void FDailyCaveLayout::PlaceBeds(const FDailyCaveOrder& Order)
+{
+	FRandomStream Luck(Order.Seed ^ 0x2f3b71); // of its own: other odds do not move a single stone
+	auto IsPeel = [&Order](uint8 Bed) { return Order.Beds.IsValidIndex(Bed) && Order.Beds[Bed].bPeel; };
+	auto InRoomOf = [this](const FCaveRock& R, ECaveRoom Kind)
+	{
+		return Rooms.ContainsByPredicate([&R, Kind](const FCaveRoom& Room) { return Room.Kind == Kind && FVector2D::Distance(FVector2D(Room.At), FVector2D(R.At)) < Room.Radius + 30.f; });
+	};
+	for (FCaveRock& R : Rocks)
+	{
+		const ECaveZone Zone = ZoneAt(FVector2D(R.At));
+		const float More = InRoomOf(R, ECaveRoom::Loot) || InRoomOf(R, ECaveRoom::Treasure) ? Order.RichRoom : 1.f;
+		float Roll = Luck.FRand() * 100.f;
+		for (int32 i = 0; i < Order.Beds.Num(); ++i)
+		{
+			// Crystals need a stone with veins; at the entrance only small stones ever hold something
+			if (Order.Beds[i].bPeel ? R.Size == 0 || Zone != ECaveZone::Deep : Zone == ECaveZone::Entrance && R.Size > 0)
+			{
+				continue;
+			}
+			Roll -= Order.Beds[i].Percent[static_cast<int32>(Zone)] * More;
+			if (Roll < 0.f)
+			{
+				R.Bed = static_cast<uint8>(i);
+				break;
+			}
+		}
+	}
+
+	// Every day one crystal looks out of the wall of the deep corridor, and one stands in the last room
+	float All = 0.f;
+	for (const FCaveBedOdds& Bed : Order.Beds)
+	{
+		All += Bed.bPeel ? Bed.Percent[2] : 0.f;
+	}
+	if (All <= 0.f)
+	{
+		return;
+	}
+	for (const bool bLastRoom : { false, true })
+	{
+		TArray<int32> Choices;
+		bool bHas = false;
+		for (int32 i = 0; i < NumFixedRocks; ++i)
+		{
+			const FCaveRock& R = Rocks[i];
+			if (R.Size > 0 && ZoneAt(FVector2D(R.At)) == ECaveZone::Deep && (bLastRoom ? InRoomOf(R, ECaveRoom::Treasure) : OpenDistance(FVector2D(R.At), false) < 0.5f * R.Radius()))
+			{
+				Choices.Add(i);
+				bHas |= IsPeel(R.Bed);
+			}
+		}
+		if (bHas || Choices.Num() == 0)
+		{
+			continue;
+		}
+		float Roll = Luck.FRand() * All;
+		uint8 Bed = FCaveRock::Plain;
+		for (int32 i = 0; i < Order.Beds.Num() && Roll >= 0.f; ++i)
+		{
+			if (Order.Beds[i].bPeel && Order.Beds[i].Percent[2] > 0.f)
+			{
+				Roll -= Order.Beds[i].Percent[2];
+				Bed = static_cast<uint8>(i);
+			}
+		}
+		Rocks[Choices[Luck.RandRange(0, Choices.Num() - 1)]].Bed = Bed;
 	}
 }
 
@@ -742,7 +907,8 @@ void FDailyCaveLayout::PlaceFinds(FRandomStream& Rand, const FDailyCaveOrder& Or
 	for (int32 Try = 0; Try < 5000 && Finds.Num() < Order.BuriedFinds; ++Try)
 	{
 		const FVector2D At(Rand.FRandRange(static_cast<float>(SoilMin.X), static_cast<float>(SoilMax.X)), Rand.FRandRange(static_cast<float>(SoilMin.Y), static_cast<float>(SoilMax.Y)));
-		if (SoilEdge(At) < -100.f && OpenDistance(At) > 170.f && !RockNear(At, 60.f) && !Finds.ContainsByPredicate([&At](const FVector& F) { return FVector2D::Distance(At, FVector2D(F)) < 500.0; }))
+		// G-227: absurd things lie half way, neither at the entrance nor deep in
+		if (SoilEdge(At) < -100.f && OpenDistance(At) > 170.f && ZoneAt(At) == ECaveZone::Middle && !RockNear(At, 60.f) && !Finds.ContainsByPredicate([&At](const FVector& F) { return FVector2D::Distance(At, FVector2D(F)) < 500.0; }))
 		{
 			Finds.Add(FVector(At, FloorZ(At)));
 		}
@@ -789,9 +955,26 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 			continue; // the frames fit the corridor only
 		}
 		AddProp(ECaveProp::Arch, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P, FVector(0.8f, 0.63f, 0.80f)));
-		if (Frame++ % 2 == 0)
+		++Frame;
+		if (ZoneAt(FVector2D(P)) == ECaveZone::Entrance)
 		{
-			AddLamp(P + FVector(0.0, 0.0, 292.0), false, INDEX_NONE);
+			if (Frame % 2 == 1)
+			{
+				AddLamp(P + FVector(0.0, 0.0, 292.0), false, INDEX_NONE);
+			}
+			continue;
+		}
+		// G-227: further in only old lanterns still burn, faint, on one post of each frame: they draw one on into the dark
+		const FVector Across = FVector(-Way.Y, Way.X, 0.0).GetSafeNormal();
+		for (const float Side : { Frame % 2 == 0 ? 1.f : -1.f, Frame % 2 == 0 ? -1.f : 1.f })
+		{
+			const FVector Hook = P + Across * (Side * 187.f) + FVector(0.0, 0.0, 212.0); // the inner face of the post
+			if (RockAt(Hook - Across * (Side * 20.f) - FVector(0.0, 0.0, 25.0)) < 0.f && !RockNear(FVector2D(Hook), 10.f))
+			{
+				WallLanterns.Add(FTransform((-Across * Side).Rotation(), Hook));
+				Lights.Add({ Hook - Across * (Side * 34.f) - FVector(0.0, 0.0, 30.0), ELight::Old, INDEX_NONE });
+				break;
+			}
 		}
 	}
 
@@ -803,7 +986,7 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 	{
 		FVector Way;
 		const FVector P = OnTrack(630.f, &Way);
-		AddProp(ECaveProp::Lever, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P + FVector(-Way.Y, Way.X, 0.0) * 118.0));
+		AddProp(ECaveProp::Lever, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P + FVector(-Way.Y, Way.X, 0.0) * 135.0));
 		AddProp(ECaveProp::Crates, FTransform(FRotator(0.f, 20.f, 0.f), FVector(-395.f, 170.f, -4.f)));
 		AddProp(ECaveProp::Sacks, FTransform(FRotator(0.f, 65.f, 0.f), FVector(-400.f, -150.f, -4.f)));
 	}

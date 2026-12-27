@@ -7,15 +7,37 @@
 #include "CoreMinimal.h"
 #include "Math/RandomStream.h"
 
-/** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. Loot: rocks side by side. Old: chest and old cart. */
-enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas };
+/** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. Loot: rocks side by side. Old: chest and old cart.
+ *  Treasure (G-227): every day one, in the soil behind the far end of the corridor: the big prize stands in it. */
+enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas, Treasure };
+
+/** G-227: how far in a place is, not how much has been dug, decides what lies there */
+enum class ECaveZone : uint8 { Entrance, Middle, Deep };
 
 inline bool IsGasRoom(ECaveRoom Kind) { return Kind == ECaveRoom::QuickGas || Kind == ECaveRoom::HeavyGas; }
+
+/** G-227: how often stones hold one of the finds (percent, by ECaveZone) */
+struct FCaveBedOdds
+{
+	float Percent[3] = { 0.f, 0.f, 0.f };
+	/** A crystal that has to be peeled out: only in stones that are big enough for veins */
+	bool bPeel = false;
+};
 
 /** What the plan needs to know about the day and the team */
 struct FDailyCaveOrder
 {
 	int32 Seed = 1;
+	/** G-227: where the two deeper zones begin (part of the way from the elevator to the far end) */
+	float MiddleFrom = 0.25f;
+	float DeepFrom = 0.65f;
+	/** Rows of DT_CaveLuck */
+	TArray<FCaveBedOdds> Beds;
+	/** In a room full of stones finds are so much more likely */
+	float RichRoom = 2.f;
+	/** What a stone gives by size, and how much of it all stones of the entrance may give together */
+	int32 StoneBySize[3] = { 1, 2, 4 };
+	int32 EntranceStone = 14;
 	/** G-66: from the elevator to the far end of the main corridor (cm, as the crow flies) */
 	float LineLength = 6600.f;
 	/** G-66: how deep the soil is on both sides of the corridor (cm) */
@@ -80,6 +102,9 @@ struct FCaveRock
 	/** Still in the ceiling at the start of the day; a tremor lets it fall */
 	bool bLoose = false;
 	float CeilingZ = 300.f;
+	/** G-227: the find in it (row of DT_CaveLuck). It belongs to the plan: everybody sees the same bed before the first blow */
+	static constexpr uint8 Plain = 255;
+	uint8 Bed = Plain;
 
 	/** Half its width on the ground */
 	float Radius() const;
@@ -134,7 +159,9 @@ public:
 	/** Old carts and chests that only stand there (the cart that rolls is an actor of its own, ABrakeCart) */
 	TArray<FCaveCart> Carts;
 	TArray<FTransform> Props[static_cast<int32>(ECaveProp::Count)];
-	enum class ELight : uint8 { Lantern, Blue, QuickVent, HeavyVent };
+	/** G-227: old lanterns on the timber of the two deeper zones; X = away from the post */
+	TArray<FTransform> WallLanterns;
+	enum class ELight : uint8 { Lantern, Blue, Old, QuickVent, HeavyVent };
 	/** Place = shines only when that hidden place is open (INDEX_NONE = always) */
 	struct FLight { FVector At; ELight Kind; int32 Place; };
 	TArray<FLight> Lights;
@@ -150,6 +177,9 @@ public:
 	bool NearTrack(const FVector2D& At, float Distance) const;
 	/** G-157: the place in the middle of the track that is nearest to this one */
 	FVector NearestOnTrack(const FVector2D& At) const;
+	/** G-227: 0 = at the elevator .. 1 = at the far end of the track, for any place beside it too */
+	float DepthAt(const FVector2D& At) const;
+	ECaveZone ZoneAt(const FVector2D& At) const;
 
 	// ---- the rock ----
 	/** The floor is the same everywhere, so every tunnel meets the others at the right height */
@@ -196,12 +226,19 @@ private:
 	TArray<int32> SegmentsOf;
 	FVector NoiseShift = FVector::ZeroVector;
 	float SoilDepth = 700.f;
+	/** G-227: behind the far end the soil is deeper, so that its last room is not right behind the wall */
+	float BottomDepth = 950.f;
+	float BottomX = 6600.f;
+	float MiddleFrom = 0.25f;
+	float DeepFrom = 0.65f;
 	FVector2D EdgeShift = FVector2D::ZeroVector;
 
 	int32 AddCorridor(const TArray<FVector2D>& Line, float HalfWidth, float Height, bool bMain);
 	void MakeTrack();
+	void PlaceTreasure(FRandomStream& Rand);
 	void PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Order);
+	void PlaceBeds(const FDailyCaveOrder& Order);
 	void PlaceFinds(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void AddProp(ECaveProp Prop, const FTransform& At) { Props[static_cast<int32>(Prop)].Add(At); }

@@ -1,5 +1,5 @@
-Name,DisplayName,ItemId,Chance,Category,BaseValue,Color,bTellEverybody,Mesh
-Silver,"Gümüş",SilverOre,18,Contraband,45,"(R=0.75,G=0.85,B=1.0,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver
-Gold,"Altın",GoldNugget,6,Contraband,70,"(R=1.0,G=0.62,B=0.08,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold
-Diamond,"Elmas",Diamond,0.25,Contraband,320,"(R=0.25,G=0.9,B=1.0,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond
-Emerald,"Zümrüt",Emerald,0.1,Contraband,380,"(R=0.05,G=1.0,B=0.25,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald
+Name,DisplayName,ItemId,ChanceEntrance,ChanceMiddle,ChanceDeep,bPeel,Category,BaseValue,Color,bTellEverybody,Mesh,Nest,Strips
+Silver,Gümüş,SilverOre,6,16,10,False,Contraband,45,"(R=0.75,G=0.85,B=1.0,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver,None,/Game/Art/DailyCave/MI_CaveBed_Silver.MI_CaveBed_Silver
+Gold,Altın,GoldNugget,0,7,12,False,Contraband,70,"(R=1.0,G=0.62,B=0.08,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold,None,/Game/Art/DailyCave/MI_CaveBed_Gold.MI_CaveBed_Gold
+Diamond,Elmas,Diamond,0,0,3.5,True,Contraband,320,"(R=0.25,G=0.9,B=1.0,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond,/Game/Art/DailyCave/SM_CaveBed_Diamond.SM_CaveBed_Diamond,None
+Emerald,Zümrüt,Emerald,0,0,2.5,True,Contraband,380,"(R=0.05,G=1.0,B=0.25,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald,/Game/Art/DailyCave/SM_CaveBed_Emerald.SM_CaveBed_Emerald,None

@@ -26,7 +26,7 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 | İş Kolu | Normal Kota Ürünü | Nadir / Kaçak Buluntu (Örnek) | Mini Mekanik |
 | :--- | :--- | :--- | :--- |
 | **Odunculuk** | Odun, kereste | Altın kesesi, nadir reçine | Balta açısı & devrilme yönü |
-| **Madencilik** | Taş, kömür, demir | Elmas, uranyum parçası | Zayıf noktaya ritmik kazma vuruşu |
+| **Madencilik** | Taş | Gümüş, altın; en derinde elmas, zümrüt | Derine inme, yatağı kırmadan önce tanıma, parlayan çatlağa isabetli vuruş |
 | **Tarım** | Saman, patates, mısır | Yasaklı egzotik bitki | Ekim, sulama & hasat zamanlaması |
 | **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke | Olta gerilimi & zamanlama barı |
 

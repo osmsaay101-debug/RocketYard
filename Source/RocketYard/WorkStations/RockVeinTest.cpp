@@ -137,6 +137,58 @@ bool FRYRockVeinTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// G-228: crystals. The glowing crack always opens beside them, never on them
+	const FDailyCaveRow Peeling;
+	for (int32 n = 0; n < 4; ++n)
+	{
+		const FString Name = FString(Names[n]) + TEXT(", crystals: ");
+		const FRockShape& Shape = *FRockShape::Of(1 + n / 2, n % 2);
+		const FTransform Stone(FRotator(0.f, 25.f * n, 0.f), FVector(100.0, 50.0, -4.0), FVector(0.95));
+		const float NestReach = Peeling.GemReach * (n < 2 ? 0.9f : 1.25f);
+		int32 Beside = 0;
+		for (int32 Seed = 1; Seed <= 40; ++Seed)
+		{
+			const TArray<int32> Nests = FRockVein::Nests(Shape, Stone, 1 + n / 2, Seed * 7919, Seed);
+			TestEqual(Name + TEXT("so many nests"), Nests.Num(), n < 2 ? 3 : 4);
+			TestTrue(Name + TEXT("the same ones everywhere"), Nests == FRockVein::Nests(Shape, Stone, 1 + n / 2, Seed * 7919, Seed));
+			FRockVeinAsk Ask;
+			Ask.Seed = Seed;
+			Ask.NestClear = Peeling.GemVeinReach + NestReach + 1.f;
+			TArray<FVector> Points;
+			for (const int32 Slot : Nests)
+			{
+				Ask.Nests.Add(Shape.GetSlot(Slot).Spot);
+				Points.Add(Shape.GetSlot(Slot).Spot);
+			}
+			for (int32 Side = 0; Side < 4; ++Side) // from every side one of them is to be seen
+			{
+				const FVector Eye = FRotator(0.f, 90.f * Side, 0.f).Vector();
+				Beside += Nests.ContainsByPredicate([&](int32 Slot) { return FVector::DotProduct(Shape.GetSlot(Slot).Normal, Eye) > 0.1; }) ? 1 : 0;
+			}
+			const int32 Vein = FRockVein::Choose(Shape, Stone, Ask, Everywhere);
+			if (!TestTrue(Name + TEXT("there is room for a crack beside them"), Shape.HasSlot(Vein)))
+			{
+				continue;
+			}
+			// Precise: anywhere in the glowing crack is never a blow on a crystal. Rough: right onto a crystal
+			const FVector Spot = Shape.GetSlot(Vein).Spot;
+			const FVector In = -Shape.GetSlot(Vein).Normal;
+			int32 Struck = INDEX_NONE;
+			TestTrue(Name + TEXT("a precise blow is in the crack"), FRockVein::Peel(Spot, In, &Spot, Peeling.GemVeinReach, Points, NestReach, Struck) == FRockVein::EPeel::Crack && Struck == INDEX_NONE);
+			for (int32 k = 0; k < Points.Num(); ++k)
+			{
+				TestTrue(Name + TEXT("a blow on a crystal meets that crystal"), FRockVein::Peel(Points[k], -Shape.GetSlot(Nests[k]).Normal, &Spot, Peeling.GemVeinReach, Points, NestReach, Struck) == FRockVein::EPeel::Crystal && Struck == k);
+			}
+			TestTrue(Name + TEXT("without a crack in reach nothing is precise"), FRockVein::Peel(Spot, In, nullptr, Peeling.GemVeinReach, Points, NestReach, Struck) == FRockVein::EPeel::Rough);
+		}
+		TestTrue(FString::Printf(TEXT("%sone of them looks at whoever comes (%d of 160)"), *Name, Beside), Beside > 145);
+	}
+	TestEqual(TEXT("only precise blows: perfect"), FRockVein::PeelWear(0, 12, 12, 0.6f, 3), 0);
+	TestEqual(TEXT("one blow beside, all others precise: still perfect"), FRockVein::PeelWear(0, 12, 13, 0.6f, 3), 0);
+	TestEqual(TEXT("one blow on the crystal: cracked"), FRockVein::PeelWear(1, 12, 13, 0.6f, 3), 1);
+	TestEqual(TEXT("hammered anywhere: cracked"), FRockVein::PeelWear(0, 3, 12, 0.6f, 3), 1);
+	TestEqual(TEXT("hammered onto the crystals: worst"), FRockVein::PeelWear(12, 0, 12, 0.6f, 3), 3);
+
 	// What a blow counts, and when a find comes out whole
 	TestEqual(TEXT("beside the vein"), FRockVein::Points(false, false, 3), 1);
 	TestEqual(TEXT("on the vein"), FRockVein::Points(true, false, 3), 3);
