@@ -59,9 +59,10 @@ namespace RYSearch
 		double Waited = 0;     // the detector has stood still for him
 		bool bLearns = false;
 		int CaughtAt = -1;
+		double StoodAt = 0;
 
-		/** The detector's own clock: it stands while it waits for him */
-		double Now() const { return Time() - Waited; }
+		/** The detector's own clock: it stands while it waits for him, and when it has found something */
+		double Now() const { return (CaughtAt >= 0 ? StoodAt : Time()) - Waited; }
 		double Along() const { return AlongAt(Now()); }
 		double AlongAt(double T) const
 		{
@@ -231,6 +232,7 @@ namespace RYSearch
 		bool AnySaved() const { return Zone[0].bSaved || Zone[1].bSaved || Zone[2].bSaved; }
 		void Caught(int Z, int Why)
 		{
+			StoodAt = Time();
 			CaughtAt = Z;
 			Event(EvCaught, Z, Why);
 			Finish(2, 0);
