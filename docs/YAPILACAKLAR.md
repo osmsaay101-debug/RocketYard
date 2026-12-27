@@ -311,28 +311,28 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
 
 Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envantere gelmesin; siparişten sonraki gece helikopter yanardağın deliğinden bıraksın, oyuncular parçaları tek tek taşıyıp iskeleden rokete taksın, her parçanın takma oyunu kendine özgü ve 3B olsun.
 
-- [x] **G-216** Roket mağarası temizlensin, roketin çevresine çıkılabilir iskele kurulsun — ✅ 2026-12-27 · Kişi 3 · @@SHA · PR #@@PR
+- [x] **G-216** Roket mağarası temizlensin, roketin çevresine çıkılabilir iskele kurulsun — ✅ 2026-12-27 · Kişi 3 · dbdd3c47 · PR #225
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/RocketSilo`, `Escape/RocketScaffold.*`
   - **Bitti sayılır:**
     - [x] Mağaradaki eski iskeleler ve işe yaramayan eşyalar kalktı.
     - [x] İskelenin her katına, elde parça varken de yürüyerek çıkılıyor; her parçanın yerine kol uzanıyor.
     - [x] Roket kalkarken iskele yolu kapatmıyor.
   - Not: Kat, merdiven ve köprü ölçüleri `RocketScaffold.cpp`, model `build_rocket_delivery_g216.py`. İki oyuncuyla otomatik denendi; elle oynanmadı.
-- [x] **G-217** Sipariş, helikopter ve yanardağdan gece bırakma — ✅ 2026-12-27 · Kişi 3 · @@SHA · PR #@@PR
+- [x] **G-217** Sipariş, helikopter ve yanardağdan gece bırakma — ✅ 2026-12-27 · Kişi 3 · dbdd3c47 · PR #225
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `Escape/RocketDelivery.*`, `BlackMarketShipBase.*`, `GS_IslandState.*`, `RY_SaveGame.*`
   - **Bitti sayılır:**
     - [x] Kara Borsa'dan alınan parça hemen gelmiyor, sipariş oluyor; sonraki gece helikopter getiriyor.
     - [x] Yük yanardağın deliğinden iniyor, sunucu ve istemci aynı şeyi görüyor.
     - [x] Sipariş ve inmiş ama takılmamış parçalar kayıttan geri geliyor; eski kayıtlardaki parçalar kaybolmuyor.
   - Not: Uçuş süreleri `FRocketDropPlan` (`RocketDelivery.h`). Satın alma, kayıt, yükleme ve gece uçuşu `test_g216_orders.py` ile denendi; elle oynanmadı.
-- [x] **G-218** Parçalar yükten alınıp elde taşınsın, yerine konsun — ✅ 2026-12-27 · Kişi 3 · @@SHA · PR #@@PR
+- [x] **G-218** Parçalar yükten alınıp elde taşınsın, yerine konsun — ✅ 2026-12-27 · Kişi 3 · dbdd3c47 · PR #225
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Escape/RocketCargo.*`, `Player/COMP_PrisonerCarry.*`
   - **Bitti sayılır:**
     - [x] Bir oyuncu bir seferde bir parça taşıyor; diğerleri elinde görüyor.
     - [x] Parça yalnız kendi yerine takılıyor, yer dünyada belli oluyor.
     - [x] Kaybolabilecek yere bırakılan parça geri geliyor.
   - Not: Taşıma hızı `HeldPace`, ekrandaki yeri `HeldTop` (`RocketCargo.cpp`). Elle oynanmadı.
-- [x] **G-219** Eski roket mini oyunları kalksın, her parçaya özgü 3B takma oyunu gelsin — ✅ 2026-12-27 · Kişi 3 · @@SHA · PR #@@PR
+- [x] **G-219** Eski roket mini oyunları kalksın, her parçaya özgü 3B takma oyunu gelsin — ✅ 2026-12-27 · Kişi 3 · dbdd3c47 · PR #225
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `Escape/RocketFit*.*`, `DT_RocketParts`
   - **Bitti sayılır:**
     - [x] Eski tezgâh ve 11 görev kodu yok.
