@@ -398,7 +398,6 @@ void ARocketSiteBase::BeginPlay()
 		LaunchButton->SetActorRelativeLocation(RedButton);
 	}
 
-	CrewTable = FRocketCrewRow::Table();
 	FlightTable = FRocketFlightRow::Table();
 	if (HasAuthority())
 	{
@@ -429,10 +428,6 @@ void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		LaunchButton->Destroy();
 	}
-	if (IsValid(HushShow))
-	{
-		HushShow->Destroy();
-	}
 	if (IsValid(PrelaunchFX))
 	{
 		PrelaunchFX->Destroy();
@@ -450,7 +445,6 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
 	DOREPLIFETIME(ARocketSiteBase, LaunchedAt);
-	DOREPLIFETIME(ARocketSiteBase, Hush);
 	DOREPLIFETIME(ARocketSiteBase, TaskLook);
 }
 
@@ -569,7 +563,6 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
-		UpdateHushView(DeltaSeconds);
 		SwitchPrelaunch(bLaunchCountdownActive && !bHasLaunched); // G-173
 	}
 
@@ -577,7 +570,6 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	ServerTickHush(DeltaSeconds);
 	if (!bHasLaunched && SeatedPrisoners.Num() > 0)
 	{
 		// Left the game, or his chair by another rule (admin camera, teleport)
@@ -860,8 +852,6 @@ void ARocketSiteBase::ApplyLoadedRocket(int32 InPartsMask, const TArray<FRYSaved
 	{
 		return;
 	}
-	HushLogic = FRYHushLogic(); // G-160: a loaded game begins quietly
-	PublishHush();
 	SetPartsMask(InPartsMask);
 	for (const FRYSavedChair& Chair : InChairs)
 	{

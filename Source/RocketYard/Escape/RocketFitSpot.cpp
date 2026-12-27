@@ -1,13 +1,11 @@
 #include "Escape/RocketFitSpot.h"
 
-#include "AI_And_Events/WatchRules.h"
 #include "Components/BoxComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RY_PersistTypes.h"
 #include "Engine/World.h"
 #include "Escape/RocketFitRules.h"
 #include "Escape/RocketFitView.h"
-#include "Escape/RocketHush.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
@@ -175,7 +173,6 @@ void ARocketFitSpot::ServerBeginWork(APC_PrisonerController* PC)
 	Player = PC;
 	Worker = Cast<ACH_Prisoner>(PC->GetPawn());
 	ServerGame.Reset();
-	WorkStart = FPlatformTime::Seconds();
 	bTakeNextGame = true; // the session makes the server's copy of the work first
 	const bool bBegan = Tactile->ServerBeginSession(this);
 	bTakeNextGame = false;
@@ -236,13 +233,10 @@ void ARocketFitSpot::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEv
 	switch (Event.Id)
 	{
 	case RYFit::EvSlip:
-		Site->ServerNoise(FWatchRulesRow::Get().RocketMiss);
 		Kind = RYFit::NumKnocks;
 		break;
 	case RYFit::EvKnock:
 		Kind = FMath::Clamp(FMath::RoundToInt32(Event.A), 0, RYFit::NumKnocks - 1);
-		// clicks and wet foam are nearly nothing, a hammer is heard
-		Site->ServerNoise(Kind == RYFit::KnClick || Kind == RYFit::KnWet || Kind == RYFit::KnRatchet ? FRocketCrewRow::Get().TurnNoise : FWatchRulesRow::Get().RocketWork);
 		break;
 	case RYFit::EvDone:
 		// The part goes on now, whoever watches the rocket sees it; leaving early takes nothing back
@@ -272,26 +266,6 @@ void ARocketFitSpot::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEn
 		Refresh();
 		ForceNetUpdate();
 	}
-}
-
-bool ARocketFitSpot::IsLoudSince(double Since) const
-{
-	return ServerGame && IsValid(Worker) && ServerGame->IsLoud() && WorkStart + ServerGame->Time() >= Since;
-}
-
-void ARocketFitSpot::ServerSetback()
-{
-	APC_PrisonerController* PC = Player.Get();
-	if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC); Tactile && Tactile->IsWorkingAt(this))
-	{
-		Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // notes down how far he was
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ürktün, son yaptığın söküldü.")), ENotifySeverity::Danger);
-	}
-	std::vector<uint8_t> Work(Fit.Work.GetData(), Fit.Work.GetData() + Fit.Work.Num());
-	RYFit::Setback(Number, Work);
-	Fit.Work = TArray<uint8>(Work.data(), static_cast<int32>(Work.size()));
-	Refresh();
-	ForceNetUpdate();
 }
 
 void ARocketFitSpot::Save(FRYSavedFit& Out) const
@@ -344,10 +318,6 @@ void ARocketFitSpot::Refresh()
 		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		Spawn.ObjectFlags |= RF_Transient;
 		View = GetWorld()->SpawnActor<ARocketFitView>(ARocketFitView::StaticClass(), GetActorTransform(), Spawn);
-		if (View && Site)
-		{
-			View->SetNoise(Site->GetNoise(), false);
-		}
 	}
 	if (View && !bWorksHere)
 	{
@@ -357,14 +327,6 @@ void ARocketFitSpot::Refresh()
 		Params(With);
 		Still->Start(1, std::vector<float>(With.GetData(), With.GetData() + With.Num()));
 		View->ShowOthers(Still);
-	}
-}
-
-void ARocketFitSpot::ShowNoise(float Loud, bool bJump)
-{
-	if (IsValid(View))
-	{
-		View->SetNoise(Loud, bJump && (bWorksHere || ShowsHere()));
 	}
 }
 
@@ -553,7 +515,7 @@ bool ARocketFitSpot::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 {
 	const URYTactileComponent* Tactile = URYTactileComponent::FindFor(Local);
 	const RYFit::FGame* Game = Tactile ? static_cast<const RYFit::FGame*>(Tactile->GetLocalTask()) : nullptr;
-	Out.bThin = true;
+	Out.bEdgeStrip = true;
 	if (!Game)
 	{
 		return true;
@@ -565,11 +527,6 @@ bool ARocketFitSpot::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 	{
 		Status = Note;
 		Out.StatusTone = NoteTone;
-	}
-	if (Site && Site->IsHushed())
-	{
-		Status = TEXT("Sus! Kıpırdama.");
-		Out.StatusTone = ERYTactileHudTone::Warn;
 	}
 	Out.Status = FText::FromString(Status);
 	return true;

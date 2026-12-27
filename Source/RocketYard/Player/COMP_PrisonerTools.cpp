@@ -1786,7 +1786,9 @@ void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
 	bPushHold = bHolds;
 	bPushHands = bHands;
 
-	const IRYTactileStation* Station = Tactile ? Cast<IRYTactileStation>(Tactile->GetActiveStation()) : nullptr;
+	// G-231: also while the ending of a hand game is still seen: the view stands at the work until then
+	const AActor* At = Tactile ? Tactile->GetActiveStation() : nullptr;
+	const IRYTactileStation* Station = Tactile ? Cast<IRYTactileStation>(At ? At : Tactile->GetEndingStation()) : nullptr;
 	const bool bStow = bHands || (Station && Station->TactilePutsToolAway());
 	const float Stowed = bStow ? 1.f : 0.f;
 	ToolStow = bToolOnBody ? Stowed : FMath::FInterpConstantTo(ToolStow, Stowed, DeltaSeconds, bStow ? 7.f : (bStrikes ? 10.f : 4.5f));

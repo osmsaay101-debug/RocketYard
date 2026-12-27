@@ -34,6 +34,7 @@ namespace
 	constexpr float PointerSize = 15.f; // G-128
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float EdgeLineWidth = 1000.f;    // G-174: a line at the lower edge never breaks before that
+	constexpr float StripHeight = 38.f;        // G-231: the strip on the edge, for work that needs the whole picture
 	// G-220: the signs of the rod and the net: where on the screen (left of the reel), how large
 	const FVector2D SignPlace(0.545, 0.56);
 	const FVector2D SignMouseSize(50.0, 65.0);
@@ -121,6 +122,7 @@ namespace
 		S.bPanelAside = false;
 		S.AsideHeight = 0.6f;
 		S.bThin = false;
+		S.bEdgeStrip = false;
 		S.BottomOffset = -1.f;
 		S.StatusTail = FText::GetEmpty();
 		S.Info = FRYTactileHudControl();
@@ -299,6 +301,7 @@ void UWBP_TactileHud::BuildLayout()
 	BuildInfoRow();
 	BuildTag();
 	BuildSigns();
+	BuildStrip();
 }
 
 void UWBP_TactileHud::BuildMeterRow(int32 Index)
@@ -384,21 +387,17 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 	Row.MarkerTail = AddFill(MarkBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_MarkTail"))), 1.f);
 }
 
-void UWBP_TactileHud::BuildControlRow(int32 Index)
+void UWBP_TactileHud::MakeKeyRow(FRYTactileHudControlRow& Row, const FString& Name, const FVector2D& Cap, int32 KeySize, int32 TextSize)
 {
 	UWidgetTree* Tree = WidgetTree;
-	FRYTactileHudControlRow& Row = ControlRows[Index];
-	const FString P = FString::Printf(TEXT("TactileHud_Ctrl%d"), Index);
-
-	Row.Root = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *P);
-	ControlBox->AddChildToWrapBox(Row.Root);
+	Row.Root = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *Name);
 	Row.Root->SetVisibility(ESlateVisibility::Collapsed);
 
-	USizeBox* CapSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(P + TEXT("_CapSize")));
-	CapSize->SetMinDesiredWidth(34.f);
-	CapSize->SetHeightOverride(30.f);
+	USizeBox* CapSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name + TEXT("_CapSize")));
+	CapSize->SetMinDesiredWidth(Cap.X);
+	CapSize->SetHeightOverride(Cap.Y);
 	Row.CapBox = CapSize;
-	Row.Cap = RYScrap::KeyTag(Tree, *(P + TEXT("_Cap")));
+	Row.Cap = RYScrap::KeyTag(Tree, *(Name + TEXT("_Cap")), FString(), KeySize);
 	Row.CapText = Cast<UTextBlock>(Row.Cap->GetContent());
 	CapSize->SetContent(Row.Cap);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(CapSize))
@@ -407,10 +406,62 @@ void UWBP_TactileHud::BuildControlRow(int32 Index)
 		S->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 	}
 
-	Row.Action = RYScrap::Text(Tree, *(P + TEXT("_Action")), 18, RYScrap::Ink);
+	Row.Action = RYScrap::Text(Tree, *(Name + TEXT("_Action")), TextSize, RYScrap::Ink);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(Row.Action))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
+	}
+}
+
+void UWBP_TactileHud::BuildControlRow(int32 Index)
+{
+	FRYTactileHudControlRow& Row = ControlRows[Index];
+	MakeKeyRow(Row, FString::Printf(TEXT("TactileHud_Ctrl%d"), Index), FVector2D(34.0, 30.0), 13, 18);
+	ControlBox->AddChildToWrapBox(Row.Root);
+}
+
+void UWBP_TactileHud::BuildStrip()
+{
+	UWidgetTree* Tree = WidgetTree;
+	USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TactileHud_Strip"));
+	Size->SetHeightOverride(StripHeight);
+	Size->SetVisibility(ESlateVisibility::Collapsed);
+	StripRoot = Size;
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(Size))
+	{
+		S->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+		S->SetAlignment(FVector2D(0.5f, 1.f));
+		S->SetPosition(FVector2D::ZeroVector);
+		S->SetAutoSize(true);
+	}
+	UBorder* Card = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_StripCard"));
+	Card->SetBrush(RYScrap::CardStrip());
+	Card->SetPadding(FMargin(26.f, 0.f));
+	Card->SetVerticalAlignment(VAlign_Center);
+	Size->SetContent(Card);
+	UHorizontalBox* Line = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_StripLine"));
+	Card->SetContent(Line);
+	auto Add = [Line](UWidget* W, float Right)
+	{
+		if (UHorizontalBoxSlot* S = Line->AddChildToHorizontalBox(W))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+			S->SetPadding(FMargin(0.f, 0.f, Right, 0.f));
+		}
+	};
+	StripTally.Build(Tree, TEXT("TactileHud_StripTally"), 24.f, RYScrap::Ink);
+	Add(StripTally.Root, 14.f);
+	UTextBlock* News = nullptr;
+	StripNews = RYScrap::PaintedLine(Tree, TEXT("TactileHud_StripNews"), 15, &News);
+	StripNews->SetPadding(FMargin(16.f, 1.f, 18.f, 3.f));
+	StripNews->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+	StripNewsText = News;
+	Add(StripNews, 18.f);
+	StripRows.SetNum(MaxControls);
+	for (int32 i = 0; i < MaxControls; ++i)
+	{
+		MakeKeyRow(StripRows[i], FString::Printf(TEXT("TactileHud_StripKey%d"), i), FVector2D(28.0, 24.0), 11, 16);
+		Add(StripRows[i].Root, i + 1 < MaxControls ? 16.f : 0.f);
 	}
 }
 
@@ -674,6 +725,12 @@ void UWBP_TactileHud::ApplyState()
 		ApplySigns(); // G-220: they are all there is
 		return;
 	}
+	bStripApplied = S.bEdgeStrip;
+	if (bStripApplied)
+	{
+		ApplyStrip();
+		return;
+	}
 
 	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
 	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied) || S.BottomOffset != BottomOffsetApplied) && PanelRoot)
@@ -811,6 +868,50 @@ void UWBP_TactileHud::ApplyState()
 	if (ControlSlot->GetPadding() != ControlPad)
 	{
 		ControlSlot->SetPadding(ControlPad);
+	}
+}
+
+void UWBP_TactileHud::ApplyStrip()
+{
+	const FRYTactileHudState& S = PolledState;
+	const bool bMarks = S.TallyOf > 0 && S.TallyOf <= FRYScrapTally::MaxMarks;
+	SetShown(StripTally.Root, bMarks, ESlateVisibility::SelfHitTestInvisible);
+	if (bMarks)
+	{
+		StripTally.Set(S.TallyDone, S.TallyOf);
+	}
+	if (!StripNewsText->GetText().ToString().Equals(S.Status.ToString(), ESearchCase::CaseSensitive))
+	{
+		StripNewsText->SetText(S.Status);
+		StripPop = 0.f;
+	}
+	SetShown(StripNews, !S.Status.IsEmpty());
+	RYScrap::PaintLine(StripNews, S.StatusTone);
+	ShownControls = FMath::Min(S.Controls.Num(), MaxControls);
+	for (int32 i = 0; i < MaxControls; ++i)
+	{
+		SetShown(StripRows[i].Root, i < ShownControls);
+		if (i < ShownControls)
+		{
+			ApplyControl(StripRows[i], S.Controls[i]);
+		}
+	}
+}
+
+void UWBP_TactileHud::AnimateStrip(float Dt)
+{
+	StripRoot->SetRenderOpacity(EaseOut(ShowAlpha));
+	StripPop = FMath::Min(StripPop + Dt / PopSeconds, 1.f);
+	const float Size = 1.f + 0.1f * (1.f - EaseOut(StripPop));
+	StripNews->SetRenderScale(FVector2D(Size, Size));
+	const float Glow = 0.5f + 0.5f * FMath::Sin(Time * 6.5f);
+	for (int32 i = 0; i < ShownControls; ++i)
+	{
+		if (StripRows[i].bLit)
+		{
+			RYScrap::LightKeyTag(StripRows[i].Cap, true, Glow);
+		}
+		StripRows[i].Root->SetRenderOpacity(StripRows[i].bLit ? 1.f : 0.6f);
 	}
 }
 
@@ -1084,7 +1185,8 @@ void UWBP_TactileHud::Animate(float Dt)
 	// fade and slide in / out
 	const float OldAlpha = ShowAlpha;
 	ShowAlpha = FMath::Clamp(ShowAlpha + (bWantVisible ? Dt : -Dt) / FadeSeconds, 0.f, 1.f);
-	SetShown(PanelRoot, ShowAlpha > 0.f && !bSignsApplied);
+	SetShown(PanelRoot, ShowAlpha > 0.f && !bSignsApplied && !bStripApplied);
+	SetShown(StripRoot, ShowAlpha > 0.f && !bSignsApplied && bStripApplied);
 	SetShown(SignRoot, ShowAlpha > 0.f && bSignsApplied);
 	if (ShowAlpha != OldAlpha)
 	{
@@ -1099,6 +1201,11 @@ void UWBP_TactileHud::Animate(float Dt)
 	if (bSignsApplied)
 	{
 		AnimateSigns(Dt);
+		return;
+	}
+	if (bStripApplied)
+	{
+		AnimateStrip(Dt);
 		return;
 	}
 
@@ -1174,7 +1281,8 @@ FString UWBP_TactileHud::GetShownSubtitle() const
 
 FString UWBP_TactileHud::GetShownStatus() const
 {
-	return StatusText ? StatusText->GetText().ToString() : FString();
+	const UTextBlock* Shown = bStripApplied ? StripNewsText.Get() : StatusText.Get();
+	return Shown ? Shown->GetText().ToString() : FString();
 }
 
 FString UWBP_TactileHud::GetShownTag() const

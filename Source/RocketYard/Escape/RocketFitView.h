@@ -1,5 +1,5 @@
 // Rocket Yard - G-219: what is seen of the twelve fitting games (Escape/RocketFitRules.h): the board at the part's place on the rocket, its
-// loose things, the worker's gloved hands and the tin can that rattles when it gets too loud. It only draws what the rules say.
+// loose things and the worker's hands. It only draws what the rules say.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -54,8 +54,6 @@ public:
 	void ShowWorker(const RYFit::FGame& Game, float DeltaSeconds);
 	/** The other machines, whenever the state changed */
 	void ShowOthers(const TSharedPtr<RYFit::FGame>& Game);
-	/** Every machine: how loud it is in the silo, 0..1; bJump: all of a sudden */
-	void SetNoise(float Loud, bool bJump);
 
 	/** The worker's machine: sounds, sparks and a jolt for an event of the game. OutNote: a word for the strip, or empty */
 	void GameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const RYFit::FGame& Game, FString& OutNote, ERYTactileHudTone& OutTone);
@@ -67,31 +65,40 @@ public:
 private:
 	void Draw(const RYFit::FGame& Game, bool bHands);
 	void DrawSpring(const RYFit::FGame& Game, bool bHands);
-	void DrawBlister(const RYFit::FGame& Game, bool bHands);
-	void DrawWedge(const RYFit::FGame& Game, bool bHands);
-	void DrawStretch(const RYFit::FGame& Game, bool bHands);
-	void DrawLower(const RYFit::FGame& Game, bool bHands);
+	void DrawSeam(const RYFit::FGame& Game, bool bHands);
+	void DrawSill(const RYFit::FGame& Game, bool bHands);
+	void DrawRivet(const RYFit::FGame& Game, bool bHands);
+	void DrawCone(const RYFit::FGame& Game, bool bHands);
 	void DrawPorthole(const RYFit::FGame& Game, bool bHands);
 	void DrawPipes(const RYFit::FGame& Game, bool bHands);
 	void DrawLeak(const RYFit::FGame& Game, bool bHands);
 	void DrawRoll(const RYFit::FGame& Game, bool bHands);
 	void DrawJacks(const RYFit::FGame& Game, bool bHands);
 	void DrawTune(const RYFit::FGame& Game, bool bHands);
-	void DrawPuff(const RYFit::FGame& Game, bool bHands);
+	void DrawIgnite(const RYFit::FGame& Game, bool bHands);
 
 	void KnockSound(int32 Kind, const FVector& Where, bool bNear);
 	/** Shows one more of this model for this frame */
 	UStaticMeshComponent* Put(const TCHAR* Mesh, const FTransform& Where);
 	void Tint(UStaticMeshComponent* Piece, const FLinearColor& Color, float Glow);
-	/** A gloved hand round a bar at Grip that runs along Thumb; the arm goes toward Elbow */
-	void PutGlove(const FVector& Grip, const FVector& Thumb, const FVector& Elbow, bool bLeft = false);
-	/** The hammer whose face rests on Contact and strikes along Strike; Lift 0 on it .. 1.4 far back */
-	void PutHammer(const FVector& Contact, const FVector& Strike, const FVector& HandleTo, double Lift);
+	/** A gloved hand round a bar at Grip that runs along Thumb; the arm in its sleeve comes in over the lower edge of the picture on that side */
+	void PutHand(const FVector& Grip, const FVector& Thumb, bool bLeft = false);
+	/** The hammer waits at the lower right edge of the picture; only for a blow (Since: s since then) its face falls on Contact, along Strike */
+	void PutHammer(const FVector& Contact, const FVector& Strike, const FVector& HandleTo, double Since);
+	/** A tool whose tip is at Tip, in the right hand */
+	void PutTool(const TCHAR* Mesh, const FVector& Tip);
+	/** A shining ring round what is to be done next */
+	void PutMark(const FVector& Where, double Size, const FLinearColor& Color, bool bBeats = true);
+	/** A hose or a lead along the curve A, B, C, D, of bits that are 1 cm long */
+	void PutLine(const TCHAR* Bit, const FVector& A, const FVector& B, const FVector& C, const FVector& D, int32 Count);
+	/** Something burns there in this frame */
+	void Shine(const FVector& Where, const FLinearColor& Color, float Candelas);
 	/** Glides Now to Goal; at once on a board that has just been laid */
 	float Slide(float& Now, double Goal, float Speed) const;
 	FVector ToWorld(const FVector& OnBoard) const { return GetActorTransform().TransformPosition(OnBoard); }
 
 	UPROPERTY() TObjectPtr<class UPointLightComponent> WorkLight;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> WorkGlow;
 	UPROPERTY(Transient)
 	TMap<FName, FRocketFitPieces> Pieces;
 	/** Drawn with a colour of its own in this frame */
@@ -111,10 +118,7 @@ private:
 	float Step = 0.f;
 	double Clock = 0.0;
 
-	FRYSpring CanSwing, CanSway;
-	FRYSoundThrottle CanSound, WetSound, ClickSound;
-	float Noise = 0.f;
-	float CanTimer = 0.f;
+	FRYSoundThrottle WetSound, ClickSound, ArcSound;
 
 	TSharedPtr<RYFit::FGame> Shown;
 	/** Seconds the others' picture still moves */

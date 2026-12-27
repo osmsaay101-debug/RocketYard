@@ -139,6 +139,12 @@ private:
 	void BuildLayout();
 	void BuildMeterRow(int32 Index);
 	void BuildControlRow(int32 Index);
+	/** A key and what it does, Row.Root is put in place by the caller */
+	void MakeKeyRow(FRYTactileHudControlRow& Row, const FString& Name, const FVector2D& Cap, int32 KeySize, int32 TextSize);
+	/** G-231: the low strip at the edge of the screen */
+	void BuildStrip();
+	void ApplyStrip();
+	void AnimateStrip(float Dt);
 	void BuildInfoRow();
 	void BuildTag();
 	/** G-220: the signs beside the hands: mouse, arrow, ring, a word */
@@ -188,6 +194,11 @@ private:
 
 	UPROPERTY(Transient) TArray<FRYTactileHudMeterRow> MeterRows;
 	UPROPERTY(Transient) TArray<FRYTactileHudControlRow> ControlRows;
+	UPROPERTY(Transient) TObjectPtr<UWidget> StripRoot;
+	UPROPERTY(Transient) FRYScrapTally StripTally;
+	UPROPERTY(Transient) TObjectPtr<UBorder> StripNews;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> StripNewsText;
+	UPROPERTY(Transient) TArray<FRYTactileHudControlRow> StripRows;
 	UPROPERTY(Transient) FRYTactileHudControlRow InfoRow;
 	UPROPERTY(Transient) TObjectPtr<UBorder> TagTape;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TagText;
@@ -208,6 +219,8 @@ private:
 	float BottomOffsetApplied = -1.f;
 	bool bThinApplied = false;
 	bool bSignsApplied = false;
+	bool bStripApplied = false;
+	float StripPop = 1.f;
 	bool bSignBeside = false; // G-223: the ring lies round a thing
 	ERYMouseSign MouseShown = ERYMouseSign::None;
 	int32 SignRingFrame = -1;

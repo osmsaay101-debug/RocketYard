@@ -1,5 +1,5 @@
 """
-G-216..G-219: fills DT_RocketParts and DT_RocketCrew from their CSV files and imports the helicopter's sound
+G-216..G-219: fills DT_RocketParts from its CSV file and imports the helicopter's sound
 (Tools/Audio/make_drop_heli_sound_g217.py). Can run again. Models: import_rocket_delivery_g216.py, import_rocket_fit_g216.py.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_g216_rocket.py"
@@ -10,7 +10,7 @@ import unreal
 
 EAL, F = unreal.EditorAssetLibrary, unreal.DataTableFunctionLibrary
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-for name in ("DT_RocketParts", "DT_RocketCrew"):
+for name in ("DT_RocketParts",):
     dt = EAL.load_asset("/Game/Data/" + name)
     ok = F.fill_data_table_from_csv_file(dt, os.path.join(ROOT, "Content", "Data", name + ".csv"))
     unreal.log_warning("VV %s ok=%s saved=%s rows=%d" % (name, ok, EAL.save_loaded_asset(dt, False), len(F.get_data_table_row_names(dt))))

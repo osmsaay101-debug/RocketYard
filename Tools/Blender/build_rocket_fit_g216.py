@@ -1,11 +1,12 @@
 """
-G-216: what the twelve fitting games of the rocket's parts are worked with (ARocketFitSpot). Three texture sets, T_RocketFit_A / _B / _C, four games each:
+G-216: what the twelve fitting games of the rocket's parts are worked with (ARocketFitSpot). Four texture sets, T_RocketFit_A / _B / _C, four games each, and _D:
 
-  a   1 Spring, 2 Blister, 3 Wedge, 4 Stretch
-  b   5 Lower, 6 Porthole, 7 Pipes, 8 Leak
-  c   9 Roll, 10 Jacks, 11 Tune, 12 Puff
+  a   1 Spring, 2 Seam, 3 Sill, 4 Rivet
+  b   5 Cone, 6 Porthole, 7 Pipes, 8 Leak
+  c   9 Roll, 10 Jacks, 11 Tune, 12 Ignite
+  d   what is in the worker's hands (G-231): the hand, the sleeve of the overall, the hammer and the other tools
 
-  blender.exe --background --factory-startup --python build_rocket_fit_g216.py -- [a] [b] [c] [q=0.25] [nopics]
+  blender.exe --background --factory-startup --python build_rocket_fit_g216.py -- [a] [b] [c] [d] [q=0.25] [nopics]
 
 Everything is written in cm: x out of the board to the player, y to HIS right, z up; the origin is the middle of the board. Unreal gets (x, -y, z).
 A flat piece has its back at x 0, a round one its axis; FRONT says how far out of the board each one is put (the numbers of the code).
@@ -62,10 +63,19 @@ style("fb_bell", like="steel", a="#A9603C", b="#7C4329", under="#E2A27B", wear=0
 style("fb_cast", like="iron_cast", a="#6B7274", b="#545A5C", under="#A5ABAC", wear=0.6, rough=0.5, metal=0.5, rust=0.12, bump=0.4, **_near)
 style("fb_rope", kind="plain", a="#BFA36C", b="#94794A", under="#DCC79A", wear=0.4, rough=0.95, bump=0.6, **_near)
 
-# how far out of the board a piece is put (cm). From the code: rod, spring, blister, sill, sheet, curl, nose, glass (seated), pipes, tape, tank, engine, jacks, nozzle, cans, ring, tick
-FRONT = {"LegRod": 2.5, "LegSpring": 2.5, "LegPin": -1.5, "Blister": 0.6, "Gate": 0.6, "SillBeam": 4.0, "SillPost": 4.0, "WedgeL": 4.0, "LevelBubble": 8.35, "HullSheet": 2.5, "HullCurl": 4.5, "HullHook": 2.5,
-         "PortGlass": 1.0, "TapeWrap": 2.5, "Sponge": 3.5, "Foam_A": 3.2, "Foam_B": 3.2, "Foam_C": 3.2, "LeakBubble": 3.4, "TapeRoll": 3.7, "RollTank": 4.0, "RollLatch": 4.0, "Jack": 8.0, "JackScrew": 8.0, "JackHead": 8.0,
-         "TvKnob": 2.3, "TvTick": 0.6, "TvLamp": 2.8, "PuffNozzle": 5.0, "PuffCan": 5.0, "PuffRing": 5.0}
+# the worker: a leather glove, a knitted cuff, the sleeve of the prison's overall (avatar_prison_g161.top_jumpsuit)
+style("fb_overall", kind="plain", a="#C2601F", b="#9C4A17", under="#E08A4E", wear=0.42, rough=0.92, bump=0.45, grime=0.8, **_near)
+style("fb_overall_b", kind="plain", a="#97471A", b="#7A3813", under="#BE6A34", wear=0.35, rough=0.92, bump=0.4, grime=0.7, **_near)
+style("fb_glove", kind="plain", a="#C09355", b="#96703B", under="#E2C592", wear=0.5, rough=0.78, bump=0.35, grime=0.9, **_near)
+style("fb_glove_b", kind="plain", a="#7C5229", b="#5D3B1C", under="#A9794A", wear=0.45, rough=0.8, bump=0.35, grime=0.8, **_near)
+style("fb_knit", kind="plain", a="#4B5052", b="#383C3E", under="#74797B", wear=0.35, rough=0.98, bump=0.6, grime=0.5, **_near)
+
+# how far out of the board a piece is put (cm). From the code: rod, spring, bead, sill, sheet, curl, rivet, nose, glass (seated), pipes, tape, tank, engine, jacks, chip, nozzle, plugs
+FRONT = {"LegRod": 2.5, "LegSpring": 2.5, "LegPin": -1.5, "SeamBead": 0.45, "SillBeam": 4.0, "LevelBubble": 8.95, "SillBolt": 6.7, "HullSheet": 2.5, "HullCurl": 4.5, "HullEdge": 2.5, "RivetHead": 3.72,
+         "PortGlass": 1.0, "TapeWrap": 2.5, "Sponge": 3.5, "Foam_A": 3.2, "Foam_B": 3.2, "Foam_C": 3.2, "LeakBubble": 3.4, "TapeRoll": 3.7, "RollTank": 4.0, "RollLatch": 4.0, "HoseEnd": 7.4, "Jack": 8.0, "JackScrew": 8.0, "JackHead": 8.0,
+         "TvKnob": 2.3, "TvTick": 0.6, "TvLamp": 2.8, "ChipBoard": 6.0, "Chip": 7.1, "SolderDot": 6.5, "PuffNozzle": 5.0, "TestFlame": 5.0, "TestNeedle": 0.55, "TestLever": 1.9, "Mark": 7.0}
+for n_ in "RBY":
+    FRONT["Pole" + n_], FRONT["Plug" + n_] = 1.1, 1.9
 for n_ in ("Straight", "Elbow", "Tee"):
     FRONT["Pipe" + n_] = FRONT["PipeFuel_" + n_] = 1.0
 ON_Z = Matrix(((0, 0, -1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1)))           # arc() round an upright axis: 0..180 degrees is the side of the board, 180..360 the player's
@@ -263,86 +273,63 @@ def leg(s):
     s.spin([(0.78, 5.9), (0.82, 5.95), (0.82, 6.6), (0.78, 6.65)], "fb_key", segs=22)
 
 
-def blister(s):
-    s.begin("TailSheet", 1.0, 0.5)                                                 # its skin is at 0.5, the blister and the gates go to 0.6
-    HY, HZ = 31.0, 18.0
+JOINT = lambda y: 2.6 * math.sin(0.115 * y) + 1.0 * math.sin(0.27 * y + 1.0)         # RocketFitRules.cpp FSeam::JointY
 
-    def skin(y0, y1, x, sd):
-        return lambda u, v: (x + 0.13 * noise.noise(((y0 + (y1 - y0) * u) * 0.14, (v - 0.5) * 5.0, sd)), y0 + (y1 - y0) * u, (v - 0.5) * 2 * HZ)
-    for y0, y1, x, m, sd in ((-HY, -9.0, -0.12, "fb_navy", 1.0), (12.0, HY, -0.12, "fb_navy", 9.0), (-10.2, 13.2, 0.0, "fb_blue", 5.0)):
-        s.field(skin(y0, y1, x, sd), 14, 12, m)
+
+def weld(s):
+    s.begin("SeamBoard", 1.0, 0.5)                                                 # the sheets' skin is at 0.5
+    HY, HZ, gap = 31.0, 18.0, 0.42
+
+    def sheet(up, sd):
+        def fn(u, v):
+            y = -HY + 2 * HY * u
+            edge = JOINT(y) + up * gap
+            z = edge + (up * HZ - edge) * v ** 1.5
+            return 0.13 * noise.noise((y * 0.14, z * 0.14, sd)) - 0.40 * math.exp(-abs(z - edge) * 2.6), y, z
+        return fn
+    s.field(sheet(1, 5.0), 62, 12, "fb_blue")
+    s.field(sheet(-1, 1.0), 62, 12, "fb_navy")
+    for up in (-1, 1):                                                             # ground bright along the joint, ready for the weld
+        s.field(lambda u, v, up=up: (0.05 + 0.12 * v - 0.42 * (1 - v) ** 2, -HY + 2 * HY * u, JOINT(-HY + 2 * HY * u) + up * (gap - 0.02 + (0.95 + 0.25 * noise.noise((u * 40, up, 0))) * v)), 90, 3, "fb_edge")
     s.density = 0.2
-    s.box((0.8, 2 * HY, 2 * HZ), (-0.8, 0, 0), "fb_hull", bevel=0.05)
+    s.box((0.8, 2 * HY, 2 * HZ), (-1.1, 0, 0), "tt_dark", bevel=0.05)
     s.density = 1.0
-    for y in (-10.2, 13.2):                                                        # the folded edge of the sheet that lies above
-        s.tube([(-0.02, y, -16), (0.05, y, -5), (0.0, y, 6), (-0.02, y, 16)], 0.22, "fb_blue", segs=6)
-    for y in (-8.9, 11.9):
-        s.row((0.0, y, -14.6), (0.0, y, 14.6), 9, 0.36, "fb_blue", segs=7)
-    s.seam([(0.0, -27, 5.5), (0.0, -23.5, 6.6), (0.02, -20.6, 5.9)], 0.2)
-    G, W = 6.0, 2.3                                                                # half a gate; how wide the frame is
-    clear_ = lambda p: abs(p.z) < G + 0.4 and abs(p.y) > 20
-    for f in (-1, 1):
-        s.row((0.0, f * 27.6, -13.8), (0.0, f * 27.6, 13.8), 12, 0.5, "tr_iron", skip=clear_)
-        for g in (-1, 1):
-            z = g * (G + HZ) / 2
-            s.box((0.45, W + 0.6, HZ - G), (0.2, f * (HY - W / 2 - 0.3), z), "tr_iron", bevel=0.08)       # angle iron: one leg flat, one standing
-            s.box((2.1, 0.55, HZ - G), (1.05, f * (HY - 0.3), z), "tr_iron", bevel=0.12)
-            s.box((2.3, W + 0.7, 1.0), (1.15, f * (HY - W / 2 - 0.3), g * (G + 0.5)), "fb_key", bevel=0.14)  # the posts of the gate
-            s.rivet((2.3, f * (HY - 1.4), g * (G + 0.5)), (1, 0, 0), 0.3, "tr_bolt", segs=7)
-            for q in (10.5, 15.5):
-                s.rivet((0.42, f * (HY - 1.8), g * q), (1, 0, 0), 0.42, "tr_bolt", segs=7)
-        s.box((0.12, W, 2 * G), (0.06, f * (HY - W / 2), 0), "fb_mark", bevel=0.02)
-        y = f * (G + HY) / 2
-        s.box((0.45, HY - G, W + 0.6), (0.2, y, HZ - W / 2 - 0.3), "tr_iron", bevel=0.08)
-        s.box((2.1, HY - G, 0.55), (1.05, y, HZ - 0.3), "tr_iron", bevel=0.12)
-        s.box((2.3, 1.0, W + 0.7), (1.15, f * (G + 0.5), HZ - W / 2 - 0.3), "fb_key", bevel=0.14)
-        s.rivet((2.3, f * (G + 0.5), HZ - 1.4), (1, 0, 0), 0.3, "tr_bolt", segs=7)
-        s.row((0.42, f * 9.5, HZ - 1.6), (0.42, f * 27, HZ - 1.6), 5, 0.42, "tr_bolt", segs=7)
-    s.box((0.12, 2 * G, W), (0.06, 0, HZ - W / 2), "fb_mark", bevel=0.02)
-    s.box((0.45, 2 * HY, W + 0.6), (0.2, 0, -HZ + W / 2 + 0.3), "tr_iron", bevel=0.08)
-    s.box((2.1, 2 * HY, 0.55), (1.05, 0, -HZ + 0.3), "tr_iron", bevel=0.12)
-    s.row((0.42, -27, -HZ + 1.6), (0.42, 27, -HZ + 1.6), 10, 0.42, "tr_bolt", segs=7)
-    s.row((0.0, -24, -14.2), (0.0, 24, -14.2), 13, 0.5, "tr_iron")
-    s.flat_back()
+    for y in (-28.5, 28.5):                                                        # where it was welded before
+        a, b = (-31, -26.7) if y < 0 else (26.7, 31)
+        s.seam([(0.0, a + (b - a) * k / 6, JOINT(a + (b - a) * k / 6)) for k in range(7)], 0.55)
+        f = 1 if y > 0 else -1
+        for up in (-1, 1):
+            s.prism([(f * 26.4, JOINT(f * 26.4) + up * 2.1), (f * 25.3, JOINT(f * 26.4) + up * 4.2), (f * 27.5, JOINT(f * 26.4) + up * 4.2)], 0.14, "fb_key", loc=(0.12, 0, 0), rot=UPRIGHT)
+    for z, m in ((13.2, "fb_blue"), (-13.2, "fb_navy")):
+        s.row((0.05, -28, z), (0.05, 28, z), 15, 0.42, m, segs=8)
+    for f in (-1, 1):                                                              # the angle iron the sheets are held to
+        s.box((0.5, 62, 2.6), (0.25, 0, f * 16.9), "tr_iron", bevel=0.08)
+        s.box((2.0, 62, 0.55), (1.1, 0, f * 18.0), "tr_iron", bevel=0.12)
+        s.row((0.5, -27, f * 16.6), (0.5, 27, f * 16.6), 10, 0.5, "tr_bolt")
+    for y, up in ((-16.5, 1), (8.0, 1), (19.5, -1), (-6.0, -1)):                    # straps that hold them flush until it is welded
+        z = up * 10.4
+        s.box((0.45, 2.4, 7.0), (0.25, y, z), "tr_seat", bevel=0.12)
+        for q in (-2.4, 2.4):
+            s.hexa(0.75, 0.45, 1.05, "tr_bolt", y, z + q, turn=y, bevel=0.07)
+        s.seam([(0.2, y - 1.3, z - 2.0), (0.2, y - 1.3, z + 2.0)], 0.2)
+    s.box((0.16, 6.0, 3.0), (0.12, 24.0, 9.6), "tr_plate_b", bevel=0.05)
+    for y in (21.5, 26.5):
+        s.rivet((0.2, y, 9.6), (1, 0, 0), 0.26, "tr_bolt", segs=7)
 
-    n = len(s.tags)                                                                # towards its edge the bulge has the colour of the sheet
-    p = Paint("fb_blister", (40.0 * (n % 8), 40.0 * (n // 8), 0.0))
-    far = p.m("SQRT", p.m("ADD", p.m("MULTIPLY", p.y, p.y), p.m("MULTIPLY", p.z, p.z)))
-    far = p.m("ADD", far, p.m("MULTIPLY", p.m("SUBTRACT", p.noise(60.0, 6.0), 0.5), 0.02))
-    p.put(p.ramp(far, 0.034, 0.056), lin("#3C586B"), 0.6)
-    s.begin("Blister", 1.6)
-
-    def dome(u, v):
-        r, a = 6.0 * v, 2 * PI * u
-        h = 0.5 * (1 + math.cos(PI * v ** 0.92))
-        w = 1 + 0.10 * noise.noise((1.6 * v * math.cos(a), 1.6 * v * math.sin(a), 4.0)) * (1 - v)
-        return 2.6 * h * w, r * math.cos(a), r * math.sin(a)
-    s.field(dome, 30, 10, "fb_blister", wrap=True)
-    for a0, L in ((0.4, 2.1), (2.3, 1.7), (3.9, 2.4), (5.3, 1.5)):                 # paint cracked by the bulge
-        s.tube([dome((a0 + 0.12 * math.sin(3 * k)) / (2 * PI), 0.12 + (L / 6.0) * k / 3) for k in range(4)], 0.09, "fb_edge", segs=5)
-
-    s.begin("Gate", 1.4)                                                           # the hinge is at z 0
-    s.box((0.7, 13.0, 3.4), (0.75, 0, 2.3), "fb_nose", bevel=0.16)
-    s.box((0.5, 13.0, 0.7), (1.25, 0, 3.65), "tr_steel", bevel=0.1)
-    for y in (-4.6, 0, 4.6):
-        s.cyl(0.62, 2.7, (0.7, y, 0.05), "tr_seat", rot=SIDEWAYS, segs=12, bevel=0.06)
-        s.box((0.24, 1.7, 2.3), (1.2, y, 1.4), "tr_seat", bevel=0.06)
-        s.rivet((1.3, y, 1.7), (1, 0, 0), 0.32, "tr_bolt", segs=7)
-    s.cyl(0.32, 13.0, (0.7, 0, 0.05), "tr_bolt", rot=SIDEWAYS, segs=10)
-    s.box((1.5, 2.4, 0.8), (1.7, 0, 3.6), "tr_steel", bevel=0.18)
-    for y in (-2.5, 2.5):
-        s.box((0.08, 0.9, 2.1), (1.12, y, 2.15), "fb_mark", rot=(0.5, 0, 0), bevel=0)
+    s.begin("SeamBead", 1.6)                                                       # one drop of the seam, the next lies half over it
+    s.sphere(1.0, (0, 0, 0), "tr_bead", scale=(0.46, 0.86, 0.95), u=14, v=8)
+    for k, r in ((0.0, 0.92), (0.42, 0.72)):
+        s.tube([(0.47 * math.sqrt(max(0.0, 1 - (0.35 + k) ** 2 - 0.55 * t * t)), 0.86 * (0.35 + k) - 0.35 * t * t, r * t * 0.93) for t in (-0.95, -0.6, -0.3, 0, 0.3, 0.6, 0.95)], 0.085, "tr_bead", segs=5)
 
 
-def wedge(s):
+def sill(s):
     s.begin("SillBoard", 0.85)
     s.back(-25.5, 25.5, -20, 21, -7.0, "tt_dark", 0.35)                            # the dark inside of the rocket behind the door
     s.box((0.8, 51, 2.2), (-6.0, 0, 13.5), "fb_hull", bevel=0.12)
     for y in (-13, 0.5, 14):
         s.box((0.9, 2.0, 41), (-6.4, y, 0), "fb_hull", bevel=0.12)
         s.rivet((-5.5, y, 13.5), (1, 0, 0), 0.5, "fb_hull")
-    s.box((0.12, 49.4, 0.7), (-5.0, 0, 4.0), "fb_mark", bevel=0)                   # the height it has to come to
-    s.box((1.0, 49.4, 0.35), (-5.55, 0, 4.0), "fb_hull", bevel=0)
+    s.box((0.12, 49.4, 0.5), (-5.0, 0, 4.0), "fb_mark", bevel=0)                   # the height it has to come to
     for f in (-1, 1):
         s.box((9.0, 5.0, 42), (-1.5, f * 27.2, 0), "fb_white", bevel=0.35)         # uprights
         s.box((9.6, 0.9, 42), (-1.5, f * 25.1, 0), "fb_rust", bevel=0.12)
@@ -354,7 +341,11 @@ def wedge(s):
         s.box((0.6, 4.6, 2.2), (3.2, f * 27.2, -15.6), "tr_iron", bevel=0.12)
         s.screw(f * 28.2, -15.6, 3.5, 0.55)
         s.screw(f * 26.0, -15.6, 3.5, 0.55)
-        s.seam([(3.0, f * 25.4, -8.5), (3.0, f * 25.4, 0.5)], 0.32)
+        s.box((1.0, 7.0, 9.0), (-0.9, f * 20.6, 4.0), "tr_iron", bevel=0.25)       # the lugs the beam is bolted to
+        s.spin([(1.5, -0.4), (1.5, -0.2), (0.9, -0.2), (0.9, -0.6), (0, -0.6)], "tr_brass", f * 17.0, 4.0, segs=20)
+        s.seam([(-0.6, f * 24.3, -0.2), (-0.6, f * 24.3, 8.2)], 0.4)
+        for z in (0.6, 7.4):
+            s.rivet((-0.4, f * 22.6, z), (1, 0, 0), 0.5, "tr_bolt")
     s.box((14, 59.5, 4.2), (1.0, 0, -19.1), "fb_wood", bevel=0.35, segs=2)         # the beam: its top is at -17
     s.box((0.3, 60, 0.8), (8.05, 0, -17.7), "tr_iron", bevel=0.06)
     for y in (-22, -7.5, 7.5, 22):
@@ -363,54 +354,49 @@ def wedge(s):
     s.flat_back()
 
     s.begin("SillBeam", 1.2, -3.6)                                                 # written from its back; its middle comes to x 0
-    s.box((7.2, 48, 0.7), (3.6, 0, 2.15), "tr_plate_a", bevel=0.14)                # the tread
-    s.box((0.8, 48, 4.2), (5.6, 0, -0.1), "tr_teal", bevel=0.12)
-    s.box((6.6, 48, 0.6), (3.4, 0, -2.2), "tr_teal", bevel=0.12)
-    s.box((0.8, 48, 4.4), (0.6, 0, 0), "tr_teal", bevel=0)
-    s.box((0.5, 48, 0.9), (7.0, 0, 2.05), "tr_plate_a", bevel=0.12)
+    s.box((7.2, 48, 0.7), (3.6, 0, 2.65), "tr_plate_a", bevel=0.14)                # the tread
+    s.box((0.8, 48, 5.2), (5.6, 0, -0.1), "tr_teal", bevel=0.12)
+    s.box((6.6, 48, 0.6), (3.4, 0, -2.7), "tr_teal", bevel=0.12)
+    s.box((0.8, 48, 5.4), (0.6, 0, 0), "tr_teal", bevel=0)
+    s.box((0.5, 48, 0.9), (7.0, 0, 2.55), "tr_plate_a", bevel=0.12)
     for k in range(24):                                                            # chequers on the tread, seen from above
         y = -23 + 2 * k
         for j, x in enumerate((1.6, 3.6, 5.6)):
-            s.box((1.15, 0.36, 0.12), (x, y + (j % 2), 2.53), "tr_tool", rot=(0, 0, 0.7 if (k + j) % 2 else -0.7), bevel=0)
+            s.box((1.15, 0.36, 0.12), (x, y + (j % 2), 3.03), "tr_tool", rot=(0, 0, 0.7 if (k + j) % 2 else -0.7), bevel=0)
     for f in (-1, 1):
-        for y in (10.9, 14.0, 17.1, 20.2):
-            s.rivet((6.0, f * y, -0.6), (1, 0, 0), 0.52, "tr_bolt")
-        s.box((0.24, 2.0, 0.55), (6.1, f * 21.6, 0.0), "fb_key", bevel=0.05)       # its own middle
-        s.prism([(f * 23.9, 0), (f * 22.2, 1.05), (f * 22.2, -1.05)], 0.3, "fb_key", loc=(6.15, 0, 0), rot=UPRIGHT)
-        s.seam([(6.15, f * 10.2, -1.9), (6.15, f * 21.5, -1.9)], 0.26)
-    s.box((1.6, 19.4, 3.3), (6.3, 0, -0.1), "tr_yellow", bevel=0.4, segs=2)        # the spirit level
-    s.box((0.2, 16.4, 2.6), (7.1, 0, 0), "tr_black", bevel=0.06)
-    s.cyl(1.12, 16.0, (7.0, 0, 0), "fb_vial", rot=SIDEWAYS, segs=18)
+        s.box((0.4, 6.4, 4.6), (6.1, f * 17.0, -0.15), "tr_seat", bevel=0.14)      # where the bolt goes through; its face is at 6.3
+        s.spin([(1.55, 6.25), (1.55, 6.36), (0.95, 6.36), (0.9, 6.0), (0, 6.0)], "tt_dark", f * 17.0, 0, segs=20)
+        for y in (14.5, 19.5):
+            for z in (-1.7, 1.4):
+                s.rivet((6.3, f * y, z), (1, 0, 0), 0.32, "tr_bolt", segs=8)
+        s.prism([(f * 23.9, 0), (f * 22.0, 1.25), (f * 22.0, -1.25)], 0.3, "fb_key", loc=(6.15, 0, 0), rot=UPRIGHT)
+        s.seam([(6.15, f * 10.6, -2.4), (6.15, f * 23.0, -2.4)], 0.24)
+    s.box((1.9, 23.0, 4.4), (6.6, 0, 0.0), "tr_yellow", bevel=0.5, segs=2)         # the spirit level: big, it is what he looks at
+    s.box((0.2, 17.4, 3.3), (7.56, 0, 0), "tr_black", bevel=0.06)
+    s.cyl(1.45, 16.4, (7.4, 0, 0), "fb_vial", rot=SIDEWAYS, segs=20)
     for f in (-1, 1):
-        s.lathe([(1.14, -0.11), (1.22, -0.11), (1.22, 0.11), (1.14, 0.11)], (7.0, f * 1.75, 0), "tr_black", rot=SIDEWAYS, segs=18)
-        s.cyl(1.25, 0.6, (7.0, f * 8.0, 0), "tr_brass", rot=SIDEWAYS, segs=18, bevel=0.08)
-        s.rivet((7.1, f * 9.1, 0), (1, 0, 0), 0.34, "tr_bolt", segs=8)
+        s.lathe([(1.47, -0.13), (1.58, -0.13), (1.58, 0.13), (1.47, 0.13)], (7.4, f * 2.0, 0), "tr_black", rot=SIDEWAYS, segs=20)
+        s.cyl(1.62, 0.7, (7.4, f * 8.3, 0), "tr_brass", rot=SIDEWAYS, segs=20, bevel=0.1)
+        s.spin([(1.05, 7.5), (1.05, 7.75), (0.6, 7.8), (0.55, 7.5), (0, 7.5)], "tr_seat", f * 10.1, 0, segs=16)
 
-    s.begin("LevelBubble", 1.8)                                                    # its own middle; the glass is 4.5 in front of the beam's middle
-    s.sphere(1.0, (0, 0, 0), "tt_bubble", scale=(0.32, 1.3, 0.65), u=18, v=10)
+    s.begin("LevelBubble", 1.8)                                                    # its own middle; the glass is 4.9 in front of the beam's middle
+    s.sphere(1.0, (0, 0, 0), "tt_bubble", scale=(0.42, 1.5, 0.82), u=18, v=10)
 
-    s.begin("WedgeL", 1.3)                                                         # thick end to the left
-    s.prism([(-6.5, 0), (6.5, 0), (6.5, 0.45), (-5.9, 6.0), (-6.5, 5.7)], 6.4, "fb_wedge", rot=UPRIGHT, bevel=0.18)
-    s.prism([(-5.35, 0.0), (-4.35, 0.0), (-4.35, 5.45), (-5.35, 5.9)], 6.7, "tr_iron", rot=UPRIGHT, bevel=0.08)            # a hoop, so that it does not split
-    for z in (1.2, 4.2):
-        s.rivet((3.35, -4.85, z), (1, 0, 0), 0.34, "tr_bolt", segs=8)
-    for k in range(5):                                                             # the end the hammer has frayed
-        s.box((s.u(0.9, 1.5), 0.35, s.u(0.7, 1.4)), (-2.2 + 1.1 * k, -6.45, s.u(1.4, 4.4)), "fb_wedge", rot=(s.u(-0.3, 0.3), 0, s.u(-0.2, 0.2)), bevel=0.08)
-
-    s.begin("SillPost", 1.2)                                                       # stands on the wedge under the beam
-    s.box((3.7, 3.7, 9.6), (0, 0, 5.7), "fb_wedge", bevel=0.25, segs=2)
-    s.box((4.0, 4.0, 1.7), (0, 0, 0.85), "tr_iron", bevel=0.2)
-    s.box((4.0, 4.0, 0.7), (0, 0, 9.6), "tr_iron", bevel=0.12)
-    s.seam([(2.0, -1.8, 1.75), (2.0, 1.8, 1.75)], 0.18)
-    for y in (-1.1, 1.1):
-        s.rivet((2.0, y, 0.9), (1, 0, 0), 0.36, "tr_bolt", segs=8)
-    s.box((0.1, 0.5, 2.6), (1.9, 0, 5.6), "fb_key", bevel=0)
+    s.begin("SillBolt", 1.5)                                                       # its washer's back is at 0
+    s.spin([(2.0, 0.0), (2.15, 0.1), (2.15, 0.35), (2.0, 0.45), (1.2, 0.45)], "fb_edge", segs=24)
+    s.hexa(1.75, 0.45, 1.75, "tr_tool", 0, 0, bevel=0.14)
+    s.spin([(1.15, 1.75), (1.0, 1.87), (0, 1.9)], "tr_tool", segs=18)
+    s.box((0.08, 0.32, 1.5), (1.90, 0, 0.35), "fb_key", bevel=0)                   # a stroke, so that one sees it turn
+    s.spin([(0.85, 0.05), (0.85, -4.4), (0.6, -4.7), (0, -4.7)], "tr_steel", segs=14)
+    for k in range(7):
+        s.spin([(0.84, -0.5 - 0.55 * k), (0.96, -0.62 - 0.55 * k), (0.84, -0.74 - 0.55 * k)], "tr_steel", segs=14)
 
 
-RIBS = (-15.0, -1.0, 13.0, 27.0)
+RIBS = (-15.0, -1.0, 13.0)
+SHUT, HOLES4 = 24.0, (13.5, 4.5, -4.5, -13.5)                                      # RocketFitRules.h FRivet: where the sheet's edge comes to lie and the holes in it
 
 
-def stretch(s):
+def rivets(s):
     s.begin("HullBoard", 0.85, 2.4)                                                # the ribs' front is at 2.4, the sheet slides at 2.5
     s.back(-31, 31, -21, 21, -6.5, "fb_hull", 0.45)
     for z in (-15.5, -5.3, 5.3, 15.5):                                             # rebar behind the ribs
@@ -424,11 +410,14 @@ def stretch(s):
             s.seam([(-2.7, y - 1.8, z + 0.6), (-2.7, y + 0.9, z + 0.65)], 0.3)
         for z in (-17.6, 17.6):
             s.rivet((0.0, y, z), (1, 0, 0), 0.6, "tr_iron")
-        s.density = 1.2                                                            # the eye
-        s.spin([(1.5, 0.0), (1.5, 0.3), (0.75, 0.5), (0.62, 0.9)], "tr_seat", y, 0, segs=18)
-        s.rod(0.42, 0.3, 1.5, "tr_steel", y, -1.35, segs=10)
-        s.tube(circle(1.25, 16, 1.8, y), 0.36, "fb_key", segs=8, closed=True)
-        s.density = 0.85
+    s.box((0.9, 6.4, 40), (-0.45, SHUT - 1.2, 0), "tr_seat", bevel=0.15)           # the broad rib it is riveted to
+    s.box((3.4, 0.8, 40), (-2.0, SHUT + 1.6, 0), "tr_seat", bevel=0.1)
+    s.box((0.12, 0.5, 34), (0.03, SHUT + 1.35, 0), "fb_key", bevel=0)              # as far as its edge has to come
+    for z in HOLES4:
+        s.spin([(1.15, 0.0), (1.15, 0.06), (0.75, 0.06), (0.7, -0.3), (0, -0.3)], "tt_dark", SHUT - 1.2, z, segs=18)
+        s.prism([(SHUT + 2.4, z), (SHUT + 3.9, z + 0.9), (SHUT + 3.9, z - 0.9)], 0.2, "fb_key", loc=(-0.1, 0, 0), rot=UPRIGHT)
+    s.box((0.5, 5.0, 40), (-0.6, SHUT + 4.4, 0), "fb_red", bevel=0.1)
+    s.row((-0.3, SHUT + 5.6, -17), (-0.3, SHUT + 5.6, 17), 9, 0.5, "fb_red")
     s.box((2.0, 3.0, 36), (-1.0, -29.6, 0), "fb_wood", bevel=0.2)                  # the batten that holds the sheet's beginning
     s.box((1.7, 3.0, 36), (1.95, -29.6, 0), "tr_board", bevel=0.28, segs=2)
     for z in (-15, -7.5, 0, 7.5, 15):
@@ -459,22 +448,24 @@ def stretch(s):
             s.rivet((3.62, y, z), (1, 0, 0), 0.36, "tr_brass", segs=8)
     s.tube([(3.4, 0, -3.9), (5.1, 0, -3.3), (5.9, 0, -1.6), (5.9, 0, 1.6), (5.1, 0, 3.3), (3.4, 0, 3.9)], 0.72, "tt_leather", segs=10, smooth_path=3)
 
-    s.begin("HullHook", 1.6)                                                       # through the eye, its claw comes down over the sheet on the right
-    s.box((0.5, 3.8, 1.7), (2.75, -0.2, 0), "tr_yellow", bevel=0.12)
-    for f in (-1, 1):
-        s.box((0.9, 4.2, 0.42), (2.8, -0.2, f * 0.95), "tr_yellow", bevel=0.1)
-    s.cyl(0.42, 2.6, (2.8, 2.6, 0), "tr_tool", rot=SIDEWAYS, segs=10)
-    s.cyl(0.42, 2.0, (2.8, -2.8, 0), "tr_tool", rot=SIDEWAYS, segs=10)
-    s.prism([(2.4, 2.6), (3.4, 2.6), (3.4, 3.8), (2.9, 4.0), (0.8, 4.0), (0.8, 3.3), (2.4, 3.2)], 2.8, "tr_seat", bevel=0.1)
-    s.tube(circle(0.72, 12, 2.8, -3.0), 0.28, "tt_c0", segs=7, closed=True)
-    s.hexa(0.62, 3.0, 3.5, "tr_bolt", -0.2, 0, bevel=0.06)
+    s.begin("HullEdge", 1.3)                                                       # its flat rim with the four holes, once it lies on the rib; its middle is 1.2 before its end
+    s.box((0.42, 3.4, 31), (0.95, -0.35, 0), "fb_sheet", bevel=0.12)
+    s.tube([(0.8, 1.3, -15.5), (0.8, 1.3, 15.5)], 0.42, "fb_sheet", segs=8)
+    for z in HOLES4:
+        s.spin([(1.4, 1.14), (1.4, 1.22), (0.8, 1.22), (0.75, 1.0), (0, 1.0)], "tr_iron", 0, z, segs=20)
+        s.spin([(0, 1.05), (0.76, 1.05)], "tt_dark", 0, z, segs=16)
+
+    s.begin("RivetHead", 1.6)
+    s.spin([(1.25, 0.0), (1.3, 0.12), (1.22, 0.45), (0.95, 0.75), (0.5, 0.94), (0, 1.0)], "tr_brass", segs=20)
+    s.spin([(1.55, -0.02), (1.55, 0.08), (1.2, 0.1)], "fb_edge", segs=20)
 
 
 # == set B ===================================================================================================================
 NK = 0.6                                                                           # the nose is pressed flat towards the board to 60 %; its axis is at x 0
+SEAT5, HIGH5 = -11.0, 17.0                                                         # RocketFitRules.h FCone: the flange's top, the cone's height
 
 
-def lower(s):
+def cone(s):
     s.begin("NoseBoard", 0.8, -6.0)                                                # written with the axis at 6
 
     def tarp(u, v):                                                                # an old tarpaulin hung up behind, so that the red shows
@@ -492,52 +483,46 @@ def lower(s):
         for k in range(5):
             s.lathe([(1.7, -0.32), (2.2, -0.1), (2.2, 0.1), (1.7, 0.32)], (-1.5, f * 30.4, 14.8 + 0.62 * k), "fb_rope", rot=(0.12, 0, 0), segs=14)
         s.beam((-3.6, f * 29.6, 7), (-3.6, f * 19.0, 19.0), 1.8, 1.4, "fb_wood", up=(1, 0, 0), bevel=0.2)
-    s.box((3.6, 64, 3.2), (-1.4, 0, 19.8), "tr_board", bevel=0.35, segs=2)         # the beam and its pulley: the rope comes down on the axis
-    s.box((9.0, 3.0, 0.6), (3.0, 0, 21.4), "tr_iron", bevel=0.1)
-    for y in (-1.15, 1.15):
-        s.box((4.2, 0.35, 4.4), (4.9, y, 19.4), "tr_iron", bevel=0.1)
-    s.lathe([(0, -0.75), (2.3, -0.75), (2.5, -0.6), (1.95, 0), (2.5, 0.6), (2.3, 0.75), (0, 0.75)], (3.9, 0, 19.3), "tr_yellow", rot=SIDEWAYS, segs=22)
-    s.cyl(0.5, 3.2, (3.9, 0, 19.3), "tr_bolt", rot=SIDEWAYS, segs=10)
-    # the uppermost ring of the frame, its top is at -15
+    s.box((3.6, 64, 3.2), (-1.4, 0, 19.8), "tr_board", bevel=0.35, segs=2)         # the beam: the rope runs up before it, out of the picture
+    # the uppermost ring of the frame
     s.density = 1.0
-    s.oval([(0, -15.0), (10.2, -15.0), (12.75, -15.0), (13.0, -15.2), (13.0, -16.0), (12.4, -16.3), (12.4, -19.6), (13.0, -19.9), (13.0, -20.8), (12.7, -21), (0, -21)], 6, NK, "fb_navy", segs=44)
+    z0 = SEAT5
+    s.oval([(0, z0), (10.2, z0), (12.75, z0), (13.0, z0 - 0.2), (13.0, z0 - 1.0), (12.4, z0 - 1.3), (12.4, z0 - 7.6), (13.0, z0 - 7.9), (13.0, -21), (0, -21)], 6, NK, "fb_navy", segs=44)
     for k in range(9):
         a = rad(-80 + 20 * k)
-        s.rivet((6 + 12.45 * NK * math.cos(a), 12.45 * math.sin(a), -17.9), (math.cos(a), math.sin(a) * NK, 0), 0.55, "tr_iron")
-    s.oval([(12.95, -15.35), (13.12, -15.4), (13.12, -15.8), (12.95, -15.85)], 6, NK, "fb_key", segs=44)
-    for y in (-9.0, 0.0, 9.0):                                                     # three studs that go up into the ring above
-        s.lathe([(1.25, -15.0), (1.25, -14.75), (0.8, -14.7), (0.8, -13.5), (0.35, -12.9), (0, -12.85)], (8.6, y, 0), "tr_tool", segs=14)
+        s.rivet((6 + 12.45 * NK * math.cos(a), 12.45 * math.sin(a), z0 - 6.9), (math.cos(a), math.sin(a) * NK, 0), 0.5, "tr_iron")
+    s.oval([(12.95, z0 - 0.30), (13.12, z0 - 0.35), (13.12, z0 - 0.75), (12.95, z0 - 0.80)], 6, NK, "fb_key", segs=44)
+    for y in (-9.0, 0.0, 9.0):                                                     # three studs that go up into the cone
+        s.lathe([(1.25, z0), (1.25, z0 + 0.25), (0.8, z0 + 0.3), (0.8, z0 + 1.5), (0.35, z0 + 2.1), (0, z0 + 2.15)], (8.6, y, 0), "tr_tool", segs=14)
     for f in (-1, 1):
-        s.box((12, 2.0, 1.4), (0, f * 14.2, -18.5), "tr_iron", bevel=0.15)
+        s.box((12, 5.0, 1.4), (0, f * 15.6, -17.8), "tr_iron", bevel=0.15)
+        s.beam((0, f * 18.0, -18.2), (0, f * 28.6, -12.0), 1.6, 1.2, "tr_iron", up=(1, 0, 0), bevel=0.15)
     s.flat_back()
 
-    def cone(tag, rows, mat, r0):
-        s.begin(tag, 1.15)
-        s.oval([(0, 1.7), (r0 - 1.0, 1.7), (r0 - 0.75, 0.1)], 0, NK, "tt_dark", segs=44)            # one looks into it from below
-        s.oval([(r0 - 0.8, 0.05), (r0 - 0.6, 0.0), (r0 - 0.12, 0.0), (r0, 0.12), (r0, 0.95), (r0 - 0.15, 1.1)], 0, NK, "fb_edge", segs=44)
-        s.oval(rows, 0, NK, mat, segs=44)
+    s.begin("NoseCone", 1.15)                                                      # its lower edge is at 0
+    prof = lambda z: 12.85 * (1 - (z / 17.3) ** 1.75)
+    s.oval([(0, 1.7), (12.0, 1.7), (12.25, 0.1)], 0, NK, "tt_dark", segs=48)        # one looks into it from below
+    s.oval([(12.2, 0.05), (12.4, 0.0), (12.88, 0.0), (13.0, 0.12), (13.0, 0.95), (12.85, 1.1)], 0, NK, "fb_edge", segs=48)
+    cut = lambda a, b, n=8: [(prof(a + (b - a) * k / n), a + (b - a) * k / n) for k in range(n + 1)]
+    s.oval([(12.85, 1.0)] + cut(1.2, 7.6), 0, NK, "fb_nose", segs=48)
+    s.oval([(prof(7.6) + 0.12, 7.5)] + [(r + 0.12, z) for r, z in cut(7.6, 10.4, 5)] + [(prof(10.4), 10.5)], 0, NK, "tt_white", segs=48)
+    s.oval(cut(10.4, 16.0, 9) + [(0, 16.3)], 0, NK, "fb_nose", segs=48)
 
-    def studs(r, z, n, tilt, mat="tr_bolt"):
+    def studs(z, n, r=0.42, mat="tr_bolt"):
         for k in range(n):
             a = rad(-78 + 156 * k / (n - 1))
-            s.rivet((r * NK * math.cos(a), r * math.sin(a), z), (math.cos(a), math.sin(a) * NK, tilt), 0.42, mat, segs=8)
-    cone("NoseRing1", [(12.85, 1.0), (12.75, 1.2), (12.1, 2.9), (12.25, 3.1), (12.15, 3.5), (11.9, 3.6), (10.6, 6.9), (10.3, 7.4), (10.0, 7.6), (10.0, 8.0), (0, 8.0)], "fb_nose", 13.0)
-    studs(12.72, 1.7, 11, 0.4)
-    studs(10.95, 6.2, 9, 0.4)
-    for t in (-0.36, 0.47):                                                        # its sheets overlap: a seam up the cone
-        s.tube([(NK * r * math.cos(t) + 0.05, r * math.sin(t), z) for r, z in ((12.75, 1.2), (12.1, 2.9), (11.95, 3.6), (10.6, 6.9))], 0.2, "fb_nose", segs=5)
-    s.box((0.25, 4.4, 2.4), (NK * 11.45 + 0.02, 0.6, 5.1), "tr_plate_b", rot=(0.06, -0.26, 0), bevel=0.08)
-    for dy, dz in ((-1.7, -0.8), (1.7, -0.8), (-1.7, 0.8), (1.7, 0.8)):
-        s.rivet((NK * 11.45 + 0.12 - 0.27 * dz, 0.6 + dy, 5.1 + dz), (1, 0, 0.26), 0.26, "tr_bolt", segs=7)
-    cone("NoseRing2", [(9.85, 1.0), (9.75, 1.2), (9.1, 2.7), (9.25, 2.9), (9.1, 3.3), (8.85, 3.4), (6.9, 6.9), (6.4, 7.4), (6.0, 7.6), (6.0, 8.0), (0, 8.0)], "tt_white", 10.0)
-    s.oval([(8.35, 4.45), (8.5, 4.4), (7.95, 5.45), (7.8, 5.5)], 0, NK, "fb_nose", segs=44)
-    studs(9.75, 1.7, 9, 0.5)
-    studs(7.2, 6.45, 7, 0.6)
-    cone("NoseRing3", [(5.85, 1.0), (5.8, 1.3), (5.55, 2.6), (5.0, 4.0), (4.1, 5.3), (2.9, 6.2), (1.5, 6.7), (0, 6.8)], "fb_nose", 6.0)
-    studs(5.75, 1.75, 7, 0.2)
-    s.oval([(5.62, 2.5), (5.75, 2.6), (5.6, 3.1), (5.4, 3.1)], 0, NK, "tr_iron", segs=44)
-    s.cyl(0.75, 0.7, (0, 0, 6.85), "tr_seat", segs=6, bevel=0.08)
-    s.tube(circle(0.55, 14, 0, 0, 7.3), 0.18, "tr_brass", segs=7, closed=True)     # the antenna's ring
+            R = prof(z)
+            s.rivet((R * NK * math.cos(a), R * math.sin(a), z), (math.cos(a), math.sin(a) * NK, 0.3 + z * 0.04), r, mat, segs=8)
+    studs(1.9, 13)
+    studs(6.8, 11)
+    studs(11.2, 8, 0.36)
+    for t in (-0.62, 0.1, 0.8):                                                    # its sheets overlap: seams up the cone
+        s.tube([(NK * prof(z) * math.cos(t) + 0.05, prof(z) * math.sin(t), z) for z in (1.2, 3.0, 5.0, 7.4)], 0.2, "fb_nose", segs=5)
+    s.box((0.25, 4.4, 2.2), (NK * prof(4.3) + 0.06, -3.4, 4.3), "tr_plate_b", rot=(0.0, -0.20, -0.16), bevel=0.08)
+    for dy, dz in ((-1.7, -0.7), (1.7, -0.7), (-1.7, 0.7), (1.7, 0.7)):
+        s.rivet((NK * prof(4.3) + 0.2 - 0.2 * dz + 0.16 * dy * -0.6, -3.4 + dy, 4.3 + dz), (1, 0, 0.2), 0.26, "tr_bolt", segs=7)
+    s.cyl(1.35, 0.8, (0, 0, 16.4), "tr_seat", segs=6, bevel=0.1)
+    s.tube(circle(0.85, 16, 0, 0, 17.2), 0.26, "tr_brass", segs=8, closed=True)     # the eye it hangs by
 
     s.begin("NoseRope", 1.2)
     s.twist((0, 0, 0), (0, 0, 10.0), 0.52, "fb_rope", 2.5)
@@ -552,18 +537,36 @@ def lower(s):
     s.rod(0.42, -1.2, 1.35, "tr_bolt", 0, 5.5, segs=10)
     s.lathe([(0.45, 7.1), (0.8, 7.3), (0.8, 7.9), (0.55, 8.1), (0, 8.1)], (0, 0, 0), "fb_rope", segs=12)
 
+    s.begin("NoseClamp", 1.4)                                                      # the band round both edges, its middle is at 0
+    s.oval([(13.05, -1.25), (13.55, -1.35), (13.85, -0.95), (13.95, 0.0), (13.85, 0.95), (13.55, 1.35), (13.05, 1.25)], 0, NK, "tr_steel", segs=52)
+    s.oval([(13.9, -0.35), (14.05, -0.3), (14.05, 0.3), (13.9, 0.35)], 0, NK, "tr_yellow", segs=52)
+    for a in (-66, -40, 40, 66):
+        c_, s_ = math.cos(rad(a)), math.sin(rad(a))
+        s.box((0.5, 1.5, 3.2), (13.95 * NK * c_, 13.95 * s_, 0), "tr_seat", rot=(0, 0, math.atan2(s_ * NK, c_)), bevel=0.15)
+        s.rivet((14.2 * NK * c_ + 0.1, 14.2 * s_, 0), (c_, s_ * NK, 0), 0.4, "tr_bolt", segs=8)
+    for y in (-3.4, 3.4):                                                          # the two lugs of its lock
+        s.box((1.6, 1.3, 3.0), (13.9 * NK + 0.5, y, 0), "tr_seat", bevel=0.2)
+        s.cyl(0.45, 3.5, (13.9 * NK + 0.95, y, 0), "tr_bolt", segs=10, bevel=0.06)
 
+    s.begin("NoseLever", 1.6)                                                      # from its pin at the origin to the left, flat on the band
+    s.cyl(0.8, 2.1, (0, 0, 0), "tr_brass", segs=14, bevel=0.1)
+    s.box((0.75, 6.6, 1.5), (0.35, -3.6, 0), "tr_steel", bevel=0.22, segs=2)
+    s.tube([(0.5, -6.2, 0), (0.75, -8.0, 0), (1.3, -10.6, 0)], 0.62, "tr_steel", segs=10, smooth_path=3)
+    s.tube([(0.75, -7.8, 0), (1.05, -9.4, 0), (1.35, -10.9, 0)], 0.92, "tt_c0", segs=12, smooth_path=3)
+
+
+PORTS = (-12.0, 12.0)                                                              # RocketFitRules.h FPorthole::SeatX
 KEYS = (90, 210, 300)
 
 
 def porthole(s):
     s.begin("PortBoard", 0.9, 1.0)                                                 # the door's front is at 1: there the glass sits when it is home
-    body = carve(solid_box((-1.0, -31, -18), (0.0, 31, 18), 0.15), (), [solid_rod(7.6, -3, 3, "X", (y, 0.0), 48) for y in (-20, 0, 20)])
-    s.split(body, lambda f: "tr_steel" if abs(f.normal.x) < 0.5 and math.hypot(min((abs(f.calc_center_median().y - q) for q in (-20, 0, 20))), f.calc_center_median().z) < 8 else "fb_green")
+    body = carve(solid_box((-1.0, -31, -18), (0.0, 31, 18), 0.15), (), [solid_rod(7.6, -3, 3, "X", (y, 0.0), 48) for y in PORTS])
+    s.split(body, lambda f: "tr_steel" if abs(f.normal.x) < 0.5 and math.hypot(min((abs(f.calc_center_median().y - q) for q in PORTS)), f.calc_center_median().z) < 8 else "fb_green")
     s.density = 0.3
     s.box((0.2, 60, 18), (-4.2, 0, 0), "tt_dark", bevel=0)                         # the dark behind the door
     s.density = 0.9
-    for y in (-20, 0, 20):
+    for y in PORTS:
         s.box((0.8, 1.2, 17), (-3.6, y + 2.5, 0), "fb_hull", bevel=0.1)
         # rubber, three pieces: between them are the notches
         for a, b in zip(KEYS, KEYS[1:] + (KEYS[0] + 360,)):
@@ -576,9 +579,17 @@ def porthole(s):
         s.row((0.45, -27.5, z), (0.45, 27.5, z), 12, 0.5, "tr_iron")
     for y in (-30.2, 30.2):
         s.box((1.2, 1.2, 36), (0.4, y, 0), "fb_rust", bevel=0.12)
-    for y in (-10, 10):
+    for y in (0, -25, 25):
         for z in (-11.2, 11.2):
             s.screw(y, z, 0.0, 0.6)
+    s.tube([(0.1, -26.4, 6.4), (2.6, -26.4, 5.8), (3.2, -26.4, 3.6), (3.2, -26.4, -3.6), (2.6, -26.4, -5.8), (0.1, -26.4, -6.4)], 0.8, "tr_steel", segs=10, smooth_path=3)      # the door's handle
+    for z in (-6.4, 6.4):
+        s.spin([(1.5, 0), (1.5, 0.3), (0.9, 0.5)], "tr_iron", -26.4, z, segs=16)
+    for z in (-6.0, 6.0):                                                          # and its hinges
+        s.box((0.8, 6.0, 2.6), (0.4, 26.6, z), "tr_iron", bevel=0.2)
+        s.cyl(1.0, 4.2, (1.0, 29.2, z), "tr_tool", segs=14, bevel=0.12)
+        for y in (24.8, 27.0):
+            s.rivet((0.8, y, z), (1, 0, 0), 0.4, "tr_bolt", segs=8)
     s.flat_back()
 
     s.begin("PortGlass", 1.5)
@@ -867,6 +878,22 @@ def roll(s):
     s.rod(0.42, 7.3, 8.8, "tr_bolt", -1.4, 8.45, segs=10)
 
 
+    s.begin("HoseEnd", 1.5)                                                        # the coupling: it is pushed onto the tank's connector, which it reaches with x 0
+    s.spin([(1.2, 0.0), (1.95, 0.0), (2.05, 0.15), (2.05, 1.5), (1.85, 1.65), (1.6, 1.7)], "tr_brass", segs=24)
+    for k in range(12):
+        a = 2 * PI * k / 12
+        s.box((1.3, 0.26, 0.42), (0.8, 2.05 * math.cos(a), 2.05 * math.sin(a)), "tr_brass", rot=(a, 0, 0), bevel=0.05)
+    s.spin([(1.2, 0.05), (0, 0.05)], "tt_dark", segs=16)
+    s.hexa(1.5, 1.6, 2.5, "tr_steel", 0, 0, bevel=0.1)
+    s.tube([(2.2, 0, 0), (3.2, 0, 0.1), (3.9, 0, 0.7), (4.2, 0, 1.6), (4.2, 0, 2.6)], 1.02, "tr_steel", segs=14, smooth_path=3)
+    s.lathe([(1.05, 2.2), (1.35, 2.3), (1.35, 3.3), (1.0, 3.5), (0, 3.5)], (4.2, 0, 0), "tt_c0", segs=16)
+    s.box((0.4, 1.0, 1.4), (4.2, 1.5, 2.8), "tr_bolt", bevel=0.08)
+
+    s.begin("HoseBit", 1.0)                                                        # 1 long, upright; many of them in a row are the hose
+    s.lathe([(0, -0.1), (0.86, -0.1), (0.98, 0.1), (0.98, 0.9), (0.86, 1.1), (0, 1.1)], (0, 0, 0), "tr_black", segs=12)
+    s.lathe([(0.97, 0.38), (1.04, 0.42), (1.04, 0.58), (0.97, 0.62)], (0, 0, 0), "tt_c1", segs=12)
+
+
 HOLES = ((-17.0, 8.9), (0.0, 19.0), (17.0, 8.9))                                   # studs and what they go into: (right, front)
 
 
@@ -949,6 +976,180 @@ def jacks(s):
     s.tube([(1.2, 0, 0.65), (3.4, 0.0, 0.65), (4.5, 0.6, 0.62), (5.0, 2.0, 0.5), (5.0, 6.6, 0.4)], 0.42, "tr_tool", segs=9, smooth_path=4)   # the crank: out, then to the right
     s.lathe([(0, 0), (0.75, 0.0), (0.92, 0.2), (0.82, 1.4), (0.95, 2.6), (0.7, 2.9), (0, 2.9)], (5.0, 6.1, 0.4), "tt_c0", rot=Matrix.Rotation(-PI / 2, 4, "X"), segs=14)
 
+
+SOCKET, LEGS = 3.0, ((-8.2, 7.0), (8.2, 7.0), (-8.2, -1.0), (8.2, -1.0))            # RocketFitRules.h FTune: the socket's middle and the four corner pads (right, up)
+
+
+def chip(s):
+    s.begin("ChipBoard", 1.3)                                                      # the open drawer of the helm: it stands before the television until the chip is in
+    s.box((1.2, 46, 29.5), (-0.9, 0, 3.6), "tr_seat", bevel=0.3)                   # its tray
+    s.box((0.6, 44, 27.5), (0.0, 0, 3.6), "fb_pcb", bevel=0.12)
+    for y in (-20.6, 20.6):
+        for z in (-8.6, 15.8):
+            s.spin([(1.1, 0.3), (1.1, 0.36), (0.7, 0.36)], "tr_brass", y, z, segs=16)
+            s.screw(y, z, 0.3, 0.6)
+    f0 = 0.32
+    for (y, z) in LEGS:                                                            # the pads the corner legs come to lie on
+        s.spin([(1.75, 0.28), (1.75, 0.42), (1.55, 0.48), (0, 0.48)], "fb_copper", y, z, segs=22)
+    s.box((1.0, 13.6, 9.4), (0.5, 0, SOCKET), "tr_black", bevel=0.18)              # the socket
+    s.box((0.2, 11.6, 6.4), (1.0, 0, SOCKET), "tt_box", bevel=0.05)
+    for f in (-1, 1):
+        for k in range(6):
+            s.box((0.24, 0.62, 0.9), (1.02, -4.75 + 1.9 * k, SOCKET + f * 4.0), "tr_brass", bevel=0.05)
+    s.prism([(-7.4, SOCKET), (-6.2, SOCKET + 0.9), (-6.2, SOCKET - 0.9)], 0.16, "fb_key", loc=(1.04, 0, 0), rot=UPRIGHT)
+
+    def trace(P, r=0.16):
+        s.tube([(f0, y, z) for y, z in P], r, "fb_copper", segs=4)
+    for f in (-1, 1):
+        for k in range(5):
+            y = f * (10.4 + 1.1 * k)
+            trace([(f * 9.8, 6.6 - 0.9 * k + 1.4), (y + f * 1.0, 6.6 - 0.9 * k + 1.4), (y + f * 2.0, 8.6 + 0.7 * k), (y + f * 2.0, 13.6 + 0.4 * k)])
+            trace([(f * 9.8, 1.4 - 0.7 * k), (y + f * 1.4, 1.4 - 0.7 * k), (y + f * 2.4, -1.0 - 0.8 * k), (y + f * 2.4, -7.6)])
+    for y, z, h, m in ((-15.5, 11.5, 3.2, "tt_c1"), (-12.4, 12.4, 2.4, "tr_yellow"), (16.6, -4.8, 3.2, "tt_c1"), (13.2, -6.4, 2.2, "tt_c0")):  # condensers
+        s.spin([(1.25, 0.2), (1.25, h * 0.8), (1.1, h * 0.95), (0, h * 0.95)], m, y, z, segs=18)
+        s.box((0.06, 1.4, 0.14), (h * 0.96, y, z), "tr_black", rot=(0.7, 0, 0), bevel=0)
+        s.box((0.06, 1.4, 0.14), (h * 0.96, y, z), "tr_black", rot=(-0.8, 0, 0), bevel=0)
+    for y, z, t in ((-16.5, -5.4, 0.0), (-12.6, -6.6, 0.0), (12.6, 11.4, 1.57), (15.4, 11.8, 1.57), (3.0, 13.2, 0.0), (-4.0, 13.2, 0.0), (-3.6, -7.4, 0.0), (4.4, -7.4, 0.0)):      # resistors with their rings
+        q = RX(t)
+        with s.at((0.75, y, z), q):
+            s.tube([(-0.45, -1.9, 0), (0, -1.7, 0), (0, 1.7, 0), (-0.45, 1.9, 0)], 0.13, "tr_steel", segs=5)
+            s.cyl(0.5, 2.2, (0, 0, 0), "fb_wedge", rot=SIDEWAYS, segs=12, bevel=0.12)
+            for k, m in enumerate(("tt_c0", "tr_black", "tr_yellow")):
+                s.cyl(0.53, 0.2, (0, -0.6 + 0.5 * k, 0), m, rot=SIDEWAYS, segs=12)
+    s.box((1.6, 2.6, 7.0), (0.9, -19.4, 4.0), "tt_white", bevel=0.2)               # its plug to the television
+    for k in range(4):
+        s.box((0.3, 0.8, 0.8), (1.75, -19.4, 1.6 + 1.6 * k), "tr_brass", bevel=0.05)
+    for k, m in enumerate(("tt_c0", "tt_c1", "tt_c2", "tr_yellow")):
+        s.tube([(1.8, -19.4, 1.6 + 1.6 * k), (3.0, -20.6, 1.6 + 1.6 * k), (2.6, -22.6, 2.2 + 1.3 * k), (0.8, -24.4, 2.6 + 1.2 * k), (-2.5, -25.5, 3 + k)], 0.3, m, segs=6, smooth_path=3)
+    for y in (-8, 8):
+        s.tube([(0.2, y - 2.4, 17.2), (1.8, y - 2.0, 17.3), (1.8, y + 2.0, 17.3), (0.2, y + 2.4, 17.2)], 0.4, "tr_steel", segs=8, smooth_path=3)      # it is pulled out by these
+
+    s.begin("Chip", 1.8)                                                           # its legs' feet are at 0
+    s.box((1.5, 11.4, 6.6), (1.35, 0, 0), "tr_black", bevel=0.3, segs=2)
+    s.box((0.2, 8.2, 4.4), (2.12, 0, 0), "tt_c3", bevel=0.08)
+    s.box((0.12, 4.0, 1.0), (2.24, 0.6, 0.9), "tr_brass", bevel=0.03)
+    for k in range(4):
+        s.box((0.1, 0.35, 1.0), (2.23, -1.0 + 1.0 * k, -1.0), "fb_mark", bevel=0)
+    s.spin([(0.55, 2.1), (0.45, 2.2), (0, 2.18)], "tr_yellow", -4.8, 2.2, segs=12)
+    for f in (-1, 1):
+        for k in range(6):
+            y = -4.75 + 1.9 * k
+            s.tube([(1.4, y, f * 3.2), (1.35, y, f * 3.85), (0.9, y, f * 4.05), (0.0, y, f * 4.05)], 0.24, "fb_edge", segs=5)
+    for (y, z) in LEGS:                                                            # four long legs at its corners: these are soldered
+        z -= SOCKET
+        g = 1 if y > 0 else -1
+        s.tube([(1.4, g * 5.4, z * 0.62), (1.7, g * 6.3, z * 0.72), (1.5, g * 7.4, z * 0.92), (0.35, y, z), (0.0, y, z)], 0.34, "fb_edge", segs=7, smooth_path=2)
+
+    s.begin("SolderDot", 1.8)
+    s.spin([(1.5, 0.0), (1.42, 0.22), (0.95, 0.62), (0.55, 1.0), (0.3, 1.2), (0, 1.25)], "fb_edge", segs=18)
+
+
+PX = 5.0                                                                           # the thruster is 5 in front of the board
+POLES = (12.0, 3.5, -5.0)                                                          # RocketFitRules.h FIgnite: the heights of the cables and of the poles
+DIAL, LEVER = (20.5, 7.5), (20.5, -9.5)
+NEEDLE = lambda g: 215.0 - 250.0 * g                                               # RocketFitView.cpp: where the needle points, against the clock from the right
+
+
+def ignite(s):
+    s.begin("TestBoard", 0.9)
+    s.back(-34, 34, -20, 21, -5.0, "fb_hull", 0.5, amp=0.45, pitch=5.6)            # a blast screen of dead tin
+    for z in (-17.5, 19.4):
+        s.box((1.4, 68, 2.0), (-4.0, 0, z), "fb_rust", bevel=0.15)
+        s.row((-3.3, -31, z), (-3.3, 31, z), 9, 0.5, "fb_rust")
+    s.box((14, 68, 1.6), (2.0, 0, -20.4), "fb_wood", bevel=0.25)
+    # the igniter's box, left: three leads come out of it
+    s.box((6.0, 9.0, 25.0), (-1.6, -31.0, 3.5), "tt_box", bevel=0.4, segs=2)
+    s.box((0.5, 6.2, 5.0), (1.5, -30.6, 13.2), "tr_plate_b", bevel=0.08)
+    for z, m in zip(POLES, ("tt_c0", "tt_c1", "tr_yellow")):
+        s.lathe([(1.5, 0), (1.5, 0.8), (1.1, 1.2), (1.1, 1.9), (0.7, 2.0), (0, 2.0)], (-0.4, -26.6, z - 3.0), "tr_brass", rot=Matrix.Rotation(-PI / 2, 4, "X"), segs=18)
+    # the block with the three poles
+    s.box((2.0, 7.6, 27.0), (-1.2, 1.0, 3.5), "tr_seat", bevel=0.25)
+    s.box((1.6, 6.0, 25.4), (0.2, 1.0, 3.5), "tt_white", bevel=0.4, segs=2)
+    for z in POLES:
+        s.spin([(2.35, 0.9), (2.35, 1.15), (0, 1.15)], "tr_seat", 1.0, z, segs=26)
+    for z in (POLES[0] - 4.25, POLES[1] - 4.25):
+        s.box((1.4, 5.4, 0.5), (0.7, 1.0, z), "tt_white", bevel=0.12)
+    for z in (-8.4, 15.4):
+        s.screw(1.0, z, 1.0, 0.6)
+    # a pipe from the thruster up to the gauge
+    s.tube([(-2.6, 8.4, -13.5), (-2.6, 11.0, -13.0), (-2.6, 11.6, -8.0), (-2.6, 11.6, 4.0), (-2.6, 13.0, 7.0)], 0.9, "fb_copper", segs=10, smooth_path=4)
+    for z in (-9.0, 1.0):
+        s.box((2.0, 3.0, 1.2), (-2.6, 11.6, z), "tr_iron", bevel=0.15)
+    # the gauge
+    y, z = DIAL
+    s.spin([(9.6, -3.0), (9.6, 0.6), (9.3, 1.3), (8.8, 1.5), (8.45, 1.3), (8.4, 0.4)], "tr_brass", y, z, segs=52)
+    s.spin([(0, 0.4), (8.5, 0.4)], "tt_dial", y, z, segs=44)
+    s.arc([(5.7, 0.42), (5.7, 0.52), (7.5, 0.52), (7.5, 0.42)], NEEDLE(0.80), NEEDLE(0.55), "tt_c3", y, z, n=16)
+    s.arc([(5.7, 0.42), (5.7, 0.52), (7.5, 0.52), (7.5, 0.42)], NEEDLE(1.0), NEEDLE(0.88), "tt_c0", y, z, n=8)
+    for k in range(11):
+        a = rad(NEEDLE(k / 10))
+        with s.at((0.5, y, z), RX(a)):
+            s.box((0.10, 1.5 if k % 5 == 0 else 0.9, 0.22), (0, 7.3 if k % 5 else 7.0, 0), "tr_black", bevel=0)
+    s.box((0.08, 3.6, 0.9), (0.46, y, z - 4.0), "tr_black", bevel=0)
+    for k in range(4):
+        a = rad(45 + 90 * k)
+        s.rivet((1.3, y + 9.1 * math.cos(a), z + 9.1 * math.sin(a)), (1, 0, 0), 0.4, "tr_bolt", segs=8)
+    # the switch
+    y, z = LEVER
+    s.box((5.0, 11.0, 9.6), (-1.5, y, z), "tt_grey", bevel=0.45, segs=2)
+    s.box((0.4, 8.6, 7.6), (1.1, y, z), "tr_yellow", bevel=0.15)
+    s.box((0.3, 2.6, 6.4), (1.3, y, z), "tr_black", bevel=0.12)
+    for k in range(-2, 3):
+        for f in (-1, 1):
+            s.box((0.08, 0.7, 2.6), (1.33, y + f * 3.1, z + 2.4 * k * 0.55), "tr_black", rot=(0.7 * f, 0, 0), bevel=0)
+    for f in (-1, 1):
+        s.box((1.6, 0.5, 2.4), (1.9, y + f * 1.6, z), "tr_steel", bevel=0.12)
+    s.spin([(1.5, 1.0), (1.5, 1.3), (1.3, 1.5), (0, 1.5)], "tr_black", y - 8.4, z + 2.4, segs=20)         # the lamp's seat
+    # the thruster's stand: a foot, a post and a fork that holds it at (-24, -13)
+    s.box((9, 12, 1.0), (PX, -25.5, -19.2), "tr_iron", bevel=0.2)
+    for f in (-1, 1):
+        s.prism([(-25.8, -18.8), (-22.9, -18.8), (-22.4, -13.0), (-22.8, -11.8), (-24.0, -11.2), (-25.2, -11.8), (-25.6, -13.0)], 0.7, "tr_seat", loc=(PX + f * 3.5, 0, 0), rot=UPRIGHT, bevel=0.12)
+    s.hexa(1.1, PX + 3.8, PX + 4.7, "tr_brass", -24.0, -13.0, bevel=0.12)
+    s.flat_back()
+
+    s.begin("PuffNozzle", 1.3)                                                     # its axis goes from the pivot to the right
+    q = Matrix.Rotation(-PI / 2, 4, "X")                                           # an upright axis comes to lie to the right
+    s.lathe([(0, -1.6), (1.6, -1.6), (2.0, -1.3), (2.15, -0.8), (2.15, 2.6), (2.0, 3.0), (1.55, 3.2)], (0, 0, 0), "tr_seat", rot=q, segs=24)
+    s.lathe([(1.5, 3.0), (2.0, 3.3), (2.05, 4.2), (1.8, 4.6)], (0, 0, 0), "tr_brass", rot=q, segs=6)
+    s.lathe([(1.7, 4.4), (2.2, 5.0), (3.0, 7.2), (3.3, 8.0), (3.45, 8.0), (3.45, 8.5), (3.35, 8.6), (4.0, 11.0), (4.35, 12.4), (4.6, 12.7), (4.6, 13.0), (4.35, 13.0), (4.1, 12.5), (3.0, 8.0), (1.6, 5.2), (0, 5.2)], (0, 0, 0), "tr_yellow", rot=q, segs=30)
+    s.lathe([(4.42, 12.3), (4.72, 12.45), (4.72, 12.95), (4.3, 13.0)], (0, 0, 0), "fb_edge", rot=q, segs=30)
+    s.lathe([(0, 5.3), (1.75, 5.35), (2.9, 7.9)], (0, 0, 0), "tt_dark", rot=q, segs=24)
+    s.rod(0.95, -3.1, 3.1, "tr_tool", 0, 0, segs=14)
+    s.tube([(0, -1.4, 0), (0, -3.4, 0.4), (0.5, -5.0, 2.0), (0.8, -6.4, 2.6)], 0.6, "tr_steel", segs=9, smooth_path=4)
+    for k in range(5):
+        a = rad(-60 + 30 * k)
+        s.rivet((3.42 * math.cos(a), 8.25, 3.42 * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.3, "tr_bolt", segs=7)
+    s.seam([(2.45, 5.8, 0.6), (3.15, 7.8, 0.7)], 0.2)
+
+    s.begin("TestFlame", 0.8)                                                      # 10 long, to the right
+    t_ = Matrix.Rotation(-PI / 2, 4, "X")
+    s.lathe([(0, 0), (2.4, 0.1), (3.2, 1.2), (3.3, 2.4), (2.7, 4.4), (1.7, 6.8), (0.7, 9.0), (0, 10.0)], (0, 0, 0), "fb_pale", rot=t_, segs=18)
+    for k in range(5):
+        a = 2 * PI * k / 5
+        s.along([(0.9, 0), (0.95, 1.4), (0.5, 3.6), (0, 5.2)], (2.1 * math.cos(a), 1.6, 2.1 * math.sin(a)), Vector((0.10 * math.cos(a), 1, 0.10 * math.sin(a))).normalized(), "fb_pale", segs=9)
+
+    s.begin("TestNeedle", 1.8)
+    s.prism([(-2.2, -0.42), (0, -0.55), (6.9, -0.10), (6.9, 0.10), (0, 0.55), (-2.2, 0.42)], 0.22, "tr_needle", loc=(0.12, 0, 0), rot=UPRIGHT, bevel=0.04)
+    s.spin([(1.1, 0.0), (1.1, 0.4), (0.8, 0.6), (0, 0.65)], "tr_brass", segs=20)
+
+    s.begin("TestLever", 1.6)                                                      # stands out of the board from its pin; turned about the pin's line it points up or down
+    s.cyl(0.55, 3.0, (0, 0, 0), "tr_bolt", rot=SIDEWAYS, segs=12, bevel=0.06)
+    s.along([(0.6, 0), (0.5, 3.2)], (0, 0, 0), (1, 0, 0), "tr_steel", segs=12)
+    s.along([(0.6, 2.8), (1.1, 3.2), (1.25, 4.2), (1.05, 5.2), (0.6, 5.7), (0, 5.8)], (0, 0, 0), (1, 0, 0), "tt_c0", segs=16)
+
+    for n_, m in zip("RBY", ("tt_c0", "tt_c1", "tr_yellow")):
+        s.begin("Pole" + n_, 1.6)                                                  # its back is at 0: the coloured collar round a pole
+        s.spin([(2.2, 0), (2.25, 0.2), (2.2, 0.75), (1.95, 0.95), (1.45, 0.95), (1.35, 0.7), (1.3, 0.1)], m, segs=26)
+        s.spin([(1.32, 0.12), (0.62, 0.12), (0.6, 0.9), (0.42, 1.05), (0, 1.08)], "tr_brass", segs=16)
+        s.begin("Plug" + n_, 1.6)                                                  # it takes the pole in at x 0; body and lead go down to the left
+        s.spin([(0.7, 0.0), (1.55, 0.0), (1.7, 0.15), (1.7, 1.3), (1.4, 1.7), (0, 1.8)], "tr_brass", segs=20)
+        d, p = PLUG, Vector((1.1, 0, 0))
+        s.along([(1.0, 0), (1.35, 0.6), (1.5, 1.4), (1.5, 2.0), (1.35, 2.2), (1.5, 2.4), (1.5, 3.1), (1.35, 3.3), (1.5, 3.5), (1.4, 4.6), (1.0, 5.6), (0.75, 7.4), (0.6, 7.8), (0, 7.8)], p, d, m, segs=16)
+        s.begin("Lead" + n_, 1.0)                                                  # 1 long, upright; many in a row are the lead
+        s.lathe([(0, -0.15), (0.52, -0.1), (0.55, 0.0), (0.55, 1.0), (0.52, 1.1), (0, 1.15)], (0, 0, 0), m, segs=9)
+
+
+PLUG = Vector((0.55, -0.55, -0.63)).normalized()                                   # RocketFitView.cpp has the same
 
 def tune(s):
     s.begin("TvBoard", 0.9)
@@ -1042,87 +1243,142 @@ def tune(s):
     s.spin([(0.82, 0.4), (0.78, 0.75), (0.5, 1.15), (0, 1.3)], "fb_pale", segs=18)
 
 
-PX = 5.0                                                                           # nozzle, cans and line are 5 in front of the board
+# == set D: what is in his hands ==============================================================================================
+WRIST = Vector((6.9, 5.9, -2.8))                                                   # RocketFitView.cpp PutHand has the same place (right is -y there)
+HAMMER = Vector((0.30, 0.70, -0.65)).normalized()                                  # its handle
 
 
-def puff(s):
-    s.begin("PuffBoard", 0.8)
-    s.back(-34, 34, -19, 21, -5.0, "fb_hull", 0.5, amp=0.45, pitch=5.6)            # a blast screen of dead tin
-    for z in (-17.5, 19.4):
-        s.box((1.4, 68, 2.0), (-4.0, 0, z), "fb_rust", bevel=0.15)
-        s.row((-3.3, -31, z), (-3.3, 31, z), 9, 0.5, "fb_rust")
-    s.box((14, 68, 1.6), (2.0, 0, -20.0), "fb_wood", bevel=0.25)
-    for y in (-5.2, 32.4):                                                         # poles and the line for the cans
-        s.lathe([(0.85, -19.2), (0.8, 18.4), (0.5, 18.9), (0, 19.0)], (PX - 2.2, y, 0), "tr_board", segs=12)
-        s.lathe([(0.8, 16.3), (1.25, 16.5), (1.25, 17.5), (0.8, 17.7)], (PX - 2.2, y, 0), "fb_rope", segs=12)
-        s.lathe([(2.6, -19.2), (2.6, -18.6), (1.2, -18.0), (0.85, -16.8)], (PX - 2.2, y, 0), "tr_iron", segs=16)
-        s.rod(0.4, PX - 2.2, PX + 0.6, "tr_iron", y, 17.0, segs=10)
-    s.twist((PX, -5.4, 17.0), (PX, 32.6, 17.0), 0.36, "fb_rope", 11, segs=8, step=6)
-    # the stand: a foot, a post and a fork that holds the nozzle at (-24, -10)
-    s.box((9, 13, 1.2), (PX, -25.5, -18.6), "tr_iron", bevel=0.2)
+def hand(s):
+    """A right hand round a bar that stands along z through the origin. The sleeve is a piece of its own: along x from the wrist"""
+    s.begin("Hand", 1.5)
+    R, bend = 1.85, (72, 108, 144, 180, 216, 252, 288, 318, 336)
+    for z, r in ((2.55, 0.94), (0.86, 1.0), (-0.86, 0.97), (-2.46, 0.84)):
+        a = [rad(d) for d in bend]
+        F = [(R * math.cos(t), R * math.sin(t), z + 0.06 * math.sin(5 * t)) for t in a]
+        s.tube(F, r, "fb_glove", segs=11)
+        s.sphere(r, F[-1], "fb_glove", u=11, v=7)
+        for k in (2, 5):                                                           # the folds over the joints
+            for off in (-0.16, 0.16):
+                b = a[k] + off
+                c, d = Vector((R * math.cos(b), R * math.sin(b), z)), Vector((-math.sin(b), math.cos(b), 0))
+                s.along([(r * 0.96, -0.09), (r * 1.07, -0.04), (r * 1.07, 0.04), (r * 0.96, 0.09)], c, d, "fb_glove", segs=11)
+        t = rad(75)                                                                # knuckle
+        s.sphere(1.0, (R * math.cos(t) + 0.5, R * math.sin(t) + 0.85, z), "fb_glove", scale=(1.25, 0.95, r * 1.02), u=12, v=8)
+    s.sphere(1.0, (0.9, 2.75, 0.0), "fb_glove", scale=(2.35, 1.4, 3.75), u=18, v=12)
+    s.sphere(1.0, (2.7, 3.7, -0.5), "fb_glove", scale=(2.5, 1.75, 2.9), rot=(0, 0.35, 0.45), u=18, v=12)
+    s.sphere(1.0, (2.5, 4.25, -0.35), "fb_glove_b", scale=(2.1, 1.45, 2.35), rot=(0, 0.35, 0.45), u=18, v=10)        # a patch on the back of the hand
+    thumb = [(1.7, 3.0, 2.7), (2.45, 1.9, 3.15), (2.5, 0.5, 2.95), (2.1, -0.85, 2.5)]
+    s.tube(thumb, 0.95, "fb_glove", segs=11, smooth_path=3)
+    s.sphere(0.95, thumb[-1], "fb_glove", u=11, v=7)
+    s.sphere(1.0, (1.9, 2.8, 1.9), "fb_glove", scale=(1.5, 1.3, 1.5), u=12, v=8)
+    d = Vector((0.82, 0.42, -0.40)).normalized()
+    p = Vector((3.4, 4.1, -1.05))
+    s.along([(1.9, -0.6), (2.3, 0.0), (2.36, 0.7), (2.5, 0.8), (2.56, 1.9), (2.5, 2.0), (2.3, 2.1)], p, d, "fb_glove_b", segs=18)      # the strap
+    s.box((1.0, 0.3, 1.1), p + d * 1.35 + Vector((0.4, 1.9, 1.5)), "tr_brass", rot=(0.7, 0, 0.4), bevel=0.1)
+    rows = [(2.2, 1.9)]
+    for k in range(9):                                                             # the knitted cuff: this is all that is seen of the wrist
+        rows += [(2.02, 2.1 + 0.42 * k), (2.16, 2.3 + 0.42 * k)]
+    s.along(rows + [(1.9, 6.2), (0, 6.3)], p, d, "fb_knit", segs=18)
+
+    s.begin("Sleeve", 0.9)
+    sd = 7.3
+
+    def cloth(x0, x1, r0, r1, n, mat, folds):
+        rings, m = [], 26
+        for i in range(n + 1):
+            u = i / n
+            x, rr = x0 + (x1 - x0) * u, r0 + (r1 - r0) * u
+            rings.append([])
+            for k in range(m):
+                a = 2 * PI * k / m
+                w = noise.noise((math.cos(a) * 0.9 + sd, math.sin(a) * 0.9, x * 0.23)) * 0.22 + folds * (0.5 + 0.5 * math.sin(x * 1.05 + 1.7 * math.sin(a + 0.6))) ** 3 * (0.5 + 0.5 * math.cos(a - 2.2)) * 0.42
+                q = rr + w
+                rings[-1].append((x, q * math.cos(a), q * math.sin(a) - 0.0009 * x * x))
+        s.skin(rings, mat, caps=True)
+    cloth(2.3, 52.0, 2.75, 3.9, 64, "fb_overall", 1.0)
+    s.skin([[(x, q * math.cos(2 * PI * k / 26), q * math.sin(2 * PI * k / 26)) for k in range(26)] for q, x in ((2.1, 0.5), (2.5, 0.15), (2.75, 0.35), (2.86, 0.9), (2.86, 2.7), (2.94, 3.1), (2.7, 3.3))], "fb_overall_b")   # its cuff
+    for q, x in ((2.89, 0.75), (2.89, 2.75)):                                      # stitches
+        for k in range(26):
+            a = 2 * PI * (k + 0.5) / 26
+            s.box((0.09, 0.36, 0.09), (x, q * math.cos(a), q * math.sin(a)), "fb_mark", rot=(a + PI / 2, 0, 0), bevel=0)
+    for f, x in ((0.55, 1.75),):
+        n_ = Vector((0, math.cos(f), math.sin(f)))
+        s.along([(0, 0.3), (0.42, 0.3), (0.5, 0.18), (0.5, 0.0)], Vector((x, 0, 0)) + n_ * 2.84, n_, "tr_brass", segs=12)
+    s.tube([(3.0 + 3.0 * k, 0.4 * math.sin(k), -(2.85 + 0.069 * k + 0.1) - 0.0009 * (3 + 3 * k) ** 2) for k in range(17)], 0.16, "fb_overall_b", segs=5)       # the seam underneath
+
+
+def fit_hammer(s):
+    s.begin("Hammer", 1.4)                                                         # its face is at the origin and looks at the board
+    s.spin([(0, 0), (1.22, 0), (1.45, 0.2), (1.45, 1.25), (1.22, 1.6), (0.92, 2.0), (0.92, 2.7)], "tr_tool", segs=26)
+    s.box((2.7, 2.15, 2.35), (3.9, 0, 0), "tr_seat", bevel=0.4, segs=2)
+    s.spin([(0.9, 5.1), (0.96, 5.7), (1.14, 6.1), (1.22, 6.8), (1.0, 7.5), (0.55, 7.95), (0, 8.05)], "tr_tool", segs=26)
+    p, d = Vector((3.9, 0, 0)), HAMMER
+    s.along([(0, -1.9), (0.62, -1.9), (0.70, -1.6), (0.66, 1.2), (0.58, 3.4), (0.70, 7.0), (0.88, 11.5), (0.98, 16.5), (0.90, 19.6), (0.58, 20.8), (0, 21.0)], p, d, "tr_board", segs=16)
+    s.along([(0.60, -1.95), (0.60, -2.05), (0.2, -2.08), (0, -2.08)], p, d, "tr_iron", segs=10)
+    s.along([(0.84, 0), (1.0, 0.12), (1.04, 1.0), (1.0, 1.1), (1.06, 2.2), (1.02, 2.3), (1.09, 3.4), (1.04, 3.5), (1.1, 4.6), (0.9, 4.8)], p + d * 10.4, d, "tt_c0", segs=16)
+
+
+TOOL = Vector((0.48, 0.52, -0.71)).normalized()                                    # RocketFitView.cpp: from the tip of a tool to its grip, out and down to the right
+
+
+def tools(s):
+    """Tips are at the origin; the grip is 14 along TOOL"""
+    def lead(p, r, mat):                                                           # it hangs down out of the picture
+        s.tube([p, p + TOOL * 2.0, p + Vector((1.5, 1.6, -4.5)), p + Vector((1.0, 2.0, -12.0)), p + Vector((0.5, 1.5, -30.0))], r, mat, segs=8, smooth_path=4)
+    o = Vector((0, 0, 0))
+    s.begin("Torch", 1.4)
+    s.along([(0, 0), (0.24, 0.05), (0.3, 0.4), (0.3, 8.4)], o, TOOL, "tt_white", segs=10)
+    s.along([(0.2, -0.02), (0.31, 0.3), (0.33, 1.0), (0.3, 1.2)], o, TOOL, "fb_edge", segs=10)
+    s.along([(0.6, 7.4), (0.95, 7.8), (1.05, 8.6), (1.05, 10.4), (0.8, 10.8)], o, TOOL, "tr_brass", segs=16)
+    s.beam(TOOL * 7.6 + Vector((0.9, 0, 0.6)), TOOL * 13.4 + Vector((1.3, 0, 0.9)), 1.1, 0.35, "tr_steel", bevel=0.1)          # the lever that lets the rod go
+    s.along([(0.9, 10.5), (2.1, 10.8), (2.2, 11.05), (2.1, 11.3), (0.9, 11.6)], o, TOOL, "tr_black", segs=20)
+    s.along([(1.0, 11.4), (1.2, 11.8), (1.12, 13.0), (1.2, 14.4), (1.12, 15.8), (1.2, 17.4), (0.9, 18.2), (0, 18.3)], o, TOOL, "tt_c0", segs=16)
+    lead(TOOL * 18.0, 0.6, "tr_black")
+
+    s.begin("Iron", 1.4)
+    s.along([(0, 0), (0.12, 0.05), (0.42, 1.5), (0.42, 3.2)], o, TOOL, "fb_copper", segs=12)
+    s.along([(0.55, 3.0), (0.7, 3.3), (0.7, 7.6), (0.9, 7.9)], o, TOOL, "tr_steel", segs=14)
+    for k in range(4):
+        s.along([(0.68, 3.8 + 0.9 * k), (0.82, 3.9 + 0.9 * k), (0.82, 4.2 + 0.9 * k), (0.68, 4.3 + 0.9 * k)], o, TOOL, "tr_iron", segs=14)
+    s.along([(0.8, 7.8), (1.75, 8.1), (1.85, 8.4), (1.75, 8.7), (0.9, 8.9)], o, TOOL, "tr_iron", segs=18)
+    s.along([(0.95, 8.8), (1.2, 9.4), (1.05, 11.4), (1.15, 14.0), (1.2, 16.2), (0.8, 17.2), (0, 17.3)], o, TOOL, "fb_wedge", segs=16)
+    s.along([(1.17, 9.3), (1.27, 9.4), (1.27, 10.1), (1.12, 10.2)], o, TOOL, "tt_c2", segs=16)
+    lead(TOOL * 17.0, 0.45, "tr_black")
+
+    s.begin("RivetGun", 1.4)
+    s.along([(0, 0), (0.55, 0.0), (0.7, 0.9), (0.7, 1.5), (1.15, 1.9), (1.2, 3.6), (0.95, 3.9)], o, TOOL, "tr_brass", segs=16)
+    s.along([(1.4, 3.7), (1.75, 4.1), (1.85, 5.4), (1.85, 8.8), (1.6, 9.4), (1.1, 9.8)], o, TOOL, "tt_c2", segs=20)
+    for k in (5.2, 8.2):
+        s.along([(1.84, k), (1.95, k + 0.1), (1.95, k + 0.5), (1.84, k + 0.6)], o, TOOL, "tr_steel", segs=20)
+    s.along([(1.0, 9.6), (1.1, 10.2), (1.2, 13.4), (1.15, 17.0), (0.8, 17.8), (0, 17.9)], o, TOOL, "tr_black", segs=16)
+    s.tube([TOOL * 8.4 + Vector((1.7, 0, 0.9)), TOOL * 10.8 + Vector((2.3, 0, 1.7)), TOOL * 17.6 + Vector((2.0, 0, 1.6))], 0.5, "tr_steel", segs=8, smooth_path=3)        # its lever
+
+    s.begin("Tweezers", 1.6)
+    side = TOOL.cross(Vector((1, 0, 0))).normalized()
     for f in (-1, 1):
-        s.cyl(0.7, 0.7, (PX + 3.2, -25.5 + f * 5.2, -17.8), "tr_bolt", segs=6, bevel=0.08)
-        s.beam((PX, -25.5 + f * 5.4, -18.0), (PX, -25.5 + f * 1.2, -14.4), 1.2, 0.9, "tr_iron", up=(1, 0, 0), bevel=0.1)
-        s.prism([(-25.8, -15.4), (-22.9, -15.4), (-22.4, -10.0), (-22.8, -8.8), (-24.0, -8.2), (-25.2, -8.8), (-25.6, -10.0)], 0.7, "tr_seat", loc=(PX + f * 3.5, 0, 0), rot=UPRIGHT, bevel=0.12)
-    s.box((2.6, 2.8, 3.6), (PX, -24.6, -16.6), "tr_iron", bevel=0.25)
-    s.box((7.6, 3.2, 0.9), (PX, -24.4, -15.2), "tr_seat", bevel=0.15)
-    s.hexa(1.1, PX + 3.8, PX + 4.7, "tr_brass", -24.0, -10.0, bevel=0.12)
-    for k in range(7):                                                             # how it is aimed: strokes on a quadrant
-        a = rad(-5 + 15 * k)
-        s.box((0.2, 1.4 if k % 3 == 0 else 0.9, 0.3), (-4.55, -24 + 15.5 * math.cos(a), -10 + 15.5 * math.sin(a)), "fb_key", rot=(a, 0, 0), bevel=0)
-    # the lorry battery and its leads
-    s.box((8.0, 14, 6.6), (3.0, 4.0, -15.9), "tr_black", bevel=0.4, segs=2)
-    s.box((8.4, 14.4, 1.0), (3.0, 4.0, -12.9), "tt_box", bevel=0.25)
-    s.box((8.6, 0.9, 6.2), (3.0, 4.0, -16.0), "tr_iron", bevel=0.12)
-    for k in range(6):
-        s.cyl(0.62, 0.4, (1.4, -1.4 + 2.15 * k, -12.3), "tr_yellow", segs=10, bevel=0.06)
-    for y, m in ((-0.9, "tt_c0"), (8.9, "tr_black")):
-        s.lathe([(0.75, -12.45), (0.65, -11.2), (0, -11.15)], (4.8, y, 0), "tr_steel", segs=12)
-        for f in (-1, 1):                                                          # a clip
-            s.box((0.5, 3.2, 0.7), (4.8 + f * 0.75, y - 0.6, -11.1), "tr_brass", rot=(-0.25, 0, f * 0.12), bevel=0.1)
-        s.box((1.8, 2.4, 1.0), (4.8, y - 2.6, -10.6), m, rot=(-0.25, 0, 0), bevel=0.25)
-    s.tube([(4.8, -3.8, -10.3), (6.4, -7.5, -11.0), (7.4, -11.5, -15.6), (7.0, -15.0, -17.2), (6.0, -18.4, -16.4), (5.0, -22.6, -15.6)], 0.55, "tt_c0", segs=9, smooth_path=5)
-    s.tube([(4.8, 5.2, -10.3), (8.0, 1.8, -11.0), (9.0, -4.0, -15.8), (8.8, -11.0, -18.0), (8.0, -17.0, -17.4), (6.4, -23.0, -16.2)], 0.55, "tr_black", segs=9, smooth_path=5)
-    s.flat_back()
+        s.tube([o + side * f * 0.75, TOOL * 1.4 + side * f * 0.9, TOOL * 5.0 + side * f * 1.25, TOOL * 9.0 + side * f * 1.0, TOOL * 17.5 + side * f * 0.25], 0.42, "fb_edge", segs=8, smooth_path=3)
+    s.along([(0.5, 16.8), (0.75, 17.2), (0.75, 18.6), (0.4, 19.0), (0, 19.0)], o, TOOL, "tr_steel", segs=12)
+    s.along([(1.42, 10.6), (1.5, 10.8), (1.5, 15.8), (1.35, 16.0)], o, TOOL, "tt_c0", segs=14)
 
-    s.begin("PuffNozzle", 1.3)                                                     # its axis goes from the pivot to the right
-    q = Matrix.Rotation(-PI / 2, 4, "X")                                           # an upright axis comes to lie to the right
-    s.lathe([(0, -1.6), (1.6, -1.6), (2.0, -1.3), (2.15, -0.8), (2.15, 2.6), (2.0, 3.0), (1.55, 3.2)], (0, 0, 0), "tr_seat", rot=q, segs=24)
-    s.lathe([(1.5, 3.0), (2.0, 3.3), (2.05, 4.2), (1.8, 4.6)], (0, 0, 0), "tr_brass", rot=q, segs=6)
-    s.lathe([(1.7, 4.4), (2.2, 5.0), (3.0, 7.2), (3.3, 8.0), (3.45, 8.0), (3.45, 8.5), (3.35, 8.6), (4.0, 11.0), (4.35, 12.4), (4.6, 12.7), (4.6, 13.0), (4.35, 13.0), (4.1, 12.5), (3.0, 8.0), (1.6, 5.2), (0, 5.2)], (0, 0, 0), "tr_yellow", rot=q, segs=30)
-    s.lathe([(4.42, 12.3), (4.72, 12.45), (4.72, 12.95), (4.3, 13.0)], (0, 0, 0), "fb_edge", rot=q, segs=30)
-    s.lathe([(0, 5.3), (1.75, 5.35), (2.9, 7.9)], (0, 0, 0), "tt_dark", rot=q, segs=24)
-    s.rod(0.95, -3.1, 3.1, "tr_tool", 0, 0, segs=14)
-    s.tube([(0, -1.4, 0), (0, -3.4, 0.4), (0.5, -5.0, 2.0), (0.8, -6.4, 2.6)], 0.6, "tr_steel", segs=9, smooth_path=4)
-    s.tube([(0.65, -5.4, 2.3), (0.85, -7.2, 2.9), (0.95, -8.6, 3.1)], 0.9, "tt_c0", segs=11, smooth_path=2)                    # a grip behind to turn it by
-    for k in range(5):
-        a = rad(-60 + 30 * k)
-        s.rivet((3.42 * math.cos(a), 8.25, 3.42 * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.3, "tr_bolt", segs=7)
-    s.seam([(2.45, 5.8, 0.6), (3.15, 7.8, 0.7)], 0.2)
+    s.begin("Ratchet", 1.4)                                                        # it sits on a bolt's head; the handle goes up from it, its grip is at 14
+    s.spin([(1.85, 0.0), (2.35, 0.0), (2.45, 0.2), (2.45, 1.7), (2.2, 1.95), (1.9, 2.0)], "tr_tool", segs=26)
+    s.spin([(2.0, 1.9), (2.95, 2.05), (3.15, 2.3), (3.15, 3.5), (2.9, 3.8), (1.5, 3.95), (0, 3.95)], "fb_edge", segs=30)
+    s.spin([(1.35, 3.9), (1.35, 4.2), (1.1, 4.35), (0, 4.35)], "tr_brass", segs=18)
+    s.box((0.4, 0.7, 2.2), (4.25, 0.3, 0.9), "tt_c0", rot=(0.35, 0, 0), bevel=0.12)                        # the little lever for left and right
+    p, d = Vector((2.9, 0, 0)), Vector((0.06, 0, 1)).normalized()
+    s.along([(1.35, 2.4), (0.95, 4.0), (0.8, 6.0), (0.8, 9.6), (0.95, 9.9)], p, d, "fb_edge", segs=16)
+    s.along([(0.95, 9.6), (1.25, 10.0), (1.2, 11.4), (1.28, 13.6), (1.2, 15.8), (1.3, 17.6), (0.95, 18.4), (0, 18.5)], p, d, "tt_c0", segs=16)
+    for k in range(4):
+        s.along([(1.2, 11.2 + 1.6 * k), (1.32, 11.35 + 1.6 * k), (1.32, 11.6 + 1.6 * k), (1.2, 11.75 + 1.6 * k)], p, d, "tr_black", segs=16)
 
-    s.begin("PuffCan", 1.4)                                                        # hangs on 8 cm of string from the origin
-    s.tube([(0, 0, 0.35), (0, 0.05, -4.0), (0, 0, -6.6)], 0.14, "fb_rope", segs=5)
-    s.tube(circle(0.42, 10, 0, 0, 0.1), 0.14, "fb_rope", segs=5, closed=True)
-    s.tube([(0, -2.4, -8.7), (0, -1.6, -7.4), (0, 0, -6.5), (0, 1.6, -7.4), (0, 2.4, -8.7)], 0.12, "tr_steel", segs=5, smooth_path=3)
-    rows, n = [], 24
-    for r_, z in ((2.2, -8.35), (2.5, -8.05), (2.5, -8.35), (2.38, -8.5), (2.38, -9.8), (2.48, -10.0), (2.38, -10.2), (2.38, -11.4), (2.48, -11.6), (2.38, -11.8), (2.38, -13.0), (2.48, -13.2), (2.38, -13.4), (2.38, -14.6), (2.5, -14.8), (2.5, -15.05), (2.2, -15.05), (0.01, -14.8)):
-        ring = []
-        for k in range(n):
-            a = 2 * PI * k / n
-            d = 1 - 0.20 * max(0.0, math.cos(a - 0.6)) ** 6 * max(0.0, math.sin(PI * (z + 15) / 7.0)) - 0.10 * max(0.0, math.cos(a + 1.2)) ** 8 * max(0.0, math.sin(PI * (z + 14) / 7.0))
-            ring.append((r_ * d * math.cos(a), r_ * d * math.sin(a), z))
-        rows.append(ring)
-    s.skin(rows, "fb_edge")
-    s.lathe([(0, -9.0), (2.3, -9.0)], (0, 0, 0), "tt_dark", segs=20)
-
-    s.begin("PuffRing", 1.0)                                                       # its axis is y: it flies sideways
-    s.tube([(2.5 * math.cos(2 * PI * k / 20), 0, 2.5 * math.sin(2 * PI * k / 20)) for k in range(20)], 0.78, "fb_pale", segs=9, closed=True)
-    for k in range(11):                                                            # lumps, so that it is smoke
-        a = 2 * PI * k / 11 + s.u(-0.15, 0.15)
-        s.sphere(s.u(0.74, 0.92), (2.5 * math.cos(a), s.u(-0.12, 0.12), 2.5 * math.sin(a)), "fb_pale", u=8, v=6)
+    s.begin("Mark", 1.0)                                                           # a thin ring round what is next; the code makes it shine
+    s.tube(circle(2.5, 40), 0.17, "fb_pale", segs=6, closed=True)
+    for k in range(4):
+        a = rad(45 + 90 * k)
+        s.box((0.3, 1.0, 0.42), (0, 3.0 * math.cos(a), 3.0 * math.sin(a)), "fb_pale", rot=(a, 0, 0), bevel=0.08)
 
 
-# == pictures: a moment of each game as the player sees it ===================================================================
+# == pictures: a moment of each game ======================================================================================
 M = lambda n: "SM_Fit_" + n
 SC = lambda x, y, z: Matrix.Diagonal((x, y, z, 1))
 
@@ -1141,20 +1397,17 @@ def look(obs, name, spots):
 def pictures_a(obs):
     d = -3.0
     look(obs, "01_spring", [at("LegBoard"), at("LegRod", 0, d), at("LegSpring", 0, 19.5, scale=(1, 1, (19.5 - 10 - d) / 20)), at("LegPin", 0, 0, 9)])
-    look(obs, "02_blister", [at("TailSheet"), at("Blister", 7, 1), at("Gate", 0, 14.8), at("Gate", 28.0, 0, turn=-90)])
-    tilt = 1.6
-    sp = [at("SillBoard"), at("SillBeam", 0, 2.6, turn=tilt), at("LevelBubble", 2.6, 3.0, turn=tilt)]
-    for f in (-1, 1):
-        sp += [at("WedgeL", f * 17, -17, scale=(1, -f, 1.4)), at("SillPost", f * 17, -17 + 4.6)]
-    look(obs, "03_wedge", sp)
-    w = 30.5
-    look(obs, "04_stretch", [at("HullBoard"), at("HullSheet", -29, 0, scale=(1, w / 10, 1)), at("HullCurl", -29 + w + 2.0, 0), at("HullHook", -15, 0), at("HullHook", -1, 0)])
+    look(obs, "02_seam", [at("SeamBoard")] + [at("SeamBead", y, JOINT(y)) for y in (-25.4 + 1.08 * k for k in range(26))])
+    tilt = 4.0
+    look(obs, "03_sill", [at("SillBoard"), at("SillBeam", 0, 2.6, turn=tilt), at("LevelBubble", 3.6, 2.9, turn=tilt), at("SillBolt", -17, 1.4), at("SillBolt", 17, 3.8, 2.5)])
+    look(obs, "04_sheet", [at("HullBoard"), at("HullSheet", -29, 0, scale=(1, 3.0, 1)), at("HullCurl", 1, 0)])
+    look(obs, "04_rivet", [at("HullBoard"), at("HullSheet", -29, 0, scale=(1, 5.15, 1)), at("HullEdge", SHUT - 1.2, 0)] + [at("RivetHead", SHUT - 1.2, z) for z in HOLES4[:2]])
 
 
 def pictures_b(obs):
-    look(obs, "05_lower", [at("NoseBoard"), at("NoseRing1", 0, -15), at("NoseRing2", 4.0, -1, turn=-4), at("NoseHook", 4.4, 7.6), at("NoseRope", 4.4, 15.2, scale=(1, 1, 0.45))])
-    look(obs, "05_lower_done", [at("NoseBoard"), at("NoseRing1", 0, -15), at("NoseRing2", 0, -7), at("NoseRing3", 0, 1)])
-    look(obs, "06_porthole", [at("PortBoard"), at("PortGlass", -20, 0), at("PortGlass", 0, 0, 2.5, turn=-35)])
+    look(obs, "05_cone", [at("NoseBoard"), at("NoseCone", 3.0, 0.5, turn=-4), at("NoseClamp", 0, SEAT5 - 4.2), at("NoseLever", 3.4, SEAT5 - 4.2, 9.3)])
+    look(obs, "05_cone_done", [at("NoseBoard"), at("NoseCone", 0, SEAT5), at("NoseClamp", 0, SEAT5), at("NoseLever", 3.4, SEAT5, 9.3), at("NoseHook", 0, SEAT5 + HIGH5 + 1)])
+    look(obs, "06_porthole", [at("PortBoard"), at("PortGlass", PORTS[0], 0), at("PortGlass", PORTS[1], 0, 2.5, turn=-35)])
     g = {(0, 1): ("Straight", 0), (1, 1): ("Elbow", 0), (1, 0): ("Elbow", 180), (2, 0): ("Straight", 0), (3, 0): ("Elbow", 270), (3, 1): ("Tee", 180), (4, 1): ("Straight", 0), (0, 2): ("Elbow", 90), (2, 2): ("Tee", 0),
          (4, 2): ("Straight", 90), (0, 0): ("Elbow", 270), (2, 1): ("Straight", 90), (4, 0): ("Tee", 90), (3, 2): ("Elbow", 0), (1, 2): ("Straight", 0)}
     sp = [at("PipeBoard")]
@@ -1171,7 +1424,7 @@ def pictures_b(obs):
 
 
 def pictures_c(obs):
-    look(obs, "09_roll", [at("RollBoard"), at("RollTank", -27, -2.06, turn=20), at("RollLatch", -27, -4.06), at("RollTank", 2.5, 1.9, turn=-50)])
+    look(obs, "09_roll", [at("RollBoard"), at("RollTank", -27, -2.06, turn=20), at("RollLatch", -27, -4.06), at("RollTank", 2.5, 1.9, turn=-50), at("HoseEnd", -14, 6)] + [at("HoseBit", -14, 9.4 + k, front=11.6) for k in range(12)])
     z, sp = 0.0, [at("EngineBoard")]
     sp.append(at("EngineBlock", 0, z, turn=2.0))
     for y, x in ((-17.0, 8.0), (0.0, 17.0), (17.0, 8.0)):
@@ -1183,12 +1436,21 @@ def pictures_c(obs):
         y = -18.8 + 0.8 * k
         sp += [at("TvTick", y, 5 + 6 * math.sin(y * 0.5))] + ([at("TvTick", y, 5 + 4 * math.sin(y * 0.36 + 1))] if k % 2 else [])
     look(obs, "11_tune", sp)
-    sp = [at("PuffBoard"), at("PuffNozzle", -24, -10, turn=32)]
-    sp += [at("PuffCan", y, 17.0, turn=a) for y, a in ((2, 0), (11, 14), (20, -8), (28, 0))]
-    look(obs, "12_puff", sp + [at("PuffRing", -7, 0.6, turn=32), at("PuffRing", 1.0, 5.6, turn=32, scale=(1.3, 1.3, 1.3))])
+    look(obs, "11_chip", [at("TvBoard"), at("ChipBoard"), at("Chip", 0, SOCKET), at("SolderDot", *LEGS[0]), at("SolderDot", *LEGS[1])])
+    sp = [at("TestBoard"), at("PuffNozzle", -24, -13), at("TestFlame", -11, -13), at("TestNeedle", *DIAL, turn=NEEDLE(0.65)), at("TvLamp", LEVER[0] - 8.4, LEVER[1] + 2.4, front=1.4)]
+    sp += [(M("TestLever"), MV(1.9, *LEVER) @ Matrix.Rotation(-0.6, 4, "Y"))]
+    sp += [at("Pole" + "BYR"[k], 1.0, z) for k, z in enumerate(POLES)] + [at("PlugB", 1.0, POLES[0]), at("PlugR", -15, POLES[1]), at("PlugY", -15, POLES[2])]
+    look(obs, "12_ignite", sp)
 
 
-SETS = {"a": ((leg, blister, wedge, stretch), pictures_a, 2161), "b": ((lower, porthole, pipes, leak), pictures_b, 2162), "c": ((roll, jacks, tune, puff), pictures_c, 2163)}
+def pictures_d(obs):
+    d = Vector((0.82, 0.42, -0.40)).normalized()
+    turn = Vector((1, 0, 0)).rotation_difference(d).to_matrix().to_4x4()
+    look(obs, "13_hand", [(M("Hand"), MV(5, -8, 6)), (M("Sleeve"), MV(5 + WRIST.x, -8 + WRIST.y, 6 + WRIST.z) @ turn), (M("Hammer"), MV(6, 12, 4))])
+    look(obs, "14_tools", [(M(n), MV(4, y, 14)) for n, y in (("Torch", -30), ("Iron", -17), ("RivetGun", -4), ("Tweezers", 9), ("Mark", 26))] + [(M("Ratchet"), MV(4, 26, -10))])
+
+
+SETS = {"d": ((hand, fit_hammer, tools), pictures_d, 2164), "a": ((leg, weld, sill, rivets), pictures_a, 2161), "b": ((cone, porthole, pipes, leak), pictures_b, 2162), "c": ((roll, jacks, tune, chip, ignite), pictures_c, 2163)}
 
 if __name__ == "__main__":
     names_, q_ = args()

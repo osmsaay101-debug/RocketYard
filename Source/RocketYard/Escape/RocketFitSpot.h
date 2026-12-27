@@ -70,16 +70,10 @@ public:
 	void ServerHang();
 	/** Server: begins his work, or tells him why not */
 	void ServerBeginWork(APC_PrisonerController* Player);
-	/** Server: his own noise was heard: what he did last comes loose and he is thrown out of it */
-	void ServerSetback();
-	/** Server: he makes a noise this moment, by the clock of his own steps (FPlatformTime) */
-	bool IsLoudSince(double Since) const;
 	void Save(FRYSavedFit& Out) const;
 	void ApplyLoaded(const FRYSavedFit& In);
 	/** Every machine: the parts on the rocket have changed */
 	void Refresh();
-	/** Every machine: how loud it is in the silo 0..1 */
-	void ShowNoise(float Loud, bool bJump);
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
@@ -90,6 +84,7 @@ public:
 	virtual void HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual float HandGameEnding(int32 Outcome) const override { return 0.7f; }
 	virtual bool TactilePutsToolAway() const override { return true; }
+	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Nothing; } // the board needs all of it
 	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
@@ -138,7 +133,6 @@ private:
 	/** The server's own copy, taken when the session makes it */
 	mutable TSharedPtr<RYFit::FGame> ServerGame;
 	mutable bool bTakeNextGame = false;
-	double WorkStart = 0.0;
 	double LastKept = -100.0;
 	double LastPulse = -100.0;
 };
