@@ -19,6 +19,16 @@ namespace BrakeCartRules
 	constexpr float PushSlack = 30.f;
 	constexpr float PushLate = 0.12f;
 
+	/** G-230: how full the tub is (0..1). Up to LightLoad it goes as if it was empty, from HeavyLoad on it takes two */
+	constexpr float LightLoad = 0.40f;
+	constexpr float HeavyLoad = 0.75f;
+	/** Part of the pace that is left to one just before HeavyLoad, to two and more from there on, and to the only player there is */
+	constexpr float PaceBeforeHeavy = 0.55f;
+	constexpr float PaceTogether = 0.60f;
+	constexpr float PaceAlone = 0.30f;
+	/** One of two stumbles on a sleeper: so long (s) he still counts */
+	constexpr double TogetherFor = 0.3;
+
 	/** Everything that acts on the cart in one step; speeds in cm/s, > 0 = downhill */
 	struct FStep
 	{
@@ -58,6 +68,23 @@ namespace BrakeCartRules
 
 	/** A brake that is off catches by itself as soon as nobody has the cart: nobody rides it or leans on it, and nobody let it run on purpose */
 	inline bool CatchesByItself(bool bRidden, bool bHands, bool bLetRun) { return !bRidden && !bHands && !bLetRun; }
+
+	/** G-230: Fill = how full it is, People = how many push the same way, Players = how many play. 0 = it does not move from the spot */
+	inline float LoadPace(float Fill, int32 People, int32 Players)
+	{
+		if (Fill >= HeavyLoad)
+		{
+			return People >= 2 ? PaceTogether : Players <= 1 ? PaceAlone : 0.f;
+		}
+		return FMath::Lerp(1.f, PaceBeforeHeavy, FMath::Clamp((Fill - LightLoad) / (HeavyLoad - LightLoad), 0.f, 1.f));
+	}
+
+	/** G-230: with a brakeman nobody holds it back, but one who strains against a cart that is too heavy for him is not run over by it */
+	inline bool HoldsBack(bool bBrakeman, int32 StuckWay, float Pull) { return !bBrakeman || StuckWay * Pull < 0.f; }
+
+	/** G-230: how hard he throws himself against it at this moment (0..1): in heaves, a short rest between them */
+	constexpr float HeaveSeconds = 1.5f;
+	inline float HeaveAt(float Time) { return FMath::Square(FMath::Max(0.f, FMath::Sin(FMath::Fmod(Time, HeaveSeconds) / HeaveSeconds * UE_TWO_PI))); }
 
 	/** How far from the end of the cart (cm, from skin to iron) somebody may be who walks against it */
 	inline float ReachOfHands(bool bPushesAlready, float Speed) { return bPushesAlready ? PushReach + PushSlack + FMath::Abs(Speed) * PushLate : PushReach; }

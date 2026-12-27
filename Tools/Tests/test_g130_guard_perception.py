@@ -1,5 +1,5 @@
 # G-130 - Guard perception overhaul: 2-tier sight cone (55 deg / 1400 cm + 75 deg / 550 cm peripheral),
-# 2-point LoS (head + chest), sprint hearing (<=750 cm), close proximity (<=220 cm, standing),
+# 2-point LoS (head + chest), steps heard by DT_Watch (G-233), close proximity (<=220 cm, standing),
 # distance-scaled night spotting, and night dorm pier safe zone.
 import math, os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))

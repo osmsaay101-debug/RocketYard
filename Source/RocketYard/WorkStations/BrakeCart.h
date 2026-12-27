@@ -15,6 +15,7 @@ class ACH_Prisoner;
 class ADailyCave;
 class UBoxComponent;
 class UMaterialInstanceDynamic;
+class USoundBase;
 class UStaticMeshComponent;
 
 /** What everybody has to know to see the cart where the server has it */
@@ -38,6 +39,8 @@ struct FCaveCartMotion
 	UPROPERTY() int8 Tipped = 0;
 	/** How often somebody has already heaved at the fallen cart */
 	UPROPERTY() uint8 Heaves = 0;
+	/** G-230: somebody strains against it alone and it is too full for him: 1 = he wants it downhill, -1 = uphill, 0 = nobody does */
+	UPROPERTY() int8 Stuck = 0;
 };
 
 /** G-73: what somebody who pushes the cart has under his hands, in the world and as this machine shows the cart */
@@ -85,6 +88,9 @@ public:
 	/** G-174: the cart whose brake is his [E] while he leans on it, from either end; null when somebody stands at the brake or [E] does
 	 *  something to what he looks at */
 	static ABrakeCart* BrakeInHands(const ACH_Prisoner* Who);
+	/** G-230, his own machine and the server with the same moves: whoever pushes goes at the cart's pace and stays at his place of its edge. Else the iron he presses against leads him
+	 *  off to the side, the sooner the slower the cart is. He steers away with his own steps */
+	static void Steady(const ACH_Prisoner* Who, const FVector& Wish, FVector& InOutVelocity);
 	/** G-174, server: [E] of somebody who leans on a cart */
 	static void PushKey(ACH_Prisoner* Who);
 
@@ -123,6 +129,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") bool IsBrakeSet() const { return Motion.bLocked; }
 	/** G-174, tests: set by hand: it holds against pushing too */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") bool IsBrakeSetByHand() const { return Motion.bLocked && !Motion.bLoose; }
+	/** G-230, tests: 1 or -1 while somebody strains against it alone and it does not move */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") int32 GetStuck() const { return Motion.Stuck; }
 	/** G-174, tests: how much the track falls there (cm/s per second along it) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") float GetPullAt(float Along) const;
 	/** G-174, tests: the middle of a prisoner who stands Gap cm before one end of the cart, ready to push it */
@@ -159,6 +167,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UBoxComponent> StepAim;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<USceneComponent>> Seats;
 
+	/** G-230: iron that gives under the load, a dry wheel, and whoever strains against it */
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> LoadCreaks;
+	UPROPERTY() TObjectPtr<USoundBase> WheelSqueak;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> StrainVoices;
+
 	UPROPERTY(Replicated) FCaveCartMotion Motion;
 	/** G-73: who pushes right now */
 	UPROPERTY(Replicated) TArray<TObjectPtr<ACH_Prisoner>> Pushing;
@@ -176,6 +189,14 @@ private:
 	bool ServerPush(float& OutSpeed);
 	/** He walks against one end of the cart: -1 = from behind (downhill), 1 = from the front, 0 = he does not. bAlready: he did just now */
 	int32 PushSide(const ACH_Prisoner* Who, bool bAlready) const;
+	/** G-230: he leans on the back of somebody who pushes at that end (what PushSide says of that one) */
+	bool PushesBehind(const ACH_Prisoner* Who, const ACH_Prisoner* First, int32 Side) const;
+	/** G-230: prisoners somebody plays right now */
+	int32 NumPlayers() const;
+	/** G-230: how full the tub on it is; 0 while it is away */
+	float LoadOnWheels() const;
+	/** G-230: what a heavy load sounds like, on every machine */
+	void HearLoad();
 	void TickPushers();
 	/** G-174, server: the brake is on, by itself or by somebody's hand */
 	void Catch(bool bByItself);
@@ -210,10 +231,18 @@ private:
 	float BrakeLean = 0.f;
 	float NextRattle = 0.f;
 	float NextSpark = 0.f;
+	float NextSqueak = 0.f;
+	float NextGroan = 0.f;
+	/** G-230: 0..1, how much of the strain is seen on the cart */
+	float ShownStrain = 0.f;
 	/** This machine's own prisoner has leaned on it until then */
 	double OwnPushUntil = 0.0;
 	/** 1 = set, 0 = off, -1 = not looked at yet */
 	int8 HeardBrake = -1;
+
+	/** G-230: where along the edge he leans, and when that was last asked */
+	struct FLean { double Y = 0.0; double Time = -100.0; };
+	TMap<TWeakObjectPtr<const ACH_Prisoner>, FLean> Leans;
 
 	// server only
 	float NextSend = 0.f;
@@ -224,6 +253,10 @@ private:
 	double HandsAt = -100.0;
 	float HandsSpeed = 0.f;
 	float HandsFor = 0.f;
+	/** G-230: the way of the one it is too heavy for; the last moment two pushed the same way, and which */
+	int8 HeavyWay = 0;
+	double TogetherAt = -100.0;
+	int8 TogetherWay = 0;
 	/** G-174: for how long it has stood with the brake off */
 	float StoodFor = 0.f;
 	/** G-174: the brake caught then */

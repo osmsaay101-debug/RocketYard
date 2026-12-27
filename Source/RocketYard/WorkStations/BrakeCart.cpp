@@ -38,6 +38,9 @@ namespace
 	/** Half the width of chassis and tub */
 	constexpr double CartHalfWidth = 46.0;
 	const FVector BrakePivot(-78.0, 47.0, 44.0);
+	/** G-230: whoever pushes may be so much faster than the cart (cm/s), and goes his own way when he steps aside more than this (sine) */
+	constexpr double PressSpeed = 90.0;
+	constexpr double SteerAway = 0.5;
 
 	void TellRider(const APawn* Who, const FString& Text, ENotifySeverity Severity = ENotifySeverity::Info)
 	{
@@ -126,6 +129,11 @@ ABrakeCart::ABrakeCart()
 	};
 	BrakeAim = Aim(TEXT("BrakeAim"), BrakePivot + FVector(0.0, 8.0, 48.0), FVector(26.0, 11.0, 44.0));
 	StepAim = Aim(TEXT("StepAim"), FVector(-106.0, -8.0, 40.0), FVector(12.0, 46.0, 34.0));
+
+	auto Heard = [](const TCHAR* Path) { return ConstructorHelpers::FObjectFinder<USoundBase>(Path).Object; };
+	LoadCreaks = { Heard(TEXT("/Game/Audio/Gym/SFX_Gym_Creak_01.SFX_Gym_Creak_01")), Heard(TEXT("/Game/Audio/Gym/SFX_Gym_Creak_02.SFX_Gym_Creak_02")) };
+	WheelSqueak = Heard(TEXT("/Game/Audio/Dorm/SFX_Dorm_TapSqueak.SFX_Dorm_TapSqueak"));
+	StrainVoices = { Heard(TEXT("/Game/Audio/Canteen/SFX_Keeper_Mm_01.SFX_Keeper_Mm_01")), Heard(TEXT("/Game/Audio/Canteen/SFX_Keeper_Mm_02.SFX_Keeper_Mm_02")) };
 
 	static const FVector SeatAt[NumSeats] = { FVector(-103.0, 0.0, 43.0), FVector(28.0, 0.0, 36.0), FVector(-34.0, 0.0, 36.0) };
 	for (int32 i = 0; i < NumSeats; ++i)
@@ -336,6 +344,38 @@ int32 ABrakeCart::PushSide(const ACH_Prisoner* Who, bool bAlready) const
 	return !bPushes ? 0 : (Off.X > 0.0 ? 1 : -1);
 }
 
+bool ABrakeCart::PushesBehind(const ACH_Prisoner* Who, const ACH_Prisoner* First, int32 Side) const
+{
+	const UCharacterMovementComponent* Move = Who ? Who->GetCharacterMovement() : nullptr;
+	if (!Move || !First || Who == First || Who->IsSeated() || Who->IsTased() || Who->GetCarriedActor() || !Move->IsMovingOnGround())
+	{
+		return false;
+	}
+	const FTransform At = Chassis->GetComponentTransform();
+	const FVector Off = At.InverseTransformVectorNoScale(Who->GetActorLocation() - First->GetActorLocation());
+	const float Bodies = Who->GetCapsuleComponent()->GetScaledCapsuleRadius() + First->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	return Off.X * Side > 0.0 && Off.X * Side < Bodies + BrakeCartRules::PushReach && FMath::Abs(Off.Y) < 50.0 && FMath::Abs(Off.Z) < 80.0
+		&& At.InverseTransformVectorNoScale(Move->GetCurrentAcceleration().GetSafeNormal()).X * -Side > 0.55;
+}
+
+int32 ABrakeCart::NumPlayers() const
+{
+	int32 Num = 0;
+	if (const AGameStateBase* GS = GetWorld()->GetGameState())
+	{
+		for (const APlayerState* PS : GS->PlayerArray)
+		{
+			Num += PS && !PS->IsInactive() && Cast<ACH_Prisoner>(PS->GetPawn()) ? 1 : 0;
+		}
+	}
+	return FMath::Max(1, Num);
+}
+
+float ABrakeCart::LoadOnWheels() const
+{
+	return Hopper && Hopper->Where() == EHopperPlace::OnCart ? Hopper->FillPart() : 0.f;
+}
+
 void ABrakeCart::TickPushers()
 {
 	const double Time = GetWorld()->GetTimeSeconds();
@@ -397,6 +437,34 @@ ABrakeCart* ABrakeCart::PushedBy(const ACH_Prisoner* Who)
 		}
 	}
 	return nullptr;
+}
+
+void ABrakeCart::Steady(const ACH_Prisoner* Who, const FVector& Wish, FVector& InOutVelocity)
+{
+	ABrakeCart* Cart = Who && Who->GetLocalRole() != ROLE_SimulatedProxy ? PushedBy(Who) : nullptr;
+	const int32 Side = Cart ? Cart->PushSide(Who, true) : 0;
+	if (Side == 0)
+	{
+		return;
+	}
+	const FTransform At = Cart->Chassis->GetComponentTransform();
+	const double Y = At.InverseTransformPosition(Who->GetActorLocation()).Y;
+	const double Time = Cart->GetWorld()->GetTimeSeconds();
+	FLean& Lean = Cart->Leans.FindOrAdd(Who);
+	if (Time - Lean.Time > 0.3 || FMath::Abs(At.InverseTransformVectorNoScale(Wish.GetSafeNormal()).Y) > SteerAway)
+	{
+		Lean.Y = FMath::Clamp(Y, -CartHalfWidth, CartHalfWidth);
+		Lean.Time = Time;
+		return;
+	}
+	Lean.Time = Time;
+	FVector V = At.InverseTransformVectorNoScale(InOutVelocity);
+	const double Into = FMath::Min(V.X * -Side, FMath::Max(0.0, static_cast<double>(Cart->Motion.Speed * -Side)) + PressSpeed);
+	V.X = Into * -Side;
+	V.Y = FMath::Clamp((Lean.Y - Y) * 6.0, -120.0, 120.0);
+	const double Z = InOutVelocity.Z;
+	InOutVelocity = At.TransformVectorNoScale(V);
+	InOutVelocity.Z = Z;
 }
 
 bool ABrakeCart::GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out)
@@ -495,6 +563,20 @@ bool ABrakeCart::ServerPush(float& OutSpeed)
 			NowPushing.Add(*It);
 		}
 	}
+	// G-230: in a narrow place the second one leans on the back of the first
+	const int32 AtIron = Down + Up;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It && AtIron > 0; ++It)
+	{
+		for (const TWeakObjectPtr<ACH_Prisoner>& First : NowPushing)
+		{
+			const int32 Side = NowPushing.Contains(*It) ? 0 : PushSide(First.Get(), true);
+			if (Side != 0 && PushesBehind(*It, First.Get(), Side))
+			{
+				(Side > 0 ? Up : Down) += 1;
+				break;
+			}
+		}
+	}
 	// His own machine shows the cart a little behind: while he leans on it, his place counts, or he would be thrown back and forth
 	for (const TWeakObjectPtr<ACH_Prisoner>& Who : Pushers.Union(NowPushing))
 	{
@@ -504,15 +586,28 @@ bool ABrakeCart::ServerPush(float& OutSpeed)
 		}
 	}
 	Pushers = MoveTemp(NowPushing);
-	const int32 People = FMath::Abs(Down - Up);
+	int32 People = FMath::Abs(Down - Up);
 	if (People == 0)
 	{
+		HeavyWay = Down > 0 ? 0 : HeavyWay;
 		return Down > 0; // as many at one end as at the other: they hold it where it is
 	}
-	const int32 Players = GetWorld()->GetGameState() ? GetWorld()->GetGameState()->PlayerArray.Num() : 1;
-	const float Full = Hopper && Hopper->Where() == EHopperPlace::OnCart ? Hopper->FillPart() : 0.f;
-	const float Speed = Set.CartPushSpeed * (1.f + Set.CartPushMore * (People - 1)) * (Players <= 2 ? Set.FewPlayersPushFactor : 1.f) * (1.f - 0.35f * Full);
-	OutSpeed = Down > Up ? Speed : -Speed;
+	const int8 Way = Down > Up ? 1 : -1;
+	const double Clock = GetWorld()->GetTimeSeconds();
+	if (People > 1)
+	{
+		TogetherAt = Clock;
+		TogetherWay = Way;
+	}
+	else if (TogetherWay == Way && Clock - TogetherAt < BrakeCartRules::TogetherFor)
+	{
+		People = 2; // G-230: a full one does not stop and start with every step of the second man
+	}
+	const int32 Players = NumPlayers();
+	const float Pace = BrakeCartRules::LoadPace(LoadOnWheels(), People, Players);
+	const float Speed = Set.CartPushSpeed * (1.f + Set.CartPushMore * (People - 1)) * (Players <= 2 ? Set.FewPlayersPushFactor : 1.f) * Pace;
+	HeavyWay = Pace > 0.f ? 0 : Way;
+	OutSpeed = Speed * Way;
 	return true;
 }
 
@@ -541,7 +636,9 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 		HandsAt = -100.0;
 		HandsFor = 0.f;
 		Motion.Speed = 0.f;
-		if (Before != 0.f)
+		const bool bStrained = Motion.Stuck != 0;
+		Motion.Stuck = 0;
+		if (Before != 0.f || bStrained)
 		{
 			Send(true);
 		}
@@ -572,6 +669,14 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 	}
 	const bool bHands = Clock - HandsAt < 0.2;
 	HandsFor = bHands ? HandsFor : 0.f;
+	// G-230: too heavy for him alone: it groans and shakes and stays where it is. Against a brake set by hand or a buffer that is no wonder
+	const bool bBlocked = IsBrakeSetByHand() || (HeavyWay < 0 ? Motion.Along <= Top + 0.5f : Motion.Along >= End - 0.5f);
+	const int8 Stuck = bHands && HandsSpeed == 0.f && !bBlocked ? HeavyWay : 0;
+	if (Stuck != Motion.Stuck)
+	{
+		Motion.Stuck = Stuck;
+		Send(true);
+	}
 	if (Motion.bLocked && Motion.bLoose && bHands && !bBrakeman && HandsSpeed != 0.f)
 	{
 		// The brake that caught by itself gives way to whoever leans on the cart, but not to a shoulder in passing; and not against a buffer
@@ -603,7 +708,7 @@ void ABrakeCart::ServerMove(float DeltaSeconds)
 	Step.Brake = Motion.bLocked ? BrakeCartRules::SetGrip : Motion.bBraking ? Set.CartBrake : 0.f;
 	Step.bHands = bHands;
 	Step.Hands = HandsSpeed;
-	Step.bHoldBack = !bBrakeman;
+	Step.bHoldBack = BrakeCartRules::HoldsBack(bBrakeman, bHands ? HeavyWay : 0, Step.Pull);
 	float Speed = FMath::Clamp(BrakeCartRules::NextSpeed(Motion.Speed, Step, DeltaSeconds), -Set.CartMaxSpeed, Set.CartMaxSpeed);
 	float Along = Motion.Along + Speed * DeltaSeconds;
 
@@ -989,6 +1094,7 @@ void ABrakeCart::Tick(float DeltaSeconds)
 	{
 		TickPushers();
 		HearBrake();
+		HearLoad();
 	}
 	Effects(DeltaSeconds);
 }
@@ -1001,6 +1107,56 @@ void ABrakeCart::HearBrake()
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Chassis->GetComponentTransform().TransformPosition(BrakePivot), 0.8f, Is ? 0.7f : 1.05f);
 	}
 	HeardBrake = Is;
+}
+
+void ABrakeCart::HearLoad()
+{
+	const float Load = LoadOnWheels();
+	if (Load < BrakeCartRules::LightLoad || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const float Time = Now();
+	const float Fast = FMath::Abs(Motion.Speed);
+	const FVector Under = GetActorLocation() + FVector(0.0, 0.0, 14.0);
+	const float Much = FMath::Clamp((Load - BrakeCartRules::LightLoad) / (BrakeCartRules::HeavyLoad - BrakeCartRules::LightLoad), 0.f, 1.f);
+	auto Creak = [this]() { return LoadCreaks.Num() > 0 ? LoadCreaks[FMath::RandHelper(LoadCreaks.Num())].Get() : nullptr; };
+	if (Fast > 12.f && (Time >= NextSqueak || NextSqueak > Time + 3.f))
+	{
+		// Once a turn of the wheels, as far as one can still tell them apart
+		NextSqueak = Time + FMath::Clamp(88.f / Fast, 0.45f, 1.6f) * FMath::FRandRange(0.92f, 1.08f);
+		URYTactileFX::Sound(this, WheelSqueak, ERYProcSfx::Squeak, Under, 0.25f + 0.35f * Much, FMath::FRandRange(0.62f, 0.7f) - 0.12f * Much);
+		URYTactileFX::Sound(this, Creak(), ERYProcSfx::Strain, Under, 0.3f + 0.5f * Much, FMath::FRandRange(0.72f, 0.82f) - 0.16f * Much);
+	}
+	if (Load < BrakeCartRules::HeavyLoad)
+	{
+		return;
+	}
+	const bool bStuck = Motion.Stuck != 0;
+	const bool bStrains = bStuck || (Pushing.Num() == 1 && Fast > 12.f);
+	if (bStrains && (Time >= NextGroan || NextGroan > Time + 4.f))
+	{
+		// With the heave that is seen on the cart; the only player there is gets it moving, and is heard now and then
+		NextGroan = Time - FMath::Fmod(Time, BrakeCartRules::HeaveSeconds) + BrakeCartRules::HeaveSeconds * (bStuck ? 1.f : 2.f);
+		if (bStuck)
+		{
+			URYTactileFX::Sound(this, Creak(), ERYProcSfx::Strain, Under, 0.9f, FMath::FRandRange(0.46f, 0.54f));
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, Under, 0.4f, FMath::FRandRange(0.6f, 0.7f));
+		}
+		for (const TObjectPtr<ACH_Prisoner>& Who : Pushing)
+		{
+			if (Who && StrainVoices.Num() > 0)
+			{
+				const int32 Voice = (Who->GetUniqueID() + static_cast<int32>(Time / BrakeCartRules::HeaveSeconds)) % StrainVoices.Num();
+				URYTactileFX::Sound(this, StrainVoices[Voice], ERYProcSfx::None, Who->GetPawnViewLocation(), bStuck ? 0.75f : 0.45f, FMath::FRandRange(0.94f, 1.04f));
+			}
+		}
+	}
+	const ACH_Prisoner* Me = LocalPrisoner(this);
+	if (bStuck && Me && PushedBy(Me) == this)
+	{
+		URYTactileFX::CameraTremor(const_cast<ACH_Prisoner*>(Me), 0.12f * BrakeCartRules::HeaveAt(Time));
+	}
 }
 
 void ABrakeCart::Place(float DeltaSeconds)
@@ -1035,7 +1191,13 @@ void ABrakeCart::Place(float DeltaSeconds)
 		ShownTip = 0.f;
 	}
 	const float Lying = FMath::Abs(ShownTip);
-	Chassis->SetRelativeLocationAndRotation(FVector(0.0, ShownTip * 62.0, Lying * 34.0), FRotator(0.f, ShownTip * 9.f, ShownTip * 84.f));
+	// G-230: under a heave it gives a finger's breadth, trembles, and sinks back
+	ShownStrain = FMath::FInterpConstantTo(ShownStrain, Motion.Stuck, DeltaSeconds, 5.f);
+	const float Clock = Now();
+	const float Heave = BrakeCartRules::HeaveAt(Clock) * ShownStrain;
+	const FVector Shake = URYTactileFX::Tremor(Clock, 0.3f * FMath::Abs(Heave));
+	Chassis->SetRelativeLocationAndRotation(FVector(1.3 * Heave + Shake.X, ShownTip * 62.0, Lying * 34.0),
+		FRotator(-0.35f * Heave + Shake.Y, ShownTip * 9.f, ShownTip * 84.f + Shake.Z));
 
 	const float Turn = FMath::RadiansToDegrees((Shown - Last) / WheelRadius);
 	for (UStaticMeshComponent* Wheel : Wheels)
@@ -1362,7 +1524,7 @@ bool ACaveHopper::TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find, in
 		return false;
 	}
 	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
-	TellRider(Who, FString::Printf(TEXT("Hazneye koydun. Yük: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), ENotifySeverity::Success);
+	TellRider(Who, TEXT("Hazneye koydun."), ENotifySeverity::Success); // G-230: how full it is one sees on the heap
 	return true;
 }
 
@@ -1484,13 +1646,12 @@ FText ACaveHopper::GetInteractPrompt_Implementation() const
 	{
 		return IInteractableInterface::Execute_GetInteractPrompt(Cart);
 	}
-	const FString Load = FString::Printf(TEXT("   (%d/%d)"), LoadNow(), LoadNow() + Room());
 	switch (UseFor(Me, Hit.ImpactPoint))
 	{
-	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, (Spot.Kind == EHopperPlace::OnCart ? TEXT("HAZNEYİ SÖK") : TEXT("HAZNEYİ KALDIR")) + Load);
-	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("GANİMETİ HAZNEYE AT") + Load);
+	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, Spot.Kind == EHopperPlace::OnCart ? TEXT("HAZNEYİ SÖK") : TEXT("HAZNEYİ KALDIR"));
+	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("GANİMETİ HAZNEYE AT"));
 	case EUse::Steal:  return RYUseKeys::Line(ERYUse::Use, TEXT("HAZNEDEN ÇAL"));
-	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONA BİN") + Load);
+	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONA BİN"));
 	default:           return FText::GetEmpty();
 	}
 }
@@ -1580,7 +1741,10 @@ void ACaveHopper::PourIn(ACH_Prisoner* Who)
 		}
 	}
 	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
-	TellRider(Who, FString::Printf(TEXT("Hazneye atıldı. Yük: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), LoadNow() > Before ? ENotifySeverity::Success : ENotifySeverity::Info);
+	if (LoadNow() > Before)
+	{
+		TellRider(Who, TEXT("Hazneye atıldı."), ENotifySeverity::Success);
+	}
 	ForceNetUpdate();
 }
 

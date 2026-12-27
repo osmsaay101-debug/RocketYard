@@ -13,7 +13,9 @@
 #include "EngineUtils.h"
 #include "HAL/PlatformProcess.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "ProceduralMeshComponent.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyCaveLayout.h"
 
@@ -190,7 +192,7 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 			continue;
 		}
 		++Open[R.Size];
-		First[R.Size] = First[R.Size] == INDEX_NONE ? i : First[R.Size];
+		First[R.Size] = First[R.Size] == INDEX_NONE && !Mine.Cave->HasCrystals(i) ? i : First[R.Size];
 		const FVector Local = Place.InverseTransformPosition(Spot);
 		const FVector2D Feet(Local + Place.InverseTransformVectorNoScale(Way) * 45.0);
 		TestTrue(FString::Printf(TEXT("stone %d: one can stand before its vein"), i), Plan.OpenDistance(Feet, false) < 0.f);
@@ -217,6 +219,10 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 		}
 		for (UInstancedStaticMeshComponent* C : Stones)
 		{
+			if (C->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+			{
+				continue; // the metal in the stone lies at the same place
+			}
 			for (int32 k = 0; k < C->GetInstanceCount(); ++k)
 			{
 				FTransform At;
@@ -233,6 +239,7 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 				{
 					TestTrue(TEXT("a struck vein opens somewhere else"), FVector::Dist(Spot, Last) > 20.0);
 					Last = Spot;
+					Miner->SetActorRotation((-Way).Rotation());
 					Mine.Cave->HandlePickaxeHit(Miner, C, k, Spot - Way);
 					++Blows;
 				}
@@ -244,6 +251,132 @@ bool FRYMineVeinTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("a stone also breaks without ever meeting the vein"), Mine.Cave->Debug_BreakRock(Miner));
+
+	// G-228: two stones with crystals: one peeled with precise blows only, one beaten onto the crystals
+	Mine.Cave->Debug_LineUpBeds(FVector(Plan.OnTrack(Plan.TrackLength * 0.5f)), FVector::ForwardVector, 0.f, 1);
+	for (const bool bRough : { false, true })
+	{
+		int32 Rock = INDEX_NONE;
+		for (int32 i = 0; i < Plan.Rocks.Num() && Rock == INDEX_NONE; ++i)
+		{
+			FVector Spot;
+			FVector Way;
+			Rock = Mine.Cave->HasCrystals(i) && Mine.Cave->GetVein(i, Spot, Way) ? i : INDEX_NONE;
+		}
+		if (!TestTrue(TEXT("a stone with crystals and a glowing crack"), Rock != INDEX_NONE))
+		{
+			break;
+		}
+		Miner->SetActorLocation(Place.TransformPosition(Plan.Rocks[Rock].At + FVector(0.0, 0.0, 100.0)), false, nullptr, ETeleportType::TeleportPhysics);
+		const uint8 Bed = Plan.Rocks[Rock].Bed;
+		const FString First3 = Mine.Cave->Debug_Peel(Miner, bRough ? 3 : 1, bRough);
+		int32 Struck = 0;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			FVector Spot;
+			FVector Way;
+			int32 Num = 0;
+			Struck += Mine.Cave->GetNest(Rock, k, Spot, Way, Num) ? Num : 0;
+		}
+		TestEqual(bRough ? TEXT("every blow on the crystals is to be seen on them") : TEXT("a precise blow leaves them whole"), Struck, bRough ? 3 : 0);
+		const FString Rest = Mine.Cave->Debug_Peel(Miner, 30, bRough);
+		AddInfo(First3 + TEXT(" | ") + Rest);
+		FVector Gone;
+		TestFalse(TEXT("the stone gives way"), Mine.Cave->GetNest(Rock, 0, Gone, Gone, Struck));
+		Mine.Wait(1.2f);
+		int32 Wear = -1;
+		for (TActorIterator<ACaveOddity> It(Mine.World); It; ++It)
+		{
+			if (It->IsLoot() && It->GetLootLuck() == Bed && Wear < 0)
+			{
+				Wear = It->GetWear();
+				AddInfo(FString::Printf(TEXT("%s blows: wear %d, worth %d"), bRough ? TEXT("rough") : TEXT("precise"), Wear, It->GetValue()));
+				It->Destroy();
+			}
+		}
+		TestEqual(bRough ? TEXT("beaten: the crystal has all its cracks") : TEXT("peeled: the crystal is perfect"), Wear, bRough ? static_cast<int32>(ACaveOddity::MaxWear) : 0);
+	}
+	return true;
+}
+
+// G-229: a pocket of gas leaks, its cloud grows by the clock alone, changes who stands in it, and is over
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYMineGasTest, "RocketYard.MineGas", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYMineGasTest::RunTest(const FString& Parameters)
+{
+	const FCaveGasLeak Rules = GetDefault<ADailyCave>()->GasRules();
+	TestTrue(TEXT("it spreads for 6 to 10 seconds"), Rules.GrowSeconds >= 6.f && Rules.GrowSeconds <= 10.f);
+	TestTrue(TEXT("5 to 7 metres"), Rules.Reach >= 500.f && Rules.Reach <= 700.f);
+	TestTrue(TEXT("it leaks for 25 to 35 seconds"), Rules.LeakSeconds >= 25.f && Rules.LeakSeconds <= 35.f);
+	const float Effect = GetDefault<ADailyCave>()->GetSettings().GasEffectSeconds;
+	TestTrue(TEXT("the voice stays changed for 35 to 45 seconds"), Effect >= 35.f && Effect <= 45.f);
+	float Before = Rules.Radius(0.001f);
+	TestTrue(TEXT("it begins as big as the hole and not yet to be seen"), Before < 60.f && Rules.Density(0.001f) < 0.01f);
+	for (float Age = 0.1f; Age <= Rules.GrowSeconds; Age += 0.1f)
+	{
+		const float Now = Rules.Radius(Age);
+		TestTrue(TEXT("it only grows, without a jump"), Now >= Before && Now - Before < 0.1f * Rules.Reach);
+		Before = Now;
+	}
+	TestTrue(TEXT("after a second it is still small"), Rules.Radius(1.f) < 0.4f * Rules.Reach);
+	TestEqual(TEXT("then it is full"), Rules.Radius(Rules.GrowSeconds), Rules.Reach, 1.f);
+	const float End = Rules.LeakSeconds + Rules.FadeSeconds;
+	TestTrue(TEXT("it thins out"), Rules.Density(Rules.LeakSeconds + 0.5f * Rules.FadeSeconds) < 0.6f && Rules.Density(Rules.LeakSeconds) > 0.95f);
+	TestTrue(TEXT("and nothing is left"), Rules.IsOver(End) && Rules.Density(End) == 0.f && Rules.Radius(End) == 0.f && Rules.Jet(End) == 0.f && !Rules.Reaches(0.f, End));
+
+	MineNewDayTestLocal::FMine Mine;
+	if (!TestTrue(TEXT("a mine with a plan"), Mine.Cave && Mine.Cave->GetPlan() && Mine.World->GetGameState<AGS_IslandState>()))
+	{
+		return true;
+	}
+	Mine.World->GetGameState<AGS_IslandState>()->CurrentDay = 3; // the day of the gas
+	const double Start = FPlatformTime::Seconds();
+	for (int32 i = 0; i < 12 || (Mine.Blocked(Mine.Way()) > 0 && FPlatformTime::Seconds() - Start < 30.0); ++i)
+	{
+		FPlatformProcess::Sleep(0.02f);
+		Mine.Wait(0.1f);
+	}
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACH_Prisoner* Miner = Mine.World->SpawnActor<ACH_Prisoner>(Mine.Cave->GetHallWakeLocation(), FRotator::ZeroRotator, Always);
+	ACH_Prisoner* Other = Mine.World->SpawnActor<ACH_Prisoner>(Mine.Cave->GetHallWakeLocation() + FVector(0.0, 120.0, 0.0), FRotator::ZeroRotator, Always);
+	if (!TestTrue(TEXT("two prisoners"), Miner && Other))
+	{
+		return true;
+	}
+	TestEqual(TEXT("no gas in the morning"), Mine.Cave->GetLeaks().Num(), 0);
+	FVector Way;
+	const FVector Hole = Mine.Cave->Debug_StrikeGas(Miner, Way);
+	if (!TestTrue(TEXT("a pocket is struck open"), !Hole.IsZero() && Mine.Cave->GetLeaks().Num() == 1))
+	{
+		return true;
+	}
+	// The dug tunnel has to be cut out of the rock first; then he stands two metres before the hole
+	for (int32 i = 0; i < 10; ++i)
+	{
+		FPlatformProcess::Sleep(0.03f);
+		Mine.Wait(0.03f);
+	}
+	auto Hold = [&](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 0.25f)
+		{
+			Miner->SetActorLocation(Hole + Way * 200.0, false, nullptr, ETeleportType::TeleportPhysics);
+			Mine.Wait(0.25f);
+		}
+	};
+	const UCOMP_PrisonerStash* Voice = Miner->GetStashComponent();
+	Hold(0.5f);
+	TestEqual(TEXT("at first it has not come to him"), Voice->VoicePitchSemitones, 0.f);
+	Hold(4.f);
+	AddInfo(FString::Printf(TEXT("after 5 s: %.1f half tones, pace %.2f"), Voice->VoicePitchSemitones, Voice->BodyPace));
+	TestTrue(TEXT("then his voice and his pace change"), FMath::Abs(Voice->VoicePitchSemitones) > 5.f && !FMath::IsNearlyEqual(Voice->BodyPace, 1.f, 0.05f));
+	TestEqual(TEXT("whoever is far away breathes nothing"), Other->GetStashComponent()->VoicePitchSemitones, 0.f);
+	Hold(End);
+	TestTrue(TEXT("the leak is over"), Rules.IsOver(Mine.World->GetTimeSeconds() - Mine.Cave->GetLeaks()[0].Start));
+	Hold(Effect + 1.f);
+	TestEqual(TEXT("and where the cloud was his voice comes back"), Voice->VoicePitchSemitones, 0.f);
+	TestEqual(TEXT("and his pace"), Voice->BodyPace, 1.f, 0.01f);
 	return true;
 }
 

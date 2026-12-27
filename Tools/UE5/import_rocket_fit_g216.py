@@ -3,8 +3,8 @@ G-216: what the twelve fitting games are worked with (Tools/Blender/build_rocket
 models itself; no map is opened or saved. No collision: nothing here is hit by [E].
 
   (no word)  all of it: textures, materials, meshes with LODs
-  a / b / c  only the textures and materials of that set (and all meshes)
-  only=SM_Fit_Gate,..   only these meshes, no textures
+  a .. d     only the textures and materials of that set (and all meshes)
+  only=SM_Fit_Chip,..   only these meshes, no textures
   check      sizes, triangles, LODs, slots
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_rocket_fit_g216.py"
@@ -24,7 +24,7 @@ WORDS = [a for a in sys.argv[1:] if "=" not in a]
 ONLY = next((a[5:].split(",") for a in sys.argv[1:] if a.startswith("only=")), None)
 # share of the triangles, screen size: a board fills the screen of the one who works, for the others it is small
 BOARD, PIECE, SMALL = ((1.0, 1.0), (0.5, 0.35), (0.2, 0.14), (0.07, 0.05)), ((1.0, 1.0), (0.5, 0.12), (0.2, 0.05), (0.08, 0.02)), ((1.0, 1.0), (0.45, 0.06), (0.18, 0.02))
-TWO_SIDED = ("B", "C")                                                             # one looks into the nose rings, the nozzle and the cans
+TWO_SIDED = ("B", "C")                                                             # one looks into the cone and the nozzle
 bad = 0
 
 
@@ -83,7 +83,7 @@ def files():
 unreal.load_module("StaticMeshEditor")
 sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
 if "check" not in WORDS:
-    for k in [w.upper() for w in WORDS if w in "abc"] or ([] if ONLY else ["A", "B", "C"]):
+    for k in [w.upper() for w in WORDS if w in "abcd"] or ([] if ONLY else ["A", "B", "C", "D"]):
         material(k)
     for f, n in files():
         o = unreal.FbxImportUI()
@@ -96,7 +96,7 @@ if "check" not in WORDS:
             continue
         for i, m in enumerate(mesh.static_materials):
             mesh.set_material(i, unreal.load_asset(FOLDER + "/Materials/MI_" + str(m.material_slot_name)[2:]))
-        lods = BOARD if n.endswith(("Board", "TailSheet")) else PIECE if mesh.get_num_triangles(0) > 2000 else SMALL
+        lods = BOARD if n.endswith("Board") else PIECE if mesh.get_num_triangles(0) > 2000 else SMALL
         opt = unreal.StaticMeshReductionOptions()
         opt.auto_compute_lod_screen_size = False
         opt.reduction_settings = [unreal.StaticMeshReductionSettings(p, s) for p, s in lods]

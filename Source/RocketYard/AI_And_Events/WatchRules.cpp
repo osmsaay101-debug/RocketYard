@@ -21,8 +21,6 @@ float FWatchRulesRow::LoudnessOf(ERYNoise Kind) const
 	case ERYNoise::MineMiss:   return MineMiss;
 	case ERYNoise::LineSnap:   return LineSnap;
 	case ERYNoise::CornYank:   return CornYank;
-	case ERYNoise::RocketWork: return RocketWork;
-	case ERYNoise::RocketMiss: return RocketMiss;
 	case ERYNoise::GoodsBreak: return GoodsBreak;
 	case ERYNoise::Throw:      return Throw;
 	}

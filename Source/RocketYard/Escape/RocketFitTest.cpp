@@ -70,23 +70,27 @@ bool FRYRocketFitTest::RunTest(const FString& Parameters)
 			Longest = FMath::Max(Longest, Whole.Mine->Time());
 			TestTrue(FString::Printf(TEXT("game %d, look %d: done on both sides, no slip"), Number, Look), Whole.bSame && Whole.Mine->Outcome == 1 && Whole.Theirs->Outcome == 1 && Whole.Slips == 0);
 
-			// left half way: the next one goes on from what the server kept; loosened, it can still be done
+			// left half way: the next one goes on from what the server kept
 			FRun First(Number, { static_cast<float>(Look) });
 			First.Play(Whole.Mine->Time() * 0.6);
-			std::vector<uint8_t> Kept = FRun::Kept(*First.Theirs);
-			for (int32 Loose = 0; Loose < 2; ++Loose)
+			const std::vector<uint8_t> Kept = FRun::Kept(*First.Theirs);
+			std::vector<float> Params = { static_cast<float>(Look) };
+			for (const uint8_t V : Kept)
 			{
-				std::vector<float> Params = { static_cast<float>(Look) };
-				for (const uint8_t V : Kept)
-				{
-					Params.push_back(V);
-				}
-				FRun Next(Number, Params);
-				Next.Play(90.0);
-				TestTrue(FString::Printf(TEXT("game %d, look %d: taken over"), Number, Look), Next.bSame && Next.Mine->Outcome == 1);
-				RYFit::Setback(Number, Kept);
+				Params.push_back(V);
 			}
+			FRun Next(Number, Params);
+			Next.Play(90.0);
+			TestTrue(FString::Printf(TEXT("game %d, look %d: taken over"), Number, Look), Next.bSame && Next.Mine->Outcome == 1);
 		}
+		// a job that was saved before the games were changed (G-232): so many pieces each had then
+		static constexpr int32 Were[] = { 3, 4, 3, 4, 3, 3, 16, 3, 3, 3, 3, 5 };
+		std::vector<float> Old(1 + Were[Number - 1], 0.f);
+		Old[1] = 240.f;
+		FRun Resumed(Number, Old);
+		TestTrue(FString::Printf(TEXT("game %d: an old save begins anew or keeps its first piece"), Number), (Resumed.Mine->Done[0] >= 1) == (Resumed.Mine->Num == Were[Number - 1]));
+		Resumed.Play(90.0);
+		TestTrue(FString::Printf(TEXT("game %d: an old save can be finished"), Number), Resumed.bSame && Resumed.Mine->Outcome == 1);
 		AddInfo(FString::Printf(TEXT("fitting game %d: %.1f s at most"), Number, Longest));
 	}
 

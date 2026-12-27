@@ -25,7 +25,7 @@ namespace RYFit
 		/** All of it is done; the rules end a moment later */
 		EvDone
 	};
-	enum EKnock { KnHammer, KnWood, KnClick, KnRatchet, KnHiss, KnWet, KnPop, KnThud, KnTin, KnSqueak, NumKnocks };
+	enum EKnock { KnHammer, KnWood, KnClick, KnRatchet, KnHiss, KnWet, KnPop, KnThud, KnTin, KnSqueak, KnWeld, KnSolder, KnFlame, NumKnocks };
 
 	/** What the game starts with: [0] the rocket's own number for how its boards are laid out, then what is kept (Keep) */
 	enum EParam { PaLook, PaKept };
@@ -52,10 +52,8 @@ namespace RYFit
 		/** The first piece that is not done, Num if all are */
 		int First() const { int I = 0; while (I < Num && Done[I] >= 1) { ++I; } return I; }
 		/** For the strip: so many of so many */
-		virtual void Tally(int& Of, int& Is) const { Of = Num; Is = First(); }
+		virtual void Tally(int& Of, int& Is) const { Of = Num; Is = 0; for (int I = 0; I < Num; ++I) { Is += Done[I] >= 1 ? 1 : 0; } }
 		void Keep(std::vector<uint8_t>& Out) const;
-		/** Something in his hand made a noise a moment ago */
-		bool IsLoud() const { return Noisy > 0; }
 		/** The hand goes round this point; false: it is free */
 		virtual bool Hub(double& X, double& Y) const { return false; }
 		virtual void BotHand(FBotHand& Hand) = 0;
@@ -69,8 +67,8 @@ namespace RYFit
 		virtual void Work() = 0;
 
 		void Piece(int I) { Done[I] = 1; Event(EvPiece, I); }
-		void Knock(int Kind, double X, double Y) { Event(EvKnock, Kind, X, Y); if (Kind != KnClick && Kind != KnWet) { Noisy = 0.3; } }
-		void Slip(int Word, double X, double Y) { Event(EvSlip, Word, X, Y); Noisy = 0.4; }
+		void Knock(int Kind, double X, double Y) { Event(EvKnock, Kind, X, Y); }
+		void Slip(int Word, double X, double Y) { Event(EvSlip, Word, X, Y); }
 
 		virtual void OnStart() override;
 		virtual void OnStep() override;
@@ -78,13 +76,10 @@ namespace RYFit
 
 	private:
 		void TakeHand(const FRYTaskInput& In);
-		double Noisy = 0, LastX = 0, LastY = 0;
+		double LastX = 0, LastY = 0;
 	};
 
 	std::unique_ptr<FGame> MakeGame(int Number);
-
-	/** What is kept of a game (Keep) loses the last thing that was done; the pipes stay as they are */
-	void Setback(int Number, std::vector<uint8_t>& Kept);
 
 	inline double Clamp(double V, double Lo, double Hi) { return V < Lo ? Lo : V > Hi ? Hi : V; }
 	/** -Pi..Pi */
@@ -94,9 +89,9 @@ namespace RYFit
 	class FSpring : public FGame
 	{
 	public:
-		static constexpr int Strikes = 3;
+		static constexpr int Strikes = 2;
 		static constexpr double Rest = -7, Fit = 0.6;
-		FSpring() : FGame(1, 3) {}
+		FSpring() : FGame(1, 2) {}
 		double Rod = Rest;       // the rod's hole above the tube's
 		double Sag = 0;          // how far the spring pushes it down right now
 		double Swing = 9;        // s since the last blow
@@ -109,79 +104,81 @@ namespace RYFit
 		double Off = 0, Phase = 0, Jolt = 0;
 	};
 
-	/** 2, tail sheets: air under the sheet runs away from the palm that is pressed on it; out with it through the open gap in the frame */
-	class FBlister : public FGame
+	/** 2, tail sheets: held down, the torch is led along the joint of two sheets. Where it was too quick or beside the joint a gap stays, and is closed afterwards */
+	class FSeam : public FGame
 	{
 	public:
-		static constexpr double SideX = 26, SideY = 13, Palm = 8, GateHalf = 5.5;
-		FBlister() : FGame(2, 4) {}
-		double X = 0, Y = 0, VX = 0, VY = 0;
-		int Gate[4] = {};        // for each blister: 0 right, 1 left, 2 top
-		double Popped = 9;       // s since the last one was out
-		static void GateAt(int G, double& GX, double& GY) { GX = G == 0 ? SideX : G == 1 ? -SideX : 0; GY = G == 2 ? SideY : 0; }
+		static constexpr int Cells = 48, PerPiece = 4;
+		static constexpr double EndX = 25.9, Near = 2.4, Reach = 1.7, Melts = 0.17, Fast = 26; // cm, cm, cm, s, cm/s
+		FSeam() : FGame(2, Cells / PerPiece) {}
+		double Fill[Cells] = {}; // 0..1 how much of the seam is laid there
+		double Age[Cells] = {};  // s since it was closed: it still glows
+		bool bArc = false;       // the torch burns
+		static double JointY(double X) { return 2.6 * std::sin(0.115 * X) + std::sin(0.27 * X + 1); }
+		static double CellX(int I) { return -EndX + (I + 0.5) * 2 * EndX / Cells; }
+		/** The first cell that is still open, Cells if none is */
+		int Gap() const { int I = 0; while (I < Cells && Fill[I] >= 1) { ++I; } return I; }
+		virtual void Tally(int& Of, int& Is) const override { Of = Is = 0; } // the seam itself shows it
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
 		virtual void Work() override;
 	private:
-		void Next();
-		double StartX[4] = {}, StartY[4] = {}, Side = 0;
+		double Bad = 0, Crackle = 0;
 	};
 
-	/** 3, sill: two wooden wedges lift the beam to its mark; the longer the hammer is drawn back the harder it falls. Right button: a wedge comes out a little */
-	class FWedge : public FGame
+	/** 3, sill: the beam hangs on one bolt; its loose end is lifted until the bubble of the spirit level rests in the middle, then both bolts are tightened */
+	class FSill : public FGame
 	{
 	public:
-		static constexpr double Fit = 0.5, DrawTime = 0.8, WedgeX = 17;
-		FWedge() : FGame(3, 3) {}
-		double End[2] = {};      // how far each end of the beam is above its mark
-		double Drawn = 0;        // 0..1 how far the hammer is back
-		double Swing = 9;        // s since the last blow
-		int Side = 0;            // the wedge at his hand
-		double Rests = 0;        // s it lies level
-		static double Lift(double InDrawn) { return 0.5 + 3.0 * InDrawn; }
+		static constexpr double Rest = -6.5, Mark = 4, Fit = 0.45, HoldFor = 0.7, BoltX = 17, Turns = 1.6;
+		FSill() : FGame(3, 3) {}
+		int Loose = 1;           // the end that is lifted: 0 left, 1 right
+		double End = Rest;       // how far it is above level
+		double Holds = 0;        // s the bubble rests in the middle
+		double Angle[2] = {};    // the ratchet on each bolt, radians clockwise
+		int Held = -1;           // the bolt he turns
+		static double SideX(int I) { return I == 0 ? -BoltX : BoltX; }
+		virtual bool Hub(double& X, double& Y) const override { X = SideX(Held < 0 ? 0 : Held); Y = Mark; return Held >= 0; }
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
 		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
 	private:
-		double Start[3][2] = {};
+		double Shift = 0, Sag = 0, Last = 0, Clicks = 0;
 	};
 
-	/** 4, hull sheets: the springy sheet is pulled across the ribs and hooked to each */
-	class FStretch : public FGame
+	/** 4, hull sheets: the rolled sheet is pulled shut in one go, then its edge gets four rivets */
+	class FRivet : public FGame
 	{
 	public:
-		static constexpr double From = -29, Window = 2.4, Tears = 5, Level = 3.2;
-		FStretch() : FGame(4, 4) {}
+		static constexpr double From = -29, Shut = 24, HoleX = Shut - 1.2, Near = 4.2, Pulls = 48; // the last: cm/s at most
+		FRivet() : FGame(4, 5) {}
 		double Edge = From + 1.5; // the sheet's free edge
-		double Sheet = 0;         // how far his hand is above its middle
-		static double RibAt(int I) { return -15 + 14 * I; }
-		double Held() const { const int I = First(); return I == 0 ? From + 1.5 : RibAt(I - 1) + 0.6; }
+		double Jab = 9;           // s since the rivet gun was pressed on
+		static double HoleY(int I) { return 13.5 - 9 * I; }
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
-		virtual void Lay() override { Edge = Held(); }
+		virtual void Lay() override { Edge = Done[0] >= 1 ? Shut : From + 1.5; }
 		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
-	private:
-		double Off = 0, Phase = 0;
 	};
 
-	/** 5, nose: three rings hang on a rope and swing; let down one upon the other */
-	class FLower : public FGame
+	/** 5, nose: the cone hangs on a rope and swings; it is let down on its flange, then the clamp round both is closed */
+	class FCone : public FGame
 	{
 	public:
-		static constexpr double Ring = 8, Bottom = -15, Top = 9.5, Fit = 1.7, Pull = 3.2;
-		FLower() : FGame(5, 3) {}
+		static constexpr double High = 17, Bottom = -11, Top = 1, Fit = 1.8, Pull = 3.2, Snaps = 0.22;
+		FCone() : FGame(5, 2) {}
 		double Hook = 0;         // where the rope runs over the beam
 		double X = 0, VX = 0;    // the load
 		double Y = Top;          // its underside
-		bool bGoesDown = false;
-		double Ground() const { return Bottom + Ring * First(); }
+		double Closes = 0;       // 0..1 the clamp
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
+		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
 	private:
 		double Gust = 0;
@@ -191,12 +188,12 @@ namespace RYFit
 	class FPorthole : public FGame
 	{
 	public:
-		static constexpr double Fit = 6, Seat = 0.55; // degrees, s
-		FPorthole() : FGame(6, 3) {}
-		double Angle[3] = {};    // degrees, 0 = it fits
-		double In[3] = {};       // 0..1 pressed in
+		static constexpr double Fit = 6, Seat = 0.42; // degrees, s
+		FPorthole() : FGame(6, 2) {}
+		double Angle[2] = {};    // degrees, 0 = it fits
+		double In[2] = {};       // 0..1 pressed in
 		int Held = -1;
-		static double SeatX(int I) { return -20 + 20 * I; }
+		static double SeatX(int I) { return -12 + 24 * I; }
 		virtual bool Hub(double& X, double& Y) const override { X = SeatX(Held < 0 ? 0 : Held); Y = 0; return Held >= 0; }
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
@@ -247,13 +244,12 @@ namespace RYFit
 		static constexpr int NumPoints = 24, Laps = 5;
 		static const double Pipe[NumPoints][2];
 		static constexpr double Wipes = 4.2, Near = 4.5, Found = 0.34;
-		FLeak() : FGame(8, 3) {}
-		double LeakX[3] = {}, LeakY[3] = {};
+		FLeak() : FGame(8, 2) {}
+		double LeakX[2] = {}, LeakY[2] = {};
 		bool Foam[NumPoints * 2] = {}; // every point and the middle of the way to the next
 		static void FoamAt(int I, double& X, double& Y);
 		int At = -1;             // the leak he tapes
 		double Miss = 0;
-		virtual void Tally(int& Of, int& Is) const override;
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
@@ -263,30 +259,38 @@ namespace RYFit
 		int SideOf = 0, BotAt = 0;
 	};
 
-	/** 9, tanks: too heavy to be pushed over the humps of the cradle at once: rocked until it rolls over, strapped down where it belongs */
+	/** 9, tanks: too heavy to be pushed over the hump of the cradle at once: rocked until it rolls into its bed; then the strap and the fuel hose */
 	class FRoll : public FGame
 	{
 	public:
-		static constexpr double End = 26.5, Fit = 1.4, Slow = 5, Reach = 13;
+		static constexpr double End = 26.5, Fit = 1.6, Slow = 6, Reach = 13, Radius = 6.5, Axis = -2.06, Snaps = 0.22, Plugs = 1.7;
 		FRoll() : FGame(9, 3) {}
-		double X = 0, VX = 0, Turned = 0;
-		double Goal[3] = {}, From[3] = {};
+		double X = 0, VX = 0;
+		double Goal = 9;
 		bool bPushes = false;
+		double Closes = 0;       // 0..1 the strap
+		double HoseX = 0, HoseY = 0;
+		bool bHose = false;      // the hose is in his hand
 		static double Height(double X) { return -9 + 2.2 * (1 - std::cos(2 * Pi * (X + 27) / 18)); }
+		/** Where the hose hangs, and the connector on the tank */
+		double RestX() const { return Goal > 0 ? -12 : 12; }
+		static constexpr double RestY = 5;
+		double PlugX() const { return Goal - 3.3; }
+		static constexpr double PlugY = Axis + 1.9;
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
 		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
 	private:
-		void Next();
+		double Rests = 0;
 	};
 
 	/** 10, engine: three screw jacks are cranked in turn; it slides off when one side runs ahead */
 	class FJacks : public FGame
 	{
 	public:
-		static constexpr double Rise = 7.5, PerTurn = 2.5, Creaks = 1.9, Slides = 3.1, CrankY = -14;
+		static constexpr double Rise = 7.5, PerTurn = 2.5, Creaks = 1.9, Slides = 3.1, CrankY = 5; // the last: the cranks are under the ring
 		FJacks() : FGame(10, 3) {}
 		double Angle[3] = {};    // the cranks, radians clockwise
 		int Held = -1;
@@ -303,18 +307,25 @@ namespace RYFit
 		double Last = 0, Clicks = 0, Creak = 0;
 	};
 
-	/** 11, helm: the knobs of the old television until its wave lies on the one of the chip */
+	/** 11, helm: the chip goes into its socket, its four corner legs are soldered; the old television comes on and its wave is laid on the one of the chip */
 	class FTune : public FGame
 	{
 	public:
-		static constexpr double Fit = 0.055, HoldFor = 0.8;
-		FTune() : FGame(11, 3) {}
+		static constexpr int Pads = 4, Tuned = 1 + Pads; // the pieces: the chip, its legs, the wave
+		static constexpr double Fit = 0.055, HoldFor = 0.8, SocketY = 3, ChipFit = 1.2, PadFit = 2.7, Solders = 0.4;
+		FTune() : FGame(11, Tuned + 1) {}
+		double ChipX = 0, ChipY = 0;
+		double Lifts = 0;        // s it stays up after it was pressed down askew
+		double On = 0;           // 0..1 the television comes on
 		double Knob[3] = {};     // 0..1: waves, height, shift
-		double Goal[3][3] = {};
+		double Goal[3] = {};
 		int Held = -1;
 		double Holds = 0;
-		/** So many knobs matter in this round */
-		static int KnobsOf(int Round) { return Round >= 2 ? 3 : 2; }
+		static double PadX(int I) { return I % 2 ? 8.2 : -8.2; }
+		static double PadY(int I) { return SocketY + (I < 2 ? 4 : -4); }
+		/** The pad under the hand that is not soldered yet, -1: none */
+		int PadAt() const;
+		bool IsSoldered() const { return First() >= Tuned; }
 		static double KnobX(int I) { return I == 0 ? -18 : I == 1 ? 18 : 0; }
 		static constexpr double KnobY = -14;
 		/** Height of the wave (cm) at X from the screen's middle, for these knobs */
@@ -327,31 +338,32 @@ namespace RYFit
 		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
 	private:
-		double Start[3] = {}, Last = 0, Ticks = 0;
+		double OffX = 0, OffY = 0, Last = 0, Ticks = 0;
 	};
 
-	/** 12, thrusters: the nozzle is aimed and puffs rings of smoke at tins on a line */
-	class FPuff : public FGame
+	/** 12, thrusters: three ignition leads go to the poles of their colours; then the switch, and the needle is kept in the green for a moment */
+	class FIgnite : public FGame
 	{
 	public:
-		static constexpr double FromX = -24, FromY = -10, Length = 13, Line = 17, String = 11.5, Full = 1.0, Bursts = 1.9, Hits = 4;
-		static constexpr int MaxRings = 4;
-		FPuff() : FGame(12, 5) {}
-		struct FRing { double X = 0, Y = 0, VX = 0, VY = 0, Age = -1; }; // Age < 0: none
-		FRing Rings[MaxRings];
-		double Angle = 0.4;      // radians, 0 = to the right
-		double Steam = 0;        // s it has been building up
-		double Sway[5] = {}, Speeds[5] = {}, Amp[5] = {}; // of the tins (radians)
-		static double CanX(int I) { return -2 + 8 * I; }
-		void CanAt(int I, double& X, double& Y) const { X = CanX(I) + String * std::sin(Sway[I]); Y = Line - String * std::cos(Sway[I]); }
-		virtual void Tally(int& Of, int& Is) const override;
+		static constexpr int Leads = 3;
+		static constexpr double RestX = -15, PoleX = 1, Near = 4, Snaps = 1.4, LeverX = 20.5, LeverY = -9.5;
+		static constexpr double GreenFrom = 0.55, GreenTo = 0.80, RedFrom = 0.88, HoldFor = 1.6;
+		FIgnite() : FGame(12, Leads + 1) {}
+		int Pole[Leads] = {};    // for each lead: which pole has its colour, from above
+		double PlugX[Leads] = {}, PlugY[Leads] = {};
+		int Held = -1;
+		bool bOn = false;        // the switch
+		double Gauge = 0;        // 0..1
+		double Holds = 0;        // s the needle was in the green
+		static double RowY(int I) { return 12 - 8.5 * I; }
+		bool IsPlugged() const { return First() >= Leads; }
 		virtual void BotHand(FBotHand& Hand) override;
 	protected:
 		virtual void Lay() override;
 		virtual void Button(bool bRightOne, bool bOn) override;
 		virtual void Work() override;
 	private:
-		double Shift[5] = {};
-		static double Force(double InSteam) { return 45 + 65 * Clamp(InSteam / Full, 0, 1); }
+		void PlugIn(int I);
+		double Rate = 0, Roars = 0;
 	};
 }

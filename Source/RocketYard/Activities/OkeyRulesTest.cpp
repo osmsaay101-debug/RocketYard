@@ -650,6 +650,9 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("not with the wrong tile"), Game.StartWith(Plain, 3, 1, DeckOf(Plain, 3, { With(Fourteen, { Blue(5) }) }, Shown)) && Refuses(Game, [&](FRYOkeyGame& G) { return G.Finish(1, Red(1)); }, ENo::NotFinished)
 			&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Finish(1, Blue(13)); }, ENo::NotYours) && Refuses(Game, [&](FRYOkeyGame& G) { return G.Finish(0, Blue(5)); }, ENo::NotYourTurn)
 			&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Open(1, Fourteen); }, ENo::NotYourTurn));
+		bool bThrough = false;
+		TestTrue(TEXT("G-234: thrown away anywhere it finishes, another tile does not"), Game.StartWith(Plain, 3, 1, DeckOf(Plain, 3, { With(Fourteen, { Blue(5) }) }, Shown)) && Game.Throw(1, Blue(5), bThrough) == ENo::Yes && bThrough
+			&& Game.GetWinner() == 1 && Points(-2, 0, -2) && Game.StartWith(Plain, 3, 1, DeckOf(Plain, 3, { With(Fourteen, { Blue(5) }) }, Shown)) && Game.Throw(1, Red(1), bThrough) == ENo::Yes && !bThrough && Game.IsRunning());
 		TestTrue(TEXT("an ordinary finish"), Ends(Fourteen, Blue(5)) && !Game.IsDoubleFinish() && Game.GetWinningGroups().Num() == 4 && Points(-2, 0, -2) && Game.GetIndicatorHolder() == -1);
 		TestTrue(TEXT("with the okey: double"), Ends(Fourteen, Okey2) && Game.IsDoubleFinish() && Points(-4, 0, -4));
 		TestTrue(TEXT("with seven pairs: double"), Ends(Pairs7, Blue(5)) && Game.IsDoubleFinish() && Game.GetWinningGroups().Num() == 7 && Points(-4, 0, -4));
@@ -771,6 +774,31 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 			&& Game.DrawStock(1) == ENo::Yes && Game.Open(1, Others) == ENo::Yes && Game.Discard(1, Yellow(9)) == ENo::Yes && Game.DrawStock(2) == ENo::Yes && Game.Discard(2, Blue(6)) == ENo::Yes
 			&& Game.DrawStock(0) == ENo::Yes && Game.AddTo(0, 10, Red(13)) == ENo::Yes && Game.Discard(0, Blue(1)) == ENo::Yes);
 		TestTrue(TEXT("counts double too"), Game.GetWinner() == 0 && Game.IsDoubleFinish() && Points(-202, 2 * 137, 404));
+
+		// ---- G-234: thrown away anywhere, the last tile finishes when the rest is in groups
+		{
+			const FTiles Ready = With({ Join(Opening), Later }, { Black(1) }); // opened from the hand
+			bool bEnds = false;
+			const auto Start = [&](const FTiles& First, const FTiles& Next = FTiles()) { return Game.StartWith(Hundred, 3, 0, DeckOf(Hundred, 3, { First }, Shown, Next)); };
+			TestTrue(TEXT("all from the hand: double"), Start(Ready) && FRYOkeyGame::CanFinish(Hundred, Ready, Black(1), Shown, false, false, 101) && Game.Throw(0, Black(1), bEnds) == ENo::Yes && bEnds
+				&& Game.GetWinner() == 0 && Game.IsDoubleFinish() && Points(-202, 404, 404) && Game.GetDiscards(0).Last() == Black(1) && IsAllThere(Game));
+			TestTrue(TEXT("Finish does the same"), Start(Ready) && Game.Finish(0, Black(1)) == ENo::Yes && Game.IsOver() && Points(-202, 404, 404));
+			TestTrue(TEXT("another tile is only thrown away"), Start(Ready) && !FRYOkeyGame::CanFinish(Hundred, Ready, Red(12), Shown, false, false, 101)
+				&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Finish(0, Red(12)); }, ENo::NotFinished) && Game.Throw(0, Red(12), bEnds) == ENo::Yes && !bEnds && Game.IsRunning() && !Game.HasOpened(0));
+			TestTrue(TEXT("nor one that is not his, or out of turn"), Start(Ready) && Refuses(Game, [&](FRYOkeyGame& G) { return G.Throw(0, Red(13), bEnds); }, ENo::NotYours)
+				&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Throw(1, G.GetHand(1)[0], bEnds); }, ENo::NotYourTurn));
+			// 21 tiles in groups that are worth less than 101
+			const FTiles Cheap = With({ Span(0, 1, 5), Span(1, 1, 5), Span(2, 1, 5), Span(3, 1, 3), { Red(6, 1), Black(6), Blue(6) } }, { Yellow(9) });
+			TestTrue(TEXT("less than 101 is no finish"), Start(Cheap) && Refuses(Game, [&](FRYOkeyGame& G) { return G.Finish(0, Yellow(9)); }, ENo::TooLittle)
+				&& !FRYOkeyGame::CanFinish(Hundred, Cheap, Yellow(9), Shown, false, false, 101) && Game.Throw(0, Yellow(9), bEnds) == ENo::Yes && !bEnds && Game.IsRunning());
+			// Opened in his first turn, the rest in the second one
+			TestTrue(TEXT("a finish after opening before"), Start(With(Opening, With({ Later }, { Black(1) })), { Yellow(8), Blue(6), Yellow(7) }) && Game.Open(0, Opening) == ENo::Yes && Game.Discard(0, Black(1)) == ENo::Yes
+				&& Game.DrawStock(1) == ENo::Yes && Game.Discard(1, Yellow(8)) == ENo::Yes && Game.DrawStock(2) == ENo::Yes && Game.Discard(2, Blue(6)) == ENo::Yes
+				&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Throw(0, Later[0], bEnds); }, ENo::DrawFirst) && Game.DrawStock(0) == ENo::Yes && Game.Throw(0, Yellow(7), bEnds) == ENo::Yes && bEnds
+				&& Game.GetWinner() == 0 && !Game.IsDoubleFinish() && Points(-101, 202, 202));
+			TestTrue(TEXT("who opened with pairs needs pairs"), FRYOkeyGame::CanFinish(Hundred, { Red(1), Red(1, 1), Blue(9) }, Blue(9), Shown, true, true, 101)
+				&& !FRYOkeyGame::CanFinish(Hundred, With({ Later }, { Blue(9) }), Blue(9), Shown, true, true, 101) && FRYOkeyGame::CanFinish(Hundred, With({ Later }, { Blue(9) }), Blue(9), Shown, true, false, 101));
+		}
 
 		// ---- penalties
 		const FTiles Loose = { Blue(1), Black(4), Blue(7) }; // nothing with each other

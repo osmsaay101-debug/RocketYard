@@ -26,7 +26,7 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 | İş Kolu | Normal Kota Ürünü | Nadir / Kaçak Buluntu (Örnek) | Mini Mekanik |
 | :--- | :--- | :--- | :--- |
 | **Odunculuk** | Odun, kereste | Altın kesesi, nadir reçine | Balta açısı & devrilme yönü |
-| **Madencilik** | Taş, kömür, demir | Elmas, uranyum parçası | Zayıf noktaya ritmik kazma vuruşu |
+| **Madencilik** | Taş | Gümüş, altın; en derinde elmas, zümrüt | Derine inme, yatağı kırmadan önce tanıma, parlayan çatlağa isabetli vuruş |
 | **Tarım** | Saman, patates, mısır | Yasaklı egzotik bitki | Ekim, sulama & hasat zamanlaması |
 | **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke | Olta gerilimi & zamanlama barı |
 
@@ -85,7 +85,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 ---
 
 ## 7. Roket İnşası, Montaj Mini-Mekanikleri & Koltuk Kaosu
-- **Parça Montajı:** Kara Borsa'dan alınan roket parçalarını birleştirmek için *Schedule 1* tarzı kısa, tatmin edici montaj mini-mekanikleri (kaynak, vida/kablo bağlama, yakıt doldurma) bulunur.
+- **Parça Montajı:** Kara Borsa'dan alınan roket parçalarını birleştirmek için *Schedule 1* tarzı kısa, tatmin edici 12 montaj işi vardır: kaynak dikişi, su terazisi ve cırcır, perçin, ipte koni indirme, boru, tank ve hortum, çip lehimi, ateşleme kabloları ve basınç testi… Roketteki iş gardiyana ses gitmesine yol açmaz. Ayrıntı: `docs/tasarim/roket_teslimat_g216.md`.
 - **Sandalyeler:** Roketin içine en fazla 8 sandalye taşınıp bağlanır, istenince sökülür. Örneğin **8 kişilik** bir oyunda ekip sadece **4 sandalye** bağlayıp ateşlemeyi başlatırsa, ilk oturan 4 kişi roketle kaçar, kalan 4 kişi adada mahsur kalır!
 
 ---

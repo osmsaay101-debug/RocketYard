@@ -2,8 +2,9 @@
 //
 // Played at the table itself: [F] sits down, the right button changes the game before the deal, the left button deals. Then the own tiles stand
 // on the real rack: the left button takes the tile under the pointer and lets it go somewhere else on the rack, on the own discard corner
-// (throws it away), in the middle (plain okey: finishes) or on a group on the table (101: lays it off). A click on the stock or on the
+// (throws it away), in the middle or on a group on the table (101: lays it off). A click on the stock or on the
 // neighbour's last tile takes one, a click on the middle of the table opens (101), the right button arranges the rack.
+// G-234: the last tile finishes the hand wherever he throws it, into the middle or aside, and a click opens however his tiles stand on the rack.
 //
 // The rules (FRYOkeyGame) run on the server only. What everybody may see is replicated here (FOkeyShown); a hand goes to its owner alone, through
 // his URYTactileComponent (COND_OwnerOnly). How he arranges his rack stays on his machine: the others see only how many tiles stand there.
@@ -140,9 +141,9 @@ public:
 	AOkeyTable();
 
 	// TactileServerChoice
-	/** + tile: throw it away */
+	/** + tile: throw it away; G-234: if he can finish with it he does */
 	static constexpr int32 DiscardChoice = 0;
-	/** + tile: plain okey, finish with it */
+	/** + tile: finish with it */
 	static constexpr int32 FinishChoice = 200;
 	static constexpr int32 DealChoice = 1000;
 	static constexpr int32 DrawChoice = 1001;
@@ -239,6 +240,10 @@ protected:
 private:
 	// ---- server
 	bool Deal(int32 Seat);
+#if WITH_EDITOR
+	/** For tests, right after Deal: whoever sits there has these tiles and the turn. Returns the last one of them */
+	int32 DealKnown(int32 Seat, const TArray<uint8>& Hand);
+#endif
 	/** After a move of the rules: tells him why not, or everybody what happened */
 	void Moved(int32 Seat, EOkeyMove Kind, uint8 Tile, ERYOkeyNo Result, bool bByServer = false);
 	void OnTurnTimeout();
@@ -387,7 +392,16 @@ private:
 	EAim FindAim(const FRYTactileAim& Aim, int32& OutIndex, FVector& OutSpot) const;
 	bool IsMyTurn() const;
 	bool CanOpen() const;
+	/** G-234, 101: what a click on the middle lays down now: the groups as he has arranged them, or else the best ones there are in his hand. One tile
+	 *  stays for the throw. False: nothing he may lay down */
+	bool FindOpening(TArray<FRYOkeyGame::FGroup>& Out) const;
+	/** Takes one tile, or one group, out of groups that use up the whole hand; Need = what they have to be worth after that */
+	bool KeepOneTile(TArray<FRYOkeyGame::FGroup>& Groups, bool bPairs, int32 Need) const;
+	/** Without anything to lay down: what he has, so that the server tells him why not */
 	void SendOpen();
+	TArray<uint8> TilesOnRack() const;
+	/** G-234: he holds a tile over the middle of the table */
+	bool IsOverMiddle() const { return AimAt == EAim::Middle || AimAt == EAim::OwnArea || AimAt == EAim::Meld; }
 	void DropHeld();
 	static FString TileName(uint8 Face);
 
@@ -397,12 +411,18 @@ private:
 	TArray<FRYOkeyGame::FGroup> RackRuns;
 	TArray<FRYOkeyGame::FGroup> RackPairs;
 	int32 RackSum = 0;
+	/** G-234, 101: the best groups in his hand, however it stands on the rack */
+	TArray<FRYOkeyGame::FGroup> BestRuns;
+	TArray<FRYOkeyGame::FGroup> BestPairs;
+	int32 BestSum = 0;
 	/** G-174: how full his hand is and whose turn it is, for the note above his rack; or what the group under the pointer is (G-208) */
 	void HandNote(int32 Me, FRYTactileHudState& Out) const;
 	/** "Mavi 7-8-9", "7 Kırmızı-Mavi-Sarı", "Mavi 7 çifti" */
 	static FString MeldName(const FOkeyMeldShown& Meld, uint8 Indicator);
 	/** The tile in the hand, and where it would go */
 	uint8 Held = RYOkey::Closed;
+	/** G-234: he is through when he throws that one */
+	bool bHeldEnds = false;
 	EAim AimAt = EAim::Nothing;
 	int32 AimIndex = INDEX_NONE;
 	/** Table space */

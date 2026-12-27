@@ -1129,11 +1129,11 @@ void UCOMP_PrisonerTools::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 	if (ShouldShowToolOnBody())
 	{
 		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); // G-61: the fish itself goes between both hands
+		Fish->ShowInHands();
 		return;
 	}
 	Fish->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	Fish->SetActorRelativeLocation(FVector(46.f, 8.f, -14.f));
-	Fish->SetActorRelativeRotation(FRotator(0.f, -85.f, 0.f));
+	Fish->ShowInHands(); // G-235: at once where it stays
 }
 
 bool UCOMP_PrisonerTools::IsSlapLocked() const
@@ -1786,7 +1786,9 @@ void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
 	bPushHold = bHolds;
 	bPushHands = bHands;
 
-	const IRYTactileStation* Station = Tactile ? Cast<IRYTactileStation>(Tactile->GetActiveStation()) : nullptr;
+	// G-231: also while the ending of a hand game is still seen: the view stands at the work until then
+	const AActor* At = Tactile ? Tactile->GetActiveStation() : nullptr;
+	const IRYTactileStation* Station = Tactile ? Cast<IRYTactileStation>(At ? At : Tactile->GetEndingStation()) : nullptr;
 	const bool bStow = bHands || (Station && Station->TactilePutsToolAway());
 	const float Stowed = bStow ? 1.f : 0.f;
 	ToolStow = bToolOnBody ? Stowed : FMath::FInterpConstantTo(ToolStow, Stowed, DeltaSeconds, bStow ? 7.f : (bStrikes ? 10.f : 4.5f));

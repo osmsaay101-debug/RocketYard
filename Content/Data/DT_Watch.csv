@@ -1,2 +1,2 @@
----,MineHit,MineMiss,LineSnap,CornYank,RocketWork,RocketMiss,GoodsBreak,Throw,NoiseSpill,NoiseFade,NoisePlace,NoiseReach,NoiseRest,HideCrouch,HideWalk,HideSpeed
-Default,3,9,45,16,2,30,30,12,100,4,1400,3200,30,260,700,330
+---,MineHit,MineMiss,LineSnap,CornYank,GoodsBreak,Throw,NoiseSpill,NoiseFade,NoisePlace,NoiseReach,NoiseRest,HideCrouch,HideWalk,HideSpeed,WalkHeard,RunHeard,WalkFrom,RunFrom
+Default,3,9,45,16,30,12,100,4,1400,3200,30,260,700,330,480,1200,150,420

@@ -17,6 +17,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
@@ -27,6 +28,9 @@
 
 namespace
 {
+	constexpr float TailReach = 0.2f;   // G-235: how far the tip of the tail beats to each side, of its length
+	constexpr float BodyRock = 0.045f;  // ... and how much the rest answers (radians)
+
 	/** The fish are no ground: two that hop for the same water would climb on each other */
 	void IgnoreFish(const UWorld* World, FCollisionQueryParams& Params)
 	{
@@ -67,6 +71,9 @@ ACaughtSeaActor::ACaughtSeaActor()
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> SlapSfx(TEXT("/Game/Audio/Environment/SC_Mole_Whack.SC_Mole_Whack"));
 	if (SlapSfx.Succeeded()) { SlapSound = SlapSfx.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Bends(TEXT("/Game/Art/Fishing/Species/M_Shark.M_Shark"));
+	if (Bends.Succeeded()) { BendingSkin = Bends.Object; }
 }
 
 void ACaughtSeaActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -77,6 +84,24 @@ void ACaughtSeaActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ACaughtSeaActor, CatchState);
 	DOREPLIFETIME(ACaughtSeaActor, SlapsRemaining);
 	DOREPLIFETIME(ACaughtSeaActor, HoldingPrisoner);
+}
+
+// G-235: in the hands every machine hangs it up by itself (the camera for its holder, the body for the others). What the server sends about that is
+// its own view of it: it pulled the fish to another place many times a second
+void ACaughtSeaActor::OnRep_AttachmentReplication()
+{
+	if (CatchState != ECaughtSeaState::HeldInHand && !GetAttachmentReplication().AttachParent)
+	{
+		Super::OnRep_AttachmentReplication();
+	}
+}
+
+void ACaughtSeaActor::OnRep_ReplicatedMovement()
+{
+	if (CatchState != ECaughtSeaState::HeldInHand)
+	{
+		Super::OnRep_ReplicatedMovement();
+	}
 }
 
 void ACaughtSeaActor::BeginPlay()
@@ -198,6 +223,63 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 		GrabShape->SetSphereRadius(static_cast<float>(FMath::Clamp(Box.GetExtent().X * DesiredScale.X * 0.8, 32.0, 45.0)));
 	}
 	GrabShape->SetCollisionEnabled(bCanBeGrabbed ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+
+	// G-235: in the hands it is part of him: nothing pushes it, and nobody is told where it is
+	const bool bHeld = CatchState == ECaughtSeaState::HeldInHand;
+	if (bHeld)
+	{
+		CatchMesh->SetSimulatePhysics(false);
+		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	SetActorEnableCollision(!bHeld);
+	if (HasAuthority() && IsReplicatingMovement() == bHeld)
+	{
+		SetReplicateMovement(!bHeld);
+	}
+	if (!bHeld)
+	{
+		ShownThrow = 0.0;
+		ShownLife = 1.f;
+	}
+}
+
+void ACaughtSeaActor::BendTail(float Part)
+{
+	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
+	if (!Mesh || !BendingSkin || !IsLivingFish() || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const float Long = static_cast<float>(Mesh->GetBoundingBox().GetSize().X);
+	if (!LivingSkin)
+	{
+		UMaterialInterface* Skin = CatchMesh->GetMaterial(0);
+		LivingSkin = UMaterialInstanceDynamic::Create(BendingSkin, this);
+		for (const FName Name : { FName(TEXT("BC")), FName(TEXT("N")), FName(TEXT("ORM")) })
+		{
+			UTexture* Texture = nullptr;
+			if (!Skin || !Skin->GetTextureParameterValue(Name, Texture) || !Texture)
+			{
+				BendingSkin = nullptr; // another kind of skin: it stays as it is
+				LivingSkin = nullptr;
+				return;
+			}
+			LivingSkin->SetTextureParameterValue(Name, Texture);
+		}
+		FLinearColor Rim;
+		float Lift = 0.f;
+		if (Skin->GetVectorParameterValue(FName(TEXT("Rim")), Rim))
+		{
+			LivingSkin->SetVectorParameterValue(TEXT("Rim"), Rim);
+		}
+		if (Skin->GetScalarParameterValue(FName(TEXT("Lift")), Lift))
+		{
+			LivingSkin->SetScalarParameterValue(TEXT("Lift"), Lift);
+		}
+		LivingSkin->SetScalarParameterValue(TEXT("BodyLength"), Long);
+		CatchMesh->SetMaterial(0, LivingSkin);
+	}
+	LivingSkin->SetScalarParameterValue(TEXT("Swing"), Part * TailReach * Long);
 }
 
 void ACaughtSeaActor::Tick(float DeltaTime)
@@ -206,6 +288,15 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 
 	FlopClock += DeltaTime;
 	UpdateSlap(DeltaTime);
+	{
+		// G-235: the hands that hold it are posed after it, in the same frame
+		const bool bOwnView = CatchState == ECaughtSeaState::HeldInHand && IsValid(HoldingPrisoner) && !HoldingPrisoner->GetCarryComponent()->IsShownOnBody();
+		URYFirstPersonHands::TickBeforeHandsOf(*this, BeforeHandsOf, bOwnView ? HoldingPrisoner.Get() : nullptr);
+	}
+	if (CatchState == ECaughtSeaState::FloppingOnGround)
+	{
+		BendTail(0.8f * FMath::Sin(FlopClock * 15.f));
+	}
 
 	// G-158: it does not stay in the air for ever when its holder leaves the game
 	if (HasAuthority() && CatchState == ECaughtSeaState::HeldInHand)
@@ -229,7 +320,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		}
 		if (HoldingPrisoner && CatchMesh->IsVisible())
 		{
-			ShowInHands();
+			ShowInHands(DeltaTime);
 		}
 		return;
 	}
@@ -468,8 +559,12 @@ void ACaughtSeaActor::UpdateSlap(float DeltaTime)
 	}
 }
 
-void ACaughtSeaActor::ShowInHands()
+void ACaughtSeaActor::ShowInHands(float DeltaTime)
 {
+	if (!IsValid(HoldingPrisoner))
+	{
+		return; // on a guest's machine his hands can know of it first
+	}
 	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
 	UCOMP_PrisonerCarry* Carry = HoldingPrisoner->GetCarryComponent();
 	const bool bOnBody = Carry->IsShownOnBody();
@@ -484,19 +579,21 @@ void ACaughtSeaActor::ShowInHands()
 	constexpr double Low = 0.39, Cheek = 0.5; // parts of half its length, as in UCOMP_PrisonerCarry::HoldInBodyHands
 	const FVector Pivot(Middle.X - Low * Half.X, Middle.Y, Middle.Z);
 
-	const bool bSlapped = SlapIndex != INDEX_NONE && SlapTime < 1.5f; // still here after that: awake again
+	const bool bSlapped = SlapIndex != INDEX_NONE && (SlapTime < 1.5f || (SlapIndex == 1 && SlapsRemaining <= 0)); // still here after that: awake again
 	const bool bOut = bSlapped && SlapIndex == 1 && SlapTime >= FRYFishSlap::Contact;
 	const int32 Side = FRYFishSlap::SideOf(FMath::Max(0, SlapIndex));
 	const double S = FRYFishSlap::Sign(Side);
-	const double Thrown = bSlapped ? FMath::DegreesToRadians(FRYFishSlap::Thrown(SlapTime, SlapIndex == 1)) : 0.0;
-	const double Alive = bOut ? FMath::Exp(-14.0 * (SlapTime - FRYFishSlap::Contact)) : 1.0;
+	ShownThrow = bSlapped ? FMath::DegreesToRadians(FRYFishSlap::Thrown(SlapTime, SlapIndex == 1)) : FMath::FInterpTo(ShownThrow, 0.0, static_cast<double>(DeltaTime), 8.0);
+	ShownLife = FMath::FInterpTo(ShownLife, bOut ? 0.f : 1.f, DeltaTime, bOut ? 9.f : 3.f);
+	const double Thrown = ShownThrow;
 
 	// Its belly to him and its face a little towards him, so that the slaps meet its cheeks
 	const FQuat Upright = FRotationMatrix::MakeFromXZ(FVector(-0.22, 0.0, 0.97), FVector(0.97, 0.0, 0.22)).ToQuat();
 	const FVector Along = Upright.GetAxisX();
-	// G-197: it stays upright in the palm. It only trembles from side to side, and while a slap shakes it there is nothing but that shake
-	const double Quiet = bSlapped ? FMath::SmoothStep(0.25, 0.6, static_cast<double>(SlapTime)) : 1.0;
-	const FQuat Wriggle = FQuat(FVector::ForwardVector, Alive * Quiet * 0.055 * FMath::Sin(FlopClock * 16.0)) * FQuat(Along, Alive * Quiet * 0.09 * FMath::Cos(FlopClock * 21.0));
+	// G-235: it stays in the palm and beats its tail; the rest of it only answers a little. A slap has it for itself, and knocked out it hangs still
+	const float Flap = FRYFishSlap::Flap(FlopClock) * ShownLife * (bSlapped ? FRYFishSlap::Free(SlapTime) : 1.f);
+	BendTail(Flap);
+	const FQuat Wriggle(FVector::ForwardVector, BodyRock * Flap);
 	const FQuat Turn = FQuat(FVector::ForwardVector, S * Thrown) * Wriggle * Upright;
 
 	const FRYSlapHand Slap = bSlapped ? FRYFishSlap::Hand(Side, SlapTime) : FRYSlapHand();
@@ -521,7 +618,7 @@ void ACaughtSeaActor::ShowInHands()
 	{
 		FRYFishGrip Holds;
 		Holds.Grip = Grip;
-		Holds.Along = FQuat(FVector::ForwardVector, S * Thrown).RotateVector(Along); // the hand that holds it goes along: the fish never slips in it
+		Holds.Along = (FQuat(FVector::ForwardVector, S * Thrown) * Wriggle).RotateVector(Along); // the hand that holds it goes along: the fish never slips in it
 		Holds.Radius = FMath::Clamp(0.4 * (Half.Y + Half.Z), 2.0, 7.5);
 		Holds.Apart = FMath::Max(0.0, 0.8 * Half.Y - Holds.Radius);
 		Holds.SlapSide = Slap.Weight > 0.f ? Side : INDEX_NONE;

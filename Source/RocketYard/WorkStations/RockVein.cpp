@@ -229,6 +229,19 @@ int32 FRockVein::Choose(const FRockShape& Shape, const FTransform& Stone, const 
 			const float Moved = static_cast<float>(FVector::Dist(Spot, Last)) / FMath::Max(1.f, Ask.Move);
 			Score += Moved >= 1.f ? 2.f : Moved; // too near is better than nowhere
 		}
+		if (Ask.Nests.Num() > 0)
+		{
+			double Near = 1.0e6;
+			for (const FVector& Nest : Ask.Nests)
+			{
+				Near = FMath::Min(Near, FVector::Dist(Slot.Spot, Nest) * Stone.GetScale3D().X);
+			}
+			if (Near < Ask.NestClear)
+			{
+				continue; // a blow there would meet the crystal too
+			}
+			Score += Near < 2.2 * Ask.NestClear ? 0.8f : 0.f;
+		}
 		if (bHisSide && FVector::DotProduct((Ask.Eye - Spot).GetSafeNormal(), N) > 0.3)
 		{
 			Score += 1.f;
@@ -245,6 +258,71 @@ int32 FRockVein::Choose(const FRockShape& Shape, const FTransform& Stone, const 
 		}
 	}
 	return Best;
+}
+
+TArray<int32> FRockVein::Nests(const FRockShape& Shape, const FTransform& Stone, int32 Size, int32 Seed, int32 Rock)
+{
+	const int32 Num = Size == 2 ? 4 : 3; // two bits of damage each: one byte per stone goes out
+	const float First = 360.f * VeinChance(Seed, Rock, 700, 0);
+	TArray<int32> Out;
+	for (int32 k = 0; k < Num; ++k)
+	{
+		const FVector Way = FRotator(14.f + 26.f * VeinChance(Seed, Rock, 701, k), First + (k + 0.3f * (VeinChance(Seed, Rock, 702, k) - 0.5f)) * 360.f / Num, 0.f).Vector();
+		int32 Best = INDEX_NONE;
+		double BestScore = -10.0;
+		for (int32 i = 0; i < FRockShape::NumSlots; ++i)
+		{
+			const FRockShape::FSlot& Slot = Shape.GetSlot(i);
+			const double Up = Slot.Spot.Z * Stone.GetScale3D().Z;
+			if (!Slot.bGood || Up < Lowest + 12.0 || Up > Highest - 10.0)
+			{
+				continue;
+			}
+			double Near = 1.0e6;
+			for (const int32 Other : Out)
+			{
+				Near = FMath::Min(Near, FVector::Dist(Slot.Spot, Shape.GetSlot(Other).Spot));
+			}
+			const double Score = FVector::DotProduct(Shape.WayTo(Slot.Spot), Way) + (Slot.bFlat ? 0.12 : 0.0) - (Near < 60.0 ? 1.0 : 0.0);
+			if (Score > BestScore)
+			{
+				Best = i;
+				BestScore = Score;
+			}
+		}
+		if (Best != INDEX_NONE)
+		{
+			Out.Add(Best);
+		}
+	}
+	return Out;
+}
+
+FRockVein::EPeel FRockVein::Peel(const FVector& Met, const FVector& Along, const FVector* Vein, float VeinReach, TConstArrayView<FVector> Nests, float NestReach, int32& OutNest)
+{
+	OutNest = INDEX_NONE;
+	if (Vein && FVector::Dist(Met, *Vein) <= VeinReach)
+	{
+		return EPeel::Crack;
+	}
+	// The points stand out of the stone: the pick meets them on its way in
+	const FVector Before = Met - Along.GetSafeNormal() * 40.0;
+	double Nearest = NestReach;
+	for (int32 i = 0; i < Nests.Num(); ++i)
+	{
+		const double Far = FMath::PointDistToSegment(Nests[i], Before, Met);
+		if (Far <= Nearest)
+		{
+			Nearest = Far;
+			OutNest = i;
+		}
+	}
+	return OutNest != INDEX_NONE ? EPeel::Crystal : EPeel::Rough;
+}
+
+int32 FRockVein::PeelWear(int32 OnCrystal, int32 FromVein, int32 All, float CleanShare, int32 Most)
+{
+	return FMath::Clamp(OnCrystal + (IsClean(FromVein, All, CleanShare) ? 0 : 1), 0, Most);
 }
 
 void FRockVein::Draw(const FRockShape& Shape, int32 Slot, int32 Seed, float VeinGrown, TConstArrayView<FRockMark> Marks, float MarkGrown, FRockCracks& Out)

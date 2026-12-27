@@ -48,10 +48,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
 	float GetNoise() const { return Noise / 255.f; }
 
+	/** G-233: a guard hears his steps at this moment */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
+	bool AreStepsHeard() const { return bStepsHeard; }
+
 private:
 	UPROPERTY(Replicated)
 	ERYWatched Watched = ERYWatched::Unseen;
 
 	UPROPERTY(Replicated)
 	uint8 Noise = 0;
+
+	UPROPERTY(Replicated)
+	bool bStepsHeard = false;
 };

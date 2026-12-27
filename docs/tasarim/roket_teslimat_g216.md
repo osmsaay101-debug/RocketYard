@@ -28,15 +28,24 @@ Yük (-690, 0, -65) noktasına iner. Konsol (-330, 500) noktasında durur.
 
 | No | Parça | Durulan yer | Tahtanın ortası (açı°, uzaklık, z) | Oyun (`Fit`) |
 | --: | :-- | :-- | :-- | :-- |
-| 1 | Ayaklar ve kanatlar | Zemin, sol ön | 135, 300, 120 | `Spring`: yaylı ayağı bastır, delikler hizadayken pimi çak |
-| 2 | Kuyruk sacları | Zemin, ön | 90, 200, 150 | `Blister`: sacın altındaki kabarcığı elinle kenardan dışarı sür |
-| 3 | Kapı eşiği ve korkuluk | Kat 1, köprü | 90, 214, 262 | `Wedge`: iki kamayı çekiçleyip eşiği su terazisine getir |
-| 4 | Gövde sacları | Kat 2, sol ön | 135, 182, 590 | `Stretch`: sacı ger, her kaburgada kancala |
-| 5 | Burun | Kat 3, ön | 90, 118, 800 | `Lower`: ipte sallanan burun halkalarını düz indir |
-| 6 | Kapı ve lombozlar | Kat 1, köprü | 90, 205, 345 | `Porthole`: camları çevirip dişleri yuvaya denk getir |
+| 1 | Ayaklar ve kanatlar | Zemin, sol ön | 135, 300, 120 | `Spring`: yaylı ayağı bastır, delikler hizadayken pimi iki vuruşta çak; 2 pim |
+| 2 | Kuyruk sacları | Zemin, ön | 90, 200, 150 | `Seam`: iki sacın ek yerini kaynak torcuyla boydan boya izle; hızlı geçilen ya da kaçırılan yerde boşluk kalır, dönüp kapatılır |
+| 3 | Kapı eşiği ve korkuluk | Kat 1, köprü | 90, 214, 262 | `Sill`: kirişin boştaki ucunu kaldır, su terazisinin kabarcığını ortaya getir; sonra iki cıvatayı cırcırla sık |
+| 4 | Gövde sacları | Kat 2, sol ön | 135, 182, 590 | `Rivet`: rulo sacı tek hamlede çekip kapat, kenardaki 4 perçini bas |
+| 5 | Burun | Kat 3, ön | 90, 118, 800 | `Cone`: ipte sallanan tek koniyi flanşa indir, oturunca kelepçeyi kapat |
+| 6 | Kapı ve lombozlar | Kat 1, köprü | 90, 205, 345 | `Porthole`: camı çevirip dişleri yuvaya denk getir, içeri it; 2 cam |
 | 7 | Yakıt hatları | Kat 1, arka | 255, 215, 345 | `Pipes`: boruları çevirip yolu birleştir, vanayı aç |
-| 8 | Yalıtım ve oksijen | Kat 1, sağ ön | 62, 222, 300 | `Leak`: köpük sür, kabaran kaçağı bantla |
-| 9 | Yan tanklar | Kat 1, sol | 180, 292, 340 | `Roll`: tankı iterek yuvasına yuvarla, tam durdur |
+| 8 | Yalıtım ve oksijen | Kat 1, sağ ön | 62, 222, 300 | `Leak`: köpük sür, kabaran kaçağı bantla; 2 kaçak |
+| 9 | Yan tanklar | Kat 1, sol | 180, 292, 340 | `Roll`: ağır tankı sallayıp tümsekten yatağa aşır, kayışı kapat, yakıt hortumunu tak |
 | 10 | Ana motor | Zemin, ön | 90, 130, 85 | `Jacks`: üç krikoyu sırayla kaldır, motoru yatırma |
-| 11 | Kumanda masası ve çip | Roketin içi | masa, z 300 | `Tune`: iki düğmeyle ekrandaki dalgayı yakala |
-| 12 | Yan iticiler ve ateşleyici | Zemin, sol | 180, 285, 95 | `Puff`: lüleyi çevir, buhar atışıyla asılı kutuları düşür |
+| 11 | Kumanda masası ve çip | Roketin içi | masa, z 300 | `Tune`: çipi yuvaya hizalayıp bastır, 4 köşe bacağını lehimle, eski televizyonda üç düğmeyle yeşil dalgayı turuncuya oturtup 0,8 sn tut |
+| 12 | Yan iticiler ve ateşleyici | Zemin, sol | 180, 285, 95 | `Ignite`: üç ateşleme kablosunu kendi rengindeki kutba tak, şalteri kaldır, basıp bırakarak ibreyi 1,6 sn yeşilde tut |
+
+## Montaj oyunlarında ortak olanlar (G-231, G-232)
+
+- Roketin başındaki iş **ses çıkarmaz**: gardiyan duymaz, "sessiz olun" baskını yoktur.
+- Oyuna girince oyuncunun elindeki alet kendiliğinden kalkar; iş bitince, ESC ile ya da başka bir nedenle bırakınca geri gelir.
+- Ekranın en altında 38 px yüksekliğinde ince bir şerit vardır: solda ne yapılacağı, sağda 2–3 kelimelik tuşlar. Yalnızca o an basılacak tuş yanar.
+- El: eldiven, bilek ve mahkum tulumunun kolu; kadrajın kenarından uzanır. Çekiç sağ alt kenarda bekler, yalnızca vuruşta gelir.
+- Sıradaki yer yeşil bir halkayla gösterilir; durum parçanın kendisinden okunur (akkor dikiş, kabarcık, ibre, lehim dumanı).
+- Kurallar `RocketFitRules.cpp` içinde, sunucu aynı girdilerle yeniden hesaplar. Parça sayısı değişen bir oyunun eski kaydı baştan başlar.

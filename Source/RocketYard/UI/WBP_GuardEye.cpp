@@ -80,8 +80,12 @@ void UWBP_GuardEye::BuildLayout()
 	Animate(0.f);
 }
 
-UWBP_GuardEye::EWord UWBP_GuardEye::WordFor(ERYWatched InWatched, float InNoise)
+UWBP_GuardEye::EWord UWBP_GuardEye::WordFor(ERYWatched InWatched, float InNoise, bool bInSteps)
 {
+	if (bInSteps && InNoise >= HeardFrom && InWatched != ERYWatched::Seen)
+	{
+		return EWord::Heard; // G-233
+	}
 	switch (InWatched)
 	{
 	case ERYWatched::Seen: return EWord::Seen;
@@ -96,8 +100,9 @@ int32 UWBP_GuardEye::WavesFor(ERYWatched InWatched, float InNoise)
 	return InNoise < HeardFrom ? 0 : InWatched == ERYWatched::Seen || InNoise >= LoudFrom ? 3 : InNoise >= 0.5f * LoudFrom ? 2 : 1;
 }
 
-void UWBP_GuardEye::ShowForShot(ERYWatched InWatched, float InNoise)
+void UWBP_GuardEye::ShowForShot(ERYWatched InWatched, float InNoise, bool bInSteps)
 {
+	bSteps = bInSteps;
 	bShot = true;
 	Watched = State = InWatched;
 	Noise = Heard = InNoise;
@@ -119,6 +124,7 @@ void UWBP_GuardEye::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		Watched = Watch->GetWatched();
 		Noise = Watch->GetNoise();
+		bSteps = Watch->AreStepsHeard() || (bSteps && Waves > 0); // as long as the ear shows them
 	}
 	Animate(FMath::Min(InDeltaTime, 0.1f));
 }
@@ -175,7 +181,7 @@ void UWBP_GuardEye::Animate(float Dt)
 	Ear->SetColorAndOpacity(EarColor.CopyWithNewOpacity(EarAlpha));
 
 	// the word goes by the same waves, so that it never says another thing than the ear beside it
-	const EWord Want = WordFor(State, Waves == 0 ? 0.f : Waves == 3 ? 1.f : HeardFrom);
+	const EWord Want = WordFor(State, Waves == 0 ? 0.f : Waves == 3 ? 1.f : HeardFrom, bSteps);
 	if (Want != Shown && (Want == EWord::Seen || WordAlpha < 0.05f))
 	{
 		Shown = Want;

@@ -36,7 +36,7 @@ for _ in range(2):                                                          # th
         shot("hud_notices", HUD, [], [], {"Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])
         shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
-        shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "KAZILAN TOPRAK %40"})
+        shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "ODUN 4/10"})
         shot("hud_bag", HUD, ["InventoryBackdrop"])
         shot("hud_split", HUD, ["InventoryBackdrop", "SplitPopupRoot"])
         shot("hud_pause", HUD, ["PauseBackdrop"])

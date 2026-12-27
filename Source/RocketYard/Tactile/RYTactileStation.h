@@ -181,6 +181,9 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") int32 TallyOf = 0;
 	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
+	/** G-231: a single low strip that lies on the lower edge of the screen: marks, status and keys side by side. For work that needs the whole
+	 *  picture (the rocket's parts); title, bars and info are left out */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bEdgeStrip = false;
 	/** G-174: how far above the lower edge of the screen the line lies, for stations that hide the hotbar (< 0: above the hotbar, as everybody else) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float BottomOffset = -1.f;
 	/** G-174: written after the status without making it pop: a clock that runs ("18 sn") */

@@ -5,6 +5,7 @@
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "AI_And_Events/GuardTurn.h"
+#include "AI_And_Events/WatchRules.h"
 #include "AI_GuardPatrol.generated.h"
 
 class ACH_Prisoner;
@@ -182,6 +183,11 @@ public:
 	static bool IsWindowOpen(const UWorld* World, const FVector& Where);
 	/** G-171, server: how near (cm) a pocket has to be filled for him to notice without seeing it */
 	float GetHearing() const;
+
+	/** G-233: the steps of this prisoner that he hears right now. The ear on the prisoner's screen asks the same (server) */
+	ERYSteps HearStepsOf(const ACH_Prisoner* Prisoner) const;
+	/** ... he has stopped to look where he heard somebody walk (server) */
+	bool IsListening() const { return StepLookTimer > 0.f; }
 	const FGuardTurn& GetTurn() const { return Turn; }
 	/** G-171, server: 0 own round, 1 going there, 2 looking round, 3 leaving, 4 on his break */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
@@ -285,6 +291,15 @@ private:
 	bool bDirectedInHaste = false;
 	/** G-106: brief pause to turn chest lamp toward a noise before walking over */
 	float NoiseListenTimer = 0.f;
+
+	/** G-233: steps close by. He stops, turns his face and his lamp to them, and after a moment goes on */
+	FVector StepLookAt = FVector::ZeroVector;
+	float StepLookTimer = 0.f;
+	float StepLookRest = 0.f;
+	float StepCheckRest = 0.f;
+	void ListenTo(const FVector& Where);
+	bool GoAndCheck(const FVector& Where);
+	void ReactToSteps(ERYSteps Steps, ACH_Prisoner* Prisoner);
 	/** G-106: prisoner this guard heard pocketing contraband and is walking over to frisk */
 	UPROPERTY(Transient)
 	TWeakObjectPtr<ACH_Prisoner> SuspiciousTarget;

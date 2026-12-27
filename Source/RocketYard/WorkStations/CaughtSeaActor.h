@@ -11,6 +11,8 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class USphereComponent;
 class USoundBase;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class ACH_Prisoner;
 
 UENUM(BlueprintType)
@@ -41,6 +43,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void OnRep_AttachmentReplication() override;
+	virtual void OnRep_ReplicatedMovement() override;
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
@@ -73,6 +77,9 @@ public:
 	/** G-181, the holder's own machine: he clicked. Shows the slap at once and returns true when the server is to be told; a click while the last
 	 *  slap is still on its way is kept and comes right after it */
 	bool WantSlap();
+
+	/** Between his hands: upright, the head thrown aside by a slap. DeltaTime 0: only where it is, as soon as it hangs there */
+	void ShowInHands(float DeltaTime = 0.f);
 
 	/** Server: the holder lets go (tased, knocked down): the fish falls at its feet and flops again.
 	 *  G-103: bOnPurpose = the drop key: anybody may take it from then on, and it lies there for StillSecondsEach before it makes
@@ -143,8 +150,16 @@ private:
 	// ---- G-181: the slaps, on every machine; nothing here decides anything
 	void StartSlap(int32 Index);
 	void UpdateSlap(float DeltaTime);
-	/** Between his hands: upright, the head thrown aside by a slap */
-	void ShowInHands();
+	/** G-235: how far a slap has thrown it aside (radians), and how much life is in it: both ease back */
+	double ShownThrow = 0.0;
+	float ShownLife = 1.f;
+	/** Its skin with a tail that bends (M_Shark), only while it lives on this screen */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LivingSkin;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> BendingSkin;
+	void BendTail(float Part);
+	TWeakObjectPtr<ACH_Prisoner> BeforeHandsOf;
 	/** The slap that is shown (0, 1), and since when; long ago = none */
 	int32 SlapIndex = INDEX_NONE;
 	float SlapTime = 100.f;

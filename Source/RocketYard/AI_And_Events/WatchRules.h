@@ -14,10 +14,16 @@ enum class ERYNoise : uint8
 	MineMiss,    // a blow beside it
 	LineSnap,    // the fishing line tore, the net was lost
 	CornYank,    // a cob torn off in a hurry
-	RocketWork,  // a ratchet, the pump, the torch
-	RocketMiss,  // a stripped thread, a burnt seam, a burst hose
 	GoodsBreak,  // something dear cracked on the ground
 	Throw        // G-171: something thrown comes down; the guards near it look that way
+};
+
+/** How a prisoner's own feet sound */
+enum class ERYSteps : uint8
+{
+	None, // he crouches, or stands
+	Walk,
+	Run
 };
 
 /** The one row ("Default") of DT_Watch. Noise piles up at a place (0..NoiseSpill) and fades by itself; when it spills over, the
@@ -31,8 +37,6 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float MineMiss = 9.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float LineSnap = 45.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float CornYank = 16.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketWork = 2.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float RocketMiss = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float GoodsBreak = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Noise") float Throw = 12.f;
 
@@ -52,7 +56,20 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hide") float HideWalk = 700.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Hide") float HideSpeed = 330.f;
 
+	/** G-233: upright he is heard walking from this near (cm) and running from that far; crouched never */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float WalkHeard = 480.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float RunHeard = 1200.f;
+	/** ... slower than WalkFrom (cm/s) is no sound at all, faster than RunFrom is running */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float WalkFrom = 150.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float RunFrom = 420.f;
+
 	static const FWatchRulesRow& Get();
+
+	ERYSteps StepsAt(bool bCrouched, float Speed) const
+	{
+		return bCrouched || Speed < WalkFrom ? ERYSteps::None : Speed > RunFrom ? ERYSteps::Run : ERYSteps::Walk;
+	}
+	float HeardFrom(ERYSteps Steps) const { return Steps == ERYSteps::Run ? RunHeard : Steps == ERYSteps::Walk ? WalkHeard : 0.f; }
 
 	float LoudnessOf(ERYNoise Kind) const;
 };

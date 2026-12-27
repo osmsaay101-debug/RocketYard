@@ -117,6 +117,10 @@ bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 void URYPrisonerMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
 {
 	Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
+	if (IsMovingOnGround())
+	{
+		ABrakeCart::Steady(Cast<ACH_Prisoner>(CharacterOwner), Acceleration, Velocity); // G-230
+	}
 	if (!IsSwimming() || MaxDiveDepth <= 0.f || DeltaTime <= 0.f || !UpdatedComponent)
 	{
 		return;
