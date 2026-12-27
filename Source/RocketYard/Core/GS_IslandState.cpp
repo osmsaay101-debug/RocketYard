@@ -38,11 +38,21 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, RocketProgressPercent);
 	DOREPLIFETIME(AGS_IslandState, PeakPlayers);
 	DOREPLIFETIME(AGS_IslandState, RocketPartsOwned);
+	DOREPLIFETIME(AGS_IslandState, RocketPartsOrdered);
 	DOREPLIFETIME(AGS_IslandState, bBlackMarketShipDocked);
 	DOREPLIFETIME(AGS_IslandState, bPirateBoatPresent);
 	DOREPLIFETIME(AGS_IslandState, QuotaFailStreak);
 	DOREPLIFETIME(AGS_IslandState, NightBoatPayMultiplier);
 	DOREPLIFETIME(AGS_IslandState, bMatchLost);
+}
+
+void AGS_IslandState::OrderRocketPart(FName PartId)
+{
+	FRocketOrder& Order = RocketPartsOrdered.AddDefaulted_GetRef();
+	Order.PartId = PartId;
+	Order.DueDay = CurrentDay + (CurrentPhase == EDayPhase::Night ? 1 : 0);
+	OnRep_RocketProgress(); // the listen-server host gets no OnRep
+	ForceNetUpdate();
 }
 
 void AGS_IslandState::OnRep_CurrentPhase()

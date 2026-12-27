@@ -7,7 +7,6 @@
 #include "Escape/RocketFlight.h"
 #include "Escape/RocketHush.h"
 #include "Tactile/RYTactileFX.h"
-#include "Tactile/RYTactileStation.h"
 #include "RocketSiteBase.generated.h"
 
 class ACH_Prisoner;
@@ -16,80 +15,33 @@ class APlayerState;
 class ARocketChair;
 class ARocketLaunchButton;
 class ARocketPrelaunchFX;
-class ARocketRigHelper;
-class ARocketTaskView;
+class ARocketCargo;
+class ARocketDelivery;
+class ARocketFitSpot;
 class UBoxComponent;
 class UDataTable;
-class UNiagaraSystem;
 class UPointLightComponent;
-class USoundBase;
 class USpotLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
-namespace RYRocket { class FLogic; }
 struct FRocketPartRow;
 struct FRYSavedChair;
-
-/** G-24: the latest bit of work at the rig, for the others near it: what it was (RYRocket::EWork) and a count
- *  that goes up with each one */
-USTRUCT()
-struct FRocketWorkPulse
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	uint8 Kind = 0;
-
-	UPROPERTY()
-	uint8 Count = 0;
-};
-
-/** G-160: the task at hand as far as it is (RYRocket::FLogic::Keep), so that the next one goes on where the last one stopped and the
- *  others see how far it is. Empty: nothing is begun */
-USTRUCT()
-struct FRocketKeptWork
-{
-	GENERATED_BODY()
-
-	/** PartsBuilt when it was made: it belongs to the next part */
-	UPROPERTY() uint8 Part = 0;
-	UPROPERTY() TArray<uint8> Data;
-};
-
-/** G-120: the worker's hand at the rig and what the picture adds to the rules. Only on his own machine, never replicated */
-struct FRocketRigHand
-{
-	FVector2D At = FVector2D::ZeroVector; // on the board: cm to the right and up from its middle
-	FRYSpring Needle;
-	static constexpr int32 NumBeads = 26; // on the seam
-	float Heat[NumBeads] = {};            // their glow
-	int32 Gaps = 0;                       // G-160: places on the seam that are still open behind the torch
-	float Pump = 0.f;                     // 0 up .. 1 down
-	float Spanner = -130.f;
-	FVector ToolAt = FVector::ZeroVector;
-	bool bToolOut = false;
-	float SparkTimer = 0.f;
-	float ArcTimer = 0.f;
-	FString Note;
-	ERYTactileHudTone NoteTone = ERYTactileHudTone::Neutral;
-	float NoteSeconds = 0.f;
-};
+struct FRYSavedFit;
 
 /**
- * G-53: the scrap rocket on its pad, the console with the assembly rig in front of it, the chairs and the launch.
- * - From the first day a skeleton stands here: frame, floor, ladder. Twelve parts of DT_RocketParts go on in a fixed order;
- *   each is bought from the smuggler (the team's RocketPartsOwned) and fitted by one task by hand at the rig (G-120:
- *   4 stages x 3 tasks, one player at a time). A task that is done puts its part on the rocket at once.
- * - [E] at the console or the rig with the next part at hand begins that work, without it the rocket panel.
- * - The room in the rocket is real: up the ladder, through the door. Up to eight chairs (ARocketChair) are carried in and tied
+ * G-53: the scrap rocket on its pad, the scaffold round it, the console, the chairs and the launch.
+ * - From the first day a skeleton stands here. Twelve parts of DT_RocketParts go on, three in each stage, in any order within the stage.
+ *   G-217: each is ordered from the smuggler; the night after a helicopter drops it through the crater (ARocketDelivery). G-218: it is carried
+ *   by hand (ARocketCargo) to its place on the rocket (ARocketFitSpot) and G-219: fitted there in a game of its own (RocketFitRules.h).
+ * - G-216: the scaffold (RocketScaffold.cpp): stairs, three decks and a plank from each to the rocket; the planks fold up for the launch.
+ * - The room in the rocket is real: up to deck 1, over its plank, through the door. Up to eight chairs (ARocketChair) are carried in and tied
  *   down there; nothing is teleported.
- * - G-160: a second player can hold the lever beside the rig (ARocketRigHelper). The work is loud; too loud and a guard listens behind the
- *   hidden door (RocketHush.h).
+ * - G-160: the work is loud; too loud and a guard listens behind the hidden door (RocketHush.h, RocketCrew.cpp).
  * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
  * Everything that flies hangs on RocketRoot; every machine moves it by itself, from the server's time of the ignition (G-173, RocketFlight.h).
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface, public IRYTactileStation
+class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -103,14 +55,25 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	static constexpr int32 PartCount = 12;
-	/** One task fits one part */
+	/** Parts that have to be on before the next stage is worked at */
 	static constexpr int32 TasksPerStage = 3;
 	/** The places on the rocket's floor, and the most chairs a team can own */
 	static constexpr int32 MaxSeats = 8;
 
-	/** Parts fitted so far, 0..PartCount: always the first ones of the list */
-	UPROPERTY(ReplicatedUsing = OnRep_PartsBuilt, BlueprintReadOnly, Category = "RocketYard|Escape")
+	/** Bit n-1: part n is on the rocket */
+	UPROPERTY(ReplicatedUsing = OnRep_PartsMask, BlueprintReadOnly, Category = "RocketYard|Escape")
+	int32 PartsMask = 0;
+
+	/** How many are on, 0..PartCount */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
 	int32 PartsBuilt = 0;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool HasPart(int32 Number) const { return Number >= 1 && Number <= PartCount && (PartsMask & (1 << (Number - 1))) != 0; }
+
+	/** It belongs to the stage worked at now and is not on yet */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsPartOpen(int32 Number) const { return Number >= 1 && Number <= PartCount && !HasPart(Number) && (Number - 1) / TasksPerStage == GetWorkStage(); }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool IsFinished() const { return PartsBuilt >= PartCount; }
@@ -130,75 +93,42 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> RocketPartsTable;
 
-	/** Server: fits the next part and takes it from the team's parts. False if the team does not have it */
-	bool BuildNextPart(APC_PrisonerController* Player);
+	/** Server: the part of this number goes on, whoever brought it. False if it is on already or its stage has not come */
+	bool FitPart(APC_PrisonerController* Player, int32 Number);
 
-	// ---- G-24 / G-120: the assembly by hand at the rig (RocketAssemblyRules) ----
-	// The server runs the same rules as the player's machine and only believes its own copy. A task done is a part fitted:
-	// whoever comes next goes on after it. Mistakes only cost time, this game cannot be lost.
+	/** Server: the parts that were ordered for this night are on their way; called at nightfall */
+	void ServerSendOrders();
+	/** Server: they are there now, each as a load of its own round the pallet (ARocketDelivery) */
+	void ServerUnpack(const TArray<uint8>& Numbers);
+	/** Where a load can lie beside the pallet (world) */
+	FTransform FindCargoSpot(const AActor* Ignored) const;
+	/** Where the pallet lands (world, on the cave's floor) */
+	FTransform GetDropPlace() const;
 
-	virtual TSharedPtr<FRYTaskLogic> MakeHandGame() const override;
-	virtual void HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual float HandGameEnding(int32 Outcome) const override { return 0.7f; }
-	virtual bool TactilePutsToolAway() const override { return true; }
-	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
-	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
-	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
-	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
-	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
-	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
-	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
-	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
-	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
-	/** From TactileAnchor: covers everywhere [E] reaches the console or the rig from */
-	virtual float TactileRange() const override { return 480.f; }
-	virtual FVector TactileAnchor() const override;
+	ARocketFitSpot* GetFitSpot(int32 Number) const;
+	/** G-13: the admin "all items, unlimited" cheat has every part without a load */
+	bool HasFreeParts(const APC_PrisonerController* Player) const;
+	/** How the boards of this rocket's fitting games are laid out: the server throws it once */
+	int32 GetFitLook() const { return TaskLook; }
 
-	// ---- G-160: two at the rig, and the noise they make (RocketCrew.cpp)
+	// ---- G-160: the noise the work makes (RocketCrew.cpp)
 
-	/** Every machine: somebody works at the rig */
-	bool IsRigWorkedAt() const { return WorkerAtRig != nullptr; }
 	/** Every machine: a guard is behind the door, nobody may make a noise */
 	bool IsHushed() const { return FRYHushLogic::IsHush(Hush.Phase); }
 	/** Server: something was Loud loud in the silo (0..100 of DT_RocketCrew NoiseFull) */
 	void ServerNoise(float Loud);
 	/** So near to the rocket's pad that the guard would hear him */
 	bool IsInSilo(const AActor* Actor) const;
-	const ARocketRigHelper* GetRigHelper() const { return RigHelper; }
+	/** Every machine: how loud it is, 0..1 */
+	float GetNoise() const { return Hush.Phase == ERYHush::Calm ? Hush.Noise / 100.f : 0.f; }
 
-	/** The stage worked at now, 0..3 */
+	/** The stage worked at now, 0..3: the first that misses a part */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetWorkStage() const { return FMath::Min(PartsBuilt / TasksPerStage, PartCount / TasksPerStage - 1); }
+	int32 GetWorkStage() const;
 
-	/** Tasks done in that stage; all of them once the rocket is finished */
+	/** Parts on in that stage; all of them once the rocket is finished */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetStageTasksDone() const { return IsFinished() ? TasksPerStage : PartsBuilt % TasksPerStage; }
-
-	/** How many of the stage's next parts, in a row, Player can fit now */
-	int32 CountPartsAtHand(const APC_PrisonerController* Player) const;
-
-	/** Rig placement next to the console (actor space) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
-	FVector RigOffset = FVector(20.f, -175.f, 0.f);
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
-	float RigYaw = 25.f;
-
-	// ---- effects of the rig: all optional, code FX when they are empty ----
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> BoltStripFX;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSparksFX;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSmokeFX;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> FuelSteamFX;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> RatchetSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> BoltStripSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> MissClankSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> WeldArcSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> FuelPumpSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> FuelOverflowSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> StepDoneSound;
+	int32 GetStageTasksDone() const;
 
 	// ---- the chairs ----
 
@@ -282,24 +212,28 @@ public:
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
-	/** The part the next task needs; NAME_None once the rocket is complete */
+	/** The lowest number that is not on yet; NAME_None once the rocket is complete */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FName GetNextPartId() const { return GetPartAt(PartsBuilt + 1); }
+	FName GetNextPartId() const;
 
-	/** F5-04: the part is bought (in the team's rocket parts) or already on the rocket */
+	/** F5-04: the part is ordered, delivered or already on the rocket */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool IsPartOwnedOrInstalled(FName PartId) const;
 
-	/** F5-04: the team has the part waiting to be fitted */
+	/** G-217: the part was delivered and is not on yet */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool HasPartReady(FName PartId) const;
 
+	/** G-217: the part is paid for and comes with a helicopter */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsPartOrdered(FName PartId) const;
+
 	/** F6-02: server; the rocket and the chairs as the save left them */
-	void ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSavedChair>& InChairs);
+	void ApplyLoadedRocket(int32 InPartsMask, const TArray<FRYSavedChair>& InChairs);
 	TArray<FRYSavedChair> SaveChairs() const;
-	/** G-175: the work kept at the rig (KeptWork), and TaskLook; after ApplyLoadedRocket */
-	void SaveWork(TArray<uint8>& OutWork, int32& OutLook) const;
-	void ApplyLoadedWork(const TArray<uint8>& InWork, int32 InLook);
+	/** G-175 / G-219: the parts that hang in their places, as far as they are fitted, and GetFitLook; after ApplyLoadedRocket */
+	void SaveWork(TArray<FRYSavedFit>& OutFits, int32& OutLook) const;
+	void ApplyLoadedWork(const TArray<FRYSavedFit>& InFits, int32 InLook);
 
 	/** G-16 server (admin panel): the rocket is finished at once, with a chair for everyone tied down.
 	 *  False if the rocket is already finished or has launched */
@@ -317,27 +251,25 @@ public:
 	/** The table's price, and what this team pays for it (G-172: by its size) */
 	static int32 GetPartCost(FName PartId);
 	static int32 GetPartPrice(const UObject* WorldContextObject, FName PartId);
-	/** G-173: how the part of this number is fitted (RYRocket::ETask): column Task, without it bolts, seam and gauge in turn */
-	static int32 GetPartTask(int32 Number);
-
 	/** G-173, every machine: lamps, steam and hissing valves before the rocket goes. Off: the steam ends; the lamps go out unless it has left.
 	 *  Cheap to call again and again with the same value */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void SwitchPrelaunch(bool bOn);
 
-	/** G-173, pictures without a game (Tools/UE5/view_rocket_g53.py): the rig as its worker sees it, after a good hand has done this task for
-	 *  so many seconds. Returns where the view stands on a screen of this shape (width / height) */
+	/** Pictures without a game (Tools/UE5): the first Count parts are on */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
-	FTransform Debug_PoseTask(FName Task, int32 Stage, float Seconds, float ScreenAspect);
+	void Debug_ShowParts(int32 Count);
 
 protected:
 	UFUNCTION()
-	void OnRep_PartsBuilt(int32 OldValue);
+	void OnRep_PartsMask(int32 OldValue);
 
 	/** Every machine: shows the parts that are on, with their collision */
 	void ShowParts();
-	/** Server: PartsBuilt and everything that follows from it, here and in the island state */
-	void SetPartsBuilt(int32 Count);
+	/** Server: PartsMask and everything that follows from it, here and in the island state */
+	void SetPartsMask(int32 Mask);
+	/** Every machine: the places where parts go on */
+	void RefreshFitSpots();
 
 	void ShowMatchResults();
 
@@ -367,18 +299,28 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UPointLightComponent> CabinLight;
 	/** Comes with part 12, stays on the pad */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> Igniter;
-	/** The ladder to walk up: a steep plank the prisoner's movement knows by its tag, and the step over the sill */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UBoxComponent>> LadderBoxes;
+	/** The step over the sill of the door. The map keeps the ladder of before under the names Ladder_n: new names, or they load as null */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UBoxComponent> SillStep;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> WorkLamps;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<USpotLightComponent>> WorkLights;
-	/** Bought parts that wait to be fitted: one crate each, as many as fit */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartCrates;
+
+	// ---- G-216: the scaffold (RocketScaffold.cpp); it stays on the ground
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TObjectPtr<UStaticMeshComponent> ScaffoldMesh;
+	/** Decks, stairs and rails to walk on and lean at: the model itself has no collision */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> ScaffoldBoxes;
+	/** The planks from the decks to the rocket, each with its boxes */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UStaticMeshComponent>> ScaffoldFlaps;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> FlapBoxes;
+	void BuildScaffold();
+	/** They fold up together with the door that shuts */
+	void UpdateFlaps(float DeltaSeconds);
+	/** In the way of the launch: on the pad, on the scaffold or its stairs (rocket space) */
+	static bool IsOnScaffold(const FVector& Local);
+	float FlapUp = 0.f;
 
 	void BuildRocket();
 	void UpdateDoor(float DeltaSeconds);
-	void UpdateCrates();
 	float DoorYaw = 0.f;
-	float NextCrateCheck = 0.f;
 
 	// ---- G-173: the flight
 
@@ -411,73 +353,20 @@ protected:
 
 	FTimerHandle ResultTimerHandle;
 
-	// ---- the rig next to the console: a prop that shows the team's tasks done
-	// The map keeps the parts of the rig of before under their names (RigFrame, WeldPlates, GaugeMarks, GaugeNeedle, BoltHeads ..):
-	// a property with one of those names is loaded as null
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<USceneComponent> RigRoot;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> RigBench;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UBoxComponent> RigInteractBox;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltSeats;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> RigBolts;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> SeamPlates;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldBeads;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BandMarks;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> DialNeedle;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> PumpHandle;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WorkSpanner;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WorkTorch;
-
-	/** Only while this machine's player works here */
-	FRocketRigHand RigHand;
-	bool bWorksHere = false;
-
-	void BuildRig();
-	void PlaceRig();
-	/** Every machine: the boards as the tasks done leave them (the worker sees his own copy of the work instead) */
-	void UpdateRig();
-	/** The bolts, the seam and the gauge as these rules have them */
-	void DrawRig(const RYRocket::FLogic& Work);
-	void ShowBeadHeat(int32 Index, float Heat, bool bGap = false);
-
-	/** The worker's clanks, sparks and hisses for the others; the server sends at most about 4 a second */
-	UPROPERTY(ReplicatedUsing = OnRep_WorkPulse)
-	FRocketWorkPulse WorkPulse;
-	UFUNCTION()
-	void OnRep_WorkPulse();
-	/** This machine's player is near the rig and not the one who works at it */
+	/** This machine's player is near and not the one who works */
 	bool ShowsWorkHere() const;
 
-	// ---- server: the player at the rig
+	// ---- G-217 / G-218: server
 
-	bool PlayerHasPart(const APC_PrisonerController* Player, FName PartId) const;
-	bool CanUseRig(const APC_PrisonerController* Player) const;
-	/** Player begins to work */
-	void ServerBeginWork(APC_PrisonerController* Player);
-	/** Frees the rig if the worker is gone, ends his session if the rocket went on without him */
-	void ServerCheckWorker();
-	/** Ends the worker's session (if any) */
-	void ServerEndRigSession(ERYTactileEndReason Reason);
-	void SetRigWorker(APC_PrisonerController* Player);
-
-	TWeakObjectPtr<APC_PrisonerController> RigWorker;
-	/** PartsBuilt as the worker brings it up */
-	int32 WorkBuilt = 0;
-	double LastPulseTime = -100.0;
+	void SpawnFitSpots();
+	/** The pallet that lies there now or is on its way */
+	UPROPERTY(Transient) TObjectPtr<ARocketDelivery> Delivery;
+	void SpawnCargo(int32 Number);
+	/** A load of a part that is on already, or hangs, is no longer needed */
+	void RemoveCargo(int32 Number);
+	void SpawnDelivery(const TArray<uint8>& Numbers, bool bLiesThere);
 
 	// ---- G-160 (RocketCrew.cpp)
-
-	/** The lever; the server spawns it */
-	UPROPERTY(Transient, Replicated)
-	TObjectPtr<ARocketRigHelper> RigHelper;
-
-	UPROPERTY(Transient, Replicated)
-	TObjectPtr<ACH_Prisoner> WorkerAtRig;
-
-	UPROPERTY(Transient, ReplicatedUsing = OnRep_KeptWork)
-	FRocketKeptWork KeptWork;
-	UFUNCTION()
-	void OnRep_KeptWork();
 
 	UPROPERTY(Transient, ReplicatedUsing = OnRep_Hush)
 	FRocketHushState Hush;
@@ -485,64 +374,28 @@ protected:
 	void OnRep_Hush(const FRocketHushState& Old);
 
 	double ServerNow() const;
-	/** What RYRocket::FLogic starts with: the stage, the tasks done, the lever's worth and what is kept */
-	void WorkParams(int32 Last, TArray<float>& Out) const;
 
 	// server
-	void SpawnRigHelper();
-	/** Notes how far the worker is; bLast: he leaves, or is gone already */
-	void ServerKeepWork(bool bLast);
-	void ServerForgetWork();
 	void ServerTickHush(float DeltaSeconds);
 	/** The one who makes a noise right now, or null */
 	ACH_Prisoner* FindLoudest(const TArray<ACH_Prisoner*>& InSilo, const FRocketCrewRow& Set) const;
 	void PublishHush();
-	/** The server's own copy of the work, taken when the session makes it; it stays until the work is noted down */
-	mutable TSharedPtr<RYRocket::FLogic> ServerWork;
-	mutable bool bTakeNextGame = false;
-	/** By this machine's clock (FPlatformTime), like the steps of the work: when it began and when the listening did */
-	double WorkStart = 0.0;
+	/** By this machine's clock (FPlatformTime), like the steps of the work */
 	double ListenStart = 0.0;
-	double LastKept = -100.0;
-	double SetbackDue = 0.0;
 	FRYHushLogic HushLogic;
 
-	// every machine: the cans that hang from the rig and tell how loud it is
-	void BuildCans();
-	void UpdateCans(float DeltaSeconds);
+	// every machine
 	void UpdateHushView(float DeltaSeconds);
-	/** The others see the bolts turn on between two words from the server */
-	void TurnShownBolts(float DeltaSeconds);
-	void DrawBolt(int32 Index, int32 Stage, double Rot, double Share);
-
-	static constexpr int32 NumCans = 5;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> CanLine;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> NoiseCans;
-	FRYSpring CanSwing[NumCans];
-	FRYSpring CanSway[NumCans];
-	FRYSoundThrottle CanSound;
-	float CanTimer = 0.f;
-	bool bCansStill = true;
-
-	/** G-173: how this rocket's boards are laid out (RYRocket::PaLook): the server throws it once, all see the same rivets and cables */
+	/** GetFitLook */
 	UPROPERTY(Transient, ReplicatedUsing = OnRep_TaskLook)
 	uint8 TaskLook = 0;
 	/** G-175, server: it came with the save */
 	bool bLookLoaded = false;
 	UFUNCTION()
-	void OnRep_TaskLook();
-	/** What lies on the middle board, and the show before the launch: each machine has its own */
-	UPROPERTY(Transient)
-	TObjectPtr<ARocketTaskView> TaskView;
+	void OnRep_TaskLook() { RefreshFitSpots(); }
+	/** The show before the launch: each machine has its own */
 	UPROPERTY(Transient)
 	TObjectPtr<ARocketPrelaunchFX> PrelaunchFX;
-	void MakeTaskView();
-
-	TSharedPtr<RYRocket::FLogic> ShownWork;
-	/** How far the bolts are turned in on the picture (radians); the stage -1: they are there at once */
-	double ShownTurn[4] = {};
-	int32 ShownStage = -1;
-	bool bBoltsTurn = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ARocketHushShow> HushShow;

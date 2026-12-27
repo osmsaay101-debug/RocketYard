@@ -160,7 +160,7 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("one prisoner"), Island.State->PeakPlayers, 1);
 		const int32 CheapPart = ARocketSiteBase::GetPartPrice(Island.State, Second);
 		const int32 SmallQuota = Island.State->DailyQuotaTarget;
-		Island.State->RocketPartsOwned.Add(First);
+		Island.State->OrderRocketPart(First);
 
 		APC_PrisonerController* Friend = Join(Island, 2);
 		Join(Island, 3)->PlayerState->SetIsABot(true);

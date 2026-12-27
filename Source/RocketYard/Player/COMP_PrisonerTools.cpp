@@ -6,6 +6,7 @@
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
+#include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 
 #include "Player/CH_Prisoner.h"
@@ -1400,7 +1401,7 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return; // G-52: so does a find; and nobody chops wood on the toilet
 	}
-	if (NewSlot != 0 && (ARocketChair::CarriedBy(Prisoner()) || ARocketChair::SatOn(Prisoner())))
+	if (NewSlot != 0 && (ARocketChair::CarriedBy(Prisoner()) || ARocketCargo::CarriedBy(Prisoner()) || ARocketChair::SatOn(Prisoner())))
 	{
 		return; // G-53
 	}

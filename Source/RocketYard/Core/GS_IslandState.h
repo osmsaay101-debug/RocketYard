@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "Core/RY_PersistTypes.h"
 #include "Core/RocketYardTypes.h"
 #include "GS_IslandState.generated.h"
 
@@ -127,9 +128,16 @@ public:
 	/** Server: it only goes up; true when it did */
 	bool RaisePeakPlayers(int32 Players);
 
-	/** F5-04: rocket parts the team has bought and not installed yet. They belong to the rocket, not to a prisoner,
+	/** G-217: rocket parts that are paid for and come with the helicopter in the night of their day */
+	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
+	TArray<FRocketOrder> RocketPartsOrdered;
+
+	/** Server: what the smuggler sold; it comes in the night after this one */
+	void OrderRocketPart(FName PartId);
+
+	/** F5-04: rocket parts that were delivered and are not on the rocket yet. They belong to the rocket, not to a prisoner,
 	 *  so no search or quota bin can take them. */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
 	TArray<FName> RocketPartsOwned;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")

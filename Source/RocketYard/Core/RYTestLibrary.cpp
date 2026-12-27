@@ -758,28 +758,54 @@ float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
 	return 0.f;
 }
 
-FString URYTestLibrary::RocketWorkForTest(UObject* WorldContext, const TArray<uint8>& Put, int32 Look)
+FString URYTestLibrary::RocketWorkForTest(UObject* WorldContext, int32 Hang, const TArray<uint8>& Put, int32 Look)
 {
 	FString Out;
 #if !UE_BUILD_SHIPPING
 	for (TActorIterator<ARocketSiteBase> It(WorldContext ? WorldContext->GetWorld() : nullptr); It; ++It)
 	{
-		if (Put.Num() > 0)
+		if (Hang > 0)
 		{
-			It->ApplyLoadedWork(Put, Look);
+			FRYSavedFit Fit;
+			Fit.Number = static_cast<uint8>(Hang);
+			Fit.Work = Put;
+			It->ApplyLoadedWork({ Fit }, Look);
 		}
-		TArray<uint8> Work;
+		TArray<FRYSavedFit> Fits;
 		int32 Its = 0;
-		It->SaveWork(Work, Its);
+		It->SaveWork(Fits, Its);
 		Out = FString::Printf(TEXT("%d:"), Its);
-		for (const uint8 V : Work)
+		for (const FRYSavedFit& Fit : Fits)
 		{
-			Out += FString::Printf(TEXT(" %d"), V);
+			Out += FString::Printf(TEXT(" #%d"), Fit.Number);
+			for (const uint8 V : Fit.Work)
+			{
+				Out += FString::Printf(TEXT(" %d"), V);
+			}
 		}
 		break;
 	}
 #endif
 	return Out;
+}
+
+void URYTestLibrary::OrderRocketPartForTest(UObject* WorldContext, FName PartId, bool bTonight)
+{
+#if !UE_BUILD_SHIPPING
+	AGS_IslandState* State = WorldContext && WorldContext->GetWorld() ? WorldContext->GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	if (State && State->HasAuthority())
+	{
+		State->OrderRocketPart(PartId);
+		if (bTonight)
+		{
+			State->RocketPartsOrdered.Last().DueDay = State->CurrentDay;
+			for (TActorIterator<ARocketSiteBase> It(State->GetWorld()); It; ++It)
+			{
+				It->ServerSendOrders();
+			}
+		}
+	}
+#endif
 }
 
 void URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)

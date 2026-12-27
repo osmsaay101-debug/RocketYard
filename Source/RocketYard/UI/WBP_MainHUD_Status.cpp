@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "EngineUtils.h"
 #include "Engine/DataTable.h"
 #include "Escape/RocketSiteBase.h"
 #include "UI/RYKit.h"
@@ -529,14 +530,28 @@ void UWBP_MainHUDBase::HandleRocketProgressUpdated(int32 PartsBuilt, float NewPe
 	{
 		Txt_RocketStage->SetText(FText::FromString(PartsBuilt <= 0
 			? FString::Printf(TEXT("ROKET 0/%d: iskelet"), Count)
-			: FString::Printf(TEXT("ROKET %d/%d: %s"), PartsBuilt, Count, *ARocketSiteBase::GetPartLabel(ARocketSiteBase::GetPartAt(PartsBuilt)))));
+			: FString::Printf(TEXT("ROKET %d/%d"), PartsBuilt, Count)));
 	}
 	if (Txt_RocketNext)
 	{
-		const FName Next = ARocketSiteBase::GetPartAt(PartsBuilt + 1);
-		Txt_RocketNext->SetText(FText::FromString(PartsBuilt >= Count
-			? FString(TEXT("ROKET HAZIR: rokete binin"))
-			: FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartPrice(this, Next))));
+		// G-217: what to do next: carry what lies in the cave, wait for the helicopter, or buy
+		const AGS_IslandState* Island = CachedIslandState.Get();
+		FString Line = TEXT("ROKET HAZIR: rokete binin");
+		if (PartsBuilt < Count && Island && Island->RocketPartsOwned.Num() > 0)
+		{
+			Line = FString::Printf(TEXT("MAĞARADA: %s, rokete tak"), *ARocketSiteBase::GetPartLabel(Island->RocketPartsOwned[0]));
+		}
+		else if (PartsBuilt < Count && Island && Island->RocketPartsOrdered.Num() > 0)
+		{
+			Line = FString::Printf(TEXT("YOLDA: %s, helikopter gece gelir"), *ARocketSiteBase::GetPartLabel(Island->RocketPartsOrdered[0].PartId));
+		}
+		else if (PartsBuilt < Count)
+		{
+			TActorIterator<ARocketSiteBase> Site(GetWorld());
+			const FName Next = Site ? Site->GetNextPartId() : ARocketSiteBase::GetPartAt(PartsBuilt + 1);
+			Line = FString::Printf(TEXT("SONRAKİ PARÇA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartPrice(this, Next));
+		}
+		Txt_RocketNext->SetText(FText::FromString(Line));
 		Txt_RocketNext->SetColorAndOpacity(FSlateColor(PartsBuilt >= Count ? Col_CashGreen : Col_SoftSilver));
 	}
 }

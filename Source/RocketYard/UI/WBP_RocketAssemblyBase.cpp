@@ -8,6 +8,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/PC_PrisonerController.h"
+#include "Escape/RocketFitSpot.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -161,13 +162,13 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 		}
 		else if (bFinished)
 		{
-			Line = TEXT("Roket hazır. Merdivenden çık, sandalyene otur. Kırmızı düğme kumanda masasında.");
+			Line = TEXT("Roket hazır. İskeleden bin, sandalyene otur. Kırmızı düğme kumanda masasında.");
 		}
 		else
 		{
-			Line = RocketSite->CountPartsAtHand(GetOwningPlayer<APC_PrisonerController>()) > 0
-				? FString(TEXT("Parça hazır. Paneli kapat, tezgahta [E] ile montaja başla."))
-				: FString::Printf(TEXT("EKSİK: %s ($%d). Kara Borsa gemisinden al."), *NextLabel, ARocketSiteBase::GetPartPrice(this, Next));
+			Line = RocketSite->HasPartReady(Next) ? FString::Printf(TEXT("%s mağarada. Yükten al, %s tak."), *NextLabel, ARocketFitSpot::WhereWords(ARocketSiteBase::GetPartNumber(Next)))
+				: RocketSite->IsPartOrdered(Next) ? FString::Printf(TEXT("%s yolda. Helikopter gece yanardağın deliğinden bırakacak."), *NextLabel)
+				: FString::Printf(TEXT("EKSİK: %s ($%d). Kara Borsa gemisinden sipariş et."), *NextLabel, ARocketSiteBase::GetPartPrice(this, Next));
 		}
 		Txt_LaunchCountdown->SetText(FText::FromString(Line));
 	}

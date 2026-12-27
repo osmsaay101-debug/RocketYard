@@ -219,18 +219,14 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	FText DisplayName;
 
-	/** 1..12: the parts go on in this order, three in each stage of the assembly */
+	/** 1..12: three in each stage of the assembly, within a stage in any order. It is also its place on the rocket (ARocketFitSpot) and the
+	 *  game it is fitted with (RocketFitRules.h) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 Number = 1;
 
 	/** From the team's vault, at the black market */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CoinCost = 200;
-
-	/** G-173: how it is fitted at the rig: Bolts, Seam, Gauge, Rivets, Panel, Sand, Hoist, Valves, Straps, Cables or Spark (RYRocket::ETask).
-	 *  None or an unknown word: bolts, seam and gauge in turn, as before */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	FName Task = NAME_None;
 };
 
 USTRUCT(BlueprintType)

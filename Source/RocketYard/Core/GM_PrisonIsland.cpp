@@ -406,6 +406,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->PeakPlayers = GS->PeakPlayers;
 	Save->RocketPartsBuilt = GS->RocketPartsBuilt;
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
+	Save->RocketPartsOrdered = GS->RocketPartsOrdered;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->NightsSinceCasino = GS->NightsSinceCasino;
@@ -414,8 +415,9 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		Save->RocketPartsBuilt = It->PartsBuilt;
+		Save->RocketPartsMask = It->PartsMask;
 		Save->RocketChairs = It->SaveChairs();
-		It->SaveWork(Save->RocketWork, Save->RocketTaskLook);
+		It->SaveWork(Save->RocketFits, Save->RocketTaskLook);
 		break;
 	}
 	for (const APlayerState* PSBase : GS->PlayerArray)
@@ -460,6 +462,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->SharedVaultCoins = PendingLoad->SharedVaultCoins;
 	GS->RaisePeakPlayers(PendingLoad->PeakPlayers > 0 ? PendingLoad->PeakPlayers : PendingLoad->Players.Num()); // G-172
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
+	GS->RocketPartsOrdered = PendingLoad->RocketPartsOrdered;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
 	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
 	GS->NightsSinceCasino = FMath::Max(0, PendingLoad->NightsSinceCasino);
@@ -467,8 +470,8 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	QuotaToolMultiplier = FMath::Max(1.f, PendingLoad->QuotaToolMultiplier);
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
-		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
-		It->ApplyLoadedWork(PendingLoad->RocketWork, PendingLoad->RocketTaskLook);
+		It->ApplyLoadedRocket(PendingLoad->RocketPartsMask, PendingLoad->RocketChairs);
+		It->ApplyLoadedWork(PendingLoad->RocketFits, PendingLoad->RocketTaskLook);
 	}
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{
@@ -1545,6 +1548,10 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		{
 			EvaluateDailyQuota();
 			RunNightRollCall();
+			for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+			{
+				It->ServerSendOrders(); // G-217: the helicopter
+			}
 		}
 	}
 

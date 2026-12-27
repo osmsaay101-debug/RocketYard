@@ -359,8 +359,7 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	}
 	else if (ARocketSiteBase::GetPartNumber(ItemId) > 0 && IslandState)
 	{
-		IslandState->RocketPartsOwned.Add(ItemId); // F5-04: to the rocket, not to the stash
-		IslandState->ForceNetUpdate();
+		IslandState->OrderRocketPart(ItemId); // G-217: the helicopter brings it, it never was in the stash
 	}
 	else
 	{

@@ -143,6 +143,32 @@ struct ROCKETYARD_API FQuotaPenaltyRow : public FTableRowBase
 	int32 AllInSolitaryLoseMinPlayers = 2;
 };
 
+/** G-219: a rocket part that hangs in its place and is not fitted yet (RYFit::FGame::Keep) */
+USTRUCT()
+struct ROCKETYARD_API FRYSavedFit
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	uint8 Number = 0;
+
+	UPROPERTY()
+	TArray<uint8> Work;
+};
+
+/** G-217: a rocket part that is paid for; the helicopter brings it in the night of DueDay */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRocketOrder
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|State")
+	FName PartId = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|State")
+	int32 DueDay = 0;
+};
+
 /** G-53: a chair the team has bought */
 USTRUCT()
 struct ROCKETYARD_API FRYSavedChair
