@@ -366,7 +366,7 @@ void ARocketFitView::DrawSpring(const RYFit::FGame& Game, bool bHands)
 	Put(TEXT("LegRod"), FTransform(At(2.5, 0.0, Rod)));
 	constexpr double Cap = 19.5;
 	Put(TEXT("LegSpring"), FTransform(FQuat::Identity, At(2.5, 0.0, Cap), FVector(1.0, 1.0, (Cap - Rod - 10.0) / 20.0)));
-	// the pin's tip: outside, then a third deeper with every blow
+	// the pin's tip: outside, then half its way deeper with every blow
 	const double Tip = FMath::Lerp(5.4, -2.6, static_cast<double>(Slide(Eyes.Share[I], bDone ? 1.0 : G.Done[I], 30.f)));
 	const bool bFits = FMath::Abs(Rod) <= RYFit::FSpring::Fit;
 	UStaticMeshComponent* Pin = Put(TEXT("LegPin"), FTransform(At(Tip, 0.0, 0.0)));
@@ -374,7 +374,13 @@ void ARocketFitView::DrawSpring(const RYFit::FGame& Game, bool bHands)
 	{
 		Tint(Pin, Green, 0.6f); // now
 	}
-	if (!bHands || bDone)
+	if (!bHands)
+	{
+		return;
+	}
+	// the last blow is seen, too: the rules stand still by then
+	PutHammer(At(Tip + 9.4, 0.0, 0.0), At(-1.0, 0.0, 0.0), At(0.3, 0.7, -0.65), G.Swing + G.DoneT);
+	if (bDone)
 	{
 		return;
 	}
@@ -386,7 +392,6 @@ void ARocketFitView::DrawSpring(const RYFit::FGame& Game, bool bHands)
 	{
 		PutHand(At(9.0, G.HX * 0.3 - 6.0, -17.0 + G.HY * 0.2), At(0.0, 1.0, 0.0), true);
 	}
-	PutHammer(At(Tip + 9.4, 0.0, 0.0), At(-1.0, 0.0, 0.0), At(0.3, 0.7, -0.65), G.Swing);
 }
 
 void ARocketFitView::DrawSeam(const RYFit::FGame& Game, bool bHands)
@@ -427,7 +432,7 @@ void ARocketFitView::DrawSeam(const RYFit::FGame& Game, bool bHands)
 	{
 		const float Flicker = FMath::FRandRange(0.7f, 1.f);
 		Tint(Put(TEXT("SolderDot"), FTransform(FQuat::Identity, Tip - FVector(0.5, 0.0, 0.0), FVector(0.6 + 0.3 * Flicker))), FLinearColor(0.65f, 0.85f, 1.f), 22.f * Flicker);
-		Shine(Tip + FVector(9.0, 0.0, 0.0), FLinearColor(0.6f, 0.8f, 1.f), 0.9f * Flicker);
+		Shine(Tip + FVector(9.0, 0.0, 0.0), FLinearColor(0.6f, 0.8f, 1.f), 0.55f * Flicker);
 	}
 }
 
@@ -525,7 +530,7 @@ void ARocketFitView::DrawRivet(const RYFit::FGame& Game, bool bHands)
 			Next = I;
 		}
 	}
-	if (!bHands || G.IsDone())
+	if (!bHands || G.DoneT > 0.25)
 	{
 		return;
 	}
@@ -538,7 +543,7 @@ void ARocketFitView::DrawRivet(const RYFit::FGame& Game, bool bHands)
 	{
 		PutMark(At(4.4, FRivet::HoleX, FRivet::HoleY(Next)), 0.85, Green);
 	}
-	const double Off = Slide(Eyes.Swing, G.Jab < 0.09 ? 0.0 : 1.0, G.Jab < 0.09 ? 60.f : 16.f);
+	const double Off = Slide(Eyes.Swing, G.Jab + G.DoneT < 0.09 ? 0.0 : 1.0, G.Jab + G.DoneT < 0.09 ? 60.f : 16.f);
 	PutTool(TEXT("RivetGun"), At(4.4 + 3.6 * Off, G.HX, G.HY));
 }
 
@@ -965,7 +970,7 @@ void ARocketFitView::KnockSound(int32 Kind, const FVector& Where, bool bNear)
 	case RYFit::KnHammer:
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Where, 0.8f * Loud, 1.35f * Pitch);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Where, 0.9f * Loud, 0.7f * Pitch);
-		URYTactileFX::Burst(this, Where, Front, FRYBurstParams::Sparks(5));
+		URYTactileFX::Burst(this, Where, Front, Glints(7, 190.f)); // no flash of light: so close it would hide everything
 		break;
 	case RYFit::KnWood:
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Where, 0.9f * Loud, 1.05f * Pitch);
