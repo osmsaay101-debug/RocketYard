@@ -353,15 +353,15 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
     - [x] Balık tutarken karton panel yok; atma, vurma, sağa sola çekme ve sarma fare işaretiyle gösteriliyor.
     - [ ] Kullanıcı oyunda denedi.
 
-- [ ] **G-221** Açılış menüsünün arka planı oyunun kendi sahnelerinden hareketli olsun, her açılışta rastgele biri gelsin — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-221-menu-arka-plan
+- [x] **G-221** Açılış menüsünün arka planı oyunun kendi sahnelerinden hareketli olsun, her açılışta rastgele biri gelsin — ✅ 2026-12-27 · Kişi 3 · f912e4fc · PR #227
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainMenuBase.cpp`, `Content/Movies/`, `Content/UI/MainMenu/`
   - **Sorun:** Menünün arkasında eski karakterli bir video dönüyor.
   - **Yapılacak:** Oyundan kaydedilmiş dört sahne: gün batımında iskele, gece gelen gemi, mağaradaki roket, sabah ada. Kamera sabit, ortam hareketli.
   - **Bitti sayılır:**
-    - [ ] Derleme hatasız.
-    - [ ] Dört sahne Full HD, döngü başa sararken atlama yok.
-    - [ ] Menü her açıldığında dörtten biri geliyor, üst üste aynısı gelmiyor.
-    - [ ] Video açılana kadar aynı sahnenin ilk karesi görünüyor.
+    - [x] Derleme hatasız.
+    - [x] Dört sahne Full HD, döngü başa sararken atlama yok.
+    - [x] Menü her açıldığında dörtten biri geliyor, üst üste aynısı gelmiyor.
+    - [x] Video açılana kadar aynı sahnenin ilk karesi görünüyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
