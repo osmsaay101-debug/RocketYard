@@ -58,6 +58,9 @@ namespace OddLocal
 	/** How long before a stale floor counts as gone, and how far below the last good place a fall is a fall out of the world */
 	constexpr double FloorEvery = 1.0;
 	constexpr double LostDepth = 4000.0;
+	constexpr double Shallow = 60.0;      // G-236: knee-deep water (cm): what lies there can be picked up
+	constexpr float SinkSeconds = 2.f;    // ... what has fallen into deeper water goes under and is gone after this
+	constexpr float SinkDamping = 3.f;    // ... slowed down by the water
 	/** G-75: rows of DT_CaveOddities; the stones their Size stands for; from this distance on (cm) a lying piece is not drawn */
 	const FName StoneRow(TEXT("LootStone")), FindRow(TEXT("LootFind"));
 	constexpr float FullPiece = 4.f;
@@ -1330,6 +1333,17 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 		URYTactileFX::ShakeNearby(this, At, 1500.f, 0.6f);
 		break;
 	}
+	case ECaveOddityFx::Splash: // G-236: Strength = how large it is
+	{
+		FRYBurstParams Drops = FRYBurstParams::Splash(FMath::RoundToInt32(10.f + 16.f * Strength));
+		Drops.SizeCm = 3.f + 4.f * Strength;
+		Drops.Speed = 260.f + 260.f * Strength;
+		Drops.ConeDegrees = 45.f;
+		Drops.Life = 0.8f;
+		URYTactileFX::Burst(this, At, FVector::UpVector, Drops);
+		URYTactileFX::Sound(this, URYTactileFX::FindSound(TEXT("/Game/Audio/Environment/SC_Fish_Splash.SC_Fish_Splash")), ERYProcSfx::Splash, At, 0.45f + 0.45f * Strength, 1.15f - 0.35f * Strength);
+		break;
+	}
 	case ECaveOddityFx::Slip: // G-165
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Squeak, At, 1.f, 1.7f);
 		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Steam(8));
@@ -1619,6 +1633,10 @@ ACaveHopper* ACaveOddity::HopperInReach(const ACH_Prisoner* Prisoner)
 
 void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 {
+	if (bSunk)
+	{
+		return;
+	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
 	{
 		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
@@ -1641,7 +1659,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	Helper = nullptr;
 	HeldSince = GetWorld()->GetTimeSeconds();
 	bHandled = true;
-	bThrown = false;
+	bThrown = bLetGo = false;
 	LastHands = Prisoner;
 	HolderSpot = Prisoner->GetActorLocation();
 	HolderYaw = static_cast<float>(Prisoner->GetActorRotation().Yaw);
@@ -1827,6 +1845,11 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 		}
 		return;
 	}
+	if (Sink()) // G-236
+	{
+		return;
+	}
+	bLetGo = false;
 	if (Carrier)
 	{
 		// It goes along with the elevator, the cart or the tuktuk; the attachment is replicated
@@ -1843,15 +1866,76 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 		SetLifeSpan(0.3f);
 		return;
 	}
-	else
+	else if (!IsInShallows())
 	{
-		// Nobody can dive for it: back to the last dry place
+		// Not thrown there by anybody (a shock, a boat that left, a basket or a tool): back to the last dry place: back to the last dry place
 		SetActorLocation(SafeSpot + FVector(0.0, 0.0, 10.0), false, nullptr, ETeleportType::TeleportPhysics);
 		Loosen(FVector::ZeroVector);
 		return;
 	}
 	SetNetUpdateFrequency(Info.Kind == ECaveOddity::Gnome ? 10.f : Info.Kind == ECaveOddity::Dentures && bLit ? 20.f : 2.f);
 	ForceNetUpdate();
+}
+
+bool ACaveOddity::IsInShallows() const
+{
+	const FVector At = GetActorLocation();
+	float SeaZ = 0.f;
+	if (!USeaWaterLibrary::GetWaterSurfaceAt(this, At, SeaZ))
+	{
+		return false;
+	}
+	FHitResult Ground;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(OddShallows), false, this);
+	return GetWorld()->LineTraceSingleByChannel(Ground, FVector(At.X, At.Y, SeaZ - 1.0), FVector(At.X, At.Y, SeaZ - OddLocal::Shallow), ECC_WorldStatic, Params)
+		&& Ground.ImpactNormal.Z > 0.5 && !Cast<APawn>(Ground.GetActor());
+}
+
+void ACaveOddity::LetGo(const ACH_Prisoner* Who)
+{
+	const FVector Middle = Who->GetActorLocation();
+	const FVector Ahead = FRotator(0.f, Who->GetActorRotation().Yaw, 0.f).Vector();
+	const FVector Front = Middle + Ahead * (50.0 + HalfSize().X);
+	float SeaZ = 0.f;
+	FHitResult Floor;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddLetGo), false, this);
+	Params.AddIgnoredActor(Who);
+	const bool bSeaAhead = !IsBasket() && !IsTool() && !IsValid(Helper) && USeaWaterLibrary::GetWaterSurfaceAt(this, Front, SeaZ)
+		&& !GetWorld()->LineTraceSingleByChannel(Floor, Front, FVector(Front.X, Front.Y, FMath::Min(Front.Z, static_cast<double>(SeaZ)) - OddLocal::Shallow), ECC_WorldStatic, Params)
+		&& ClearWay(Who, Middle, Front).Equals(Front, 1.0);
+	if (bSeaAhead)
+	{
+		LetFall(Who, Ahead * 150.0);
+		Multicast_Fx(ECaveOddityFx::Swing, GetActorLocation(), 0.6f);
+	}
+	else
+	{
+		PutDown(nullptr, true);
+	}
+	bLetGo = Place == EPlace::Loose; // laid down it has come to rest already
+}
+
+bool ACaveOddity::Sink()
+{
+	const FVector At = GetActorLocation();
+	if (bSunk || !bLetGo || IsBasket() || IsTool() || !USeaWaterLibrary::IsPointInWater(this, At) || IsInShallows())
+	{
+		return bSunk;
+	}
+	bSunk = true;
+	bThrown = false;
+	Place = EPlace::Loose;
+	Body->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+	Body->SetSimulatePhysics(true);
+	Body->SetLinearDamping(OddLocal::SinkDamping);
+	float SeaZ = static_cast<float>(At.Z);
+	USeaWaterLibrary::GetWaterSurfaceAt(this, At, SeaZ);
+	Multicast_Fx(ECaveOddityFx::Splash, FVector(At.X, At.Y, SeaZ + 2.0), static_cast<float>(FMath::Clamp(HalfSize().Size() / 60.0, 0.2, 1.0)));
+	SetNetUpdateFrequency(30.f);
+	SetLifeSpan(OddLocal::SinkSeconds);
+	Wake();
+	ForceNetUpdate();
+	return true;
 }
 
 bool ACaveOddity::FindFloor(FHitResult& OutHit) const
@@ -1868,6 +1952,10 @@ bool ACaveOddity::FindFloor(FHitResult& OutHit) const
 
 void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 {
+	if (bSunk)
+	{
+		return; // G-236
+	}
 	if (Info.Kind == ECaveOddity::Disco)
 	{
 		TickLamp();
@@ -1950,6 +2038,10 @@ void ACaveOddity::TickLoose(float DeltaSeconds)
 		{
 			return; // it is gone
 		}
+	}
+	if (Sink())
+	{
+		return;
 	}
 	if (At.Z < SafeSpot.Z - OddLocal::LostDepth)
 	{
@@ -2498,7 +2590,10 @@ bool ACaveOddity::Throw(ACH_Prisoner* Prisoner, float Power)
 	const FVector Eye = Prisoner->GetPawnViewLocation();
 	const FVector From = ClearWay(Prisoner, Eye, Eye + Aim.RotateVector(Info.HoldOffset));
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddThrow), false, this);
-	Params.AddIgnoredActor(Prisoner);
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		Params.AddIgnoredActor(*It); // G-236: a friend beside him is no wall
+	}
 	if (GetWorld()->OverlapBlockingTestByChannel(From, Facing, ECC_WorldStatic, FCollisionShape::MakeBox(HalfSize() * 0.85), Params))
 	{
 		return false; // a long log right before a wall: it would start inside it
@@ -2509,7 +2604,7 @@ bool ACaveOddity::Throw(ACH_Prisoner* Prisoner, float Power)
 	const FVector Feet = Prisoner->GetActorLocation() - FVector(0.0, 0.0, Prisoner->GetSimpleCollisionHalfHeight() - 4.0);
 	if (Move && Move->IsMovingOnGround() && !USeaWaterLibrary::IsPointInWater(this, Feet))
 	{
-		SafeSpot = Prisoner->GetActorLocation(); // thrown into the sea it is back where he stood
+		SafeSpot = Prisoner->GetActorLocation(); // where it comes back to when it gets lost below the ground
 	}
 	const FVector Way = (Aim.Vector() + FVector(0.0, 0.0, 0.1)).GetSafeNormal(); // a hand's breadth over where he looks: it falls on the way
 	const FVector Run(Prisoner->GetVelocity().X, Prisoner->GetVelocity().Y, 0.0);
@@ -2518,7 +2613,7 @@ bool ACaveOddity::Throw(ACH_Prisoner* Prisoner, float Power)
 	{
 		Body->SetPhysicsAngularVelocityInDegrees(Facing.GetRightVector() * 160.0);
 	}
-	bThrown = true;
+	bThrown = bLetGo = true;
 	FlewFrom = From;
 	NextInteract = 0.0; // a friend may take it out of the air at once
 	NoteThrown(Prisoner);

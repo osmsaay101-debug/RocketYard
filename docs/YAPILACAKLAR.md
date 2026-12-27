@@ -497,14 +497,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Derleme ve balık testleri geçiyor.
     - [x] Eldeki balığın konumu ardışık karelerde sıçramıyor (sunucu ve istemci).
 
-- [ ] **G-236** Denize atılan eşya ve balık iskeleye geri gelmesin — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-236-denize-atilan
+- [x] **G-236** Denize atılan eşya ve balık iskeleye geri gelmesin — ✅ 2026-12-28 · Kişi 3 · d0834225 · PR #231
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/CaveOddity*.*`
   - **Sorun:** Denize atılan eşya, atanın durduğu yere geri konuyor.
   - **Yapılacak:** Oyuncunun attığı ya da bıraktığı eşya suya girince şapırdar, batar ve kaybolur. Diz boyu suda yerde kalır, alınabilir. Sepet, satın alınan alet ve kazayla düşen eşya eskisi gibi geri gelir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] İki oyunculu denemede sunucunun ve istemcinin denize attığı eşya iki makinede de kayboluyor, geri gelmiyor.
-    - [ ] İskeleye atılan eşya yerinde kalıyor.
+    - [x] Derleme geçiyor.
+    - [x] İki oyunculu denemede sunucunun ve istemcinin denize attığı eşya iki makinede de kayboluyor, geri gelmiyor.
+    - [x] İskeleye atılan eşya yerinde kalıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -112,7 +112,7 @@ bool ACaveOddity::DropFromBack(ACH_Prisoner* Who)
 	ACaveOddity* O = Who && Who->HasAuthority() ? OnBackOf(Who) : nullptr;
 	if (O)
 	{
-		O->PutDown(nullptr, true);
+		O->LetGo(Who);
 	}
 	return O != nullptr;
 }
