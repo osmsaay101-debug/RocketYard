@@ -44,6 +44,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "MediaPlayer.h"
 #include "MediaTexture.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Player/CH_Prisoner.h"
 
@@ -118,6 +119,28 @@ TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
+namespace
+{
+	/** G-221: views recorded in the game; Content/Movies/Menu_<name>.mp4 and its first picture T_MenuScene_<name> */
+	const TCHAR* const MenuScenes[] = { TEXT("Pier"), TEXT("NightShip"), TEXT("Rocket"), TEXT("Morning") };
+
+	/** a random one, but never the one of last time */
+	FString PickMenuScene()
+	{
+		const TCHAR* Section = TEXT("RocketYard.MainMenu");
+		const TCHAR* Key = TEXT("LastScene");
+		constexpr int32 Num = UE_ARRAY_COUNT(MenuScenes);
+		int32 Last = INDEX_NONE;
+		GConfig->GetInt(Section, Key, Last, GGameUserSettingsIni);
+		FRandomStream Random;
+		Random.GenerateNewSeed();
+		const int32 Pick = Last >= 0 && Last < Num ? (Last + Random.RandRange(1, Num - 1)) % Num : Random.RandRange(0, Num - 1);
+		GConfig->SetInt(Section, Key, Pick, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+		return MenuScenes[Pick];
+	}
+}
+
 void UWBP_MainMenuBase::BuildDefaultLayout()
 {
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LobbyCanvas"));
@@ -127,7 +150,8 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	// 1. FULL-SCREEN LOOPING VIDEO BACKGROUND (fallback frame shown immediately)
 	// =========================================================================
 	Img_MainMenuBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_MainMenuBg"));
-	if (UTexture2D* FallbackBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/MainMenu/T_MainMenu_BgFallback.T_MainMenu_BgFallback")))
+	MenuScene = PickMenuScene();
+	if (UTexture2D* FallbackBg = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/MainMenu/T_MenuScene_%s.T_MenuScene_%s"), *MenuScene, *MenuScene)))
 	{
 		FSlateBrush BgBrush;
 		BgBrush.SetResourceObject(FallbackBg);
@@ -489,6 +513,10 @@ void UWBP_MainMenuBase::NativeDestruct()
 void UWBP_MainMenuBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (bMenuVideoWaiting && MenuMediaPlayer && MenuMediaPlayer->GetTime() > FTimespan::FromMilliseconds(100))
+	{
+		ShowMenuVideo();
+	}
 	for (FSignBoard& Sign : SignBoards) // G-215
 	{
 		const float To = Sign.Button->IsHovered() ? 34.f : 0.f;
@@ -798,7 +826,7 @@ bool UWBP_MainMenuBase::IsLobbyOpen() const
 
 void UWBP_MainMenuBase::StartMenuBackgroundVideo()
 {
-	const FString VideoPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Movies/MainMenuLoop.mp4"));
+	const FString VideoPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / FString::Printf(TEXT("Movies/Menu_%s.mp4"), *MenuScene));
 	if (!FPaths::FileExists(VideoPath) || !Img_MainMenuBg)
 	{
 		return;
@@ -825,6 +853,12 @@ void UWBP_MainMenuBase::HandleMenuVideoOpened(FString OpenedUrl)
 	{
 		MenuMediaPlayer->SelectTrack(EMediaPlayerTrack::Audio, INDEX_NONE);
 	}
+	bMenuVideoWaiting = true; // the still picture stays until the video really runs, otherwise the screen is black for a moment
+}
+
+void UWBP_MainMenuBase::ShowMenuVideo()
+{
+	bMenuVideoWaiting = false;
 	if (Img_MainMenuBg && MenuMediaTexture)
 	{
 		FSlateBrush VidBrush;
