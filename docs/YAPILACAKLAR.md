@@ -299,11 +299,13 @@ Hedef: 4 kişiyle yaklaşık 3 saatlik dengeli bir oyun. Sıra: G-201, G-202, G-
   - **Sorun:** Etkileşim yazıları ekranın altında ve üstünde uzun uzun duruyor. Çanta, ticaret, menü ve pencereler düz kutulardan oluşuyor.
   - **Yapılacak:** Onaylanan son konsept uygulanacak. Tuş eşyanın üstünde görünecek, yazı yalnızca gerektiğinde çıkacak. Çanta, ticaret, ana menü ve kalan pencereler 3B görünümlü parçalarla yapılacak. Oyun ekranının düzeni aynı kalacak.
   - **Bitti sayılır:**
-    - [ ] Derleme hatasız.
-    - [ ] Tuş, oyundan alınan resimde bakılan eşyanın üstünde duruyor; alttaki etkileşim şeridi yok.
-    - [ ] Çanta, ticaret ve ana menü resimleri onaylanan konseptle aynı düzende.
-    - [ ] Kalan pencerelerin resimlerinde taşan ya da kapanan yazı yok.
+    - [x] Derleme hatasız.
+    - [x] Tuş, oyundan alınan resimde bakılan eşyanın üstünde duruyor; alttaki etkileşim şeridi yok.
+    - [x] Çanta, ticaret ve ana menü resimleri onaylanan konseptle aynı düzende.
+    - [x] Kalan pencerelerin resimlerinde taşan ya da kapanan yazı yok.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: yalnızca kullanıcının oyunda denemesi kaldı. Basılı tutma halkası, basılan tuşun sarıya dönmesi ve iki oyunculu oyun resimle denenmedi.
+  - Not: Görünüm `RYKit.cpp`, tuşun yazıları `RYKeyMark.cpp`, parçalar `Tools/Blender/make_ui_kit_g215.py` ile `Tools/UE5/import_ui_kit_g215.py`.
 
 #### Roket: parça taşıma ve elle takma
 
