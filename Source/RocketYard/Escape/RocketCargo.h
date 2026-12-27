@@ -57,6 +57,8 @@ public:
 	static ARocketCargo* CarriedBy(const ACH_Prisoner* Prisoner);
 	/** HUD: what the key does for the one who carries it */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
+	/** G-220: the place on the rocket the part goes to, when he stands at it */
+	static bool HandsPlace(const ACH_Prisoner* Prisoner, FVector& OutPlace);
 	static float PaceOf(const ACH_Prisoner* Prisoner);
 	/** Server: [E] of the one who carries it; false = he carries none */
 	static bool HandleInteract(ACH_Prisoner* Prisoner);

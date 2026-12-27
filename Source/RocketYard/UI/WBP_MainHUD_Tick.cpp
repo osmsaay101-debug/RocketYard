@@ -13,6 +13,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
+#include "Escape/RocketSiteBase.h"
 #include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -102,6 +103,12 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				bShowPrompt = !RawPrompt.IsEmpty();
 				if (bShowPrompt)
 				{
+					FVector Place;
+					if (ACaveOddity::HandsPlace(OddityPrisoner, Place)) // G-220: what he holds goes there: the key stands there too
+					{
+						bOnThing = true;
+						WorldMark.Follow(nullptr, Place);
+					}
 					MatProgress = OddityPrisoner->GetInteractionComponent()->GetOddityCharge();
 					bForceBarOnly = MatProgress > 0.f;
 				}
@@ -111,6 +118,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (!bShowPrompt)
 			{
 				RawPrompt = ARocketCargo::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn())); // G-218: a part of the rocket
+				if (FVector Place; !RawPrompt.IsEmpty() && ARocketCargo::HandsPlace(Cast<ACH_Prisoner>(PC->GetPawn()), Place))
+				{
+					bOnThing = true;
+					WorldMark.Follow(nullptr, Place);
+				}
 				RawPrompt = RawPrompt.IsEmpty() ? ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn())) : RawPrompt;
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
@@ -120,6 +132,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				RawPrompt = AClubStage::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()), MatProgress);
 				bShowPrompt = !RawPrompt.IsEmpty();
+				if (FVector Place; bShowPrompt && AClubStage::LookPlace(Cast<ACH_Prisoner>(PC->GetPawn()), Place))
+				{
+					bOnThing = true;
+					WorldMark.Follow(nullptr, Place);
+				}
 				bForceBarOnly = bForceBarOnly || (bShowPrompt && MatProgress > 0.f);
 			}
 
@@ -217,6 +234,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 									RawPrompt = LabMine->GetDynamicInteractPrompt(Hit.GetComponent());
 									bShowPrompt = !RawPrompt.IsEmpty();
 								}
+								else if (const ARocketSiteBase* Site = Cast<ARocketSiteBase>(HitActor); Site && !Site->IsConsole(Hit.GetComponent()))
+								{
+									bShowPrompt = false; // G-220: a beam of the scaffold is no panel
+								}
 								else if (!MineGrid)
 								{
 									RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
@@ -252,7 +273,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								bOnThing = bShowPrompt;
 								if (bOnThing)
 								{
-									WorldMark.Follow(Hit.GetComponent(), Hit.ImpactPoint);
+									WorldMark.Follow(Hit); // G-220: always the same place of that thing
 								}
 							}
 						}
@@ -302,8 +323,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			}
 			const FString OnThing = bOnThing ? RawPrompt.ToString().TrimStartAndEnd() : FString();
 			FString AtHands = bShowPrompt && !bOnThing ? RawPrompt.ToString().TrimStartAndEnd() : FString();
-			// G-103: the drop key, behind what the other keys do; not while a throw is being charged
-			if (Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetGymCharge() <= 0.f && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
+			// G-103: the drop key, behind what the other keys do; not while a throw is being charged. G-220: nor beside the key of a thing he looks at
+			if (OnThing.IsEmpty() && Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetGymCharge() <= 0.f && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
 			{
 				const FString Drop = TactilePrisoner->GetCarryComponent()->GetDropHint(!bShowPrompt);
 				if (!Drop.IsEmpty())

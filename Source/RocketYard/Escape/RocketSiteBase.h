@@ -210,6 +210,9 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	/** G-220: the key of the panel shows only on the panel, not on every beam of the site */
+	bool IsConsole(const UPrimitiveComponent* Part) const;
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
 	/** The lowest number that is not on yet; NAME_None once the rocket is complete */

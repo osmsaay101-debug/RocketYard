@@ -102,6 +102,8 @@ def mice(n,left):
             if o.name.startswith('ml'): o.scale[0]=-1; o.location[0]=.012
     shoot(n,80,104,3)
 J['MouseLeft']=lambda:mice('MouseLeft',True); J['MouseRight']=lambda:mice('MouseRight',True); J['Mouse']=lambda:mice('Mouse',False)
+@job('Arrow')
+def _(): poly('ar',[(-.9,0),(-.38,.42),(-.38,.16),(.86,.16),(.86,-.16),(-.38,-.16),(-.38,-.42)],.12,m_tin(1.8,.84,YEL),P(*C,.06),.04); shoot('Arrow',200,104,2) # G-220: points left; the code turns it
 @job('Screw')
 def _(): screw(*C,.1,r=.1,col=0x8c9299); shoot('Screw',30,30,4)
 @job('Post')

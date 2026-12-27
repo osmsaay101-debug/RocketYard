@@ -12,7 +12,8 @@ class UBorder;
 class UCanvasPanel;
 class UHorizontalBox;
 class UImage;
-class UPrimitiveComponent;
+class USceneComponent;
+struct FHitResult;
 class UTextBlock;
 class UVerticalBox;
 class UWidgetTree;
@@ -35,6 +36,8 @@ namespace RYKeyMarks
 {
 	/** "[E] Topu Al   -   [Sol Tık] Basılı Tut: Şut" as its two keys */
 	ROCKETYARD_API TArray<FRYKeyPart> Read(const FString& Line);
+	/** G-220: the one place on what this look hits where its key stands: IInteractableInterface::GetKeyPlace, else its middle */
+	ROCKETYARD_API FVector PlaceOn(const FHitResult& Hit);
 }
 
 /** Up to five keys under each other, on a thing or beside the hands */
@@ -45,8 +48,10 @@ struct FRYKeyMark
 	void Build(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Name);
 	/** Every frame; an empty line hides it. bWords: also a single key says what it does. Progress: the ring round the key that is held */
 	void Show(const FString& Line, bool bWords, float Progress, const APlayerController* PC, float DeltaTime);
-	/** Where a thing is: its middle if it is small, else the place he looked at first */
-	void Follow(const UPrimitiveComponent* Thing, const FVector& HitPoint);
+	/** The key stands on what this look hits, always at the same place of it */
+	void Follow(const FHitResult& Hit);
+	/** The key stands there; Thing: moves with it (may be null) */
+	void Follow(const AActor* Thing, const FVector& Place);
 	/** After Follow: brings the key to that place on the screen */
 	void PlaceOnThing(const APlayerController* PC, const FVector2D& Screen);
 	/** Its lower left corner, in the canvas */
@@ -79,6 +84,7 @@ private:
 	float Age = 0.f;
 	float LastScale = 1.f;
 
-	TWeakObjectPtr<const UPrimitiveComponent> On;
-	FVector Local = FVector::ZeroVector;
+	bool bPlaced = false;
+	TWeakObjectPtr<const USceneComponent> On;
+	FVector Local = FVector::ZeroVector; // on On; without it in the world
 };

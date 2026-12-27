@@ -27,6 +27,7 @@ public:
 	/** With empty hands: what lies on it goes into them */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
 	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	/** What lies on the pan now, on every machine; one thing at a time */

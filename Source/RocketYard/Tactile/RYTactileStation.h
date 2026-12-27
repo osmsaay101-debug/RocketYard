@@ -139,6 +139,17 @@ struct ROCKETYARD_API FRYTactileHudMeter
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText ValueText;
 };
 
+/** G-220: which part of the mouse the sign beside the hands shows */
+UENUM(BlueprintType)
+enum class ERYMouseSign : uint8
+{
+	None,
+	/** move it (HintArrow says where to) */
+	Move,
+	Left,
+	Right
+};
+
 /** Everything the HUD draws for one station; filled on the owning client from replicated / local state only */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYTactileHudState
@@ -180,6 +191,18 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Tag;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone TagTone = ERYTactileHudTone::Neutral;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FVector TagAt = FVector::ZeroVector;
+	/** G-220: no panel at all, only signs beside the hands: the mouse, an arrow the way it is to be moved, a ring that fills, and at most
+	 *  a word or two. Everything else of this state is then left out */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bSigns = false;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYMouseSign MouseSign = ERYMouseSign::None;
+	/** Right and up are positive; zero: no arrow */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FVector2D HintArrow = FVector2D::ZeroVector;
+	/** 0..1 round the mouse (< 0: none) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float SignRing = -1.f;
+	/** The sign beats: now */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bSignNow = false;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText SignWord;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone SignTone = ERYTactileHudTone::Neutral;
 };
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))

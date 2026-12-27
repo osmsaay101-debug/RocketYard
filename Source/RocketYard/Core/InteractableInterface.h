@@ -73,4 +73,8 @@ public:
 	 *  his keys) and on the server (which does nothing for the wrong key); it must not change anything. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "RocketYard|Interaction")
 	ERYUse GetUseKind(APawn* Who, const FHitResult& Hit) const;
+
+	/** G-220: where the key of what this look hits is drawn, in the world. One fixed place for each thing that can be used: it must
+	 *  not depend on the point the look hits, only on which part that is. False: the middle of what is seen of the actor. */
+	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return false; }
 };
