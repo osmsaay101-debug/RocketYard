@@ -384,5 +384,39 @@ Kullanıcının isteği (2026-12-27): satın alınan parça görünmeden envante
   - Not: Kamera dışarıdan bakıyor; eşyanın çevresinde halka, yanında "Bekle / Basılı tut / Bırakma / Bırak". Erken basma cezası kalktı, el en fazla bir cep boyu tutulabiliyor. Süreler `DT_GuardRules` içinde (`XRayWindow`, `XRayCross`), kamera `XRaySearchMinigame.cpp` başında (`ViewFrom`). İki oyunculu test 20/20; basma zorluğu elle denenmedi.
   - ⚠️ Kısmen: yalnız kullanıcının denemesi kaldı.
 
+#### X-Ray araması ve şüphe
+
+- [ ] **G-224** X-Ray: başında hep bir gardiyan olsun, arama cebin içinde oynansın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-224-xray-cep
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `AI_And_Events/XRaySearchMinigame.*`, `AI_And_Events/XRaySearchRules.h`, `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/AI_GuardPatrol*.cpp`
+  - **Sorun:** Köprü gardiyanı molaya gidiyor. O yokken X-Ray kaçağı kendi kendine alıyor. Basılı tutmalı arama oyunu beğenilmedi.
+  - **Yapılacak:**
+    1. Köprü gardiyanı hep köprüde ileri geri yürür; oyuncu X-Ray'e yaklaşınca başına gelir.
+    2. Aramada cepler sırayla açılır. Oyuncu cebin içindeki malı fareyle tutup dedektörden kaçırır.
+    3. İlk kaptırmada yalnız o cepteki mal gider. İkincide arama biter, hepsi alınır, elektroşok ve hücre gelir.
+    4. Gardiyan yokken alarm çalar ama hiçbir şey alınmaz. Kapıdan atılan malı gardiyan yürüyüp alır.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve `RocketYard.XRaySearch` geçiyor.
+    - [ ] Gardiyan gündüz köprüden ayrılmıyor, oyuncu yaklaşınca X-Ray'e geliyor.
+    - [ ] Gardiyan yokken kaçakla geçince mal oyuncuda kalıyor.
+    - [ ] Bir kaptırmada yalnız o cep, ikincide hepsi gidiyor; ikincide şok ve hücre geliyor.
+    - [ ] İki oyunculu denemede arama ev sahibinde ve misafirde çalışıyor.
+    - [ ] Kullanıcı oyunda denedi.
+
+- [ ] **G-225** Şüphe seviyesi oyundan kalksın — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-224-xray-cep
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `Player/COMP_PrisonerWatch.*`, `AI_And_Events/AI_GuardPatrol*.cpp`, `AI_And_Events/GuardRules.*`, `Core/GM_PrisonIsland.cpp`
+  - **Sorun:** Ekrandaki göz gardiyanın görüp görmediğini zaten gösteriyor. Ayrı bir şüphe yüzdesi gereksiz ve anlaşılmıyor.
+  - **Yapılacak:** Şüphe puanı, onu artıran ve azaltan her şey ve yazıları kalkar. Gardiyan yalnız gördüğüne ve duyduğuna göre davranır.
+  - **Bitti sayılır:**
+    - [ ] Derleme hatasız; kodda ve ekrandaki yazılarda şüphe puanı kalmadı.
+    - [ ] Gece görülen oyuncunun peşine hâlâ düşülüyor.
+    - [ ] Eski kayıt sorunsuz açılıyor.
+
+- [ ] **G-226** Ana menüdeki ahşap tabelalar küçülsün — 🚧 Kişi 3 · 2026-12-27 · feat/k3-g-224-xray-cep
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainMenuBase.cpp`
+  - **Sorun:** Tuşların arkasındaki ahşap çok büyük, arkadaki sahneyi kapatıyor.
+  - **Yapılacak:** Tabelalar yazıya göre küçülür, direk incelir.
+  - **Bitti sayılır:**
+    - [ ] Oyundan alınan resimde tabelalar küçük, yazılar rahat okunuyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
