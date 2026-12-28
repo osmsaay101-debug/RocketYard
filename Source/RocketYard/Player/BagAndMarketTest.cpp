@@ -133,13 +133,21 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 			AContrabandWeedPickup* Plant = Put<AContrabandWeedPickup>(World, P->GetActorLocation() + FVector(100.0, 0.0, -60.0));
 			Plant->StrainType = Weed.Key;
 			TestTrue(FString::Printf(TEXT("%s at the plant"), Weed.Value), IInteractableInterface::Execute_GetInteractPrompt(Plant).ToString().Contains(Weed.Value));
-			IInteractableInterface::Execute_Interact(Plant, PC);
-			Wait(World, 0.2f);
+			for (int32 Try = 0; Try < 25 && Bag->SecretStash.Num() == 0; ++Try) // one plant in three has a thief under it who takes it at once
+			{
+				Plant->bIsHarvested = false;
+				IInteractableInterface::Execute_Interact(Plant, PC);
+			}
 			TestTrue(FString::Printf(TEXT("%s in the bag"), Weed.Value), Bag->SecretStash.Num() == 1 && Bag->SecretStash[0].DisplayName.ToString() == Weed.Value);
 			const FRYTradeGoodsRow* Row = FRYTrade::FindGoods(AContrabandWeedPickup::MakeWeedItemData(Weed.Key).ItemId);
 			TestTrue(FString::Printf(TEXT("%s on the counter"), Weed.Value), Row && Row->DisplayName.ToString() == Weed.Value);
 			Bag->SecretStash.Reset();
 			Plant->Destroy();
+			for (TActorIterator<AFarmMole> It(World); It; ++It)
+			{
+				It->Destroy();
+			}
+			Wait(World, 0.2f);
 		}
 
 		// ---- G-239: the smuggler's conditions
