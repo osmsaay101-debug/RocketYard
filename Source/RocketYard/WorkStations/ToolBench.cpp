@@ -7,29 +7,23 @@
 #include "GameFramework/Pawn.h"
 #include "UObject/ConstructorHelpers.h"
 
-const FVector AToolBench::Spot(2960.f, -13930.f, 409.f); // north of the entry, where the quota crate stood; the entry, the road and the way out of the tuktuk's place stay free
+const FVector AToolBench::Spot(-1135.f, 6835.f, 120.f); // G-267: on the left when one comes in, its front to the way
 
 AToolBench::AToolBench()
 {
 	bReplicates = true;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Shelter(TEXT("/Game/Art/Props/Gameplay/SM_ToolBenchShelter.SM_ToolBenchShelter"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Bench(TEXT("/Game/Art/DailyCave/SM_PickBench.SM_PickBench"));
-	ShelterMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shelter"));
-	SetRootComponent(ShelterMesh);
-	ShelterMesh->SetStaticMesh(Shelter.Object);
-	ShelterMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	BenchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Bench"));
-	BenchMesh->SetupAttachment(ShelterMesh);
+	SetRootComponent(BenchMesh);
 	BenchMesh->SetStaticMesh(Bench.Object);
-	BenchMesh->SetRelativeLocation(FVector(-28.f, 0.f, 12.f)); // on the planks (SHELTER_DECK in build_quota_station_g105.py), against the wall
 	BenchMesh->SetCollisionProfileName(TEXT("BlockAll"));
 
 	BenchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lantern"));
 	BenchLight->SetupAttachment(BenchMesh);
 	BenchLight->SetRelativeLocation(FVector(14.f, 66.5f, 156.f));
 	BenchLight->SetIntensityUnits(ELightUnits::Candelas);
-	BenchLight->SetIntensity(4.f);
+	BenchLight->SetIntensity(6.5f); // G-267: 4 under the mine's steady eye was too dark
 	BenchLight->SetAttenuationRadius(360.f);
 	BenchLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
 	BenchLight->SetCastShadows(false);

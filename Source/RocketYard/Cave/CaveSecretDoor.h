@@ -1,4 +1,5 @@
-// Rocket Yard - G-49: the secret rock door between the mountain cave's back room and the rocket silo.
+// Rocket Yard - G-49: the secret rock door of the mountain cave. G-268: it stands behind the fallen stones, between the tunnel from the first hall and the
+// hidden workshop; from the workshop to the rocket silo the way is open.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -75,9 +76,9 @@ protected:
 };
 
 /**
- * The door. Local space: the origin is the middle of the doorway on the floor, +X the cave's back room, -X the hidden
- * tunnel. Whoever pulls a lever opens it for everyone, the next pull closes it. It also closes by itself, but never on
- * a prisoner.
+ * The door. Local space: the origin is the middle of the doorway on the floor, +X the tunnel from the first hall, -X the hidden
+ * workshop. Whoever pulls a lever opens it for everyone, the next pull closes it. It also closes by itself, but never on
+ * a prisoner or a tuktuk.
  */
 UCLASS()
 class ROCKETYARD_API ACaveSecretDoor : public AActor
@@ -135,22 +136,22 @@ public:
 
 	/** How long the door stays open once it is fully open (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave", meta = (ClampMin = "1.0"))
-	float OpenSeconds = 8.f;
+	float OpenSeconds = 20.f; // G-268: whoever pulled it still has to get into the tuktuk
 
 	/** The slab first goes this far back (-X), then this far sideways (+Y), in cm */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
 	float SlideBack = 75.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float SlideSide = 330.f;
+	float SlideSide = 365.f;
 
-	/** The crooked lantern in the back room, in the door's space */
+	/** The crooked lantern in the tunnel, in the door's space */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave|Levers")
 	FTransform OuterLeverTransform = FTransform(FVector(6.0, -235.0, 185.0));
 
-	/** The lever in the hidden tunnel, in the door's space */
+	/** The lever in the workshop, in the door's space */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave|Levers")
-	FTransform InnerLeverTransform = FTransform(FVector(-235.0, -100.0, 0.0));
+	FTransform InnerLeverTransform = FTransform(FRotator(0.0, 180.0, 0.0), FVector(-268.0, -236.0, 0.0));
 
 	/** Where the turning part's own origin sits, in its lever's space */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave|Levers")
@@ -222,9 +223,9 @@ private:
 	void StartMotion(bool bOpen, float FromTravel);
 	void StartCloseTimer(float HoldSeconds);
 	void OnCloseTimer();
-	/** Starts closing; false if a prisoner is in the way: then it closes as soon as the way is clear */
+	/** Starts closing; false if a prisoner or a tuktuk is in the way: then it closes as soon as the way is clear */
 	bool TryClose();
-	/** Is a prisoner where the slab has to pass to close from Travel */
+	/** Is a prisoner or a tuktuk where the slab has to pass to close from Travel */
 	bool IsPathBlocked(float Travel) const;
 
 	// ---- every machine ----

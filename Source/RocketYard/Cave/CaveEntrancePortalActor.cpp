@@ -23,7 +23,7 @@ namespace
 	/** G-49: at the rocket silo the cave can be entered through the secret door, so the interior must be there */
 	bool IsNearSecretDoor(const UWorld* World, const FVector& Location)
 	{
-		constexpr double Reach = 3200.0;
+		constexpr double Reach = 4800.0;
 		const ACaveSecretDoor* Door = ACaveSecretDoor::Get(World);
 		return Door && FVector::DistSquared(Location, Door->GetActorLocation()) <= FMath::Square(Reach);
 	}

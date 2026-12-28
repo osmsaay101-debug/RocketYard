@@ -8,8 +8,8 @@
 class UPointLightComponent;
 class UStaticMeshComponent;
 
-/** G-105: the bench where tools are upgraded, the only place for it (G-91). It stands under its own roof in front of the x-ray building, beside the
- *  place where the quota is handed in; before that it stood in the mine (G-72). The game mode puts it there. */
+/** The bench where tools are upgraded, the only place for it (G-91). G-267: it stands in the hidden workshop of the mine, behind the fallen stones and the
+ *  secret door; before that it stood under a roof in front of the x-ray building (G-105). The game mode puts it there. */
 UCLASS()
 class ROCKETYARD_API AToolBench : public AActor, public IInteractableInterface
 {
@@ -26,13 +26,11 @@ public:
 	/** Near enough to a bench to upgrade a tool there (the server asks before it sells, the screen before it sends) */
 	static bool IsAtBench(const AActor* Who);
 
-	/** Where it stands on the island */
+	/** Where it stands in the workshop; Tools/UE5/place_workshop_g267.py keeps this place free */
 	static const FVector Spot;
-	static constexpr float SpotYaw = 160.f;
+	static constexpr float SpotYaw = 180.f;
 
 protected:
-	/** The planks it stands on and the tin roof */
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|ToolBench") TObjectPtr<UStaticMeshComponent> ShelterMesh;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|ToolBench") TObjectPtr<UStaticMeshComponent> BenchMesh;
 	/** The lantern on it */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|ToolBench") TObjectPtr<UPointLightComponent> BenchLight;

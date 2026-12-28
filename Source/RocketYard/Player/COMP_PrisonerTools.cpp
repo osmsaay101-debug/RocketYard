@@ -47,6 +47,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h"
+#include "Cave/CaveRubbleBlocker.h" // G-268
 #include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
@@ -483,7 +484,7 @@ void UCOMP_PrisonerTools::OnToolContactNotify()
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
 		// G-15: the pick bites into the shaft rock: a short hit-stop, like the ore and the cave
-		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()) || Cast<ADailyLabyrinthMine>(Hit.GetActor()) || Cast<ADailyCave>(Hit.GetActor()))
+		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()) || Cast<ADailyLabyrinthMine>(Hit.GetActor()) || Cast<ADailyCave>(Hit.GetActor()) || Cast<ACaveRubbleBlocker>(Hit.GetActor()))
 		{
 			URYTactileFX::HitStop(Me, 0.05f, 0.35f);
 			++LocalShaftHitStops;
@@ -974,7 +975,7 @@ bool UCOMP_PrisonerTools::IsRock(const AActor* Actor)
 	}
 	const ACaveWorkNode* Node = Cast<ACaveWorkNode>(Actor);
 	return (Node && Node->IsDiamond()) || Cast<ADailyCave>(Actor) || Cast<AVoxelMineGrid>(Actor) || Cast<ATunnelMine>(Actor) || Cast<ADailyLabyrinthMine>(Actor)
-		|| Cast<ACaveCarvableWall>(Actor) || Cast<ACaveDiggableGrid>(Actor) || Cast<AMineOreNode>(Actor) || Cast<AMineShaftRockLayer>(Actor);
+		|| Cast<ACaveCarvableWall>(Actor) || Cast<ACaveDiggableGrid>(Actor) || Cast<AMineOreNode>(Actor) || Cast<AMineShaftRockLayer>(Actor) || Cast<ACaveRubbleBlocker>(Actor);
 }
 
 void UCOMP_PrisonerTools::HintMissingTool()
@@ -1370,6 +1371,10 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
 		{
 			OreNode->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
+		}
+		else if (ACaveRubbleBlocker* Rubble = Cast<ACaveRubbleBlocker>(HitActor)) // G-268
+		{
+			Rubble->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
 		}
 		else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
 		{

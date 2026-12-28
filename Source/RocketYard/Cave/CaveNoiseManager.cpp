@@ -35,7 +35,7 @@ void ACaveNoiseManager::Tick(float DeltaSeconds)
 	bool bAnyBlocking = false;
 	for (ACaveRubbleBlocker* Blocker : LinkedBlockers)
 	{
-		if (Blocker && Blocker->bIsBlocking)
+		if (Blocker && Blocker->IsBlocking())
 		{
 			bAnyBlocking = true;
 			break;

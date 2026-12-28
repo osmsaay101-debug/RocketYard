@@ -49,5 +49,15 @@ void URY_SaveGame::Upgrade()
 		// G-218: until then the parts went on in the order of their numbers; what was bought lies at the pallet now
 		RocketPartsMask = (1 << FMath::Clamp(RocketPartsBuilt, 0, ARocketSiteBase::PartCount)) - 1;
 	}
+	if (SaveVersion < 5)
+	{
+		// G-268: until then nothing stood in the way to the rocket. Whoever has begun with it keeps his way
+		const bool bRocketBegun = RocketPartsBuilt > 0 || RocketPartsMask != 0 || RocketPartsOwned.Num() > 0 || RocketPartsOrdered.Num() > 0 || RocketChairs.Num() > 0 || RocketFits.Num() > 0;
+		TunnelStones.Reset();
+		if (bRocketBegun)
+		{
+			TunnelStones.Add(0);
+		}
+	}
 	SaveVersion = CurrentVersion;
 }

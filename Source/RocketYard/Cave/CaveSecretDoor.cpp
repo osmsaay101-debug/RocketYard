@@ -15,6 +15,8 @@
 #include "Tactile/RYTactileFX.h"
 #include "TimerManager.h"
 #include "WorkStations/RYRockChips.h"
+#include "WorkStations/Tuktuk.h"
+#include "WorkStations/TuktukShape.h"
 
 namespace
 {
@@ -160,7 +162,7 @@ ACaveSecretDoor::ACaveSecretDoor()
 	LeverBaseMesh = AddMesh(TEXT("LeverBaseMesh"), InnerLeverRoot);
 	LeverHandleMesh = AddMesh(TEXT("LeverHandleMesh"), InnerLeverRoot);
 
-	SlabArt = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Art/Cave/SM_Cave_SecretDoor.SM_Cave_SecretDoor")));
+	SlabArt = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Art/Cave/SM_Cave_WorkshopDoor.SM_Cave_WorkshopDoor")));
 	LampBracketArt = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Art/Cave/SM_SecretDoor_LampBracket.SM_SecretDoor_LampBracket")));
 	LampArmArt = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Art/Cave/SM_SecretDoor_LampArm.SM_SecretDoor_LampArm")));
 	LeverBaseArt = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Art/Cave/SM_SecretDoor_LeverBase.SM_SecretDoor_LeverBase")));
@@ -302,7 +304,7 @@ void ACaveSecretDoor::PullLever(APC_PrisonerController* Player, const ACaveSecre
 			ToldPlayers.Add(PS->GetPlayerKey(), &bAlreadyTold);
 			if (!bAlreadyTold)
 			{
-				Player->Client_ShowStatusMessage(FText::FromString(TEXT("GİZLİ GEÇİT! Roket silosuna gidiyor.")), ENotifySeverity::Success);
+				Player->Client_ShowStatusMessage(FText::FromString(TEXT("GİZLİ KAPI! Arkasında eski bir atölye var.")), ENotifySeverity::Success);
 			}
 		}
 	}
@@ -376,6 +378,23 @@ bool ACaveSecretDoor::IsPathBlocked(float Travel) const
 		if (!It->IsAdminSpectating() && (Touches(*It, Doorway, Slack) || Touches(*It, AlongWall, Slack)))
 		{
 			return true;
+		}
+	}
+	// G-268: a tuktuk that stands or drives in the doorway, by points all over the ground under it
+	constexpr double Step = 40.0;
+	const FBox Both = Doorway + AlongWall;
+	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
+	{
+		for (double X = TuktukShape::Tail; X < TuktukShape::Nose + Step; X += Step)
+		{
+			for (double Y = -TuktukShape::HalfWide; Y <= TuktukShape::HalfWide; Y += TuktukShape::HalfWide / 2.0)
+			{
+				const FVector At = GetActorTransform().InverseTransformPosition(It->GetActorTransform().TransformPosition(FVector(FMath::Min(X, TuktukShape::Nose), Y, 60.0)));
+				if (Both.ExpandBy(Slack).IsInsideOrOn(At))
+				{
+					return true;
+				}
+			}
 		}
 	}
 	return false;
