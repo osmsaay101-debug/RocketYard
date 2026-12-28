@@ -57,6 +57,8 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 		if (const UCOMP_PrisonerTools* Tools = LiveStash->GetOwner() ? LiveStash->GetOwner()->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr)
 		{
 			Out.ToolLevels = Tools->GetToolLevels();
+			Out.ToolLevels.SetNum(UCOMP_PrisonerTools::Bag); // the bag has a number of its own (G-238)
+			Out.BagLevel = Tools->GetToolLevel(UCOMP_PrisonerTools::Bag);
 			Out.OwnedTools = Tools->GetTakenTools(); // G-150
 		}
 		if (const UCOMP_Smoking* Smoking = LiveStash->GetOwner() ? LiveStash->GetOwner()->FindComponentByClass<UCOMP_Smoking>() : nullptr)
@@ -86,7 +88,7 @@ bool APS_Prisoner::ApplyPendingRecord(UCOMP_PrisonerStash* Stash)
 	Stash->RestoreFromRecord(Record);
 	if (UCOMP_PrisonerTools* Tools = Stash->GetOwner() ? Stash->GetOwner()->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr)
 	{
-		Tools->RestoreLevels(Record.ToolLevels);
+		Tools->RestoreLevels(Record.ToolLevels, Record.BagLevel);
 		Tools->RestoreTaken(Record.OwnedTools); // G-150
 	}
 	if (UCOMP_Smoking* Smoking = Stash->GetOwner() ? Stash->GetOwner()->FindComponentByClass<UCOMP_Smoking>() : nullptr)

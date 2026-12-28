@@ -81,6 +81,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<int32> ToolLevels;
 
+	/** G-238: the level of the belt bag, kept apart: six ToolLevels are a save from before G-91 (older saves: the first level) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 BagLevel = 1;
+
 	/** G-150: the tools he took from a stand (a bit for each of UCOMP_PrisonerTools::Pick...). 0 = a new game, he has none yet; for a save from
 	 *  before (version 2 and older) URY_SaveGame::Upgrade puts all of them in */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")

@@ -1,6 +1,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/CashPickupActor.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "Player/ItemPickupActor.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
@@ -86,8 +87,24 @@ bool UCOMP_PrisonerStash::HasRoomFor(const FInventoryItemData& Item) const
 	{
 		return true; // G-89: into the hands or before his feet
 	}
-	return SecretStash.Num() < MaxContrabandSlots
-		|| SecretStash.ContainsByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
+	return RoomFor(Item.ItemId) >= FMath::Max(1, Item.Quantity);
+}
+
+int32 UCOMP_PrisonerStash::GetBagDepth() const
+{
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
+	return UCOMP_PrisonerTools::GetBagDepth(Prisoner ? Prisoner->GetToolLevel(UCOMP_PrisonerTools::Bag) : 1);
+}
+
+int32 UCOMP_PrisonerStash::RoomFor(FName ItemId) const
+{
+	const int32 Depth = GetBagDepth();
+	int32 Room = FMath::Max(0, MaxContrabandSlots - SecretStash.Num()) * Depth;
+	for (const FInventoryItemData& It : SecretStash)
+	{
+		Room += It.ItemId == ItemId ? FMath::Max(0, Depth - FMath::Max(1, It.Quantity)) : 0;
+	}
+	return Room;
 }
 
 void UCOMP_PrisonerStash::EnsureValidSlots()
@@ -212,7 +229,7 @@ void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item)
 	}
 
 	const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-	TellOwner(FString::Printf(TEXT("Bel çantan dolu! Yere düştü: %s x%d"), *Label, Item.Quantity), ENotifySeverity::Warning);
+	TellOwner(FString::Printf(TEXT("Çantan dolu! Yere düştü: %s x%d"), *Label, Item.Quantity), ENotifySeverity::Warning);
 }
 
 void UCOMP_PrisonerStash::EquipOxygenTank()
@@ -329,23 +346,38 @@ void UCOMP_PrisonerStash::AddContrabandItem(const FInventoryItemData& NewItem)
 
 void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhenFull)
 {
-	if (FInventoryItemData* Same = SecretStash.FindByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; }))
+	FInventoryItemData Rest = Item;
+	Rest.Quantity = FMath::Max(1, Rest.Quantity);
+	Rest.SlotIndex = -1;
+	// G-238: so many of the rest as a place takes, with their share of the cracks
+	auto Split = [&Rest](int32 Count)
 	{
-		Same->Quantity += FMath::Max(1, Item.Quantity);
-		Same->Cracks += Item.Cracks;
-		return;
-	}
-
-	FInventoryItemData Copy = Item;
-	Copy.Quantity = FMath::Max(1, Copy.Quantity);
-	Copy.SlotIndex = -1;
-	if (SecretStash.Num() >= MaxContrabandSlots && !bEvenWhenFull)
+		FInventoryItemData Part = Rest;
+		Part.Quantity = FMath::Min(Count, Rest.Quantity);
+		Part.Cracks = FMath::RoundToInt(static_cast<float>(Rest.Cracks) * Part.Quantity / Rest.Quantity);
+		Rest.Quantity -= Part.Quantity;
+		Rest.Cracks -= Part.Cracks;
+		return Part;
+	};
+	const int32 Depth = bEvenWhenFull ? MAX_int32 : GetBagDepth();
+	for (FInventoryItemData& It : SecretStash)
 	{
-		DropOverflow(Copy);
-		return;
+		if (Rest.Quantity > 0 && It.ItemId == Item.ItemId && It.Quantity < Depth)
+		{
+			const FInventoryItemData Part = Split(Depth - FMath::Max(1, It.Quantity));
+			It.Quantity = FMath::Max(1, It.Quantity) + Part.Quantity;
+			It.Cracks += Part.Cracks;
+		}
 	}
-	SecretStash.Add(Copy);
+	while (Rest.Quantity > 0 && (bEvenWhenFull || SecretStash.Num() < MaxContrabandSlots))
+	{
+		SecretStash.Add(Split(Depth));
+	}
 	EnsureValidSlots();
+	if (Rest.Quantity > 0)
+	{
+		DropOverflow(Rest);
+	}
 }
 
 void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
@@ -566,7 +598,7 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 	}
 
 	const int32 SourceQty = FMath::Max(1, Items[FromIdx].Quantity);
-	const int32 MoveQty = (QuantityToMove <= 0) ? SourceQty : FMath::Clamp(QuantityToMove, 1, SourceQty);
+	int32 MoveQty = (QuantityToMove <= 0) ? SourceQty : FMath::Clamp(QuantityToMove, 1, SourceQty);
 
 	if (ToIdx == INDEX_NONE)
 	{
@@ -591,7 +623,12 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 	// Target slot is occupied
 	if (Items[ToIdx].ItemId == Items[FromIdx].ItemId)
 	{
-		// Merge into target stack
+		// Merge into target stack, as far as it has room (G-238)
+		MoveQty = FMath::Min(MoveQty, GetBagDepth() - FMath::Max(1, Items[ToIdx].Quantity));
+		if (MoveQty <= 0)
+		{
+			return;
+		}
 		const int32 MovedCracks = FMath::RoundToInt(static_cast<float>(Items[FromIdx].Cracks) * MoveQty / SourceQty);
 		Items[ToIdx].Cracks += MovedCracks;
 		Items[FromIdx].Cracks -= MovedCracks;

@@ -39,6 +39,8 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelPace = 1.f;
 	/** G-86, the rod: how many hooks hang on the line at this level: at most so many fish come with one cast */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Hooks = 1;
+	/** G-238, the belt bag: how many pieces one of its places holds at this level */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BagDepth = 1;
 };
 
 /**
@@ -67,8 +69,8 @@ public:
 	static constexpr int32 MaxToolLevel = 4;
 	/** The models are SM_Tool_..._L1 to L5: the best level has the fifth one */
 	static constexpr int32 GetModelNumber(int32 Level) { return Level >= MaxToolLevel ? 5 : Level; }
-	/** What has a level of its own (index into ToolLevels). G-91: the first four are the belt's slots 1, 2, 3 and T; the basket is not in the belt */
-	enum : int32 { Pick, Axe, Rod, Lamp, Basket, NumLevels };
+	/** What has a level of its own (index into ToolLevels). G-91: the first four are the belt's slots 1, 2, 3 and T; the basket is not in the belt. G-238: nor is the belt bag */
+	enum : int32 { Pick, Axe, Rod, Lamp, Basket, Bag, NumLevels };
 	/** G-91: where the reel (SM_Tool_Reel_L1..5, it turns about its own X axis) sits on the rod */
 	static inline const FVector ReelPlace = FVector(-9.0, 0.0, 44.3);
 	/** G-69: the headlamp does not fall off with the square of the distance: that made a wall in front of the eyes glaring
@@ -212,11 +214,15 @@ public:
 	/** G-86: FToolUpgradeRow::Hooks of this rod level (1 at the first) */
 	static constexpr int32 MostHooks = 6;
 	static int32 GetHooks(int32 Level);
+	/** G-238: so many pieces one place of the belt bag holds at this level */
+	static int32 GetBagDepth(int32 Level);
+	/** SM_Tool_Bag_L1..L4 */
+	static UStaticMesh* GetBagMesh(int32 Level);
 	/** G-86: the hooks beyond the first (that one is on the rod's own model) hang along the line on the rod: On is a child of the rod */
 	static void HangHooksOnRod(class UInstancedStaticMeshComponent* On, int32 Level);
 	static UStaticMesh* GetHookMesh();
 	/** Server: levels from a save or from before he left */
-	void RestoreLevels(const TArray<int32>& Levels);
+	void RestoreLevels(const TArray<int32>& Levels, int32 BagLevel = 1);
 	const TArray<int32>& GetToolLevels() const { return ToolLevels; }
 	/** The player's own money is enough for the next level of this tool */
 	bool CanAffordToolUpgrade(int32 ToolIndex) const;
