@@ -26,6 +26,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/ToolBench.h"
 
@@ -295,12 +296,14 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 			IInteractableInterface::Execute_Interact(Toilet, PC);
 			TestTrue(TEXT("he takes it out again"), ACaveOddity::CarriedBy(P) == Toilet && !Cart->GetToilet());
 			Wait(World, 0.4f); // no two presses at once
-			const FVector Scale = Cave->GetCradle()->GetComponentLocation();
-			P->SetActorLocation(Scale + Cave->GetCradle()->GetForwardVector() * 150.0 + FVector(0.0, 0.0, 40.0), false, nullptr, ETeleportType::TeleportPhysics);
-			PC->SetControlRotation((Scale - P->GetPawnViewLocation()).Rotation());
+			// G-265: it is sold at the quota stand outside, there is no scale in the mine any more
+			AQuotaDropoffActor* Stand = World->SpawnActor<AQuotaDropoffActor>(P->GetActorLocation() + FVector(0.0, 0.0, 4000.0), FRotator::ZeroRotator);
+			const FBox Table = Stand->GetComponentsBoundingBox();
+			P->SetActorLocation(FVector(Table.Max.X + 90.0, Table.GetCenter().Y, Table.GetCenter().Z), false, nullptr, ETeleportType::TeleportPhysics);
+			PC->SetControlRotation((Table.GetCenter() - P->GetPawnViewLocation()).Rotation());
 			Wait(World, 0.05f);
 			const int32 Vault = Island.State->SharedVaultCoins;
-			TestTrue(TEXT("he stands at the scale"), Cave->IsAtScale(P));
+			TestTrue(TEXT("he stands at the quota stand"), ADailyCave::IsAtQuotaStand(P));
 			ACaveOddity::HandleInteract(P);
 			TestTrue(TEXT("it is sold"), Island.State->SharedVaultCoins > Vault && !ACaveOddity::CarriedBy(P));
 		}

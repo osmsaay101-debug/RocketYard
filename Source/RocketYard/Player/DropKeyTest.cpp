@@ -472,7 +472,7 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 	}
 	if (TestTrue(TEXT("a mine with a cart"), Cave && Hopper))
 	{
-		Hopper->Debug_Put(EHopperPlace::OnFloor, FVector(-60.0, -330.0, 0.0), 7, 2, 2);
+		Hopper->Debug_Put(EHopperPlace::OnFloor, FVector(330.0, -200.0, 0.0), 7, 2, 2);
 		Yard.Wait(0.2f);
 		FVector Middle, Half;
 		Hopper->GetActorBounds(true, Middle, Half);

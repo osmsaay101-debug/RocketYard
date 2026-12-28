@@ -10,6 +10,7 @@
 #include "Core/InteractableInterface.h"
 #include "BrakeCart.generated.h"
 
+class ATuktuk;
 class ACaveHopper;
 class ACH_Prisoner;
 class ADailyCave;
@@ -278,7 +279,7 @@ private:
 };
 
 UENUM()
-enum class EHopperPlace : uint8 { OnCart, Carried, OnFloor, OnCageFloor, OnChute };
+enum class EHopperPlace : uint8 { OnCart, Carried, OnFloor, OnCageFloor, OnTuktuk };
 
 USTRUCT()
 struct FCaveHopperPlace
@@ -290,6 +291,8 @@ struct FCaveHopperPlace
 	UPROPERTY() FVector At = FVector::ZeroVector;
 	UPROPERTY() float Yaw = 0.f;
 	UPROPERTY() TObjectPtr<ACH_Prisoner> Carrier;
+	/** G-265: on whose bed it stands */
+	UPROPERTY() TObjectPtr<ATuktuk> Tuktuk;
 };
 
 /** The tub on the cart: holds the stone and the finds, can be taken off and carried by one prisoner */
@@ -309,7 +312,7 @@ public:
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
-	/** Server: [F] of the one who carries it: onto the cart, onto the scale, or down on the floor */
+	/** Server: [F] of the one who carries it: onto the cart, onto the bed of a tuktuk, down on the floor; at the quota stand it is emptied */
 	void UseWhileCarried(ACH_Prisoner* Carrier);
 	/** G-103, server: [Q] of the one who carries it: always down on the floor */
 	void DropFrom(ACH_Prisoner* Carrier);
@@ -323,7 +326,7 @@ public:
 	bool TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find, int32 Wear = 0);
 	/** Server: part of the load falls out onto the floor */
 	void Spill(float Part, const FVector& Around);
-	/** G-80, server: the scale has counted every find and this much of the stone; the rest stays in it for tomorrow's quota */
+	/** G-80, server: the quota stand has counted every find and this much of the stone; the rest stays in it for tomorrow's quota */
 	void TakeCounted(int32 CountedStone);
 	/** G-80, server: the load of a saved game; G-156: InWear goes with InFinds, a save from before has none */
 	void PutBack(int32 InStone, const TArray<uint8>& InFinds, const TArray<uint8>& InWear = TArray<uint8>());
@@ -331,7 +334,7 @@ public:
 	int32 GetFindWear(int32 Index) const { return FindWear.IsValidIndex(Index) ? FindWear[Index] : 0; }
 	/** G-156: what the finds in it are worth, each with its own cracks */
 	int32 FindsWorth() const;
-	/** G-156: something can be put into it now: nobody carries it, the cart stands on its wheels, the chute does not tip */
+	/** G-156: something can be put into it now: nobody carries it, the cart stands on its wheels */
 	bool IsOpen() const;
 	/** G-156: a thrown piece on its way from From to To goes through its opening; Slack = how much wider that is (cm) */
 	bool IsHitBy(const FVector& From, const FVector& To, double Slack) const;
@@ -339,6 +342,13 @@ public:
 	int32 Room() const;
 	float FillPart() const;
 	EHopperPlace Where() const { return Spot.Kind; }
+	ATuktuk* GetTuktuk() const { return Spot.Kind == EHopperPlace::OnTuktuk ? Spot.Tuktuk.Get() : nullptr; }
+	/** 0 cart, 1 carried, 2 floor, 3 floor of the cage, 4 tuktuk */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test") int32 GetPlaceNumber() const { return static_cast<int32>(Spot.Kind); }
+	/** G-265: it stands on this tuktuk; nothing else has room beside it then */
+	static ACaveHopper* OnBedOf(const ATuktuk* Tuktuk);
+	/** G-265, server: a tuktuk takes it onto its empty bed */
+	bool PutOnTuktuk(ATuktuk* Tuktuk);
 	void PutOnCart();
 	/** G-174: [E] does something to the point of it he looks at: his loot goes in, or he steals */
 	bool WantsUseKey(const ACH_Prisoner* Who, const FVector& HitWorld) const;
@@ -367,7 +377,9 @@ protected:
 private:
 	enum class EUse : uint8 { Nothing, Lift, FillIn, Steal, Ride };
 	EUse UseFor(const ACH_Prisoner* Who, const FVector& HitWorld) const;
-	EHopperPlace NextPlace() const;
+	EHopperPlace NextPlace(ATuktuk** OutTuktuk = nullptr) const;
+	/** G-265: the tuktuk whose bed he stands at; it stands still on its wheels */
+	ATuktuk* TuktukAtHand() const;
 	/** false = no room here and he may keep it (bMust: it has to go somewhere) */
 	bool PutOnFloor(bool bMust);
 	void Release();

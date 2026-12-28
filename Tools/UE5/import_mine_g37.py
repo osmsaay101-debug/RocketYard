@@ -52,6 +52,7 @@ MESHES = {
     "SM_Cave_TimberArch": (CAVE, MID, (-26, -355, 0, 26, 355, 414), [((0, 320, 195), (42, 42, 390)), ((0, -320, 195), (42, 42, 390)), ((0, 0, 392), (48, 710, 44))]),
     "SM_Cave_LanternPost": (CAVE, NEAR, (-11, -12, 0, 58, 12, 250), [((0, 0, 125), (22, 22, 250)), ((27, 0, 236), (54, 16, 16)), ((46, 0, 206), (22, 22, 34))]),
     "SM_Cave_RailStraight": (CAVE, NEAR, (-300, -70, 0, 300, 70, 22), [((0, 52, 16), (600, 12, 12)), ((0, -52, 16), (600, 12, 12)), ((0, 0, 6), (530, 140, 12))]),
+    "SM_Cave_RailBend": (CAVE, NEAR, (-5, -80, 0, 1080, 760, 22), []),              # G-264: in the hall from the entrance to the elevator; without collision, people and the tuktuk go over it
     "SM_Cave_Minecart": (CAVE, NEAR, (-95, -54, 2, 95, 54, 100), [((0, 0, 51), (154, 106, 98)), ((0, 0, 88), (190, 86, 14))]),
     "SM_Cave_CrateStack": (CAVE, NEAR, (-78, -74, 0, 90, 63, 144), [((-35, -22, 42), (86, 86, 84)), ((55, 28, 36), (70, 70, 72)), ((-20, -10, 114), (60, 60, 60)), ((55, -48, 44), (52, 52, 88))]),
     "SM_MineOreNode_Iron": (LIFT, NEAR, (-78, -77, -19, 88, 69, 121), "hull"),
@@ -336,7 +337,7 @@ def inside(p):
 
 
 # how far small things inside the mountain are drawn (cm); they also stop casting sun shadows, the shells round them keep theirs
-FAR = {"SM_Cave_FloorBoulders": 5000, "SM_Cave_StalagmiteCluster": 5500, "SM_Cave_RubbleCollapse": 7000, "SM_Cave_LanternPost": 6500, "SM_Cave_RailStraight": 5500,
+FAR = {"SM_Cave_FloorBoulders": 5000, "SM_Cave_StalagmiteCluster": 5500, "SM_Cave_RubbleCollapse": 7000, "SM_Cave_LanternPost": 6500, "SM_Cave_RailStraight": 5500, "SM_Cave_RailBend": 5500,
        "SM_Cave_CrateStack": 5500, "SM_Cave_TimberArch": 8000, "SM_Cave_RockPillar": 9000, "SM_Rocket_LaunchPad": 9000, "SM_RocketMineSilo_Workshop": 9000}
 
 

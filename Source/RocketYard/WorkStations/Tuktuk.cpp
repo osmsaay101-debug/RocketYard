@@ -24,6 +24,7 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/TuktukRules.h"
 #include "WorkStations/TuktukShape.h"
@@ -597,6 +598,10 @@ FCollisionQueryParams ATuktuk::QueryParams() const
 	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
 		Params.AddIgnoredActor(*It); // people and guards are pushed aside, not driven against
+	}
+	if (const ACaveHopper* Hopper = ACaveHopper::OnBedOf(this))
+	{
+		Params.AddIgnoredActor(Hopper); // G-265: it drives along
 	}
 	for (const TWeakObjectPtr<UPrimitiveComponent>& Plant : Plants)
 	{
@@ -1459,7 +1464,7 @@ FText ATuktuk::GetInteractPrompt_Implementation() const
 		{
 			return RYUseKeys::Line(ERYUse::Use, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *ACaveOddity::Upper(OnBack->GetFindName()), CountLoad(), Settings().Capacity));
 		}
-		return FText::FromString(FString::Printf(TEXT("KASA (%d / %d)"), CountLoad(), Settings().Capacity));
+		return ACaveHopper::OnBedOf(this) ? INVTEXT("VAGONUN HAZNESİ YÜKLÜ") : FText::FromString(FString::Printf(TEXT("KASA (%d / %d)"), CountLoad(), Settings().Capacity));
 	}
 	const int32 Seat = FreeSeatNear(Hit.ImpactPoint);
 	return Seat == INDEX_NONE ? FText::FromString(TEXT("KOLTUKLAR DOLU"))

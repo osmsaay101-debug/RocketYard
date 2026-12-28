@@ -13,6 +13,7 @@
 #include "Tactile/RYTactileFX.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/RYRockChips.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Async/ParallelFor.h"
@@ -102,11 +103,6 @@ namespace
 	constexpr float ShardSeconds = 9.f;
 	/** The falling stones come this long after the tremor began */
 	constexpr float StonesAfter = 1.4f;
-	/** The cradle of the scale goes up, waits, comes down */
-	constexpr float TipUp = 1.3f;
-	constexpr float TipWait = 0.9f;
-	constexpr float TipDown = 1.2f;
-	constexpr float TipAngle = 58.f;
 
 	void TellMiner(const APawn* Prisoner, const FString& Text, ENotifySeverity Severity)
 	{
@@ -171,8 +167,8 @@ ADailyCave::ADailyCave()
 	CageLight->SetupAttachment(CageMesh);
 	CageLight->SetRelativeLocation(FVector(-40.f, 0.f, 225.f));
 	CageLight->SetIntensityUnits(ELightUnits::Candelas);
-	CageLight->SetIntensity(5.f);
-	CageLight->SetAttenuationRadius(520.f);
+	CageLight->SetIntensity(8.f);
+	CageLight->SetAttenuationRadius(620.f);
 	CageLight->SetLightColor(FLinearColor(1.f, 0.66f, 0.36f));
 	CageLight->SetCastShadows(false);
 	SteadyEye = CreateDefaultSubobject<UPostProcessComponent>(TEXT("SteadyEye"));
@@ -193,12 +189,10 @@ ADailyCave::ADailyCave()
 		return M;
 	};
 	constexpr float Station = FDailyCaveLayout::StationZ;
-	LeverMeshes.Add(Fixed(TEXT("LeverInCage"), TEXT("SM_CaveCage_Lever"), CageMesh, FVector(119.4f, 138.1f, 143.f), -90.f));
+	LeverMeshes.Add(Fixed(TEXT("LeverInCage"), TEXT("SM_CaveCage_Lever"), CageMesh, FVector(119.4f, 288.1f, 143.f), -90.f));
 	LeverMeshes.Add(Fixed(TEXT("LeverInHall"), TEXT("SM_CaveCage_Lever"), RootScene, FDailyCaveLayout::CallPost + FVector(13.f, 0.f, 128.f), 0.f));
 	LeverMeshes.Add(Fixed(TEXT("LeverAtStation"), TEXT("SM_CaveCage_Lever"), RootScene, FDailyCaveLayout::CallPost + FVector(13.f, 0.f, Station + 136.f), 0.f));
 	DeckMesh = Fixed(TEXT("StationDeck"), TEXT("SM_CaveStation_Deck"), RootScene, FVector(0.f, 0.f, Station), 0.f);
-	ChuteMesh = Fixed(TEXT("Chute"), TEXT("SM_CaveChute"), RootScene, FVector(470.f, 150.f, Station + 8.f), -90.f);
-	CradleMesh = Fixed(TEXT("ChuteCradle"), TEXT("SM_CaveChute_Cradle"), ChuteMesh, FVector(-62.f, 0.f, 62.f), 0.f);
 
 	// G-46: the rope the cage hangs from, and the winch over it where the station stands in a room of the map
 	auto Hanging = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset)
@@ -565,7 +559,7 @@ void ADailyCave::BringEverybodyToHall()
 	{
 		// Round the cage, away from the freight behind it
 		const float Angle = FMath::DegreesToRadians(-118.f + 34.f * (i % 8));
-		return GetActorTransform().TransformPosition(FVector(FMath::Cos(Angle) * 290.f, FMath::Sin(Angle) * 290.f, 108.f + 5.f * (i / 8)));
+		return GetActorTransform().TransformPosition(FVector(FMath::Cos(Angle) * 400.f, FMath::Sin(Angle) * 400.f, 108.f + 5.f * (i / 8)));
 	};
 	int32 Next = 0;
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
@@ -1153,6 +1147,9 @@ void ADailyCave::ShowDay()
 
 	WinchMesh->SetVisibility(bStationInRoom);
 	PulleyMesh->SetVisibility(bStationInRoom);
+	// G-264: in the hall of the island the rails run over its own floor up to the cage
+	DeckMesh->SetVisibility(!bStationInRoom);
+	DeckMesh->SetCollisionEnabled(bStationInRoom ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	ShowRope(GetLiftZ());
 
 	ShowCarts();
@@ -1287,11 +1284,6 @@ void ADailyCave::ShowRope(float LiftZ)
 	PulleyMesh->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(LiftZ / 55.f), 0.f, 0.f));
 }
 
-bool ADailyCave::IsChuteTipping() const
-{
-	return Now() - Works.TipStart < TipUp + TipWait + TipDown;
-}
-
 void ADailyCave::TickWorks(float Time)
 {
 	const float Z = GetLiftZ();
@@ -1300,14 +1292,6 @@ void ADailyCave::TickWorks(float Time)
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, Z));
 	}
 	ShowRope(Z);
-	const float Tip = Time - Works.TipStart;
-	const float Raised = Tip < TipUp ? FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Tip / TipUp, 0.f, 1.f), 2.f) : 1.f - FMath::SmoothStep(TipUp + TipWait, TipUp + TipWait + TipDown, Tip);
-	const FRotator Wanted(TipAngle * Raised, 0.f, 0.f);
-	if (!CradleMesh->GetRelativeRotation().Equals(Wanted, 0.01f))
-	{
-		CradleMesh->SetRelativeRotation(Wanted);
-	}
-
 	const bool bMoving = IsLiftMoving();
 	if (HasAuthority() && bMoving)
 	{
@@ -2153,20 +2137,38 @@ void ADailyCave::PutLastPrize(int32 Place)
 	}
 }
 
-bool ADailyCave::IsAtScale(const ACH_Prisoner* Who) const
+bool ADailyCave::IsAtQuotaStand(const ACH_Prisoner* Who)
 {
-	if (!Who)
+	if (!Who || !Who->GetWorld())
 	{
 		return false;
 	}
-	const FVector Off = CradleMesh->GetComponentLocation() - Who->GetPawnViewLocation();
-	const FVector Look = Who->GetController() ? Who->GetControlRotation().Vector() : Who->GetBaseAimRotation().Vector();
-	return Off.Size() < 260.0 && FVector::DotProduct(Off.GetSafeNormal(), Look) > 0.72;
+	FVector Start, End;
+	Who->GetInteractionTrace(Start, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(QuotaStandAim), false, Who);
+	Params.AddIgnoredActor(Who->GetCarriedActor());
+	FHitResult Hit;
+	return Who->GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) && Cast<AQuotaDropoffActor>(Hit.GetActor());
+}
+
+namespace
+{
+	/** G-265: who stands round the quota stand hears what came out */
+	void TellRound(const UWorld* World, const FVector& Where, const FString& Text, ENotifySeverity Severity)
+	{
+		for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+		{
+			if (FVector::Dist(It->GetActorLocation(), Where) < 3000.0)
+			{
+				TellMiner(*It, Text, Severity);
+			}
+		}
+	}
 }
 
 void ADailyCave::SellOddity(ACaveOddity* What, ACH_Prisoner* Who)
 {
-	if (!HasAuthority() || !IsValid(What) || !IsAtScale(Who) || IsChuteTipping())
+	if (!HasAuthority() || !IsValid(What))
 	{
 		return;
 	}
@@ -2178,8 +2180,8 @@ void ADailyCave::SellOddity(ACaveOddity* What, ACH_Prisoner* Who)
 	}
 	What->Destroy();
 	RYStats::Add(Who, ERYStat::Earned, Coins); // G-173
-	TellCave(FString::Printf(TEXT("KASAYA +%d! %s satıldı."), Coins, *CaveCapitals(Name)), ENotifySeverity::Success);
-	Multicast_Paid(Coins);
+	TellRound(GetWorld(), Who->GetActorLocation(), FString::Printf(TEXT("KASAYA +%d! %s satıldı."), Coins, *CaveCapitals(Name)), ENotifySeverity::Success);
+	Multicast_Paid(Who->GetActorLocation());
 }
 
 // =====================================================================================================================
@@ -2630,7 +2632,7 @@ void ADailyCave::PullLever(AController* Who)
 	{
 		const FVector P = CageMesh->GetComponentTransform().InverseTransformPosition(It->GetActorLocation());
 		UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(It->GetRootComponent());
-		if (FMath::Abs(P.X) < 168.0 && FMath::Abs(P.Y) < 148.0 && P.Z > 0.0 && P.Z < 270.0 && Body && !Body->GetAttachParent())
+		if (FMath::Abs(P.X) < 168.0 && FMath::Abs(P.Y) < 298.0 && P.Z > 0.0 && P.Z < 270.0 && Body && !Body->GetAttachParent())
 		{
 			Body->SetSimulatePhysics(false);
 			It->AttachToComponent(CageMesh, FAttachmentTransformRules::KeepWorldTransform);
@@ -2653,7 +2655,7 @@ void ADailyCave::ServerLift()
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		const FVector P = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-		if (FMath::Abs(P.X) < 205.0 && FMath::Abs(P.Y) < 190.0 && P.Z < Floor && Floor - P.Z < 230.f && P.Z < 330.0 && !It->IsSeated())
+		if (FMath::Abs(P.X) < 205.0 && FMath::Abs(P.Y) < 340.0 && P.Z < Floor && Floor - P.Z < 230.f && P.Z < 330.0 && !It->IsSeated())
 		{
 			const FVector Out = GetActorTransform().TransformVectorNoScale(FVector(P.X < -60.0 ? -1.0 : 1.0, 0.0, 0.0));
 			It->LaunchCharacter(Out * 620.0 + FVector(0.0, 0.0, 60.0), true, true);
@@ -2687,62 +2689,48 @@ namespace
 	}
 }
 
-void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
+int32 ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who, const FVector& Where)
 {
 	if (!HasAuthority() || !Hopper)
 	{
-		return;
+		return 0;
 	}
 	if (Hopper->LoadNow() == 0)
 	{
-		TellMiner(Who, TEXT("Hazne boş. Kaldırıp vagona geri tak."), ENotifySeverity::Info);
-		return;
+		TellMiner(Who, TEXT("Hazne boş."), ENotifySeverity::Info);
+		return 0;
 	}
-	if (Hopper->Finds.Num() == 0 && StoneDue(GetWorld(), Hopper->Stone) == 0)
+	const int32 Counted = StoneDue(GetWorld(), Hopper->Stone);
+	const int32 Rest = Hopper->Stone - Counted;
+	const int32 Pieces = Hopper->Finds.Num();
+	if (Counted == 0 && Pieces == 0)
 	{
-		TellMiner(Who, StoneRests(Hopper->Stone), ENotifySeverity::Info);
-		return;
+		TellMiner(Who, StoneRests(Rest), ENotifySeverity::Info);
+		return 0;
 	}
-	Works.TipStart = Now();
-	ForceNetUpdate();
-	TWeakObjectPtr<ACaveHopper> Weak(Hopper);
-	GetWorldTimerManager().SetTimer(PayTimer, FTimerDelegate::CreateWeakLambda(this, [this, Weak, Tipper = TWeakObjectPtr<ACH_Prisoner>(Who)]()
+	const int32 Worth = Counted * MakeStone(1).BaseValue + Hopper->FindsWorth(); // a cracked find is worth less (G-156)
+	const int32 Coins = FMath::RoundToInt(Worth * FMath::Max(1.f, Settings().CartValueFactor));
+	Hopper->TakeCounted(Counted); // first of all: it counts once
+	if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 	{
-		ACaveHopper* From = Weak.Get();
-		if (!From || From->LoadNow() == 0)
-		{
-			return;
-		}
-		const int32 Counted = StoneDue(GetWorld(), From->Stone); // asked again: somebody may have filled the quota meanwhile
-		const int32 Rest = From->Stone - Counted;
-		if (Counted == 0 && From->Finds.Num() == 0)
-		{
-			TellCave(StoneRests(Rest), ENotifySeverity::Info);
-			return;
-		}
-		const int32 Worth = Counted * MakeStone(1).BaseValue + From->FindsWorth(); // a cracked find is worth less (G-156)
-		const int32 Coins = FMath::RoundToInt(Worth * FMath::Max(1.f, Settings().CartValueFactor));
-		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
-		{
-			GM->ContributeToSharedVault(Coins);
-			GM->AddResourceToQuota(MakeStone(1).ItemId, Counted);
-		}
-		RYStats::Add(Tipper.Get(), ERYStat::Earned, Coins); // G-173: he who brought the cart out
-		TellCave(FString::Printf(TEXT("KASAYA +%d! %d taş, %d değerli parça (vagon primi yüzde %d)"), Coins, Counted, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
-		if (Rest > 0)
-		{
-			TellCave(StoneRests(Rest), ENotifySeverity::Info);
-		}
-		From->TakeCounted(Counted);
-		Multicast_Paid(Coins);
-	}), TipUp * 0.8f, false);
+		GM->ContributeToSharedVault(Coins);
+		GM->AddResourceToQuota(MakeStone(1).ItemId, Counted);
+	}
+	RYStats::Add(Who, ERYStat::Earned, Coins); // G-173: he who brought it here
+	TellRound(GetWorld(), Where, FString::Printf(TEXT("KASAYA +%d! %d taş, %d değerli parça (vagon primi yüzde %d)"), Coins, Counted, Pieces, FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
+	if (Rest > 0)
+	{
+		TellRound(GetWorld(), Where, StoneRests(Rest), ENotifySeverity::Info);
+	}
+	Multicast_Paid(Hopper->GetActorLocation());
+	return Coins;
 }
 
-void ADailyCave::Multicast_Paid_Implementation(int32 Coins)
+void ADailyCave::Multicast_Paid_Implementation(FVector_NetQuantize Where)
 {
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
-		const FVector At = CradleMesh->GetComponentLocation();
+		const FVector At = Where;
 		URYTactileFX::Puff(this, At, FVector::UpVector, PaleDust, 1.8f);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, At, 1.f, 0.5f);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, At, 0.8f, 0.7f);

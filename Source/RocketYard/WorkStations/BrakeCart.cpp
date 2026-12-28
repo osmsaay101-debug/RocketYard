@@ -28,6 +28,8 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/OddityLocal.h"
+#include "WorkStations/Tuktuk.h"
+#include "WorkStations/TuktukShape.h"
 
 namespace
 {
@@ -1488,7 +1490,7 @@ int32 ACaveHopper::FindsWorth() const
 bool ACaveHopper::IsOpen() const
 {
 	const ADailyCave* Cave = GetCave();
-	return Cave && Spot.Kind != EHopperPlace::Carried && !(Spot.Kind == EHopperPlace::OnCart && Cart->IsTipped()) && !(Spot.Kind == EHopperPlace::OnChute && Cave->IsChuteTipping());
+	return Cave && Spot.Kind != EHopperPlace::Carried && !(Spot.Kind == EHopperPlace::OnCart && Cart->IsTipped()) && !(Spot.Kind == EHopperPlace::OnTuktuk && Spot.Tuktuk && !Spot.Tuktuk->IsOnWheels());
 }
 
 bool ACaveHopper::IsHitBy(const FVector& From, const FVector& To, double Slack) const
@@ -1587,7 +1589,7 @@ ACaveHopper::EUse ACaveHopper::UseFor(const ACH_Prisoner* Who, const FVector& Hi
 {
 	const ADailyCave* Cave = GetCave();
 	const UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
-	if (!Cave || !Stash || !HandsAreFree(Who) || Spot.Kind == EHopperPlace::Carried || Cave->IsChuteTipping())
+	if (!Cave || !Stash || !HandsAreFree(Who) || Spot.Kind == EHopperPlace::Carried || (Spot.Kind == EHopperPlace::OnTuktuk && Spot.Tuktuk && (!Spot.Tuktuk->IsOnWheels() || FMath::Abs(Spot.Tuktuk->GetSpeed()) > 60.f)))
 	{
 		return EUse::Nothing;
 	}
@@ -1811,7 +1813,52 @@ void ACaveHopper::StealFrom(ACH_Prisoner* Who)
 	ForceNetUpdate();
 }
 
-EHopperPlace ACaveHopper::NextPlace() const
+ATuktuk* ACaveHopper::TuktukAtHand() const
+{
+	const ACH_Prisoner* Who = Spot.Carrier;
+	if (!Who)
+	{
+		return nullptr;
+	}
+	const FVector Front = Who->GetActorLocation() + Who->GetActorForwardVector() * 90.0;
+	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
+	{
+		// The point before him lies over the bed, or a step from it
+		const FVector On = It->GetActorTransform().InverseTransformPosition(Front);
+		const FVector2D Off(FMath::Max(FMath::Abs(On.X - (TuktukShape::BedFront + TuktukShape::BedBack) * 0.5) - (TuktukShape::BedFront - TuktukShape::BedBack) * 0.5, 0.0), FMath::Max(FMath::Abs(On.Y) - TuktukShape::HalfWide, 0.0));
+		if (It->IsOnWheels() && FMath::Abs(It->GetSpeed()) < 20.f && Off.Size() < 55.0 && On.Z > -20.0 && On.Z < 260.0)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+ACaveHopper* ACaveHopper::OnBedOf(const ATuktuk* Tuktuk)
+{
+	const ADailyCave* Cave = Tuktuk ? ADailyCave::Get(Tuktuk->GetWorld()) : nullptr;
+	ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr;
+	return Hopper && Hopper->Spot.Kind == EHopperPlace::OnTuktuk && Hopper->Spot.Tuktuk == Tuktuk ? Hopper : nullptr;
+}
+
+bool ACaveHopper::PutOnTuktuk(ATuktuk* Tuktuk)
+{
+	if (!HasAuthority() || !Tuktuk || !Tuktuk->IsOnWheels() || Tuktuk->CountLoad() > 0 || OnBedOf(Tuktuk))
+	{
+		return false;
+	}
+	Release();
+	Spot = FCaveHopperPlace();
+	Spot.Kind = EHopperPlace::OnTuktuk;
+	Spot.Tuktuk = Tuktuk;
+	Spot.At = FVector((TuktukShape::BedFront + TuktukShape::BedBack) * 0.5, 0.0, TuktukShape::BedFloor + 1.0);
+	ApplyPlace();
+	Multicast_Rattle(GetActorLocation(), 0.8f);
+	ForceNetUpdate();
+	return true;
+}
+
+EHopperPlace ACaveHopper::NextPlace(ATuktuk** OutTuktuk) const
 {
 	const ADailyCave* Cave = GetCave();
 	const ACH_Prisoner* Who = Spot.Carrier;
@@ -1819,12 +1866,15 @@ EHopperPlace ACaveHopper::NextPlace() const
 	{
 		return EHopperPlace::OnFloor;
 	}
-	const FVector Front = Who->GetActorLocation() + Who->GetActorForwardVector() * 90.0;
-	const FVector Bed = Cave->GetCradle()->GetComponentLocation() + Cave->GetCradle()->GetForwardVector() * 62.0;
-	if (FVector::Dist(Front, Bed) < 165.0 && !Cave->IsChuteTipping())
+	if (ATuktuk* Tuktuk = TuktukAtHand(); Tuktuk && Tuktuk->CountLoad() == 0) // G-265
 	{
-		return EHopperPlace::OnChute;
+		if (OutTuktuk)
+		{
+			*OutTuktuk = Tuktuk;
+		}
+		return EHopperPlace::OnTuktuk;
 	}
+	const FVector Front = Who->GetActorLocation() + Who->GetActorForwardVector() * 90.0;
 	if (!Cart->IsTipped() && Cart->IsStill() && FVector::Dist2D(Front, Cart->GetActorLocation()) < 150.0 && FMath::Abs(Front.Z - Cart->GetActorLocation().Z) < 170.0)
 	{
 		return EHopperPlace::OnCart;
@@ -1834,11 +1884,15 @@ EHopperPlace ACaveHopper::NextPlace() const
 
 FText ACaveHopper::CarryPrompt() const
 {
+	if (LoadNow() > 0 && ADailyCave::IsAtQuotaStand(Spot.Carrier))
+	{
+		return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ KOTAYA BOŞALT"));
+	}
 	switch (NextPlace())
 	{
-	case EHopperPlace::OnChute: return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ KASAYA BOŞALT"));
-	case EHopperPlace::OnCart:  return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ VAGONA TAK"));
-	default:                    return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ YERE BIRAK"));
+	case EHopperPlace::OnTuktuk: return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ TUKTUKA YÜKLE"));
+	case EHopperPlace::OnCart:   return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ VAGONA TAK"));
+	default:                     return RYUseKeys::Line(ERYUse::Hold, TuktukAtHand() ? TEXT("HAZNEYİ YERE BIRAK   (TUKTUKTA YÜK VAR)") : TEXT("HAZNEYİ YERE BIRAK"));
 	}
 }
 
@@ -1868,7 +1922,21 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	{
 		return;
 	}
-	const EHopperPlace Next = NextPlace();
+	if (LoadNow() > 0 && ADailyCave::IsAtQuotaStand(Carrier))
+	{
+		GetCave()->TipOut(this, Carrier, Carrier->GetActorLocation()); // G-265: it stays in his hands
+		return;
+	}
+	ATuktuk* Tuktuk = nullptr;
+	const EHopperPlace Next = NextPlace(&Tuktuk);
+	if (Next == EHopperPlace::OnTuktuk)
+	{
+		if (PutOnTuktuk(Tuktuk))
+		{
+			TellRider(Carrier, TEXT("Hazne tuktukta. Kota yerine götür, orada boşalt."), ENotifySeverity::Success);
+		}
+		return;
+	}
 	if (Next == EHopperPlace::OnFloor)
 	{
 		if (!PutOnFloor(false))
@@ -1883,10 +1951,6 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	ApplyPlace();
 	Multicast_Rattle(GetActorLocation(), 0.8f);
 	ForceNetUpdate();
-	if (Next == EHopperPlace::OnChute)
-	{
-		GetCave()->TipOut(this, Carrier);
-	}
 }
 
 void ACaveHopper::DropFrom(ACH_Prisoner* Carrier)
@@ -1987,9 +2051,13 @@ void ACaveHopper::ApplyPlace()
 		Parent = Cave->GetCage();
 		At = FTransform(FRotator(0.f, Spot.Yaw, 0.f), Spot.At);
 		break;
-	case EHopperPlace::OnChute:
-		Parent = Cave->GetCradle();
-		At = FTransform(FVector(62.0, 0.0, 1.0));
+	case EHopperPlace::OnTuktuk:
+		Parent = Spot.Tuktuk ? Spot.Tuktuk->GetBed() : nullptr;
+		if (!Parent)
+		{
+			return;
+		}
+		At = FTransform(FRotator(0.f, Spot.Yaw, 0.f), Spot.At);
 		break;
 	default:
 		At = FTransform(FRotator(0.f, Spot.Yaw, 0.f), Spot.At) * Cave->GetActorTransform();
@@ -2045,6 +2113,10 @@ void ACaveHopper::Tick(float DeltaSeconds)
 		{
 			PutOnFloor(true);
 		}
+	}
+	if (HasAuthority() && Spot.Kind == EHopperPlace::OnTuktuk && !IsValid(Spot.Tuktuk))
+	{
+		PutOnCart(); // the tuktuk is gone
 	}
 	ApplyPlace();
 	if (Spot.Kind == EHopperPlace::Carried && IsValid(Spot.Carrier))

@@ -21,16 +21,13 @@ V = unreal.Vector
 BIG, SMALL = (1.0, 0.42, 0.13), (1.0, 0.28, 0.09)
 # mesh: screen sizes of the LODs, collision boxes in cm (centre, size)
 MESHES = {
-    "SM_CaveCage": (BIG, [((0, 0, 4), (340, 300, 8)),                                      # floor
-                          ((0, 143.5, 140), (314, 13, 264)), ((0, -143.5, 140), (314, 13, 264)), ((-163.5, 0, 140), (13, 300, 264)),      # walls
-                          ((163, 142.75, 145), (14, 14.5, 290)), ((163, -142.75, 145), (14, 14.5, 290)),                                 # front posts
-                          ((0, 0, 283.5), (340, 300, 23)),                                 # roof
+    "SM_CaveCage": (BIG, [((0, 0, 4), (340, 600, 8)),                                      # floor
+                          ((0, 293.5, 140), (314, 13, 264)), ((0, -293.5, 140), (314, 13, 264)), ((-163.5, 0, 140), (13, 600, 264)),      # walls
+                          ((163, 292.75, 145), (14, 14.5, 290)), ((163, -292.75, 145), (14, 14.5, 290)),                                 # front posts
+                          ((0, 0, 283.5), (340, 600, 23)),                                 # roof
                           ((-129, 0, 35), (54, 132, 54))]),                                # buffer stop
     "SM_CaveCage_Lever": (SMALL, [((13, 0, 0), (30, 36, 51))]),
-    "SM_CaveStation_Deck": (BIG, [((408, 0, -3), (464, 660, 22)), ((197.5, 230, 63), (14, 188, 110)), ((197.5, -230, 63), (14, 188, 110))]),
-    "SM_CaveChute": (BIG, [((-4.5, 0, 27), (139, 160, 54)), ((-115, 0, 37.5), (92, 130, 75)), ((-160, 72, 80), (13, 13, 160)), ((-160, -72, 80), (13, 13, 160)),
-                           ((-160, 0, 145), (14, 160, 50)), ((-158, 0, 189), (20, 42, 42))]),
-    "SM_CaveChute_Cradle": (SMALL, [((62, 0, -3.5), (124, 112, 7)), ((62, 53, 5), (124, 6, 12)), ((62, -53, 5), (124, 6, 12))]),
+    "SM_CaveStation_Deck": (BIG, [((408, 0, -3), (464, 660, 22))]),
 }
 SLOTS = {"M_Mine_Timber": MINE + "Materials/MI_Mine_Timber", "M_Mine_Cage": MINE + "Materials/MI_Mine_Cage", "M_Road_Props": ROAD + "Materials/MI_Road_Props",
          "M_Road_ChainLink": ROAD + "Materials/M_Road_ChainLink", "M_Dorm_LampGlow": DORM + "Materials/M_Dorm_LampGlow"}
