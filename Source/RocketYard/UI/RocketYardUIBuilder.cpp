@@ -502,10 +502,10 @@ FSlateBrush FRocketYardUIBuilder::MakeRoundedBrush(const FLinearColor& FillColor
 	return Brush;
 }
 
-UBorder* FRocketYardUIBuilder::MakeGlassPanel(UWidgetTree* Tree, FName Name, const FLinearColor& RimColor, float CornerRadius)
+UBorder* FRocketYardUIBuilder::MakePlate(UWidgetTree* Tree, FName Name)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	Panel->SetBrush(MakeRoundedBrush(RYStyle::GlassFill, RimColor, CornerRadius, 1.f));
+	Panel->SetBrush(RYKit::Plate());
 	Panel->SetBrushColor(FLinearColor::White);
 	Panel->SetPadding(FMargin(0.f));
 	return Panel;
@@ -527,37 +527,4 @@ UTextBlock* FRocketYardUIBuilder::MakeHeading(UWidgetTree* Tree, FName Name, con
 	UTextBlock* Txt = MakeText(Tree, Name, InitialText, FontSize, Color);
 	Txt->SetAutoWrapText(false);
 	return Txt;
-}
-
-UBorder* FRocketYardUIBuilder::MakeKeyCap(UWidgetTree* Tree, FName Name, const FString& Key, bool bLit, const FLinearColor& Accent)
-{
-	UBorder* Cap = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	Cap->SetPadding(FMargin(7.f, 1.f, 7.f, 2.f));
-	Cap->SetHorizontalAlignment(HAlign_Center);
-	Cap->SetVerticalAlignment(VAlign_Center);
-	UTextBlock* Txt = MakeText(Tree, *FString::Printf(TEXT("%s_Txt"), *Name.ToString()), Key, 12, RYStyle::Warn);
-	Txt->SetAutoWrapText(false);
-	Txt->SetJustification(ETextJustify::Center);
-	Txt->SetShadowOffset(FVector2D::ZeroVector);
-	Cap->SetContent(Txt);
-	SetKeyCapLit(Cap, bLit, 0.f, Accent);
-	return Cap;
-}
-
-void FRocketYardUIBuilder::SetKeyCapLit(UBorder* Cap, bool bLit, float Glow, const FLinearColor& Accent)
-{
-	if (!Cap)
-	{
-		return;
-	}
-	const float G = FMath::Clamp(Glow, 0.f, 1.f);
-	const FLinearColor Fill = bLit ? FMath::Lerp(Accent * 0.80f, Accent, G) : RYStyle::KeyCapFill;
-	const FLinearColor Rim = bLit ? FLinearColor(1.f, 0.95f, 0.80f, 0.45f + 0.5f * G) : RYStyle::KeyCapRim;
-	FSlateBrush B = MakeRoundedBrush(RYStyle::WithAlpha(Fill, 1.f), Rim, 6.f, bLit ? 1.5f : 1.f);
-	Cap->SetBrush(B);
-	Cap->SetBrushColor(FLinearColor::White);
-	if (UTextBlock* Txt = Cast<UTextBlock>(Cap->GetContent()))
-	{
-		Txt->SetColorAndOpacity(FSlateColor(bLit ? RYStyle::WithAlpha(RYStyle::PanelFill, 1.f) : RYStyle::Warn));
-	}
 }

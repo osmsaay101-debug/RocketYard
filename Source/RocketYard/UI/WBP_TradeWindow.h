@@ -155,6 +155,7 @@ private:
 	UTextBlock* Txt_BuyName = nullptr;
 	UTextBlock* Txt_BuyPrice = nullptr;
 	UTextBlock* Txt_BuyNote = nullptr;
+	UTextBlock* Txt_BuyWhyNot = nullptr; // why the chosen goods are not sold to him yet
 	UTextBlock* Txt_SellName = nullptr;
 	UTextBlock* Txt_SellCount = nullptr;
 	UTextBlock* Txt_Count = nullptr;

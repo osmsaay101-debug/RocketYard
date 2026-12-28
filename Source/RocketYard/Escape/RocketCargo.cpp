@@ -115,7 +115,7 @@ float ARocketCargo::PaceOf(const ACH_Prisoner* Prisoner)
 
 FText ARocketCargo::GetInteractPrompt_Implementation() const
 {
-	return Place.Carrier ? FText::GetEmpty() : FText::FromString(FString::Printf(TEXT("[E] %s: al"), *RocketCargo::LabelOf(Number)));
+	return Place.Carrier ? FText::GetEmpty() : FText::FromString(FString::Printf(TEXT("[E] Al: %s"), *RocketCargo::LabelOf(Number)));
 }
 
 FText ARocketCargo::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -131,7 +131,7 @@ FText ARocketCargo::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::FromString(FString::Printf(TEXT("%s daha takılamaz, önce öncekiler   -   [E] Bırak"), *Label));
 	}
-	return FText::FromString(Spot && Spot->IsNear(Prisoner) ? FString::Printf(TEXT("[E] %s: tak"), *Label)
+	return FText::FromString(Spot && Spot->IsNear(Prisoner) ? FString::Printf(TEXT("[E] Tak: %s"), *Label)
 		: FString::Printf(TEXT("%s: %s   -   [E] Bırak"), *Label, ARocketFitSpot::WhereWords(Held->Number)));
 }
 

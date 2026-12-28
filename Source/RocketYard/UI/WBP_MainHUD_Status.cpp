@@ -55,7 +55,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	{
 		OS->SetHorizontalAlignment(HAlign_Center);
 		OS->SetVerticalAlignment(VAlign_Center);
-		OS->SetPadding(FMargin(12.f, 6.f));
+		OS->SetPadding(FMargin(12.f, 4.f, 14.f, 8.f)); // the plate's own shadow is below
 	}
 	if (Tex_CashIcon)
 	{
@@ -241,7 +241,7 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	WorkTally.Build(WidgetTree, TEXT("WorkTally"), 27.f, RYScrap::Ink);
+	WorkTally.Build(WidgetTree, TEXT("WorkTally"), 27.f, RYScrap::Pen);
 	if (UHorizontalBoxSlot* S = WorkRow->AddChildToHorizontalBox(WorkTally.Root))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -262,19 +262,20 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	WorkBar->SetContent(WorkGroove);
 	WorkFill = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorkFill"));
 	WorkFill->SetBrush(RYScrap::Paint());
-	WorkFill->SetBrushColor(RYScrap::Turquoise);
+	WorkFill->SetBrushColor(RYScrap::TonePaint(ERYTactileHudTone::Neutral));
 	WorkFill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
 	WorkGroove->SetContent(WorkFill);
 
-	// 3B. Warning stamp below the crosshair: red paint
-	Txt_HazardStamp = RYScrap::Text(WidgetTree, TEXT("Txt_HazardStamp"), 21, RYScrap::Cream);
+	// 3B. Warning stamp below the crosshair: red tin
+	Txt_HazardStamp = RYScrap::Text(WidgetTree, TEXT("Txt_HazardStamp"), 21, RYScrap::Pen);
 	Txt_HazardStamp->SetText(FText::FromString(TEXT("GİRİLMEZ")));
 	Txt_HazardStamp->SetJustification(ETextJustify::Center);
-	UOverlay* HazardStamp = WrapInPanel(TEXT("HazardStamp"), Txt_HazardStamp, FMargin(34.f, 7.f, 38.f, 10.f), RYStyle::Bad);
+	UOverlay* HazardStamp = WrapInPanel(TEXT("HazardStamp"), Txt_HazardStamp, FMargin(30.f, 9.f, 32.f, 13.f));
 	if (UImage* Bg = Cast<UImage>(HazardStamp->GetChildAt(0)))
 	{
-		Bg->SetBrush(RYScrap::Paint());
-		Bg->SetColorAndOpacity(RYScrap::Red);
+		FSlateBrush Tin;
+		RYKit::Button(RYStyle::BadFill, Tin, 0.6f);
+		Bg->SetBrush(Tin);
 	}
 	HazardStamp->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
 	HazardStamp->SetRenderTransformAngle(-1.5f);

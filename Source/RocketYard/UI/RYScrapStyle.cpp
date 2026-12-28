@@ -7,36 +7,11 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/TextBlock.h"
-#include "Engine/Font.h"
-#include "Engine/FontFace.h"
 #include "Engine/Texture2D.h"
-#include "Fonts/CompositeFont.h"
 #include "UI/RYKit.h"
-#include "UI/RocketYardUIBuilder.h"
-#include "UObject/Package.h"
 
 namespace
 {
-	FSlateFontInfo MakeScrapFont(TWeakObjectPtr<UFont>& Kept, const TCHAR* FacePath, const TCHAR* Name, int32 Size)
-	{
-		if (!Kept.IsValid())
-		{
-			UFontFace* Face = LoadObject<UFontFace>(nullptr, FacePath);
-			if (!Face)
-			{
-				return FRocketYardUIBuilder::GameFont(Size);
-			}
-			UFont* Font = NewObject<UFont>(GetTransientPackage(), FName(Name));
-			Font->FontCacheType = EFontCacheType::Runtime;
-			FTypefaceEntry Entry(FName(TEXT("Regular")));
-			Entry.Font = FFontData(Face);
-			Font->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Add(Entry);
-			Font->AddToRoot(); // for the whole run, like the game's own font
-			Kept = Font;
-		}
-		return FSlateFontInfo(Kept.Get(), Size, FName(TEXT("Regular")));
-	}
-
 	UTexture2D* ScrapTexture(const TCHAR* Name)
 	{
 		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/Theme/Scrap/T_Scrap_%s.T_Scrap_%s"), Name, Name));
@@ -62,42 +37,20 @@ FString Upper(FString Line)
 		switch (Tone)
 		{
 		case ERYTactileHudTone::Good: return Green;
-		case ERYTactileHudTone::Warn: return Yellow;
-		case ERYTactileHudTone::Bad:  return Red;
-		default:                      return Turquoise;
+		case ERYTactileHudTone::Warn: return RYStyle::Warn;
+		case ERYTactileHudTone::Bad:  return RYStyle::FromSRGB(214, 78, 66);
+		default:                      return RYStyle::TextDim;
 		}
-	}
-
-	FLinearColor ToneLetters(ERYTactileHudTone Tone)
-	{
-		return Tone == ERYTactileHudTone::Warn ? Ink : Cream;
 	}
 
 	FSlateFontInfo TitleFont(int32 Size)
 	{
-		static TWeakObjectPtr<UFont> Kept;
-		return MakeScrapFont(Kept, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Bold.FF_RocketYard_Bold"), TEXT("RYScrapTitleFont"), Size);
+		return FRocketYardUIBuilder::GameFont(FMath::RoundToInt(Size * 0.92f));
 	}
 
 	FSlateFontInfo BodyFont(int32 Size)
 	{
-		static TWeakObjectPtr<UFont> Kept;
-		return MakeScrapFont(Kept, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Clean.FF_RocketYard_Clean"), TEXT("RYScrapBodyFont"), Size);
-	}
-
-	FSlateBrush Box(const TCHAR* Name, const FMargin& Margin, float Scale)
-	{
-		UTexture2D* Texture = ScrapTexture(Name);
-		if (!Texture)
-		{
-			return FRocketYardUIBuilder::MakeRoundedBrush(FromHex(0xC9A06B), Ink, 3.f, 1.5f); // the pictures are missing: plain card
-		}
-		FSlateBrush Brush;
-		Brush.SetResourceObject(Texture);
-		Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY()) * Scale;
-		Brush.DrawAs = ESlateBrushDrawType::Box;
-		Brush.Margin = Margin;
-		return Brush;
+		return FRocketYardUIBuilder::GameFont(FMath::Max(9, FMath::RoundToInt(Size * 0.78f)));
 	}
 
 	FSlateBrush Picture(const TCHAR* Name, float Height, int32 Frame, int32 Frames)
@@ -118,11 +71,11 @@ FString Upper(FString Line)
 		return Brush;
 	}
 
-	FSlateBrush Card()      { return Box(TEXT("Card"), FMargin(0.11f, 0.2f), 0.8f); }
-	FSlateBrush CardStrip() { return Box(TEXT("Strip"), FMargin(0.08f, 0.42f), 0.8f); }
-	FSlateBrush Tape()      { return Box(TEXT("Tape"), FMargin(0.12f, 0.3f), 0.9f); }
-	FSlateBrush Paint()     { return Box(TEXT("Paint"), FMargin(0.24f, 0.3f), 0.8f); }
-	FSlateBrush Groove()    { return Box(TEXT("Groove"), FMargin(0.06f, 0.4f), 0.8f); }
+	FSlateBrush Card()      { return RYKit::Plate(0.72f); }
+	FSlateBrush CardStrip() { return RYKit::Plate(0.6f); }
+	FSlateBrush Tape()      { return RYKit::Tape(0.5f); }
+	FSlateBrush Paint()     { return FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 4.f, 0.f); }
+	FSlateBrush Groove()    { return FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::WithAlpha(RYStyle::GlassRim, 0.6f), 5.f, 1.f); }
 
 	UTextBlock* Text(UWidgetTree* Tree, FName Name, int32 Size, const FLinearColor& Color, bool bTitle)
 	{
@@ -151,11 +104,10 @@ FString Upper(FString Line)
 	UBorder* PaintedLine(UWidgetTree* Tree, FName Name, int32 Size, UTextBlock** OutText)
 	{
 		UBorder* Line = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-		Line->SetBrush(Paint());
-		Line->SetPadding(FMargin(26.f, 3.f, 30.f, 5.f));
+		Line->SetPadding(FMargin(20.f, 6.f, 22.f, 9.f)); // the plate's own shadow is on the right and below
 		Line->SetHorizontalAlignment(HAlign_Center);
 		Line->SetVerticalAlignment(VAlign_Center);
-		UTextBlock* Txt = Text(Tree, *FString::Printf(TEXT("%s_Txt"), *Name.ToString()), Size, Cream);
+		UTextBlock* Txt = Text(Tree, *FString::Printf(TEXT("%s_Txt"), *Name.ToString()), Size, Pen);
 		Line->SetContent(Txt);
 		PaintLine(Line, ERYTactileHudTone::Neutral);
 		if (OutText)
@@ -169,10 +121,14 @@ FString Upper(FString Line)
 	{
 		if (Line)
 		{
-			Line->SetBrushColor(TonePaint(Tone));
+			FSlateBrush Tin;
+			RYKit::Button(Tone == ERYTactileHudTone::Good ? RYStyle::GoodFill : Tone == ERYTactileHudTone::Warn ? RYStyle::Warn : Tone == ERYTactileHudTone::Bad ? RYStyle::BadFill
+				: RYStyle::GlassFillHi, Tin, 0.5f);
+			Line->SetBrush(Tin);
+			Line->SetBrushColor(FLinearColor::White);
 			if (UTextBlock* Txt = Cast<UTextBlock>(Line->GetContent()))
 			{
-				Txt->SetColorAndOpacity(FSlateColor(ToneLetters(Tone)));
+				Txt->SetColorAndOpacity(FSlateColor(Tone == ERYTactileHudTone::Warn ? Ink : Pen));
 			}
 		}
 	}

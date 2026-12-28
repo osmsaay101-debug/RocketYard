@@ -51,20 +51,20 @@ TSharedRef<SWidget> UWBP_SportsHUD::RebuildWidget()
 			}
 			return T;
 		};
-		Txt_Red = Number(TEXT("Txt_SportsRed"), RYScrap::Red);
+		Txt_Red = Number(TEXT("Txt_SportsRed"), RYScrap::FromHex(0xFF8A78));
 		UVerticalBox* Middle = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SportsMiddle"));
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Middle))
 		{
 			S->SetPadding(FMargin(16.f, 0.f, 16.f, 0.f));
 			S->SetVerticalAlignment(VAlign_Center);
 		}
-		Txt_Clock = RYScrap::Text(WidgetTree, TEXT("Txt_SportsClock"), 19, RYScrap::Ink, true);
+		Txt_Clock = RYScrap::Text(WidgetTree, TEXT("Txt_SportsClock"), 19, RYScrap::Pen, true);
 		Txt_Clock->SetJustification(ETextJustify::Center);
 		Middle->AddChildToVerticalBox(Txt_Clock);
-		Txt_Under = RYScrap::Text(WidgetTree, TEXT("Txt_SportsUnder"), 15, RYScrap::InkDim);
+		Txt_Under = RYScrap::Text(WidgetTree, TEXT("Txt_SportsUnder"), 15, RYScrap::PenDim);
 		Txt_Under->SetJustification(ETextJustify::Center);
 		Middle->AddChildToVerticalBox(Txt_Under);
-		Txt_Blue = Number(TEXT("Txt_SportsBlue"), RYScrap::FromHex(0x24508C));
+		Txt_Blue = Number(TEXT("Txt_SportsBlue"), RYScrap::FromHex(0x8FC0FF));
 
 		UTextBlock* News = nullptr;
 		NewsLine = RYScrap::PaintedLine(WidgetTree, TEXT("SportsNews"), 20, &News);

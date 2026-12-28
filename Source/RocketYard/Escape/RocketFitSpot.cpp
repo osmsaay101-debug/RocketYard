@@ -372,7 +372,7 @@ FText ARocketFitSpot::GetInteractPrompt_Implementation() const
 	const APC_PrisonerController* Local = GetWorld() ? Cast<APC_PrisonerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
 	if (Fit.bHung || Site->HasFreeParts(Local))
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] %s: tak"), *Label));
+		return FText::FromString(FString::Printf(TEXT("[E] Tak: %s"), *Label));
 	}
 	return FText::FromString(FString::Printf(TEXT("%s buraya takılacak"), *Label));
 }

@@ -80,8 +80,8 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Se
 	const int32 Serial = ++NoticeSerial;
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("Notice_%d"), Serial));
 	const FLinearColor Accent = NoticeAccent(Severity);
-	Root->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, Severity == ENotifySeverity::Info ? RYStyle::GlassRim : RYStyle::WithAlpha(Accent, 0.6f), 10.f, 1.5f));
-	Root->SetPadding(FMargin(12.f, 9.f, 18.f, 9.f));
+	Root->SetBrush(RYKit::Plate(0.55f)); // the strip on its left says how bad it is
+	Root->SetPadding(FMargin(16.f, 9.f, 22.f, 13.f));
 
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("NoticeRow_%d"), Serial));
 	Root->SetContent(Row);

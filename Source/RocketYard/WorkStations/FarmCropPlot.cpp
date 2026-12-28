@@ -220,9 +220,9 @@ FText AHarvestBundlePickup::GetInteractPrompt_Implementation() const
 		const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
 			? CustomDroppedItem.ItemId.ToString()
 			: CustomDroppedItem.DisplayName.ToString();
-		return FText::FromString(FString::Printf(TEXT("[E] Çalınan eşyayı geri al (%s)"), *Label));
+		return FText::FromString(FString::Printf(TEXT("[E] Geri al: %s"), *Label));
 	}
-	return FText::FromString(TEXT("[E] Mısırı al (+1)"));
+	return FText::FromString(TEXT("[E] Al: Mısır (+1)"));
 }
 
 void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
@@ -2242,7 +2242,7 @@ FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(bGolden ? TEXT("[E] Altın koçan: tut ve çek") : TEXT("[E] Tut ve çek"));
+	return FText::FromString(bGolden ? TEXT("[E] Tut ve çek: Altın koçan") : TEXT("[E] Tut ve çek: Mısır"));
 }
 
 // ============================================================================
@@ -2418,7 +2418,7 @@ FText AContrabandWeedPickup::GetInteractPrompt_Implementation() const
 		return FText::GetEmpty();
 	}
 	const FInventoryItemData Info = MakeWeedItemData(StrainType);
-	return FText::FromString(FString::Printf(TEXT("[E] %s topla (kaçak ~$%d)"), *Info.DisplayName.ToString(), Info.BaseValue));
+	return FText::FromString(FString::Printf(TEXT("[E] Topla: %s (kaçak ~$%d)"), *Info.DisplayName.ToString(), Info.BaseValue));
 }
 
 // ============================================================================

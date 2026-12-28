@@ -189,8 +189,8 @@ void UWBP_TradeWindow::BuildLayout()
 void UWBP_TradeWindow::BuildTop(UCanvasPanel* Table, const FString& Title)
 {
 	// The money as the game screen has it
-	UBorder* Money = RYUI::MakeGlassPanel(WidgetTree, TEXT("TradeMoney"));
-	Money->SetPadding(FMargin(16.f, 0.f));
+	UBorder* Money = RYUI::MakePlate(WidgetTree, TEXT("TradeMoney"));
+	Money->SetPadding(FMargin(16.f, 0.f, 18.f, 4.f));
 	Money->SetHorizontalAlignment(HAlign_Center);
 	Money->SetVerticalAlignment(VAlign_Center);
 	Put(Table, Money, FVector2D(204.0, 74.0), FVector2D(368.0, 72.0));
@@ -342,6 +342,11 @@ void UWBP_TradeWindow::BuildBuyPage(UVerticalBox* BuyPage)
 	AddV(BuyPage, Txt_BuyNote)->SetHorizontalAlignment(HAlign_Center);
 	AddV(BuyPage, Make<USpacer>(WidgetTree, TEXT("BuySpace")), 0.f, true);
 
+	Txt_BuyWhyNot = Line(WidgetTree, TEXT("Txt_BuyWhyNot"), 17, RYStyle::Warn); // G-240: collapsed while there is no reason
+	Txt_BuyWhyNot->SetAutoWrapText(true);
+	Txt_BuyWhyNot->SetJustification(ETextJustify::Center);
+	Txt_BuyWhyNot->SetVisibility(ESlateVisibility::Collapsed);
+	AddV(BuyPage, Txt_BuyWhyNot)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 	Btn_Buy = RYUI::MakeFlatButton(WidgetTree, TEXT("Btn_Buy"), TEXT("SATIN AL"), 23, RYStyle::Accent);
 	USettingsPanelClick* Click = MakeClick([this]() { SendPurchase(); });
 	Btn_Buy->OnClicked.AddDynamic(Click, &USettingsPanelClick::HandleClicked);

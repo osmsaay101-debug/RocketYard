@@ -752,7 +752,7 @@ FText ADormCanteen::GetInteractPrompt_Implementation() const
 	if (Row && Prisoner && Row->Kind == ECanteenKind::Tea)
 	{
 		return !HoldsGlass(Prisoner) ? FText::FromString(Row->DisplayName.ToString() + TEXT(": masadaki boş bardağı getir"))
-			: !CanFill(*TreatOf(Prisoner), LookedAt) ? FText::FromString(TEXT("Bardağın dolu")) : RYUseKeys::Line(ERYUse::Use, Row->DisplayName.ToString() + TEXT(" Doldur"));
+			: !CanFill(*TreatOf(Prisoner), LookedAt) ? FText::FromString(TEXT("Bardağın dolu")) : RYUseKeys::Line(ERYUse::Use, TEXT("Doldur: ") + Row->DisplayName.ToString());
 	}
 	if (!IsOpenNow())
 	{
@@ -764,7 +764,7 @@ FText ADormCanteen::GetInteractPrompt_Implementation() const
 	}
 	const FString Name = Row->DisplayName.ToString();
 	return Prisoner->GetStashComponent()->PersonalBlackMarketCoins < Row->Price ? FText::FromString(FString::Printf(TEXT("%s: $%d lazım"), *Name, Row->Price))
-		: RYUseKeys::Line(ERYUse::Use, FString::Printf(TEXT("%s Al ($%d)"), *Name, Row->Price));
+		: RYUseKeys::Line(ERYUse::Use, FString::Printf(TEXT("Al: %s ($%d)"), *Name, Row->Price));
 }
 
 // =====================================================================================================================
@@ -1287,5 +1287,5 @@ FText ACanteenItem::GetInteractPrompt_Implementation() const
 	{
 		return RYUseKeys::Line(ERYUse::Take, TEXT("Boş Bardağı Al"));
 	}
-	return RYUseKeys::Line(ERYUse::Take, Row->DisplayName.ToString() + (Row->Kind == ECanteenKind::Cigarette ? FString::Printf(TEXT(" Al (%d sigara)"), static_cast<int32>(UsesLeft)) : TEXT(" Al")));
+	return RYUseKeys::Line(ERYUse::Take, TEXT("Al: ") + Row->DisplayName.ToString() + (Row->Kind == ECanteenKind::Cigarette ? FString::Printf(TEXT(" (%d sigara)"), static_cast<int32>(UsesLeft)) : FString()));
 }
