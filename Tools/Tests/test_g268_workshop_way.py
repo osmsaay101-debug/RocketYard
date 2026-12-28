@@ -103,7 +103,7 @@ def pull(k, outer):
 
 def press(k, outer):
     look(k, lever(outer).get_actor_location())
-    L.press_use_key(srv(k).get_component_by_class(unreal.COMP_PrisonerInteraction))
+    L.press_use_key(T.pawn(k).get_component_by_class(unreal.COMP_PrisonerInteraction))
 
 
 def state(name, is_open):
@@ -133,7 +133,7 @@ T.run("g268_workshop_way", [
     (1.0, same), (0.2, lambda: T.shot(1, "fewer_stones")),
     ("until", 70, dig(None), "all stones are broken"), (1.5, gone), (0.2, lambda: T.shot(1, "way_open")),
     (0.2, lambda: pull(0, True)), (1.0, lambda: press(0, True)), (4.0, lambda: state("the host pulled the lantern", True)), (0.1, fits), (0.2, lambda: T.shot(0, "door_open")),
-    (0.2, lambda: pull(1, False)), (1.0, lambda: press(1, False)), (4.5, lambda: state("the guest pulled the lever inside", False)),
+    (0.2, lambda: pull(1, False)), (1.0, lambda: look(1, lever(False).get_actor_location())), (0.8, lambda: T.shot(1, "lever")), (0.4, lambda: press(1, False)), (4.5, lambda: state("the guest pulled the lever inside", False)),
     (0.2, lambda: press(1, False)), (4.0, lambda: state("and once more", True)),
     (0.2, aside), (1.5, lambda: T.shot(0, "workshop")), (0.5, lambda: T.shot(1, "workshop")),
 ])

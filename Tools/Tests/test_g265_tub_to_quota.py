@@ -66,6 +66,7 @@ def pictures():
     T.capture(0, V(-1250, 4100, 460), V(-1060, 4660, 380), "furnace")
     T.capture(0, V(-2150, 2550, 430), V(-2560, 2760, 330), "tool_rack")
     T.capture(0, in_cage(420, 260, 330), in_cage(0, 0, 380), "ropes")
+    T.capture(0, in_cage(330, 200, 640), in_cage(0, 0, 640), "winch")
 
 
 # ---- the elevator
@@ -83,6 +84,7 @@ def c_ride():
     z = cage().get_world_location().z
     T.check("the elevator took both along", abs(z - S["z"]) > 700 and all(abs(srv(k).get_actor_location().z - z) < 160 for k in (0, 1)),
             "cage %.0f -> %.0f, players %s" % (S["z"], z, [round(srv(k).get_actor_location().z) for k in (0, 1)]))
+    T.capture(0, in_cage(130, 230, 340), in_cage(0, 0, 450), "ropes_below")
 
 
 # ---- the box
