@@ -18,6 +18,7 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import place_dorm_west_g27 as base  # noqa: E402  (materials graph, texture import, instances)
+import shore_waves_g271 as shore  # noqa: E402
 from place_dorm_west_g27 import DEST, EAL, MATS, MEL, SRC, TEXS, V, Graph  # noqa: E402
 
 base.TAG = TAG = "G29"
@@ -95,6 +96,46 @@ class G(Graph):
         return [self.tex(t + c, c, "T_Dorm_%s_%s" % (t, c), uv) for c in ("BC", "N", "ORM")]
 
 
+def do_terrain():
+    # ground: grass, trodden earth, dry and wet sand by the mask; the borders follow the grains of the textures
+    g = G("M_Dorm_Terrain")
+    plain, shared = g.node, unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS          # one sampler for all: 16 is the most there can be
+    g.node = lambda cls, *q, **o: plain(cls, *q, **(dict(o, sampler_source=shared) if cls == "TextureSampleParameter2D" else o))
+    uv = g.node("TextureCoordinate")
+    xy, z = g.pos()
+    x0, x1, y0, y1 = LAYOUT["mask_box"]
+    muv = g.op("Divide", g.op("Subtract", xy, g.node("Constant2Vector", r=x0, g=y0)), g.node("Constant2Vector", r=x1 - x0, g=y1 - y0))
+    m = g.masks("T_DormIsland_Mask", muv)
+    s = {k: g.set_of(k, uv) for k in ("IslandGrass", "Dirt", "BeachSand", "WetSand")}
+
+    def border(channel, k, sharp):
+        grain = g.op("Multiply", g.op("Subtract", s[k][2], 0.75, "R"), 0.8)
+        n = g.node("Saturate")
+        g.link(g.op("Add", g.op("Multiply", g.op("Subtract", g.op("Add", m, grain, channel), 0.5), sharp), 0.5), n)
+        return n
+    wet, bare, green = border("B", "BeachSand", 1.6), border("G", "Dirt", 3.0), border("R", "IslandGrass", 3.5)
+    out = []
+    for i, ch in ((0, "RGB"), (1, "RGB"), (2, "G"), (2, "R")):
+        sand = g.lerp(s["BeachSand"][i], s["WetSand"][i], wet, ch, ch)
+        lawn = g.op("Multiply", s["IslandGrass"][0], g.rgb(0.92, 0.70, 0.95), "RGB") if i == 0 else s["IslandGrass"][i]   # sunburnt, not neon
+        turf = g.lerp(lawn, s["Dirt"][i], bare, "" if i == 0 else ch, ch)
+        out.append(g.lerp(sand, turf, green))
+    far, near = g.masks("T_Dorm_Macro", g.op("Divide", xy, 1820.0)), g.masks("T_Dorm_Macro", g.op("Divide", xy, 530.0))
+    col = g.tint(out[0], (0.66, 0.66, 0.60), g.ramp(far, 0.35, 0.75, "R"))         # big soft patches hide the tiles
+    col = g.tint(col, (0.80, 0.80, 0.74), g.ramp(near, 0.45, 0.8, "G"))
+    # G-271: the waves
+    p = g.node("AppendVector")
+    g.link(xy, p, "A")
+    g.link(z, p, "B")
+    code = shore.STEPS + "float3 col = Col, off = float3(Nrm.xy, 0); float rough = Rgh, ao = Occ, spec = 0.5;\n[branch] if (P.z < 250.0)\n{\n" + shore.WAVE + (
+        "#define ON (1.0 - Green)\n") + shore.SAND + "\n}\nNormal = normalize(float3(off.xy, Nrm.z)); Rough = rough; Ao = ao; Spec = spec;\nreturn col;"
+    c = shore.custom(g, code, [("P", p, ""), ("Col", col, ""), ("Nrm", out[1], ""), ("Rgh", out[2], ""), ("Occ", out[3], ""), ("Green", green, "")] + shore.add_inputs(g),
+                     (("Normal", 3), ("Rough", 1), ("Ao", 1), ("Spec", 1)))
+    for prop, pin in (("BASE_COLOR", "return"), ("NORMAL", "Normal"), ("ROUGHNESS", "Rough"), ("AMBIENT_OCCLUSION", "Ao"), ("SPECULAR", "Spec")):
+        g.out(c, prop, pin)
+    g.save()
+
+
 def do_mats():
     base.import_textures(sorted(set(TILES)) + ["T_DormIsland_Mask", "T_Dorm_Macro"])
     for n in ("T_Dorm_Macro", "T_DormIsland_Mask"):
@@ -129,35 +170,7 @@ def do_mats():
     g.out(g.op("Multiply", orm, g.op("Subtract", 1.0, g.op("Multiply", crack, 0.6)), "R"), "AMBIENT_OCCLUSION")
     g.save()
 
-    # ground: grass, trodden earth, dry and wet sand by the mask; the borders follow the grains of the textures
-    g = G("M_Dorm_Terrain")
-    uv = g.node("TextureCoordinate")
-    xy, z = g.pos()
-    x0, x1, y0, y1 = LAYOUT["mask_box"]
-    muv = g.op("Divide", g.op("Subtract", xy, g.node("Constant2Vector", r=x0, g=y0)), g.node("Constant2Vector", r=x1 - x0, g=y1 - y0))
-    m = g.masks("T_DormIsland_Mask", muv)
-    s = {k: g.set_of(k, uv) for k in ("IslandGrass", "Dirt", "BeachSand", "WetSand")}
-
-    def border(channel, k, sharp):
-        grain = g.op("Multiply", g.op("Subtract", s[k][2], 0.75, "R"), 0.8)
-        n = g.node("Saturate")
-        g.link(g.op("Add", g.op("Multiply", g.op("Subtract", g.op("Add", m, grain, channel), 0.5), sharp), 0.5), n)
-        return n
-    wet, bare, green = border("B", "BeachSand", 1.6), border("G", "Dirt", 3.0), border("R", "IslandGrass", 3.5)
-    out = []
-    for i, ch in ((0, "RGB"), (1, "RGB"), (2, "G"), (2, "R")):
-        sand = g.lerp(s["BeachSand"][i], s["WetSand"][i], wet, ch, ch)
-        lawn = g.op("Multiply", s["IslandGrass"][0], g.rgb(0.92, 0.70, 0.95), "RGB") if i == 0 else s["IslandGrass"][i]   # sunburnt, not neon
-        turf = g.lerp(lawn, s["Dirt"][i], bare, "" if i == 0 else ch, ch)
-        out.append(g.lerp(sand, turf, green))
-    far, near = g.masks("T_Dorm_Macro", g.op("Divide", xy, 1820.0)), g.masks("T_Dorm_Macro", g.op("Divide", xy, 530.0))
-    col = g.tint(out[0], (0.66, 0.66, 0.60), g.ramp(far, 0.35, 0.75, "R"))         # big soft patches hide the tiles
-    col = g.tint(col, (0.80, 0.80, 0.74), g.ramp(near, 0.45, 0.8, "G"))
-    g.out(col, "BASE_COLOR")
-    g.out(out[1], "NORMAL")
-    g.out(out[2], "ROUGHNESS")
-    g.out(out[3], "AMBIENT_OCCLUSION")
-    g.save()
+    do_terrain()
 
     # plants: a baked set, light through the leaves, wind that bends with the height and shakes the tips
     g = G("M_Dorm_Foliage")
