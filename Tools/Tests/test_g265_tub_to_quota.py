@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 V, CAT = unreal.Vector, unreal.ItemCategory
-WAY = [(-1800, 6000), (-1800, 4300), (-1800, 2600), (-1800, 1200), (-1800, 200), (-1800, -900)]
+WAY = [(-1800, 4760), (-1800, 4000), (-1800, 2600), (-1800, 1200), (-1800, 200), (-1800, -900)]
 S = {}
 
 
@@ -58,6 +58,16 @@ def vault():
     return T.gs(0).get_editor_property("shared_vault_coins")
 
 
+def pictures():
+    """In the morning the elevator waits up here with the cart in it"""
+    T.capture(0, V(-1700, 2900, 480), V(-2400, 3650, 380), "elevator")
+    T.capture(0, V(-1800, 2350, 480), V(-1800, 4600, 300), "hall_from_entrance")
+    T.capture(0, V(-1800, 5000, 420), V(-1800, 2600, 300), "hall_from_back")
+    T.capture(0, V(-1250, 4100, 460), V(-1060, 4660, 380), "furnace")
+    T.capture(0, V(-2150, 2550, 430), V(-2560, 2760, 330), "tool_rack")
+    T.capture(0, in_cage(420, 260, 330), in_cage(0, 0, 380), "ropes")
+
+
 # ---- the elevator
 def s_cage():
     S["z"] = cage().get_world_location().z
@@ -73,20 +83,27 @@ def c_ride():
     z = cage().get_world_location().z
     T.check("the elevator took both along", abs(z - S["z"]) > 700 and all(abs(srv(k).get_actor_location().z - z) < 160 for k in (0, 1)),
             "cage %.0f -> %.0f, players %s" % (S["z"], z, [round(srv(k).get_actor_location().z) for k in (0, 1)]))
-    T.capture(0, V(-1700, 2900, 480), V(-2400, 3650, 380), "elevator")
-    T.capture(0, V(-1800, 2350, 480), V(-1800, 4600, 300), "hall_from_entrance")
-    T.capture(0, V(-1800, 5000, 420), V(-1800, 2600, 300), "hall_from_back")
-    T.capture(0, V(-1250, 4100, 460), V(-1060, 4660, 380), "furnace")
-    T.capture(0, V(-2150, 2550, 430), V(-2560, 2760, 330), "tool_rack")
 
 
 # ---- the box
+def s_free():
+    unreal.RYTestLibrary.call_later(T.pawn(1).get_component_by_class(unreal.COMP_PrisonerTools), "Server_EquipToolSlot 0", 0.0)
+    t = tub()
+    put(1, t.get_actor_location() + t.get_actor_right_vector() * 110 + V(0, 0, 60))
+
+
+def s_grip():
+    put(1, tub().get_actor_transform().transform_location(V(135, 70, 60)))
+
+
+def aim_grip():
+    look(1, tub().get_actor_transform().transform_location(V(74, 15, 40)))
+
+
 def s_stone():
     it = unreal.InventoryItemData()
     for n, v in dict(item_id="Stone", display_name="Stone", category=CAT.LEGAL_QUOTA, quantity=1, base_value=10, quota_value=1).items():
         it.set_editor_property(n, v)
-    t = tub()
-    put(1, t.get_actor_location() + t.get_actor_right_vector() * 110 + V(0, 0, 60))
     srv(1).get_stash_component().add_legal_item(it)
 
 
@@ -95,13 +112,14 @@ def aim_tub():
 
 
 def c_stone():
-    T.check("a stone lies in the box", stones() >= 1, one(unreal.DailyCave).debug_loot_state())
+    p, t = srv(1).get_actor_location(), tub().get_actor_location()
+    T.check("a stone lies in the box", stones() >= 1, "%s, carries %s, guest from the box %.0f %.0f %.0f" % (one(unreal.DailyCave).debug_loot_state(), srv(1).get_carry_component().get_carried_actor(), p.x - t.x, p.y - t.y, p.z - t.z))
     S["stones"] = stones()
 
 
 def c_carry():
     T.check("the guest carries the box", tub().get_place_number() == 1, str(tub().get_place_number()))
-    tuk().debug_put(V(-1800, 5200, 330), -90)
+    tuk().debug_put(V(-1800, 3500, 330), -90)
 
 
 def s_to_tuktuk():
@@ -134,7 +152,7 @@ def aim_seat():
 
 
 def s_drive():
-    tuk().debug_put(V(WAY[0][0], WAY[0][1], 200), -90)
+    tuk().debug_put(V(WAY[0][0], WAY[0][1], 330), -90)
     S.update(i=1, t0=None)
 
 
@@ -194,8 +212,8 @@ def c_once():
 
 
 T.run("g265_tub_to_quota", [
-    (3.0, s_cage), (1.2, s_lever), (0.5, lambda: use(1)), (9.0, c_ride),
-    (0.2, s_stone), (1.0, aim_tub), (0.5, lambda: use(1)), (1.0, c_stone), (0.3, aim_tub), (0.4, lambda: use(1)), (1.0, c_carry),
+    (3.0, pictures), (0.2, s_free), (1.5, s_stone), (1.5, aim_tub), (0.5, lambda: use(1)), (1.0, c_stone), (0.3, s_grip), (0.8, aim_grip), (0.5, lambda: use(1)), (1.0, c_carry),
     (0.8, s_to_tuktuk), (0.8, aim_bed), (0.5, lambda: use(1)), (1.0, c_loaded),
     (0.2, s_seat), (0.8, aim_seat), (0.5, lambda: use(1)), (1.0, s_drive), (0.8, lambda: None), ("until", 45, drive, "out of the mine"), (0.2, c_drive),
-    (0.2, s_stand), (1.2, s_at_stand), (1.0, aim_stand), (0.5, lambda: use(1)), (1.2, c_paid), (0.5, lambda: use(1)), (1.0, c_once)])
+    (0.2, s_stand), (1.2, s_at_stand), (1.0, aim_stand), (0.5, lambda: use(1)), (1.2, c_paid), (0.5, lambda: use(1)), (1.0, c_once),
+    (0.2, s_cage), (1.2, s_lever), (0.5, lambda: use(1)), (9.0, c_ride)])
