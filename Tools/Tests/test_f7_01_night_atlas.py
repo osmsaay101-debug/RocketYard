@@ -13,7 +13,7 @@ V = unreal.Vector
 # The finished rocket is hidden until the last stage; for its picture it is shown on the host only (no game state changes).
 TARGETS = [("rocket", "SM_Rocket_F", 0.9), ("boat_antique", "SM_Boat_Antique", 0.7), ("boat_rich", "SM_Boat_Rich", 0.7),
            ("boat_casino", "SM_Boat_Casino", 0.7), ("boat_weed", "SM_Boat_Weed", 0.7),
-           ("boat_blackmarket", "SM_Boat_BlackMarket", 0.7), ("guard_ship", "SM_Boat_GuardShip", 0.6)]
+           ("boat_blackmarket", "SM_Boat_BlackMarket", 0.7)]
 S = {}
 
 

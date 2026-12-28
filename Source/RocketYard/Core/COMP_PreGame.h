@@ -1,5 +1,5 @@
 // Rocket Yard - G-170: the preparation before the island's first day. Everybody arrives, looks round the dorm and says that he is
-// ready. The clock, the guard ship, the bridge and the quota wait until the host starts the game or all of them are ready.
+// ready. The clock, the bridge and the quota wait until the host starts the game or all of them are ready.
 // Part of AGS_IslandState, so whoever joins later sees by himself whether the game is running already.
 
 #pragma once

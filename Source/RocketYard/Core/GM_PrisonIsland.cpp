@@ -26,7 +26,6 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
 #include "Escape/RocketSiteBase.h"
-#include "AI_And_Events/GuardShipBase.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/BoatRouteActor.h"
 #include "Player/CH_Prisoner.h"
@@ -642,7 +641,6 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	ATuktuk::SpawnParked(World); // G-79
 	AToolStand::SpawnAll(World); // G-150: before a save gives them back what they had
 	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105
-	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
 
@@ -739,18 +737,6 @@ void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
 	{
 		It->SetTonight(bNight && IslandState->IsBoatTonight(AGS_IslandState::CasinoBoatId()));
-	}
-	// F5-01: the guard ship brings the day shift in the morning and leaves when night falls
-	for (TActorIterator<AGuardShipBase> It(GetWorld()); It; ++It)
-	{
-		if (Phase == EDayPhase::Day && !IslandState->IsPreGame()) // G-170
-		{
-			It->Voyage->StartArrive();
-		}
-		else if (Phase == EDayPhase::Night)
-		{
-			It->Voyage->StartLeave();
-		}
 	}
 }
 

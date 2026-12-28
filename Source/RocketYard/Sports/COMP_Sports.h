@@ -8,9 +8,6 @@
 class ACH_Prisoner;
 class ASportsBall;
 class UAnimSequence;
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
-class UProceduralMeshComponent;
 class UWBP_SportsMarks;
 
 /** G-188: somebody the ball could go to, as the marks on the screen show him */
@@ -64,9 +61,7 @@ public:
 	/** Any machine: how much an opponent before him puts his throw off, 0..1 */
 	float GetContest() const;
 
-	/** For tests: where the bar on his screen ends now, zero without one; the name of the one a pass would go to */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Sports")
-	FVector GetShownEnd() const { return ShownEnd; }
+	/** For tests: the name of the one a pass would go to */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Sports")
 	FString GetShownMate() const { return GetChosenName(); }
 
@@ -87,9 +82,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Sports")
 	float AskRange = 650.f;
 
-	/** G-188: the clear bar that shows a shot's way, and how long the button is held for a high pass (s) */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Sports")
-	TObjectPtr<UMaterialInterface> PathMaterial;
+	/** G-188: how long the button is held for a high pass (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Sports")
 	float HighPassAfter = 0.25f;
 	/** What a pass with the foot costs (energy) */
@@ -133,11 +126,7 @@ private:
 	ACH_Prisoner* GetChosen() const;
 	void TryBounce(ASportsBall* Ball);
 	void TickMarks();
-	void TickPath(const ASportsBall* Ball, bool bHand);
-	/** Radius: of the marks where a kick comes down; 0 = nothing but a thin line coming down there (G-193: a ball thrown with the hands) */
-	void DrawPath(const TArray<FVector>& Path, const FHitResult* End, const FLinearColor& Color, float Radius);
 
-	FVector ShownEnd = FVector::ZeroVector;
 	TArray<FRYMate> Mates;
 	bool bHandPass = false;
 	bool bBounces = false;
@@ -151,10 +140,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_SportsMarks> Marks;
-	UPROPERTY(Transient)
-	TObjectPtr<UProceduralMeshComponent> PathMesh;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> PathLook;
 
 	double NextAsk = 0.0;
 	double NextSteal = 0.0;

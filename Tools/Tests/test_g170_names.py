@@ -1,5 +1,5 @@
 # G-170 - the preparation before the first day, and the names over the other players' heads.
-#   The waiting is forced on (ry.PreGame 1; without it a test starts at once): the clock, the guard ship, the bridge and the quota
+#   The waiting is forced on (ry.PreGame 1; without it a test starts at once): the clock, the bridge and the quota
 #   stand still until the host starts, and both sides see who is ready. Then the guest's name on the host's screen (and the other
 #   way round): near, between, too far, behind a wall, and the sound wave while he speaks.
 import os, sys, unreal
@@ -42,10 +42,6 @@ def states(k):
     return [T.text(k, "PreGame%d_State" % i, window(k)) for i in (0, 1)]
 
 
-def ship():
-    return T.ename(T.actors(0, unreal.GuardShipBase)[0].voyage.get_voyage_state())
-
-
 def gate_shut():
     return [T.actors(k, unreal.DormBridgeGate)[0].get_editor_property("is_locked") for k in (0, 1)]
 
@@ -72,7 +68,7 @@ def c_waits():
     T.check("both have the window", window(0) is not None and window(1) is not None)
     T.check("the clock's label says so", [T.text(k, "Txt_PhaseName") for k in (0, 1)] == ["HAZIRLIK"] * 2, str([T.text(k, "Txt_PhaseName") for k in (0, 1)]))
     T.check("only the host has the start button", T.shown(0, "Btn_PreGameStart", window(0)) and T.widget(1, "Btn_PreGameStart", window(1)).get_parent().get_visibility() == unreal.SlateVisibility.COLLAPSED)
-    T.check("the guard ship, the bridge and the quota wait too", ship() == "AWAY" and gate_shut() == [True, True] and wood() == 0, "%s %s %s" % (ship(), gate_shut(), wood()))
+    T.check("the bridge and the quota wait too", gate_shut() == [True, True] and wood() == 0, "%s %s" % (gate_shut(), wood()))
     S["clock"] = clock()
 
 
@@ -104,7 +100,7 @@ def c_started():
     T.check("the host starts: over on both sides", waiting() == [False, False], str(waiting()))
     T.check("no window and no line is left", [window(0), window(1), hint(0), hint(1)] == [None] * 4)
     T.check("it is day", [T.text(k, "Txt_PhaseName") for k in (0, 1)] == ["GÜNDÜZ"] * 2)
-    T.check("the ship comes, the bridge is open, the quota counts", ship() != "AWAY" and gate_shut() == [False, False] and wood() > 0, "%s %s %s" % (ship(), gate_shut(), wood()))
+    T.check("the bridge is open, the quota counts", gate_shut() == [False, False] and wood() > 0, "%s %s" % (gate_shut(), wood()))
     S["clock"] = clock()
     T.pc(0).set_control_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0))
     TL.move_later(srv(0), HOST, 0.0)

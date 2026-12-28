@@ -55,8 +55,6 @@ bool FRYShipShellTest::RunTest(const FString& Parameters)
 			{ { TEXT("shop"), 60, -330, 136, 393 }, { TEXT("wheelhouse"), -560, -150, 410, 650 } } },
 		{ TEXT("Drunkard"), TEXT("/Game/Art/Ships/Boat_Antique/SM_Boat_Antique.SM_Boat_Antique"), 2.0, 25.0,
 			{ { TEXT("tavern"), -360, 60, 85, 336 } } },
-		{ TEXT("GuardShip"), TEXT("/Game/Art/Ships/GuardShip/SM_Boat_GuardShip.SM_Boat_GuardShip"), 1.25, 41.0,
-			{ { TEXT("store"), -455, -125, 175, 427 }, { TEXT("bridge"), -560, -110, 445, 689 } } },
 		{ TEXT("Mafia"), TEXT("/Game/Art/Ships/Boat_Rich/SM_Boat_Rich.SM_Boat_Rich"), 2.1, 75.0,
 			{ { TEXT("salon"), 0, 100, 145, 387 } } },
 		{ TEXT("Stoner"), TEXT("/Game/Art/Ships/Boat_Weed/SM_Boat_Weed.SM_Boat_Weed"), 1.8, 25.0,
