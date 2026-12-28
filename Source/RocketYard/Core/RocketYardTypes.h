@@ -205,6 +205,10 @@ struct ROCKETYARD_API FBlackMarketItemRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	bool bRequiresSharedVault = false;
+
+	/** G-239: he sells it only to somebody whose tool of this number (UCOMP_PrisonerTools::Pick...) is at the best level; -1 = to everybody */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 NeedsBestTool = -1;
 };
 
 /** G-53: one of the rocket's twelve parts. The smuggler sells it, one task of the assembly fits it */

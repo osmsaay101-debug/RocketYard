@@ -653,6 +653,12 @@ int32 UCOMP_PrisonerTools::GetBagDepth(int32 Level)
 	return Row ? FMath::Clamp(Row->BagDepth, 1, 50) : 1;
 }
 
+const TCHAR* UCOMP_PrisonerTools::GetNameOfLeveled(int32 ToolIndex)
+{
+	static const TCHAR* Names[NumLevels] = { TEXT("kazman"), TEXT("baltan"), TEXT("oltan"), TEXT("kafa fenerin"), TEXT("sepetin"), TEXT("çantan") };
+	return ToolIndex >= 0 && ToolIndex < NumLevels ? Names[ToolIndex] : TEXT("");
+}
+
 UStaticMesh* UCOMP_PrisonerTools::GetBagMesh(int32 Level)
 {
 	const int32 At = FMath::Clamp(Level, 1, MaxToolLevel);

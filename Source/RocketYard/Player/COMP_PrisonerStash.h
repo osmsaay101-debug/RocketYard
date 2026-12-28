@@ -45,6 +45,17 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasFishingNet = false;
 
+	/** G-240: felt under his shoes: guards hear his steps only from near (AAI_GuardPatrol::HearStepsOf) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasFeltSoles = false;
+
+	/** G-240: a pass. The first guard who catches sight of him at night reads it and keeps it; then nobody minds him for a while */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasPass = false;
+
+	/** Server: world time until which the pass he has shown is good */
+	double PassGoodUntil = -1.0;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 

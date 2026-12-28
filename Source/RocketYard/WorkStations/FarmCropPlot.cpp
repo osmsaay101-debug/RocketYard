@@ -2329,15 +2329,15 @@ FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strai
 	{
 	case EWeedStrainType::GreenBud:
 		Item.ItemId = FName(TEXT("Weed_Green"));
-		Item.DisplayName = FText::FromString(TEXT("Yeşil Tomurcuk"));
+		Item.DisplayName = FText::FromString(TEXT("Şifalı Bitki"));
 		break;
 	case EWeedStrainType::PurpleBud:
 		Item.ItemId = FName(TEXT("Weed_Purple"));
-		Item.DisplayName = FText::FromString(TEXT("Mor Tomurcuk"));
+		Item.DisplayName = FText::FromString(TEXT("Adaçayı"));
 		break;
 	case EWeedStrainType::GoldenBud:
 		Item.ItemId = FName(TEXT("Weed_Gold"));
-		Item.DisplayName = FText::FromString(TEXT("Sarı Tomurcuk"));
+		Item.DisplayName = FText::FromString(TEXT("Tütün"));
 		break;
 	}
 	Item.BaseValue = FRYTrade::GetPrice(FRYTrade::BlackMarket, Item); // G-172: DT_TradeGoods

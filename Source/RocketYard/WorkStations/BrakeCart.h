@@ -101,6 +101,12 @@ public:
 	/** Server: a free place in the hopper */
 	bool Ride(ACH_Prisoner* Prisoner);
 	bool HasFreeSeat() const;
+	/** G-241: the golden toilet stands in the tub: nobody else finds a place there, and the tub stays on */
+	class ACaveOddity* GetToilet() const;
+	/** G-241: the tub is on the cart, the cart stands, and nobody and nothing big is in it */
+	bool HasRoomForToilet() const;
+	/** ... where the middle of a toilet so high goes, seen from the chassis; the stone in the tub lifts it a little */
+	FTransform PlaceForToilet(double HalfHeight) const;
 
 	/** Server */
 	void StartIn(ADailyCave* InCave);

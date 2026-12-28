@@ -63,6 +63,18 @@ struct ROCKETYARD_API FWatchRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float WalkFrom = 150.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Steps") float RunFrom = 420.f;
 
+	/** G-240, the smoke bomb: how wide its cloud gets (cm) and for how long it hides */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float SmokeRadius = 430.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float SmokeSeconds = 18.f;
+	/** ... the alarm clock: it rings so long after it was wound up, for so long, and can be wound again so long after that (seconds) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float ClockDelay = 12.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float ClockRings = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float ClockRest = 40.f;
+	/** ... with felt under the shoes his steps are heard from this part of the distance */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float FeltHeard = 0.45f;
+	/** ... a guard who has read the pass leaves him alone for so long (seconds) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Shop") float PassSeconds = 90.f;
+
 	static const FWatchRulesRow& Get();
 
 	ERYSteps StepsAt(bool bCrouched, float Speed) const

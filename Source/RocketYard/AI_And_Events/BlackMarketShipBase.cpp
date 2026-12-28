@@ -17,6 +17,8 @@
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "WorkStations/CaveOddity.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
@@ -44,6 +46,10 @@ const FName ABlackMarketShipBase::RocketChairId(TEXT("RocketChair"));
 const FName ABlackMarketShipBase::SoilVacuumId(TEXT("SoilVacuum"));
 const FName ABlackMarketShipBase::ChainSawId(TEXT("ChainSaw"));
 const FName ABlackMarketShipBase::FishingNetId(TEXT("FishingNet"));
+const FName ABlackMarketShipBase::SmokeBombId(TEXT("SmokeBomb"));
+const FName ABlackMarketShipBase::AlarmClockId(TEXT("AlarmClock"));
+const FName ABlackMarketShipBase::FeltSolesId(TEXT("FeltSoles"));
+const FName ABlackMarketShipBase::PassId(TEXT("PassPaper"));
 
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
@@ -298,7 +304,30 @@ bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FNam
 		|| (ItemId == FName(TEXT("OxygenTank")) && Stash->bHasOxygenTank)
 		|| (ItemId == SoilVacuumId && Stash->bHasSoilVacuum)
 		|| (ItemId == ChainSawId && Stash->bHasChainSaw)
-		|| (ItemId == FishingNetId && Stash->bHasFishingNet));
+		|| (ItemId == FishingNetId && Stash->bHasFishingNet)
+		|| (ItemId == FeltSolesId && Stash->bHasFeltSoles)
+		|| (ItemId == PassId && Stash->bHasPass));
+}
+
+FText ABlackMarketShipBase::GetLockReason(const UCOMP_PrisonerStash* Stash, FName ItemId) const
+{
+	const AGS_IslandState* Island = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	if (ARocketSiteBase::GetPartNumber(ItemId) > 0)
+	{
+		const int32 Most = FRYEconomyRow::Get().PartsPerNight;
+		return Island && Island->CountPartsOrderedTonight() >= Most ? FText::FromString(FString::Printf(TEXT("Bir gecede en çok %d roket parçası."), Most)) : FText::GetEmpty();
+	}
+	const FBlackMarketItemRow* Row = BlackMarketTable ? BlackMarketTable->FindRow<FBlackMarketItemRow>(ItemId, TEXT("BlackMarketLock"), false) : nullptr;
+	const ACH_Prisoner* Who = Stash ? Cast<ACH_Prisoner>(Stash->GetOwner()) : nullptr;
+	if (Row && Who && Row->NeedsBestTool >= 0 && Who->GetToolLevel(Row->NeedsBestTool) < UCOMP_PrisonerTools::MaxToolLevel)
+	{
+		return FText::FromString(FString::Printf(TEXT("Önce %s son seviye olmalı."), UCOMP_PrisonerTools::GetNameOfLeveled(Row->NeedsBestTool)));
+	}
+	if (FInventoryItemData Item; Stash && ACaveOddity::AsBagItem(ACaveOddity::ShopRow(ItemId), 0, Item) && !Stash->HasRoomFor(Item))
+	{
+		return FText::FromString(TEXT("Çantanda yer yok."));
+	}
+	return FText::GetEmpty();
 }
 
 bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
@@ -312,7 +341,7 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	const TArray<FBlackMarketItemRow> Offers = GetOffers();
 	const FBlackMarketItemRow* Offer = Offers.FindByPredicate([ItemId](const FBlackMarketItemRow& O) { return O.ItemId == ItemId; });
-	if (!Stash || !Offer || IsSoldOut(ItemId) || IsAlreadyOwned(Stash, ItemId))
+	if (!Stash || !Offer || IsSoldOut(ItemId) || IsAlreadyOwned(Stash, ItemId) || !GetLockReason(Stash, ItemId).IsEmpty())
 	{
 		return false;
 	}
@@ -352,6 +381,18 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	else if (ItemId == FishingNetId)
 	{
 		Stash->bHasFishingNet = true; // G-87
+	}
+	else if (ItemId == FeltSolesId)
+	{
+		Stash->bHasFeltSoles = true; // G-240
+	}
+	else if (ItemId == PassId)
+	{
+		Stash->bHasPass = true;
+	}
+	else if (FInventoryItemData Thing; ACaveOddity::AsBagItem(ACaveOddity::ShopRow(ItemId), 0, Thing))
+	{
+		Stash->AddContrabandItem(Thing); // GetLockReason knows there is room
 	}
 	else if (ItemId == RocketChairId)
 	{

@@ -3,6 +3,7 @@
 
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
+#include "AI_And_Events/WatchRules.h"
 #include "Animation/RYCharacterAnimInstance.h"
 #include "Animation/RYRagdoll.h"
 #include "Camera/CameraComponent.h"
@@ -396,7 +397,7 @@ void ACaveOddity::AllRows(const UObject* Context, TArray<FName>& OutRows)
 	{
 		Rows->ForeachRow<FCaveOddityRow>(TEXT("CaveOddity"), [&OutRows](const FName& Key, const FCaveOddityRow& Row)
 		{
-			if (Row.Kind != ECaveOddity::GoldToilet && Row.Kind != ECaveOddity::Loot && !IsJunk(Row.Kind))
+			if (Row.Kind != ECaveOddity::GoldToilet && Row.Kind != ECaveOddity::Loot && !IsJunk(Row.Kind) && !IsShop(Row.Kind))
 			{
 				OutRows.Add(Key);
 			}
@@ -864,6 +865,10 @@ void ACaveOddity::Tick(float DeltaSeconds)
 		if (IsJunk())
 		{
 			UpdateJunk();
+		}
+		else if (IsShop())
+		{
+			UpdateShop();
 		}
 	}
 	SetTickEvery(WantedTick());
@@ -1440,7 +1445,11 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
-		if (Cave && !O->IsJunk() && Cave->IsAtScale(Prisoner))
+		if (CartForToilet(Prisoner))
+		{
+			return FText::FromString(FString::Printf(TEXT("[E] VAGONA KOY: %s"), *Upper(O->GetFindName()))); // G-241
+		}
+		if (Cave && !O->IsJunk() && !O->IsShop() && Cave->IsAtScale(Prisoner))
 		{
 			return FText::FromString(FString::Printf(TEXT("[E] SAT: %s (+$%d)"), *Upper(O->GetFindName()), O->GetValue()));
 		}
@@ -1453,6 +1462,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		case ECaveOddity::Duck:       More = TEXT("   [SOL TIK] SIK"); break;
 		case ECaveOddity::Bowling:    More = Prisoner->GetInteractionComponent()->GetOddityCharge() > 0.f ? TEXT("   [SOL TIK] BIRAK VE YUVARLA") : TEXT("   [SOL TIK] BASILI TUT: YUVARLA"); break;
 		case ECaveOddity::GoldToilet: More = IsValid(O->Helper) ? TEXT("") : TEXT("   (ÇOK AĞIR: BİRİ DİĞER UCUNDAN TUTSUN)"); break;
+		case ECaveOddity::AlarmClock: More = O->bLit ? TEXT("") : TEXT("   [SOL TIK] KUR"); break; // G-240
 		case ECaveOddity::YellowBoot: More = TEXT("   [SOL TIK] GİY"); break; // G-165
 		case ECaveOddity::Undies:
 		case ECaveOddity::DiverHelmet:
@@ -1567,7 +1577,12 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 					O->UseGoods(Prisoner); // into the quota box, or down. Can destroy it
 				}
 			}
-			else if (Cave && !O->IsJunk() && Cave->IsAtScale(Prisoner))
+			else if (ABrakeCart* Cart = CartForToilet(Prisoner)) // G-241
+			{
+				O->StowAt(Cart->GetChassis(), Cart->PlaceForToilet(O->HalfSize().Z));
+				O->Multicast_Fx(ECaveOddityFx::Thud, O->GetActorLocation(), 0.8f);
+			}
+			else if (Cave && !O->IsJunk() && !O->IsShop() && Cave->IsAtScale(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
 			}
@@ -1671,8 +1686,9 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	{
 	case ECaveOddity::Megaphone:  OddLocal::Tell(Prisoner, TEXT("Megafon elinde: konuşursan seni tüm ada duyar!"), ENotifySeverity::Warning); break;
 	case ECaveOddity::Drum:       OddLocal::Tell(Prisoner, TEXT("Her adımda çalar... gardiyanlar da duyar!"), ENotifySeverity::Warning); break;
-	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Biri diğer ucundan tutsun.")); break;
+	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Vagona koyup yukarı itin, kantarda satılır.")); break;
 	case ECaveOddity::SeaMine:    OddLocal::Tell(Prisoner, TEXT("TİK TAK! Hemen denize fırlat!"), ENotifySeverity::Danger); break; // G-165
+	case ECaveOddity::SmokeBomb:  OddLocal::Tell(Prisoner, TEXT("Duman bombası elinde: fırlat, düştüğü yeri duman kaplasın.")); break; // G-240
 	case ECaveOddity::Sock:       OddLocal::Tell(Prisoner, TEXT("Kokusu üstüne siniyor... Gardiyan bile yaklaşmaz!"), ENotifySeverity::Warning); break;
 	default: break;
 	}
@@ -1964,6 +1980,10 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 	{
 		return;
 	}
+	if (IsShop() && TickShop()) // G-240
+	{
+		return;
+	}
 	if (bOnBack && TickOnBack()) // G-198
 	{
 		return;
@@ -2104,7 +2124,8 @@ void ACaveOddity::TickResting(float DeltaSeconds)
 		return;
 	}
 	const ATuktuk* Tuktuk = On ? Cast<ATuktuk>(On->GetOwner()) : nullptr;
-	const bool bStowed = Tuktuk && Tuktuk->IsOnWheels(); // G-102: the tuktuk itself keeps its load in order (ATuktuk::Restack)
+	const bool bStowed = (Tuktuk && Tuktuk->IsOnWheels()) // G-102: the tuktuk itself keeps its load in order (ATuktuk::Restack)
+		|| (HasSeat() && On && On->GetOwner()->IsA<ABrakeCart>()); // G-241: the tub holds it
 	if (!bStowed && Now >= NextFloorCheck)
 	{
 		NextFloorCheck = Now + OddLocal::FloorEvery;
@@ -2301,6 +2322,11 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	{
 		return; // what lies still has no mass to ask for
 	}
+	if (Info.Kind == ECaveOddity::SmokeBomb && bThrown && HasAuthority())
+	{
+		bBurst = true; // G-240
+		return;
+	}
 	const double Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s
 	if (bHandled && Wear < MaxWear && Info.BreakSpeed > 0.f && Change > Info.BreakSpeed && Now >= NextCrack && CanWear())
 	{
@@ -2384,6 +2410,21 @@ void ACaveOddity::Use(ACH_Prisoner* Prisoner, float Charge)
 		break;
 	case ECaveOddity::Bowling:
 		Roll(Prisoner, Charge);
+		break;
+	case ECaveOddity::AlarmClock: // G-240
+		if (const double Now = GetWorld()->GetTimeSeconds(); bLit || Now < NextAlarm)
+		{
+			OddLocal::Tell(Prisoner, bLit ? TEXT("Saat zaten kurulu.") : TEXT("Zemberek sıkıştı, biraz bekle."));
+		}
+		else
+		{
+			bLit = true;
+			Called = 0;
+			BangAt = static_cast<float>(ServerNow() + FWatchRulesRow::Get().ClockDelay);
+			Multicast_Fx(ECaveOddityFx::Swing, Centre(), 1.f);
+			OddLocal::Tell(Prisoner, FString::Printf(TEXT("Saat kuruldu: %d saniye sonra çalacak. Bir yere bırak ve uzaklaş!"), FMath::RoundToInt(FWatchRulesRow::Get().ClockDelay)), ENotifySeverity::Warning);
+			ForceNetUpdate();
+		}
 		break;
 	case ECaveOddity::YellowBoot: // G-165
 		if (UCOMP_SeaJunk* On = UCOMP_SeaJunk::Of(Prisoner); On && On->PutOn(ECaveOddity::YellowBoot))

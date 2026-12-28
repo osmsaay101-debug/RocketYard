@@ -216,6 +216,8 @@ public:
 	static int32 GetHooks(int32 Level);
 	/** G-238: so many pieces one place of the belt bag holds at this level */
 	static int32 GetBagDepth(int32 Level);
+	/** G-239: everything the bench makes better, the basket and the bag too, as in "Önce kazman son seviye olmalı" */
+	static const TCHAR* GetNameOfLeveled(int32 ToolIndex);
 	/** SM_Tool_Bag_L1..L4 */
 	static UStaticMesh* GetBagMesh(int32 Level);
 	/** G-86: the hooks beyond the first (that one is on the rod's own model) hang along the line on the rod: On is a child of the rod */

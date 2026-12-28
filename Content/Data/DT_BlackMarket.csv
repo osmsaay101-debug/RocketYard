@@ -1,7 +1,11 @@
-Name,ItemId,DisplayName,Category,CoinPrice,bRequiresSharedVault
-RocketChair,RocketChair,"Eski sandalye",RocketPart,150,True
-XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False
-OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False
-SoilVacuum,SoilVacuum,"Toprak Süpürgesi",IllegalGear,400,False
-ChainSaw,ChainSaw,"Elektrikli Testere",IllegalGear,400,False
-FishingNet,FishingNet,"Balık Ağı",IllegalGear,350,False
+Name,ItemId,DisplayName,Category,CoinPrice,bRequiresSharedVault,NeedsBestTool
+RocketChair,RocketChair,"Eski sandalye",RocketPart,150,True,-1
+XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False,5
+OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False,-1
+SoilVacuum,SoilVacuum,"Toprak Süpürgesi",IllegalGear,400,False,0
+ChainSaw,ChainSaw,"Elektrikli Testere",IllegalGear,400,False,1
+FishingNet,FishingNet,"Balık Ağı",IllegalGear,350,False,2
+SmokeBomb,SmokeBomb,"Duman Bombası",IllegalGear,60,False,-1
+AlarmClock,AlarmClock,"Çalar Saat",IllegalGear,90,False,-1
+FeltSoles,FeltSoles,"Keçe Taban",IllegalGear,180,False,-1
+PassPaper,PassPaper,"Geçiş Kâğıdı",IllegalGear,120,False,-1

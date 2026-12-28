@@ -135,6 +135,9 @@ public:
 	/** Server: what the smuggler sold; it comes in the night after this one */
 	void OrderRocketPart(FName PartId);
 
+	/** G-239: rocket parts the team has ordered this night. Every machine */
+	int32 CountPartsOrderedTonight() const;
+
 	/** F5-04: rocket parts that were delivered and are not on the rocket yet. They belong to the rocket, not to a prisoner,
 	 *  so no search or quota bin can take them. */
 	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")

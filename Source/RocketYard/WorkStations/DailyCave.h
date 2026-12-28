@@ -338,6 +338,7 @@ public:
 	void LoadCart(int32 Stone, const TArray<uint8>& Finds, const TArray<uint8>& Wear = TArray<uint8>());
 	void TellCave(const FString& Text, ENotifySeverity Severity) const;
 	ACaveHopper* GetHopper() const;
+	ABrakeCart* GetCart() const { return MineCart; }
 	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to. Returns the find */
 	ACaveOddity* DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck);
 	int32 NumFinds() const { return LuckRows().Num(); }
