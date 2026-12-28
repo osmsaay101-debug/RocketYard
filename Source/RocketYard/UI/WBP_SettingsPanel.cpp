@@ -197,7 +197,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
-	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(1240.f, 860.f));
+	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(1240.f, 900.f));
 	UVerticalBox* Main = Window.Main;
 	Bind(Window.CloseX, [this]() { ClosePanel(); });
 
@@ -275,7 +275,8 @@ void UWBP_SettingsPanel::BuildLayout()
 	for (int32 i = 0; i < Actions.Num(); ++i)
 	{
 		// nine in each: the moves and the menu, the hands, the tools
-		AddKeyRow(Columns[Actions[i].Group == RYKeys::EGroup::Tools ? 2 : Actions[i].Group == RYKeys::EGroup::Move ? 0 : 1], i);
+		const bool bFirst = Actions[i].Group == RYKeys::EGroup::Move || Actions[i].Key == EKeys::P;
+		AddKeyRow(Columns[Actions[i].Group == RYKeys::EGroup::Tools ? 2 : bFirst ? 0 : 1], i);
 	}
 
 	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Main, TEXT("SettingsFooter"));
@@ -399,7 +400,7 @@ void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Column, int32 Action)
 {
 	const FString Name = FString::Printf(TEXT("Key_%s"), RYKeys::Actions()[Action].Id);
 	USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name + TEXT("_Size")));
-	Size->SetHeightOverride(46.f);
+	Size->SetHeightOverride(44.f);
 	if (UVerticalBoxSlot* S = Column->AddChildToVerticalBox(Size))
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
