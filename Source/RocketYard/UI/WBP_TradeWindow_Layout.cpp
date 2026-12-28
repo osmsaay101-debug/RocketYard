@@ -339,6 +339,7 @@ void UWBP_TradeWindow::BuildBuyPage(UVerticalBox* BuyPage)
 	Txt_BuyPrice->SetColorAndOpacity(FSlateColor(RYKit::InkGood));
 	AddV(BuyPage, PriceTag, 6.f)->SetHorizontalAlignment(HAlign_Center);
 	Txt_BuyNote = Line(WidgetTree, TEXT("Txt_BuyNote"), 16, RYStyle::TextDim);
+	Txt_BuyNote->SetJustification(ETextJustify::Center);
 	AddV(BuyPage, Txt_BuyNote)->SetHorizontalAlignment(HAlign_Center);
 	AddV(BuyPage, Make<USpacer>(WidgetTree, TEXT("BuySpace")), 0.f, true);
 

@@ -309,6 +309,14 @@ bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FNam
 		|| (ItemId == PassId && Stash->bHasPass));
 }
 
+FString ABlackMarketShipBase::GetUseLine(FName ItemId)
+{
+	return ItemId == SmokeBombId ? TEXT("\nEline al, fırlat: duman seni saklar")
+		: ItemId == AlarmClockId ? TEXT("\nKur, bırak: çalınca gardiyan oraya gider")
+		: ItemId == FeltSolesId ? TEXT("\nAdımların daha az duyulur")
+		: ItemId == PassId ? TEXT("\nGece yakalanınca bir kez bırakırlar") : TEXT("");
+}
+
 FText ABlackMarketShipBase::GetLockReason(const UCOMP_PrisonerStash* Stash, FName ItemId) const
 {
 	const AGS_IslandState* Island = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
