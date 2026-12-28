@@ -87,7 +87,7 @@ bool FRYFindBagTest::RunTest(const FString& Parameters)
 
 	// ---- 1. Every row of the table: what goes in, what does not
 	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_CaveOddities.DT_CaveOddities"));
-	const TSet<FName> Small = { TEXT("Drum"), TEXT("Horn"), TEXT("Megaphone"), TEXT("Duck"), TEXT("Bowling") };
+	const TSet<FName> Small = { TEXT("Drum"), TEXT("Horn"), TEXT("Megaphone"), TEXT("Duck"), TEXT("Bowling"), TEXT("Shop_SmokeBomb"), TEXT("Shop_AlarmClock") };
 	int32 Rows = 0, Went = 0;
 	if (TestNotNull(TEXT("the table"), Table))
 	{

@@ -223,6 +223,9 @@ public:
 	int32 DeliverQuota(class AGM_PrisonIsland* GM);
 	FVector GetHalfSize() const { return HalfSize(); }
 	ECaveOddity GetKind() const { return Info.Kind; }
+	/** G-240, the alarm clock: server time it rings at (0: not wound up), and how often it has called guards since */
+	float GetRingsAt() const { return BangAt; }
+	int32 GetTimesCalled() const { return Called; }
 	/** Goods and stone that ride on this actor */
 	static void GoodsOn(const AActor* Carrier, TArray<ACaveOddity*>& Out);
 	/** Goods and stone that lie on the ground there */
