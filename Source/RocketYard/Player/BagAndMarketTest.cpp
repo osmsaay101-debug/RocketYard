@@ -27,6 +27,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/FarmCropPlot.h"
+#include "WorkStations/ToolBench.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYBagAndMarketTest, "RocketYard.BagAndMarket", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -125,6 +126,21 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("an old save keeps everything"), Bag->SecretStash.Num() == 5 && Held(Bag, A) == 9 && Held(Bag, B) == 7);
 		TestFalse(TEXT("but nothing new fits"), Bag->HasRoomFor(Leaf(A, 1)));
 		Bag->SecretStash.Reset();
+
+		// ---- G-244: everybody has the bag from the start and pays for the next one at the bench
+		TestTrue(TEXT("the bag is his"), Tools->HasTool(UCOMP_PrisonerTools::Bag));
+		AToolBench* Bench = Put<AToolBench>(World, P->GetActorLocation());
+		Wait(World, 0.1f);
+		Bag->PersonalBlackMarketCoins = 160;
+		Tools->Server_UpgradeTool(UCOMP_PrisonerTools::Bag);
+		TestEqual(TEXT("the next bag"), Tools->GetToolLevel(UCOMP_PrisonerTools::Bag), 2);
+		TestEqual(TEXT("paid with his money"), Bag->PersonalBlackMarketCoins, 160 - UCOMP_PrisonerTools::GetUpgradePrice(1));
+		TestEqual(TEXT("holds two in each"), Bag->GetBagDepth(), 2);
+		Tools->Server_UpgradeTool(UCOMP_PrisonerTools::Bag);
+		TestEqual(TEXT("no money, no bag"), Tools->GetToolLevel(UCOMP_PrisonerTools::Bag), 2);
+		Bench->Destroy();
+		Bag->PersonalBlackMarketCoins = 0;
+		Tools->RestoreLevels({ 1, 1, 1, 1, 1 });
 
 		// ---- G-243: what the weeds are called at the plant, in the bag and where they are sold
 		const TPair<EWeedStrainType, const TCHAR*> Weeds[] = { { EWeedStrainType::GreenBud, TEXT("Şifalı Bitki") }, { EWeedStrainType::PurpleBud, TEXT("Adaçayı") }, { EWeedStrainType::GoldenBud, TEXT("Tütün") } };
