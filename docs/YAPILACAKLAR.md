@@ -606,5 +606,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Ayarlar penceresi yeni görünümde ve yazılar okunaklı.
     - [ ] Aynı parçaları kullanan diğer pencerelerde bozulma yok.
 
+- [ ] **G-248** Gardiyan gemisi ve iskelesi, top atış çizgisi, arayüzün arkasındaki gri yapı kalksın — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-248-gemi-onizleme-gri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/GuardShipBase.*`, `Core/GM_PrisonIsland.cpp`, `Map_Island_Main`, `Props/SportsBall.*`, `Sports/COMP_Sports.*`, `UI/WBP_MainHUD*`
+  - **Sorun:** Kullanıcı bunları oyunda istemiyor.
+  - **Yapılacak:** Gemi, iskelesi ve oradaki ışık, çarpışma gibi parçaları kaldırılır. Top atarken ve vururken çizgi çıkmaz. Oyun ekranında öndeki tasarımın arkasında kalan gri köşeli yapı kaldırılır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, ada açılıyor.
+    - [ ] Resimde gemi ve iskelesi yok, yerinde boşta duran parça kalmadı.
+    - [ ] Top atarken önizleme çıkmıyor.
+    - [ ] Oyun ekranının görüntüsünde arkada gri yapı yok.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
