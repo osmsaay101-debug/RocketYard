@@ -842,14 +842,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Demirlerin içinden geçilmiyor, boşlukta görünmez engel yok.
     - [ ] Elinde parça taşıyan oyuncu merdiven ve katlarda takılmıyor.
 
-- [ ] **G-271** Kumsaldan denize geçiş yumuşasın, küçük dalgalar kıyıya vursun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-271-kiyi-dalgasi
+- [x] **G-271** Kumsaldan denize geçiş yumuşasın, küçük dalgalar kıyıya vursun — ✅ 2026-12-29 · Kişi 3 · b84b28dc · PR #236
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `M_Map_StylizedOcean`, iki adanın kumsal malzemesi, `Tools/UE5/`
   - **Sorun:** Kum bir çizgide bitiyor, deniz birden başlıyor.
   - **Yapılacak:** Su kıyıda sığlaşır, altındaki kum görünür. Küçük dalgalar yavaşça gelir, kuma vurur, geri çekilir ve ıslak iz bırakır.
   - **Bitti sayılır:**
-    - [ ] İki adanın kumsalında kum ile deniz arasında keskin çizgi yok.
-    - [ ] Dalgalar yavaşça kıyıya geliyor ve kumdan geri çekiliyor.
-    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+    - [x] İki adanın kumsalında kum ile deniz arasında keskin çizgi yok.
+    - [x] Dalgalar yavaşça kıyıya geliyor ve kumdan geri çekiliyor.
+    - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
 - [ ] **G-272** Gemilerin ve gemideki eşyaların çarpışması göründüğü gibi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Art/Ships/G50/*.json`, `Tools/Blender/*g169*.py`, gemi modelleri, `Tools/UE5/import_ships_g50.py`
