@@ -399,6 +399,8 @@ void UWBP_TactileHud::MakeKeyRow(FRYTactileHudControlRow& Row, const FString& Na
 	Row.CapBox = CapSize;
 	Row.Cap = RYScrap::KeyTag(Tree, *(Name + TEXT("_Cap")), FString(), KeySize);
 	Row.CapText = Cast<UTextBlock>(Row.Cap->GetContent());
+	Row.Cap->SetPadding(FMargin(KeySize * 0.95f, 0.f, KeySize * 0.95f, KeySize * 0.12f)); // the row says how high it is
+	Row.Cap->SetVerticalAlignment(VAlign_Center);
 	CapSize->SetContent(Row.Cap);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(CapSize))
 	{
