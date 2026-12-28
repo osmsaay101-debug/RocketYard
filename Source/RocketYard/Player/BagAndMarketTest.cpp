@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYTrade.h"
 #include "Core/TestIsland.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -25,6 +26,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/FarmCropPlot.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYBagAndMarketTest, "RocketYard.BagAndMarket", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -123,6 +125,22 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("an old save keeps everything"), Bag->SecretStash.Num() == 5 && Held(Bag, A) == 9 && Held(Bag, B) == 7);
 		TestFalse(TEXT("but nothing new fits"), Bag->HasRoomFor(Leaf(A, 1)));
 		Bag->SecretStash.Reset();
+
+		// ---- G-243: what the weeds are called at the plant, in the bag and where they are sold
+		const TPair<EWeedStrainType, const TCHAR*> Weeds[] = { { EWeedStrainType::GreenBud, TEXT("Şifalı Bitki") }, { EWeedStrainType::PurpleBud, TEXT("Adaçayı") }, { EWeedStrainType::GoldenBud, TEXT("Tütün") } };
+		for (const TPair<EWeedStrainType, const TCHAR*>& Weed : Weeds)
+		{
+			AContrabandWeedPickup* Plant = Put<AContrabandWeedPickup>(World, P->GetActorLocation() + FVector(100.0, 0.0, -60.0));
+			Plant->StrainType = Weed.Key;
+			TestTrue(FString::Printf(TEXT("%s at the plant"), Weed.Value), IInteractableInterface::Execute_GetInteractPrompt(Plant).ToString().Contains(Weed.Value));
+			IInteractableInterface::Execute_Interact(Plant, PC);
+			Wait(World, 0.2f);
+			TestTrue(FString::Printf(TEXT("%s in the bag"), Weed.Value), Bag->SecretStash.Num() == 1 && Bag->SecretStash[0].DisplayName.ToString() == Weed.Value);
+			const FRYTradeGoodsRow* Row = FRYTrade::FindGoods(AContrabandWeedPickup::MakeWeedItemData(Weed.Key).ItemId);
+			TestTrue(FString::Printf(TEXT("%s on the counter"), Weed.Value), Row && Row->DisplayName.ToString() == Weed.Value);
+			Bag->SecretStash.Reset();
+			Plant->Destroy();
+		}
 
 		// ---- G-239: the smuggler's conditions
 		Bag->AddPersonalCoins(10000);

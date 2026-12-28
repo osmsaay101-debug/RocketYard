@@ -92,6 +92,20 @@ for n, word, make in THINGS:
         steps += [(0.8, lambda: L.press_interact_later(T.pawn(0))), (1.2, lambda: T.shot(0, "toilet_in_hands")), (0.5, lambda: L.press_interact_later(T.pawn(0)))]
 steps += [(1.0, lambda: S["thing"].destroy_actor()), (0.5, rod), (1.0, lambda: L.press_primary_use_later(T.pawn(0), True)), ("until", 15, ring, "the cast ring"), (0.6, lambda: L.press_primary_use_later(T.pawn(0), False)), (1.0, fill), (1.0, lambda: L.press_game_key(T.pc(0), "Tab")), (1.5, lambda: T.shot(0, "tab")),
           (1.0, lambda: L.press_game_key(T.pc(0), "Tab")), (1.0, lambda: L.press_game_key(T.pc(0), "Escape")), (1.5, lambda: T.shot(0, "pause"))]
-# G-239, G-240: the smuggler's window
-steps += [(1.0, lambda: L.press_game_key(T.pc(0), "Escape")), (1.0, lambda: T.open_trade(0, T.actors(0, unreal.BlackMarketShipBase)[0])), (3.0, lambda: T.shot(0, "market"))]
+# G-239, G-240: the smuggler's window: what he does not sell yet and why, and one of his new things
+def night():
+    T.pawn(0).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
+    for m in T.actors(0, unreal.BlackMarketShipBase):
+        m.voyage.set_editor_property("arrive_seconds", 0.5)
+    T.pawn(0).get_stash_component().add_personal_coins(1000)
+    T.gm().advance_phase()
+
+
+def choose(name):
+    return lambda: T.trade_window(0).choose(name)
+
+
+steps += [(1.0, lambda: L.press_game_key(T.pc(0), "Escape")), (0.5, night), (1.0, lambda: T.gm().advance_phase()),
+          (6.0, lambda: T.open_trade(0, T.actors(0, unreal.BlackMarketShipBase)[0])), (2.0, choose("SoilVacuum")), (3.0, lambda: T.shot(0, "market_locked")),
+          (0.5, choose("SmokeBomb")), (2.0, lambda: T.shot(0, "market_smoke"))]
 T.run("g237_names", steps)

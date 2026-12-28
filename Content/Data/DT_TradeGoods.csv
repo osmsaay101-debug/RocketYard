@@ -31,7 +31,7 @@ RocketTanks,"Yan tanklar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_09.SM_
 RocketEngine,"Ana motor",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_10.SM_RocketPart_10"")","(Pitch=0,Yaw=45,Roll=0)",0.95
 RocketHelm,"Kumanda masası ve çip",0,"()","(""/Game/Art/Rocket/Interior/SM_Cabin_ControlConsole.SM_Cabin_ControlConsole"")","(Pitch=0,Yaw=150,Roll=0)",1.0
 RocketThrusters,"Yan iticiler ve ateşleyici",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketThrusters.SM_Goods_RocketThrusters"")","(Pitch=0,Yaw=78,Roll=0)",1.04
-SmokeBomb,"Duman Bombası",0,"()","(""/Game/Art/Props/Shop/SM_Shop_SmokeBomb.SM_Shop_SmokeBomb"")","(Pitch=0,Yaw=40,Roll=0)",0.96
+SmokeBomb,"Duman Bombası",0,"()","(""/Game/Art/Props/Shop/SM_Shop_SmokeBomb.SM_Shop_SmokeBomb"")","(Pitch=0,Yaw=162,Roll=0)",0.96
 AlarmClock,"Çalar Saat",0,"()","(""/Game/Art/Props/Shop/SM_Shop_AlarmClock.SM_Shop_AlarmClock"")","(Pitch=0,Yaw=160,Roll=0)",0.96
-FeltSoles,"Keçe Taban",0,"()","(""/Game/Art/Props/Shop/SM_Shop_FeltSoles.SM_Shop_FeltSoles"")","(Pitch=0,Yaw=60,Roll=0)",0.96
-PassPaper,"Geçiş Kâğıdı",0,"()","(""/Game/Art/Props/Shop/SM_Shop_PassPaper.SM_Shop_PassPaper"")","(Pitch=0,Yaw=60,Roll=0)",0.96
+FeltSoles,"Keçe Taban",0,"()","(""/Game/Art/Props/Shop/SM_Shop_FeltSoles.SM_Shop_FeltSoles"")","(Pitch=0,Yaw=162,Roll=0)",0.96
+PassPaper,"Geçiş Kâğıdı",0,"()","(""/Game/Art/Props/Shop/SM_Shop_PassPaper.SM_Shop_PassPaper"")","(Pitch=0,Yaw=162,Roll=0)",0.96
