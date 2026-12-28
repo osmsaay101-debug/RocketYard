@@ -18,7 +18,7 @@ import place_dorm_island_g29 as g29                                             
 base, V, EAL, DEST = g29.base, unreal.Vector, unreal.EditorAssetLibrary, g29.DEST
 SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../SourceArt/Art/DormIsland/LOD"))
 # metres (at a 90 degree view) from which LOD 1, 2 and 3 are used; metres where the wind stops; LODs from which no shadow is cast
-PLANTS = {"PalmA": ((12, 28, 75), 70, 9), "PalmB": ((12, 28, 75), 70, 9), "PalmYoung": ((7, 14, 30), 40, 9), "SeaTree": ((11, 26, 75), 70, 9),
+PLANTS = {"PalmA": ((12, 28, 75), 70, 9), "PalmB": ((12, 28, 75), 70, 9), "PalmYoung": ((7, 14, 30), 40, 9), "SeaTree": ((14, 30, 75), 70, 9),
           "ShoreBush": ((5, 10, 24), 30, 3), "Fern": ((4, 7, 15), 20, 2), "GrassTuftA": ((4, 7, 15), 18, 0), "GrassTuftB": ((4, 7, 15), 18, 0),
           "BeachGrass": ((5, 9, 18), 22, 0), "BeachVine": ((5, 9, 18), 18, 0)}
 CLIFF_FAR = 62.0                                                                  # metres from the middle of a piece

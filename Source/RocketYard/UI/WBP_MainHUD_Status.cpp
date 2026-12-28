@@ -26,7 +26,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	UTexture2D* Tex_CashIcon = LoadCHUD(TEXT("T_CHUD_IconCash"));
 	UTexture2D* Tex_WoodIc   = LoadCHUD(TEXT("T_CHUD_IconWood"));
 	UTexture2D* Tex_StoneIc  = LoadCHUD(TEXT("T_CHUD_IconStone"));
-	UTexture2D* Tex_HayIc    = LoadCHUD(TEXT("T_CHUD_IconHay"));
+	UTexture2D* Tex_HayIc    = LoadCHUD(TEXT("T_CHUD_IconCorn"));
 	UTexture2D* Tex_FishIc   = LoadCHUD(TEXT("T_CHUD_IconFish"));
 
 	// =========================================================================

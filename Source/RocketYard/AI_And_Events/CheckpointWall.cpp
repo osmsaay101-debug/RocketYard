@@ -10,6 +10,8 @@ namespace
 	constexpr double CageWest = 3840.0, CageEast = 8800.0, CageSouth = -14686.0, CageNorth = -14114.0;
 	constexpr double WallThick = 30.0;    // outwards: nothing of it is felt between the bars
 	constexpr double GateOver = 730.0; // the leaves below it swing up to 704
+	// G-256: the table beside the detector: from its frame to the wall, from the floor up; whoever wants to pass goes through the detector
+	constexpr double TableWest = 3420.0, TableEast = 3610.0, TableSouth = -14172.0, TableNorth = -14040.0;
 }
 
 TArray<FBox> RYCheckpointWall::GetBoxes()
@@ -19,6 +21,7 @@ TArray<FBox> RYCheckpointWall::GetBoxes()
 		FBox(FVector(CageWest, CageSouth - WallThick, 330.0), FVector(CageEast, CageSouth, Top)),
 		FBox(FVector(CageWest, CageNorth, 330.0), FVector(CageEast, CageNorth + WallThick, Top)),
 		FBox(FVector(CageEast - 45.0, CageSouth, GateOver), FVector(CageEast + 5.0, CageNorth, Top)),
+		FBox(FVector(TableWest, TableSouth, 330.0), FVector(TableEast, TableNorth, Under)),
 	};
 }
 
@@ -63,6 +66,15 @@ void RYCheckpointWall::Build(AActor* Owner)
 
 bool RYCheckpointWall::IsBetween(const FVector& A, const FVector& B)
 {
+	// over the table
+	if (constexpr double Middle = (TableWest + TableEast) / 2.0; (A.X - Middle) * (B.X - Middle) < 0.0 && FMath::Min(A.Z, B.Z) > 330.0)
+	{
+		const double Y = FMath::Lerp(A.Y, B.Y, (Middle - A.X) / (B.X - A.X));
+		if (Y > TableSouth && Y < TableNorth)
+		{
+			return true;
+		}
+	}
 	const auto Crosses = [&](double Y, double West, double East)
 	{
 		if ((A.Y - Y) * (B.Y - Y) >= 0.0 || FMath::Min(A.Z, B.Z) < 250.0)
