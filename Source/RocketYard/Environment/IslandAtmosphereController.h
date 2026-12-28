@@ -61,7 +61,21 @@ public:
 	float SearchlightSweepSpeed = 0.48f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
-	float SearchlightNightIntensity = 24000.0f;
+	float SearchlightNightIntensity = 14000.0f;
+
+	/** G-279: how wide the disc of the sun is in the sky, in degrees (the real one: 0.54) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Celestial")
+	float SunSize = 1.5f;
+
+	/** G-278: how far the shadows of sun and moon reach, how much bigger each of the four slices is than the one before, how long the short ones at the feet are (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Shadows")
+	float ShadowDistance = 32000.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Shadows")
+	float ShadowSliceGrowth = 2.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Shadows")
+	float ContactShadow = 14.0f;
 
 	/** The night alpha (0 noon .. 1 night) at which the lamps with the tag "NightLamp" start to glow and burn fully */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|NightLamps")

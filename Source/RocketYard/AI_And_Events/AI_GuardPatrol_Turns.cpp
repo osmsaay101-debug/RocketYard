@@ -512,7 +512,7 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	ChestLamp->SetAttenuationRadius(Rules.TorchReach);
-	ChestLamp->SetIntensity(16000.f);
+	ChestLamp->SetIntensity(9500.f);
 	ChestLamp->SetVisibility(true);
 	if (FootstepsComponent && !FootstepsComponent->StepAttenuation)
 	{

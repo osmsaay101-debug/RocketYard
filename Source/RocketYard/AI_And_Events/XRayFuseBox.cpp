@@ -36,7 +36,7 @@ AXRayFuseBox::AXRayFuseBox()
 	StatusLight->SetupAttachment(BoxMesh);
 	StatusLight->SetRelativeLocation(FVector(24.f, 0.f, 24.f));
 	StatusLight->SetIntensityUnits(ELightUnits::Lumens);
-	StatusLight->SetIntensity(1800.f);
+	StatusLight->SetIntensity(500.f);
 	StatusLight->SetAttenuationRadius(260.f);
 	StatusLight->SetLightColor(FLinearColor(0.18f, 0.95f, 0.34f));
 	StatusLight->SetCastShadows(false);
@@ -197,7 +197,7 @@ void AXRayFuseBox::Tick(float DeltaSeconds)
 	if (bIsSabotaged && StatusLight)
 	{
 		const float Flicker = 0.5f + 0.5f * FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 24.f);
-		StatusLight->SetIntensity(800.f + Flicker * 2400.f);
+		StatusLight->SetIntensity(300.f + Flicker * 1000.f);
 	}
 }
 

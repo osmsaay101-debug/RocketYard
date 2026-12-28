@@ -39,6 +39,7 @@ ADormMirror::ADormMirror()
 	Glass->SetCullDistance(900.f);
 	// The engine's plane is 100 x 100 cm and looks up: its X to the right as seen on the glass (+Y here), its Z out of the wall
 	Glass->SetRelativeRotation(FRotationMatrix::MakeFromZX(FVector::ForwardVector, FVector::RightVector).Rotator());
+	Glass->SetRelativeLocation(FVector(0.6f, 0.f, 0.f)); // G-277: in front of the painted glass of the sink, else the two flicker
 	Glass->SetRelativeScale3D(FVector(HalfSize.X / 50.0, HalfSize.Y / 50.0, 1.0));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	Glass->SetStaticMesh(Plane.Object);

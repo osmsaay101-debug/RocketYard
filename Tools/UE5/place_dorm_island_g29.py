@@ -182,7 +182,7 @@ def do_mats():
     g.out(bc, "BASE_COLOR", "RGB")
     g.out(nrm, "NORMAL", "RGB")
     g.out(orm, "ROUGHNESS", "G")
-    g.out(orm, "AMBIENT_OCCLUSION", "R")
+    g.out(g.op("Add", 0.45, g.op("Multiply", orm, 0.55, "R")), "AMBIENT_OCCLUSION")   # G-277: the heart of a bush was black
     leaf = g.node("Saturate")                                                     # greener than red is leaf, the rest is wood
     g.link(g.op("Multiply", g.op("Subtract", bc, bc, "G", "R"), 8.0), leaf)
     g.out(g.mul(g.op("Multiply", bc, g.rgb(0.75, 0.8, 0.35), "RGB"), leaf), "SUBSURFACE_COLOR")
