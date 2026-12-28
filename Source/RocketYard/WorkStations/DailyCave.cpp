@@ -1280,7 +1280,7 @@ void ADailyCave::ShowRope(float LiftZ)
 	// The rope's model is 1 m long and hangs down from its origin; without a winch it comes out of the shaft's roof
 	const float Top = FDailyCaveLayout::StationZ + (bStationInRoom ? WinchFoot + WinchAxle : 520.f);
 	CableMesh->SetRelativeLocation(FVector(0.f, 0.f, Top));
-	CableMesh->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Max(20.f, Top - LiftZ - 374.f) / 100.f));
+	CableMesh->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Max(20.f, Top - LiftZ - CageSocket) / 100.f));
 	PulleyMesh->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(LiftZ / 55.f), 0.f, 0.f));
 }
 

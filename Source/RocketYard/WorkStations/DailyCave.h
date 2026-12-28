@@ -414,6 +414,8 @@ protected:
 	/** Foot of the winch over the station's floor, and its axle over the foot */
 	static constexpr float WinchFoot = 466.f;
 	static constexpr float WinchAxle = 235.f;
+	/** The rope ends in the socket over the cage, so high over its floor (SM_CaveCage) */
+	static constexpr float CageSocket = 445.f;
 	float ShownRopeAt = -1.f;
 	void ShowRope(float LiftZ);
 	/** Breakable rocks: size * 2 + variant */
