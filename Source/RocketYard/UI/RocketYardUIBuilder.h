@@ -19,26 +19,26 @@ class UWidgetTree;
 /** G-93: the one look of every screen; a screen names its colours from here and never writes its own.
  *  G-215: the panels, rows and buttons are painted tin (RYKit), the colours below still say which. G-237: also those of the game screen
  *  and of the things he works at, and the tin is a softer, lighter slate. The pictures have the same colours: a change here is one in
- *  Tools/Blender/ui_kit_g215/kit2.py (NAVY, BTN) too. */
+ *  Tools/Blender/ui_kit_g215/kit2.py (NAVY, BTN, CARD) too. G-247: the windows are a painted sheet nailed on planks, soft green, a little rusty. */
 namespace RYStyle
 {
 	inline FLinearColor FromSRGB(uint8 R, uint8 G, uint8 B, uint8 A = 255) { return FLinearColor::FromSRGBColor(FColor(R, G, B, A)); }
 
 	// surfaces
-	inline const FLinearColor PanelFill   = FromSRGB(79, 81, 87, 252);   // a window
-	inline const FLinearColor GlassFill   = FromSRGB(79, 81, 87, 240);   // a panel over the running game
-	inline const FLinearColor GlassFillHi = FromSRGB(62, 65, 71, 245);   // a card or a row on a panel
-	inline const FLinearColor GlassRim    = FromSRGB(133, 139, 148);
-	inline const FLinearColor TrackFill   = FromSRGB(38, 41, 46, 230);   // the empty part of a bar
+	inline const FLinearColor PanelFill   = FromSRGB(84, 100, 92, 252);   // a window
+	inline const FLinearColor GlassFill   = FromSRGB(84, 100, 92, 240);   // a panel over the running game
+	inline const FLinearColor GlassFillHi = FromSRGB(64, 77, 71, 245);   // a card or a row on a panel
+	inline const FLinearColor GlassRim    = FromSRGB(140, 144, 128);
+	inline const FLinearColor TrackFill   = FromSRGB(34, 40, 36, 235);   // the empty part of a bar
 	inline const FLinearColor Dim         (0.f, 0.f, 0.f, 0.62f);        // over the game behind a window
 	// buttons
-	inline const FLinearColor BtnFill     = FromSRGB(98, 102, 109);
+	inline const FLinearColor BtnFill     = FromSRGB(104, 124, 113);
 	inline const FLinearColor Accent      = FromSRGB(255, 106, 26);      // the main button, the chosen tab
 	inline const FLinearColor GoodFill    = FromSRGB(52, 140, 86);
 	inline const FLinearColor BadFill     = FromSRGB(150, 52, 52);
 	// texts, bars and signs
-	inline const FLinearColor TextMain    = FromSRGB(241, 245, 249);
-	inline const FLinearColor TextDim     = FromSRGB(202, 206, 213);
+	inline const FLinearColor TextMain    = FromSRGB(255, 250, 238);
+	inline const FLinearColor TextDim     = FromSRGB(222, 220, 204);
 	inline const FLinearColor Good        = FromSRGB(126, 224, 158);
 	inline const FLinearColor Warn        = FromSRGB(255, 196, 92);      // also numbers and values
 	inline const FLinearColor Bad         = FromSRGB(255, 134, 118);

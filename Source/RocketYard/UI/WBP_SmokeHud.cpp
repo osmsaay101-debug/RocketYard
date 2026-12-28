@@ -1,4 +1,5 @@
 #include "UI/WBP_SmokeHud.h"
+#include "Core/RYKeys.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -111,7 +112,7 @@ void UWBP_SmokeHud::Show(const FRYSmokeHud* What)
 		{
 			const FRYSmokeHud::FLine& Line = What->Lines[i];
 			Set(Tags[i], !Line.Key.IsEmpty());
-			Texts.Set(Cast<UTextBlock>(Tags[i]->GetContent()), Line.Key);
+			Texts.Set(Cast<UTextBlock>(Tags[i]->GetContent()), RYKeys::Shown(Line.Key));
 			Texts.Set(Words[i], Line.Words);
 			Said += FString::Printf(TEXT("%s%s %s"), Said.IsEmpty() ? TEXT("") : TEXT(" | "), *Line.Key, *Line.Words);
 		}

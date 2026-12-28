@@ -1,4 +1,5 @@
 #include "UI/WBP_PrisonMiniGame.h"
+#include "Core/RYKeys.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "Activities/ArmWrestleTable.h"
 #include "Blueprint/WidgetTree.h"
@@ -386,7 +387,7 @@ FReply UWBP_PrisonMiniGame::NativeOnKeyDown(const FGeometry& InGeometry, const F
 		GiveUp();
 		return FReply::Handled();
 	}
-	if (InKeyEvent.GetKey() == EKeys::SpaceBar)
+	if (RYKeys::Meant(InKeyEvent.GetKey()) == EKeys::SpaceBar)
 	{
 		if (!InKeyEvent.IsRepeat())
 		{

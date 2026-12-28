@@ -1,4 +1,5 @@
 #include "UI/WBP_TactileHud.h"
+#include "Core/RYKeys.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
@@ -1030,7 +1031,7 @@ void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHud
 void UWBP_TactileHud::ApplyControl(FRYTactileHudControlRow& Row, const FRYTactileHudControl& C)
 {
 	SetShown(Row.CapBox, !C.Key.IsEmpty());
-	SetTextIfChanged(Row.CapText, C.Key);
+	SetTextIfChanged(Row.CapText, FText::FromString(RYKeys::Shown(C.Key.ToString())));
 	SetTextIfChanged(Row.Action, C.Action);
 	if (!Row.bLitSet || Row.bLit != C.bHighlight)
 	{

@@ -2,6 +2,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Core/RYKeys.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
@@ -311,6 +312,7 @@ void FRYKeyMark::Write(const FString& Line, bool bWords, const FString& Name)
 	Shown = Line;
 	ShownName = Name;
 	bShownWords = bWords;
+	ShownKeys = RYKeys::Revision();
 	Parts = RYKeyMarks::Read(Line);
 	int32 Keys = 0;
 	FString Called = Name;
@@ -344,7 +346,7 @@ void FRYKeyMark::Write(const FString& Line, bool bWords, const FString& Name)
 		else if (bKey)
 		{
 			const FString Letter = RYScrap::Upper(Part.Key);
-			Cast<UTextBlock>(Row.Key->GetContent())->SetText(FText::FromString(Letter == TEXT("SPACE") ? FString(TEXT("BOŞLUK")) : Letter));
+			Cast<UTextBlock>(Row.Key->GetContent())->SetText(FText::FromString(RYKeys::Shown(Letter == TEXT("SPACE") ? FString(TEXT("BOŞLUK")) : Letter)));
 			RYKit::SetKey(Row.Key, Part.bOff ? ERYKitKey::Off : ERYKitKey::Plain);
 		}
 
@@ -389,7 +391,7 @@ void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const AP
 		Age = 0.f;
 	}
 	Age += DeltaTime;
-	if (Line != Shown || bWords != bShownWords || Name != ShownName)
+	if (Line != Shown || bWords != bShownWords || Name != ShownName || ShownKeys != RYKeys::Revision())
 	{
 		Write(Line, bWords, Name);
 	}

@@ -1,4 +1,5 @@
 #include "UI/WBP_PreGame.h"
+#include "Core/RYKeys.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -249,7 +250,7 @@ bool UWBP_PreGame::TakeKey(const FKeyEvent& Key)
 		}
 		return true;
 	}
-	if (Key.GetKey() == EKeys::V)
+	if (RYKeys::Meant(Key.GetKey()) == EKeys::V)
 	{
 		Talk(true);
 		return true;
@@ -270,7 +271,7 @@ FReply UWBP_PreGame::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEven
 
 FReply UWBP_PreGame::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::V)
+	if (RYKeys::Meant(InKeyEvent.GetKey()) == EKeys::V)
 	{
 		Talk(false);
 		return FReply::Handled();

@@ -1,4 +1,5 @@
 #include "UI/WBP_SportsMarks.h"
+#include "Core/RYKeys.h"
 
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -67,7 +68,7 @@ int32 UWBP_SportsMarks::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
 		{
 			const FLinearColor Color = Mate.bOpen ? RYScrap::FromHex(0x7BE06A) : RYScrap::Orange;
 			Arrow(At + FVector2D(0.0, -3.0 * Beat), 15.0, 6.f, Color); // his name is there already (UWBP_NameTags)
-			Write(!Mate.bOpen ? TEXT("Önü kapalı") : Sports->IsHandPass() ? TEXT("[E] Pas") : TEXT("[Sağ Tık] Pas"), RYScrap::BodyFont(21), At + FVector2D(0.0, -34.0), Color);
+			Write(!Mate.bOpen ? TEXT("Önü kapalı") : Sports->IsHandPass() ? *RYKeys::InText(TEXT("[E] Pas")) : TEXT("[Sağ Tık] Pas"), RYScrap::BodyFont(21), At + FVector2D(0.0, -34.0), Color);
 		}
 		else
 		{

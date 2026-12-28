@@ -1,4 +1,5 @@
 #include "UI/WBP_MainHUDBase.h"
+#include "Core/RYKeys.h"
 #include "UI/WBP_MainHUDInternal.h"
 #include "TimerManager.h"
 
@@ -370,7 +371,7 @@ FReply UWBP_MainHUDBase::NativeOnMouseWheel(const FGeometry& InGeometry, const F
 
 FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	const FKey Key = InKeyEvent.GetKey();
+	const FKey Key = RYKeys::Meant(InKeyEvent.GetKey()); // G-246
 	if (bIsUpgradeOpen)
 	{
 		if (Key == EKeys::Escape || Key == EKeys::Tab)
@@ -378,7 +379,7 @@ FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 			CloseUpgradeMenu();
 			return FReply::Handled();
 		}
-		PickUpgradeToolByKey(Key);
+		PickUpgradeToolByKey(InKeyEvent.GetKey());
 		return FReply::Handled();
 	}
 	if (bIsPauseOpen)

@@ -15,6 +15,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Core/RYKeys.h"
 #include "Engine/Font.h"
 #include "Engine/FontFace.h"
 #include "Fonts/CompositeFont.h"
@@ -65,7 +66,7 @@ UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
 	StylePanel(Panel);
-	Panel->SetPadding(FMargin(36.f, 32.f, 36.f, 32.f)); // the plate's own shadow lies in it too
+	Panel->SetPadding(FMargin(40.f, 38.f, 40.f, 38.f)); // the planks and their shadow lie in it too
 	return Panel;
 }
 
@@ -90,11 +91,11 @@ UBorder* FRocketYardUIBuilder::MakeCard(UWidgetTree* Tree, FName Name)
 UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize, const FLinearColor& Color)
 {
 	UTextBlock* Txt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
-	Txt->SetText(FText::FromString(InitialText));
+	Txt->SetText(FText::FromString(RYKeys::InText(InitialText)));
 	Txt->SetColorAndOpacity(FSlateColor(Color));
 	Txt->SetAutoWrapText(true);
-	Txt->SetShadowOffset(FVector2D(1.0f, 1.2f));
-	Txt->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.72f));
+	Txt->SetShadowOffset(FVector2D(1.f, 1.f)); // G-247: whole pixels, or the letters look soft
+	Txt->SetShadowColorAndOpacity(FLinearColor(0.012f, 0.02f, 0.016f, 0.9f));
 
 	Txt->SetFont(GameFont(FontSize));
 	return Txt;
@@ -301,8 +302,8 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 	}
 
 	W.Frame = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT(""), TEXT("PanelSize")));
-	W.Frame->SetWidthOverride(Size.X + 16.f); // the plate's own shadow
-	W.Frame->SetHeightOverride(Size.Y + 16.f);
+	W.Frame->SetWidthOverride(Size.X + 52.f); // the planks round it
+	W.Frame->SetHeightOverride(Size.Y + 60.f);
 	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W.Frame))
 	{
 		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
@@ -311,7 +312,8 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 		S->SetZOrder(ZOrder + 5);
 	}
 	UBorder* Panel = MakeDarkPanel(Tree, Named(TEXT(""), TEXT("Panel")));
-	Panel->SetPadding(FMargin(42.f, 24.f, 42.f, 34.f));
+	Panel->SetBrush(RYKit::Panel(0.8f)); // a big window has bigger nails and broader planks
+	Panel->SetPadding(FMargin(60.f, 46.f, 60.f, 56.f));
 	W.Frame->AddChild(Panel);
 	W.Main = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), Named(TEXT(""), TEXT("Main")));
 	Panel->SetContent(W.Main);
@@ -321,7 +323,7 @@ FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canva
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
 	}
-	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(RYKit::TapeLine(Tree, Named(TEXT(""), TEXT("TitleTape")), Title, 21, -1.f, Named(TEXT("Txt_"), TEXT("Title")))))
+	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(RYKit::TapeLine(Tree, Named(TEXT(""), TEXT("TitleTape")), Title, 22, 0.f, Named(TEXT("Txt_"), TEXT("Title")))))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetHorizontalAlignment(HAlign_Left);

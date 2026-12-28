@@ -28,8 +28,8 @@ namespace RYKit
 	/** Stretched between its borders. Size: the picture as large as it is drawn, Border: how much of that is border */
 	ROCKETYARD_API FSlateBrush Box(const TCHAR* Name, const FVector2D& Size, const FMargin& Border);
 
-	/** A window's plate; Scale: the size of its corners and screws */
-	ROCKETYARD_API FSlateBrush Panel(float Scale = 0.72f);
+	/** A window: a painted sheet, a little rusty, nailed on planks (G-247). Scale: the size of its corners and nails */
+	ROCKETYARD_API FSlateBrush Panel(float Scale = 0.6f);
 	/** A small plate on the game screen: the window's tin without its screws */
 	ROCKETYARD_API FSlateBrush Plate(float Scale = 0.6f);
 	/** The same tin unpainted, pale: tint it */
@@ -40,8 +40,8 @@ namespace RYKit
 	ROCKETYARD_API bool Button(const FLinearColor& Fill, FSlateBrush& OutBrush, float Scale = 0.75f);
 	ROCKETYARD_API FSlateBrush Tape(float Scale = 0.75f);
 
-	/** A key; its text is "<Name>_Txt". Size: the letter */
-	ROCKETYARD_API UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size = 14);
+	/** A key; its text is "<Name>_Txt". Size: the letter. G-246: it shows the player's own key for that letter, also after he changes it; bAsWritten: the letter itself */
+	ROCKETYARD_API UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size = 14, bool bAsWritten = false);
 	ROCKETYARD_API void SetKey(UBorder* Key, ERYKitKey State);
 	/** Words on a strip of tape; its text is "<Name>_Txt" */
 	ROCKETYARD_API UBorder* TapeLine(UWidgetTree* Tree, FName Name, const FString& Words, int32 Size = 14, float Turn = 0.f, FName TextName = NAME_None);

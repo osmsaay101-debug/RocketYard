@@ -1,19 +1,11 @@
 #include "Player/RYCameraManager.h"
-#include "AudioDevice.h"
+#include "Audio/RYVolumes.h"
 #include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
 
 void ARYCameraManager::ApplySavedVolume(const UWorld* World)
 {
-	float Volume = 1.f;
-	if (!World || !GConfig || !GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), Volume, GGameUserSettingsIni))
-	{
-		return;
-	}
-	if (FAudioDeviceHandle AudioDev = World->GetAudioDevice())
-	{
-		AudioDev->SetTransientPrimaryVolume(FMath::Clamp(Volume, 0.f, 1.f));
-	}
+	RYVolumes::Hear(World, ERYVolume::Master, RYVolumes::Saved(ERYVolume::Master));
 }
 
 void ARYCameraManager::StopAudioFade()

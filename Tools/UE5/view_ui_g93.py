@@ -1,14 +1,14 @@
 """
 G-93: pictures of every screen of the game, also in the states the player sees (prompt card, notices, bag, pause...). Nothing is saved.
 
-  UnrealEditor.exe RocketYard.uproject -ExecutePythonScript="Tools/UE5/view_ui_g93.py out=C:/... [only=hud,menu]" -RenderOffscreen -unattended
+  UnrealEditor.exe RocketYard.uproject -ExecutePythonScript="Tools/UE5/view_ui_g93.py out=C:/... [only=hud,settings,menu]" -RenderOffscreen -unattended
 """
 import sys
 
 import unreal
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-OUT, ONLY = opt["out"], opt.get("only", "all,hud,menu").split(",")
+OUT, ONLY = opt["out"], opt.get("only", "all,hud,settings,menu").split(",")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 P = unreal.RocketYardUIShot
 HUD, MENU = "/Game/UI/WBP_MainHUD.WBP_MainHUD_C", "/Game/UI/WBP_MainMenu.WBP_MainMenu_C"
@@ -35,11 +35,14 @@ for _ in range(2):                                                          # th
         # G-215: the key on the thing itself needs a real game picture: the HUD places it while it ticks
         shot("hud_notices", HUD, [], [], {"Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])
-        shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
         shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "ODUN 4/10"})
         shot("hud_bag", HUD, ["InventoryBackdrop"])
         shot("hud_split", HUD, ["InventoryBackdrop", "SplitPopupRoot"])
         shot("hud_pause", HUD, ["PauseBackdrop"])
+    if "settings" in ONLY:                                                  # G-245, G-246
+        PAGES = ["Page_Video", "Page_Audio", "Page_Controls"]
+        for page in PAGES:
+            shot("settings_" + page[5:].lower(), "/Script/RocketYard.WBP_SettingsPanel", [page], [p for p in PAGES if p != page])
     if "menu" in ONLY:                                                      # not while RocketYard.QuotaSurplus runs: it saves a game too
         LOBBY = ["LobbyDim", "LobbyPanelSize"]
         P.sample_saves(False)

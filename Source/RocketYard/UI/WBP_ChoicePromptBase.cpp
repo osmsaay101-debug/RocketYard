@@ -1,4 +1,5 @@
 #include "UI/WBP_ChoicePromptBase.h"
+#include "Core/RYKeys.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
@@ -160,7 +161,7 @@ FReply UWBP_ChoicePromptBase::NativeOnKeyDown(const FGeometry& InGeometry, const
 	{
 		return FReply::Handled();
 	}
-	const FKey PressedKey = InKeyEvent.GetKey();
+	const FKey PressedKey = RYKeys::Meant(InKeyEvent.GetKey());
 	if (PressedKey == EKeys::Escape)
 	{
 		CloseWindow(ERYWindowCloseReason::Escape);
