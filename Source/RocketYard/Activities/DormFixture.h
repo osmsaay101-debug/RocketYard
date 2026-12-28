@@ -112,8 +112,9 @@ public:
 	/** Where the seated prisoner's eyes are, from the seat point (cm; X = the way he faces, Z = up from the floor) */
 	FVector GetSeatEye() const;
 
-	/** How far up the view looks when he sits / lies down (degrees) */
+	/** Where the view from outside looks when he sits / lies down (degrees; G-249: the yaw is counted from the way he faces) */
 	float GetSeatViewPitch() const;
+	float GetSeatViewYaw() const;
 
 	EDormFixture GetType() const { return Type; }
 

@@ -2433,10 +2433,11 @@ ADenseCornfieldManager::ADenseCornfieldManager()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 
-	// G-06: the shed, the hay cart, the water tank and the scarecrow stand outside the fence now; only the secret
-	// clearing (crates and lamp) stays inside the field. Edit these on the map actor.
-	AvoidZones = {
-		{ FVector2D(-6800.f, -11800.f), 520.f }, // Secret Clearing
+	// G-252: along the inside of SM_Farm_OrganicFence, which cuts the corner by the cliffs; the whole of it is corn
+	FieldOutline = {
+		FVector2D(-2290.0f, 2490.0f), FVector2D(-2290.0f, 710.0f), FVector2D(-2110.0f, 690.0f), FVector2D(-1905.0f, 270.0f), FVector2D(-1715.0f, -125.0f),
+		FVector2D(-1520.0f, -320.0f), FVector2D(-1130.0f, -710.0f), FVector2D(-745.0f, -900.0f), FVector2D(-540.0f, -1100.0f), FVector2D(245.0f, -1500.0f),
+		FVector2D(455.0f, -1690.0f), FVector2D(1230.0f, -1890.0f), FVector2D(1625.0f, -2095.0f), FVector2D(2290.0f, -2290.0f), FVector2D(2290.0f, 2490.0f)
 	};
 	static ConstructorHelpers::FObjectFinder<UMaterialParameterCollection> ParamsFinder(TEXT("/Game/Art/MapOverhaul/Farm/MPC_Farm.MPC_Farm"));
 	FarmParams = ParamsFinder.Object;
@@ -2521,7 +2522,22 @@ void ADenseCornfieldManager::OnRep_FieldSeed()
 bool ADenseCornfieldManager::IsInsideField(float WorldX, float WorldY) const
 {
 	const FVector Center = GetActorLocation();
-	return FMath::Abs(WorldX - Center.X) < HalfExtentX && FMath::Abs(WorldY - Center.Y) < HalfExtentY;
+	const FVector2D P(WorldX - Center.X, WorldY - Center.Y);
+	if (FMath::Abs(P.X) >= HalfExtentX || FMath::Abs(P.Y) >= HalfExtentY)
+	{
+		return false;
+	}
+	bool bInside = FieldOutline.Num() < 3;
+	for (int32 i = 0, j = FieldOutline.Num() - 1; i < FieldOutline.Num() && FieldOutline.Num() >= 3; j = i++)
+	{
+		const FVector2D& A = FieldOutline[i];
+		const FVector2D& B = FieldOutline[j];
+		if ((A.Y > P.Y) != (B.Y > P.Y) && P.X < (B.X - A.X) * (P.Y - A.Y) / (B.Y - A.Y) + A.X)
+		{
+			bInside = !bInside;
+		}
+	}
+	return bInside;
 }
 
 bool ADenseCornfieldManager::IsInsideAvoidZone(float WorldX, float WorldY) const
@@ -2822,7 +2838,10 @@ bool ADenseCornfieldManager::SampleGroundZ(float WorldX, float WorldY, float& Ou
 	if (World->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 	{
 		// Keep corn strictly on the dry SW farm plateau (avoid ocean/steep cliff edges!)
-		if (Hit.ImpactPoint.Z >= 240.f && Hit.ImpactNormal.Z >= 0.72f)
+		// G-252: and never on top of a rock that leans over the fence
+		const UStaticMeshComponent* On = Cast<UStaticMeshComponent>(Hit.GetComponent());
+		const bool bRock = On && On->GetStaticMesh() && On->GetStaticMesh()->GetName().Contains(TEXT("Rock"));
+		if (!bRock && Hit.ImpactPoint.Z >= 240.f && Hit.ImpactNormal.Z >= 0.72f)
 		{
 			OutZ = Hit.ImpactPoint.Z;
 			return true;
@@ -2854,7 +2873,7 @@ void ADenseCornfieldManager::BuildCornfieldInstances()
 		{
 			const float PX = GX + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
 			const float PY = GY + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
-			if (IsInsideAvoidZone(PX, PY))
+			if (!IsInsideField(PX, PY) || IsInsideAvoidZone(PX, PY))
 			{
 				continue;
 			}
@@ -2892,7 +2911,7 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 	{
 		const float PX = Center.X + Rng.FRandRange(-HalfExtentX * 0.94f, HalfExtentX * 0.94f);
 		const float PY = Center.Y + Rng.FRandRange(-HalfExtentY * 0.94f, HalfExtentY * 0.94f);
-		if (IsInsideAvoidZone(PX, PY))
+		if (!IsInsideField(PX, PY) || IsInsideAvoidZone(PX, PY))
 		{
 			continue;
 		}
@@ -2919,7 +2938,7 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 	{
 		const float PX = Center.X + Rng.FRandRange(-HalfExtentX * 0.94f, HalfExtentX * 0.94f);
 		const float PY = Center.Y + Rng.FRandRange(-HalfExtentY * 0.94f, HalfExtentY * 0.94f);
-		if (IsInsideAvoidZone(PX, PY))
+		if (!IsInsideField(PX, PY) || IsInsideAvoidZone(PX, PY))
 		{
 			continue;
 		}

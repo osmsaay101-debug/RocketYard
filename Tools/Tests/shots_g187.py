@@ -206,7 +206,7 @@ if "night" in WORDS or "ships" in WORDS:
 if "night" in WORDS:
     add(0.0, lambda: then(yard, "night"))
 if "ships" in WORDS:
-    for pair in (("Mafia",), ("Drunkard",), ("Stoner",), ("Club",), ("BlackMarket",), ("Casino",)):
+    for pair in (("Mafia",), ("Stoner",), ("Club",), ("BlackMarket",), ("Casino",)):
         if "ship" in OPT and pair[0] not in OPT["ship"].split(","):
             continue
         add(0.0, L.call_boats_for_test, None, [])

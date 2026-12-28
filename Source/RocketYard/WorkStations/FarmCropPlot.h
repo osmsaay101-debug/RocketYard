@@ -787,6 +787,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	TArray<FFarmAvoidZone> AvoidZones;
 
+	/** G-252: where the corn ends, from this actor (cm); fewer than 3 points: the whole rectangle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	TArray<FVector2D> FieldOutline;
+
 	/** G-06: the corn material reads the players' places and the last picked cob from here (MPC_Farm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UMaterialParameterCollection> FarmParams;

@@ -38,7 +38,7 @@ CFG = {
     "PalmA":      dict(ribmax=150, t2=5500, t3=1600, leafmax=7, lt2=3, lt3=1, rib2="strip6", rib3="strip3", swcap2=2.2, swcap3=3.5, sf2=0.40, sf3=0.40, lcap=1.5, mul2=0.89, mul3=0.82, dist=(26, 75)),
     "PalmB":      dict(ribmax=150, t2=5500, t3=1600, leafmax=7, lt2=3, lt3=1, rib2="strip6", rib3="strip3", swcap2=2.2, swcap3=3.5, sf2=0.40, sf3=0.40, lcap=1.5, mul2=0.89, mul3=0.83, dist=(26, 75)),
     "PalmYoung":  dict(ribmax=150, t2=1600, t3=450, leafmax=7, lt2=3, lt3=2, sf2=0.40, sf3=0.40, lcap=1.5, mul2=0.87, mul3=0.79, dist=(10, 30)),
-    "SeaTree":    dict(ribmax=60, t2=6500, t3=2200, leafmax=12, lt2=4, lt3=4, sf2=0.30, sf3=0.30, lcap=1.25, swcap2=3.0, swcap3=4.5, clamp=True, mul2=0.93, mul3=1.05, dist=(26, 75)),
+    "SeaTree":    dict(tubes2=((300, (8, 9)), (100, (5, 4)), (30, (3, 2))), tubes3=((300, (5, 5)), (100, (4, 2)), (30, (3, 1))), ribmax=60, t2=7000, t3=2600, leafmax=12, lt2=4, lt3=4, sf2=0.30, sf3=0.30, lcap=1.25, swcap2=3.0, swcap3=4.5, clamp=True, mul2=0.93, mul3=1.05, dist=(26, 75)),
     "ShoreBush":  dict(ribmax=30, t2=2200, t3=350, leafmax=8, lt2=3, lt3=2, sf2=0.30, sf3=0.35, lcap=1.5, mul2=0.93, mul3=0.80, dist=(6, 18)),
     "Fern":       dict(ribmax=150, t2=700, t3=180, leafmax=4, lt2=3, lt3=2, sf2=0.30, sf3=0.35, lcap=1.5, mul2=1.0, mul3=1.0, dist=(6, 18)),
     "GrassTuftA": dict(ribmax=0, t2=160, t3=50, leafmax=5, lt2=3, lt3=1, sf2=0.0, sf3=0.0, lcap=1.4, mul2=0.92, mul3=0.88, dist=(6, 18)),
@@ -201,6 +201,62 @@ def leaf_shape(inf, mode):
     return pts, tris, area
 
 
+# ------------------------------------------------------------------------------------------------------------------ tubes
+def tube_shape(me, faces):
+    """G-254: (first vertex, sides, rings) of a trunk or branch: they were made ring by ring, and the file keeps that order"""
+    vs = sorted({v for fi in faces for v in me.polygons[fi].vertices})
+    sides = len(vs) - tri_count(me, faces) // 2
+    if sides < 3 or len(vs) % sides or vs[-1] - vs[0] + 1 != len(vs):
+        return None
+    return vs[0], sides, len(vs) // sides
+
+
+def thin_tube(bm, uvn, me, V, UV, faces, want):
+    """the same tube with fewer sides and rings: still round and as thick as before, where a flat strip vanishes from the side"""
+    first, S, n = tube_shape(me, faces)
+    ks = sorted({int(round(i * S / min(want[0], S))) % S for i in range(min(want[0], S))})
+    rs = sorted({int(round(i * (n - 1) / min(want[1], n - 1))) for i in range(min(want[1], n - 1) + 1)})
+    at = {}
+    for fi in faces:
+        p = me.polygons[fi]
+        q = [((v - first) // S, (v - first) % S) for v in p.vertices]
+        r0 = min(r for r, _ in q)
+        cols = {k for _, k in q}
+        left = next(k for k in cols if (k + 1) % S in cols)
+        for (r, k), li in zip(q, p.loop_indices):
+            at[(r0, left, r - r0, 0 if k == left else 1)] = UV[li]
+    def run(cells, joined):
+        """the longest stretch of neighbours whose picture goes on without a seam"""
+        best = cur = [cells[0]]
+        for a, b in zip(cells, cells[1:]):
+            cur = cur + [b] if joined(a, b) else [b]
+            best = cur if len(cur) > len(best) else best
+        return best
+    same = lambda p, q: p in at and q in at and abs(at[p] - at[q]).max() < 2e-4
+    grow = (math.pi / S / math.tan(math.pi / S) / (math.pi / len(ks) / math.tan(math.pi / len(ks)))) ** 0.5 * 1.04
+    ring = []
+    for r in rs:
+        P = V[first + r * S: first + (r + 1) * S]
+        c = P.mean(axis=0)
+        ring.append([bm.verts.new(Vector((c + (P[k] - c) * grow).tolist())) for k in ks])
+    cnt = 0
+    for i in range(len(rs) - 1):
+        for j in range(len(ks)):
+            k0, k1 = ks[j], (ks[(j + 1) % len(ks)] - 1) % S
+            r0, r1 = rs[i], rs[i + 1] - 1
+            j1 = (j + 1) % len(ks)
+            fc = bm.faces.new([ring[i][j], ring[i][j1], ring[i + 1][j1], ring[i + 1][j]])
+            fc.smooth = True
+            cols = [(k0 + q) % S for q in range((k1 - k0) % S + 1)]
+            up = run(list(range(r0, r1 + 1)), lambda a, b: all(same((a, k, 1, e), (b, k, 0, e)) for k in cols for e in (0, 1)))
+            cols = run(cols, lambda a, b: all(same((r, a, e, 1), (r, b, e, 0)) for r in up for e in (0, 1)))
+            r0, r1, k0, k1 = up[0], up[-1], cols[0], cols[-1]
+            for lp, key in zip(fc.loops, ((r0, k0, 0, 0), (r0, k1, 0, 1), (r1, k1, 1, 1), (r1, k0, 1, 0))):
+                lp[uvn].uv = tuple(float(x) for x in at[key])
+            cnt += 2
+    return cnt
+
+
 # ----------------------------------------------------------------------------------------------------------------- build
 def add_piece(bm, uvn, inf, pts, tris, sl, sw, norms, clampf=None):
     """add one simplified leaf / ribbon, scaled around its attachment point; returns triangle count"""
@@ -323,7 +379,20 @@ def build_lod(name, level):
     bm.to_mesh(sm)
     bm.free()
     body_target = max(T * sf - R, 0.45 * T * sf) if body_tris else 0
-    if len(sm.polygons):
+    tubes = cfg.get("tubes%d" % level)
+    if tubes:                                                                     # G-254: (least triangles of the original, (sides, rings))
+        bm = bmesh.new()
+        uvn = bm.loops.layers.uv.verify()
+        for f in rib_faces + body_faces:
+            want = next((w for least, w in tubes if tri_count(me, f) >= least), None)
+            if want:
+                thin_tube(bm, uvn, me, V, UV, f, want)
+        sm = bpy.data.meshes.new("struct_tubes")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(sm)
+        bm.free()
+        rinfos, rshapes, R = [], [], 0
+    elif len(sm.polygons):
         so = bpy.data.objects.new("struct", sm)
         bpy.context.scene.collection.objects.link(so)
         bpy.context.view_layer.objects.active = so

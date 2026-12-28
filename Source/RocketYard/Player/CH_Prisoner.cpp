@@ -1239,7 +1239,14 @@ void ACH_Prisoner::ApplySeatState()
 				FRotator View = Seat->GetComponentRotation();
 				if (const ADormFixture* Fixture = Cast<ADormFixture>(Seat->GetOwner()))
 				{
-					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
+					// G-249: he sees himself lie or sit there, from in front of the furniture (the same turn on every machine: they know his look)
+					View.Pitch += Fixture->GetSeatViewPitch();
+					View.Yaw += Fixture->GetSeatViewYaw();
+					if (IsLocallyControlled() && !bIsThirdPerson)
+					{
+						bSeatTurnedView = true;
+						ToggleCameraPerspective();
+					}
 				}
 				else if (const ASeatedGameTable* GameTable = Cast<ASeatedGameTable>(Seat->GetOwner()))
 				{
@@ -1266,6 +1273,14 @@ void ACH_Prisoner::ApplySeatState()
 			DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
 		}
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
+		if (bSeatTurnedView)
+		{
+			bSeatTurnedView = false;
+			if (bIsThirdPerson)
+			{
+				ToggleCameraPerspective(); // G-249: back into his own eyes
+			}
+		}
 		if (AController* C = GetController(); C && C->GetControlRotation().Roll != 0.f)
 		{
 			const FRotator View = C->GetControlRotation();

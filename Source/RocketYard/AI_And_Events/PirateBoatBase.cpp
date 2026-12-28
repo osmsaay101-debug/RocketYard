@@ -44,8 +44,6 @@ namespace
 			nullptr, nullptr, TEXT("Club"), FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
 		{ TEXT("Stoner"),   TEXT("Hippi Teknesi"),    FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
 			TEXT("Weed"), TEXT("Stoner"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
-		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f, 1, false, 660.f,
-			TEXT("Antique"), TEXT("Drunkard"), TEXT("Drunkard"), FVector(-95.f, 0.f, 80.25f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 	};
 
 	// F5-01: the map's boat models of each trader (static meshes that sail as one)
@@ -56,7 +54,6 @@ namespace
 		case 0: return { FName(TEXT("SM_Boat_Rich")) };
 		case 1: return { FName(TEXT("SM_Boat_StripClub_Hull")), FName(TEXT("SM_Boat_StripClub_Interior")), FName(TEXT("SM_Boat_StripClub_Gangplank")) };
 		case 2: return { FName(TEXT("SM_Boat_Weed")) };
-		case 3: return { FName(TEXT("SM_Boat_Antique")) };
 		default: return {};
 		}
 	}
@@ -73,8 +70,6 @@ namespace
 	const FNightLight NightLights[] = {
 		{ 0, FVector(114.29f, 0.f, 264.29f), FLinearColor(1.f, 0.9f, 0.75f), 2500.f, 800.f },
 		{ 2, FVector(-50.f, 0.f, 261.11f), FLinearColor(0.6f, 1.f, 0.5f), 2000.f, 800.f },
-		{ 3, FVector(-12.5f, -5.f, 200.f), FLinearColor(1.f, 0.68f, 0.36f), 1500.f, 700.f },
-		{ 3, FVector(165.f, 0.f, 235.f), FLinearColor(1.f, 0.68f, 0.36f), 1500.f, 700.f },
 	};
 
 	UStaticMesh* FindShipMesh(const TCHAR* Format, const TCHAR* Name)
