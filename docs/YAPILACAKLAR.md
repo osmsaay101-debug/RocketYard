@@ -731,7 +731,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 #### Maden ve roket mağarası düzeni (2026-12-28)
 
-- [ ] **G-261** Mağara girişinin üstüne kadar dağ uzansın
+- [ ] **G-261** Mağara girişinin üstüne kadar dağ uzansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Cave/CaveEntrancePortalActor.*`, giriş kayası modelleri, `Map_Island_Main`
   - **Sorun:** Girişin üst tarafı çok açık kalıyor.
   - **Yapılacak:** Dağ, girişin üstüne kadar uzatılır; giriş dağın içine açılıyormuş gibi durur.
@@ -739,7 +739,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Girişe önden ve yandan bakınca üstte açıklık yok.
     - [ ] Oyuncu ve tuktuk girişten takılmadan geçiyor.
 
-- [ ] **G-262** Maden kararacaksa daha girerken kararsın
+- [ ] **G-262** Maden kararacaksa daha girerken kararsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveEntrancePortalActor.*`, `WorkStations/DailyCave.*`
   - **Sorun:** Işık, madene girdikten sonra bir yerde birden kararıyor.
   - **Yapılacak:** Kararma en başta, girişte başlar ve yumuşak olur. İçeride ikinci bir ani kararma olmaz.
@@ -749,7 +749,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] İçeride yürürken ışık birden değişmiyor.
     - [ ] Çıkarken ışık aynı şekilde geri geliyor.
 
-- [ ] **G-263** Madenin arkasındaki ocakla etkileşime girilmesin
+- [ ] **G-263** Madenin arkasındaki ocakla etkileşime girilmesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/SmeltingFurnace.*`, `UI/RYKeyNames.cpp`, `UI/RYKeyPlaces.cpp`
   - **Sorun:** Arkadaki ocakta demir etkileşimi çıkıyor.
   - **Yapılacak:** Ocak yerinde kalır, ateşi yanar. Tuş işareti ve demir eritme kalkar. Demir isteyen başka bir şey varsa o da buna göre düzenlenir.
@@ -759,7 +759,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Ocak ve ateşi yerinde duruyor.
     - [ ] Demir çubuk olmadan yapılamayan bir iş kalmadı.
 
-- [ ] **G-264** İlk maden holü ferahlasın: asansör yana, iki kat geniş; tuktuk geçebilsin
+- [ ] **G-264** İlk maden holü ferahlasın: asansör yana, iki kat geniş; tuktuk geçebilsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/BrakeCart.*`, `Tools/UE5/import_cave_elevator_g45.py`, maden holü
   - **Sorun:** Asansör holün ortasında ve küçük kalıyor. Sütunlar da ortada olduğu için çevresi boş görünüyor, tuktukla ileri gidilemiyor.
   - **Yapılacak:**
@@ -774,7 +774,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Tuktuk holden ileriye geçebiliyor.
     - [ ] İki oyuncu birlikte asansöre binebiliyor.
 
-- [ ] **G-265** Madende kota teslimi olmasın; vagonun üstü tuktukla kota yerine götürülsün
+- [ ] **G-265** Madende kota teslimi olmasın; vagonun üstü tuktukla kota yerine götürülsün — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk*`, `WorkStations/QuotaDropoffActor.*`
   - **Sorun:** Maden kotası ilk holde teslim ediliyor.
   - **Yapılacak:** Holdeki kota teslim yeri kalkar. Vagonun üstü (kasası) cevherle birlikte tuktuka yüklenir, dışarıdaki kota teslim yerine götürülür ve orada boşaltılır. Mesafeyi, yükü ve kotayı sunucu kontrol eder.
@@ -786,7 +786,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Kasa kota yerinde boşalınca cevher kotaya bir kez sayılıyor.
     - [ ] Sunucu ve istemci iki oyuncuyla denendi.
 
-- [ ] **G-266** Kazma ve kafa lambası asansörün olduğu ilk holden alınsın
+- [ ] **G-266** Kazma ve kafa lambası asansörün olduğu ilk holden alınsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/ToolStand.*`, `DT_ToolStands`
   - **Sorun:** Kazma ve ışık madenin ağzındaki askıdan alınıyor.
   - **Yapılacak:** Askı, asansörün olduğu ilk hole taşınır. Yeni yeri G-264’teki düzene göre seçilir.
@@ -795,7 +795,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Madenin ağzında askı yok.
     - [ ] İlk holde kazma ve lamba alınabiliyor.
 
-- [ ] **G-267** Roketten önceki hol, eski mahkûmların gizli atölyesi olsun
+- [ ] **G-267** Roketten önceki hol, eski mahkûmların gizli atölyesi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/ToolBench.*`, `Core/GM_PrisonIsland.cpp`, roket öncesi hol
   - **Sorun:** Roketten önceki maden holünde yalnız cevherler var.
   - **Yapılacak:**
@@ -811,7 +811,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Işık loş ama yol ve masa görülüyor.
     - [ ] Kare hızı ve ışık bütçesi ölçüldü.
 
-- [ ] **G-268** Maden holünden gizli atölyeye giden yol kapalı başlasın
+- [ ] **G-268** Maden holünden gizli atölyeye giden yol kapalı başlasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Cave/CaveRubbleBlocker.*`, `Cave/CaveSecretDoor.*`
   - **Sorun:** Maden holünden roket tarafına yol baştan açık.
   - **Yapılacak:** Aradaki yolu taşlar kapatır; oyuncular önce taşları kırar. Arkasında gizli kapı olur, kapının öbür tarafı G-267’deki atölyedir.
@@ -823,7 +823,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Sonradan katılan ve kayıttan dönen oyuncu yolu doğru görüyor.
     - [ ] Tuktuk ve oyuncu açılan yoldan geçiyor.
 
-- [ ] **G-269** Roket paneli detaylı olsun, etkileşime girilmesin
+- [ ] **G-269** Roket paneli detaylı olsun, etkileşime girilmesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketLaunchButton.*`, roket paneli modeli
   - **Sorun:** Roketin yanındaki panel çok az detaylı duruyor.
   - **Yapılacak:** Panel daha detaylı yeniden yapılır. Panelin tuş işareti kalkar. Roketin içindeki kırmızı kalkış düğmesi aynı kalır. Panelde bugün yapılabilen bir iş varsa başka yere taşınır.
@@ -833,7 +833,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Panele bakınca tuş işareti çıkmıyor.
     - [ ] Roket panelsiz de tamamlanıp kaldırılabiliyor.
 
-- [ ] **G-270** Roket iskelesindeki demirlerin çarpışması düzelsin
+- [ ] **G-270** Roket iskelesindeki demirlerin çarpışması düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-261-270-maden
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Escape/RocketScaffold.cpp`, iskele modeli
   - **Sorun:** İskelenin demirlerinde çarpışma alanı demirlere uymuyor.
   - **Yapılacak:** Çarpışma demirlerin kendi biçimine uyar.
@@ -841,6 +841,43 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor.
     - [ ] Demirlerin içinden geçilmiyor, boşlukta görünmez engel yok.
     - [ ] Elinde parça taşıyan oyuncu merdiven ve katlarda takılmıyor.
+
+- [ ] **G-271** Kumsaldan denize geçiş yumuşasın, küçük dalgalar kıyıya vursun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-271-kiyi-dalgasi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `M_Map_StylizedOcean`, iki adanın kumsal malzemesi, `Tools/UE5/`
+  - **Sorun:** Kum bir çizgide bitiyor, deniz birden başlıyor.
+  - **Yapılacak:** Su kıyıda sığlaşır, altındaki kum görünür. Küçük dalgalar yavaşça gelir, kuma vurur, geri çekilir ve ıslak iz bırakır.
+  - **Bitti sayılır:**
+    - [ ] İki adanın kumsalında kum ile deniz arasında keskin çizgi yok.
+    - [ ] Dalgalar yavaşça kıyıya geliyor ve kumdan geri çekiliyor.
+    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+
+- [ ] **G-272** Gemilerin ve gemideki eşyaların çarpışması göründüğü gibi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Art/Ships/G50/*.json`, `Tools/Blender/*g169*.py`, gemi modelleri, `Tools/UE5/import_ships_g50.py`
+  - **Sorun:** (2026-12-29, kullanıcı) "gemilerin ve gemideki bileşenlerin hitboxlarını düzelt". G-169'dan kalan ölçüm: mobilya ve bazı parçaların içinden geçiliyor; bazı çatı kutuları görünenden yüksek.
+  - **Yapılacak:** Her gemide hem içinden geçilen parçaları hem boşlukta duran görünmez engelleri ölç, çarpışma şekillerini görünen modele uydur. Kalkacak olan sarhoş gemisi (G-259) hariç.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gövde, çatı, duvar, tezgâh, masa, koltuk ve korkulukların içinden geçilmiyor.
+    - [ ] Görünen parçadan belirgin taşan görünmez engel yok.
+    - [ ] İskeleden gemiye, tezgâha, koltuklara ve oyun masalarına yürünebiliyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-273** Dansöz baştan: gerçek bir manken gibi, dansöz kıyafetiyle — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, dokuları, `Tools/Blender/`
+  - **Sorun:** (2026-12-29, kullanıcı) "dansözü baştan victoria secret modeli gibi bi şey tasarla gerçek bir model ve dansöze benzesin". Bugünkü dansöz oyuncak bebek gibi: iri kafa, kısa bacak, bol şalvar.
+  - **Yapılacak:** Uzun boylu, gerçek insan oranlarında yetişkin bir manken; işlemeli dansöz kıyafeti, pullu kemer ve uzun etek. Kimseye benzetilmez. Beş hareketi (dans, sıkılma, yürüme, teşekkür, küsme) yeni bedende düzgün oynar.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde yüz, saç, el ve kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [ ] Gemide direğin yanında, perdede ve sahnede doğru yerde duruyor.
+    - [ ] Kullanıcı görünüşü beğendi.
+
+- [ ] **G-274** Dayı, oyundaki karakterlerle aynı tasarım dilinde olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SK_Club_Dayi`, `DT_AvatarParts`, `DT_AvatarPresets`, `Activities/ClubStage.*`
+  - **Sorun:** (2026-12-29, kullanıcı) "dayıyı da karakterlerimizle aynı tasarım diline sahip bir şekilde revize et". Dayının yüzü ve bedeni ortak bedenden değil, ayrı bir model.
+  - **Yapılacak:** Dayı ortak beden ve parçalarla kurulsun. Lekeli atlet, çizgili pijama, pullu kemer, terlik ve pala bıyık kalsın.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
+    - [ ] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
