@@ -116,23 +116,7 @@ def seen_ball(k_world, k_who):
 
 
 def release():
-    S["end"] = sports(1).get_shown_end()
-    S["miss"] = 9999
-    T.log("the bar ends at %s" % S["end"])
     left(1, False)
-
-
-def stays_full():
-    """G-193: the bar is full after 2.4 s and does not go back"""
-    now = sports(0).get_shown_end()
-    T.check("the full bar stays full", S["full"].length() > 1 and (now - S["full"]).length() < 40, "the line ends at %s, 1.7 s later at %s" % (S["full"], now))
-
-
-def follows():
-    b = ball(0, False)
-    if b.get_attach_parent_actor() is None:
-        S["miss"] = min(S["miss"], (b.get_actor_location() - S["end"]).length())
-    return False
 
 
 def during(seconds, fn):
@@ -159,7 +143,7 @@ STEPS = [
     (0.3, lambda: right(0)), ("until", 4, lambda: near(1) < 130, "the pass comes to the guest"), (0.9, lambda: T.check("and stays with him", near(1) < 220, "%.0f cm" % near(1))),
     (0.2, lambda: kickoff(1, 900)), (0.8, lambda: look(1, T.pawn(0).get_actor_location())), (0.5, lambda: L.call_later(sports(1), "Server_Pass %s true" % T.pawn(0).get_path_name(), 0.0)),
     ("until", 4, lambda: near(0) < 150, "the guest's high pass comes to the host"),
-    (0.2, lambda: kickoff(0, -400)), (0.8, lambda: look(0, S["pitch"] + S["way"] * 900)), (0.3, lambda: left(0, True)), (0.45, lambda: T.shot(0, "football_line")), (0.05, lambda: left(0, False)),
+    (0.2, lambda: kickoff(0, -400)), (0.8, lambda: look(0, S["pitch"] + S["way"] * 900)), (0.3, lambda: left(0, True)), (0.45, lambda: T.shot(0, "football_no_line")), (0.05, lambda: left(0, False)),
     (0.8, lambda: T.check("the shot", went() > 700, "%.0f cm" % went())),
     # basketball
     (0.1, lambda: lamp(RING + V(0, -500, 0))), (0.1, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
@@ -169,12 +153,10 @@ STEPS = [
     (0.02, lambda: T.shot(0, "bounce_3")), during(0.5, lambda: seen_ball(1, 0)),
     (0.1, lambda: T.check("the guest sees the ball go down and up", S["low"] < 45 and S["high"] > 75, "%.0f .. %.0f" % (S["low"], S["high"]))), (0.1, lambda: T.check("it stays his", holds(0))),
     (0.2, lambda: right(0)), (0.05, lambda: beside("other_1", 1, 0)), (0.12, lambda: beside("other_2", 1, 0)), (0.12, lambda: beside("other_3", 1, 0)),
-    (0.8, lambda: look(0, RING + V(0, 0, 420))), (0.3, lambda: left(0, True)), (1.4, lambda: T.shot(0, "line")), (0.5, lambda: T.shot(0, "line_2")),
-    (0.9, lambda: S.update(full=sports(0).get_shown_end())), (1.7, stays_full), (0.1, lambda: T.shot(0, "line_full")),
+    (0.8, lambda: look(0, RING + V(0, 0, 420))), (0.3, lambda: left(0, True)), (2.6, lambda: T.shot(0, "no_line")), # G-248
     (0.1, lambda: left(0, False)), (2.0, back_to_court), (0.1, back_to_court), (0.6, lambda: to_ball(0)), (0.8, lambda: look(0, ball(0, False).get_actor_location())), (0.4, lambda: L.press_game_key(T.pc(0), "E")),
     ("until", 4, lambda: holds(0), "the host has it again"), (0.2, lambda: place(0, RING + V(0, -750, 95))), (0.2, lambda: place(1, RING + V(0, -200, 95))), (0.8, lambda: look(0, srv(1).get_actor_location())),
     (0.5, lambda: T.shot(0, "hand_pass")), (0.3, lambda: L.press_game_key(T.pc(0), "E")), ("until", 3, lambda: holds(1), "the guest catches the pass"),
-    (0.8, lambda: look(1, RING + V(350, -900, 260))), (0.4, lambda: left(1, True)), (1.2, lambda: T.shot(1, "line_guest")), (0.2, release), during(2.5, follows),
-    (0.1, lambda: T.check("the guest's throw comes where the bar ended", S["miss"] < 45, "%.0f cm beside it" % S["miss"])),
+    (0.8, lambda: look(1, RING + V(350, -900, 260))), (0.4, lambda: left(1, True)), (1.4, release), (1.0, lambda: T.check("the guest's throw leaves his hands", not holds(1))),
 ]
 T.run("g188_ball", STEPS, tools=False)

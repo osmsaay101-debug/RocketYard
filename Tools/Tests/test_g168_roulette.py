@@ -80,7 +80,7 @@ def s_night():
     for k in (0, 1):
         srv(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
         # tonight's own boat would moor at the same pier, its mast in front of the table: it stays out at sea
-        for kind in (unreal.BlackMarketShipBase, unreal.PirateBoatBase, unreal.GuardShipBase):
+        for kind in (unreal.BlackMarketShipBase, unreal.PirateBoatBase):
             for boat in T.actors(k, kind):
                 boat.voyage.set_editor_property("arrive_seconds", 36000.0)
     T.gm().set_editor_property("phase_timer_frozen", True)

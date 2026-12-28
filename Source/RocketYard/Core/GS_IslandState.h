@@ -42,7 +42,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|State")
 	TObjectPtr<UCOMP_PreGame> PreGame;
 
-	/** G-170: the first day has not begun: the clock, the guard ship, the bridge and the quota wait */
+	/** G-170: the first day has not begun: the clock, the bridge and the quota wait */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|State")
 	bool IsPreGame() const;
 

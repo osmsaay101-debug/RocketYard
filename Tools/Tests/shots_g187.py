@@ -24,7 +24,7 @@ YARD = {                                                                  # eye,
 }
 TIMED = ("door", "mid", "pitch_n", "canteen", "above")
 HULL = {"SM_Boat_Rich": "Mafia", "SM_Boat_Weed": "Stoner", "SM_Boat_Antique": "Drunkard", "SM_Boat_StripClub_Hull": "Club",
-        "SM_Boat_BlackMarket": "BlackMarket", "SM_Boat_Casino": "Casino", "SM_Boat_GuardShip": "GuardShip"}
+        "SM_Boat_BlackMarket": "BlackMarket", "SM_Boat_Casino": "Casino"}
 S = {"t": 0.0, "todo": [], "names": [], "samples": None, "cam": None}
 
 
@@ -107,7 +107,7 @@ def view(name, at, to, timed=False):
 # -- ships
 def ships():
     out = {}
-    for cls in (unreal.PirateBoatBase, unreal.BlackMarketShipBase, unreal.CasinoShipBase, unreal.GuardShipBase):
+    for cls in (unreal.PirateBoatBase, unreal.BlackMarketShipBase, unreal.CasinoShipBase):
         for o in G.get_all_actors_of_class(world(), cls):
             lead = o.voyage.get_lead_boat_actor()
             if lead and lead.static_mesh_component.static_mesh.get_name() in HULL:
@@ -135,7 +135,7 @@ def aboard(n):
     flat = unreal.Transform(t.translation, t.rotation.rotator(), V(1, 1, 1))
     seen, k = [], 0
     lead = ships()[n].voyage.get_lead_boat_actor().get_actor_location()
-    out = lambda a: view("%s_out%d" % (n, a), tuple((flat.transform_location(V((-700, 700)[a], 1500 if n != "GuardShip" else 1700, 620))).to_tuple()), (lead.x, lead.y, lead.z + 250))
+    out = lambda a: view("%s_out%d" % (n, a), tuple((flat.transform_location(V((-700, 700)[a], 1500, 620))).to_tuple()), (lead.x, lead.y, lead.z + 250))
     for w, q in d["walks"].items():
         if q["must_fail"] or w.startswith(("slot_", "blackjack_", "roulette_")):
             continue
@@ -198,7 +198,6 @@ if "day" in WORDS:
     add(0.0, preset, "DAY_NOON")
     add(4.0, lambda: then(yard, "noon"))
 if "guard" in WORDS:
-    add(6.0, lambda: then(aboard, "GuardShip"))
     add(0.0, preset, "AUTO_RUNTIME")
 if "night" in WORDS or "ships" in WORDS:
     add(0.0, preset, "AUTO_RUNTIME")

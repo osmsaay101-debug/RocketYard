@@ -2,7 +2,7 @@
 # Run with PIE_PLAYERS=3. Every action goes through the game's own server code; client actions that must reach the
 # server over the network (chops, cob clicks, choice buttons, the trade window) are sent on a later tick so the
 # real RPCs and Client messages travel. Phases are advanced by the game mode instead of waiting 20 minutes.
-#   1 morning : HUD phase/time/day on all 3, four quota rows with the 3-player targets, guard ship sailing in
+#   1 morning : HUD phase/time/day on all 3, four quota rows with the 3-player targets
 #   2 work    : host + client1 fell a tree together (co-op bonus on both screens), client1 digs stone, client2
 #               picks a cob with one key, the host lands a fish; each sees its "+N" notice
 #   3 find    : client1 hides a find in the stash, client2 hands one to the guard (choice buttons on their screens)
@@ -158,9 +158,6 @@ def s_start():
             bar = T.widget(k, "Bar_Quota_" + rid)
             rows.append(T.text(k, "Txt_QuotaValue_" + rid) == "%d / %d" % (cur, tgt) and bar is not None and bool(T.text(k, "Txt_QuotaLabel_" + rid)))
         T.check("%s: four quota rows: name, current / target and a bar" % sd, len(rows) == 4 and all(rows))
-        g = T.actors(k, unreal.GuardShipBase)
-        stv = T.ename(g[0].voyage.get_voyage_state()) if g else "-"
-        T.check("%s: the guard ship comes in to its pier in the morning (%s)" % (sd, stv), bool(g) and stv in ("ARRIVING", "DOCKED") and g[0].voyage.is_boat_shown())
     for b in T.actors(0, unreal.PirateBoatBase):
         b.voyage.set_editor_property("arrive_seconds", 4.0)
         b.voyage.set_editor_property("leave_seconds", 4.0)
