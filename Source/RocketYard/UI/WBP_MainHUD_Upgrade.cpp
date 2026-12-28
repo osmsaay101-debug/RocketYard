@@ -1,4 +1,4 @@
-// The upgrade page (G-152): the player stands at the bench. The chosen tool lies on it, the five tools are on a rail at the left, one card at
+// The upgrade page (G-152): the player stands at the bench. The chosen tool lies on it, the tools and the belt bag are on a rail at the left, one card at
 // the right says what he has, what he gets and what it costs. The bench itself is AItemUpgradePreviewStage.
 
 #include "UI/WBP_MainHUDInternal.h"
@@ -6,6 +6,7 @@
 #include "Components/ScaleBox.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "Sound/SoundBase.h"
 #include "UI/WBP_SettingsPanel.h"
 #include "WorkStations/ChoppableTree.h"
@@ -18,8 +19,8 @@ namespace RYUpgrade
 	using FTools = UCOMP_PrisonerTools;
 	using Build = FRocketYardUIBuilder;
 
-	/** The order on the rail; keys 1..5 and the mouse wheel go by it */
-	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Rod, FTools::Lamp, FTools::Basket };
+	/** The order on the rail; keys 1..6 and the mouse wheel go by it */
+	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Rod, FTools::Lamp, FTools::Basket, FTools::Bag };
 	constexpr int32 NumTools = UE_ARRAY_COUNT(ShownTools);
 	/** What a level changes, at most so many lines for one tool (the rod has four: G-86) */
 	constexpr int32 NumStatRows = 4;
@@ -180,6 +181,9 @@ namespace RYUpgrade
 			Add(TEXT("Aldığı Mısır"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Hay"), Lv); });
 			Add(TEXT("Aldığı Balık"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
 			break;
+		case FTools::Bag: // G-238: how many of one thing fit into each of its four pockets
+			Add(TEXT("Göz Başına"), TEXT(""), TEXT(" parça"), [](int32 Lv) { return FTools::GetBagDepth(Lv); });
+			break;
 		default: // the headlamp: what its beam does with these levels
 			Add(TEXT("Işık Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * FTools::FlashlightRangePerLevel) / 100.f); });
 			Add(TEXT("Parlaklik"), TEXT("%"), TEXT(""), [](int32 Lv) { return FMath::RoundToInt(100.f * (1.f + (Lv - 1) * FTools::FlashlightBrightnessPerLevel)); });
@@ -191,15 +195,15 @@ namespace RYUpgrade
 
 	FString ToolTitle(int32 Tool)
 	{
-		return Tool == FTools::Basket ? FString(TEXT("SEPET")) : FString(FTools::GetToolName(Tool)).ToUpper();
+		return Tool == FTools::Basket ? FString(TEXT("SEPET")) : Tool == FTools::Bag ? FString(TEXT("ÇANTA")) : FString(FTools::GetToolName(Tool)).ToUpper();
 	}
 }
 
 /** What the player has right now */
 struct FRYUpgradeState
 {
-	int32 Levels[UCOMP_PrisonerTools::NumLevels] = { 1, 1, 1, 1, 1 };
-	bool bOwned[UCOMP_PrisonerTools::NumLevels] = { true, true, true, true, true };
+	int32 Levels[UCOMP_PrisonerTools::NumLevels] = { 1, 1, 1, 1, 1, 1 };
+	bool bOwned[UCOMP_PrisonerTools::NumLevels] = { true, true, true, true, true, true };
 	int32 Money = 0;
 
 	bool operator==(const FRYUpgradeState& Other) const
@@ -308,7 +312,9 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	Page.Controls.Add(CloseX);
 
 	// The rail
-	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconAxe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconBasket };
+	const TCHAR* BagIcon = TEXT("/Game/UI/Theme/IronBrass/T_Icon_Bag");
+	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconAxe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconBasket,
+		FPackageName::DoesPackageExist(BagIcon) ? LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_Bag.T_Icon_Bag")) : nullptr };
 	for (int32 i = 0; i < NumTools; ++i)
 	{
 		const int32 Tool = ShownTools[i];
@@ -316,7 +322,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		FRYUpgradePage::FToolCard& Card = Page.Cards.AddDefaulted_GetRef();
 		Card.Button = New<UButton>(Tree, TEXT("Btn_") + Name);
 		OnClick(Card.Button, [this, Tool]() { SelectUpgradeTool(Tool); });
-		Place(On, Card.Button, FVector2D(48.f, 134.f + i * 150.f), FVector2D(312.f, 136.f));
+		Place(On, Card.Button, FVector2D(48.f, 124.f + i * 140.f), FVector2D(312.f, 132.f));
 		Page.Controls.Add(Card.Button);
 
 		UOverlay* Over = New<UOverlay>(Tree, Name + TEXT("_Ov"));
@@ -337,6 +343,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		RowSlot->SetVerticalAlignment(VAlign_Center);
 		RowSlot->SetPadding(FMargin(18.f, 0.f, 14.f, 0.f));
 		Card.Icon = Picture(Tree, Name + TEXT("_Icon"), ToolIcons[Tool], 92.f);
+		Card.Icon->SetRenderOpacity(ToolIcons[Tool] ? 1.f : 0.f); // an image without a texture is a white square
 		PutH(Row, Card.Icon);
 		UVerticalBox* Lines = New<UVerticalBox>(Tree, Name + TEXT("_Lines"));
 		PutH(Row, Lines, 16.f, true);
@@ -438,8 +445,8 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	PutV(Missing, Page.Source, 2.f);
 
 	// What the mouse does, and the way out
-	UBorder* Hint = Build::MakeGlassPanel(Tree, TEXT("UpgradeHint"));
-	Hint->SetPadding(FMargin(16.f, 8.f, 18.f, 8.f));
+	UBorder* Hint = Build::MakePlate(Tree, TEXT("UpgradeHint"));
+	Hint->SetPadding(FMargin(18.f, 8.f, 22.f, 12.f));
 	UHorizontalBox* Hints = New<UHorizontalBox>(Tree, TEXT("UpgradeHintRow"));
 	Hint->SetContent(Hints);
 	auto AddHint = [&](const TCHAR* Name, const TCHAR* Key, const TCHAR* Text, float Before)
@@ -778,8 +785,8 @@ bool UWBP_MainHUDBase::IsOverUpgradeControl(const FVector2D& ScreenPos) const
 
 bool UWBP_MainHUDBase::PickUpgradeToolByKey(const FKey& Key)
 {
-	static const FKey Rows[2][RYUpgrade::NumTools] = { { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five },
-		{ EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive } };
+	static const FKey Rows[2][RYUpgrade::NumTools] = { { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six },
+		{ EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix } };
 	for (int32 i = 0; i < RYUpgrade::NumTools; ++i)
 	{
 		if (Key == Rows[0][i] || Key == Rows[1][i])

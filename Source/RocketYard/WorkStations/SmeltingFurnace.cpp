@@ -753,7 +753,7 @@ FText ASmeltingFurnace::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] Demir Ekle (Eriyor: %%%d | Ocakta: %d)"), FMath::RoundToInt(GetSmeltProgress() * 100.f), QueuedIronOre));
 	}
-	return FText::FromString(TEXT("[E] Taş Ocağı: Demir Cevheri Erit (1 Demir -> 1 Metal Destek)"));
+	return FText::FromString(TEXT("[E] Demir Cevheri Erit (1 Demir -> 1 Metal Destek)"));
 }
 
 // =====================================================================================================================

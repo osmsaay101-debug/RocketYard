@@ -10,14 +10,17 @@
 
 namespace
 {
-	// G-215: places in the bag, measured from the middle of the screen (Saved concept FINAL_2, 1920 x 1080)
-	const FVector2D BagMiddle(0.0, -20.0);
+	// G-215: places in the bag, measured from the middle of the screen (Saved concept FINAL_2, 1920 x 1080). G-238: the whole bag is this
+	// much smaller than the concept and sits lower, so that he still sees where he is; its letters are not made as small as that
+	constexpr double BagSize = 0.62;
+	const FVector2D BagMiddle(0.0, 130.0);
+	/** From the bag's middle, in the concept's size */
+	FVector2D InBag(double X, double Y) { return BagMiddle + FVector2D(X, Y) * BagSize; }
 	constexpr double PocketAcross = 280.0;
-	constexpr double PocketDown = -79.0;
+	constexpr double PocketDown = -59.0;
 	const FVector2D ToolSize(260.0, 420.0);
 	constexpr double ToolDown = 410.0;  // of the tool's picture: where the pocket's upper edge crosses it
-	const FVector2D LiningMiddle(0.0, 144.0);
-	const FVector2D BagCell(213.6, 206.0);
+	const FVector2D BagCell(1068.0 * BagSize / UCOMP_PrisonerStash::MaxContrabandSlots, 206.0 * BagSize); // make_ui_kit_g215.py, 'Bag': the seams of the lining
 
 	/** How large the tool is drawn and how deep it is in its pocket */
 	const FVector2D PocketFit[] = { FVector2D(1.0, 85.0), FVector2D(0.68, 78.0), FVector2D(1.0, 60.0), FVector2D(1.0, 12.0) };
@@ -29,7 +32,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 {
 	// 5. The belt bag [TAB]: the tools in its pockets, what he smuggles in its lining (G-215)
 	UBorder* InvBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InventoryBackdrop"));
-	InvBackdrop->SetBrushColor(RYStyle::WithAlpha(RYStyle::Dim, 0.35f)); // lighter than a window's: the game goes on
+	InvBackdrop->SetBrushColor(RYStyle::WithAlpha(RYStyle::Dim, 0.18f)); // much lighter than a window's: the game goes on
 	InvBackdrop->SetPadding(FMargin(0.f));
 	InvBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	InventoryOverlayRoot = InvBackdrop;
@@ -39,11 +42,8 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		BackSlot->SetOffsets(FMargin(0.f));
 		BackSlot->SetZOrder(10);
 	}
-	UBackgroundBlur* InvBlur = WidgetTree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("InventoryBlur"));
-	InvBlur->SetBlurStrength(5.0f);
-	InvBackdrop->AddChild(InvBlur);
 	UCanvasPanel* Page = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("InvPage"));
-	InvBlur->AddChild(Page);
+	InvBackdrop->AddChild(Page);
 
 	// Size zero: as large as it is
 	auto Put = [Page](UWidget* Child, const FVector2D& Middle, const FVector2D& Size = FVector2D::ZeroVector)
@@ -63,7 +63,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		return Img;
 	};
 
-	UImage* Bag = PutPicture(TEXT("InvBag"), TEXT("Bag"), BagMiddle, FVector2D(1220.0, 690.0));
+	UImage* Bag = PutPicture(TEXT("InvBag"), TEXT("Bag"), BagMiddle, FVector2D(1220.0, 690.0) * BagSize);
 	InvCardRoot = Bag;
 	BagPockets.Reset();
 	for (int32 i = 0; i < UE_ARRAY_COUNT(PocketTools); ++i)
@@ -72,25 +72,25 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		const FVector2D At((i - 1.5) * PocketAcross, PocketDown);
 		// the tool first, then the pocket over its lower end
 		const double Edge = At.Y - 65.0;
-		Pocket.Tool = PutPicture(FString::Printf(TEXT("InvTool_%d"), i), *FString::Printf(TEXT("Tool_%s1"), PocketTools[i]), FVector2D(At.X, Edge + PocketFit[i].Y + (ToolSize.Y * 0.5 - ToolDown) * PocketFit[i].X), ToolSize * PocketFit[i].X);
-		PutPicture(FString::Printf(TEXT("InvPocket_%d"), i), TEXT("Pocket"), At, FVector2D(256.0, 154.0));
-		Pocket.Key = RYKit::Key(WidgetTree, *FString::Printf(TEXT("InvKey_%d"), i), PocketKeys[i], 17);
-		Put(Pocket.Key, At + FVector2D(0.0, 35.0), FVector2D(55.0, 52.0));
+		Pocket.Tool = PutPicture(FString::Printf(TEXT("InvTool_%d"), i), *FString::Printf(TEXT("Tool_%s1"), PocketTools[i]), InBag(At.X, Edge + PocketFit[i].Y + (ToolSize.Y * 0.5 - ToolDown) * PocketFit[i].X), ToolSize * PocketFit[i].X * BagSize);
+		PutPicture(FString::Printf(TEXT("InvPocket_%d"), i), TEXT("Pocket"), InBag(At.X, At.Y), FVector2D(256.0, 154.0) * BagSize);
+		Pocket.Key = RYKit::Key(WidgetTree, *FString::Printf(TEXT("InvKey_%d"), i), PocketKeys[i], 14);
+		Put(Pocket.Key, InBag(At.X, At.Y + 30.0), FVector2D(45.0, 43.0));
 	}
 
-	Put(RYKit::TapeLine(WidgetTree, TEXT("InvTitleTape"), TEXT("BEL ÇANTASI"), 25, -1.5f, TEXT("InvTitleTxt")), FVector2D(-270.0, -336.0), FVector2D(416.0, 78.0));
-	UBorder* StashTape = RYKit::TapeLine(WidgetTree, TEXT("StashTitleTape"), TEXT("KAÇAK ZULA"), 17, 1.f, TEXT("Txt_ContrabandHeaderCount"));
-	Put(StashTape, FVector2D(-440.0, 38.0), FVector2D(260.0, 54.0));
+	Put(RYKit::TapeLine(WidgetTree, TEXT("InvTitleTape"), TEXT("BEL ÇANTASI"), 17, -1.5f, TEXT("InvTitleTxt")), InBag(-330.0, -330.0), FVector2D(282.0, 53.0));
+	UBorder* StashTape = RYKit::TapeLine(WidgetTree, TEXT("StashTitleTape"), TEXT("KAÇAK ZULA"), 13, 1.f, TEXT("Txt_ContrabandHeaderCount"));
+	Put(StashTape, InBag(-420.0, 52.0), FVector2D(196.0, 41.0));
 
-	UButton* Close = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, TEXT("Btn_InvCloseX"), TEXT("X"), 19, RYStyle::BadFill);
+	UButton* Close = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, TEXT("Btn_InvCloseX"), TEXT("X"), 15, RYStyle::BadFill);
 	Close->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleCloseInventoryClicked);
-	Put(Close, FVector2D(600.0, -344.0), FVector2D(66.0, 62.0));
+	Put(Close, InBag(595.0, -330.0), FVector2D(52.0, 48.0));
 
-	// An older save can hold more than the five: then every cell gets smaller
+	// An older save can hold more than the four: then every cell gets smaller
 	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("ContrabandFit"));
 	Fit->SetStretch(EStretch::ScaleToFit);
 	Fit->SetStretchDirection(EStretchDirection::DownOnly);
-	Put(Fit, LiningMiddle, FVector2D(BagCell.X * 5.0, BagCell.Y));
+	Put(Fit, InBag(0.0, 164.0), FVector2D(BagCell.X * UCOMP_PrisonerStash::MaxContrabandSlots, BagCell.Y));
 	BagGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("ContrabandGrid"));
 	Fit->AddChild(BagGrid);
 	while (ContrabandSlots.Num() < UCOMP_PrisonerStash::MaxContrabandSlots)
@@ -118,19 +118,36 @@ void UWBP_MainHUDBase::AddBagCell()
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	UBorder* QtyTag = RYKit::PaperTag(WidgetTree, *FString::Printf(TEXT("SecretCellTag_%d"), i), FString(), 17, false, i % 2 ? 3.f : -3.f);
+	// G-237: what it is called, on the lower edge of the cell
+	UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellName_%d"), i), FString(), 12, RYStyle::TextMain);
+	CellName->SetAutoWrapText(false);
+	CellName->SetVisibility(ESlateVisibility::Collapsed);
+	UScaleBox* NameFit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), *FString::Printf(TEXT("SecretCellNameFit_%d"), i));
+	NameFit->SetStretch(EStretch::ScaleToFit);
+	NameFit->SetStretchDirection(EStretchDirection::DownOnly); // a long name gets smaller
+	NameFit->SetVisibility(ESlateVisibility::HitTestInvisible);
+	NameFit->AddChild(CellName);
+	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(NameFit))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Bottom);
+		S->SetPadding(FMargin(8.f, 0.f, 8.f, 3.f));
+	}
+
+	UBorder* QtyTag = RYKit::PaperTag(WidgetTree, *FString::Printf(TEXT("SecretCellTag_%d"), i), FString(), 13, false, i % 2 ? 3.f : -3.f);
 	QtyTag->SetVisibility(ESlateVisibility::Collapsed);
 	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(QtyTag))
 	{
 		S->SetHorizontalAlignment(HAlign_Right);
-		S->SetVerticalAlignment(VAlign_Bottom);
-		S->SetPadding(FMargin(0.f, 0.f, 6.f, 2.f));
+		S->SetVerticalAlignment(VAlign_Top);
+		S->SetPadding(FMargin(0.f, 6.f, 4.f, 0.f));
 	}
 
 	FInventorySlotWidgets SlotW;
 	SlotW.RootWidget = CellSize;
 	SlotW.IconImage = CellIcon;
 	SlotW.QtyText = Cast<UTextBlock>(QtyTag->GetContent());
+	SlotW.NameText = CellName;
 	ContrabandSlots.Add(SlotW);
 }
 
@@ -163,7 +180,7 @@ void UWBP_MainHUDBase::RefreshBagPockets()
 		const bool bHas = Prisoner->GetToolsComponent()->HasTool(i);
 		const bool bUsed = bHas && (i == UCOMP_PrisonerTools::Lamp ? Prisoner->IsFlashlightOn() : Prisoner->GetEquippedToolSlot() == i + 1);
 		const FString Kit = FString::Printf(TEXT("Tool_%s%d"), PocketTools[i], UCOMP_PrisonerTools::GetModelNumber(Prisoner->GetToolLevel(i)));
-		BagPockets[i].Tool->SetBrush(RYKit::Picture(*Kit, ToolSize * PocketFit[i].X));
+		BagPockets[i].Tool->SetBrush(RYKit::Picture(*Kit, ToolSize * PocketFit[i].X * BagSize));
 		BagPockets[i].Tool->SetVisibility(bHas ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		RYKit::SetKey(BagPockets[i].Key, bUsed ? ERYKitKey::Lit : ERYKitKey::Plain);
 		BagPockets[i].Key->SetRenderOpacity(bHas ? 1.f : 0.45f);
@@ -455,6 +472,7 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 
 	// Extra cells only while an older save still fills them; they go one by one as he empties them
 	const int32 BagSlots = Stash->GetBagSlots();
+	const int32 Depth = Stash->GetBagDepth();
 	while (BagGrid && ContrabandSlots.Num() < BagSlots)
 	{
 		AddBagCell();
@@ -487,7 +505,7 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 					Mat->SetVectorParameterValue(TEXT("Part"), ATradeGoodsStage::GetPart(i));
 					FSlateBrush Brush;
 					Brush.SetResourceObject(Mat);
-					Brush.ImageSize = FVector2D(190.f, 190.f);
+					Brush.ImageSize = FVector2D(124.f, 124.f);
 					W.IconImage->SetBrush(Brush);
 				}
 			}
@@ -495,7 +513,7 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 			{
 				FSlateBrush Brush;
 				Brush.SetResourceObject(IconTex);
-				Brush.ImageSize = FVector2D(124.f, 124.f);
+				Brush.ImageSize = FVector2D(80.f, 80.f);
 				Brush.DrawAs = ESlateBrushDrawType::Image;
 				W.IconImage->SetBrush(Brush);
 			}
@@ -506,8 +524,16 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		}
 		if (W.QtyText)
 		{
-			W.QtyText->SetText(FText::FromString(Item ? FString::Printf(TEXT("x%d"), FMath::Max(1, Item->Quantity)) : FString()));
-			W.QtyText->GetParent()->SetVisibility(Item ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			// G-238: how many of the pieces that fit there; in a bag of one a piece needs no number
+			const int32 Pieces = Item ? FMath::Max(1, Item->Quantity) : 0;
+			const FString Count = Pieces > 0 && Depth > 1 ? FString::Printf(TEXT("%d/%d"), Pieces, Depth) : Pieces > 1 ? FString::Printf(TEXT("x%d"), Pieces) : FString();
+			W.QtyText->SetText(FText::FromString(Count));
+			W.QtyText->GetParent()->SetVisibility(Count.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		}
+		if (W.NameText)
+		{
+			W.NameText->SetText(!Item ? FText::GetEmpty() : Item->DisplayName.IsEmpty() ? FText::FromName(Item->ItemId) : Item->DisplayName);
+			W.NameText->SetVisibility(Item ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 	}
 	if (BagStage)

@@ -1474,7 +1474,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		{
 			Bag = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SAĞ TIK] ÇANTAYA AT") : TEXT("   ÇANTAN DOLU");
 		}
-		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK%s%s"), More, Bag));
+		return FText::FromString(FString::Printf(TEXT("[E] YERE BIRAK: %s%s%s"), *Upper(O->GetFindName()), More, Bag));
 	}
 	if (HelpedBy(Prisoner))
 	{

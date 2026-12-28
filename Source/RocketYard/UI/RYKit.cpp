@@ -1,8 +1,10 @@
 #include "UI/RYKit.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UI/RocketYardUIBuilder.h"
 
@@ -68,6 +70,16 @@ namespace RYKit
 		return Box(TEXT("Panel"), FVector2D(880.f, 620.f) * Scale, FMargin(48.f * Scale));
 	}
 
+	FSlateBrush Plate(float Scale)
+	{
+		return Box(TEXT("Plate"), FVector2D(432.f, 102.f) * Scale, FMargin(24.f * Scale));
+	}
+
+	FSlateBrush Blank(float Scale)
+	{
+		return Box(TEXT("Blank"), FVector2D(312.f, 72.f) * Scale, FMargin(24.f * Scale));
+	}
+
 	FSlateBrush Card()
 	{
 		return Box(TEXT("BtnDark"), FVector2D(312.f, 72.f) * 0.7f, FMargin(24.f * 0.7f));
@@ -85,9 +97,9 @@ namespace RYKit
 		return true;
 	}
 
-	FSlateBrush Tape()
+	FSlateBrush Tape(float Scale)
 	{
-		return Box(TEXT("Tape"), FVector2D(416.f, 76.f) * 0.75f, FMargin(20.f * 0.75f, 16.f * 0.75f));
+		return Box(TEXT("Tape"), FVector2D(416.f, 76.f) * Scale, FMargin(20.f * Scale, 16.f * Scale));
 	}
 
 	UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size)
@@ -128,13 +140,28 @@ namespace RYKit
 		return KitWritten(Tree, Name, Words, Size, Brush, (bString ? FMargin(54.f, 18.f, 32.f, 18.f) : FMargin(39.f, 21.f, 25.f, 21.f)) * Scale, Turn, NAME_None);
 	}
 
-	FSlateBrush Ring(float Share, float Size)
+	void SetRing(UImage* Image, float Share, float Size)
 	{
-		FSlateBrush Brush = Picture(TEXT("Ring"), FVector2D(Size, Size));
-		const int32 Frame = Share <= 0.f ? 0 : FMath::Clamp(FMath::CeilToInt(Share * 31.f), 1, 31);
-		const FVector2f At((Frame % 8) / 8.f, (Frame / 8) / 4.f);
-		Brush.SetUVRegion(FBox2f(At, At + FVector2f(1.f / 8.f, 1.f / 4.f)));
-		return Brush;
+		if (!Image)
+		{
+			return;
+		}
+		UMaterialInstanceDynamic* Look = Cast<UMaterialInstanceDynamic>(Image->GetBrush().GetResourceObject());
+		if (!Look)
+		{
+			UMaterialInterface* Drawn = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/Kit/M_UI_KitRing.M_UI_KitRing"));
+			if (!Drawn)
+			{
+				return;
+			}
+			Look = UMaterialInstanceDynamic::Create(Drawn, Image);
+			FSlateBrush Brush;
+			Brush.DrawAs = ESlateBrushDrawType::Image;
+			Brush.ImageSize = FVector2D(Size, Size);
+			Brush.SetResourceObject(Look);
+			Image->SetBrush(Brush);
+		}
+		Look->SetScalarParameterValue(TEXT("Share"), FMath::Clamp(Share, 0.f, 1.f));
 	}
 
 	FString Sentence(const FString& Line)

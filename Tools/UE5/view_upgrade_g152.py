@@ -10,8 +10,8 @@ import unreal
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 OUT, ONLY = opt["out"], opt.get("only", "").split(",") if opt.get("only") else None
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-PICK, AXE, ROD, LAMP, BASKET = range(5)
-SOME = [2, 1, 3, 1, 4]                                                       # Pick, Axe, Rod, Lamp, Basket
+PICK, AXE, ROD, LAMP, BASKET, BAG = range(6)
+SOME = [2, 1, 3, 1, 4, 2]                                                    # Pick, Axe, Rod, Lamp, Basket, Bag
 # name: tool, levels, not owned, money, width, height
 SHOTS = {
     "pay": (PICK, SOME, [], 640, 1920, 1080),
@@ -21,9 +21,10 @@ SHOTS = {
     "rod": (ROD, SOME, [], 640, 1920, 1080),
     "lamp": (LAMP, SOME, [], 640, 1920, 1080),
     "basket": (BASKET, SOME, [], 640, 1920, 1080),
-    "pick_l1": (PICK, [1] * 5, [], 0, 1920, 1080),
-    "pick_l5": (PICK, [5] * 5, [], 0, 1920, 1080),
-    "rod_l5": (ROD, [5] * 5, [], 0, 1920, 1080),
+    "bag": (BAG, SOME, [], 640, 1920, 1080),
+    "pick_l1": (PICK, [1] * 6, [], 0, 1920, 1080),
+    "pick_l5": (PICK, [5] * 6, [], 0, 1920, 1080),
+    "rod_l5": (ROD, [5] * 6, [], 0, 1920, 1080),
     "pay_720": (PICK, SOME, [], 640, 1280, 720),
     "rod_720": (ROD, SOME, [], 640, 1280, 720),
     "pay_wide": (PICK, SOME, [], 640, 2560, 1080),

@@ -389,19 +389,19 @@ FText ACaveAbsurdPropActor::GetInteractPrompt_Implementation() const
 	switch (PropType)
 	{
 	case ECaveAbsurdPropType::RustyAirhorn:
-		return FText::FromString(FString::Printf(TEXT("[E] Paslı Havalı Kornayı Çal! (%d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Çal: Paslı Havalı Korna (%d Hak)"), UsesRemaining));
 	case ECaveAbsurdPropType::SF6Canister:
-		return FText::FromString(FString::Printf(TEXT("[E] SF6 Ağır Gaz Sık (4dk Kalın Ses | %d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Sık: SF6 Ağır Gaz (4dk Kalın Ses | %d Hak)"), UsesRemaining));
 	case ECaveAbsurdPropType::SlipperyOilCan:
-		return bIsActivated ? FText::GetEmpty() : FText::FromString(TEXT("[E] Kaygan Yağ Tuzağı Dök"));
+		return bIsActivated ? FText::GetEmpty() : FText::FromString(TEXT("[E] Dök: Kaygan Yağ Tuzağı"));
 	case ECaveAbsurdPropType::FoolsDiamond:
-		return FText::FromString(TEXT("[E] Parlak Elması Al (?)"));
+		return FText::FromString(TEXT("[E] Al: Parlak Elmas (?)"));
 	case ECaveAbsurdPropType::OldPrisonRadio:
-		return bIsActivated ? FText::FromString(TEXT("[E] Paslı Radyoyu Kapat")) : FText::FromString(TEXT("[E] Paslı Radyoyu Aç (Ada Liman Müziği)"));
+		return bIsActivated ? FText::FromString(TEXT("[E] Kapat: Paslı Radyo")) : FText::FromString(TEXT("[E] Aç: Paslı Radyo"));
 	case ECaveAbsurdPropType::GoldenTooth:
-		return FText::FromString(TEXT("[E] Altın Dişi Al (Antika)"));
+		return FText::FromString(TEXT("[E] Al: Altın Diş (Antika)"));
 	case ECaveAbsurdPropType::SnareDrum:
-		return FText::FromString(FString::Printf(TEXT("[E] Trampet Çal! (Ba-Dum-Tiss! | %d Hak)"), UsesRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] Çal: Trampet (%d Hak)"), UsesRemaining));
 	default:
 		return FText::FromString(TEXT("[E] Incele"));
 	}

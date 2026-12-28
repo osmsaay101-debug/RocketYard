@@ -419,8 +419,8 @@ FText ACaveWorkNode::GetInteractPrompt_Implementation() const
 	}
 
 	return IsDiamond()
-		? FText::FromString(TEXT("[SOL TIK] Elmas Damarını Kazmayla Kır"))
-		: FText::FromString(TEXT("[E] Çatlak Damarı Kaz"));
+		? FText::FromString(TEXT("[SOL TIK] Kazmayla kır: Elmas Damarı"))
+		: FText::FromString(TEXT("[E] Kaz: Çatlak Damar"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

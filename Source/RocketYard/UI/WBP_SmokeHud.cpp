@@ -53,9 +53,9 @@ void UWBP_SmokeHud::BuildLayout()
 		Img->SetDesiredSizeOverride(FVector2D(26.0, 26.0));
 		Beside(CountRow, Img, 7.f);
 	}
-	CountText = RYScrap::Text(WidgetTree, TEXT("SmokeHud_Left"), 17, RYScrap::Ink, true);
+	CountText = RYScrap::Text(WidgetTree, TEXT("SmokeHud_Left"), 17, RYScrap::Pen, true);
 	Beside(CountRow, CountText, 8.f);
-	MoreText = RYScrap::Text(WidgetTree, TEXT("SmokeHud_More"), 15, RYScrap::InkDim);
+	MoreText = RYScrap::Text(WidgetTree, TEXT("SmokeHud_More"), 15, RYScrap::PenDim);
 	Beside(CountRow, MoreText, 0.f);
 	All->AddChildToVerticalBox(CountRow);
 
@@ -98,7 +98,7 @@ void UWBP_SmokeHud::Show(const FRYSmokeHud* What)
 		Said = FString::Printf(TEXT("%d/%d"), What->Left, What->Size);
 		if (Texts.Set(CountText, Said))
 		{
-			CountText->SetColorAndOpacity(FSlateColor(What->Left <= 3 ? RYScrap::Red : RYScrap::Ink)); // time for a new pack
+			CountText->SetColorAndOpacity(FSlateColor(What->Left <= 3 ? RYStyle::Bad : RYScrap::Pen)); // time for a new pack
 		}
 		Texts.Set(MoreText, FString::Printf(TEXT("+%d paket"), What->More));
 		Set(MoreText, What->More > 0);

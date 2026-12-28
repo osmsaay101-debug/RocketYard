@@ -16,34 +16,33 @@ class UTextBlock;
 class UVerticalBox;
 class UWidgetTree;
 
-/** G-215: the panels, rows and buttons are painted tin now (RYKit); the colours below still say which. */
-/** G-93: the one look of every screen, taken from the settings window: dark slate panels with a thin rim, flat rounded
- *  buttons, an orange accent. A screen names its colours from here and never writes its own. */
+/** G-93: the one look of every screen; a screen names its colours from here and never writes its own.
+ *  G-215: the panels, rows and buttons are painted tin (RYKit), the colours below still say which. G-237: also those of the game screen
+ *  and of the things he works at, and the tin is a softer, lighter slate. The pictures have the same colours: a change here is one in
+ *  Tools/Blender/ui_kit_g215/kit2.py (NAVY, BTN) too. */
 namespace RYStyle
 {
 	inline FLinearColor FromSRGB(uint8 R, uint8 G, uint8 B, uint8 A = 255) { return FLinearColor::FromSRGBColor(FColor(R, G, B, A)); }
 
 	// surfaces
-	inline const FLinearColor PanelFill   = FromSRGB(22, 27, 34, 248);   // a window
-	inline const FLinearColor GlassFill   = FromSRGB(22, 27, 34, 222);   // a panel over the running game
-	inline const FLinearColor GlassFillHi = FromSRGB(34, 41, 51, 235);   // a card or a row on a panel
-	inline const FLinearColor GlassRim    = FromSRGB(70, 82, 98);
-	inline const FLinearColor TrackFill   = FromSRGB(12, 15, 20, 215);   // the empty part of a bar
+	inline const FLinearColor PanelFill   = FromSRGB(79, 81, 87, 252);   // a window
+	inline const FLinearColor GlassFill   = FromSRGB(79, 81, 87, 240);   // a panel over the running game
+	inline const FLinearColor GlassFillHi = FromSRGB(62, 65, 71, 245);   // a card or a row on a panel
+	inline const FLinearColor GlassRim    = FromSRGB(133, 139, 148);
+	inline const FLinearColor TrackFill   = FromSRGB(38, 41, 46, 230);   // the empty part of a bar
 	inline const FLinearColor Dim         (0.f, 0.f, 0.f, 0.62f);        // over the game behind a window
 	// buttons
-	inline const FLinearColor BtnFill     = FromSRGB(48, 58, 72);
+	inline const FLinearColor BtnFill     = FromSRGB(98, 102, 109);
 	inline const FLinearColor Accent      = FromSRGB(255, 106, 26);      // the main button, the chosen tab
 	inline const FLinearColor GoodFill    = FromSRGB(52, 140, 86);
 	inline const FLinearColor BadFill     = FromSRGB(150, 52, 52);
 	// texts, bars and signs
 	inline const FLinearColor TextMain    = FromSRGB(241, 245, 249);
-	inline const FLinearColor TextDim     = FromSRGB(160, 172, 188);
-	inline const FLinearColor Good        = FromSRGB(92, 200, 130);
+	inline const FLinearColor TextDim     = FromSRGB(202, 206, 213);
+	inline const FLinearColor Good        = FromSRGB(126, 224, 158);
 	inline const FLinearColor Warn        = FromSRGB(255, 196, 92);      // also numbers and values
-	inline const FLinearColor Bad         = FromSRGB(232, 92, 80);
+	inline const FLinearColor Bad         = FromSRGB(255, 134, 118);
 	inline const FLinearColor Air         = FromSRGB(104, 178, 224);     // the air under water
-	inline const FLinearColor KeyCapFill  = BtnFill;
-	inline const FLinearColor KeyCapRim   (1.f, 1.f, 1.f, 0.15f);
 
 	/** Same colour with another alpha */
 	inline FLinearColor WithAlpha(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }
@@ -95,16 +94,12 @@ struct FRocketYardUIBuilder
 	/** Gives every TextBlock in Tree whose font object is missing the game's font (keeps size and outline).
 	 *  The game font is created at run time, so a widget asset saved from MakeText loses it on save (G-13). */
 	static int32 RepairMissingFonts(UWidgetTree* Tree);
-	/** Rounded dark glass with a thin rim */
-	static UBorder* MakeGlassPanel(UWidgetTree* Tree, FName Name, const FLinearColor& RimColor = RYStyle::GlassRim, float CornerRadius = 10.f);
+	/** A small plate of the same tin as the windows, over the running game */
+	static UBorder* MakePlate(UWidgetTree* Tree, FName Name);
 	/** A thin rounded strip in Color (the accent line at the top of a glass panel) */
 	static UBorder* MakeAccentStrip(UWidgetTree* Tree, FName Name, const FLinearColor& Color, float Height = 3.f);
 	/** A title on one line */
 	static UTextBlock* MakeHeading(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize = 20, const FLinearColor& Color = RYStyle::TextMain);
-	/** A key cap ("LMB", "E", "ESC") as a small rounded box; its text is "<Name>_Txt" */
-	static UBorder* MakeKeyCap(UWidgetTree* Tree, FName Name, const FString& Key, bool bLit = false, const FLinearColor& Accent = RYStyle::Warn);
-	/** Re-colours a key cap made by MakeKeyCap (Glow 0..1 brightens a lit cap) */
-	static void SetKeyCapLit(UBorder* Cap, bool bLit, float Glow = 0.f, const FLinearColor& Accent = RYStyle::Warn);
 
 	static UBorder* AddAnchoredPanel(UCanvasPanel* Canvas, UWidgetTree* Tree, FName Name, const FVector2D& AnchorMin, const FVector2D& AnchorMax, const FVector2D& Alignment, const FVector2D& Position, const FVector2D& Size, UVerticalBox** OutInnerVBox);
 };

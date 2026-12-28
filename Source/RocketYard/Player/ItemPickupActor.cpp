@@ -357,5 +357,5 @@ void AItemPickupActor::Interact_Implementation(AController* Interactor)
 FText AItemPickupActor::GetInteractPrompt_Implementation() const
 {
 	const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
-	return FText::FromString(FString::Printf(TEXT("[E] %s (x%d) Al"), *Label, FMath::Max(1, ItemData.Quantity)));
+	return FText::FromString(ItemData.Quantity > 1 ? FString::Printf(TEXT("[E] Al: %s (x%d)"), *Label, ItemData.Quantity) : TEXT("[E] Al: ") + Label);
 }

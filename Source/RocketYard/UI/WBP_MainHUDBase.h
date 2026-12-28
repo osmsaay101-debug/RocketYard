@@ -56,6 +56,9 @@ struct FInventorySlotWidgets
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> QtyText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> NameText;
 };
 
 UCLASS(Abstract, Blueprintable)
@@ -302,7 +305,7 @@ private:
 	void BuildLayout_PauseAndSettings(class UCanvasPanel* Canvas);
 	void BuildLayout_UpgradeWindow(class UCanvasPanel* Canvas);
 	/** Content on a HUD panel ("<Prefix>_Ov", its background "<Prefix>_Bg") */
-	class UOverlay* WrapInPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, const FLinearColor& Rim = RYStyle::GlassRim);
+	class UOverlay* WrapInPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding);
 	void LoadConceptCAssets();
 	void RefreshAllFromIslandState();
 
@@ -487,6 +490,12 @@ private:
 	/** G-215: the keys on the thing he looks at, and those of what is in his hands or under him */
 	FRYKeyMark WorldMark;
 	FRYKeyMark HandsMark;
+	/** RYKeyMarks::NameOf is asked again only for another thing or another line */
+	TWeakObjectPtr<const AActor> NamedFor;
+	FText NamedLine;
+	FString NamedAs;
+	/** How each tool of the dock is painted: 0 plain, 1 chosen (its brushes are set only when that changes) */
+	TArray<int8> HotbarLit;
 
 	// F2-02: top-right island status panel. Quota rows are built from GameState's DailyQuotas (DT_DailyQuotas).
 	UPROPERTY(Transient)
