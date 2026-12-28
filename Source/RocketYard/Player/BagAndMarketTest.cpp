@@ -20,6 +20,8 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_PrisonerWatch.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
@@ -188,6 +190,29 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 			Wait(World, 19.f);
 			TestTrue(TEXT("and when it is gone he is seen again"), Guard->CanSeePrisoner(P));
 		}
+		// felt soles: he runs by behind the guard's back, with and without them
+		int32 Heard[2] = { 0, 0 };
+		for (int32 Felt = 0; Felt < 2; ++Felt)
+		{
+			Bag->bHasFeltSoles = Felt == 1;
+			for (double Off = 100.0; Off < 2500.0; Off += 100.0)
+			{
+				Guard->SetActorLocation(P->GetActorLocation() + FVector(Off, 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+				P->GetCharacterMovement()->Velocity = FVector(0.0, 600.0, 0.0);
+				Heard[Felt] += Guard->HearStepsOf(P) != ERYSteps::None ? 1 : 0;
+			}
+		}
+		P->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+		TestTrue(FString::Printf(TEXT("felt soles are heard half as far (%d and %d m)"), Heard[0], Heard[1]), Heard[1] > 0 && Heard[1] * 2 <= Heard[0] + 1);
+		// the pass: the guard who finds him at night reads it and leaves him alone
+		Island.State->CurrentPhase = EDayPhase::Night;
+		Guard->SetActorLocation(P->GetActorLocation() + FVector(500.0, 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+		Guard->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+		Guard->SetActorTickEnabled(true);
+		Wait(World, 6.f);
+		TestTrue(TEXT("the pass is used up and holds for a while"), !Bag->bHasPass && Bag->PassGoodUntil > World->GetTimeSeconds() + 30.0);
+		TestTrue(TEXT("and nobody has touched him"), !P->IsTased());
+		Guard->SetActorTickEnabled(false);
 		ACaveOddity* Clock = ACaveOddity::Pop(World, TEXT("Shop_AlarmClock"), P->GetActorLocation() + FVector(110.0, 0.0, -20.0), FVector::ZeroVector);
 		Wait(World, 1.f);
 		IInteractableInterface::Execute_Interact(Clock, PC);

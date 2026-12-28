@@ -52,12 +52,12 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 
 	Btn_HandOverToGuard = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_HandOverToGuard"),
-		TEXT("[E] GARDİYANA TESLİM ET  (-20% ŞÜPHE, +KOTA)"), RYStyle::GoodFill);
+		TEXT("[E] GARDİYANA TESLİM ET  (+KOTA)"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_HandOverToGuard, 6.f);
 
 	Btn_StealToStash = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_StealToStash"),
-		TEXT("[F] GİZLİ ZULAYA ÇAL  (+10% ŞÜPHE, GECE SAT)"), RYStyle::BadFill);
+		TEXT("[F] GİZLİ ZULAYA ÇAL  (GECE SAT)"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_StealToStash, 4.f);
 }
 
