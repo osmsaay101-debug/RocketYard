@@ -26,6 +26,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -182,7 +183,7 @@ AClubStage::AClubStage()
 	// Not plain FObjectFinders: a picture or a sound that is not there yet leaves a gap, not an error at every start
 	DrinksTable = ClubLocal::Load<UDataTable>(TEXT("/Game/Data/DT_ClubDrinks.DT_ClubDrinks"));
 #define CLUB_CLIP(Name) ClubLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/G50/Anim_Club_" Name ".Anim_Club_" Name))
-	BodyMeshes = { ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dancer.SK_Club_Dancer")), ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dayi.SK_Club_Dayi")) };
+	BodyMeshes = { ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dancer.SK_Club_Dancer")), ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/Avatar/SK_Av_Body.SK_Av_Body")) }; // G-274: he is dressed in BeginPlay
 	DanceClips = { CLUB_CLIP("Dancer_Dance"), CLUB_CLIP("Dayi_Dance") };
 	WalkClips = { CLUB_CLIP("Dancer_Walk"), CLUB_CLIP("Dayi_Walk") };
 	LeaveClips = { CLUB_CLIP("Dancer_Huff"), CLUB_CLIP("Dayi_Bow") };
@@ -263,6 +264,11 @@ void AClubStage::BeginPlay()
 		{
 			Bills->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
 		}
+	}
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		// G-274: the uncle wears the parts all others are made of. Here and not when he comes out: nothing is loaded in the middle of the show
+		UCOMP_Avatar::Dress(Bodies[static_cast<int32>(EClubPerformer::Dayi)], DayiLook, true);
 	}
 	GoAboard();
 }
@@ -1153,6 +1159,10 @@ void AClubStage::UpdatePerformers(float DeltaSeconds)
 		if (Body->IsVisible() != bSee)
 		{
 			Body->SetVisibility(bSee);
+			if (UCOMP_Avatar* Avatar = UCOMP_Avatar::Of(Body))
+			{
+				Avatar->SyncWithLeader(); // his clothes come and go with him, not a moment later
+			}
 		}
 		if (!bSee)
 		{
@@ -1165,6 +1175,11 @@ void AClubStage::UpdatePerformers(float DeltaSeconds)
 			continue;
 		}
 		const UAnimSequence* Thanks = ThanksClips[i];
+		if (UCOMP_Avatar* Avatar = UCOMP_Avatar::Of(Body))
+		{
+			const bool bThanks = Thanks && Now.Step == FClubMoment::EStep::Dancing && ThanksAge < Thanks->GetPlayLength();
+			Avatar->SetBodyMood(bThanks ? ERYAvatarMood::Laugh : ERYAvatarMood::Smile, bThanks || !bWalks ? 0.8f : 0.4f);
+		}
 		if (Now.Step == FClubMoment::EStep::Leaving)
 		{
 			Anim->Show(LeaveClips[i], Now.Time, false, 0.2f);
