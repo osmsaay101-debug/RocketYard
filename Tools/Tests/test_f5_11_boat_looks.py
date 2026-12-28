@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 V = unreal.Vector
 S = {}
-NAMES = {"Mafia": "rich", "Stoner": "weed", "Drunkard": "antique"}
+NAMES = {"Mafia": "rich", "Stoner": "weed"}
 
 
 def boats(k):
