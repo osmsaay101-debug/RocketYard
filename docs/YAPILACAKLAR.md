@@ -851,5 +851,33 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Dalgalar yavaşça kıyıya geliyor ve kumdan geri çekiliyor.
     - [ ] Çizim süresi ölçüldü, belirgin artmadı.
 
+- [ ] **G-272** Gemilerin ve gemideki eşyaların çarpışması göründüğü gibi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Art/Ships/G50/*.json`, `Tools/Blender/*g169*.py`, gemi modelleri, `Tools/UE5/import_ships_g50.py`
+  - **Sorun:** (2026-12-29, kullanıcı) "gemilerin ve gemideki bileşenlerin hitboxlarını düzelt". G-169'dan kalan ölçüm: mobilya ve bazı parçaların içinden geçiliyor; bazı çatı kutuları görünenden yüksek.
+  - **Yapılacak:** Her gemide hem içinden geçilen parçaları hem boşlukta duran görünmez engelleri ölç, çarpışma şekillerini görünen modele uydur. Kalkacak olan sarhoş gemisi (G-259) hariç.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gövde, çatı, duvar, tezgâh, masa, koltuk ve korkulukların içinden geçilmiyor.
+    - [ ] Görünen parçadan belirgin taşan görünmez engel yok.
+    - [ ] İskeleden gemiye, tezgâha, koltuklara ve oyun masalarına yürünebiliyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-273** Dansöz baştan: gerçek bir manken gibi, dansöz kıyafetiyle — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, dokuları, `Tools/Blender/`
+  - **Sorun:** (2026-12-29, kullanıcı) "dansözü baştan victoria secret modeli gibi bi şey tasarla gerçek bir model ve dansöze benzesin". Bugünkü dansöz oyuncak bebek gibi: iri kafa, kısa bacak, bol şalvar.
+  - **Yapılacak:** Uzun boylu, gerçek insan oranlarında yetişkin bir manken; işlemeli dansöz kıyafeti, pullu kemer ve uzun etek. Kimseye benzetilmez. Beş hareketi (dans, sıkılma, yürüme, teşekkür, küsme) yeni bedende düzgün oynar.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde yüz, saç, el ve kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [ ] Gemide direğin yanında, perdede ve sahnede doğru yerde duruyor.
+    - [ ] Kullanıcı görünüşü beğendi.
+
+- [ ] **G-274** Dayı, oyundaki karakterlerle aynı tasarım dilinde olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SK_Club_Dayi`, `DT_AvatarParts`, `DT_AvatarPresets`, `Activities/ClubStage.*`
+  - **Sorun:** (2026-12-29, kullanıcı) "dayıyı da karakterlerimizle aynı tasarım diline sahip bir şekilde revize et". Dayının yüzü ve bedeni ortak bedenden değil, ayrı bir model.
+  - **Yapılacak:** Dayı ortak beden ve parçalarla kurulsun. Lekeli atlet, çizgili pijama, pullu kemer, terlik ve pala bıyık kalsın.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
+    - [ ] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
