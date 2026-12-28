@@ -32,6 +32,7 @@ namespace
 ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 {
 	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = true;
 
 	PortalMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PortalMesh"));
 	RootComponent = PortalMesh;
@@ -64,6 +65,14 @@ ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 	QuickEye->Priority = 9.f; // below ADailyCave::SteadyEye
 	QuickEye->Settings.bOverride_AutoExposureSpeedUp = true;
 	QuickEye->Settings.bOverride_AutoExposureSpeedDown = true;
+
+	MineEye = CreateDefaultSubobject<UPostProcessComponent>(TEXT("MineEye"));
+	MineEye->SetupAttachment(PortalMesh);
+	MineEye->bUnbound = true;
+	MineEye->BlendWeight = 0.f;
+	MineEye->Priority = 9.f;
+	MineEye->Settings.bOverride_AutoExposureMinBrightness = true;
+	MineEye->Settings.bOverride_AutoExposureMaxBrightness = true;
 }
 
 void ACaveEntrancePortalActor::BeginPlay()
@@ -119,14 +128,12 @@ float ACaveEntrancePortalActor::GetCaveAir(const FVector& Location) const
 	const FVector Delta = Location - GetActorLocation();
 	const double Along = FVector::DotProduct(Delta, GetActorForwardVector());
 	const double Aside = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
-	if (Aside > 1900.0 || Location.Z > 950.0)
-	{
-		return 0.f; // somebody on the mountain
-	}
-	// from the rock at the mouth down the first tunnel; at the other end out again on the way to the silo, which is open to the sky
-	const double In = FMath::SmoothStep(150.0, 1500.0, Along);
+	// G-262: from under the rock before the mouth (G-261) down the first tunnel, all of it before the first hall;
+	// at the other end out again on the way to the silo, which is open to the sky
+	const double In = FMath::SmoothStep(DarkenRange.X, DarkenRange.Y, Along);
 	const double Out = 1.0 - FMath::SmoothStep(8000.0, 9000.0, Along);
-	return static_cast<float>(FMath::Min(In, Out) * (1.0 - FMath::SmoothStep(1500.0, 1900.0, Aside)));
+	const double Below = 1.0 - FMath::SmoothStep(950.0, 1100.0, Location.Z); // not for somebody on the mountain
+	return static_cast<float>(FMath::Min(In, Out) * Below * (1.0 - FMath::SmoothStep(1500.0, 1900.0, Aside)));
 }
 
 void ACaveEntrancePortalActor::BlendFog(const UWorld* World, float& Density, FLinearColor& Color)
@@ -197,7 +204,13 @@ void ACaveEntrancePortalActor::WatchInterior()
 	}
 }
 
-void ACaveEntrancePortalActor::UpdateQuickEye()
+void ACaveEntrancePortalActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateEye();
+}
+
+void ACaveEntrancePortalActor::UpdateEye()
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || !PC->IsLocalController() || !PC->PlayerCameraManager)
@@ -207,12 +220,17 @@ void ACaveEntrancePortalActor::UpdateQuickEye()
 	const FVector Mouth = GetActorLocation() + GetActorForwardVector() * 300.0;
 	const double Away = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Mouth);
 	QuickEye->BlendWeight = static_cast<float>(1.0 - FMath::SmoothStep(900.0, 2200.0, Away));
+
+	// G-262: the same value as ADailyCave::SteadyEye, which therefore no longer changes anything when it comes on in the hall
+	const ADailyCave* Mine = ADailyCave::Get(GetWorld());
+	const float SetTo = FMath::Max(0.05f, Mine ? Mine->GetSettings().EyeSetTo : FDailyCaveRow().EyeSetTo);
+	MineEye->Settings.AutoExposureMinBrightness = MineEye->Settings.AutoExposureMaxBrightness = SetTo;
+	MineEye->BlendWeight = GetCaveAir(PC->PlayerCameraManager->GetCameraLocation());
 }
 
 void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 {
 	WatchInterior();
-	UpdateQuickEye();
 	UWorld* World = GetWorld();
 	if (HasAuthority() || !World || !bEnableLevelStreaming || CaveInteriorLevelName.IsNone())
 	{
@@ -246,7 +264,6 @@ void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 void ACaveEntrancePortalActor::RefreshInsideByLocation()
 {
 	WatchInterior();
-	UpdateQuickEye();
 	UWorld* World = GetWorld();
 	if (!HasAuthority() || !World)
 	{

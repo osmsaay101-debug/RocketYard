@@ -27,6 +27,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** F4-05: how many prisoners the server counts inside the cave (by where they really are) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
@@ -46,7 +47,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
 	int32 GetLocalFadeCount() const { return 0; }
 
-	/** G-174: how much of the air at this place is the cave's: 0 = the island's (at the mouth and in the silo) .. 1 = in the hall and the mine */
+	/**
+	 * G-174: how much of the air at this place is the cave's: 0 = the island's (before the mouth and in the silo) .. 1 = in the hall and the mine.
+	 * G-262: fog, sky light and the eye all follow this one number, and it depends on nothing but the place: the way out is the way in backwards.
+	 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
 	float GetCaveAir(const FVector& Location) const;
 
@@ -103,6 +107,17 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cave")
 	TObjectPtr<UPostProcessComponent> QuickEye;
 
+	/**
+	 * G-262: the mine's steady eye (FDailyCaveRow::EyeSetTo) comes on little by little from the mouth on. Only the elevator had it
+	 * (ADailyCave::SteadyEye), so the picture became twice as dark within a second in the middle of the first hall.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cave")
+	TObjectPtr<UPostProcessComponent> MineEye;
+
+	/** G-262: the darkening begins and ends here (cm behind the portal, along the way in; below 0 = under the rock before it) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
+	FVector2D DarkenRange = FVector2D(-250.f, 1500.f);
+
 protected:
 	UFUNCTION()
 	void HandleApproachBeginOverlap(
@@ -148,8 +163,8 @@ private:
 	void RequestAsyncInteriorLoad(bool bForServer);
 	/** G-174, every machine: the veil goes for good as soon as the tunnel is there; its own fog is noted and put out (a world shows only one) */
 	void WatchInterior();
-	/** Every machine: the eye near the mouth */
-	void UpdateQuickEye();
+	/** Every machine, every frame: the eye near the mouth and in the mine */
+	void UpdateEye();
 	TWeakObjectPtr<AExponentialHeightFog> CaveFog;
 	float CaveFogDensity = 0.f;
 	FLinearColor CaveFogColor = FLinearColor::Black;
