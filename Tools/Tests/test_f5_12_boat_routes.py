@@ -2,7 +2,7 @@
 #   The map has a placed route (ABoatRouteActor) for every voyaging boat; each boat follows it on every machine.
 #   Swept along both routes, every hull's footprint (its mesh box, 95%) touches no land, pier, rock, tree or other
 #   ship; the boats that sail at the same time (the pirate boats arrive and leave together) never overlap each other,
-#   nor a moored boat, nor the guard ship's trips.
+#   nor a moored boatnor a moored boat..
 #   While a boat sails it leaves a foam wake on the water on every machine; the foam is gone once it has moored.
 #   What stands on a hull (deck lanterns, the club's dancer, bartender and lights) sails with it and hides with it.
 import math, os, sys, unreal
@@ -15,7 +15,7 @@ STEPS = 50
 
 def voyages(k):
     out = {}
-    for o in list(T.actors(k, unreal.PirateBoatBase)) + list(T.actors(k, unreal.GuardShipBase)):
+    for o in list(T.actors(k, unreal.PirateBoatBase)):
         lead = o.voyage.get_lead_boat_actor()
         if lead and isinstance(lead, unreal.StaticMeshActor):
             out[lead.static_mesh_component.static_mesh.get_name().replace("SM_Boat_", "")] = o
@@ -129,7 +129,7 @@ def c_sweep():
 def c_pairs():
     ob = S["obb"]
     names = sorted({n for n, _ in ob})
-    pirates = [n for n in names if n != "GuardShip"]
+    pirates = names
     moored = {n: ob[(n, True)][-1] for n in names}
     bad = []
     for arriving in (True, False):
@@ -150,16 +150,6 @@ def c_pairs():
                     if m != n and BERTH.get(m, -1) != BERTH.get(n, -2) and overlap(bx, moored[m]):
                         bad.append((n, arriving, i, m))
     T.check("no boat's trip runs into another boat moored at its anchor point %s" % bad[:4], not bad)
-    bad = []
-    g = ob[("GuardShip", True)] + ob[("GuardShip", False)]
-    for n in pirates:
-        for bx in ob[(n, True)] + ob[(n, False)]:
-            if any(overlap(bx, gb) for gb in g):
-                bad.append(n)
-                break
-    T.check("the guard ship's trips never cross a pirate boat's %s" % bad, not bad)
-    minsep = min(math.hypot(a[0] - b[0], a[1] - b[1]) for a in g for n in pirates for b in ob[(n, True)] + ob[(n, False)])
-    T.log("guard ship to pirate boats, closest centres %.0f m" % (minsep / 100))
 
 
 def s_arrive():
@@ -195,8 +185,8 @@ def c_wake():
 def c_docked():
     for k in (0, 1):
         vs = voyages(k)
-        st = {x: T.ename(vs[x].voyage.get_voyage_state()) for x in vs if x != "GuardShip"}
-        n = {x: vs[x].voyage.get_active_wake_puffs() for x in vs if x != "GuardShip"}
+        st = {x: T.ename(vs[x].voyage.get_voyage_state()) for x in vs}
+        n = {x: vs[x].voyage.get_active_wake_puffs() for x in vs}
         off = {x: round((vs[x].voyage.get_lead_boat_actor().get_actor_location() - vs[x].voyage.get_moored_transform().translation).length()) for x in st}
         T.check("%s: moored at the anchor points (%s, cm off %s) and the foam is gone %s" % (T.side(k), st, off, n),
                 all(s.endswith("DOCKED") for s in st.values()) and all(v < 30 for v in off.values()) and all(v == 0 for v in n.values()))
@@ -209,18 +199,18 @@ def c_riders():
     # G-50: the lamps of a deck are the hull's own now, the lantern posts are gone
     lamps = {n: sum(1 for c in o.voyage.get_lead_boat_actor().get_components_by_class(unreal.PointLightComponent) if c.get_name().startswith("G50_Lamp")) for n, o in vs.items()}
     club = labels["StripClub_Hull"]
-    T.check("client: the deck lamps sail with their boats %s" % lamps, all(lamps[n] >= 2 for n in ("Rich", "Weed", "Antique", "StripClub_Hull", "GuardShip")))
+    T.check("client: the deck lamps sail with their boats %s" % lamps, all(lamps[n] >= 2 for n in ("Rich", "Weed", "Antique", "StripClub_Hull")))
     # G-101: the old deck's lamp is no longer in the map, the hull's own lamps are checked above
     T.check("client: the club's dancer, bartender and disco ball sail with it",
             all(any(w in x for x in club) for w in ("Dancer", "Bartender", "DiscoBall", "Interior", "Gangplank")))
     now = rel(1)
-    drift = max(abs(now[n][a] - S["rel_moving"][n].get(a, -999)) for n in now if n != "GuardShip" for a in now[n])
+    drift = max(abs(now[n][a] - S["rel_moving"][n].get(a, -999)) for n in now for a in now[n])
     T.check("client: riders keep their place on the deck while sailing (max %d cm)" % drift, drift <= 5)
 
 
 def c_gone():
     vs = voyages(1)
-    shown = [a.get_name() for n, o in vs.items() if n != "GuardShip" for a in o.voyage.get_boat_actors() if not a.get_editor_property("hidden")]
+    shown = [a.get_name() for n, o in vs.items() for a in o.voyage.get_boat_actors() if not a.get_editor_property("hidden")]
     T.check("client: the boats have sailed off, hull and riders hidden %s" % shown[:5], not shown)
 
 
@@ -231,7 +221,7 @@ def s_leave():
 
 def c_leave_wake():
     vs = voyages(1)
-    n = {x: vs[x].voyage.get_active_wake_puffs() for x in vs if x != "GuardShip"}
+    n = {x: vs[x].voyage.get_active_wake_puffs() for x in vs}
     T.check("client: the boats pulling away leave foam too %s" % n, all(v >= 2 for v in n.values()))
     w = vs["Weed"].voyage.get_lead_boat_actor().get_actor_location()
     T.capture(1, w + V(-2500, -1500, 1500), w, "departure_wake_weed")

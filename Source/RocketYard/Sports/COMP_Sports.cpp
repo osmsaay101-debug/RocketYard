@@ -7,8 +7,6 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
 #include "TimerManager.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
@@ -28,8 +26,6 @@ UCOMP_Sports::UCOMP_Sports()
 	PrimaryComponentTick.bCanEverTick = true; // G-188: only on his own machine
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 	SetIsReplicatedByDefault(true);
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Path(TEXT("/Game/Art/DormIsland/Materials/M_Sports_ShotPath.M_Sports_ShotPath"));
-	PathMaterial = Path.Succeeded() ? Path.Object : nullptr;
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Reach(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Reach.Anim_Prisoner_V3_Reach"));
 	StealAnim = Reach.Succeeded() ? Reach.Object : nullptr;
 }
@@ -570,18 +566,17 @@ float UCOMP_Sports::GetContest() const
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// G-188: what only his own machine shows: the marks over the others, the way of the shot
+// G-188: what only his own machine shows: the marks over the others (G-248: no way of the shot any more)
 
 void UCOMP_Sports::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!Prisoner()->IsLocallyControlled() || !Prisoner()->IsPlayerControlled())
 	{
-		if (Marks || PathMesh)
+		if (Marks)
 		{
 			Mates.Reset();
 			TickMarks();
-			DrawPath({}, nullptr, FLinearColor::White, 0.f);
 		}
 		return;
 	}
@@ -599,7 +594,6 @@ void UCOMP_Sports::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		FindMates(Ball);
 	}
 	TickMarks();
-	TickPath(Ball, bHand);
 }
 
 void UCOMP_Sports::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -633,174 +627,3 @@ void UCOMP_Sports::TickMarks()
 	}
 }
 
-void UCOMP_Sports::TickPath(const ASportsBall* Ball, bool bHand)
-{
-	const float Charge = Ball ? Prisoner()->GetInteractionComponent()->GetBallCharge() : 0.f;
-	TArray<FVector> Path;
-	if (Charge <= 0.f)
-	{
-		DrawPath(Path, nullptr, FLinearColor::White, 0.f);
-		return;
-	}
-	FVector From = Ball->GetActorLocation(), Velocity;
-	if (bHand)
-	{
-		Ball->GetThrow(Prisoner(), Charge, From, Velocity);
-	}
-	else
-	{
-		Velocity = Ball->GetKick(Prisoner(), Charge);
-	}
-	FHitResult End;
-	const bool bEnds = Ball->TracePath(From, Velocity, Prisoner(), Path, End);
-	DrawPath(Path, bEnds ? &End : nullptr, bHand ? FLinearColor(1.f, 0.30f, 0.01f) : FLinearColor(1.f, 0.62f, 0.04f), bHand ? 0.f : Ball->BallRadius);
-}
-
-void UCOMP_Sports::DrawPath(const TArray<FVector>& Path, const FHitResult* End, const FLinearColor& Color, float Radius)
-{
-	ShownEnd = Path.Num() > 1 ? Path.Last() : FVector::ZeroVector;
-	if (Path.Num() < 2 || !PathMaterial)
-	{
-		if (PathMesh && PathMesh->IsVisible())
-		{
-			PathMesh->SetVisibility(false);
-		}
-		return;
-	}
-	if (!PathMesh)
-	{
-		PathMesh = NewObject<UProceduralMeshComponent>(GetOwner(), NAME_None, RF_Transient);
-		PathMesh->SetUsingAbsoluteLocation(true);
-		PathMesh->SetUsingAbsoluteRotation(true);
-		PathMesh->SetUsingAbsoluteScale(true);
-		PathMesh->SetupAttachment(GetOwner()->GetRootComponent());
-		PathMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		PathMesh->SetCanEverAffectNavigation(false);
-		PathMesh->SetCastShadow(false);
-		PathMesh->SetOnlyOwnerSee(true);
-		PathMesh->RegisterComponent();
-		PathLook = UMaterialInstanceDynamic::Create(PathMaterial, this);
-	}
-	// The same number of points every time, evenly along the way
-	constexpr int32 Rings = 36, Sides = 8, Edge = 28, Pole = 10;
-	double Length = 0.0, ToTop = 0.0;
-	double Top = Path[0].Z;
-	for (int32 i = 1; i < Path.Num(); ++i)
-	{
-		Length += FVector::Dist(Path[i - 1], Path[i]);
-		if (Path[i].Z > Top)
-		{
-			Top = Path[i].Z;
-			ToTop = Length;
-		}
-	}
-	const FVector Origin = Path[0];
-	const bool bMarks = Radius > 0.f;
-	double Skip = FMath::Min(45.0, Length * 0.2); // not in his own face
-	if (!bMarks)
-	{
-		// G-193: only the way down. To his eyes the way up lies on the same line, and he could not tell where the ball ends
-		Skip = FMath::Max(Skip, FMath::Min(ToTop, Length * 0.65));
-	}
-	TArray<FVector> Points, Verts, Normals;
-	Points.Reserve(Rings);
-	int32 At = 1;
-	double Before = 0.0;
-	for (int32 r = 0; r < Rings; ++r)
-	{
-		const double Want = FMath::Lerp(Skip, Length, static_cast<double>(r) / (Rings - 1));
-		while (At < Path.Num() - 1 && Before + FVector::Dist(Path[At - 1], Path[At]) < Want)
-		{
-			Before += FVector::Dist(Path[At - 1], Path[At]);
-			++At;
-		}
-		const double Piece = FMath::Max(0.01, FVector::Dist(Path[At - 1], Path[At]));
-		Points.Add(FMath::Lerp(Path[At - 1], Path[At], FMath::Clamp((Want - Before) / Piece, 0.0, 1.0)) - Origin);
-	}
-	TArray<FVector2D> UVs;
-	TArray<FLinearColor> Colors;
-	TArray<int32> Triangles;
-	const FVector Across = FVector::CrossProduct(FVector::UpVector, Points.Last() - Points[0]).GetSafeNormal();
-	const FVector Side = Across.IsNearlyZero() ? FVector::RightVector : Across;
-	FVector Eye;
-	FRotator Unused;
-	Prisoner()->GetActorEyesViewPoint(Eye, Unused);
-	for (int32 r = 0; r < Rings; ++r)
-	{
-		const FVector Way = (Points[FMath::Min(r + 1, Rings - 1)] - Points[FMath::Max(r - 1, 0)]).GetSafeNormal();
-		const FVector Up = FVector::CrossProduct(Way, Side).GetSafeNormal();
-		const float Part = static_cast<float>(r) / (Rings - 1);
-		// The plain line looks equally thin to him all the way
-		const double Thick = bMarks ? FMath::Lerp(1.6, 7.0, static_cast<double>(FMath::Sqrt(Part))) : FMath::Clamp(FVector::Dist(Eye, Origin + Points[r]) * 0.0024, 0.45, 6.0);
-		for (int32 s = 0; s < Sides; ++s)
-		{
-			const double Angle = UE_DOUBLE_TWO_PI * s / Sides;
-			const FVector Out = Side * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
-			Verts.Add(Points[r] + Out * Thick);
-			Normals.Add(Out);
-			UVs.Add(FVector2D(bMarks ? Part * Length / 100.0 : 0.0, static_cast<double>(s) / Sides)); // at 0 no light runs along it
-			Colors.Add(FLinearColor(1.f, 1.f, 1.f, FMath::Min(1.f, 0.15f + Part * 5.f)));
-			if (r + 1 < Rings)
-			{
-				const int32 A = r * Sides + s, B = r * Sides + (s + 1) % Sides;
-				Triangles.Append({ A, B, A + Sides, B, B + Sides, A + Sides });
-			}
-		}
-	}
-	// Where it comes down: a ring round the place, as wide as the ball and a little more
-	const int32 First = Verts.Num();
-	const FVector Up = End ? End->ImpactNormal.GetSafeNormal() : FVector::UpVector;
-	const FVector Middle = (End ? FVector(End->ImpactPoint) + Up * 2.0 : Path.Last()) - Origin;
-	FVector X, Y;
-	Up.FindBestAxisVectors(X, Y);
-	for (int32 e = 0; e < Edge; ++e)
-	{
-		const double Angle = UE_DOUBLE_TWO_PI * e / Edge;
-		const FVector Out = X * FMath::Cos(Angle) + Y * FMath::Sin(Angle);
-		for (const double R : { 0.0, Radius * 1.25, Radius * 1.25, Radius * 1.6 })
-		{
-			Verts.Add(Middle + Out * R);
-			Normals.Add(Up);
-			UVs.Add(FVector2D::ZeroVector);
-			Colors.Add(FLinearColor(1.f, 1.f, 1.f, !End || !bMarks ? 0.f : R > 0.0 ? 1.f : 0.25f));
-		}
-		const int32 A = First + e * 4, B = First + ((e + 1) % Edge) * 4;
-		Colors[A + 1].A = End && bMarks ? 0.4f : 0.f;
-		Triangles.Append({ A, A + 1, B + 1, A + 2, A + 3, B + 3, A + 2, B + 3, B + 2 });
-	}
-	// ... and a clear pole on it, seen from the other end of the field too; not on a wall
-	const bool bPole = bMarks && End && Up.Z > 0.6;
-	const int32 Foot = Verts.Num();
-	for (int32 e = 0; e < Pole; ++e)
-	{
-		const double Angle = UE_DOUBLE_TWO_PI * e / Pole;
-		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
-		for (const double Height : { 0.0, 190.0 })
-		{
-			Verts.Add(Middle + (bPole ? Out * 7.0 + FVector(0.0, 0.0, Height) : FVector::ZeroVector));
-			Normals.Add(Out);
-			UVs.Add(FVector2D::ZeroVector);
-			Colors.Add(FLinearColor(1.f, 1.f, 1.f, bPole && Height <= 0.0 ? 1.f : 0.f));
-		}
-		const int32 A = Foot + e * 2, B = Foot + ((e + 1) % Pole) * 2;
-		Triangles.Append({ A, B, A + 1, B, B + 1, A + 1 });
-	}
-	PathMesh->SetWorldLocation(Origin);
-	const TArray<FVector2D> None;
-	const TArray<FProcMeshTangent> NoTangents;
-	if (PathMesh->GetNumSections() == 0)
-	{
-		PathMesh->CreateMeshSection_LinearColor(0, Verts, Triangles, Normals, UVs, None, None, None, Colors, NoTangents, false);
-		PathMesh->SetMaterial(0, PathLook);
-	}
-	else
-	{
-		PathMesh->UpdateMeshSection_LinearColor(0, Verts, Normals, UVs, None, None, None, Colors, NoTangents);
-	}
-	PathLook->SetVectorParameterValue(TEXT("Color"), Color);
-	PathLook->SetScalarParameterValue(TEXT("Opacity"), bMarks ? 0.6f : 1.f);
-	if (!PathMesh->IsVisible())
-	{
-		PathMesh->SetVisibility(true);
-	}
-}

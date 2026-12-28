@@ -11,11 +11,11 @@ S = {"clock": 0.0, "swims": {}, "rec": [], "shot": set(), "sea": False}
 LEGAL = [("mine hall", V(-1800, 3700, 290)), ("mine tunnel", V(-1800, 1500, 280)), ("crystal chamber", V(-1800, 7400, 200)), ("silo workshop", V(-1800, 9900, 220)),
          ("side hall of the silo", V(-600, 10000, 225)), ("a dive at the dorm's beach", V(17600, -17500, -200)),
          ("crater", V(-1500, 9700, 220)), ("day's mine", V(-1843, 0, -1200)), ("fishing pier", V(-10400, -7000, 330)), ("under the fishing pier", V(-10400, -7000, 20)),
-         ("under the bridge", V(6300, -14400, 20)), ("dorm pier", V(19300, -14900, 330)), ("below the dorm pier", V(19300, -14900, 20)), ("guard ship", V(5500, -6700, 400)),
+         ("under the bridge", V(6300, -14400, 20)), ("dorm pier", V(19300, -14900, 330)), ("below the dorm pier", V(19300, -14900, 20)),
          ("sea west", V(-13000, -7000, 20)), ("a dive before the beach", V(-11200, -7000, -150))]
 BELOW = [("under the west of the main island", V(-9000, -9500, 150)), ("under its south", V(3000, -10000, -80)), ("under the dorm island", V(12000, -16500, 100)),
          ("under the sea floor before its beach", V(16800, -18900, -700)), ("under the slope north of the main island", V(-1800, 15600, -900))]
-SWIMS = [("fishing pier, 10 m beyond its end", V(-11650, -7000, 20)), ("seaward side of the guard ship, 8 m off", V(7500, -6700, 20)), ("strait", V(6500, -13000, 20)),
+SWIMS = [("fishing pier, 10 m beyond its end", V(-11650, -7000, 20)), ("strait", V(6500, -13000, 20)),
          ("under the bridge", V(6300, -14400, 20)), ("dorm pier, 10 m beyond its end", V(20500, -14900, 20)), ("beside the dorm pier", V(17500, -13800, 20)),
          ("round the south of the dorm island", V(12000, -21300, 20)), ("off the west beach", V(-11500, -10000, 20))]
 
@@ -88,8 +88,6 @@ def s_places():
         T.check("below: " + name, isl.is_below_island(at), "")
     for name, at in SWIMS:
         d = isl.get_shore_distance(at)
-        if "guard ship" in name:
-            continue  # she is still sailing in: c_ship
         T.check("free of the shark: " + name, 0 <= d < 1400, "%.0f cm from the shore" % d)
     S["back0"] = isl.get_times_put_back()
     S["below"] = BELOW[0][1]
@@ -190,17 +188,6 @@ def no_shark():
     return not any(T.actors(w, unreal.OpenSeaShark) for w in (0, 1))
 
 
-def c_ship():
-    """Beside the moored guard ship one swims in peace; while she sails in, the same spot is open sea"""
-    state = T.ename(T.actors(0, unreal.GuardShipBase)[0].voyage.get_voyage_state())
-    for name, at in SWIMS:
-        if "guard ship" in name:
-            d = island().get_shore_distance(at)
-            T.log("the guard ship is %s, %s: %.0f cm" % (state, name, d))
-            if state == "DOCKED":
-                T.check("free of the shark: " + name, 0 <= d < 1400, "%.0f cm from the shore" % d)
-
-
 def c_host():
     S["sea"] = False
     rec = S["rec"]
@@ -208,7 +195,6 @@ def c_host():
     T.check("the host turns back and it leaves him alone", phases == ["CIRCLING", "LEAVING"], str(phases))
     T.check("nobody touched him", not any(r["0_0"][3] for r in rec) and T.pawn(0).character_movement.movement_mode.name in ("MOVE_SWIMMING", "MOVE_WALKING", "MOVE_FALLING")
             and flat(T.pawn(0).get_actor_location(), S["stood"]) < 6000, "%s %s" % (T.pawn(0).get_actor_location(), T.pawn(0).character_movement.movement_mode.name))
-    c_ship()
     T.check("no shark is left on either machine", no_shark(), "")
     T.check("nobody else was put back", island().get_times_put_back() == S["back0"] + 1, "%d" % island().get_times_put_back())
 

@@ -61,8 +61,6 @@ public:
 	/** Every machine: how it leaves the hands or the foot of this prisoner with this charge, as Throw and Kick do it */
 	void GetThrow(const ACH_Prisoner* Thrower, float Charge, FVector& OutFrom, FVector& OutVelocity) const;
 	FVector GetKick(const ACH_Prisoner* Kicker, float Charge) const;
-	/** Every machine: the way through the air from there until it meets something. False: it meets nothing */
-	bool TracePath(const FVector& From, const FVector& Velocity, const AActor* Ignored, TArray<FVector>& OutPath, FHitResult& OutEnd) const;
 
 	/** Server: to this team-mate, before him when he runs; out of the hands to his chest, with the foot along the ground or (bHigh) over the others.
 	 *  To null: a touch forward */

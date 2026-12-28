@@ -188,8 +188,7 @@ struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	FVector ShoreSpot = FVector::ZeroVector;
 
-	/** How far from its place on the map it moors, cm along the hull's own axes (the guard ship lay across the strait's
-	 *  invisible wall, which nobody noticed while it could not be entered) */
+	/** How far from its place on the map it moors, cm along the hull's own axes */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	FVector MooringShift = FVector::ZeroVector;
 

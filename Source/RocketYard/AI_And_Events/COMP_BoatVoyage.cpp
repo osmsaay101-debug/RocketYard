@@ -501,7 +501,7 @@ void UCOMP_BoatVoyage::UpdateGangplank()
 	}
 	else
 	{
-		Gangplank->SetStaticMesh(BoardingRight); // no pier: the guard ship's ladder into the water
+		Gangplank->SetStaticMesh(BoardingRight); // no pier: a ladder into the water
 	}
 	Gangplank->SetVisibility(bOut);
 	Gangplank->SetCollisionEnabled(bOut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);

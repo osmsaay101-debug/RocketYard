@@ -1012,33 +1012,6 @@ void ASportsBall::KeepAtFeet(float DeltaSeconds)
 	SetBallVelocity(FVector(New.X, New.Y, Velocity.Z));
 }
 
-bool ASportsBall::TracePath(const FVector& From, const FVector& Velocity, const AActor* Ignored, TArray<FVector>& OutPath, FHitResult& OutEnd) const
-{
-	OutPath.Reset();
-	OutPath.Add(From);
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallPath), false, Ignored);
-	Params.AddIgnoredActor(this);
-	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
-	const FCollisionShape Shape = FCollisionShape::MakeSphere(BallRadius * 0.96f);
-	const double Damping = Body->GetLinearDamping(), Gravity = GetWorld()->GetGravityZ();
-	constexpr double Step = 1.0 / 30.0;
-	const double Left = FMath::Exp(-Damping * Step), Mean = (1.0 - Left) / Damping;
-	FVector Here = From, Speed = Velocity;
-	for (int32 i = 0; i < 120; ++i)
-	{
-		const FVector Next(Here.X + Speed.X * Mean, Here.Y + Speed.Y * Mean, Here.Z + (Speed.Z - Gravity / Damping) * Mean + Gravity / Damping * Step);
-		if (GetWorld()->SweepSingleByObjectType(OutEnd, Here, Next, FQuat::Identity, Solid, Shape, Params) && !OutEnd.bStartPenetrating)
-		{
-			OutPath.Add(OutEnd.Location);
-			return true;
-		}
-		Speed = FVector(Speed.X * Left, Speed.Y * Left, (Speed.Z - Gravity / Damping) * Left + Gravity / Damping);
-		Here = Next;
-		OutPath.Add(Here);
-	}
-	return false;
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 // G-188: the bounce. For the rules the ball stays in his hands; only the drawn one goes down and up again
 

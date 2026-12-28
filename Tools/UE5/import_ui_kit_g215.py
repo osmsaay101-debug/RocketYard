@@ -25,7 +25,7 @@ for path in sorted(glob.glob(sys.argv[1] + "/T_Kit_*.png")):
 # So everything that is stretched (RYKit::Box) goes through one plain material, with an instance for each picture
 STRETCHED = ("Key", "KeyLit", "KeyOff", "KeyWide", "KeyWideLit", "BtnNavy", "BtnOrange", "BtnRed", "BtnYellow", "BtnGreen", "BtnDark", "Panel", "Plate", "Blank", "Tape", "Tag", "TagString")
 MEL, EAL, TOOLS = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary, unreal.AssetToolsHelpers.get_asset_tools()
-if not EAL.does_asset_exist(DEST + "/M_UI_Kit"):
+if not EAL.does_asset_exist(DEST + "/M_UI_Kit"):                             # G-248: after making it anew run cut_kit_shadow_g248.py, it cuts the shadow
     mat = TOOLS.create_asset("M_UI_Kit", DEST, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)

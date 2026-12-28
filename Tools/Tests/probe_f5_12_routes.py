@@ -6,7 +6,7 @@ V = unreal.Vector
 
 
 def owners():
-    return list(T.actors(0, unreal.PirateBoatBase)) + list(T.actors(0, unreal.GuardShipBase))
+    return list(T.actors(0, unreal.PirateBoatBase))
 
 
 def hits_at(world, x, y, top, bottom):
