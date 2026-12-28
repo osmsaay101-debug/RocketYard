@@ -619,115 +619,119 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 #### Ada düzeltmeleri (2026-12-28)
 
 - [ ] **G-249** Tuvalette otururken ve yatakta yatarken kendi vücudumuz görünsün — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+  - ⚠️ Kısmen: PR #237 ile girdi; iki oyuncuyla denenmedi; sunucudaki oturma yeri değişmedi.
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_Avatar.cpp`, `Activities/DormFixture.*`
   - **Sorun:** Oturunca ya da yatınca kamera dışarıdan gösteriyor ama oyuncu kendi vücudunu göremiyor, orası boş duruyor.
   - **Yapılacak:** Kamera dışarıdan bakarken kendi vücudumuz, kıyafetler ve takılar görünür. Kalkınca birinci şahıs görünüm eskisi gibi olur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tuvalette ve yatakta kendi karakterimiz görünüyor.
-    - [ ] Kalkınca ekranın içinde kafa ya da gövde kalmıyor.
+    - [x] Derleme geçiyor.
+    - [x] Tuvalette ve yatakta kendi karakterimiz görünüyor.
+    - [x] Kalkınca ekranın içinde kafa ya da gövde kalmıyor.
     - [ ] Diğer oyuncular da bizi doğru yerde görüyor.
 
-- [ ] **G-250** Balık iskelesindeki tabela direklerinin ve iskeleye giden küçük direklerin içinden geçilmesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-250** Balık iskelesindeki tabela direklerinin ve iskeleye giden küçük direklerin içinden geçilmesin — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/UE5/fix_map_collisions.py`, balık iskelesi modelleri, `Map_Island_Main`
   - **Sorun:** Tabelanın direklerinin ve iskeleye giden yoldaki küçük direklerin içinden yürünebiliyor.
   - **Yapılacak:** İki yerdeki direklere kendi biçimlerine uyan çarpışma verilir. Görünmez geniş kutu konmaz.
   - **Bitti sayılır:**
-    - [ ] Tabela direklerinin içinden geçilmiyor.
-    - [ ] İskeleye giden küçük direklerin içinden geçilmiyor.
-    - [ ] Direklerin arasından ve iskeleden rahatça yürünüyor.
+    - [x] Tabela direklerinin içinden geçilmiyor.
+    - [x] İskeleye giden küçük direklerin içinden geçilmiyor.
+    - [x] Direklerin arasından ve iskeleden rahatça yürünüyor.
 
-- [ ] **G-251** Balık iskelesindeki kulübenin içi dolsun, yer dokusu düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-251** Balık iskelesindeki kulübenin içi dolsun, yer dokusu düzelsin — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** balıkçı kulübesi modeli ve malzemesi (`Tools/Blender/build_fish_station_g163.py`), `Map_Island_Main`
   - **Sorun:** Kulübenin içi bomboş, yer dokusu bozuk duruyor.
   - **Yapılacak:** Yer dokusu düzeltilir. İçerisi eski kayık parçalarıyla doldurulur.
   - **Bitti sayılır:**
-    - [ ] Yer dokusu düzgün görünüyor.
-    - [ ] İçeride eski kayık parçaları var, yürünecek yer kalıyor.
-    - [ ] Yeni modeller detaylı ve ucuz; kare hızı düşmüyor.
+    - [x] Yer dokusu düzgün görünüyor.
+    - [x] İçeride eski kayık parçaları var, yürünecek yer kalıyor.
+    - [x] Yeni modeller detaylı ve ucuz; kare hızı düşmüyor.
 
 - [ ] **G-252** Mısır yalnız çitli tarlanın içinde çıksın, ortadaki boşluk da dolsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+  - ⚠️ Kısmen: PR #237 ile girdi; ortadaki mısır elle toplanmadı, iki oyuncuyla bakılmadı.
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Tools/UE5/setup_dense_cornfield.py`
   - **Sorun:** Mısır kayaların üstünde de çıkıyor. Tarlanın ortasında boş bir alan var.
   - **Yapılacak:** Çitin dışına ve kayaların üstüne mısır konmaz. Ortadaki boş alan da mısırla dolar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Çitin dışında ve kayaların üstünde mısır yok.
-    - [ ] Tarlanın ortası dolu.
+    - [x] Derleme geçiyor.
+    - [x] Çitin dışında ve kayaların üstünde mısır yok.
+    - [x] Tarlanın ortası dolu.
     - [ ] Ortadaki mısırlar da toplanıyor ve iki oyuncuda aynı görünüyor.
 
-- [ ] **G-253** Ağaç gövdeleri gölgede simsiyah olmasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-253** Ağaç gövdeleri gölgede simsiyah olmasın — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ağaç gövdesi malzemeleri, `Environment/IslandAtmosphereController.*`
   - **Sorun:** Gövdelerin gölgede kalan yüzü simsiyah oluyor.
   - **Yapılacak:** Sebep bulunur (malzeme, normal ya da gölge ayarı) ve gövdenin gölge tarafında ağaç dokusu görünür hâle gelir.
   - **Bitti sayılır:**
-    - [ ] Gündüz ve akşam gövdenin gölge yüzünde doku seçiliyor.
-    - [ ] Güneş alan yüz bozulmadı.
+    - [x] Gündüz ve akşam gövdenin gölge yüzünde doku seçiliyor.
+    - [x] Güneş alan yüz bozulmadı.
 
 - [ ] **G-254** Ağaçlar uzaktan düzgün görünsün, yanına gidince geç yüklenmesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+  - ⚠️ Kısmen: PR #237 ile girdi; yakın modele geçiş mesafesi uzatıldı ama ağaca yürüyerek bakılmadı.
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** ağaç modelleri ve uzak görünümleri (LOD), `Tools/UE5/f7_05_auto_lods.py`
   - **Sorun:** Ağacın dibine gidince bile dallar ve gövde geç geliyor. Uzaktan ince çizgiler gibi duruyor.
   - **Yapılacak:** Uzak görünümler gövdeyi ve dal kalınlığını korur. Yakın görünüme daha erken geçilir.
   - **Bitti sayılır:**
-    - [ ] Uzaktan ağaç ağaç gibi görünüyor, çizgi gibi değil.
+    - [x] Uzaktan ağaç ağaç gibi görünüyor, çizgi gibi değil.
     - [ ] Yanına yürürken gözle görülür bir geç yüklenme yok.
-    - [ ] Kare hızı öncesi ve sonrası ölçüldü, belirgin düşmedi.
+    - [x] Kare hızı öncesi ve sonrası ölçüldü, belirgin düşmedi.
 
-- [ ] **G-255** Futbol kalesinin arkasındaki ve kantinin solundaki ağaçların çarpışması düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-255** Futbol kalesinin arkasındaki ve kantinin solundaki ağaçların çarpışması düzelsin — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** bu iki ağacın modeli, `Map_Island_Main`
   - **Sorun:** Bu iki ağacın çarpışma alanı gövdeye uymuyor.
   - **Yapılacak:** Çarpışma yalnız gövdeye uyar.
   - **Bitti sayılır:**
-    - [ ] Kalenin arkasındaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
-    - [ ] Kantinin solundaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
-    - [ ] Top bu ağaçların yanında görünmez bir şeye çarpmıyor.
+    - [x] Kalenin arkasındaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
+    - [x] Kantinin solundaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
+    - [x] Top bu ağaçların yanında görünmez bir şeye çarpmıyor.
 
-- [ ] **G-256** X-Ray’in yanındaki masanın üstünden geçilemesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-256** X-Ray’in yanındaki masanın üstünden geçilemesin — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `Map_Island_Main`
   - **Sorun:** X-Ray’in yanındaki masanın üstünden atlanıp aramadan kaçılabiliyor.
   - **Yapılacak:** Masanın üstü kapanır. Tek geçiş X-Ray’in içinden olur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Masaya zıplayarak, koşarak ya da eğilerek karşıya geçilemiyor.
-    - [ ] Masanın üstünden eşya da atılamıyor.
-    - [ ] X-Ray’in içinden geçiş ve gardiyanın yeri bozulmadı.
+    - [x] Derleme geçiyor.
+    - [x] Masaya zıplayarak, koşarak ya da eğilerek karşıya geçilemiyor.
+    - [x] Masanın üstünden eşya da atılamıyor.
+    - [x] X-Ray’in içinden geçiş ve gardiyanın yeri bozulmadı.
 
-- [ ] **G-257** Küçük çalılara insan da çarpmasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-257** Küçük çalılara insan da çarpmasın — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** küçük çalı modelleri, `Map_Island_Main`
   - **Sorun:** Tuktuk küçük çalılardan geçiyor ama oyuncu takılıyor.
   - **Yapılacak:** Küçük çalıların oyuncuyla çarpışması kapatılır.
   - **Bitti sayılır:**
-    - [ ] Oyuncu küçük çalıların içinden takılmadan yürüyor.
-    - [ ] Büyük ağaç ve kayalarda çarpışma duruyor.
+    - [x] Oyuncu küçük çalıların içinden takılmadan yürüyor.
+    - [x] Büyük ağaç ve kayalarda çarpışma duruyor.
 
-- [ ] **G-258** Kota görsellerinde bitki yerine mısır olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-258** Kota görsellerinde bitki yerine mısır olsun — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainHUD*`, `Content/UI`
   - **Sorun:** Kota göstergesinde tarla ürünü yeşil bir bitki olarak çiziliyor, oysa toplanan mısır.
   - **Yapılacak:** Kotanın göründüğü her yerde bitki resmi mısır resmiyle değişir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekrandaki kota şeridinde mısır var.
-    - [ ] Kota teslim yerinde ve diğer kota ekranlarında da mısır var.
+    - [x] Derleme geçiyor.
+    - [x] Ekrandaki kota şeridinde mısır var.
+    - [x] Kota teslim yerinde ve diğer kota ekranlarında da mısır var.
 
 - [ ] **G-259** Sarhoş gemisi kalksın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+  - ⚠️ Kısmen: PR #237 ile girdi; eski bir kayıt açılıp denenmedi; kayıt dosyasında tekne bilgisi tutulmuyor.
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/PirateBoatBase.cpp`, `AI_And_Events/ShipShellTest.cpp`, `Core/GM_PrisonIsland.cpp`
   - **Sorun:** Kullanıcı "Alkolik Teknesi"ni (`Drunkard`) oyunda istemiyor.
   - **Yapılacak:** Tekne, satıcısı ve gece sırasındaki yeri kaldırılır. Eski kayıtlar yine açılır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Gece teknesi olarak hiç gelmiyor.
-    - [ ] Diğer gece tekneleri eskisi gibi geliyor.
+    - [x] Derleme geçiyor.
+    - [x] Gece teknesi olarak hiç gelmiyor.
+    - [x] Diğer gece tekneleri eskisi gibi geliyor.
     - [ ] Bu tekneyi içeren eski kayıt sorunsuz açılıyor.
 
-- [ ] **G-260** Şamandıra hattı uzasın, adayı tamamen çevirsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-249-260-ada
+- [x] **G-260** Şamandıra hattı uzasın, adayı tamamen çevirsin — ✅ 2026-12-29 · Kişi 3 · e50ec150 · PR #237
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/import_and_place_dorm_security.py`, `SM_SeaBuoy`, `SM_BuoyWireSpan`, `Map_Island_Main`
   - **Sorun:** Şamandıralar adanın yalnız bir bölümünde duruyor.
   - **Yapılacak:** Koydaki şamandıra hattı uzatılır ve adanın çevresini boydan boya dolaşır.
   - **Bitti sayılır:**
-    - [ ] Hat adanın çevresinde kesintisiz dönüyor.
-    - [ ] Hat kayaların, iskelelerin içinden geçmiyor.
-    - [ ] Gece tekneleri iskelelerine takılmadan geliyor.
-    - [ ] Kare hızı belirgin düşmedi.
+    - [x] Hat adanın çevresinde kesintisiz dönüyor.
+    - [x] Hat kayaların, iskelelerin içinden geçmiyor.
+    - [x] Gece tekneleri iskelelerine takılmadan geliyor.
+    - [x] Kare hızı belirgin düşmedi.
 
 #### Maden ve roket mağarası düzeni (2026-12-28)
 
@@ -841,6 +845,97 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor.
     - [ ] Demirlerin içinden geçilmiyor, boşlukta görünmez engel yok.
     - [ ] Elinde parça taşıyan oyuncu merdiven ve katlarda takılmıyor.
+
+- [x] **G-271** Kumsaldan denize geçiş yumuşasın, küçük dalgalar kıyıya vursun — ✅ 2026-12-29 · Kişi 3 · b84b28dc · PR #236
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `M_Map_StylizedOcean`, iki adanın kumsal malzemesi, `Tools/UE5/`
+  - **Sorun:** Kum bir çizgide bitiyor, deniz birden başlıyor.
+  - **Yapılacak:** Su kıyıda sığlaşır, altındaki kum görünür. Küçük dalgalar yavaşça gelir, kuma vurur, geri çekilir ve ıslak iz bırakır.
+  - **Bitti sayılır:**
+    - [x] İki adanın kumsalında kum ile deniz arasında keskin çizgi yok.
+    - [x] Dalgalar yavaşça kıyıya geliyor ve kumdan geri çekiliyor.
+    - [x] Çizim süresi ölçüldü, belirgin artmadı.
+
+- [ ] **G-272** Gemilerin ve gemideki eşyaların çarpışması göründüğü gibi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - ⚠️ Kısmen: PR #238 ile girdi; beş geminin kutuları Blender'da iki yönlü ölçüldü (görünmez engel 59,5 → 9,6 m³, içinden geçilen yüzey 330 → 202 m²; kalanın çoğu gövde altı, bitki, kumaş ve halat). Oyunda gezilmedi. Çatıya basamak olmasın diye casino tabelası, kara borsa bacası ve Stoner tentesinin kutusu görünenden büyük bırakıldı.
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Art/Ships/G50/*.json`, `Tools/Blender/*g169*.py`, gemi modelleri, `Tools/UE5/import_ships_g50.py`
+  - **Sorun:** (2026-12-29, kullanıcı) "gemilerin ve gemideki bileşenlerin hitboxlarını düzelt". G-169'dan kalan ölçüm: mobilya ve bazı parçaların içinden geçiliyor; bazı çatı kutuları görünenden yüksek.
+  - **Yapılacak:** Her gemide hem içinden geçilen parçaları hem boşlukta duran görünmez engelleri ölç, çarpışma şekillerini görünen modele uydur. Kalkacak olan sarhoş gemisi (G-259) hariç.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gövde, çatı, duvar, tezgâh, masa, koltuk ve korkulukların içinden geçilmiyor.
+    - [ ] Görünen parçadan belirgin taşan görünmez engel yok.
+    - [x] İskeleden gemiye, tezgâha, koltuklara ve oyun masalarına yürünebiliyor. (Blender'da 65 yol ve kulüpteki 33 koltuk hesaplandı.)
+    - [ ] Oyunda denendi.
+
+- [ ] **G-273** Dansöz baştan: gerçek bir manken gibi, dansöz kıyafetiyle — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - ⚠️ Kısmen: PR #238 ile girdi; sahnede ve kendi ışıklarında resmi alındı (`docs/test/g273/`), direğin yanı ve perde oyunda görülmedi; kullanıcı henüz bakmadı.
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, dokuları, `Tools/Blender/`
+  - **Sorun:** (2026-12-29, kullanıcı) "dansözü baştan victoria secret modeli gibi bi şey tasarla gerçek bir model ve dansöze benzesin". Bugünkü dansöz oyuncak bebek gibi: iri kafa, kısa bacak, bol şalvar.
+  - **Yapılacak:** Uzun boylu, gerçek insan oranlarında yetişkin bir manken; işlemeli dansöz kıyafeti, pullu kemer ve uzun etek. Kimseye benzetilmez. Beş hareketi (dans, sıkılma, yürüme, teşekkür, küsme) yeni bedende düzgün oynar.
+  - **Bitti sayılır:**
+    - [x] Motor resminde yüz, saç, el ve kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [ ] Gemide direğin yanında, perdede ve sahnede doğru yerde duruyor.
+    - [ ] Kullanıcı görünüşü beğendi.
+
+- [x] **G-274** Dayı, oyundaki karakterlerle aynı tasarım dilinde olsun — ✅ 2026-12-29 · Kişi 3 · 65146ded · PR #238
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SK_Club_Dayi`, `DT_AvatarParts`, `DT_AvatarPresets`, `Activities/ClubStage.*`
+  - **Sorun:** (2026-12-29, kullanıcı) "dayıyı da karakterlerimizle aynı tasarım diline sahip bir şekilde revize et". Dayının yüzü ve bedeni ortak bedenden değil, ayrı bir model.
+  - **Yapılacak:** Dayı ortak beden ve parçalarla kurulsun. Lekeli atlet, çizgili pijama, pullu kemer, terlik ve pala bıyık kalsın.
+  - **Bitti sayılır:**
+    - [x] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
+    - [x] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
+
+- [ ] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/`, `docs/test/g275/`
+  - **Sorun:** (2026-12-29, kullanıcı) "oyundaki hitbox ve texture hatalarını deneyerek raporla".
+  - **Yapılacak:** İki adayı, koğuşu, köprüyü ve binaları oyun içinde ölçerek ve resim çekerek tara. Gemiler G-272'de, maden ve roket iskelesi G-261…G-270'te.
+  - **Bitti sayılır:**
+    - [ ] İçinden geçilen parçalar ve görünmez engeller ölçüldü.
+    - [ ] Doku ve malzeme hataları tarandı.
+    - [ ] Rapor `docs/test/g275/RAPOR.md` dosyasında, her hatanın yeri yazılı.
+
+- [ ] **G-276** Rapordaki hitbox hataları düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** ilgili modeller, `Tools/UE5/`
+  - **Sorun:** G-275 raporundaki çarpışma hataları.
+  - **Yapılacak:** Çarpışma şekilleri görünen modele uydurulur.
+  - **Bitti sayılır:**
+    - [ ] Raporda düzeltilecek denen her hitbox hatası düzeldi, tarama yeniden çalıştırıldı.
+    - [ ] Oyuncunun yürüdüğü yollar açık kaldı.
+
+- [ ] **G-277** Rapordaki doku hataları düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** ilgili malzemeler ve dokular
+  - **Sorun:** G-275 raporundaki doku hataları.
+  - **Yapılacak:** Hatalı dokular ve malzemeler düzeltilir, görünüm değişmez.
+  - **Bitti sayılır:**
+    - [ ] Raporda düzeltilecek denen her doku hatası düzeldi.
+    - [ ] Oyunun içinden önce ve sonra resimleri alındı.
+
+- [ ] **G-278** Gölgeler düzgün görünsün — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Config/DefaultEngine.ini`, `IslandAtmosphereController.*`
+  - **Sorun:** (2026-12-29, kullanıcı) "oyunun gölgelendirme mekaniğini düzelt".
+  - **Yapılacak:** Gölgelerin titremesi, kopması, kenar kalitesi ve uzakta kaybolması ölçülüp düzeltilir.
+  - **Bitti sayılır:**
+    - [ ] Yakındaki ve uzaktaki gölgeler oyun resimlerinde düzgün.
+    - [ ] Gün dönerken gölge zıplamıyor.
+    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+
+- [ ] **G-279** Işıklandırma düzenlensin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `IslandAtmosphereController.*`, haritadaki lambalar
+  - **Sorun:** (2026-12-29, kullanıcı) "ışıklandırmaları düzenle".
+  - **Yapılacak:** Gündüz, akşam, gece ve iç mekânlarda patlayan, zifirî kalan ya da rengi tutmayan yerler ayarlanır. Bilerek karanlık olan yerler (maden, koğuşun arkası) karanlık kalır.
+  - **Bitti sayılır:**
+    - [ ] Gündüz, akşam ve gece resimlerinde yol ve yüzler seçiliyor, parlak yer patlamıyor.
+    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+
+- [ ] **G-280** Karakter hareketleri düzgün olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/`, `Animation/`
+  - **Sorun:** (2026-12-29, kullanıcı) "karakter hareketlerini düzenle".
+  - **Yapılacak:** Yürüme, koşma, zıplama, eğilme, dönme ve yüzme hem hissiyat hem animasyon olarak düzeltilir: ayak kayması, ani başlama ve durma, geçiş atlamaları.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yürürken ve koşarken ayaklar kaymıyor.
+    - [ ] Başlama, durma, dönme ve inişte atlama yok.
+    - [ ] İki oyuncuda da düzgün görünüyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

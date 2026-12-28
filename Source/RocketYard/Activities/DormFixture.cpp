@@ -572,6 +572,12 @@ ADormFixture* ADormFixture::PaperLookedAtFromSeat(const ACH_Prisoner* Prisoner)
 	FVector Start = FVector::ZeroVector;
 	FVector End = FVector::ZeroVector;
 	Prisoner->GetInteractionTrace(Start, End);
+	if (const APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()); PC && PC->IsLocalController() && PC->PlayerCameraManager && Prisoner->IsThirdPerson())
+	{
+		// G-249: he sees himself from outside: what the middle of the screen is on, as far as the wall behind him
+		Start = PC->PlayerCameraManager->GetCameraLocation();
+		End = Start + PC->PlayerCameraManager->GetCameraRotation().Vector() * 600.0;
+	}
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(DormSeatUse), false, Prisoner);
 	Params.AddIgnoredActor(Own);
 	FHitResult Hit;
@@ -631,7 +637,12 @@ FVector ADormFixture::GetSeatEye() const
 
 float ADormFixture::GetSeatViewPitch() const
 {
-	return Type == EDormFixture::Bed ? 22.f : -8.f;
+	return Type == EDormFixture::Bed ? -30.f : -22.f;
+}
+
+float ADormFixture::GetSeatViewYaw() const
+{
+	return Type == EDormFixture::Bed ? 180.f : 155.f;
 }
 
 void ADormFixture::SitDown(ACH_Prisoner* Prisoner)

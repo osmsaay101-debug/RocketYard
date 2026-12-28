@@ -1,5 +1,6 @@
 // ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
 #include "Player/CH_Prisoner.h"
+#include "Activities/DormFixture.h"
 #include "Activities/SeatedGameTable.h"
 #include "WorkStations/Tuktuk.h"
 
@@ -368,7 +369,8 @@ void ACH_Prisoner::SetInvertMouseY(bool bInvert)
 
 void ACH_Prisoner::HandleToggleCamera()
 {
-	if (!ASeatedGameTable::SatOn(this) && !(TactileComponent && TactileComponent->LocalKey(EKeys::C))) // G-128: the view over a game table stands still
+	if (!ASeatedGameTable::SatOn(this) && !(ADormFixture::SatOn(this) && bIsThirdPerson) // G-249: from his own eyes the bed looks empty
+		&& !(TactileComponent && TactileComponent->LocalKey(EKeys::C))) // G-128: the view over a game table stands still
 	{
 		ToggleCameraPerspective();
 	}

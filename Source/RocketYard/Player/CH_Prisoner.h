@@ -515,6 +515,8 @@ protected:
 	bool bStoodNow = false;
 	/** G-110, guest: he sat on this machine, and the count of the last time he got up here */
 	bool bSatHere = false;
+	/** G-249: the seat he is on switched his view to the one from outside; it goes back when he gets up */
+	bool bSeatTurnedView = false;
 	uint8 SeenStood = 0;
 	/** G-110: the view from the seat: on the server as the guest told it, on his machine as he told it last */
 	void TickSeatLook();

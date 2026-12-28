@@ -62,7 +62,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
 	FText GetBoatDisplayName() const;
 
-	static constexpr int32 NumBoatSpots = 4;
+	static constexpr int32 NumBoatSpots = 3; // G-259: the drunkard comes no more
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;

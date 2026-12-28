@@ -3,7 +3,7 @@ G-50: the walk-in ships and DT_ShipFits.
 
   tex            T_ShipK_* pictures                    mat    MI_ShipK_* on M_DormB_Master, M_ShipGlass
   mesh [names]   every mesh of SourceArt/Art/Ships/G50/<Ship>.json over the old asset of that name (the map is not touched), with collision boxes and far versions
-  boxes [names]  G-169: only the collision boxes of the same json, for the meshes that ship_solids_g169.py gave more; models and materials stay
+  boxes [names]  G-169: only the collision boxes of the same json, for the meshes that ship_solids_g169.py or ship_fit_g272.py changed; models and materials stay
   table          DT_ShipFits: what is inside, lamps, the trader's place, his body and idle
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_ships_g50.py tex mat mesh table"
@@ -138,7 +138,8 @@ def do_boxes(names):
     sm = old.subsystem()
     for d in data(names):
         for n, built in d.get("built", {}).items():
-            if len(d["boxes"].get(n, [])) <= built:
+            L = d["boxes"].get(n, [])
+            if len(L) <= built and L == d.get("before_fit", {}).get(n, L):            # as the builder made them
                 continue
             mesh = unreal.load_asset(folder_of(n) + "/" + n)
             if not mesh:

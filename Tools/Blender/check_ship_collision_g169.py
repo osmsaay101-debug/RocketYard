@@ -12,7 +12,10 @@ Everything is in the ship's frame as Unreal has it, cm (x forward, y to the righ
 3 The places he can stand on, by height: a roof that is new in this list has become easier to climb. Under it the ways up: for every high place
   (more than 230 cm over the deck he starts from) the last steps and jumps that lead there.
 4 The walks of the json with the real capsule: they must arrive, and those marked must_fail must not. Under every one the head room.
+5 G-272, the other way round, "ghosts": air he is kept out of although nothing is to be seen there. A place counts when a box holds the capsule off and even a
+  capsule that is SLACK cm larger all round would touch no visible surface; printed by box (its number in the json) with the litres of such places.
 json=<folder>: the boxes come from there (the state before a change). pic: pictures with the holes in red.
+dump=<folder>: what was measured, as <Ship>.npz.
 """
 import json
 import math
@@ -30,6 +33,7 @@ G, GZ, DEEP = 10.0, 5.0, 7.0                                                    
 # pier edge and top, sea level, and which sides the pier can be on (Tools/UE5/ship_interiors_g09.json); the map's own gangplanks as a ramp
 SEA = {"Casino": (545, 117, 27, (-1,)), "Club": (635, 213, 123, (-1,)), "BlackMarket": (685, 117, 27, (1, -1)), "Mafia": (505, 165, 75, (1, -1)),
        "Stoner": (525, 115, 25, (1, -1)), "Drunkard": (485, 115, 25, (1, -1)), "GuardShip": (None, 0, 41, ())}
+SLACK = 8.0                                                                     # so far a box may stand out of what one sees
 PLANK = {"Casino": [((830, -430, 150), (124, 260, 20), 0, 0)], "Club": [((172, -490, 270), (124, 330, 20), 0, 0)]}
 
 
@@ -230,6 +234,86 @@ class Space:
         return out
 
 
+def seen(space, P, slack=SLACK):
+    """Feet positions of the grid where a capsule larger by `slack` touches a visible surface (its points P)."""
+    r, low = R + slack, 4
+    n = space.n
+    occ = np.zeros((n[0], n[1], n[2] + 80), np.int16)                           # the feet's steps in height, starting `low` steps lower
+    i = [np.round((P[:, q] - space.lo[q]) / (G, G, GZ)[q]).astype(int) + (low if q == 2 else 0) for q in range(3)]
+    q = (i[0] >= 0) & (i[1] >= 0) & (i[2] >= 0) & (i[0] < n[0]) & (i[1] < n[1]) & (i[2] < occ.shape[2])
+    occ[i[0][q], i[1][q], i[2][q]] = 1
+    c = np.concatenate([np.zeros(n[:2] + (1,), np.int32), np.cumsum(occ, axis=2, dtype=np.int32)], axis=2)
+    out, k = np.zeros(n, bool), int(r // G)
+    z = np.arange(n[2])
+    for a in range(-k, k + 1):
+        for b in range(-k, k + 1):
+            d2 = (a * a + b * b) * G * G
+            if d2 >= r * r:
+                continue
+            dip = math.sqrt(r * r - d2)
+            lo, hi = low + int(math.ceil((R - dip) / GZ)), low + int(math.floor((2 * H - R + dip) / GZ))
+            hit = c[:, :, np.minimum(z + hi + 1, c.shape[2] - 1)] - c[:, :, np.minimum(z + lo, c.shape[2] - 1)] > 0
+            s = [slice(max(0, -q), min(m, m - q)) for q, m in ((a, n[0]), (b, n[1]))]
+            t = [slice(max(0, q), min(m, m + q)) for q, m in ((a, n[0]), (b, n[1]))]
+            out[s[0], s[1]] |= hit[t[0], t[1]]
+    return out
+
+
+def ghosts(space, P, body, extra):
+    """Air behind invisible walls: [(litres, number of the box, lo, hi, how he meets it, how deep)], and the mask."""
+    air = ~space.free & ~seen(space, P)
+    for b in extra:                                                             # gangplank and pier are measured elsewhere
+        i0, i1 = zone(space, b)
+        if i0 is None:
+            continue
+        s = tuple(slice(p, q) for p, q in zip(i0, i1))
+        F = np.stack(np.meshgrid(*[space.ax[i][s[i]] for i in range(3)], indexing="ij"), -1)
+        air[s] &= b.capsule(F) >= R - 1.5
+    deep = np.full(space.n, 99, np.int8)
+    now, was = space.reach.copy(), space.reach
+    way = {q: np.zeros(space.n, bool) for q in ("side", "top", "below")}
+    for turn in range(1, 40):
+        new = np.zeros(space.n, bool)
+        for axis in range(3):
+            for back in (0, 1):
+                a, b = [slice(None)] * 3, [slice(None)] * 3
+                a[axis], b[axis] = (slice(0, -1), slice(1, None)) if back else (slice(1, None), slice(0, -1))
+                q = was[tuple(b)] & air[tuple(a)] & ~now[tuple(a)]
+                new[tuple(a)] |= q
+                if turn == 1:
+                    way["side" if axis < 2 else "top" if back else "below"][tuple(a)] |= q
+        if not new.any():
+            break
+        deep[new] = turn
+        now |= new
+        was = new
+    bad, out = deep < 99, []
+    if not bad.any():
+        return out, bad
+    for i, b in enumerate(body):
+        i0, i1 = zone(space, b)
+        if i0 is None:
+            continue
+        s = tuple(slice(p, q) for p, q in zip(i0, i1))
+        if not bad[s].any():
+            continue
+        F = np.stack(np.meshgrid(*[space.ax[q][s[q]] for q in range(3)], indexing="ij"), -1)
+        m = bad[s] & (b.capsule(F) < R - 1.5)
+        if m.sum() < 12:
+            continue
+        at = np.argwhere(m)
+        lo, hi = [np.array([space.ax[q][s[q]][k[q]] for q in range(3)]) for k in (at.min(0), at.max(0))]
+        how = {q: int((v[s] & m).sum()) for q, v in way.items()}
+        out.append((m.sum() * G * G * GZ / 1000, i, lo, hi, how, int(np.max(deep[s][m]))))
+    return sorted(out, key=lambda q: -q[0]), bad
+
+
+def zone(space, b):
+    i0 = [int(max(0, math.floor((b.lo[i] - R - space.lo[i]) / G))) for i in range(2)] + [int(max(0, math.floor((b.lo[2] - 2 * H - space.lo[2]) / GZ)))]
+    i1 = [int(min(space.n[i], math.ceil((b.hi[i] + R - space.lo[i]) / G) + 1)) for i in range(2)] + [int(min(space.n[2], math.ceil((b.hi[2] - space.lo[2]) / GZ) + 1))]
+    return (None, None) if any(p >= q for p, q in zip(i0, i1)) else (i0, i1)
+
+
 # ------------------------------------------------------------------------------------------------------------ the walks
 def walk(boxes, pts, z=None):
     """The capsule along pts, 4 cm at a time, as measure_ships_g50.py does it in the engine. Returns (arrived, text, lowest head room, the end)."""
@@ -335,7 +419,7 @@ def check(ship, opt):
         for side in sides:
             lo[1], hi[1] = min(lo[1], side * (edge + 120)), max(hi[1], side * (edge + 120))
     through = np.zeros(len(P), bool)
-    stand, ways, up = {}, [], []
+    stand, ways, up, ghost = {}, [], [], {}
     for side, extra in out:
         s = Space(body + extra, lo, hi)
         ends = []
@@ -356,6 +440,9 @@ def check(ship, opt):
             seeds.append((np.broadcast_to((np.hypot(X - x, Y - y) < 12) & (Z >= z - 1) & (Z < z + 12), s.n), z + JUMP))
         s.flood(seeds)
         through |= s.through(P)
+        for q in ghosts(s, P, body, extra)[0]:
+            if q[1] not in ghost or ghost[q[1]][0] < q[0]:
+                ghost[q[1]] = q
         g = s.ground
         for h in np.unique(np.nonzero(g)[2]):
             stand[round(float(s.ax[2][h]))] = max(stand.get(round(float(s.ax[2][h])), 0), int(g[:, :, h].sum()))
@@ -378,6 +465,21 @@ def check(ship, opt):
             total[i], area[i], hole["down"][i], hole["up"][i], hole["side"][i], T[:, 0].min(), T[:, 0].max(), T[:, 1].min(), T[:, 1].max(), T[:, 2].min(), T[:, 2].max(),
             *["%.0f" % v for v in q["size"]], q["mesh"].replace("SM_Boat_", "").replace("SM_Ship_", ""), q["slot"], *[" ".join("%.0f" % v for v in q[e]) for e in ("lo", "hi")]))
     log("  ... %d parts with a hole of 400 cm2 or more that are not thin or small, %.1f m2" % (len(show), total[~thin].sum() / 1e4))
+    num = [(m, i) for m, L in solid.items() if m not in board for i in range(len(L))]
+    old = d.get("built", {})
+    for lit, i, a, b, how, deep in sorted(ghost.values(), key=lambda q: -q[0])[:int(opt.get("rows", 40))]:
+        m, j = num[i]
+        q = body[i]
+        log("  ghost %6.0f l, %2d deep, side %4d top %4d below %4d, feet %s..%s | %s %d%s c %s s %s yaw %.0f pitch %.0f" % (
+            lit, deep, how["side"], how["top"], how["below"], *[" ".join("%.0f" % v for v in e) for e in (a, b)], m.replace("SM_Boat_", "").replace("SM_Ship_", ""), j,
+            "+" if j >= old.get(m, 0) else "", " ".join("%.0f" % v for v in q.c), " ".join("%.0f" % (v * 2) for v in q.h), q.yaw, q.pitch))
+    log("%s: %d boxes with ghosts, %.1f m3 in all" % (ship, len(ghost), sum(q[0] for q in ghost.values()) / 1000))
+    if "dump" in opt:                                                           # for ship_fit_g272.py
+        os.makedirs(opt["dump"], exist_ok=True)
+        np.savez_compressed(os.path.join(opt["dump"], ship + ".npz"), P=P.astype(np.float32), through=through, C=C, hole=total, area=area,
+                            lo=np.array([i["lo"] for i in info]), hi=np.array([i["hi"] for i in info]), tris=np.array([i["tris"] for i in info]),
+                            mesh=np.array([i["mesh"] for i in info]), slot=np.array([i["slot"] for i in info]),
+                            ghost=np.array([(num[q[1]][1], q[0]) for q in ghost.values()], float), ghost_mesh=np.array([num[q[1]][0] for q in ghost.values()]))
     log("%s can be stood on at (height: 10 cm cells): %s" % (ship, " ".join("%d:%d" % q for q in sorted(stand.items()) if q[1] >= 4)))
     for t in up[:int(opt.get("rows", 40))]:
         log("  up to", t)

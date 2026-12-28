@@ -1358,11 +1358,10 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, int32 Nights
 	}
 	if (Traders.Num() == 0)
 	{
-		// No table: the four traders, alike
+		// No table: the three traders, alike
 		Traders.Add({ FName(TEXT("Mafia")), FText::FromString(TEXT("Mafya Teknesi")), 1.f });
 		Traders.Add({ FName(TEXT("Dancer")), FText::FromString(TEXT("Dansöz Teknesi")), 1.f });
 		Traders.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Hippi Teknesi")), 1.f });
-		Traders.Add({ FName(TEXT("Drunkard")), FText::FromString(TEXT("Alkolik Teknesi")), 1.f });
 	}
 
 	TArray<FCandidate> Pool = Traders;

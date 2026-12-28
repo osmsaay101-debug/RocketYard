@@ -34,7 +34,7 @@ LAYOUT = os.path.join(HERE, "main_nature_layout_g34.json")                      
 OLD = {a["label"]: a["scale"] for k, v in json.load(open(os.path.join(HERE, "main_trees_g34.json"), encoding="utf-8")).items() if k in ("rocks", "stones", "bushes") for a in v}
 # mesh: texture set, (far versions start at, metres), wind (height cm, bend, flutter), wind up to metres, levels that cast a shadow
 PLANTS = {
-    "TreeA": ("Forest", (7, 14, 28, 55), (760, 7, 2.5), 45, 9), "TreeB": ("Forest", (7, 14, 28, 55), (860, 8, 2.5), 45, 9), "TreeC": ("Forest", (7, 14, 28, 55), (620, 6, 2.5), 45, 9),
+    "TreeA": ("Forest", (12, 24, 45, 85), (760, 7, 2.5), 45, 9), "TreeB": ("Forest", (12, 24, 45, 85), (860, 8, 2.5), 45, 9), "TreeC": ("Forest", (12, 24, 45, 85), (620, 6, 2.5), 45, 9),
     "FlowersA": ("Ground", (4, 10), (35, 4, 1), 15, 0), "FlowersB": ("Ground", (4, 10), (40, 5, 1), 15, 0), "MeadowGrass": ("Ground", (5, 12), (70, 9, 1.5), 22, 0),
     "Weed": ("Ground", (5, 12), (25, 1, 0.5), 10, 0), "LeafLitter": ("Ground", (6, 14), None, 0, 0), "Twigs": ("Ground", (), None, 0, 0),
     "Stump": ("Stump", (), None, 0, 9), "Log": ("Stump", (), None, 0, 9)}

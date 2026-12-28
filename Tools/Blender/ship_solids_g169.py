@@ -177,7 +177,8 @@ class Skin:
                 zc, xc = (z0 + zt) / 2, (xa + xb) / 2
                 p = np.array((xc, self.mid + s * (f[0] * xc + f[1] * zc + f[2]), zc)) + n * (lo + hi) / 2         # in the middle of the skin's bends
                 flat = math.hypot(n[0], n[1])
-                out.append(box(p - n * thick / 2, (thick, (xb - xa) * flat / max(0.2 * flat, abs(n[1])), (zt - z0) / max(0.3, flat)),
+                t = min(thick, max(8.0, 1.5 * float(np.nanmin(np.append(self.Y[s][i:j + 1, k0:k1 + 1], 1e9)))))      # not out at the other side of a narrow bow
+                out.append(box(p - n * t / 2, (t, (xb - xa) * flat / max(0.2 * flat, abs(n[1])), (zt - z0) / max(0.3, flat)),
                                math.degrees(math.atan2(n[1], n[0])), math.degrees(math.asin(n[2]))))
                 i = j
         return out
@@ -190,11 +191,14 @@ class Skin:
             i0, i1 = round(a * (len(self.x) - 1) / n), round((a + 1) * (len(self.x) - 1) / n)
             if i1 <= i0:
                 continue
+            k = int(np.argmin(abs(self.z - (self.lo[2] + 40))))
+            while i0 < i1 and np.isnan(self.Y[1][i0, k]):                           # the stern leans over: only as far as there is hull low down
+                i0 += 1
             m = [self.keel(self.x[i]) for i in range(i0, i1 + 1)]
             m = [q for q in m if q is not None]
             if not m:
                 continue
-            z0 = float(np.median(m)) + 2
+            z0 = float(np.percentile(m, 75)) + 2
             k = int(np.argmin(abs(self.z - (z0 + 30))))
             w = min(np.nanmin(np.append(self.Y[s][i0:i1 + 1, k], 1e9)) for s in (1, -1))
             if 45 < w < 1e8 and z1 - z0 > 20:
@@ -202,15 +206,22 @@ class Skin:
         return out
 
     def stern(self, z0, z1, thick=30.0):
-        """The transom; z1 = None: as high as it goes."""
+        """The transom; z1 = None: as high as it goes. In bands, because it gets narrower towards the keel."""
         if z1 is None:
             up = [z for z in self.z if z > z0 and (lambda h: h is not None and h.x < self.lo[0] + 90)(
                 self.tree.ray_cast(Vector((self.lo[0] - 300, self.mid + 20, z)), Vector((1, 0, 0)))[0])]
             if not up or max(up) < z0 + 25:
                 return []
             z1 = max(up) + DZ / 2
+        n = max(1, round((z1 - z0) / 32))
+        return [b for i in range(n) for b in self.band(z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n, thick)]
+
+    def band(self, z0, z1, thick):
         P = []
-        w = min(np.nanmax(np.append(self.Y[s][0:3], 0)) for s in (1, -1))
+        k = (self.z > z0 - DZ) & (self.z < z1 + DZ)
+        w = min(np.nanmean(np.append(np.nanmax(np.where(np.isnan(self.Y[s][0:3, k]), 0, self.Y[s][0:3, k]), 0), np.nan)) for s in (1, -1))
+        if w < 20:
+            return []
         for y in np.linspace(self.mid - w + 12, self.mid + w - 12, 9):
             for z in np.arange(z0 + 3, z1, DZ):
                 hit = self.tree.ray_cast(Vector((self.lo[0] - 300, y, z)), Vector((1, 0, 0)))[0]
@@ -256,30 +267,31 @@ def vault(x0, x1, line, thick=0.10):
 
 
 def roofs(ship):
-    """{mesh: [boxes]} beside the hull. A roof goes on invisibly above what one sees where somebody on a rail (jump 113 cm) could get up otherwise."""
+    """{mesh: [boxes]} beside the hull. A roof goes on only a little (awning of the stoners: 19 cm) or not at all since G-272: G-169 went on invisibly where somebody on a rail (jump 113 cm) could get up otherwise."""
     if ship == "Casino":
         arch = lambda y: 6.72 + 0.55 * (1 - (y / 3.42) ** 2) - 0.02
         wheel = lambda t: (-11.75 - 1.55 * math.cos(t), 0.0, 1.45 + 1.55 * math.sin(t))
         rim = [wheel(t) for t in (1.0, 1.44, 1.88, 2.31, 2.75)]
-        return {"SM_Boat_Casino": vault(-9.95, -0.35, [(y, arch(y)) for y in (-3.42, -2.28, -1.14, 0.0, 1.14, 2.28, 3.42)], 0.45)
-                + [block(1.95, 5.15, -1.50, 1.50, 6.72, 7.63)]                                                  # pilot house, up to the top of the sign on it
+        return {"SM_Boat_Casino": vault(-9.95, -0.35, [(y, arch(y)) for y in (-3.42, -2.28, -1.14, 0.0, 1.14, 2.28, 3.42)], 0.06)
+                + [block(1.95, 5.15, -1.50, 1.50, 6.72, 6.84), block(5.05, 5.19, -1.50, 1.50, 6.72, 7.63), block(2.75, 4.25, -0.95, 0.95, 6.84, 7.35)]     # pilot house: roof, sign, what stands on it
                 + [block(0.18, 0.82, s * 2.05 - 0.32, s * 2.05 + 0.32, 6.70, 7.32) for s in (1, -1)]              # funnels
-                + [block(0.02, 0.98, s * 2.05 - 0.48, s * 2.05 + 0.48, 7.32, 7.72) for s in (1, -1)]              # and their crowns
+                + [box((50, s * 205, 752), (84, 84, 40), a) for s in (1, -1) for a in (0, 45)]                     # and their round crowns
                 + [block(-9.55, -2.45, -0.06, 0.06, 8.19, 9.26)]                                                # the big sign
                 + [block(x - 0.08, x + 0.08, -3.0, 3.0, 3.98, 4.12) for x in (-3.25, -1.10, 1.05, 3.15)]          # beams of the hall
                 + [slab(p, q, 2.02, 0.06) for p, q in zip(rim, rim[1:])]                                        # stern wheel: its cover and the wheel
-                + [box((-1175, 0, 145), (284, 372, 110), 0, a) for a in (0, 45, 90, 135)]}
+                + [box((-1175, 0, 145), (272, 372, 112), 0, a) for a in (0, 45, 90, 135)]}
     if ship == "BlackMarket":
-        return {"SM_Boat_BlackMarket": [block(-7.15, -4.70, 0.40, 3.50, 6.50, 6.78), block(-6.76, -6.34, 3.81, 4.23, 5.88, 6.95), slab((1.10, 1.35, 3.27), (1.10, 2.14, 3.62), 0.55, 0.05)],       # wheelhouse, chimney, canopy of the hatch
-                "SM_Ship_BlackMarket_Interior": [block(2.92, 4.75, 1.97, 4.73, 3.93, 4.02)]}                    # tarps before the container
+        return {"SM_Boat_BlackMarket": [block(-7.15, -4.70, 0.40, 3.50, 6.50, 6.60), block(-6.76, -6.34, 3.81, 4.23, 5.88, 6.95), slab((1.10, 1.35, 3.27), (1.10, 2.14, 3.62), 0.55, 0.05)],       # wheelhouse, chimney (invisibly higher, or it is a step to the wheelhouse roof), canopy of the hatch
+                "SM_Ship_BlackMarket_Interior": [block(2.92, 4.75, 1.97, 4.73, 3.93, 4.02),                      # tarps before the container
+                                                 box((535, -153, 186), (82, 98, 8), 90, -64.7)]}                 # open lid of the hold
     if ship == "Club":
         rim = [(5.0, 3.66), (6.4, 3.40), (7.9, 2.45)]
-        return {"SM_Boat_StripClub_Hull": [block(-3.0, 2.70, -3.10, 3.10, 8.56, 8.95), block(3.55, 6.65, -1.70, 1.70, 8.57, 8.95), block(6.65, 7.05, -1.05, 1.05, 8.57, 8.95)]
-                + [block(-2.50, 2.20, -0.12, 0.12, 8.95, 10.06)]                                                # hard top, wheelhouse, the sign
+        return {"SM_Boat_StripClub_Hull": [block(-3.0, 2.70, -3.10, 3.10, 8.56, 8.73), block(3.55, 6.65, -1.70, 1.70, 8.57, 8.73), block(6.65, 7.05, -1.05, 1.05, 8.57, 8.73)]
+                + [block(-2.50, 2.20, -0.12, 0.12, 8.73, 10.06)]                                                # hard top, wheelhouse, the sign
                 + [slab((p[0], s * (p[1] - 0.30), 5.97), (q[0], s * (q[1] - 0.30), 5.97), 0.30, 0.18) for s in (1, -1) for p, q in zip(rim, rim[1:])]}      # round corners of the upper deck
     if ship == "Stoner":
         return {"SM_Boat_Weed": [slab((3.0, 0, 3.66), (4.15, 0, 3.40), 2.60), slab((4.15, 0, 3.40), (5.30, 0, 3.24), 2.30), slab((5.30, 0, 3.24), (6.45, 0, 3.19), 1.95),
-                                 slab((-6.78, 0, 5.72), (-5.50, 0, 5.58), 2.25, 0.50), slab((-5.50, 0, 5.58), (-4.25, 0, 5.72), 2.35, 0.50)],
+                                 slab((-6.78, 0, 5.72), (-5.50, 0, 5.58), 2.25, 0.25), slab((-5.50, 0, 5.58), (-4.25, 0, 5.72), 2.35, 0.25)],
                 "SM_Ship_Weed_Interior": [block(-6.40, -2.20, -2.15, 2.15, 3.13, 3.27)]}                        # cloth under the cabin's ceiling
     if ship == "Drunkard":
         return {"SM_Boat_Antique": [block(x - 0.085, x + 0.085, -2.45, 2.45, 3.21, 3.36) for x in (-6.3, -5.2, -4.1, -3.0)]                          # beams of the tavern
@@ -293,11 +305,10 @@ def roofs(ship):
 # single things that are as big as a wall: mesh, a spot inside of them (cm), the mesh that gets the box, how much higher than it looks
 THINGS = {
     "Casino": [("SM_Boat_Casino_Games", (675, -245, 215), "SM_Boat_Casino"), ("SM_Boat_Casino_Games", (689, -238, 215), "SM_Boat_Casino"),      # the two boards at the gangplank
-               ("SM_Boat_Casino_Games", (233, 216, 661), "SM_Boat_Casino", 28),                                 # sign hanging at the stairs: too high to be a step to the awning
+               ("SM_Boat_Casino_Games", (233, 216, 661), "SM_Boat_Casino", 28),                                 # sign hanging at the stairs: invisibly higher, or it is a step to the awning
                ("SM_Boat_Casino", (639, -155, 432), "SM_Boat_Casino")],                                             # sign over the door
     "BlackMarket": [("SM_Boat_BlackMarket", (542, -368, 375), "SM_Boat_BlackMarket"),                               # load of the crane
-                    ("SM_Ship_BlackMarket_Interior", (-399, 50, 235), "SM_Ship_BlackMarket_Interior"),              # panel of the secret shelf
-                    ("SM_Ship_BlackMarket_Interior", (535, -152, 185), "SM_Ship_BlackMarket_Interior")],            # lid of the hold
+                    ("SM_Ship_BlackMarket_Interior", (-399, 50, 235), "SM_Ship_BlackMarket_Interior")],             # panel of the secret shelf
     "Club": [("SM_Boat_StripClub_Interior", (545, 142, 470), "SM_Boat_StripClub_Interior"), ("SM_Boat_StripClub_Interior", (545, -162, 470), "SM_Boat_StripClub_Interior")],     # upper loudspeakers
     "Stoner": [("SM_Ship_Weed_Interior", (-450, -174, 443), "SM_Ship_Weed_Interior"), ("SM_Ship_Weed_Interior", (420, 162, 214), "SM_Ship_Weed_Interior")],       # surfboard, price board
     "Drunkard": [("SM_Boat_Antique", (15, -55, 729), "SM_Boat_Antique"), ("SM_Ship_Antique_Interior", (-410, 230, 280), "SM_Ship_Antique_Interior")],              # lookout barrel, shelf
