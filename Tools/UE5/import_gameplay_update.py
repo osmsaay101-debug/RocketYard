@@ -19,7 +19,7 @@ CLIPS = {
     "SK_Guard_V3_Clean_Skeleton": [
         "Anim_Guard_V3_Tase", "Anim_Guard_V3_Search", "Anim_Guard_V3_Point", "Anim_Guard_V3_Inspect", "Anim_Guard_V3_Watch"],
 }
-MESHES = ["SM_TradeCrate", "SM_QuotaBin", "SM_CashWad", "SM_SolitaryDoor", "SM_RocketConsole", "SM_WashedBarrel", "SM_ArmWrestleTable"]
+MESHES = ["SM_TradeCrate", "SM_QuotaBin", "SM_CashWad", "SM_SolitaryDoor", "SM_WashedBarrel", "SM_ArmWrestleTable"]
 
 
 def import_fbx(folder, name, skeleton=None):

@@ -1,5 +1,5 @@
-// Rocket Yard - G-216: the part of ARocketSiteBase for the scaffold round the rocket: what one walks on and leans at (the model of
-// Tools/Blender/build_rocket_delivery_g216.py has no collision), and the planks that fold up for the launch.
+// Rocket Yard - G-216: the part of ARocketSiteBase for the scaffold round the rocket: what one walks on, and the planks that fold up for the launch.
+// G-270: what one bumps into are the bars of the models themselves: a capsule lies along each of them (Tools/UE5/import_rocket_delivery_g216.py).
 // All in rocket space (cm): z 0 = the pad's top, the cave's floor at -65, the door looks along +Y, the stairs stand at +X.
 #include "Escape/RocketSiteBase.h"
 
@@ -15,7 +15,6 @@ namespace RocketScaffold
 	constexpr float Ground = -65.f;
 	constexpr float Decks[] = { 205.f, 440.f, 675.f };
 	constexpr float Inner = 335.f, Outer = 455.f; // from the middle to the sides of the eight-sided ring
-	constexpr float Rail = 100.f;
 	/** The stairs: two lanes, landings at both ends */
 	constexpr float LaneIn = 455.f, LaneMid = 555.f, LaneOut = 655.f, Turn = 85.f, End = 195.f;
 
@@ -34,19 +33,23 @@ void ARocketSiteBase::BuildScaffold()
 	{
 		return ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Rocket/Delivery/%s.%s"), Name, Name)).Object;
 	};
+	// The bars stop only bodies: a look and a thrown thing go through between them, and somebody at work reaches over them
 	auto Mesh = [this](const FString& Name, UStaticMesh* Asset)
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(*Name);
 		C->SetupAttachment(PadRoot);
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetStaticMesh(Asset);
-		C->SetCollisionProfileName(TEXT("NoCollision"));
+		C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		C->SetCollisionObjectType(ECC_WorldStatic);
+		C->SetCollisionResponseToAllChannels(ECR_Ignore);
+		C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 		C->SetCanEverAffectNavigation(false);
 		C->SetGenerateOverlapEvents(false);
 		return C;
 	};
-	// Floors stop everything, rails only bodies: a look and a thrown thing go through between the bars
-	auto Box = [this](const FString& Name, USceneComponent* Parent, const FVector& Middle, const FVector& Half, const FRotator& Rot, bool bFloor)
+	// Floors stop everything
+	auto Box = [this](const FString& Name, USceneComponent* Parent, const FVector& Middle, const FVector& Half, const FRotator& Rot)
 	{
 		UBoxComponent* C = CreateDefaultSubobject<UBoxComponent>(*Name);
 		C->SetupAttachment(Parent);
@@ -55,8 +58,7 @@ void ARocketSiteBase::BuildScaffold()
 		C->SetBoxExtent(Half);
 		C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		C->SetCollisionObjectType(ECC_WorldStatic);
-		C->SetCollisionResponseToAllChannels(bFloor ? ECR_Block : ECR_Ignore);
-		C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		C->SetCollisionResponseToAllChannels(ECR_Block);
 		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 		C->SetCanEverAffectNavigation(false);
 		C->SetGenerateOverlapEvents(false);
@@ -65,15 +67,7 @@ void ARocketSiteBase::BuildScaffold()
 	int32 Number = 0;
 	auto Floor = [&](const FVector& Middle, const FVector& Half, const FRotator& Rot)
 	{
-		ScaffoldBoxes.Add(Box(FString::Printf(TEXT("ScafFloor_%02d"), Number++), PadRoot, Middle, Half, Rot, true));
-	};
-	int32 Rails = 0;
-	/** A wall for bodies from A to B (x, y), from the height Low, Rail high or up to High */
-	auto Wall = [&](const FVector2D& A, const FVector2D& B, float Low, float High)
-	{
-		const FVector2D Mid = (A + B) * 0.5, Way = B - A;
-		ScaffoldBoxes.Add(Box(FString::Printf(TEXT("ScafRail_%02d"), Rails++), PadRoot, FVector(Mid.X, Mid.Y, (Low + High) * 0.5), FVector(Way.Size() * 0.5, 3.0, (High - Low) * 0.5),
-			FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)), 0.0), false));
+		ScaffoldFloors.Add(Box(FString::Printf(TEXT("ScafFloor_%02d"), Number++), PadRoot, Middle, Half, Rot));
 	};
 
 	ScaffoldMesh = Mesh(TEXT("ScaffoldMesh"), Model(TEXT("SM_RocketScaffold")));
@@ -103,30 +97,8 @@ void ARocketSiteBase::BuildScaffold()
 		for (int32 Side = 0; Side < 8; ++Side)
 		{
 			const double Angle = Side * 45.0;
-			const FVector Out = FRotator(0.0, Angle, 0.0).Vector(), Along(-Out.Y, Out.X, 0.0);
+			const FVector Out = FRotator(0.0, Angle, 0.0).Vector();
 			Floor(Out * (Inner + Outer) * 0.5 + FVector(0.0, 0.0, Top - 5.0), FVector((Outer - Inner) * 0.5, Outer * Corner, 5.0), FRotator(0.0, Angle, 0.0));
-			auto Edge = [&](double Far, double From, double To)
-			{
-				Wall(FVector2D(Out * Far + Along * From), FVector2D(Out * Far + Along * To), Top, Top + Rail);
-			};
-			const double HalfOut = Outer * Corner, HalfIn = Inner * Corner;
-			if (Side == 0)
-			{
-				Edge(Outer, -Turn, HalfOut); // open at the landing of the stairs (y -195 .. -85)
-			}
-			else
-			{
-				Edge(Outer, -HalfOut, HalfOut);
-			}
-			if (static_cast<float>(Angle) == Flaps[D].Angle)
-			{
-				Edge(Inner, -HalfIn, -Flaps[D].Wide * 0.5);
-				Edge(Inner, Flaps[D].Wide * 0.5, HalfIn);
-			}
-			else
-			{
-				Edge(Inner, -HalfIn, HalfIn);
-			}
 		}
 	}
 
@@ -145,16 +117,7 @@ void ARocketSiteBase::BuildScaffold()
 		Climb((LaneMid + LaneOut) * 0.5f, Turn, -Turn, Half, High);
 		Floor(FVector((LaneIn + LaneOut) * 0.5, (Turn + End) * 0.5, Half - 5.0), FVector((LaneOut - LaneIn) * 0.5, (End - Turn) * 0.5, 5.0), FRotator::ZeroRotator);
 		Floor(FVector((LaneIn + LaneOut) * 0.5, -(Turn + End) * 0.5, High - 5.0), FVector((LaneOut - LaneIn) * 0.5, (End - Turn) * 0.5, 5.0), FRotator::ZeroRotator);
-		// rails round the landings
-		Wall(FVector2D(LaneIn, End), FVector2D(LaneOut, End), Half, Half + Rail);
-		Wall(FVector2D(LaneIn, -End), FVector2D(LaneOut, -End), High, High + Rail);
 	}
-	const float Roof = Decks[2] + Rail;
-	Wall(FVector2D(LaneOut, -Turn), FVector2D(LaneOut, End), Ground, Roof);
-	Wall(FVector2D(LaneOut, -End), FVector2D(LaneOut, -Turn), Decks[0], Roof); // the way in from the ground is open below
-	Wall(FVector2D(LaneMid, -Turn), FVector2D(LaneMid, Turn), Ground, Roof);
-	Wall(FVector2D(LaneIn, -Turn), FVector2D(LaneIn, End), Ground, Roof);
-	Wall(FVector2D(LaneIn, -Turn), FVector2D(LaneMid, -Turn), Decks[2], Roof); // no flight goes on from the top
 
 	static const TCHAR* const FlapModels[] = { TEXT("SM_RocketFlap_1"), TEXT("SM_RocketFlap_2"), TEXT("SM_RocketFlap_3") };
 	for (int32 D = 0; D < 3; ++D)
@@ -163,18 +126,8 @@ void ARocketSiteBase::BuildScaffold()
 		UStaticMeshComponent* Flap = Mesh(FString::Printf(TEXT("ScafFlap_%d"), D), Model(FlapModels[D]));
 		Flap->SetRelativeLocationAndRotation(FRotator(0.f, F.Angle, 0.f).Vector() * Inner + FVector(0.f, 0.f, Decks[D]), FRotator(0.f, F.Angle + 180.f, 0.f));
 		ScaffoldFlaps.Add(Flap);
-		FlapBoxes.Add(Box(FString::Printf(TEXT("FlapFloor_%d"), D), Flap, FVector(F.Long * 0.5f, 0.f, -5.f), FVector(F.Long * 0.5f, F.Wide * 0.5f, 5.f), FRotator::ZeroRotator, true));
-		for (const float Side : { -1.f, 1.f })
-		{
-			FlapBoxes.Add(Box(FString::Printf(TEXT("FlapRail_%d_%d"), D, Side > 0.f ? 1 : 0), Flap, FVector(F.Long * 0.5f, Side * F.Wide * 0.5f, Rail * 0.5f),
-				FVector(F.Long * 0.5f, 3.f, Rail * 0.5f), FRotator::ZeroRotator, false));
-		}
+		FlapFloors.Add(Box(FString::Printf(TEXT("FlapFloor_%d"), D), Flap, FVector(F.Long * 0.5f, 0.f, -5.f), FVector(F.Long * 0.5f, F.Wide * 0.5f, 5.f), FRotator::ZeroRotator));
 	}
-	// Deck 3's plank ends before the nose with nothing under it: a rail at its end, the part is fitted over it
-	const FFlap& Last = Flaps[2];
-	FlapBoxes.Add(Box(TEXT("FlapEnd_2"), ScaffoldFlaps[2], FVector(Last.Long, 0.f, Rail * 0.5f), FVector(3.f, Last.Wide * 0.5f, Rail * 0.5f), FRotator::ZeroRotator, false));
-	const FFlap& Middle = Flaps[1];
-	FlapBoxes.Add(Box(TEXT("FlapEnd_1"), ScaffoldFlaps[1], FVector(Middle.Long, 0.f, Rail * 0.5f), FVector(3.f, Middle.Wide * 0.5f, Rail * 0.5f), FRotator::ZeroRotator, false));
 }
 
 void ARocketSiteBase::UpdateFlaps(float DeltaSeconds)
@@ -196,9 +149,13 @@ void ARocketSiteBase::UpdateFlaps(float DeltaSeconds)
 	}
 	// nobody is thrown by a plank that moves: it is solid only while it lies
 	const ECollisionEnabled::Type Solid = FlapUp <= 0.f ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
-	for (UBoxComponent* Part : FlapBoxes)
+	if (ScaffoldFlaps[0]->GetCollisionEnabled() != Solid)
 	{
-		if (Part->GetCollisionEnabled() != Solid)
+		for (UStaticMeshComponent* Flap : ScaffoldFlaps)
+		{
+			Flap->SetCollisionEnabled(Solid);
+		}
+		for (UBoxComponent* Part : FlapFloors)
 		{
 			Part->SetCollisionEnabled(Solid);
 		}

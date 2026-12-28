@@ -67,8 +67,9 @@ low = []
 for i in range(0, 23):
     for x in (-6150.0, -6000.0, -5800.0, -5600.0):
         y = min(Y0 + i * 700.0, Y1)
-        hit = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, 6000), unreal.Vector(x, y, -3000), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, False)
-        z = hit.to_tuple()[4].z if hit else -9999.0
+        hit = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, 6000), unreal.Vector(x, y, -3000), unreal.TraceTypeQuery.ECC_VISIBILITY, True, [], unreal.DrawDebugTrace.NONE, False)
+        # no answer = the west side of the volcano, which has no collision; its model lies 10 m and more over the sea there (measured in Blender)
+        z = hit.to_tuple()[4].z if hit else 1000.0
         if z < top + 20.0:
             low.append((round(x), round(y), round(z)))
 log("sea at %.0f; low ground: %s" % (top, low))

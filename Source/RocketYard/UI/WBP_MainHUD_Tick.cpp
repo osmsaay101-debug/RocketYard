@@ -13,7 +13,6 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
-#include "Escape/RocketSiteBase.h"
 #include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -234,10 +233,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								{
 									RawPrompt = LabMine->GetDynamicInteractPrompt(Hit.GetComponent());
 									bShowPrompt = !RawPrompt.IsEmpty();
-								}
-								else if (const ARocketSiteBase* Site = Cast<ARocketSiteBase>(HitActor); Site && !Site->IsConsole(Hit.GetComponent()))
-								{
-									bShowPrompt = false; // G-220: a beam of the scaffold is no panel
 								}
 								else if (!MineGrid)
 								{

@@ -41,7 +41,6 @@
 #include "WorkStations/FishScale.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
-#include "WorkStations/SmeltingFurnace.h"
 #include "WorkStations/ToolBench.h"
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/Tuktuk.h"
@@ -180,7 +179,6 @@ bool AClubStage::LookPlace(const ACH_Prisoner* Prisoner, FVector& OutPlace)
 
 // ---- the rocket
 
-bool ARocketSiteBase::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(ConsoleMesh, OutPlace); }
 bool ARocketFitSpot::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(Touch, OutPlace); }
 bool ARocketCargo::HandsPlace(const ACH_Prisoner* Prisoner, FVector& OutPlace)
 {
@@ -195,12 +193,10 @@ bool ARocketChair::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const {
 
 // ---- work
 
-bool AToolBench::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(BenchMesh, OutPlace); } // not its roof
+bool AToolBench::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(BenchMesh, OutPlace); }
 bool AFishScale::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(Body, OutPlace); }
 bool AQuotaDropoffActor::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(DropoffMesh, OutPlace); }
 bool ACornStalkHarvestActor::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(DroopingCobMesh, OutPlace); }
-bool ASmeltingFurnace::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(FurnaceMesh, OutPlace); }
-bool ASmeltingBellows::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(Handle, OutPlace); }
 
 bool ATuktuk::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
 {
