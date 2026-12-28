@@ -14,7 +14,8 @@
    "10": "Hair_Bun",
    "11": "Hair_Long",
    "12": "Hair_Bob",
-   "13": "Hair_Dreads"
+   "13": "Hair_Dreads",
+   "14": "Hair_Dayi"
   },
   "Brows": {
    "1": "Brows_Straight",
@@ -36,7 +37,8 @@
    "2": "Moustache_Handlebar",
    "3": "Moustache_Pencil",
    "4": "Moustache_Chevron",
-   "5": "Moustache_Horseshoe"
+   "5": "Moustache_Horseshoe",
+   "6": "Moustache_Dayi"
   },
   "Glasses": {
    "1": "Glasses_Wire",
@@ -96,7 +98,8 @@
    "16": "Top_Dealer",
    "17": "Top_Club",
    "18": "Top_Captain",
-   "19": "Top_Hippie"
+   "19": "Top_Hippie",
+   "20": "Top_Dayi"
   },
   "Pants": {
    "1": "Pants_Jumpsuit",
@@ -114,7 +117,8 @@
    "13": "Pants_Dealer",
    "14": "Pants_Club",
    "15": "Pants_Captain",
-   "16": "Pants_Hippie"
+   "16": "Pants_Hippie",
+   "17": "Pants_Dayi"
   },
   "Shoes": {
    "1": "Shoes_WorkBoot",
@@ -150,7 +154,8 @@
    "4": "Extra_CaptainProp",
    "5": "Extra_HippieProp",
    "6": "Extra_MafiaProp",
-   "7": "Extra_OfficerProp"
+   "7": "Extra_OfficerProp",
+   "8": "Extra_DayiProp"
   }
  },
  "npc": ["Hat_Boonie", "Hat_Fedora", "Hat_Captain", "Hat_Rasta", "Hat_Visor", "Glasses_Aviator", "Glasses_Shades", "Glasses_Hippie", "Glasses_Reading"],
@@ -366,6 +371,13 @@
    "shapes": {"Weight": 0.8, "Belly": 0.5, "Cheeks": 0.5, "NoseSize": 0.6, "NoseWide": 0.4, "LidTop": 0.38, "LidLow": 0.2, "LidTilt": 0.27, "BrowUp": -0.35, "BrowTilt": 0.75, "MouthCurve": -0.85},
    "colors": {"Hair": "Hair_Brown", "Brows": "Hair_Brown", "Beard": "Hair_Brown", "Moustache": "Hair_Brown", "Skin": "Skin_Rosy", "Eyes": "Eyes_Brown"},
    "marks": {"Stubble": 0.3}
+  },
+  "Club_Dayi": {
+   "title": "Dayı",
+   "parts": ["Hair_Dayi", "Moustache_Dayi", "Brows_Bushy", "Top_Dayi", "Pants_Dayi", "Shoes_Slippers", "Extra_DayiProp"],
+   "shapes": {"Weight": 0.85, "Belly": 0.9, "Height": -0.2, "HeadWide": 0.2, "Cheeks": 0.7, "NoseSize": 0.7, "NoseWide": 0.5, "NoseHook": 0.3, "EarSize": 0.6, "EarOut": 0.5, "LidLow": 0.45, "LidTilt": -0.25, "BrowUp": 0.7, "BrowTilt": -0.35, "BrowThick": 0.5, "BrowOne": 0.6, "MouthCurve": 0.8, "MouthSide": 0.4},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Tan", "Eyes": "Eyes_Brown", "Shoes": "Cloth_Blue", "Shoes2": "Cloth_White"},
+   "marks": {"Stubble": 0.45}
   },
   "Trader_BlackMarket": {
    "title": "Kaçakçı",

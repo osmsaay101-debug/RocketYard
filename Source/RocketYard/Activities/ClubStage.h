@@ -359,6 +359,9 @@ protected:
 	/** By EClubPerformer */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club|Looks")
 	TArray<TObjectPtr<USkeletalMesh>> BodyMeshes;
+	/** G-274: how the uncle is dressed, a row of DT_AvatarPresets */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club|Looks")
+	FName DayiLook = TEXT("Club_Dayi");
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club|Looks")
 	TArray<TObjectPtr<UAnimSequence>> DanceClips;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club|Looks")

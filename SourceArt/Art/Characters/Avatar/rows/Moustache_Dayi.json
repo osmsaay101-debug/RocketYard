@@ -1,0 +1,38 @@
+{
+ "slot": "Moustache",
+ "name": "Moustache_Dayi",
+ "title": "Koca Burma Bıyık",
+ "colours": [
+  "#4A2F1F"
+ ],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 3324,
+ "shapes": [
+  "Bulk",
+  "Cheeks",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "MouthCurve",
+  "MouthOpen",
+  "MouthSide",
+  "MouthWide",
+  "NoseSize",
+  "NoseWide",
+  "Thin"
+ ],
+ "box": [
+  [
+   -0.20800000429153442,
+   -0.1979999989271164,
+   1.2589999437332153
+  ],
+  [
+   0.20800000429153442,
+   -0.10599999874830246,
+   1.3860000371932983
+  ]
+ ]
+}

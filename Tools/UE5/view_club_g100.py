@@ -103,6 +103,8 @@ def body(mesh, clip, at, yaw, t):
         k.override_animation_data(clip, True, False, t % clip.get_play_length(), 1.0)
         k.set_skinned_asset_and_update(None)
         k.set_skinned_asset_and_update(mesh)
+    if mesh.get_name() == "SK_Av_Body":                                       # G-274: the uncle is the common body in his own clothes
+        unreal.RYTestLibrary.dress_for_test(k, "Club_Dayi", unreal.RYAvatarPresetRow())
     return a
 
 
@@ -167,7 +169,7 @@ for who in opt.get("who", "Dancer,Dayi").split(","):
         continue
     for k, col in zip(spots, COLORS[who]):
         k.set_light_color(unreal.LinearColor(*col))
-    mesh, clip = load("%s/SK_Club_%s" % (CH, who)), load("%s/Anim_Club_%s_Dance" % (CH, who))
+    mesh, clip = load(CH + "/SK_Club_Dancer" if who == "Dancer" else "/Game/Art/Characters/Avatar/SK_Av_Body"), load("%s/Anim_Club_%s_Dance" % (CH, who))
     if not mesh:
         continue
     for i, at in enumerate((1.3, 6.2, 11.4)):

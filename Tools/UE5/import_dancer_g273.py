@@ -1,0 +1,119 @@
+"""
+G-273: the club's new dancer. SourceArt/Art/Characters/G50 -> /Game/Art/Characters/G50, on a skeleton of her own.
+
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dancer_g273.py [tex] [body] [clips]"
+Without words all three. Safe to run again. Every line starts with VV [G273]; a problem says FAILED.
+"""
+import os
+import sys
+
+import unreal
+
+EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
+TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+SRC, D = unreal.SystemLibrary.get_project_directory() + "SourceArt/Art/Characters/G50/", "/Game/Art/Characters/G50"
+SHEETS = ("Head", "Body", "Outfit", "Hair", "Eyes")
+CLIPS = {"Dance": 16.0, "Bored": 4.0, "Walk": 1.0, "Thanks": 2.0, "Huff": 1.6}
+OLD = ["MI_Club_Dancer"] + ["Textures/T_Club_Dancer_" + k for k in ("BC", "N", "ORM")]
+
+
+def say(m):
+    unreal.log_warning("VV [G273] " + m)
+
+
+def task(filename, name, dest=D, options=None):
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path, t.destination_name = filename, dest, name
+    t.replace_existing = t.automated = True
+    t.save = False
+    if options:
+        t.options = options
+    TOOLS.import_asset_tasks([t])
+    a = unreal.load_asset(dest + "/" + name)
+    if not a or not t.get_editor_property("imported_object_paths"):
+        say("FAILED " + name)
+        return None
+    return a
+
+
+def do_tex():
+    master = unreal.load_asset(D + "/M_Character_G50")
+    for n in SHEETS:
+        p = "%s/MI_Club_Dancer_%s" % (D, n)
+        mi = unreal.load_asset(p) if EAL.does_asset_exist(p) else TOOLS.create_asset("MI_Club_Dancer_" + n, D, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, master)
+        for k in ("BC", "N", "ORM"):
+            q = "T_Club_Dancer_%s_%s" % (n, k)
+            t = task(SRC + "Textures/%s.png" % q, q, D + "/Textures")
+            if k != "BC":
+                t.set_editor_property("srgb", False)
+                t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if k == "N" else unreal.TextureCompressionSettings.TC_MASKS)
+            t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+            if n == "Outfit" and k == "ORM":
+                t.set_editor_property("max_texture_size", 2048)
+            EAL.save_loaded_asset(t, only_if_is_dirty=False)
+            MEL.set_material_instance_texture_parameter_value(mi, k, t)
+        if n == "Outfit":                                                                            # the skirt is one layer of cloth, seen from both sides
+            o = mi.get_editor_property("base_property_overrides")
+            o.set_editor_property("override_two_sided", True)
+            o.set_editor_property("two_sided", True)
+            mi.set_editor_property("base_property_overrides", o)
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+        say("MI_Club_Dancer_%s two sided %s" % (n, mi.get_editor_property("base_property_overrides").get_editor_property("two_sided")))
+
+
+def do_body():
+    for a in ["Anim_Club_Dancer_" + c for c in CLIPS] + ["SK_Club_Dancer", "SK_Club_Dancer_Skeleton"]:
+        if EAL.does_asset_exist(D + "/" + a):
+            EAL.delete_asset(D + "/" + a)
+    o = unreal.FbxImportUI()
+    o.import_mesh, o.import_as_skeletal, o.import_animations, o.import_materials, o.import_textures = True, True, False, False, False
+    o.mesh_type_to_import, o.skeleton, o.create_physics_asset = unreal.FBXImportType.FBXIT_SKELETAL_MESH, None, False
+    o.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    sk = task(SRC + "SK_Club_Dancer.fbx", "SK_Club_Dancer", D, o)
+    new = []
+    for q in sk.get_editor_property("materials"):
+        q = q.copy()
+        q.set_editor_property("material_interface", unreal.load_asset("%s/%s" % (D, str(q.get_editor_property("material_slot_name")))))
+        new.append(q)
+    sk.set_editor_property("materials", new)
+    sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem) or unreal.new_object(unreal.SkeletalMeshEditorSubsystem)
+    ok = sub.regenerate_lod(sk, 4, True, False)
+    s = sk.get_editor_property("skeleton")
+    EAL.save_loaded_asset(s, only_if_is_dirty=False)
+    EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+    b = sk.get_bounds()
+    say("SK_Club_Dancer on %s, middle %s half size %s, far versions %s, corners %s, %s" % (s.get_name(), [round(v, 1) for v in b.origin.to_tuple()], [round(v, 1) for v in b.box_extent.to_tuple()], ok,
+        [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))], [q.get_editor_property("material_interface").get_name() for q in sk.get_editor_property("materials") if q.get_editor_property("material_interface")]))
+
+
+def do_clips():
+    sk = unreal.load_asset(D + "/SK_Club_Dancer").get_editor_property("skeleton")
+    for c, secs in CLIPS.items():
+        n = "Anim_Club_Dancer_" + c
+        o = unreal.FbxImportUI()
+        o.set_editor_property("automated_import_should_detect_type", False)
+        o.import_mesh, o.import_as_skeletal, o.import_animations, o.import_materials, o.import_textures = False, False, True, False, False
+        o.mesh_type_to_import, o.skeleton = unreal.FBXImportType.FBXIT_ANIMATION, sk
+        a = task(SRC + n + ".fbx", n, D, o)
+        if not a:
+            continue
+        a.set_editor_property("enable_root_motion", False)
+        EAL.save_loaded_asset(a, only_if_is_dirty=False)
+        h = unreal.AnimationLibrary.get_bone_pose_for_time(a, "Hips", 0., False).translation
+        say("%s%s %.2f s, hips at (%.1f, %.1f, %.1f)" % ("" if abs(a.get_play_length() - secs) < .05 else "FAILED ", n, a.get_play_length(), h.x, h.y, h.z))
+
+
+def do_old():
+    for a in OLD:
+        p = D + "/" + a
+        if EAL.does_asset_exist(p):
+            refs = [r for r in EAL.find_package_referencers_for_asset(p, False) if "MI_Club_Dancer" not in r]
+            say("old %s used by %s, deleted %s" % (a, refs, EAL.delete_asset(p) if not refs else False))
+
+
+words = [w for w in sys.argv[1:] if w in ("tex", "body", "clips", "old")] or ["tex", "body", "clips", "old"]
+for w in words:
+    {"tex": do_tex, "body": do_body, "clips": do_clips, "old": do_old}[w]()
+say("done")
