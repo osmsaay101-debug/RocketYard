@@ -506,5 +506,68 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] İki oyunculu denemede sunucunun ve istemcinin denize attığı eşya iki makinede de kayboluyor, geri gelmiyor.
     - [x] İskeleye atılan eşya yerinde kalıyor.
 
+#### Arayüz, çanta ve karaborsa (2026-12-28)
+
+- [ ] **G-237** Arayüz tek tasarım olsun, grisi yumuşasın, tuşun üstünde nesnenin adı yazsın — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `UI/*`, `/Game/UI/Theme/Kit`
+  - **Sorun:** Pencereler teneke görünümde, oyun ekranı ve bazı paneller eski yarı saydam görünümde. Gri çok koyu. Bakılan nesnenin adı yazmıyor.
+  - **Yapılacak:** Bütün paneller aynı parçalardan yapılır, yerleri değişmez. Gri açılır. Etkileşim tuşunun üstünde nesnenin adı yazar (Elmas, Kırık Elmas gibi).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun içi ekran görüntülerinde eski yarı saydam panel kalmadı.
+    - [ ] Yerdeki elmas ve kırık elmasın adı tuşun üstünde yazıyor.
+
+- [ ] **G-238** Çanta 4 gözlü olsun, tezgâhta gelişsin, TAB penceresi küçülsün — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Inventory.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `DT_ToolUpgrades`
+  - **Sorun:** Çanta her türden sınırsız alıyor, geliştirilemiyor. TAB penceresi ekranı kaplıyor.
+  - **Yapılacak:** Başta 4 göz, her gözde 1 parça. Tezgâhta geliştirdikçe göz başına parça artar. Pencere küçülür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İlk seviyede beşinci parça çantaya girmiyor, geliştirince giriyor (sunucuda).
+    - [ ] Eski kayıttaki eşya kaybolmuyor.
+    - [ ] TAB penceresi ekranın yarısından küçük.
+
+- [ ] **G-239** Karaborsa şartları: önce kendi aletini geliştir, gecede en çok 3 roket parçası — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `AI_And_Events/BlackMarketShipBase.*`, `Core/GS_IslandState.*`, `DT_BlackMarket`
+  - **Sorun:** Güçlü aletler ve X-Ray çantası şartsız alınıyor. Bir gecede sınırsız roket parçası alınıyor.
+  - **Yapılacak:** Toprak süpürgesi son seviye kazma, testere son seviye balta, balık ağı son seviye olta ister. X-Ray çantası son seviye çanta ister. Takım gecede en çok 3 roket parçası alır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Şart yokken sunucu satmıyor, pencerede neden yazıyor.
+    - [ ] Aynı gece dördüncü roket parçası satılmıyor, ertesi gece satılıyor.
+
+- [ ] **G-240** Karaborsaya yeni eşyalar — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `DT_BlackMarket`, `Player/*`, `AI_And_Events/*`
+  - **Sorun:** Karaborsada alacak az şey var.
+  - **Yapılacak:** Oyundaki sistemlere bağlı yeni eşyalar eklenir. Can ve hasar yok.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her yeni eşya satın alınıyor ve işini yapıyor (sunucuda).
+
+- [ ] **G-241** Madendeki altın klozet satılabilsin — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/BrakeCart.*`
+  - **Sorun:** Klozet madenin dibinde çıkıyor, satış yerine götürmek çok zor.
+  - **Yapılacak:** Klozet madenden satış yerine kolayca ve komik biçimde götürülür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Klozet madenin dibinden satış yerine götürülüp satılıyor.
+
+- [ ] **G-242** Roket oyunlarında kol görünmesin — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Escape/RocketFitView.*`
+  - **Sorun:** Kol yukarı uzayınca kötü duruyor.
+  - **Yapılacak:** El ve kol çizilmez, yalnız alet ve parça görünür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 12 oyunun görüntülerinde el ve kol yok.
+
+- [ ] **G-243** Olta halkası akıcı dolsun, tarladaki otların adı anlaşılsın — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-237-243-arayuz-canta
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/RYKit.*`, `UI/WBP_TactileHud.cpp`, `WorkStations/FarmCropPlot.cpp`, `DT_TradeGoods`, `DT_WorkDrops`
+  - **Sorun:** Oltayı gererken halka atlayarak doluyor. Otların adından ne olduğu anlaşılmıyor.
+  - **Yapılacak:** Halka kare kare değil sürekli dolar. Otların adları Şifalı Bitki ve Tütün gibi olur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Halka her karede dolu payına göre çiziliyor.
+    - [ ] Otların yeni adları toplarken, çantada ve satışta yazıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
