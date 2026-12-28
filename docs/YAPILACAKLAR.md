@@ -856,6 +856,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
 - [ ] **G-272** Gemilerin ve gemideki eşyaların çarpışması göründüğü gibi olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - ⚠️ Kısmen: PR #238 ile girdi; beş geminin kutuları Blender'da iki yönlü ölçüldü (görünmez engel 59,5 → 9,6 m³, içinden geçilen yüzey 330 → 202 m²; kalanın çoğu gövde altı, bitki, kumaş ve halat). Oyunda gezilmedi. Çatıya basamak olmasın diye casino tabelası, kara borsa bacası ve Stoner tentesinin kutusu görünenden büyük bırakıldı.
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Art/Ships/G50/*.json`, `Tools/Blender/*g169*.py`, gemi modelleri, `Tools/UE5/import_ships_g50.py`
   - **Sorun:** (2026-12-29, kullanıcı) "gemilerin ve gemideki bileşenlerin hitboxlarını düzelt". G-169'dan kalan ölçüm: mobilya ve bazı parçaların içinden geçiliyor; bazı çatı kutuları görünenden yüksek.
   - **Yapılacak:** Her gemide hem içinden geçilen parçaları hem boşlukta duran görünmez engelleri ölç, çarpışma şekillerini görünen modele uydur. Kalkacak olan sarhoş gemisi (G-259) hariç.
@@ -863,25 +864,26 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor.
     - [ ] Gövde, çatı, duvar, tezgâh, masa, koltuk ve korkulukların içinden geçilmiyor.
     - [ ] Görünen parçadan belirgin taşan görünmez engel yok.
-    - [ ] İskeleden gemiye, tezgâha, koltuklara ve oyun masalarına yürünebiliyor.
+    - [x] İskeleden gemiye, tezgâha, koltuklara ve oyun masalarına yürünebiliyor. (Blender'da 65 yol ve kulüpteki 33 koltuk hesaplandı.)
     - [ ] Oyunda denendi.
 
 - [ ] **G-273** Dansöz baştan: gerçek bir manken gibi, dansöz kıyafetiyle — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+  - ⚠️ Kısmen: PR #238 ile girdi; sahnede ve kendi ışıklarında resmi alındı (`docs/test/g273/`), direğin yanı ve perde oyunda görülmedi; kullanıcı henüz bakmadı.
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, dokuları, `Tools/Blender/`
   - **Sorun:** (2026-12-29, kullanıcı) "dansözü baştan victoria secret modeli gibi bi şey tasarla gerçek bir model ve dansöze benzesin". Bugünkü dansöz oyuncak bebek gibi: iri kafa, kısa bacak, bol şalvar.
   - **Yapılacak:** Uzun boylu, gerçek insan oranlarında yetişkin bir manken; işlemeli dansöz kıyafeti, pullu kemer ve uzun etek. Kimseye benzetilmez. Beş hareketi (dans, sıkılma, yürüme, teşekkür, küsme) yeni bedende düzgün oynar.
   - **Bitti sayılır:**
-    - [ ] Motor resminde yüz, saç, el ve kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [x] Motor resminde yüz, saç, el ve kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
     - [ ] Gemide direğin yanında, perdede ve sahnede doğru yerde duruyor.
     - [ ] Kullanıcı görünüşü beğendi.
 
-- [ ] **G-274** Dayı, oyundaki karakterlerle aynı tasarım dilinde olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-272-gemi-dansoz
+- [x] **G-274** Dayı, oyundaki karakterlerle aynı tasarım dilinde olsun — ✅ 2026-12-29 · Kişi 3 · 65146ded · PR #238
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SK_Club_Dayi`, `DT_AvatarParts`, `DT_AvatarPresets`, `Activities/ClubStage.*`
   - **Sorun:** (2026-12-29, kullanıcı) "dayıyı da karakterlerimizle aynı tasarım diline sahip bir şekilde revize et". Dayının yüzü ve bedeni ortak bedenden değil, ayrı bir model.
   - **Yapılacak:** Dayı ortak beden ve parçalarla kurulsun. Lekeli atlet, çizgili pijama, pullu kemer, terlik ve pala bıyık kalsın.
   - **Bitti sayılır:**
-    - [ ] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
-    - [ ] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
+    - [x] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
+    - [x] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
 
 - [ ] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/`, `docs/test/g275/`
