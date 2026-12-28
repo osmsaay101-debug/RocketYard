@@ -298,9 +298,8 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 			Wait(World, 0.4f); // no two presses at once
 			// G-265: it is sold at the quota stand outside, there is no scale in the mine any more
 			AQuotaDropoffActor* Stand = World->SpawnActor<AQuotaDropoffActor>(P->GetActorLocation() + FVector(0.0, 0.0, 4000.0), FRotator::ZeroRotator);
-			const FBox Table = Stand->GetComponentsBoundingBox();
-			P->SetActorLocation(FVector(Table.Max.X + 90.0, Table.GetCenter().Y, Table.GetCenter().Z), false, nullptr, ETeleportType::TeleportPhysics);
-			PC->SetControlRotation((Table.GetCenter() - P->GetPawnViewLocation()).Rotation());
+			P->SetActorLocation(Stand->GetActorLocation() + FVector(170.0, 60.0, 90.0), false, nullptr, ETeleportType::TeleportPhysics);
+			PC->SetControlRotation((Stand->GetActorLocation() + FVector(0.0, 0.0, 25.0) - P->GetPawnViewLocation()).Rotation());
 			Wait(World, 0.05f);
 			const int32 Vault = Island.State->SharedVaultCoins;
 			TestTrue(TEXT("he stands at the quota stand"), ADailyCave::IsAtQuotaStand(P));
