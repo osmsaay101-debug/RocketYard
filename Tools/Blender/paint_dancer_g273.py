@@ -22,8 +22,8 @@ TEX = os.path.join(D.G50, "Textures")
 step, bell, unit = D.step, D.bell, D.unit
 F = np.float32
 mix = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]
-SKIN, GOLD, GOLD_D, GOLD_L = hexc("#DDA47F"), hexc("#D9A23A"), hexc("#7A4A12"), hexc("#FFE08A")
-RUBY, RUBY_D, RUBY_L = hexc("#A3102F"), hexc("#4C0618"), hexc("#D0304C")
+SKIN, GOLD, GOLD_D, GOLD_L = hexc("#CB8E68"), hexc("#D9A23A"), hexc("#7A4A12"), hexc("#FFE08A")
+RUBY, RUBY_D, RUBY_L = hexc("#860B25"), hexc("#3E0413"), hexc("#A81C38")
 
 
 def normal_of(h):
@@ -258,7 +258,7 @@ class Cloth:
         n = fbm(P, 9, 3, 4).reshape(X.shape)
         w = np.sin(X * 2 * np.pi / .0011) * np.sin(Y * 2 * np.pi / .0011)
         self.col = mix(np.broadcast_to(RUBY, X.shape + (3,)), RUBY_D, .30 * step(.55, .30, n)) * np.asarray(shade * (1 + .04 * w))[..., None]
-        self.h, self.ro, self.me = .25 * w, np.full(X.shape, .40) + .06 * (n - .5), np.zeros(X.shape)
+        self.h, self.ro, self.me = .25 * w, np.full(X.shape, .52) + .06 * (n - .5), np.zeros(X.shape)
 
     def gold(self, d, r, high=2.2, tint=None, me=1.):
         """Gold where the distance d stays under r: round, with darker edges."""
@@ -438,12 +438,12 @@ def hair(_):
     fine, mid, big = N_(150, 5, 1), N_(48, 3, 2), N_(11, 2, 3)
     st = .5 * fine + .32 * mid + .18 * big
     tip = step(.45, .05, v)                                                                          # v 1 = root
-    base = mix(np.broadcast_to(hexc("#4A2214"), (S, S, 3)), hexc("#8E4A22"), .65 * tip)
-    col = mix(base, base * .50, step(.50, .28, st))
-    col = mix(col, mix(np.broadcast_to(hexc("#7A4526"), (S, S, 3)), hexc("#B8743C"), tip), .62 * step(.54, .74, st))
+    base = mix(np.broadcast_to(hexc("#3C1B10"), (S, S, 3)), hexc("#6E381B"), .65 * tip)
+    col = mix(base, base * .62, step(.50, .28, st))
+    col = mix(col, mix(np.broadcast_to(hexc("#5E311A"), (S, S, 3)), hexc("#8C5228"), tip), .50 * step(.54, .74, st))
     edge = bell(x, 0, .10) + bell(x, 1, .10)
     col = col * (1 - .45 * edge * .8 - .22 * step(.90, 1., v))[..., None]
-    write("Hair", col, 2.2 * (st - .5) * 2, 1 - .5 * step(.5, .25, st) - .2 * edge, .56 - .10 * step(.5, .7, st), 0 * u)
+    write("Hair", col, 2.2 * (st - .5) * 2, 1 - .5 * step(.5, .25, st) - .2 * edge, .62 - .08 * step(.5, .7, st), 0 * u)
 
 
 def eyes(_):
@@ -454,12 +454,12 @@ def eyes(_):
     r, a = np.hypot(x, y), np.arctan2(y, x)
     R = .0060 / .0135 * .20
     P = np.stack([x, y, 0 * x], -1).reshape(-1, 3)
-    white = mix(np.broadcast_to(hexc("#EFE9E2"), (S, S, 3)), hexc("#D9A79A"), .45 * step(.11, .21, np.abs(x)))
+    white = mix(np.broadcast_to(hexc("#D8D0C8"), (S, S, 3)), hexc("#D9A79A"), .45 * step(.11, .21, np.abs(x)))
     veins = step(.965, .99, 1 - np.abs(fbm(P, 45, 3, 5).reshape(S, S) - .5) * 2) * step(.11, .19, r)
     white = mix(white, hexc("#C4564E"), .25 * veins)
     ray = vnoise(np.stack([a * 26, r * 22, 0 * r], -1).reshape(-1, 3), 1, 6).reshape(S, S)
-    iris = mix(np.broadcast_to(hexc("#3F6A3C"), (S, S, 3)), hexc("#9BB25A"), .75 * step(.35, .75, ray))
-    iris = mix(iris, hexc("#A8702C"), .75 * step(.62, .38, r / R))
+    iris = mix(np.broadcast_to(hexc("#2C4A2C"), (S, S, 3)), hexc("#6E8240"), .75 * step(.35, .75, ray))
+    iris = mix(iris, hexc("#7C4E1E"), .75 * step(.62, .38, r / R))
     iris = iris * (1 - .72 * step(.80, 1.0, r / R))[..., None]
     iris = mix(iris, hexc("#F2F2DC"), .22 * bell(np.hypot(x, y + R * .55), 0, R * .35))
     col = mix(white, iris, step(1.06, .96, r / R))

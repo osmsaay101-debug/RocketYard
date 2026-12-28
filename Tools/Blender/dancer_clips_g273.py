@@ -302,7 +302,8 @@ def swing(poses, loop):
             caps = []
             for side, _ in SIDES:
                 a, b, c = at(side + "UpLeg")[1], at(side + "Leg")[1], at(side + "Foot")[1]
-                caps += [(a, b, .098, .064), (b, c, .062, .045)]
+                Rf = at(side + "Foot")[0]
+                caps += [(a, b, .072, .066), (b, c, .070, .052), (c, c + Rf @ (H[side + "ToeBase"] - H[side + "Foot"]), .050, .035)]
             level = np.array([0, 0, 0.])
             S_ = np.array([X[c[0]] for c in sk])                                                     # (12, 5, 3)
             O_ = np.array([old[c[0]] for c in sk])
@@ -314,15 +315,26 @@ def swing(poses, loop):
             S_[:, 0] = want[:, 0]
             seg = np.linalg.norm(np.diff(Z, axis=1), axis=2)
             hoop = np.linalg.norm(Z - np.roll(Z, 1, 0), axis=2)
-            for _ in range(3):
+            for _ in range(4):
                 for a, b, r0, r1 in caps:
                     ab = b - a
-                    w = np.clip(((S_ - a) @ ab) / (ab @ ab), 0, 1)
-                    d = S_ - a - w[..., None] * ab
-                    d[..., 2] *= .2
-                    L = np.linalg.norm(d, axis=2)
-                    r = r0 + (r1 - r0) * w + .012
-                    S_ += d / (L[..., None] + 1e-9) * (np.maximum(r - L, 0) * (np.arange(5) > 0))[..., None] * .8
+
+                    def out_of(Q):
+                        w = np.clip(((Q - a) @ ab) / (ab @ ab), 0, 1)
+                        d = Q - a - w[..., None] * ab
+                        d[..., 2] *= .2
+                        d += (Q - ph) * [.12, .12, 0]                                                # never to the inside
+                        L = np.linalg.norm(d, axis=2)
+                        return d / (L[..., None] + 1e-9) * np.maximum(r0 + (r1 - r0) * w + .024 - np.linalg.norm(Q - a - w[..., None] * ab, axis=2), 0)[..., None]
+                    p = out_of(S_)
+                    S_[:, 1:] += p[:, 1:]
+                    for u_ in (.33, .67):                                                            # and between the points of a chain
+                        p = out_of(S_[:, :-1] * (1 - u_) + S_[:, 1:] * u_)
+                        S_[:, 1:-1] += p[:, 1:] * (1 - u_)
+                        S_[:, 1:] += p * u_
+                    p = out_of((S_ + np.roll(S_, -1, 0)) / 2)                                        # and between two chains
+                    S_[:, 1:] += p[:, 1:] * .7
+                    S_[:, 1:] += np.roll(p, 1, 0)[:, 1:] * .7
                 e = S_ - np.roll(S_, 1, 0)                                                           # neighbours: cloth stretches a little, then holds
                 L = np.linalg.norm(e, axis=2)
                 c = (e / (L[..., None] + 1e-9)) * (np.maximum(L - hoop * 1.22, 0) * .5)[..., None]
@@ -591,7 +603,7 @@ def walk():
     m.chest[:, 1], m.chest[:, 2] = 6 * np.cos(a - .30), -1.5 * np.sin(a)
     m.chest[:, 0], m.head[:, 0] = -3 + .8 * np.cos(2 * a), -1 - .8 * np.cos(2 * a - .6)
     m.hips[:, 0] = .014 * np.sin(a)
-    dn = hand("down", w=(.330, -.030, .970))
+    dn = hand("down", w=(.292, -.030, .955), e=(.35, 1, 0))
     for h, s in ((m.HL, 1), (m.HR, -1)):
         h[:] = dn
         g = -s * np.cos(a - .25)
@@ -618,7 +630,7 @@ def thanks():
     m = Moves(n, False)
     k = lambda keys: keyed(keys, n, 1)
     sd, ov, fr = hand("side"), hand("over"), hand("front")
-    m.HR = k([(0, ov), (6, fr), (12, hand("heart")), (31, hand("heart")), (38, hand("wave")), (51, hand("wave")), (60, ov)])
+    m.HR = k([(0, ov), (6, fr), (12, hand("heart")), (30, hand("heart")), (34, hand("ready", w=(.240, -.260, 1.480), f=(.05, -.25, 1), p=(-1, .1, 0))), (39, hand("wave")), (51, hand("wave")), (60, ov)])
     m.HL = k([(0, sd), (12, hand("offer")), (32, hand("offer")), (42, hand("hip")), (50, hand("hip")), (60, sd)])
     f = np.arange(n + 1)
     wv = np.sin(TAU * (f - 38) / 7.0) * np.interp(f, [37, 41, 49, 53], [0, 1, 1, 0])
@@ -640,8 +652,9 @@ def huff():
     m = Moves(n, False)
     k = lambda keys: keyed(keys, n, 1)
     drop = hand("low", w=(.42, -.10, 1.06))
-    m.HL = k([(0, hand("side")), (6, hand("fling")), (12, hand("fling")), (19, drop), (25, hand("shrug")), (34, hand("shrug")), (48, hand("side"))])
-    m.HR = k([(0, hand("over")), (7, hand("fling")), (12, hand("fling")), (19, drop), (25, hand("shrug")), (34, hand("shrug")), (48, hand("over"))])
+    mid, mid2 = hand("low", w=(.42, -.17, 1.14), p=(-.35, -1, .05)), hand("shrug", w=(.45, -.20, 1.38), p=(-.35, -1, .05))
+    m.HL = k([(0, hand("side")), (6, hand("fling")), (12, hand("fling")), (18, drop), (22, mid), (26, hand("shrug")), (33, hand("shrug")), (39, mid2), (48, hand("side"))])
+    m.HR = k([(0, hand("over")), (7, hand("fling")), (12, hand("fling")), (18, drop), (22, mid), (26, hand("shrug")), (33, hand("shrug")), (39, mid2), (48, hand("over"))])
     m.shrug = k([(0, 0.), (8, 5.), (13, 4.), (19, -3.), (25, 12.), (33, 10.), (39, 0.), (48, 0.)])
     m.head = k([(0, (0, 0, 0)), (4, (5, 0, 0)), (9, (-9, 0, 4)), (18, (5, 4, 0)), (26, (-9, 38, -6)), (36, (-10, 42, -7)), (48, (0, 0, 0))])
     m.chest = k([(0, (0, 0, 0)), (4, (4, 0, 0)), (9, (-8, 0, 0)), (18, (7, 0, 0)), (26, (-3, 10, 0)), (36, (-4, 11, 0)), (48, (0, 0, 0))])
@@ -729,6 +742,11 @@ def facts(name, m, poses):
     miss = max(np.linalg.norm(P[s + "Hand"][1] - (P["Chest"][1] + P["Chest"][0] @ (np.array([h[i, 0] * g, h[i, 1], h[i, 2]]) - H["Chest"]))) for s, g, h in (("Left", 1, m.HL), ("Right", -1, m.HR)) for i, P in enumerate(poses[:m.n]))
     foot = max(np.linalg.norm(P[s + "Foot"][1] - ankle(f[i], g)) for s, g, f in (("Left", 1, m.L), ("Right", -1, m.R)) for i, P in enumerate(poses[:m.n]))
     jump = max(max(math.degrees(math.acos(np.clip((np.trace(poses[i][b][0].T @ poses[i + 1][b][0]) - 1) / 2, -1, 1))) for b in ORDER if "Lid" not in b) for i in range(m.n))
+    for i in range(m.n):
+        for b in ORDER:
+            a = math.degrees(math.acos(np.clip((np.trace(poses[i][b][0].T @ poses[i + 1][b][0]) - 1) / 2, -1, 1)))
+            if a > 32 and "Finger" not in b and not any(q in b for q in D.FINGERS + ("Lid",)):
+                print("[G273]   %s: %s turns %.0f degrees at frame %d" % (name, b, a, i), flush=True)
     print("[G273] %-7s %3d frames, wrist misses its place by %.1f cm at most, ankle %.1f cm, fastest bone %.0f degrees a frame" % (name, m.n, miss * 100, foot * 100, jump), flush=True)
 
 

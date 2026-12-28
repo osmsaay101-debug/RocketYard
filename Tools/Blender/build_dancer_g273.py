@@ -909,6 +909,8 @@ def build():
     hd = decimate(hd, .62, np.clip(kf * 1.6, 0, 1))
     print("[G273] corners in the face: %d of %d kept" % (near(hd), was), flush=True)
     bd = decimate(bd, .26)
+    legs = sum(bd.W[:, NAMES.index(q + n)] for q in ("Left", "Right") for n in ("UpLeg", "UpLegTwist", "Leg"))
+    bd = bd.keep(~((legs > .3) & (bd.V[:, 2] < .985) & (bd.V[:, 2] > .40) | (bd.V[:, 2] < .985) & (bd.V[:, 2] > .40) & (np.abs(bd.V[:, 0]) < .20))[bd.T].any(1))      # never seen under the skirt
     slip = (bd.V[bd.T][:, :, 2].max(1) < 1.0) & (bd.V[bd.T][:, :, 2].min(1) > .30) & (np.abs(bd.V[bd.T][:, :, 0]).max(1) < .26) & (sum(bd.W[:, NAMES.index(q + n)] for q in ("Left", "Right") for n in ("UpLeg", "UpLegTwist", "Leg", "Foot"))[bd.T].min(1) > .3)
     bd.mat[slip] = MATS.index("Outfit")
     bd.U[slip] = put(np.stack([(bd.V[bd.T[slip]][:, :, 0] * 9) % 1 * .8 + .1, np.clip((bd.V[bd.T[slip]][:, :, 2] - .3) / .7, 0, 1)], -1), "slip")
