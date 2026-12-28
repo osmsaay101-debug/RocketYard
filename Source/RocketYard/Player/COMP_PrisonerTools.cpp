@@ -502,7 +502,7 @@ void UCOMP_PrisonerTools::DestroyActiveBobber()
 
 bool UCOMP_PrisonerTools::HasTool(int32 ToolIndex) const
 {
-	return ToolIndex == Basket || (ToolIndex >= Pick && ToolIndex <= Lamp && (OwnedTools & (1 << ToolIndex)) != 0);
+	return ToolIndex == Basket || ToolIndex == Bag || (ToolIndex >= Pick && ToolIndex <= Lamp && (OwnedTools & (1 << ToolIndex)) != 0);
 }
 
 FText UCOMP_PrisonerTools::GetToolSource(int32 ToolIndex)

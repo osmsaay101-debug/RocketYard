@@ -180,7 +180,7 @@ public:
 	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
 	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
-	/** G-150: he owns this tool (Pick, Axe, Rod, Lamp): taken from an AToolStand. The basket always counts. Known on every machine */
+	/** G-150: he owns this tool (Pick, Axe, Rod, Lamp): taken from an AToolStand. The basket and the belt bag always count. Known on every machine */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	bool HasTool(int32 ToolIndex) const;
 	/** G-150: where this tool is taken: "Maden girisinde"... */

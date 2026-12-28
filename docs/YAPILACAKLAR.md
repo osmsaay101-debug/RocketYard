@@ -569,14 +569,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Halka her karede dolu payına göre çiziliyor.
     - [x] Otların yeni adları toplarken, çantada ve satışta yazıyor.
 
-- [ ] **G-244** Tezgâhta çanta geliştirilebilsin — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-244-canta-tezgah
+- [x] **G-244** Tezgâhta çanta geliştirilebilsin — ✅ 2026-12-28 · Kişi 3 · f2279627 · PR #233
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Player/COMP_PrisonerTools.cpp`
   - **Sorun:** Oyun çantayı "Sende yok" sayıyor. Tezgâhta kararık duruyor ve yükseltilemiyor.
   - **Yapılacak:** Çanta da sepet gibi baştan herkeste sayılır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyunun başında tezgâhta çanta görünüyor.
-    - [ ] Sunucuda parası ödenen çanta yükseliyor ve göz başına aldığı artıyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyunun başında tezgâhta çanta görünüyor.
+    - [x] Sunucuda parası ödenen çanta yükseliyor ve göz başına aldığı artıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
