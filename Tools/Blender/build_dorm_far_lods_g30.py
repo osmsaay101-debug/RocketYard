@@ -225,6 +225,14 @@ def thin_tube(bm, uvn, me, V, UV, faces, want):
         left = next(k for k in cols if (k + 1) % S in cols)
         for (r, k), li in zip(q, p.loop_indices):
             at[(r0, left, r - r0, 0 if k == left else 1)] = UV[li]
+    def run(cells, joined):
+        """the longest stretch of neighbours whose picture goes on without a seam"""
+        best = cur = [cells[0]]
+        for a, b in zip(cells, cells[1:]):
+            cur = cur + [b] if joined(a, b) else [b]
+            best = cur if len(cur) > len(best) else best
+        return best
+    same = lambda p, q: p in at and q in at and abs(at[p] - at[q]).max() < 2e-4
     grow = (math.pi / S / math.tan(math.pi / S) / (math.pi / len(ks) / math.tan(math.pi / len(ks)))) ** 0.5 * 1.04
     ring = []
     for r in rs:
@@ -239,6 +247,10 @@ def thin_tube(bm, uvn, me, V, UV, faces, want):
             j1 = (j + 1) % len(ks)
             fc = bm.faces.new([ring[i][j], ring[i][j1], ring[i + 1][j1], ring[i + 1][j]])
             fc.smooth = True
+            cols = [(k0 + q) % S for q in range((k1 - k0) % S + 1)]
+            up = run(list(range(r0, r1 + 1)), lambda a, b: all(same((a, k, 1, e), (b, k, 0, e)) for k in cols for e in (0, 1)))
+            cols = run(cols, lambda a, b: all(same((r, a, e, 1), (r, b, e, 0)) for r in up for e in (0, 1)))
+            r0, r1, k0, k1 = up[0], up[-1], cols[0], cols[-1]
             for lp, key in zip(fc.loops, ((r0, k0, 0, 0), (r0, k1, 0, 1), (r1, k1, 1, 1), (r1, k0, 1, 0))):
                 lp[uvn].uv = tuple(float(x) for x in at[key])
             cnt += 2

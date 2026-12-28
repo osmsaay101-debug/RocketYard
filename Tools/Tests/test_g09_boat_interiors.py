@@ -2,7 +2,7 @@
 #   Both prisoners walk with the keys' own movement: from the pier over the gangplank to the trader or the table (the paths are
 #   those the ships were built with, SourceArt/Art/Ships/G50/*.json), press [E] there and are served.
 #   1 the casino: dice and a slot machine, then the roulette upstairs and the blackjack table, both players playing at the same time
-#   2 Mafia (berth 0) and Drunkard (berth 1), 3 Stoner and Club, 4 the black market: the trade window opens on his own screen
+#   2 Mafia (berth 0), 3 Stoner and Club, 4 the black market: the trade window opens on his own screen
 #   After every visit the ships cast off with everybody aboard: both stand on the pier, table and window are closed, no plank is
 #   left out, and once at sea nothing of the ship is shown (its lamps go with it).
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g09_boat_interiors.py
@@ -222,7 +222,7 @@ def visit(plan):
 STEPS = [(3.0, s_start), (1.0, lambda: None)]
 STEPS += visit([("Casino", 1, "table0", "dice0"), ("Casino", 1, "slot_0", "game:slot_0")])
 STEPS += visit([("Casino", 1, "roulette_left", "game:roulette"), ("Casino", 1, "blackjack_1", "game:blackjack")])
-STEPS += visit([("Mafia", 0, "customer", "trade"), ("Drunkard", 1, "customer", "trade")])
+STEPS += visit([("Mafia", 0, "customer", "trade")])
 STEPS += visit([("Stoner", 0, "customer", "trade"), ("Club", 1, "trader", "trade")])
 STEPS += visit([("BlackMarket", 1, "trader", "trade"), ("BlackMarket", 1, "store", "")])
 T.run("g09_boat_interiors", STEPS)

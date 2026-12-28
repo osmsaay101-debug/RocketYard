@@ -427,14 +427,14 @@ def Scrap(tex):
     # floor
     with a.dens(0.8):
         for k in range(5):
-            with a.part("d%d" % k, (-1.19, -1.44 + 0.171 * k, 0.022)):
+            with a.part("d%d" % k, (-1.19, -6.0 + 0.3 * k, 0.022), keep=False):       # baked out in the open: no shadow of the boat on every board
                 n0 = len(a.bm.faces)
                 a.box((3.88, 0.163, 0.034), (0, 0, 0), ("deck", "deck2", "deck", "wood_weathered", "deck2")[k], bevel=0.005, warp=0.004, cuts=3)
                 a.low(n0, (0, 0, -1), 0.05)
                 for x in (-1.85, -0.95, 0.0, 0.95, 1.85):
                     for s in (-0.05, 0.05):
                         a.dot((x + a.u(-0.02, 0.02), s, 0.0175), r=0.007)
-        for k in range(5, 18):
+        for k in range(18):
             j = (k * 3 + k // 5) % 5
             a.again("d%d" % j, (-1.19 + a.u(-0.004, 0.004), -1.44 + 0.171 * k, 0.022 + a.u(-0.002, 0.002)), (0, 0, 0), (a.rng.choice((1, -1)), a.rng.choice((1, -1)), 1))
     F = 0.04  # top of the floor

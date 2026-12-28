@@ -637,7 +637,7 @@ FVector ADormFixture::GetSeatEye() const
 
 float ADormFixture::GetSeatViewPitch() const
 {
-	return Type == EDormFixture::Bed ? -30.f : -12.f;
+	return Type == EDormFixture::Bed ? -30.f : -22.f;
 }
 
 float ADormFixture::GetSeatViewYaw() const
