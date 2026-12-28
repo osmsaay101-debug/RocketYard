@@ -616,5 +616,231 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Top atarken önizleme çıkmıyor.
     - [x] Oyun ekranının görüntüsünde arkada gri yapı yok.
 
+#### Ada düzeltmeleri (2026-12-28)
+
+- [ ] **G-249** Tuvalette otururken ve yatakta yatarken kendi vücudumuz görünsün
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_Avatar.cpp`, `Activities/DormFixture.*`
+  - **Sorun:** Oturunca ya da yatınca kamera dışarıdan gösteriyor ama oyuncu kendi vücudunu göremiyor, orası boş duruyor.
+  - **Yapılacak:** Kamera dışarıdan bakarken kendi vücudumuz, kıyafetler ve takılar görünür. Kalkınca birinci şahıs görünüm eskisi gibi olur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tuvalette ve yatakta kendi karakterimiz görünüyor.
+    - [ ] Kalkınca ekranın içinde kafa ya da gövde kalmıyor.
+    - [ ] Diğer oyuncular da bizi doğru yerde görüyor.
+
+- [ ] **G-250** Balık iskelesindeki tabela direklerinin ve iskeleye giden küçük direklerin içinden geçilmesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/UE5/fix_map_collisions.py`, balık iskelesi modelleri, `Map_Island_Main`
+  - **Sorun:** Tabelanın direklerinin ve iskeleye giden yoldaki küçük direklerin içinden yürünebiliyor.
+  - **Yapılacak:** İki yerdeki direklere kendi biçimlerine uyan çarpışma verilir. Görünmez geniş kutu konmaz.
+  - **Bitti sayılır:**
+    - [ ] Tabela direklerinin içinden geçilmiyor.
+    - [ ] İskeleye giden küçük direklerin içinden geçilmiyor.
+    - [ ] Direklerin arasından ve iskeleden rahatça yürünüyor.
+
+- [ ] **G-251** Balık iskelesindeki kulübenin içi dolsun, yer dokusu düzelsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** balıkçı kulübesi modeli ve malzemesi (`Tools/Blender/build_fish_station_g163.py`), `Map_Island_Main`
+  - **Sorun:** Kulübenin içi bomboş, yer dokusu bozuk duruyor.
+  - **Yapılacak:** Yer dokusu düzeltilir. İçerisi eski kayık parçalarıyla doldurulur.
+  - **Bitti sayılır:**
+    - [ ] Yer dokusu düzgün görünüyor.
+    - [ ] İçeride eski kayık parçaları var, yürünecek yer kalıyor.
+    - [ ] Yeni modeller detaylı ve ucuz; kare hızı düşmüyor.
+
+- [ ] **G-252** Mısır yalnız çitli tarlanın içinde çıksın, ortadaki boşluk da dolsun
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Tools/UE5/setup_dense_cornfield.py`
+  - **Sorun:** Mısır kayaların üstünde de çıkıyor. Tarlanın ortasında boş bir alan var.
+  - **Yapılacak:** Çitin dışına ve kayaların üstüne mısır konmaz. Ortadaki boş alan da mısırla dolar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çitin dışında ve kayaların üstünde mısır yok.
+    - [ ] Tarlanın ortası dolu.
+    - [ ] Ortadaki mısırlar da toplanıyor ve iki oyuncuda aynı görünüyor.
+
+- [ ] **G-253** Ağaç gövdeleri gölgede simsiyah olmasın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ağaç gövdesi malzemeleri, `Environment/IslandAtmosphereController.*`
+  - **Sorun:** Gövdelerin gölgede kalan yüzü simsiyah oluyor.
+  - **Yapılacak:** Sebep bulunur (malzeme, normal ya da gölge ayarı) ve gövdenin gölge tarafında ağaç dokusu görünür hâle gelir.
+  - **Bitti sayılır:**
+    - [ ] Gündüz ve akşam gövdenin gölge yüzünde doku seçiliyor.
+    - [ ] Güneş alan yüz bozulmadı.
+
+- [ ] **G-254** Ağaçlar uzaktan düzgün görünsün, yanına gidince geç yüklenmesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** ağaç modelleri ve uzak görünümleri (LOD), `Tools/UE5/f7_05_auto_lods.py`
+  - **Sorun:** Ağacın dibine gidince bile dallar ve gövde geç geliyor. Uzaktan ince çizgiler gibi duruyor.
+  - **Yapılacak:** Uzak görünümler gövdeyi ve dal kalınlığını korur. Yakın görünüme daha erken geçilir.
+  - **Bitti sayılır:**
+    - [ ] Uzaktan ağaç ağaç gibi görünüyor, çizgi gibi değil.
+    - [ ] Yanına yürürken gözle görülür bir geç yüklenme yok.
+    - [ ] Kare hızı öncesi ve sonrası ölçüldü, belirgin düşmedi.
+
+- [ ] **G-255** Futbol kalesinin arkasındaki ve kantinin solundaki ağaçların çarpışması düzelsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** bu iki ağacın modeli, `Map_Island_Main`
+  - **Sorun:** Bu iki ağacın çarpışma alanı gövdeye uymuyor.
+  - **Yapılacak:** Çarpışma yalnız gövdeye uyar.
+  - **Bitti sayılır:**
+    - [ ] Kalenin arkasındaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
+    - [ ] Kantinin solundaki ağaçta gövdeye çarpılıyor, yanından geçiliyor.
+    - [ ] Top bu ağaçların yanında görünmez bir şeye çarpmıyor.
+
+- [ ] **G-256** X-Ray’in yanındaki masanın üstünden geçilemesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/BridgeDetectorGate.*`, `Map_Island_Main`
+  - **Sorun:** X-Ray’in yanındaki masanın üstünden atlanıp aramadan kaçılabiliyor.
+  - **Yapılacak:** Masanın üstü kapanır. Tek geçiş X-Ray’in içinden olur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Masaya zıplayarak, koşarak ya da eğilerek karşıya geçilemiyor.
+    - [ ] Masanın üstünden eşya da atılamıyor.
+    - [ ] X-Ray’in içinden geçiş ve gardiyanın yeri bozulmadı.
+
+- [ ] **G-257** Küçük çalılara insan da çarpmasın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** küçük çalı modelleri, `Map_Island_Main`
+  - **Sorun:** Tuktuk küçük çalılardan geçiyor ama oyuncu takılıyor.
+  - **Yapılacak:** Küçük çalıların oyuncuyla çarpışması kapatılır.
+  - **Bitti sayılır:**
+    - [ ] Oyuncu küçük çalıların içinden takılmadan yürüyor.
+    - [ ] Büyük ağaç ve kayalarda çarpışma duruyor.
+
+- [ ] **G-258** Kota görsellerinde bitki yerine mısır olsun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainHUD*`, `Content/UI`
+  - **Sorun:** Kota göstergesinde tarla ürünü yeşil bir bitki olarak çiziliyor, oysa toplanan mısır.
+  - **Yapılacak:** Kotanın göründüğü her yerde bitki resmi mısır resmiyle değişir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekrandaki kota şeridinde mısır var.
+    - [ ] Kota teslim yerinde ve diğer kota ekranlarında da mısır var.
+
+- [ ] **G-259** Sarhoş gemisi kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/PirateBoatBase.cpp`, `AI_And_Events/ShipShellTest.cpp`, `Core/GM_PrisonIsland.cpp`
+  - **Sorun:** Kullanıcı "Alkolik Teknesi"ni (`Drunkard`) oyunda istemiyor.
+  - **Yapılacak:** Tekne, satıcısı ve gece sırasındaki yeri kaldırılır. Eski kayıtlar yine açılır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Gece teknesi olarak hiç gelmiyor.
+    - [ ] Diğer gece tekneleri eskisi gibi geliyor.
+    - [ ] Bu tekneyi içeren eski kayıt sorunsuz açılıyor.
+
+- [ ] **G-260** Şamandıra hattı uzasın, adayı tamamen çevirsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/import_and_place_dorm_security.py`, `SM_SeaBuoy`, `SM_BuoyWireSpan`, `Map_Island_Main`
+  - **Sorun:** Şamandıralar adanın yalnız bir bölümünde duruyor.
+  - **Yapılacak:** Koydaki şamandıra hattı uzatılır ve adanın çevresini boydan boya dolaşır.
+  - **Bitti sayılır:**
+    - [ ] Hat adanın çevresinde kesintisiz dönüyor.
+    - [ ] Hat kayaların, iskelelerin içinden geçmiyor.
+    - [ ] Gece tekneleri iskelelerine takılmadan geliyor.
+    - [ ] Kare hızı belirgin düşmedi.
+
+#### Maden ve roket mağarası düzeni (2026-12-28)
+
+- [ ] **G-261** Mağara girişinin üstüne kadar dağ uzansın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Cave/CaveEntrancePortalActor.*`, giriş kayası modelleri, `Map_Island_Main`
+  - **Sorun:** Girişin üst tarafı çok açık kalıyor.
+  - **Yapılacak:** Dağ, girişin üstüne kadar uzatılır; giriş dağın içine açılıyormuş gibi durur.
+  - **Bitti sayılır:**
+    - [ ] Girişe önden ve yandan bakınca üstte açıklık yok.
+    - [ ] Oyuncu ve tuktuk girişten takılmadan geçiyor.
+
+- [ ] **G-262** Maden kararacaksa daha girerken kararsın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveEntrancePortalActor.*`, `WorkStations/DailyCave.*`
+  - **Sorun:** Işık, madene girdikten sonra bir yerde birden kararıyor.
+  - **Yapılacak:** Kararma en başta, girişte başlar ve yumuşak olur. İçeride ikinci bir ani kararma olmaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kararma girişte başlıyor.
+    - [ ] İçeride yürürken ışık birden değişmiyor.
+    - [ ] Çıkarken ışık aynı şekilde geri geliyor.
+
+- [ ] **G-263** Madenin arkasındaki ocakla etkileşime girilmesin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/SmeltingFurnace.*`, `UI/RYKeyNames.cpp`, `UI/RYKeyPlaces.cpp`
+  - **Sorun:** Arkadaki ocakta demir etkileşimi çıkıyor.
+  - **Yapılacak:** Ocak yerinde kalır, ateşi yanar. Tuş işareti ve demir eritme kalkar. Demir isteyen başka bir şey varsa o da buna göre düzenlenir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ocağa bakınca tuş işareti çıkmıyor.
+    - [ ] Ocak ve ateşi yerinde duruyor.
+    - [ ] Demir çubuk olmadan yapılamayan bir iş kalmadı.
+
+- [ ] **G-264** İlk maden holü ferahlasın: asansör yana, iki kat geniş; tuktuk geçebilsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/BrakeCart.*`, `Tools/UE5/import_cave_elevator_g45.py`, maden holü
+  - **Sorun:** Asansör holün ortasında ve küçük kalıyor. Sütunlar da ortada olduğu için çevresi boş görünüyor, tuktukla ileri gidilemiyor.
+  - **Yapılacak:**
+    1. Asansör holün yanına alınır.
+    2. Asansör enine %100 büyür; vagon ortasına gelecek genişlikte olur.
+    3. Sütunlar ortadan alınır, eşyalar holün kenarlarına dağıtılır.
+    4. Tuktukla holden geçip ileri gidilebilecek bir yol açılır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Asansör yanda ve eskisinin iki katı genişliğinde.
+    - [ ] Vagon asansörün ortasına sığıyor, inip çıkarken takılmıyor.
+    - [ ] Tuktuk holden ileriye geçebiliyor.
+    - [ ] İki oyuncu birlikte asansöre binebiliyor.
+
+- [ ] **G-265** Madende kota teslimi olmasın; vagonun üstü tuktukla kota yerine götürülsün
+  - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `WorkStations/BrakeCart.*`, `WorkStations/Tuktuk*`, `WorkStations/QuotaDropoffActor.*`
+  - **Sorun:** Maden kotası ilk holde teslim ediliyor.
+  - **Yapılacak:** Holdeki kota teslim yeri kalkar. Vagonun üstü (kasası) cevherle birlikte tuktuka yüklenir, dışarıdaki kota teslim yerine götürülür ve orada boşaltılır. Mesafeyi, yükü ve kotayı sunucu kontrol eder.
+  - **Not:** G-264 ile birlikte yapılırsa asansör ve vagon ölçüsü bir kez ayarlanır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Madendeki hollerde kota teslim edilemiyor.
+    - [ ] Vagonun kasası tuktuka yükleniyor ve yolda düşmüyor.
+    - [ ] Kasa kota yerinde boşalınca cevher kotaya bir kez sayılıyor.
+    - [ ] Sunucu ve istemci iki oyuncuyla denendi.
+
+- [ ] **G-266** Kazma ve kafa lambası asansörün olduğu ilk holden alınsın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/ToolStand.*`, `DT_ToolStands`
+  - **Sorun:** Kazma ve ışık madenin ağzındaki askıdan alınıyor.
+  - **Yapılacak:** Askı, asansörün olduğu ilk hole taşınır. Yeni yeri G-264’teki düzene göre seçilir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Madenin ağzında askı yok.
+    - [ ] İlk holde kazma ve lamba alınabiliyor.
+
+- [ ] **G-267** Roketten önceki hol, eski mahkûmların gizli atölyesi olsun
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/ToolBench.*`, `Core/GM_PrisonIsland.cpp`, roket öncesi hol
+  - **Sorun:** Roketten önceki maden holünde yalnız cevherler var.
+  - **Yapılacak:**
+    1. Cevherler kalkar.
+    2. Yükseltme masası buraya taşınır.
+    3. Duvarlara bizden önceki mahkûmların roket çizimleri ve kaçış planları asılır.
+    4. Yer gaz lambalarıyla loş aydınlanan, derme çatma bir atölye ve dinlenme köşesi olur. Örnek: Iron Man 1’de ilk zırhın yapıldığı mağara.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Holde cevher yok.
+    - [ ] Yükseltme masası burada çalışıyor, eski yerinde masa kalmadı.
+    - [ ] Duvarda roket çizimleri ve kaçış planları asılı.
+    - [ ] Işık loş ama yol ve masa görülüyor.
+    - [ ] Kare hızı ve ışık bütçesi ölçüldü.
+
+- [ ] **G-268** Maden holünden gizli atölyeye giden yol kapalı başlasın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Cave/CaveRubbleBlocker.*`, `Cave/CaveSecretDoor.*`
+  - **Sorun:** Maden holünden roket tarafına yol baştan açık.
+  - **Yapılacak:** Aradaki yolu taşlar kapatır; oyuncular önce taşları kırar. Arkasında gizli kapı olur, kapının öbür tarafı G-267’deki atölyedir.
+  - **⚠️ Karar:** Kullanıcı "taş ya da gizli kapı" dedi, sonra gizli kapıyı ayrıca istedi; bu yüzden ikisi birlikte yazıldı. Yükseltme masası bu yolun arkasında kalacağı için taşların başlangıç kazmasıyla kırılması gerekir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyun başında yol kapalı.
+    - [ ] Taşlar kazmayla kırılıyor ve yol herkeste açılıyor.
+    - [ ] Sonradan katılan ve kayıttan dönen oyuncu yolu doğru görüyor.
+    - [ ] Tuktuk ve oyuncu açılan yoldan geçiyor.
+
+- [ ] **G-269** Roket paneli detaylı olsun, etkileşime girilmesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketLaunchButton.*`, roket paneli modeli
+  - **Sorun:** Roketin yanındaki panel çok az detaylı duruyor.
+  - **Yapılacak:** Panel daha detaylı yeniden yapılır. Panelin tuş işareti kalkar. Roketin içindeki kırmızı kalkış düğmesi aynı kalır. Panelde bugün yapılabilen bir iş varsa başka yere taşınır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yeni panel yakından bakınca da detaylı duruyor.
+    - [ ] Panele bakınca tuş işareti çıkmıyor.
+    - [ ] Roket panelsiz de tamamlanıp kaldırılabiliyor.
+
+- [ ] **G-270** Roket iskelesindeki demirlerin çarpışması düzelsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Escape/RocketScaffold.cpp`, iskele modeli
+  - **Sorun:** İskelenin demirlerinde çarpışma alanı demirlere uymuyor.
+  - **Yapılacak:** Çarpışma demirlerin kendi biçimine uyar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Demirlerin içinden geçilmiyor, boşlukta görünmez engel yok.
+    - [ ] Elinde parça taşıyan oyuncu merdiven ve katlarda takılmıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
