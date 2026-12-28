@@ -357,7 +357,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		PutH(Foot, Card.Coin)->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 		Card.State = Build::MakeHeading(Tree, FName(*(Name + TEXT("_State"))), FString(), 15, RYStyle::TextDim);
 		PutH(Foot, Card.State);
-		UOverlaySlot* KeySlot = Over->AddChildToOverlay(RYKit::Key(Tree, FName(*(Name + TEXT("_Key"))), FString::FromInt(i + 1), 13));
+		UOverlaySlot* KeySlot = Over->AddChildToOverlay(RYKit::Key(Tree, FName(*(Name + TEXT("_Key"))), FString::FromInt(i + 1), 13, true));
 		KeySlot->SetHorizontalAlignment(HAlign_Right);
 		KeySlot->SetVerticalAlignment(VAlign_Bottom);
 		KeySlot->SetPadding(FMargin(0.f, 0.f, 14.f, 16.f));
@@ -451,7 +451,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	Hint->SetContent(Hints);
 	auto AddHint = [&](const TCHAR* Name, const TCHAR* Key, const TCHAR* Text, float Before)
 	{
-		PutH(Hints, RYKit::Key(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key, 12), Before);
+		PutH(Hints, RYKit::Key(Tree, FName(*FString::Printf(TEXT("UpgradeHint_%s"), Name)), Key, 12, true), Before);
 		PutH(Hints, Build::MakeHeading(Tree, FName(*FString::Printf(TEXT("Txt_UpgradeHint_%s"), Name)), Text, 14), 9.f);
 	};
 	AddHint(TEXT("Turn"), TEXT("SOL TIK"), TEXT("Basılı tut: çevir"), 0.f);

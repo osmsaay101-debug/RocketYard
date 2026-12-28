@@ -1,11 +1,11 @@
 #include "UI/WBP_SettingsPanel.h"
-#include "Core/RYUseKeys.h"
+#include "Core/RYKeys.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "UI/RYKit.h"
-#include "AudioDevice.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
@@ -69,6 +69,7 @@ void UWBP_SettingsPanel::NativeConstruct()
 	SetIsFocusable(true);
 	LoadCurrentValues();
 	RefreshLabels();
+	RefreshKeys();
 	SetActiveTab(0);
 }
 
@@ -84,6 +85,10 @@ FReply UWBP_SettingsPanel::NativeOnKeyDown(const FGeometry& InGeometry, const FK
 
 void UWBP_SettingsPanel::ClosePanel()
 {
+	if (!bApplied)
+	{
+		RYVolumes::HearSaved(GetWorld()); // what he only tried does not stay
+	}
 	OnClosed.Broadcast();
 	RemoveFromParent();
 }
@@ -100,12 +105,99 @@ void UWBP_SettingsPanel::Bind(UButton* Btn, TFunction<void()> Fn)
 	Btn->OnClicked.AddDynamic(H, &USettingsPanelClick::HandleClicked);
 }
 
+FReply UWBP_SettingsPanel::NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (WaitingAction != INDEX_NONE)
+	{
+		// before a button takes it: also Tab and Space are keys like any other here
+		if (!InKeyEvent.IsRepeat())
+		{
+			TakeNewKey(InKeyEvent.GetKey());
+		}
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UWBP_SettingsPanel::NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	const FKey Button = InMouseEvent.GetEffectingButton();
+	if (WaitingAction != INDEX_NONE && Button != EKeys::LeftMouseButton && Button != EKeys::RightMouseButton)
+	{
+		TakeNewKey(Button);
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+void UWBP_SettingsPanel::ShowPage(int32 TabIdx, int32 Action)
+{
+	SetActiveTab(TabIdx);
+	WaitForKey(Action);
+}
+
+void UWBP_SettingsPanel::WaitForKey(int32 Action)
+{
+	WaitingAction = KeyCaps.IsValidIndex(Action) ? Action : INDEX_NONE;
+	RefreshKeys();
+	if (WaitingAction != INDEX_NONE)
+	{
+		SetKeyboardFocus();
+	}
+}
+
+void UWBP_SettingsPanel::TakeNewKey(const FKey& Key)
+{
+	const int32 Action = WaitingAction;
+	if (Action == INDEX_NONE)
+	{
+		return;
+	}
+	if (Key == EKeys::Escape)
+	{
+		WaitForKey(INDEX_NONE);
+		return;
+	}
+	const int32 Other = Keys.Find(Key);
+	if (!RYKeys::Give(Keys, Action, Key))
+	{
+		Txt_KeyHint->SetText(FText::FromString(FString::Printf(TEXT("%s kullanılamaz, başka bir tuşa bas."), *RYKeys::Label(Key))));
+		Txt_KeyHint->SetColorAndOpacity(FSlateColor(RYStyle::Bad));
+		return;
+	}
+	WaitForKey(INDEX_NONE);
+	if (Other != INDEX_NONE && Other != Action)
+	{
+		Txt_KeyHint->SetText(FText::FromString(FString::Printf(TEXT("Yer değiştirdi: %s artık %s"), RYKeys::Actions()[Other].Words, *RYKeys::Label(Keys[Other]))));
+		Txt_KeyHint->SetColorAndOpacity(FSlateColor(RYStyle::Warn));
+	}
+}
+
+void UWBP_SettingsPanel::RefreshKeys()
+{
+	for (int32 i = 0; i < KeyCaps.Num() && i < Keys.Num(); ++i)
+	{
+		const bool bWaits = i == WaitingAction;
+		if (UTextBlock* Txt = Cast<UTextBlock>(KeyCaps[i]->GetContent()))
+		{
+			Txt->SetText(FText::FromString(bWaits ? FString(TEXT("...")) : RYKeys::Label(Keys[i])));
+		}
+		RYKit::SetKey(KeyCaps[i], bWaits ? ERYKitKey::Lit : ERYKitKey::Plain);
+	}
+	if (Txt_KeyHint)
+	{
+		Txt_KeyHint->SetText(FText::FromString(WaitingAction != INDEX_NONE ? FString::Printf(TEXT("%s: yeni tuşa bas. Vazgeçmek için ESC"), RYKeys::Actions()[WaitingAction].Words)
+			: FString(TEXT("Değiştirmek için tuşa tıkla"))));
+		Txt_KeyHint->SetColorAndOpacity(FSlateColor(WaitingAction != INDEX_NONE ? RYStyle::Warn : RYStyle::TextDim));
+	}
+}
+
 void UWBP_SettingsPanel::BuildLayout()
 {
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
-	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(860.f, 790.f));
+	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(1240.f, 900.f));
 	UVerticalBox* Main = Window.Main;
 	Bind(Window.CloseX, [this]() { ClosePanel(); });
 
@@ -119,8 +211,8 @@ void UWBP_SettingsPanel::BuildLayout()
 	for (int32 i = 0; i < 3; ++i)
 	{
 		USizeBox* TabSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SettingsTabSize_%d"), i));
-		TabSize->SetHeightOverride(48.f);
-		UButton* TabBtn = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, *FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 16, RYStyle::BtnFill);
+		TabSize->SetHeightOverride(52.f);
+		UButton* TabBtn = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, *FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 18, RYStyle::BtnFill);
 		TabSize->AddChild(TabBtn);
 		if (UHorizontalBoxSlot* S = Tabs->AddChildToHorizontalBox(TabSize))
 		{
@@ -142,7 +234,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	UVerticalBox* PageVideo = MakePage(TEXT("Page_Video"));
 	AddCycleRow(PageVideo, TEXT("Row_Quality"), TEXT("Grafik Kalitesi"), Val_Quality, [this](int32 D) { QualityLvl = (QualityLvl + D + 4) % 4; });
 	AddCycleRow(PageVideo, TEXT("Row_WindowMode"), TEXT("Ekran Modu"), Val_WindowMode, [this](int32 D) { WindowModeIdx = (WindowModeIdx + D + 3) % 3; });
-	AddCycleRow(PageVideo, TEXT("Row_Resolution"), TEXT("Cozunurluk"), Val_Resolution, [this](int32 D) { ResolutionIdx = (ResolutionIdx + D + 5) % 5; });
+	AddCycleRow(PageVideo, TEXT("Row_Resolution"), TEXT("Çözünürlük"), Val_Resolution, [this](int32 D) { ResolutionIdx = (ResolutionIdx + D + 5) % 5; });
 	AddCycleRow(PageVideo, TEXT("Row_VSync"), TEXT("Dikey Senkronizasyon (VSync)"), Val_VSync, [this](int32) { bVSync = !bVSync; });
 	AddCycleRow(PageVideo, TEXT("Row_FrameLimit"), TEXT("FPS Sınırı"), Val_FrameLimit, [this](int32 D) { FrameLimitIdx = (FrameLimitIdx + D + 5) % 5; });
 	AddSliderRow(PageVideo, TEXT("Row_ResScale"), TEXT("Render Ölçeği"), Slider_ResScale, Val_ResScale, 0.5f, 1.f, 0.05f);
@@ -150,29 +242,42 @@ void UWBP_SettingsPanel::BuildLayout()
 
 	// --- SES ---
 	UVerticalBox* PageAudio = MakePage(TEXT("Page_Audio"));
-	AddSliderRow(PageAudio, TEXT("Row_Volume"), TEXT("Ana Ses"), Slider_Volume, Val_Volume, 0.f, 1.f, 0.05f);
-	Slider_Volume->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleVolumeChanged);
-	AddCycleRow(PageAudio, TEXT("Row_MicMode"), TEXT("Sesli Sohbet"), Val_MicMode, [this](int32) { bOpenMic = !bOpenMic; });
-	UTextBlock* AudioHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AudioHint"), TEXT("Bas-Konuş modunda konuşmak için [V] tuşunu basılı tut. Yakınlık sesi 16m menzillidir."), 12, RYStyle::TextDim);
-	FRocketYardUIBuilder::AddToVBox(PageAudio, AudioHint, 10.f);
+	AddVolumeRow(PageAudio, ERYVolume::Master, TEXT("Row_Volume"), TEXT("Ana ses"));
+	AddVolumeRow(PageAudio, ERYVolume::Ambience, TEXT("Row_Ambience"), TEXT("Etraf sesi (deniz, rüzgâr, gece)"));
+	AddVolumeRow(PageAudio, ERYVolume::Effects, TEXT("Row_Effects"), TEXT("Efektler (aletler, kapılar, oyunlar)"));
+	AddVolumeRow(PageAudio, ERYVolume::Steps, TEXT("Row_Steps"), TEXT("Ayak sesleri"));
+	AddVolumeRow(PageAudio, ERYVolume::Music, TEXT("Row_Music"), TEXT("Müzik (radyo, kulüp)"));
+	AddVolumeRow(PageAudio, ERYVolume::Voices, TEXT("Row_Voices"), TEXT("Diğer oyuncuların konuşması"));
+	AddVolumeRow(PageAudio, ERYVolume::Mic, TEXT("Row_Mic"), TEXT("Senin mikrofonun"));
+	AddCycleRow(PageAudio, TEXT("Row_MicMode"), TEXT("Konuşma şekli"), Val_MicMode, [this](int32) { bOpenMic = !bOpenMic; });
 
 	// --- KONTROL ---
 	UVerticalBox* PageControls = MakePage(TEXT("Page_Controls"));
 	AddSliderRow(PageControls, TEXT("Row_Sensitivity"), TEXT("Fare Hassasiyeti"), Slider_Sensitivity, Val_Sensitivity, 0.2f, 2.5f, 0.05f);
 	Slider_Sensitivity->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleSensitivityChanged);
 	AddCycleRow(PageControls, TEXT("Row_InvertY"), TEXT("Fare Y Eksenini Ters Çevir"), Val_InvertY, [this](int32) { bInvertY = !bInvertY; });
-	FRocketYardUIBuilder::AddSectionTitle(WidgetTree, PageControls, TEXT("Txt_KeysTitle"), TEXT("TUŞLAR"));
-	AddKeyRow(PageControls, TEXT("Key_Move"), TEXT("Hareket"), TEXT("W A S D"));
-	// G-94: from the one place that decides the keys
-	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Al / Bırak / Kullan"), RYUseKeys::KeyOf(ERYUse::Take).ToString());
-	AddKeyRow(PageControls, TEXT("Key_Ride"), TEXT("Bin / In / Tut / It"), RYUseKeys::KeyOf(ERYUse::Ride).ToString());
-	AddKeyRow(PageControls, TEXT("Key_Drop"), TEXT("Elindekini Yere At"), RYUseKeys::DropKey().ToString());
-	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 3, 5, 6, 8"));
-	AddKeyRow(PageControls, TEXT("Key_Lamp"), TEXT("Kafa Lambası"), TEXT("T"));
-	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Çanta ve Aletleri Göster / Kapat"), TEXT("TAB"));
-	AddKeyRow(PageControls, TEXT("Key_Smoke"), TEXT("Sigara Çıkar / Fırlat / Küllük"), FString::Printf(TEXT("7 / %s / R"), *RYUseKeys::DropKey().ToString()));
-	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konuş"), TEXT("V"));
-	AddKeyRow(PageControls, TEXT("Key_Pause"), TEXT("Duraklat"), TEXT("ESC"));
+	Txt_KeyHint = FRocketYardUIBuilder::AddSectionTitle(WidgetTree, PageControls, TEXT("Txt_KeyHint"), TEXT(" "));
+	UHorizontalBox* KeyBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("KeyColumns"));
+	PageControls->AddChildToVerticalBox(KeyBox);
+	UVerticalBox* Columns[3];
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Columns[i] = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("KeyColumn_%d"), i));
+		if (UHorizontalBoxSlot* S = KeyBox->AddChildToHorizontalBox(Columns[i]))
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			S->SetPadding(FMargin(i == 0 ? 0.f : 7.f, 0.f, i == 2 ? 0.f : 7.f, 0.f));
+		}
+	}
+	const TArray<RYKeys::FAction>& Actions = RYKeys::Actions();
+	KeyCaps.SetNum(Actions.Num());
+	KeyButtons.SetNum(Actions.Num());
+	for (int32 i = 0; i < Actions.Num(); ++i)
+	{
+		// nine in each: the moves and the menu, the hands, the tools
+		const bool bFirst = Actions[i].Group == RYKeys::EGroup::Move || Actions[i].Key == EKeys::P;
+		AddKeyRow(Columns[Actions[i].Group == RYKeys::EGroup::Tools ? 2 : bFirst ? 0 : 1], i);
+	}
 
 	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Main, TEXT("SettingsFooter"));
 	auto AddFooterBtn = [&](FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace)
@@ -193,7 +298,7 @@ UVerticalBox* UWBP_SettingsPanel::MakePage(FName Name)
 
 void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<UTextBlock>& OutValue, TFunction<void(int32)> OnStep)
 {
-	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 330.f);
+	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 430.f);
 
 	auto MakeArrow = [&](const TCHAR* Suffix, const TCHAR* Glyph) -> UButton*
 	{
@@ -227,13 +332,20 @@ void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FS
 
 void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<USlider>& OutSlider, TObjectPtr<UTextBlock>& OutValue, float Min, float Max, float Step)
 {
-	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 330.f);
+	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 430.f);
 
 	OutSlider = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), *FString::Printf(TEXT("%s_Slider"), *RowName.ToString()));
 	OutSlider->SetMinValue(Min);
 	OutSlider->SetMaxValue(Max);
 	OutSlider->SetStepSize(Step);
-	OutSlider->SetSliderBarColor(RYStyle::GlassRim);
+	FSliderStyle Look = OutSlider->GetWidgetStyle();
+	Look.SetBarThickness(8.f);
+	for (FSlateBrush* Thumb : { &Look.NormalThumbImage, &Look.HoveredThumbImage, &Look.DisabledThumbImage })
+	{
+		Thumb->ImageSize = FVector2D(16.f, 28.f);
+	}
+	OutSlider->SetWidgetStyle(Look);
+	OutSlider->SetSliderBarColor(RYStyle::TrackFill);
 	OutSlider->SetSliderHandleColor(RYStyle::Accent);
 	if (UHorizontalBoxSlot* S = Ctrl->AddChildToHorizontalBox(OutSlider))
 	{
@@ -242,7 +354,7 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 	}
 
 	USizeBox* ValSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_ValSize"), *RowName.ToString()));
-	ValSize->SetWidthOverride(72.f);
+	ValSize->SetWidthOverride(92.f);
 	OutValue = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), *RowName.ToString()), TEXT("-"), 16, RYStyle::Warn);
 	OutValue->SetJustification(ETextJustify::Right);
 	OutValue->SetAutoWrapText(false);
@@ -254,22 +366,65 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 	}
 }
 
-void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FString& Action, const FString& Key)
+void UWBP_SettingsPanel::AddVolumeRow(UVerticalBox* Page, ERYVolume What, FName RowName, const FString& Label)
 {
-	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
-	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(Row))
+	const int32 At = static_cast<int32>(What);
+	TObjectPtr<USlider> Slider;
+	TObjectPtr<UTextBlock> Value;
+	AddSliderRow(Page, RowName, Label, Slider, Value, 0.f, RYVolumes::Loudest(What), 0.05f);
+	VolumeSliders.SetNum(FMath::Max(VolumeSliders.Num(), At + 1));
+	VolumeTexts.SetNum(FMath::Max(VolumeTexts.Num(), At + 1));
+	VolumeSliders[At] = Slider;
+	VolumeTexts[At] = Value;
+	USettingsPanelClick* H = NewObject<USettingsPanelClick>(this);
+	H->Slid = [this, What, At](float Volume)
 	{
-		S->SetPadding(FMargin(18.f, 0.f, 12.f, 0.f)); // ten rows fit over the footer
+		if (!bSyncingSliders)
+		{
+			Volumes[At] = Volume;
+			RYVolumes::Hear(GetWorld(), What, Volume);
+			SetVolumeText(At);
+		}
+	};
+	ClickHandlers.Add(H);
+	Slider->OnValueChanged.AddDynamic(H, &USettingsPanelClick::HandleSlid);
+}
+
+void UWBP_SettingsPanel::SetVolumeText(int32 What)
+{
+	const int32 Share = FMath::RoundToInt(Volumes[What] * 100.f);
+	VolumeTexts[What]->SetText(FText::FromString(Share == 0 ? FString(TEXT("KAPALI")) : FString::Printf(TEXT("%%%d"), Share)));
+}
+
+void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Column, int32 Action)
+{
+	const FString Name = FString::Printf(TEXT("Key_%s"), RYKeys::Actions()[Action].Id);
+	USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *(Name + TEXT("_Size")));
+	Size->SetHeightOverride(44.f);
+	if (UVerticalBoxSlot* S = Column->AddChildToVerticalBox(Size))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
 	}
-	UTextBlock* A = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Action"), *RowName.ToString()), Action, 14, RYStyle::TextMain);
-	A->SetAutoWrapText(false);
-	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(A))
+	UButton* Row = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *(Name + TEXT("_Btn")));
+	FRocketYardUIBuilder::StyleButton(Row, RYStyle::GlassFillHi);
+	Size->AddChild(Row);
+	KeyButtons[Action] = Row;
+	Bind(Row, [this, Action]() { WaitForKey(WaitingAction == Action ? INDEX_NONE : Action); });
+
+	UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(Name + TEXT("_Line")));
+	if (UButtonSlot* S = Cast<UButtonSlot>(Row->AddChild(Line)))
+	{
+		S->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	if (UHorizontalBoxSlot* S = Line->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeHeading(WidgetTree, *(Name + TEXT("_Words")), RYKeys::Actions()[Action].Words, 15)))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UBorder* Cap = RYKit::Key(WidgetTree, *FString::Printf(TEXT("%s_Cap"), *RowName.ToString()), Key, 11);
-	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Cap))
+	KeyCaps[Action] = RYKit::Key(WidgetTree, *(Name + TEXT("_Cap")), RYKeys::Actions()[Action].Written, 13, true);
+	if (UHorizontalBoxSlot* S = Line->AddChildToHorizontalBox(KeyCaps[Action]))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
@@ -278,6 +433,7 @@ void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FStr
 void UWBP_SettingsPanel::SetActiveTab(int32 TabIdx)
 {
 	ActiveTab = FMath::Clamp(TabIdx, 0, 2);
+	WaitForKey(INDEX_NONE);
 	if (PageSwitcher)
 	{
 		PageSwitcher->SetActiveWidgetIndex(ActiveTab);
@@ -318,8 +474,6 @@ void UWBP_SettingsPanel::LoadCurrentValues()
 	}
 	if (GConfig)
 	{
-		float V = 1.f;
-		if (GConfig->GetFloat(SettingsSection, TEXT("MasterVolume"), V, GGameUserSettingsIni)) { MasterVolume = FMath::Clamp(V, 0.f, 1.f); }
 		float S = 1.f;
 		if (GConfig->GetFloat(SettingsSection, TEXT("MouseSensitivity"), S, GGameUserSettingsIni)) { Sensitivity = FMath::Clamp(S, 0.2f, 2.5f); }
 		GConfig->GetBool(SettingsSection, TEXT("InvertMouseY"), bInvertY, GGameUserSettingsIni);
@@ -335,8 +489,21 @@ void UWBP_SettingsPanel::LoadCurrentValues()
 		}
 	}
 
+	for (int32 i = 0; i < VolumeSliders.Num(); ++i)
+	{
+		Volumes[i] = RYVolumes::Saved(static_cast<ERYVolume>(i));
+	}
+	Keys = RYKeys::Current();
+	SyncSliders();
+}
+
+void UWBP_SettingsPanel::SyncSliders()
+{
 	bSyncingSliders = true;
-	if (Slider_Volume)      Slider_Volume->SetValue(MasterVolume);
+	for (int32 i = 0; i < VolumeSliders.Num(); ++i)
+	{
+		VolumeSliders[i]->SetValue(Volumes[i]);
+	}
 	if (Slider_Sensitivity) Slider_Sensitivity->SetValue(Sensitivity);
 	if (Slider_ResScale)    Slider_ResScale->SetValue(ResScale);
 	bSyncingSliders = false;
@@ -350,17 +517,18 @@ void UWBP_SettingsPanel::ResetDefaults()
 	bVSync = true;
 	FrameLimitIdx = 1;
 	ResScale = 1.f;
-	MasterVolume = 1.f;
 	bOpenMic = false;
 	Sensitivity = 1.f;
 	bInvertY = false;
-	bSyncingSliders = true;
-	if (Slider_Volume)      Slider_Volume->SetValue(MasterVolume);
-	if (Slider_Sensitivity) Slider_Sensitivity->SetValue(Sensitivity);
-	if (Slider_ResScale)    Slider_ResScale->SetValue(ResScale);
-	bSyncingSliders = false;
-	HandleVolumeChanged(MasterVolume);
+	for (int32 i = 0; i < VolumeSliders.Num(); ++i)
+	{
+		Volumes[i] = 1.f;
+		RYVolumes::Hear(GetWorld(), static_cast<ERYVolume>(i), 1.f);
+	}
+	Keys = RYKeys::Defaults();
+	SyncSliders();
 	RefreshLabels();
+	WaitForKey(INDEX_NONE);
 }
 
 void UWBP_SettingsPanel::RefreshLabels()
@@ -379,27 +547,13 @@ void UWBP_SettingsPanel::RefreshLabels()
 		Val_FrameLimit->SetText(FText::FromString(L <= 0.f ? FString(TEXT("SINIRSIZ")) : FString::Printf(TEXT("%d FPS"), FMath::RoundToInt(L))));
 	}
 	if (Val_ResScale)    Val_ResScale->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(ResScale * 100.f))));
-	if (Val_Volume)      Val_Volume->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(MasterVolume * 100.f))));
-	if (Val_MicMode)     Val_MicMode->SetText(FText::FromString(bOpenMic ? TEXT("AÇIK MİKROFON") : TEXT("BAS-KONUŞ [V]")));
+	for (int32 i = 0; i < VolumeTexts.Num(); ++i)
+	{
+		SetVolumeText(i);
+	}
+	if (Val_MicMode)     Val_MicMode->SetText(FText::FromString(bOpenMic ? TEXT("AÇIK MİKROFON") : TEXT("BAS-KONUŞ")));
 	if (Val_Sensitivity) Val_Sensitivity->SetText(FText::FromString(FString::Printf(TEXT("%.2fx"), Sensitivity)));
 	if (Val_InvertY)     Val_InvertY->SetText(FText::FromString(bInvertY ? TEXT("AÇIK") : TEXT("KAPALI")));
-}
-
-void UWBP_SettingsPanel::HandleVolumeChanged(float Value)
-{
-	if (bSyncingSliders)
-	{
-		return;
-	}
-	MasterVolume = FMath::Clamp(Value, 0.f, 1.f);
-	if (UWorld* World = GetWorld())
-	{
-		if (FAudioDeviceHandle Dev = World->GetAudioDevice())
-		{
-			Dev->SetTransientPrimaryVolume(MasterVolume); // live preview
-		}
-	}
-	RefreshLabels();
 }
 
 void UWBP_SettingsPanel::HandleSensitivityChanged(float Value)
@@ -436,13 +590,13 @@ void UWBP_SettingsPanel::ApplyAndSave()
 		GUS->SaveSettings();
 	}
 
-	if (UWorld* World = GetWorld())
+	for (int32 i = 0; i < VolumeSliders.Num(); ++i)
 	{
-		if (FAudioDeviceHandle Dev = World->GetAudioDevice())
-		{
-			Dev->SetTransientPrimaryVolume(MasterVolume);
-		}
+		RYVolumes::Save(static_cast<ERYVolume>(i), Volumes[i]);
 	}
+	RYVolumes::HearSaved(GetWorld());
+	bApplied = true;
+	RYKeys::Save(Keys);
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
@@ -459,7 +613,6 @@ void UWBP_SettingsPanel::ApplyAndSave()
 
 	if (GConfig)
 	{
-		GConfig->SetFloat(SettingsSection, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
 		GConfig->SetFloat(SettingsSection, TEXT("MouseSensitivity"), Sensitivity, GGameUserSettingsIni);
 		GConfig->SetBool(SettingsSection, TEXT("InvertMouseY"), bInvertY, GGameUserSettingsIni);
 		GConfig->SetBool(SettingsSection, TEXT("OpenMic"), bOpenMic, GGameUserSettingsIni);

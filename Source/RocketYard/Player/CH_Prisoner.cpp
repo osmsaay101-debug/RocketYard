@@ -1,4 +1,5 @@
 #include "Player/CH_Prisoner.h"
+#include "Audio/RYVolumes.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
@@ -287,7 +288,7 @@ void ACH_Prisoner::BeginPlay()
 			MouseSensitivity = FMath::Clamp(SavedSens, 0.2f, 2.5f);
 		}
 		GConfig->GetBool(TEXT("/Script/RocketYard.Settings"), TEXT("InvertMouseY"), bInvertMouseY, GGameUserSettingsIni);
-		ARYCameraManager::ApplySavedVolume(GetWorld());
+		RYVolumes::HearSaved(GetWorld()); // G-245
 	}
 
 	VoiceComponent->RestoreSavedOpenMic();

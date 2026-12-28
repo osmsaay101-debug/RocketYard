@@ -1,5 +1,6 @@
 #include "UI/RYKit.h"
 #include "Blueprint/WidgetTree.h"
+#include "Core/RYKeys.h"
 #include "Components/Border.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -26,6 +27,32 @@ namespace
 		Txt->SetJustification(ETextJustify::Center);
 		Strip->SetContent(Txt);
 		return Strip;
+	}
+
+	// G-246: the keys that stand on the screen, so that they follow when the player changes one
+	struct FDrawnKey
+	{
+		TWeakObjectPtr<UBorder> Key;
+		FString Written;
+		FString Shown;
+	};
+	TArray<FDrawnKey> DrawnKeys;
+
+	void RedrawKeys()
+	{
+		for (FDrawnKey& Drawn : DrawnKeys)
+		{
+			UBorder* K = Drawn.Key.Get();
+			UTextBlock* Txt = K ? Cast<UTextBlock>(K->GetContent()) : nullptr;
+			if (!Txt || Txt->GetText().ToString() != Drawn.Shown)
+			{
+				continue; // gone, or somebody writes other letters on it
+			}
+			const bool bLit = Txt->GetColorAndOpacity().GetSpecifiedColor().Equals(RYKit::Ink);
+			Drawn.Shown = RYKeys::Shown(Drawn.Written);
+			Txt->SetText(FText::FromString(Drawn.Shown));
+			RYKit::SetKey(K, bLit ? ERYKitKey::Lit : ERYKitKey::Plain);
+		}
 	}
 }
 
@@ -67,7 +94,7 @@ namespace RYKit
 
 	FSlateBrush Panel(float Scale)
 	{
-		return Box(TEXT("Panel"), FVector2D(880.f, 620.f) * Scale, FMargin(48.f * Scale));
+		return Box(TEXT("Panel"), FVector2D(880.f, 620.f) * Scale, FMargin(112.f * Scale)); // the nails and their rust are not stretched
 	}
 
 	FSlateBrush Plate(float Scale)
@@ -102,11 +129,17 @@ namespace RYKit
 		return Box(TEXT("Tape"), FVector2D(416.f, 76.f) * Scale, FMargin(20.f * Scale, 16.f * Scale));
 	}
 
-	UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size)
+	UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size, bool bAsWritten)
 	{
 		// The picture's own shadow is under the letter on the right and below: the padding brings the letter to the middle of the key
-		UBorder* K = KitWritten(Tree, Name, Letter, Size, FSlateBrush(), FMargin(Size * 0.95f, Size * 0.68f, Size * 0.95f, Size * 0.66f), 0.f, NAME_None);
+		UBorder* K = KitWritten(Tree, Name, bAsWritten ? Letter : RYKeys::Shown(Letter), Size, FSlateBrush(), FMargin(Size * 0.95f, Size * 0.68f, Size * 0.95f, Size * 0.66f), 0.f, NAME_None);
 		SetKey(K, ERYKitKey::Plain);
+		if (!bAsWritten && !Letter.IsEmpty())
+		{
+			static const FDelegateHandle Follow = RYKeys::OnChanged().AddStatic(&RedrawKeys);
+			DrawnKeys.RemoveAllSwap([](const FDrawnKey& Drawn) { return !Drawn.Key.IsValid(); });
+			DrawnKeys.Add({ K, Letter, RYKeys::Shown(Letter) });
+		}
 		return K;
 	}
 

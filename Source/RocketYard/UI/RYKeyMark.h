@@ -87,6 +87,7 @@ private:
 	FString Shown;
 	FString ShownName;
 	bool bShownWords = false;
+	int32 ShownKeys = 0; // G-246
 	bool bHidden = true;
 	float Age = 0.f;
 	float LastScale = 1.f;

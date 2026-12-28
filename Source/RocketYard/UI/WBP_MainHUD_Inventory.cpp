@@ -76,6 +76,10 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		PutPicture(FString::Printf(TEXT("InvPocket_%d"), i), TEXT("Pocket"), InBag(At.X, At.Y), FVector2D(256.0, 154.0) * BagSize);
 		Pocket.Key = RYKit::Key(WidgetTree, *FString::Printf(TEXT("InvKey_%d"), i), PocketKeys[i], 14);
 		Put(Pocket.Key, InBag(At.X, At.Y + 30.0), FVector2D(45.0, 43.0));
+		if (UCanvasPanelSlot* KeySlot = Cast<UCanvasPanelSlot>(Pocket.Key->Slot))
+		{
+			KeySlot->SetAutoSize(true); // G-246: his key can have a long name
+		}
 	}
 
 	Put(RYKit::TapeLine(WidgetTree, TEXT("InvTitleTape"), TEXT("BEL ÇANTASI"), 17, -1.5f, TEXT("InvTitleTxt")), InBag(-330.0, -330.0), FVector2D(282.0, 53.0));

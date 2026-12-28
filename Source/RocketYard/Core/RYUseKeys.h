@@ -9,6 +9,7 @@
  * prompts and the key list of the settings all ask here.
  *   E: takes a thing into the hand and puts it down again; doors, buttons, sellers, stations.
  *   F: gets on a vehicle, a cart or a seat and off again; opens and shuts the tuktuk's tailgate ([E] loads there); takes hold of a basket or a cart's box and lets go of it.
+ * G-246: these are meanings, the player may have put them on other keys (RYKeys).
  * With nothing to get on or to hold in front of him, F is the shove.
  *   Q (G-103): lets go of what is in his hands, whatever it is: it lies on the ground before him.
  */

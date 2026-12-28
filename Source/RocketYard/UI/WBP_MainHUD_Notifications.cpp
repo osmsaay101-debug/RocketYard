@@ -2,6 +2,7 @@
 // Messages carry their own severity (ENotifySeverity); the text is never searched for keywords.
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Core/RYKeys.h"
 #include "UI/RYScrapStyle.h"
 
 namespace
@@ -47,8 +48,9 @@ void UWBP_MainHUDBase::RefreshNoticeLabel(FHudNotice& Notice)
 	}
 }
 
-void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Severity, float Duration)
+void UWBP_MainHUDBase::ShowNotification(const FText& Said, ENotifySeverity Severity, float Duration)
 {
+	const FText Message = FText::FromString(RYKeys::InText(Said.ToString())); // G-246: with his keys
 	if (Message.IsEmptyOrWhitespace() || !NoticeStack || !WidgetTree)
 	{
 		return;

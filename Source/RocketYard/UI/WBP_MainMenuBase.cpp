@@ -6,6 +6,7 @@
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_SavedGames.h"
 #include "UI/WBP_SettingsPanel.h"
+#include "Audio/RYVolumes.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -385,6 +386,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 void UWBP_MainMenuBase::NativeConstruct()
 {
 	Super::NativeConstruct();
+	RYVolumes::HearSaved(GetWorld()); // G-245
 	SetIsFocusable(true);
 
 	if (Btn_HostLobby)       Btn_HostLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleHostClicked);

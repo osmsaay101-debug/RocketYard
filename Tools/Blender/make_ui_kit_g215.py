@@ -33,16 +33,43 @@ def job(name):
     def d(f): J[name]=f; return f
     return d
 # ---- keys: 64 high, 10 of air for the shadow
-for n,col,ch in (('Key',KEYC,.7),('KeyLit',YEL,.7),('KeyOff',0x7b8189,.5)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,64,60,col=col,thick=.09,chip=ch),shoot(n,84,80,3))
+for n,col,ch in (('Key',KEYC,.7),('KeyLit',YEL,.7),('KeyOff',0x84908a,.5)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,64,60,col=col,thick=.09,chip=ch),shoot(n,84,80,3))
 for n,col,ch in (('KeyWide',KEYC,.6),('KeyWideLit',YEL,.6)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,150,60,col=col,thick=.09,chip=ch),shoot(n,170,80,3))
 # ---- buttons: 6 of air
-for n,col,ch in (('BtnNavy',BTN,.75),('BtnOrange',ORANGE,.8),('BtnRed',BAD,.8),('BtnYellow',YEL,.8),('BtnGreen',0x3f9a62,.75),('BtnDark',0x3e4147,.1)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,300,60,col=col,thick=.03,chip=ch,r=.13),shoot(n,312,72,2.5))
+for n,col,ch in (('BtnNavy',BTN,.75),('BtnOrange',ORANGE,.8),('BtnRed',BAD,.8),('BtnYellow',YEL,.8),('BtnGreen',0x3f9a62,.75),('BtnDark',CARD,.12)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,300,60,col=col,thick=.03,chip=ch,r=.13),shoot(n,312,72,2.5))
+# G-247: a board of planks and on it a painted sheet, a little rusty, held by nails. Everything that must not be stretched lies in the outer 112 px
+def sheet(w,h,col,nails):
+    s=N('sheet'); off=RND.uniform(0,50); sx=s.n('ShaderNodeSeparateXYZ'); s.l(s.co,sx.inputs[0]); X,Y=sx.outputs[0],sx.outputs[1]
+    big=s.noise(1.3,3.,off=off+31); wob=s.math('MULTIPLY',s.math('SUBTRACT',s.noise(3.2,6.,off=off),.5),.30); fine=s.noise(24.,6.,off=off)
+    ed=s.math('MINIMUM',s.math('SUBTRACT',w/2,s.math('ABSOLUTE',X)),s.math('SUBTRACT',h/2,s.math('ABSOLUTE',Y)))
+    rust=s.math('MULTIPLY',s.map(s.math('ADD',ed,wob),-.02,.11,1.,0.),s.map(big,.40,.56,.30,1.)) # along the edge, here more and there less
+    for nx,ny in nails: # round every nail, and a thin run of rust below it
+        dx=s.math('SUBTRACT',X,nx); dy=s.math('SUBTRACT',Y,ny); d=s.math('SQRT',s.math('ADD',s.math('MULTIPLY',dx,dx),s.math('MULTIPLY',dy,dy)))
+        halo=s.map(s.math('ADD',d,s.math('MULTIPLY',wob,.45)),.07,.17,1.,0.)
+        run=s.math('MULTIPLY',s.map(s.math('ABSOLUTE',s.math('ADD',dx,s.math('MULTIPLY',wob,.18))),.008,.05,.78,0.),s.math('MULTIPLY',s.map(dy,-.66,-.1),s.map(dy,-.02,.03,1.,0.)))
+        rust=s.math('MAXIMUM',rust,s.math('MAXIMUM',halo,run))
+    hole=s.map(s.math('ADD',rust,s.math('MULTIPLY',s.math('SUBTRACT',fine,.5),.9)),.42,.70)
+    spots=s.math('MULTIPLY',s.map(s.noise(19.,3.,off=off+17),.70,.75),s.map(big,.45,.62,0.,.75)); hole=s.math('MAXIMUM',hole,spots) # a few freckles
+    rc=s.mix(s.noise(13.,off=off+3),hexc(0x41261a),hexc(0x8f5630))
+    c=s.mix(s.map(s.noise(.7,2.,off=off+5),.3,.7,0.,.10),hexc(col),hexc(0x8d8468)) # sun-bleached, hardly seen
+    c=s.mix(s.map(s.noise(60.,3.,off=off+8),.3,.8,0.,.10),c,hexc(0x26302b)); c=s.mix(s.map(s.noise(3.4,4.,(.22,9.,1),off+9),.70,.76,0.,.05),c,hexc(0xc9d2c4)) # grain and scratches
+    s.bump(s.math('ADD',s.math('MULTIPLY',hole,-.6),s.math('ADD',s.math('MULTIPLY',fine,.05),s.math('MULTIPLY',s.noise(.9,2.,off=off),.7))),.32,.03)
+    return s.set(Base_Color=s.mix(s.math('MULTIPLY',hole,.9),c,rc),Roughness=s.map(hole,0,1,.46,.9))
+def nail(x,y,z):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=.062,segments=24,ring_count=12,location=P(x,y,z)); o=bpy.context.object; o.scale=(1,1,.5); o.data.materials.append(m_flat(0x6f6459,.38,.85))
+    for p in o.data.polygons: p.use_smooth=True
 @job('Panel')
 def _():
-    kit.AGE=.3; tin(*C,860,600,col=NAVY,thick=.08,r=.16,chip=.5); kit.AGE=AGE0
-    for x in (-1,1):
-        for y in (-1,1): screw(960+x*404,540+y*274,.215,r=.075)
-    shoot('Panel',880,620,1.5)
+    n=5; ph=600/n
+    poly('bk',rr(8.5,5.9,.02),.02,m_flat(0x1c110a,.95),P(960,540,.01),0)
+    for i in range(n): f=(1.,.86,1.05,.9,.97)[i]; g=lambda c:sum(min(255,int(((c>>q)&255)*f))<<q for q in (16,8,0)); poly('pl',torn(8.58,ph/100-.075,.007,step=.2,seed=60+i),.10,m_wood(g(0x8f6240),g(0x543319)),P(960,540-300+ph*(i+.5),.06),.022)
+    w,h=8.02,5.42; nails=[(x*(w/2-.17),y*(h/2-.17)) for x in (-1,1) for y in (-1,1)]
+    poly('un',rr(w+.03,h+.03,.07),.02,m_flat(0x2c1c13,.9),P(960,541,.125),.0)
+    poly('sh',rr(w-.02,h-.02,.06),.012,sheet(w,h,NAVY,nails),P(960,540,.15),.014)
+    for x,y in nails: nail(960+x*100,540-y*100,.172)
+    shoot('Panel',880,620,2.)
+@job('Nail')
+def _(): nail(*C,.02); shoot('Nail',22,22,4)
 # G-237: the plates of the screen itself (money, quota, tools, news): the window's tin, thinner; Blank is pale, the code gives it its colour
 @job('Plate')
 def _(): kit.AGE=.3; tin(*C,420,90,col=NAVY,thick=.03,chip=.35,r=.13); kit.AGE=AGE0; shoot('Plate',432,102,2.5)

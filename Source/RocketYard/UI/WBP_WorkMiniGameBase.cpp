@@ -1,4 +1,5 @@
 #include "UI/WBP_WorkMiniGameBase.h"
+#include "Core/RYKeys.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
@@ -254,7 +255,7 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 
 FReply UWBP_WorkMiniGameBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	const FKey PressedKey = InKeyEvent.GetKey();
+	const FKey PressedKey = RYKeys::Meant(InKeyEvent.GetKey());
 	if (PressedKey == EKeys::SpaceBar || PressedKey == EKeys::E)
 	{
 		TriggerHit();

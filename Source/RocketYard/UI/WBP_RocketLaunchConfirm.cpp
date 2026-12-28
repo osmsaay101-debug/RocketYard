@@ -1,4 +1,5 @@
 #include "UI/WBP_RocketLaunchConfirm.h"
+#include "Core/RYKeys.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
@@ -62,7 +63,7 @@ void UWBP_RocketLaunchConfirm::NativeConstruct()
 
 FReply UWBP_RocketLaunchConfirm::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	const FKey Key = InKeyEvent.GetKey();
+	const FKey Key = RYKeys::Meant(InKeyEvent.GetKey());
 	// A held [E] from the console press must not answer the question unread
 	if ((Key == EKeys::E || Key == EKeys::Enter) && !InKeyEvent.IsRepeat())
 	{
