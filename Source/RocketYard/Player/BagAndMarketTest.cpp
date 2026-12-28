@@ -206,10 +206,16 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("felt soles are heard half as far (%d and %d m)"), Heard[0], Heard[1]), Heard[1] > 0 && Heard[1] * 2 <= Heard[0] + 1);
 		// the pass: the guard who finds him at night reads it and leaves him alone
 		Island.State->CurrentPhase = EDayPhase::Night;
-		Guard->SetActorLocation(P->GetActorLocation() + FVector(500.0, 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
-		Guard->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+		P->SetActorLocation(FVector(3000.0, 3000.0, 100.0), false, nullptr, ETeleportType::TeleportPhysics); // the cellblock is off limits for him
 		Guard->SetActorTickEnabled(true);
-		Wait(World, 6.f);
+		for (int32 i = 0; i < 180 && Bag->bHasPass; ++i)
+		{
+			Island.State->CurrentPhase = EDayPhase::Night;
+			Guard->SetActorLocationAndRotation(P->GetActorLocation() + FVector(400.0, 0.0, 0.0), FRotator(0.f, 180.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Wait(World, 1.f / 30.f);
+		}
+		Wait(World, 2.f);
+		AddInfo(FString::Printf(TEXT("sees him %d, tased %d"), Guard->CanSeePrisoner(P), P->IsTased()));
 		TestTrue(TEXT("the pass is used up and holds for a while"), !Bag->bHasPass && Bag->PassGoodUntil > World->GetTimeSeconds() + 30.0);
 		TestTrue(TEXT("and nobody has touched him"), !P->IsTased());
 		Guard->SetActorTickEnabled(false);

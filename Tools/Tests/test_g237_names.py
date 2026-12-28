@@ -92,4 +92,6 @@ for n, word, make in THINGS:
         steps += [(0.8, lambda: L.press_interact_later(T.pawn(0))), (1.2, lambda: T.shot(0, "toilet_in_hands")), (0.5, lambda: L.press_interact_later(T.pawn(0)))]
 steps += [(1.0, lambda: S["thing"].destroy_actor()), (0.5, rod), (1.0, lambda: L.press_primary_use_later(T.pawn(0), True)), ("until", 15, ring, "the cast ring"), (0.6, lambda: L.press_primary_use_later(T.pawn(0), False)), (1.0, fill), (1.0, lambda: L.press_game_key(T.pc(0), "Tab")), (1.5, lambda: T.shot(0, "tab")),
           (1.0, lambda: L.press_game_key(T.pc(0), "Tab")), (1.0, lambda: L.press_game_key(T.pc(0), "Escape")), (1.5, lambda: T.shot(0, "pause"))]
+# G-239, G-240: the smuggler's window
+steps += [(1.0, lambda: L.press_game_key(T.pc(0), "Escape")), (1.0, lambda: T.open_trade(0, T.actors(0, unreal.BlackMarketShipBase)[0])), (3.0, lambda: T.shot(0, "market"))]
 T.run("g237_names", steps)
