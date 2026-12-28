@@ -68,11 +68,13 @@ bool FRYSettingsSoundTest::RunTest(const FString& Parameters)
 		AddError(TEXT("no sound in this run"));
 		return false;
 	}
+	// written down, then heard the way every new world hears it
+	const float Before = RYVolumes::Saved(ERYVolume::Ambience);
+	RYVolumes::Save(ERYVolume::Ambience, 0.25f);
 	RYVolumes::HearSaved(World);
-	RYVolumes::Hear(World, ERYVolume::Ambience, 0.25f);
 	RYVolumes::Hear(World, ERYVolume::Voices, 1.5f);
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.5f));
-	AddCommand(new FFunctionLatentCommand([this, World]()
+	AddCommand(new FFunctionLatentCommand([this, World, Before]()
 	{
 		const TCHAR* const Names[] = { TEXT("Ambience"), TEXT("Effects"), TEXT("Steps"), TEXT("Music"), TEXT("Voices") };
 		TArray<USoundClass*> Classes;
@@ -99,6 +101,7 @@ bool FRYSettingsSoundTest::RunTest(const FString& Parameters)
 		{
 			TestNearlyEqual(Names[i], Heard[i], Wanted[i], 0.02f);
 		}
+		RYVolumes::Save(ERYVolume::Ambience, Before);
 		RYVolumes::HearSaved(World);
 		return true;
 	}));
