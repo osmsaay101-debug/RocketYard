@@ -4,7 +4,6 @@
 #          the spot moves, the strong-hit effect plays on both machines); a swing at bare rock is a normal hit (1).
 #   wood : (see below)
 #   fish : (see below)
-# (Smelting is a 2D task screen since G-22: test_g22_smelting.py.)
 # WORK_PARTS=mine,wood,fish picks the parts (default: all).
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))

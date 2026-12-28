@@ -1,5 +1,5 @@
 // Rocket Yard - G-52: the absurd things that come out of the mine's soil (DT_CaveOddities): a drum, a horn, a duck, a golden toilet...
-// Each can be carried, played with and sold at the scale. The server runs the physics and decides everything; clients follow it.
+// Each can be carried, played with and sold at the quota stand. The server runs the physics and decides everything; clients follow it.
 // A thing that lies still is kinematic and ticks a few times a second only.
 #pragma once
 
@@ -12,6 +12,7 @@
 #include "CaveOddity.generated.h"
 
 class ACaveHopper;
+class ATuktuk;
 class ACH_Prisoner;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
@@ -329,7 +330,7 @@ public:
 	static bool HandleDrop(ACH_Prisoner* Prisoner);
 
 	FName GetRow() const { return RowName; }
-	/** What it is worth now: G-156, a cracked one less. An ore of the mine: what the scale pays for it */
+	/** What it is worth now: G-156, a cracked one less. An ore of the mine: what the stand pays for it */
 	int32 GetValue() const;
 	/** G-156: with its cracks: "Trampet, çatlak" */
 	FString GetFindName() const;
@@ -465,6 +466,8 @@ private:
 	/** ... guards have been called to the ringing clock so many times */
 	int32 Called = 0;
 	static ACaveHopper* HopperInReach(const ACH_Prisoner* Prisoner);
+	/** G-265: he carries a find of the mine and looks at the bed of a standing tuktuk */
+	static ATuktuk* TuktukForFind(const ACH_Prisoner* Prisoner, FVector& OutAt);
 	void ShowMesh(UStaticMesh* Mesh);
 	/** G-156: draws the cracks anew, only when their number or the model has changed */
 	void ShowWear();

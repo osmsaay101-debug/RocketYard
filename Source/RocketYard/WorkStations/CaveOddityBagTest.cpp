@@ -172,7 +172,7 @@ bool FRYFindBagTest::RunTest(const FString& Parameters)
 	// ---- 5. The way in: no step anywhere, the island's air at the mouth, the cave's in the hall, the island's again at the silo
 	ACaveEntrancePortalActor* Mouth = Put<ACaveEntrancePortalActor>(World, FVector(0.0, -30000.0, 540.0));
 	auto Air = [Mouth](double Along) { return Mouth->GetCaveAir(Mouth->GetActorLocation() + FVector(Along, 0.0, -100.0)); };
-	TestTrue(TEXT("both ends"), Air(0.0) == 0.f && Air(3000.0) == 1.f && Air(7000.0) == 1.f && Air(9360.0) == 0.f);
+	TestTrue(TEXT("both ends"), Air(-250.0) == 0.f && Air(3000.0) == 1.f && Air(7000.0) == 1.f && Air(9360.0) == 0.f);
 	float Step = 0.f;
 	for (double Along = -500.0; Along < 9500.0; Along += 20.0)
 	{

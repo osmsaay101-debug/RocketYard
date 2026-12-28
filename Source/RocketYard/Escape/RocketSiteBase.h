@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "Escape/RocketFlight.h"
 #include "Tactile/RYTactileFX.h"
@@ -28,10 +27,12 @@ struct FRYSavedChair;
 struct FRYSavedFit;
 
 /**
- * G-53: the scrap rocket on its pad, the scaffold round it, the console, the chairs and the launch.
+ * G-53: the scrap rocket on its pad, the scaffold round it, the panel, the chairs and the launch.
  * - From the first day a skeleton stands here. Twelve parts of DT_RocketParts go on, three in each stage, in any order within the stage.
  *   G-217: each is ordered from the smuggler; the night after a helicopter drops it through the crater (ARocketDelivery). G-218: it is carried
  *   by hand (ARocketCargo) to its place on the rocket (ARocketFitSpot) and G-219: fitted there in a game of its own (RocketFitRules.h).
+ * - G-269: the panel beside the rocket only shows: a lamp for each part that is on and for each chair that is tied down. Nobody uses it; where a
+ *   missing part is says its place on the rocket (ARocketFitSpot).
  * - G-216: the scaffold (RocketScaffold.cpp): stairs, three decks and a plank from each to the rocket; the planks fold up for the launch.
  * - The room in the rocket is real: up to deck 1, over its plank, through the door. Up to eight chairs (ARocketChair) are carried in and tied
  *   down there; nothing is teleported.
@@ -39,7 +40,7 @@ struct FRYSavedFit;
  * Everything that flies hangs on RocketRoot; every machine moves it by itself, from the server's time of the ignition (G-173, RocketFlight.h).
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface
+class ROCKETYARD_API ARocketSiteBase : public AActor
 {
 	GENERATED_BODY()
 
@@ -194,14 +195,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
 
-
-	virtual void Interact_Implementation(AController* Interactor) override;
-	virtual FText GetInteractPrompt_Implementation() const override;
-	/** G-220: the key of the panel shows only on the panel, not on every beam of the site */
-	bool IsConsole(const UPrimitiveComponent* Part) const;
-	virtual bool GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const override; // RYKeyPlaces.cpp
-	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
-
 	/** The lowest number that is not on yet; NAME_None once the rocket is complete */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	FName GetNextPartId() const;
@@ -269,6 +262,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> ConsoleLight;
 
+	/** G-269: the lit glass over the panel's dark lamps: part 1..12, then the chairs that are tied down, from the left */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> PanelPartLamps;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> PanelChairLamps;
+	void BuildPanel();
+	/** Every machine with a picture, now and then: chairs come and go without telling the site */
+	void ShowPanelChairs();
+	float PanelChairsIn = 0.f;
+
 	// ---- the rocket (the models stand in its own coordinates: z 0 = top of the pad, the door looks along +Y)
 
 	/** What flies */
@@ -296,11 +299,11 @@ protected:
 
 	// ---- G-216: the scaffold (RocketScaffold.cpp); it stays on the ground
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TObjectPtr<UStaticMeshComponent> ScaffoldMesh;
-	/** Decks, stairs and rails to walk on and lean at: the model itself has no collision */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> ScaffoldBoxes;
-	/** The planks from the decks to the rocket, each with its boxes */
+	/** What one walks on: decks, landings and stairs. The bars are solid by themselves (G-270: SM_RocketScaffold has a body for each) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> ScaffoldFloors;
+	/** The planks from the decks to the rocket, each with the box one walks on */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UStaticMeshComponent>> ScaffoldFlaps;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> FlapBoxes;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Scaffold") TArray<TObjectPtr<UBoxComponent>> FlapFloors;
 	void BuildScaffold();
 	/** They fold up together with the door that shuts */
 	void UpdateFlaps(float DeltaSeconds);

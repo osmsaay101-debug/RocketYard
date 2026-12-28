@@ -258,7 +258,7 @@ struct FDailyCaveState
 	UPROPERTY() float TremorStart = 0.f;
 };
 
-/** G-45: the elevator and the scale of the upper station. They keep running when a new day begins. */
+/** G-45: the elevator. It keeps running when a new day begins. */
 USTRUCT()
 struct FCaveWorks
 {
@@ -267,8 +267,6 @@ struct FCaveWorks
 	/** Where the cage is or is going to, and the server time it set out */
 	UPROPERTY() bool bUp = true;
 	UPROPERTY() float LiftStart = -1000.f;
-	/** Server time the cradle began to tip */
-	UPROPERTY() float TipStart = -1000.f;
 };
 
 UCLASS(Blueprintable)
@@ -330,10 +328,9 @@ public:
 	bool IsLiftDown() const { return GetLiftZ() < 1.f; }
 	bool IsLiftMoving() const;
 	UStaticMeshComponent* GetCage() const { return CageMesh; }
-	UStaticMeshComponent* GetCradle() const { return CradleMesh; }
-	bool IsChuteTipping() const;
-	/** Server: the hopper lies on the scale; its load goes into the shared vault. G-80: of the stone only what the quota still asks for */
-	void TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who);
+	/** G-265, server: the hopper is emptied at the quota stand outside; its load goes into the shared vault. G-80: of the stone only what the quota still asks for.
+	 *  Returns the coins. Who may do it and how near the hopper is: AQuotaDropoffActor, ACaveHopper::UseWhileCarried */
+	int32 TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who, const FVector& Where);
 	/** G-80, server: a saved game's load of the cart; may come before the cart is there */
 	void LoadCart(int32 Stone, const TArray<uint8>& Finds, const TArray<uint8>& Wear = TArray<uint8>());
 	void TellCave(const FString& Text, ENotifySeverity Severity) const;
@@ -350,9 +347,9 @@ public:
 	/** Stone or finds of the cave in somebody's pockets */
 	bool HasCaveLoot(const UCOMP_PrisonerStash* Stash) const;
 
-	// ---- G-52: absurd finds are sold at the scale ----
-	/** He stands at the scale of the upper station and looks at it */
-	bool IsAtScale(const ACH_Prisoner* Who) const;
+	// ---- G-52: absurd finds are sold; G-265: at the quota stand outside, not in the mine any more ----
+	/** He stands at the quota stand and looks at it */
+	static bool IsAtQuotaStand(const ACH_Prisoner* Who);
 	/** Server: pays the find into the shared vault */
 	void SellOddity(ACaveOddity* What, ACH_Prisoner* Who);
 
@@ -409,8 +406,6 @@ protected:
 	/** 0 = in the cage, 1 = in the hall, 2 = at the station */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TArray<TObjectPtr<UStaticMeshComponent>> LeverMeshes;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> DeckMesh;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> ChuteMesh;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
 	UPROPERTY(Replicated) FCaveWorks Works;
 	UPROPERTY(Replicated) TObjectPtr<ABrakeCart> MineCart;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CableMesh;
@@ -419,6 +414,8 @@ protected:
 	/** Foot of the winch over the station's floor, and its axle over the foot */
 	static constexpr float WinchFoot = 466.f;
 	static constexpr float WinchAxle = 235.f;
+	/** The rope ends in the socket over the cage, so high over its floor (SM_CaveCage) */
+	static constexpr float CageSocket = 445.f;
 	float ShownRopeAt = -1.f;
 	void ShowRope(float LiftZ);
 	/** Breakable rocks: size * 2 + variant */
@@ -494,8 +491,8 @@ protected:
 	/** The last blow: the rock trembles in the colour of what is in it (NoFind = only stone), then it falls apart */
 	UFUNCTION(NetMulticast, Reliable) void Multicast_Reveal(int32 Seed, int32 Rock, uint8 Luck);
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Bell();
-	/** Coins: the load has gone into the vault */
-	UFUNCTION(NetMulticast, Unreliable) void Multicast_Paid(int32 Coins);
+	/** The load has gone into the vault */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Paid(FVector_NetQuantize Where);
 
 	static constexpr uint8 NoFind = 255;
 
@@ -760,7 +757,6 @@ private:
 	TMap<TWeakObjectPtr<ACH_Prisoner>, ECaveRoom> InGas;
 	/** Whose voice this cave has set to "inside a cave" */
 	TSet<TWeakObjectPtr<ACH_Prisoner>> Marked;
-	FTimerHandle PayTimer;
 	float NextTremorAt = 0.f;
 	float StonesFallAt = 0.f;
 	/** Stones on their way down and when they arrive */

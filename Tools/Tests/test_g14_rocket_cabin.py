@@ -1,3 +1,5 @@
+# OUT OF DATE, does not run any more: the cabin room and its spots are gone since G-53, [E] at the console since G-269. The way through the rocket is
+# tried by test_g216_rocket_delivery.py, chairs and the red button by test_f5_05_rocket_seat.py.
 # G-14 - The finished rocket is a room of its own: [E] at the rocket's door (or at the console) teleports the
 # prisoner into the cabin room high above the silo, [E] at the cabin's door puts him back next to the console,
 # [E] on a chair seats him (boards). The server checks the distance it measures and a per-player rate.

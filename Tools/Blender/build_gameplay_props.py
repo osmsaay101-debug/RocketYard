@@ -172,30 +172,6 @@ def solitary_door():
     p.finish()
 
 
-def rocket_console():
-    p = Prop("SM_RocketConsole")
-    p.box(DARK, (-.05, 0, .42), (.60, 1.70, .06), bevel=.01)
-    for x in (-.28, .18):
-        for y in (-.78, .78):
-            p.box(STEEL, (x, y, .21), (.07, .07, .42))
-    p.box(STEEL, (-.05, 0, .88), (.62, 1.74, .07), bevel=.01)
-    for x in (-.28, .18):
-        for y in (-.78, .78):
-            p.box(STEEL, (x, y, .65), (.07, .07, .42))
-    p.box(DARK, (-.22, -.32, 1.16), (.28, .88, .52), (0, -10, 0), bevel=.02)
-    p.box(GLOW, (-.075, -.32, 1.20), (.012, .62, .30), (0, -10, 0), bevel=0)
-    p.box(YELLOW, (.27, 0, .88), (.015, 1.76, .075), bevel=0)
-    for i, m in enumerate((RED, GREEN, YELLOW)):
-        p.cyl(m, (.10, -.60 + .16 * i, .935), .035, .05, bevel=.006)
-    p.box(DARK, (.0, .52, .95), (.18, .20, .10), bevel=.01)
-    p.cyl(STEEL, (.02, .52, 1.12), .016, .32, (0, 22, 0), n=12)
-    p.cyl(RED, (.09, .52, 1.28), .038, .07, (0, 22, 0), bevel=.01)
-    p.box(WOOD, (-.05, .30, .50), (.40, .62, .10))
-    for i in range(3):
-        p.cyl(STEEL, (-.02, .12 + .17 * i, .60), .05, .10, bevel=.006, n=6)
-    p.finish()
-
-
 def washed_barrel():
     p = Prop("SM_WashedBarrel")
     n, h = 16, .80
@@ -245,5 +221,5 @@ def arm_table():
     p.finish()
 
 
-for fn in (trade_crate, quota_bin, cash_wad, solitary_door, rocket_console, washed_barrel, arm_table):
+for fn in (trade_crate, quota_bin, cash_wad, solitary_door, washed_barrel, arm_table):
     fn()

@@ -14,6 +14,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/OddityLocal.h"
+#include "WorkStations/Tuktuk.h"
 
 FName ACaveOddity::ShopRow(FName ItemId)
 {
@@ -27,6 +28,23 @@ ABrakeCart* ACaveOddity::CartForToilet(const ACH_Prisoner* Prisoner)
 	const ADailyCave* Cave = Hopper ? ADailyCave::Get(Prisoner->GetWorld()) : nullptr;
 	ABrakeCart* Cart = Cave ? Cave->GetCart() : nullptr;
 	return Cart && Cart->HasRoomForToilet() ? Cart : nullptr;
+}
+
+ATuktuk* ACaveOddity::TuktukForFind(const ACH_Prisoner* Prisoner, FVector& OutAt)
+{
+	const ACaveOddity* O = CarriedBy(Prisoner);
+	if (!O || O->IsLoot() || O->IsShop() || O->IsGoodsPiece())
+	{
+		return nullptr;
+	}
+	FVector Start, End;
+	Prisoner->GetInteractionTrace(Start, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(FindOnTuktuk), false, Prisoner);
+	Params.AddIgnoredActor(O);
+	FHitResult Hit;
+	ATuktuk* Tuktuk = Prisoner->GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) ? Cast<ATuktuk>(Hit.GetActor()) : nullptr;
+	OutAt = Hit.ImpactPoint;
+	return Tuktuk && Tuktuk->IsBedAt(Hit.ImpactPoint) && FMath::Abs(Tuktuk->GetSpeed()) < 60.f ? Tuktuk : nullptr;
 }
 
 bool ACaveOddity::TickShop()

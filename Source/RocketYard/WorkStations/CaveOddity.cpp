@@ -1449,7 +1449,11 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		{
 			return FText::FromString(FString::Printf(TEXT("[E] VAGONA KOY: %s"), *Upper(O->GetFindName()))); // G-241
 		}
-		if (Cave && !O->IsJunk() && !O->IsShop() && Cave->IsAtScale(Prisoner))
+		if (FVector At; TuktukForFind(Prisoner, At))
+		{
+			return FText::FromString(FString::Printf(TEXT("[E] TUKTUKA KOY: %s"), *Upper(O->GetFindName()))); // G-265
+		}
+		if (Cave && !O->IsJunk() && !O->IsShop() && ADailyCave::IsAtQuotaStand(Prisoner))
 		{
 			return FText::FromString(FString::Printf(TEXT("[E] SAT: %s (+$%d)"), *Upper(O->GetFindName()), O->GetValue()));
 		}
@@ -1582,15 +1586,26 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 				O->StowAt(Cart->GetChassis(), Cart->PlaceForToilet(O->HalfSize().Z));
 				O->Multicast_Fx(ECaveOddityFx::Thud, O->GetActorLocation(), 0.8f);
 			}
-			else if (Cave && !O->IsJunk() && !O->IsShop() && Cave->IsAtScale(Prisoner))
+			else if (FVector At; ATuktuk* Tuktuk = TuktukForFind(Prisoner, At)) // G-265
+			{
+				if (Tuktuk->Stow(O, Tuktuk->IsInside(At) ? &At : nullptr))
+				{
+					O->Multicast_Fx(ECaveOddityFx::Thud, O->GetActorLocation(), 0.8f);
+				}
+				else
+				{
+					OddLocal::Tell(Prisoner, TEXT("Tuktukta buna yer yok."), ENotifySeverity::Warning);
+				}
+			}
+			else if (Cave && !O->IsJunk() && !O->IsShop() && ADailyCave::IsAtQuotaStand(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
 			}
 			else
 			{
-				if (O->IsJunk() && Cave && Cave->IsAtScale(Prisoner))
+				if (O->IsJunk() && ADailyCave::IsAtQuotaStand(Prisoner))
 				{
-					OddLocal::Tell(Prisoner, TEXT("Kantarcı burnunu tuttu: buna kimse para vermez.")); // G-165
+					OddLocal::Tell(Prisoner, TEXT("Buna kimse para vermez.")); // G-165
 				}
 				O->PutDown();
 			}
@@ -1686,7 +1701,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	{
 	case ECaveOddity::Megaphone:  OddLocal::Tell(Prisoner, TEXT("Megafon elinde: konuşursan seni tüm ada duyar!"), ENotifySeverity::Warning); break;
 	case ECaveOddity::Drum:       OddLocal::Tell(Prisoner, TEXT("Her adımda çalar... gardiyanlar da duyar!"), ENotifySeverity::Warning); break;
-	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Vagona koyup yukarı itin, kantarda satılır.")); break;
+	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Vagona koyup yukarı çıkarın, tuktukla kota yerine götürün. Orada satılır.")); break;
 	case ECaveOddity::SeaMine:    OddLocal::Tell(Prisoner, TEXT("TİK TAK! Hemen denize fırlat!"), ENotifySeverity::Danger); break; // G-165
 	case ECaveOddity::SmokeBomb:  OddLocal::Tell(Prisoner, TEXT("Duman bombası elinde: fırlat, düştüğü yeri duman kaplasın.")); break; // G-240
 	case ECaveOddity::Sock:       OddLocal::Tell(Prisoner, TEXT("Kokusu üstüne siniyor... Gardiyan bile yaklaşmaz!"), ENotifySeverity::Warning); break;

@@ -96,19 +96,6 @@ def basket(st):
     return [(str(i.item_id), i.quantity, i.slot_index) for i in st.get_editor_property("secret_stash")]
 
 
-def furnace():
-    return S.get("furnace")
-
-
-def furnace_state(f):
-    return f.get_editor_property("queued_iron_ore"), f.get_editor_property("ready_metal_supports")
-
-
-def furnace_interact(delay=0.0):
-    """Server: the host uses the furnace ([E]), straight on the actor (no window gate on that path; the host stands at the furnace)."""
-    later(furnace(), "Interact %s" % T.pc(0).get_path_name(), delay)
-
-
 def c_cheat_button():
     p = panel(0)
     S["panel"] = p
@@ -157,69 +144,18 @@ def c_cheat_on():
     T.shot(0, "admin_panel_items_on")
 
 
-def s_prepare_furnace():
+def c_counts():
     T.pc(0).toggle_admin_panel()   # closes it (it is in the viewport)
-    found = T.actors(0, unreal.SmeltingFurnace)
-    T.check("the map has a smelting furnace", bool(found), "%d furnaces" % len(found))
-    if not found:
-        S["furnace"] = None
-        return
-    here = S["home"] = T.pawn(0).get_actor_location()
-    f = min(found, key=lambda a: (a.get_actor_location() - here).length())
-    S["furnace"] = f
-    # G-15: the furnace [E] now needs the user within 350 cm (server check), so the host stands at its mouth
-    T.pawn(0).set_actor_location(f.get_actor_location() + f.get_actor_forward_vector() * 170.0 + unreal.Vector(0.0, 0.0, 100.0), False, True)
-    q, r = furnace_state(f)
-    T.log("furnace %s at %s: queued=%d ready=%d" % (f.get_name(), f.get_actor_location(), q, r))
-    if r > 0:
-        T.log("furnace has %d metal ready: one [E] collects it first, so the ore path runs next" % r)
-        furnace_interact()
-
-
-def s_furnace_with_cheat():
-    T.check("the admin panel is closed before using the furnace", panel(0) is None)
     st = stash(T.pawn(0))
     counts = {"IronOre": st.count_item(False, "IronOre"), "Wood": st.count_item(False, "Wood"),
               "RocketFrame (contraband)": st.count_item(True, "RocketFrame")}
     T.check("cheat on: count_item gives 999 for IronOre, Wood and contraband RocketFrame",
             all(v == 999 for v in counts.values()), str(counts))
-    S["basket"] = basket(st)
-    T.log("host basket before the furnace: %s" % S["basket"])
-    f = furnace()
-    if not f:
-        return
-    S["q0"], S["r0"] = furnace_state(f)
-    T.check("furnace has no metal ready (the [E] uses ore)", S["r0"] == 0, "ready=%d" % S["r0"])
-    furnace_interact()
-
-
-def c_furnace_with_cheat():
-    # G-25: [E] puts one ore in, it melts by itself; with the cheat the basket pays nothing
-    st = stash(T.pawn(0))
-    now = basket(st)
-    T.check("cheat on: the furnace used nothing from the basket", now == S.get("basket"),
-            "before %s after %s" % (S.get("basket"), now))
-    f = furnace()
-    if not f:
-        return
-    q, r = furnace_state(f)
-    T.check("cheat on: [E] puts one ore in without any ore in the basket", q == S["q0"] + 1 and r == S["r0"],
-            "queued %d -> %d, ready %d -> %d" % (S["q0"], q, S["r0"], r))
-
-
-def s_back():
-    """At the furnace he is too far away for the client's world to have him."""
-    T.pawn(0).set_actor_location(S["home"], False, True)
 
 
 def c_off_in_client():
     hc = host_in_client()
     T.check("cheat off: the client's world sees it off too", hc is not None and not stash(hc).has_infinite_items(), hc.get_name() if hc else "host not found in client world")
-
-
-def furnace_idle():
-    f = furnace()
-    return f is None or furnace_state(f)[0] == 0
 
 
 def s_cheat_off():
@@ -232,27 +168,6 @@ def c_cheat_off():
     T.check("cheat off: the host's server stash has no infinite items", not st.has_infinite_items())
     ore = st.count_item(False, "IronOre")
     T.check("cheat off: IronOre count is the real count again", ore == S.get("ore0"), "%d (before %s)" % (ore, S.get("ore0")))
-    f = furnace()
-    S["no_ore_check"] = False
-    if not f:
-        return
-    if ore > 0:
-        T.log("no-ore furnace check skipped: the host holds %d IronOre, [E] would load it" % ore)
-        return
-    S["no_ore_check"] = True
-    S["q1"], S["r1"] = furnace_state(f)
-    S["basket1"] = basket(st)
-    furnace_interact()
-
-
-def c_furnace_no_ore():
-    f = furnace()
-    if f and S.get("no_ore_check"):
-        q, r = furnace_state(f)
-        T.check("cheat off, no ore: [E] at the furnace does nothing", q == S["q1"] and r == S["r1"],
-                "queued %d -> %d, ready %d -> %d" % (S["q1"], q, S["r1"], r))
-        now = basket(stash(T.pawn(0)))
-        T.check("cheat off, no ore: the basket did not change", now == S["basket1"], "before %s after %s" % (S["basket1"], now))
 
 
 steps = [
@@ -262,14 +177,9 @@ steps = [
     (0.5, c_before_cheat),
     (0.5, s_click_cheat),
     (1.0, c_cheat_on),
-    (0.7, s_prepare_furnace),     # closes the panel, collects ready metal if any
-    (1.0, s_furnace_with_cheat),
-    (1.0, c_furnace_with_cheat),
-    ("until", 10.0, furnace_idle, "the cheat's ore melted"),
+    (0.7, c_counts),
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
-    (1.0, c_furnace_no_ore),
-    (0.2, s_back),
     (2.0, c_off_in_client),
 ]
 

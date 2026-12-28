@@ -24,7 +24,6 @@
 #include "Escape/RocketChair.h"
 #include "Escape/RocketDelivery.h"
 #include "Escape/RocketLaunchButton.h"
-#include "Escape/RocketSiteBase.h"
 #include "Player/CashPickupActor.h"
 #include "Props/GymWeight.h"
 #include "Sports/SportsScoreboard.h"
@@ -38,7 +37,6 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/SeaShark.h"
-#include "WorkStations/SmeltingFurnace.h"
 #include "WorkStations/ToolBench.h"
 #include "WorkStations/Tuktuk.h"
 
@@ -72,7 +70,6 @@ namespace KeyNames
 			{ ARocketChair::StaticClass(), TEXT("Sandalye") },
 			{ ARocketDelivery::StaticClass(), TEXT("Yük") },
 			{ ARocketLaunchButton::StaticClass(), TEXT("Kalkış Düğmesi") },
-			{ ARocketSiteBase::StaticClass(), TEXT("Roket Paneli") },
 			{ ACashPickupActor::StaticClass(), TEXT("Para") },
 			{ ASportsScoreboard::StaticClass(), TEXT("Maç") },
 			{ ACaveHopper::StaticClass(), TEXT("Hazne") },
@@ -86,8 +83,6 @@ namespace KeyNames
 			{ AFishingBobber::StaticClass(), TEXT("Balık") },
 			{ AQuotaDropoffActor::StaticClass(), TEXT("Kota Kutusu") },
 			{ ASeaShark::StaticClass(), TEXT("Köpekbalığı") },
-			{ ASmeltingFurnace::StaticClass(), TEXT("Taş Ocağı") },
-			{ ASmeltingBellows::StaticClass(), TEXT("Taş Ocağı") },
 			{ AToolBench::StaticClass(), TEXT("Alet Tezgahı") },
 		};
 		return List;

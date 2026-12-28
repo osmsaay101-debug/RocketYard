@@ -3,7 +3,7 @@
 # client only (the host, standing next to it, sees nothing), with the station's title, its meters and the controls as
 # key caps. Stepping back ([E] / Esc) or putting the tool away fades it out.
 #   1) a station without HUD state (the G-15 test station): the fallback panel (its name, the hint as key caps)
-#   2) the rocket assembly: G-120, only a thin line of controls: it opens and closes
+#   2) (the rocket: nobody works at its panel any more, G-269; the fitting games have a test of their own, test_g216_rocket_delivery.py)
 #   3) a tool job: the fishing rod being charged (no station): OLTA ...
 #   4) the cell lock (the client locked up): G-120, only a thin line of controls: it opens and closes
 #   5) visual pass: the HOST works the rod, the arm wrestle table (client on the other
@@ -174,32 +174,6 @@ def s_test_begin():
     later(S["test_station"], "Interact %s" % client_ctrl().get_path_name())
 
 
-# ---------------------------------------------------------------- 2) rocket assembly
-
-def site(k=0):
-    return T.actors(k, unreal.RocketSiteBase)[0]
-
-
-def s_rig():
-    if S.get("test_station"):
-        S["test_station"].destroy_actor()
-    st = site(0)
-    stages = sorted([getattr(unreal.RocketStage, n) for n in dir(unreal.RocketStage) if n.startswith("STAGE")], key=lambda e: e.value)
-    st.set_editor_property("current_stage", stages[0])
-    gs = G.get_game_state(T.world(0))
-    owned = list(gs.get_editor_property("rocket_parts_owned"))
-    owned.append("RocketFrame")
-    gs.set_editor_property("rocket_parts_owned", owned)
-    at = st.get_actor_location()
-    move_client(at + st.get_actor_forward_vector() * 170.0 + V(0, 0, 100))
-    spawn(0).set_actor_location(at + st.get_actor_forward_vector() * 330.0 + V(0, 0, 100), False, True)
-
-
-def s_rig_begin():
-    look(1, site(0).get_actor_location() + V(0, 0, 90))
-    later(site(0), "Interact %s" % client_ctrl().get_path_name())
-
-
 # ---------------------------------------------------------------- 3) tool job (fishing rod charge)
 
 def s_rod():
@@ -336,11 +310,6 @@ steps = [
     (0.6, guard(panel_checks("test station", "TACTILE TEST", 0, fallback=True))),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "test station panel gone"), (0.0, guard(hidden_check("test station"))),
-    # 2) rocket assembly
-    (0.5, guard(s_rig)), (1.2, guard(s_rig_begin)),
-    ("until", 4.0, cond(lambda: station(1) == site(1) and up(1)), "rocket controls up"),
-    (0.3, guard(cancel)),
-    ("until", 4.0, cond(lambda: gone(1)), "rocket panel gone"), (0.0, guard(hidden_check("rocket assembly"))),
     # 3) tool job
     (0.5, guard(s_rod)), (1.0, guard(s_rod_charge)),
     ("until", 4.0, cond(tool_up), "rod panel up"),

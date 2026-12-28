@@ -6,11 +6,13 @@ G-216: how the rocket's parts come and where they are fitted from. Everything st
   cargo      SM_RocketCargo_01..12, the parts as one prisoner carries them (T_RocketCargo)
   heli       SM_DropHeli_Body, _Rotor, _Tail (T_DropHeli)
   drop       SM_RocketDrop_Pallet, _Net, _Chute, _ChuteDown, _Flare (T_RocketDrop)
+  bars       G-270: only RocketScaffold_bars.json, where the scaffold's bars are, for the collision (scaffold writes it too)
 
   blender -b --factory-startup -P build_rocket_delivery_g216.py -- <one of these words> [q=0.25] [pics=<folder>] [work=<folder>]
 
 Metres; Unreal gets (x, -y, z). The scaffold is written in Unreal's axes and turned over by write().
 """
+import json
 import os
 import sys
 
@@ -387,13 +389,36 @@ def polar(r, deg, z):
     return Vector((r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)), z))
 
 
-def scaffold():
+# G-270: the round pieces a body bumps into, with their radius, and how far their middle lies under the line they are drawn along
+ROUND = {"poleA": (0.054, 0), "poleB": (0.055, 0), "railA": (0.031, 0), "railB": (0.031, 0), "ptube": (0.042, 0), "ptube2": (0.042, 0),
+         "tubeA": (0.024, 0), "tubeB": (0.024, 0), "tubeC": (0.024, 0), "slack": (0.020, 0.030)}
+
+
+def bars_of(items):
+    """Every bar as it lies in the model, for the import: Unreal centimetres. round: ends and radius; flat (the sides of the stairs): middle, axes, half sizes"""
+    out = {"round": [], "flat": []}
+    for tag, how in items:
+        if tag not in ROUND and tag != "string":
+            continue
+        L, cm = LEN[tag], lambda v: [round(100 * x, 2) for x in v]
+        if tag == "string":
+            q = how.to_3x3().normalized()
+            out["flat"].append({"at": cm(how @ Vector((0, 0, -0.021))), "x": list(q.col[0]), "z": list(q.col[2]), "half": cm(((how.to_3x3() @ Vector((L / 2, 0, 0))).length, 0.105, 0.021))})
+        else:
+            r, low = ROUND[tag]
+            out["round"].append({"a": cm(how @ Vector((-L / 2, 0, -low))), "b": cm(how @ Vector((L / 2, 0, -low))), "r": round(100 * r, 2)})
+    return out
+
+
+def scaffold(look=True):
+    """look False: only where its bars are"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     Part.lite = 2
     s = Detail("RocketScaffold", 216)
     pieces(s)
-    s.bake(int(4096 * Q), 24 if Q == 1 else 6)
-    see(s)
+    if look:
+        s.bake(int(4096 * Q), 24 if Q == 1 else 6)
+        see(s)
     rng = random.Random(77)
     u, pick = rng.uniform, rng.choice
     it, glow, lamps = [], [], []
@@ -569,7 +594,7 @@ def scaffold():
     p = polar(OUTER / math.cos(PI / 8), 247.5, 0)                                    # a hoist at the back
     d = p.normalized()
     top = DECKS[2] + 0.92
-    it.append(run("poleA", p - d * 0.35 + UP * top, p + d * 1.15 + UP * (top + 0.22)))
+    it.append(run("poleA", p - d * 0.08 + UP * top, p + d * 1.15 + UP * (top + 0.22)))
     it.append(run("tubeA", p + UP * (top - 0.75), p + d * 0.75 + UP * (top + 0.10)))
     e = p + d * 1.02 + UP * (top + 0.14)
     it.append(("lash", T(e) @ axes(d.cross(UP), UP, d) @ Matrix.Diagonal((0.95, 0.95, 0.8, 1))))
@@ -580,7 +605,8 @@ def scaffold():
     it.append(("hook", T(w - UP * 3.08)))
     it.append(("bucket", T(w - UP * 3.22) @ R(0.4, 4, "Z")))
     it.append(("bucket", T((6.71, -0.73, DECKS[1] + 0.93))))
-    ob = write(s, "SM_RocketScaffold", it, glow)
+    bars = {"SM_RocketScaffold": bars_of(it)}
+    ob = write(s, "SM_RocketScaffold", it, glow) if look else None
     print("[G216] lantern flames (Unreal cm):", ["(%.0f, %.0f, %.0f)" % tuple(100 * c for c in p) for p in lamps])
 
     flaps = []
@@ -595,7 +621,7 @@ def scaffold():
         for y in (-W * 0.30, W * 0.30):
             f.append(("hinge", T((0, y, 0))))
         f.append(("ring", T((L - 0.20, 0, 0))))
-        for y in (-W / 2 + 0.022, W / 2 - 0.022):                                  # a rope rail on both long sides, none across the ends
+        for y in (-W / 2 + 0.022, W / 2 - 0.022):                                  # a rope rail on both long sides
             xs = [0.09, L - 0.07] if L < 1.5 else [0.09, L / 2, L - 0.07]
             tips = [Vector((x + u(-0.012, 0.012), y, 0.90)) for x in xs]
             for j, (x, q) in enumerate(zip(xs, tips)):
@@ -607,8 +633,18 @@ def scaffold():
                 for (x0, q0), (x1, q1) in zip(zip(xs, tips), zip(xs[1:], tips[1:])):
                     a, b = (Vector((x, y, 0)).lerp(q, h / 0.90) for x, q in ((x0, q0), (x1, q1)))
                     f.append(run("slack", a, b, sz=u(0.9, 1.4)))
+        if i > 0:                                                                  # G-270: nothing lies beyond the ends of planks 2 and 3: two ropes there too
+            for h, sz in ((0.85, 1.0), (0.46, 1.3)):
+                f.append(run("slack", (L - 0.07, -W / 2 + 0.022, h), (L - 0.07, W / 2 - 0.022, h), sz=sz))
         f = [(("lash_t" if tag == "lash" and q % 3 == 0 else tag), how) for q, (tag, how) in enumerate(f)]
-        flaps.append(write(s, "SM_RocketFlap_%d" % (i + 1), f))
+        bars["SM_RocketFlap_%d" % (i + 1)] = bars_of(f)
+        if look:
+            flaps.append(write(s, "SM_RocketFlap_%d" % (i + 1), f))
+    with open(os.path.join(road.OUT, "RocketScaffold_bars.json"), "w", newline="\n") as out:
+        json.dump(bars, out, separators=(",", ":"))
+    print("[G270] bars:", {k: (len(v["round"]), len(v["flat"])) for k, v in bars.items()})
+    if not look:
+        return
     ground = bpy.data.objects.new("ground", bpy.data.meshes.new("ground"))
     g = bmesh.new()
     bmesh.ops.create_grid(g, x_segments=1, y_segments=1, size=14)
@@ -1654,4 +1690,4 @@ def heli():
 
 if __name__ == "__main__":
     for word in WORDS:
-        {"floors": floors, "scaffold": scaffold, "cargo": cargo, "heli": heli, "drop": drop}[word]()
+        {"floors": floors, "scaffold": scaffold, "bars": lambda: scaffold(False), "cargo": cargo, "heli": heli, "drop": drop}[word]()

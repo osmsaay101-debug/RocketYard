@@ -476,7 +476,7 @@ float FDailyCaveLayout::StationRockAt(const FVector& P) const
 	const FVector N = P + FVector(371.0, 1190.0, 0.0); // the same rock every day
 	const float Rough = 34.f * CaveWaves(N, 135.f) + 15.f * CaveWaves(N, 47.f);
 	// The shaft leaves the ceiling of the hall and ends in the station
-	const float Shaft = FMath::Max3(Plan(0.f, 208.f, 190.f, 60.f) - 0.6f * Rough, 330.f - Z, Z - (StationZ + 505.f)); // room for somebody on the cage's roof
+	const float Shaft = FMath::Max3(Plan(0.f, 208.f, 340.f, 60.f) - 0.6f * Rough, 330.f - Z, Z - (StationZ + 505.f)); // room for somebody on the cage's roof
 	if (bStationInRoom)
 	{
 		return Shaft;
@@ -995,8 +995,8 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 	if (bStationInRoom)
 	{
 		// From the beam of the front one of the two timber frames that carry the winch
-		AddLamp(FVector(100.0, -184.0, StationZ + 416.f), false, INDEX_NONE);
-		AddLamp(FVector(100.0, 184.0, StationZ + 416.f), false, INDEX_NONE);
+		AddLamp(FVector(100.0, -240.0, StationZ + 416.f), false, INDEX_NONE);
+		AddLamp(FVector(100.0, 240.0, StationZ + 416.f), false, INDEX_NONE);
 	}
 	else
 	{

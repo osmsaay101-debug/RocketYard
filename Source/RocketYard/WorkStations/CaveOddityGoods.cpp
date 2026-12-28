@@ -33,7 +33,6 @@
 #include "WorkStations/FishSurgery.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
-#include "WorkStations/SmeltingFurnace.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/VoxelMineGrid.h"
@@ -907,8 +906,8 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	{
 		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
 	}
-	static const FName Wood(TEXT("Wood")), Ore(TEXT("IronOre")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
-	bool bTakes = At && Item.ItemId == Ore && At->IsA<ASmeltingFurnace>();
+	static const FName Wood(TEXT("Wood")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
+	bool bTakes = false;
 	if (const AVoxelMineGrid* Grid = Cast<AVoxelMineGrid>(At); Grid && (Item.ItemId == Wood || Item.ItemId == Fat || Item.ItemId == Metal))
 	{
 		bTakes = Grid->IsGhostSupportComponent(Hit.GetComponent());
