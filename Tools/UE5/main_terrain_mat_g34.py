@@ -8,6 +8,7 @@ import unreal
 
 import place_dorm_island_g29 as g29
 import place_dorm_west_g27 as base
+import shore_waves_g271 as shore
 
 MEL = unreal.MaterialEditingLibrary
 TILES = {"Gr": "IslandGrass", "Di": "Dirt", "Sa": "BeachSand", "We": "WetSand", "Sc": "Dirt", "Rx": "CliffRock", "Ry": "CliffRock"}
@@ -26,7 +27,7 @@ CODE = """
     T##o = float2(0.92 + clamp((dot(T##c, float3(0.35, 0.45, 0.2)) / T##_AV - 1.0) * T##_UP, -0.4, 0.08), T##_RO); [branch] if (Fine > 0.0) { \\
     T##n = UnpackNormalMap(T##_N.SampleGrad(SS, uv, gx, gy)).xy * Fine; } }
 #define EMPTY(T) float3 T##c = 0; float2 T##n = 0, T##o = float2(0.92, 0.88);
-float3 N0 = normalize(VN), DX = ddx(P), DY = ddy(P);
+""" + shore.STEPS + """float3 N0 = normalize(VN), DX = ddx(P), DY = ddy(P);
 float Fine = 1.0 - smoothstep(2000.0, 3600.0, Dist), Z = P.z;
 float3 col = 0, off = 0; float rough = 0.9, ao = 1, spec = 0.1, k = 0;
 EMPTY(Gr) EMPTY(Di) EMPTY(Sa) EMPTY(We) EMPTY(Sc) EMPTY(Rx) EMPTY(Ry)
@@ -102,6 +103,10 @@ float3 rc = 0, rn = 0; float rr = 1, ra = 1, wetr = 0;
     col *= lerp(1.0, float3(0.74, 0.75, 0.70), R01(Far.r, 0.42, 0.80));                          // big soft patches hide the tiles
 }
 col = lerp(col, rc, k); off = lerp(off, rn, k); rough = lerp(rough, rr, k); ao = lerp(ao, ra, k); spec = lerp(spec, 0.15 + 0.25 * wetr, k);
+[branch] if (UseSand > 0.5 && Z < 250.0 && k < 0.95)                                            // G-271: the waves
+{
+    """ + shore.WAVE + "#define ON (1.0 - k)\n" + shore.SAND + """
+}
 Normal = normalize(N0 + off);
 Rough = rough; Occ = ao; Spec = spec;
 return col;
@@ -155,6 +160,7 @@ def build(mats, texs):
         g.link(g.val(1.0), s, "True")
         g.link(g.val(0.0), s, "False")
         inp.append((name, s, ""))
+    inp += shore.add_inputs(g)
     c = g.node("Custom", -100, code="".join("#define %s_AV %.4f\n#define %s_UP %.3f\n#define %s_RO %.2f\n" % (k, RELIEF[t][0], k, RELIEF[t][1], k, RELIEF[t][2]) for k, t in TILES.items()) + "".join("#define %s %.1f\n" % q for q in SIZE.items()) + CODE, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="MainTerrain")
     ins = []
     for name, _, _ in inp:
