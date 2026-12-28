@@ -1,7 +1,7 @@
 """
 G-35, fishing cove: SM_Fish_GrandPier, SM_Fish_ShackAndRack, SM_Fish_CratesAndRods.
 
-  blender.exe --background --factory-startup --python build_workzones_g35_fish.py -- [Pier Shack Crates] [tex=512]
+  blender.exe --background --factory-startup --python build_workzones_g35_fish.py -- [Pier Shack Crates Scrap] [tex=512]
 
 Places are those of the old meshes (build_main_workzones.py). The pier looks along x: the arch at x = -7.2 stands on the beach,
 the sand covers the deck up to about x = 1.5, the sea end is at x = +8. G-199: the pier has no ropes any more. Players stand at z = 0.12 (collision box), sea at z = -0.9.
@@ -419,5 +419,149 @@ def Crates(tex):
     a.finish(tex=tex, cam=(0.6, -1.2, 0.7))
 
 
+def Scrap(tex):
+    """G-251: what lies in the bait shack: a floor of old deck planks, the front half of a wrecked rowing boat, a keel with its last
+    ribs, planks, a rudder, oars and an anchor. Same pivot as the shack (the window looks along +x); the way in and the middle stay free."""
+    a = Zone("SM_Fish_BoatScrap", 11)
+    st = lambda v, e: abs(v) ** e
+    # floor
+    with a.dens(0.8):
+        for k in range(5):
+            with a.part("d%d" % k, (-1.19, -1.44 + 0.171 * k, 0.022)):
+                n0 = len(a.bm.faces)
+                a.box((3.88, 0.163, 0.034), (0, 0, 0), ("deck", "deck2", "deck", "wood_weathered", "deck2")[k], bevel=0.005, warp=0.004, cuts=3)
+                a.low(n0, (0, 0, -1), 0.05)
+                for x in (-1.85, -0.95, 0.0, 0.95, 1.85):
+                    for s in (-0.05, 0.05):
+                        a.dot((x + a.u(-0.02, 0.02), s, 0.0175), r=0.007)
+        for k in range(5, 18):
+            j = (k * 3 + k // 5) % 5
+            a.again("d%d" % j, (-1.19 + a.u(-0.004, 0.004), -1.44 + 0.171 * k, 0.022 + a.u(-0.002, 0.002)), (0, 0, 0), (a.rng.choice((1, -1)), a.rng.choice((1, -1)), 1))
+    F = 0.04  # top of the floor
+
+    # the front half of a rowing boat: stem at the back wall, broken end towards the window; lists to the room
+    L = 1.95
+    half = lambda s: 0.55 * (1 - st(s, 2.6)) ** 0.75
+    sheer = lambda s: 0.50 + 0.17 * s * s
+    keel = lambda s: 0.03 + 0.34 * st(s, 5)
+
+    def hull(s, t, out=0.0):
+        q = t * PI / 2
+        b, z0, z1 = half(s), keel(s), sheer(s)
+        y, z = b * math.sin(q) ** 0.85, z0 + (z1 - z0) * (1 - math.cos(q)) ** 0.8
+        n = Vector((0, (z1 - z0) * math.sin(q) + 0.05, -b * math.cos(q) - 0.02)).normalized() * out
+        return (1 - s) * L + 0.05, y + n.y, z + n.z
+    with a.at((-3.02, 0.86, F + 0.015), (-0.13, 0, -0.03)):
+        T_ = [0.0, 0.26, 0.46, 0.64, 0.81, 1.0]
+        for side in (1, -1):
+            for i in range(5):
+                gaps = [(0.02 + a.u(0, 0.10), 1.0)]
+                if side == -1 and i == 2:
+                    gaps = [(0.06, 0.30), (0.52, 1.0)]                             # a strake is stove in on the side of the room
+                if side == 1 and i == 3:
+                    gaps = [(0.24, 1.0)]
+                for u0, u1 in gaps:
+                    ph = a.u(0, 6)
+
+                    def strake(u, v, u0=u0, u1=u1, i=i, side=side, ph=ph):
+                        rag = lambda e: 0.030 * math.sin(9 * v + ph) + 0.018 * math.sin(23 * v + ph * 2) if e else 0.0
+                        s = u0 + rag(True) * (1 - u) ** 6 + (u1 - u0) * u + (rag(True) * u ** 6 if u1 < 1 else 0)
+                        t = T_[i] + (T_[i + 1] - T_[i] + 0.035) * v
+                        x, y, z = hull(min(max(s, 0.0), 0.995), min(t, 1.0), 0.011 * (1 - v))
+                        return x, side * y, z
+                    a.shell(strake, 12, 3, 0.013, "white_board" if i == 4 else "teal_board")
+            a.tube([(lambda p: (p[0], side * (p[1] + 0.004), p[2] + 0.008))(hull(s, 1.0)) for s in (0.14 if side > 0 else 0.03, 0.2, 0.35, 0.5, 0.65, 0.78, 0.88, 0.95, 0.99)], 0.021, "wood_weathered", segs=6)
+            for k, s in enumerate((0.10, 0.27, 0.44, 0.61, 0.78)):                # ribs
+                top = 0.98 if (k, side) not in ((1, -1), (0, 1)) else 0.66
+                a.tube([(lambda p: (p[0], side * p[1], p[2]))(hull(s, 0.05 + (top - 0.05) * j / 6, -0.022)) for j in range(7)], 0.015, "wood_pale" if k % 2 else "wood_weathered", segs=5)
+        a.tube([(L * (1 - s) + 0.05 - 0.012, 0, keel(s) - 0.012) for s in (0.0, 0.25, 0.5, 0.7, 0.85, 0.94)] + [(0.045, 0, 0.36), (0.028, 0, 0.52), (0.02, 0, 0.74)], 0.027, "wood_dark", segs=6)
+        a.beam((L + 0.13, 0.0, 0.035), (0.75, 0, 0.055), 0.10, 0.03, "wood_dark", bevel=0.005)
+        for s, w in ((0.36, 0.97), (0.83, 0.92)):                                  # a seat, and the little deck at the bow
+            b = half(s) * w
+            z = 0.40 if s < 0.5 else 0.56
+            a.box((0.19 if s < 0.5 else 0.24, 2 * b * (1.0 if s < 0.5 else 0.9), 0.022), (L * (1 - s) + 0.05, 0, z), "wood_weathered", rot=(0, 0, 0.03), bevel=0.004, warp=0.002, cuts=1)
+        a.tube([(0.07 + 0.035 * math.cos(g), 0.035 * math.sin(g), 0.665) for g in [2 * PI * k / 10 for k in range(10)]], 0.007, "steel_rusty", segs=5, closed=True)
+
+        def net(u, v):                                                             # an old net over the side
+            w = -0.05 + 1.02 * v
+            y = -0.06 - 0.62 * min(w, 0.72) - 0.05 * math.sin(5 * u + 1) * v
+            z = 0.455 + 0.10 * math.sin(PI * min(1, w * 1.25)) - (0.62 * max(0.0, w - 0.62)) / 0.4 * 0.42 + 0.02 * math.sin(15 * u + 3 * v)
+            return 1.02 + 0.62 * (u - 0.5) * (1 + 0.25 * v) + 0.03 * math.sin(6 * v), y, z
+        a.shell(net, 14, 10, 0.007, "net")
+        for j, (x, y, z) in enumerate(((0.86, -0.54, 0.60), (1.05, -0.62, 0.36), (1.22, -0.55, 0.57), (0.95, -0.17, 0.53), (1.18, -0.24, 0.55))):
+            a.sphere(0.055, (x, y, z), ("float_o", "float_w")[j % 2], (1.25, 1, 1), u=9, v=6)
+        for k in range(4):                                                         # a coil of rope in the bottom
+            r = 0.15 - 0.018 * k
+            a.tube([(1.62 + r * math.cos(g), 0.02 + r * math.sin(g), 0.115 + 0.022 * k + 0.004 * math.sin(3 * g)) for g in [2 * PI * j / 14 for j in range(14)]], 0.013, "rope_old", segs=5, closed=True)
+    for x, y, r in ((-2.55, 0.42, 0.5), (-1.55, 0.40, -0.3)):                      # chocks under the bilge
+        a.box((0.10, 0.20, 0.09), (x, y, F + 0.045), "wood_dark", rot=(0, 0, r), bevel=0.006)
+
+    # a keel with its last ribs, along the other wall
+    with a.at((-3.0, -1.12, F), (0.10, 0, 0.02)):
+        a.beam((0.0, 0, 0.055), (2.15, 0, 0.055), 0.085, 0.11, "wood_dark", bevel=0.008)
+        a.tube([(0.03, 0, 0.09), (-0.02, 0, 0.24), (-0.035, 0, 0.46), (-0.01, 0, 0.70)], 0.045, "wood_dark", segs=6)
+        for k in range(7):
+            x = 0.22 + 0.27 * k
+            wide = 0.34 * (1 - 0.35 * (1 - k / 6) ** 2)
+            for s in (1, -1):
+                hi = [0.70, 0.62, 0.74, 0.30, 0.66, 0.52, 0.18][k] if s > 0 else [0.62, 0.70, 0.45, 0.66, 0.24, 0.60, 0.40][k]
+                pts = [(x, s * wide * math.sin(q) ** 0.8, 0.115 + 0.62 * (1 - math.cos(q)) ** 0.9) for q in [PI / 2 * 1.02 * j / 8 for j in range(9)]]
+                pts = [p for p in pts if p[2] <= hi + 0.05]
+                if len(pts) > 1:
+                    a.tube(pts, 0.021, "wood_weathered" if (k + s) % 3 else "wood_grey", segs=5)
+            a.box((0.055, 0.30 if k else 0.18, 0.045), (x, 0, 0.13), "wood_grey", bevel=0.005)
+            a.bolt((x, 0, 0.153), r=0.012)
+
+        def rest(u, v):                                                            # one plank still hangs on the ribs
+            q = 1.12 + 0.24 * v
+            return 0.12 + 1.45 * u + 0.03 * math.sin(11 * v) * (u - 0.5) * 2, -0.365 * (0.80 + 0.2 * min(1, u * 1.6)) * math.sin(q) ** 0.8 - 0.012, 0.115 + 0.62 * (1 - math.cos(q)) ** 0.9 - 0.05 * u
+        a.shell(rest, 9, 2, 0.016, "teal_board")
+
+    # planks of the hull against the wall of the counter side, a rudder
+    wallm = axes((0, 0, 1), (1, 0, 0), (0, 1, 0))                                  # leaning on the wall at -y: along = up, out = +y
+    for k, (x, h, w, m, lean, side) in enumerate(((-0.72, 1.72, 0.15, "teal_board", 0.16, 0.05), (-0.54, 1.38, 0.17, "wood_grey", 0.17, -0.04), (-0.36, 1.95, 0.14, "teal_board", 0.14, 0.03),
+                                                  (-0.20, 1.15, 0.16, "white_board", 0.20, 0.09))):
+        foot = -1.46 + h * math.sin(lean)
+        with a.at((x, foot - 0.5 * h * math.sin(lean), F + 0.5 * h * math.cos(lean)), rot4((lean, side, 0)) @ wallm):
+            n0 = len(a.bm.faces)
+            board(a, h, w, 0.02, m, nails=(-h * 0.4, h * 0.1), warp=0.006, back="wood_weathered", back_dens=0.4)
+            sp = [(h / 2 - 0.004, -w / 2 + 0.004), (h / 2 + 0.07, -w * 0.30), (h / 2 + 0.015, -w * 0.12), (h / 2 + 0.11, w * 0.10), (h / 2 + 0.02, w * 0.28), (h / 2 + 0.05, w * 0.42), (h / 2 - 0.004, w / 2 - 0.004)]
+            for p, q in zip(sp[:-1], sp[1:]):                                      # splinters where it broke
+                a.beam((h / 2 - 0.02, (p[1] + q[1]) / 2, 0), (max(p[0], q[0]), (p[1] + q[1]) / 2 + 0.004, 0), abs(q[1] - p[1]) * 0.8, 0.013, "wood_pale", up=(0, 0, 1), bevel=0.002)
+    with a.at((0.20, -1.30, F), (0.13, 0, 0)):                                     # rudder
+        a.loft([[(sx * w + dx, sy * 0.016, z) for sx, sy in ((1, -0.4), (1, 0.4), (0, 1), (-1, 0.4), (-1, -0.4), (0, -1))] for z, w, dx in ((0.0, 0.10, 0.03), (0.06, 0.16, 0.03), (0.30, 0.17, 0.02), (0.52, 0.13, 0.0), (0.66, 0.065, -0.03), (1.05, 0.045, -0.045), (1.10, 0.04, -0.045))], "white_board")
+        for z in (0.22, 0.62):
+            a.box((0.20, 0.045, 0.03), (-0.06, 0, z), "steel_rusty", bevel=0.003)
+            a.cyl(0.013, 0.12, (-0.165, 0, z + 0.03), "steel_rusty", segs=7)
+        a.beam((-0.06, 0, 1.06), (0.36, 0.015, 1.13), 0.035, 0.03, "wood_pale", bevel=0.005)
+
+    # oars against the other wall, one of them snapped; an anchor and its rope
+    def oar(h, blade=True):
+        a.limb((0, 0, 0.0), (0, 0, h), 0.021, 0.024, "wood_pale", wob=0.004, n=3, segs=7)
+        if blade:
+            a.loft([[(sx * w, sy * 0.011, h + z) for sx, sy in ((1, -0.4), (1, 0.4), (0, 1), (-1, 0.4), (-1, -0.4), (0, -1))] for z, w in ((-0.05, 0.023), (0.10, 0.06), (0.32, 0.078), (0.56, 0.07), (0.60, 0.055))], "teal_board")
+            a.lathe([(0.027, 0.62 * h), (0.031, 0.63 * h), (0.031, 0.74 * h), (0.027, 0.75 * h)], (0, 0, 0), "rope_old", segs=7)
+    with a.at((-0.62, 1.16, F), (-0.155, 0.03, 0)):
+        oar(1.55)
+    with a.at((-0.40, 1.20, F), (-0.18, -0.06, 0.4)):
+        oar(1.02, False)
+        for j in range(4):
+            g = j * 1.6
+            a.beam((0.009 * math.cos(g), 0.009 * math.sin(g), 0.98), (0.016 * math.cos(g), 0.016 * math.sin(g), 1.05 + 0.04 * (j % 3)), 0.012, 0.009, "wood_pale", bevel=0.001)
+    with a.at((0.32, 1.05, F), (-0.30, 0, 0.5)):                                   # anchor
+        a.beam((0, 0, 0.10), (0, 0, 0.78), 0.045, 0.030, "steel_rusty", up=(0, 1, 0), bevel=0.006)
+        a.tube([(0.30 * math.sin(g), 0, 0.36 - 0.30 * math.cos(g)) for g in [-1.25 + 2.5 * k / 10 for k in range(11)]], 0.026, "steel_rusty", segs=7)
+        for s in (1, -1):
+            a.loft([[(s * (0.285 - 0.05 * q) + sx * 0.012, sy * 0.055 * (1 - q), 0.27 + 0.13 * q) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))] for q in (0.0, 0.5, 0.95)], "steel_rusty")
+        a.cyl(0.014, 0.50, (0, 0, 0.70), "steel_rusty", rot=(PI / 2, 0, 0), segs=7)
+        a.tube([(0.045 * math.cos(g), 0, 0.825 + 0.045 * math.sin(g)) for g in [2 * PI * k / 10 for k in range(10)]], 0.009, "steel_rusty", segs=5, closed=True)
+    for k in range(5):
+        r = 0.17 - 0.012 * (k % 3)
+        a.tube([(-0.02 + r * math.cos(g), 0.82 + r * math.sin(g), F + 0.014 + 0.023 * k + 0.004 * math.sin(2 * g + k)) for g in [2 * PI * j / 14 for j in range(14)]], 0.0125, "rope_old", segs=5, closed=True)
+    a.finish(tex=tex, cam=(1.1, -0.35, 0.9))
+    look("Fish_Scrap_window", (1.4, 0.0, 1.75), (-1.6, 0.0, 0.3), 20)
+    look("Fish_Scrap_back", (-2.6, -0.1, 1.7), (-0.5, 0.1, 0.4), 18)
+
+
 if __name__ == "__main__":
-    run(dict(Pier=(Pier, 2048), Shack=(Shack, 2048), Crates=(Crates, 1024)))
+    run(dict(Pier=(Pier, 2048), Shack=(Shack, 2048), Crates=(Crates, 1024), Scrap=(Scrap, 2048)))

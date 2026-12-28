@@ -133,7 +133,7 @@ bool FRYCheckpointWallTest::RunTest(const FString& Parameters)
 		{
 			return true;
 		}
-		TestEqual(TEXT("four walls at the checkpoint, one over the stand"), Bridge.Walls.Num(), RYCheckpointWall::GetBoxes().Num() + 1);
+		TestEqual(TEXT("the walls at the checkpoint, one over the stand"), Bridge.Walls.Num(), RYCheckpointWall::GetBoxes().Num() + 1);
 
 		const FCollisionShape Man = FCollisionShape::MakeCapsule(34.f, 88.f), GuardBody = FCollisionShape::MakeCapsule(44.f, 90.f), Piece = FCollisionShape::MakeSphere(24.f);
 		struct FWay
@@ -177,8 +177,26 @@ bool FRYCheckpointWallTest::RunTest(const FString& Parameters)
 			AddInfo(TEXT("in the way: ") + What);
 		}
 		const FBox Inside[] = { FBox(FVector(2700.0, -15200.0, 300.0), FVector(3835.0, -13500.0, 695.0)), FBox(FVector(3800.0, -14680.0, 300.0), FVector(8900.0, -14120.0, 700.0)) };
+		// G-256: over the table beside the detector, from its top up to the hall's roof
+		int32 OverTable = 0;
+		bool bTableShut = true, bThingShut = true;
+		for (double Feet = 520.0; Feet < 640.0; Feet += 20.0)
+		{
+			const FVector West(3340.0, -14108.0, Feet + 90.0), East(3690.0, -14108.0, Feet + 90.0);
+			++OverTable;
+			bTableShut &= Bridge.IsShut(West, East, Man, ECC_Pawn, true) && Bridge.IsShut(East, West, Man, ECC_Pawn, true);
+			bThingShut &= Bridge.IsShut(West, East, Piece, ECC_PhysicsBody, true);
+		}
+		TestTrue(TEXT("nobody gets over the table"), OverTable > 0 && bTableShut);
+		TestTrue(TEXT("nothing is thrown over the table"), bThingShut);
+		TestTrue(TEXT("nothing is handed over the table"), RYCheckpointWall::IsBetween(FVector(3380.0, -14108.0, 510.0), FVector(3560.0, -14108.0, 520.0)));
+		TestFalse(TEXT("through the detector"), RYCheckpointWall::IsBetween(FVector(3380.0, -14300.0, 510.0), FVector(3560.0, -14300.0, 520.0)));
 		for (const UPrimitiveComponent* Wall : Bridge.Walls)
 		{
+			if (Wall->Bounds.GetBox().IsInside(FVector(3515.0, -14108.0, 560.0)))
+			{
+				continue; // the table's
+			}
 			TestFalse(TEXT("no wall where somebody walks or jumps"), Wall->Bounds.GetBox().Intersect(Inside[0]) || Wall->Bounds.GetBox().Intersect(Inside[1]));
 		}
 		for (const ECollisionChannel Channel : { ECC_Camera, ECC_Visibility, ECC_WorldStatic, ECC_WorldDynamic })
