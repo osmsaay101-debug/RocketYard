@@ -328,11 +328,17 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak süpürgesi alındı! [5] ile eline al, madende sol tıkı basılı tut.")
 			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alındı! [6] ile eline al, ağacın yanında sol tıkı basılı tut.")
 			: ItemId == ABlackMarketShipBase::FishingNetId ? TEXT("Balık ağı alındı! [8] ile eline al, deniz kenarında sol tıkı basılı tut ve bırak. Balık girince basılı tutup çek.")
+			: ItemId == ABlackMarketShipBase::SmokeBombId ? TEXT("Duman bombası çantanda! Eline al ve fırlat: düştüğü yerde gardiyanlar kimseyi göremez.")
+			: ItemId == ABlackMarketShipBase::AlarmClockId ? TEXT("Çalar saat çantanda! Eline al, sol tıkla kur ve bir yere bırak: çalınca gardiyanlar oraya koşar.")
+			: ItemId == ABlackMarketShipBase::FeltSolesId ? TEXT("Keçe tabanlar ayakkabının altında! Gardiyanlar adımlarını ancak çok yakından duyar.")
+			: ItemId == ABlackMarketShipBase::PassId ? TEXT("Geçiş kâğıdı cebinde! Gece seni gören ilk gardiyan onu okur ve bir süre peşine düşmez.")
 			: TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alınamadı: para yetmiyor ya da bu eşya zaten sende var.")), ENotifySeverity::Warning);
+		const ACH_Prisoner* Buyer = Cast<ACH_Prisoner>(GetPawn());
+		const FText Why = Buyer ? MarketShip->GetLockReason(Buyer->GetStashComponent(), ItemId) : FText::GetEmpty(); // G-239
+		Client_ShowStatusMessage(Why.IsEmpty() ? FText::FromString(TEXT("Satın alınamadı: para yetmiyor ya da bu eşya zaten sende var.")) : Why, ENotifySeverity::Warning);
 	}
 }
 

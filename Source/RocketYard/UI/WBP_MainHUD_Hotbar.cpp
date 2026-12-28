@@ -104,6 +104,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		DockSlot->SetZOrder(9); // behind the bag's dim glass: the tools stand in its pockets (G-215)
 	}
 
+	HotbarLit.Reset();
 	constexpr int32 NumTools = 8;
 	UTexture2D* ToolIcons[NumTools] = {
 		Tex_IconPickAxe.Get(),
@@ -154,7 +155,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 			IconSlot->SetPadding(FMargin(9.f));
 		}
 
-		UBorder* KeyPill = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, *FString::Printf(TEXT("HotbarKeyPill_%d"), Idx + 1), ToolKeys[Idx]);
+		UBorder* KeyPill = RYKit::Key(WidgetTree, *FString::Printf(TEXT("HotbarKeyPill_%d"), Idx + 1), ToolKeys[Idx], 11);
 		if (UVerticalBoxSlot* KP = SlotCol->AddChildToVerticalBox(KeyPill))
 		{
 			KP->SetHorizontalAlignment(HAlign_Center);
@@ -199,7 +200,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(9.f));
 	}
-	UBorder* TabKeyPill = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, TEXT("HotbarKeyPill_TAB"), TEXT("TAB"));
+	UBorder* TabKeyPill = RYKit::Key(WidgetTree, TEXT("HotbarKeyPill_TAB"), TEXT("TAB"), 11);
 	if (UVerticalBoxSlot* KP = TabSlotCol->AddChildToVerticalBox(TabKeyPill))
 	{
 		KP->SetHorizontalAlignment(HAlign_Center);

@@ -164,9 +164,9 @@ float AGM_PrisonIsland::MeasureToolQuota() const
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		const UCOMP_PrisonerTools* Tools = It->IsPlayerControlled() ? It->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr;
-		for (const int32 Level : Tools ? Tools->GetToolLevels() : TArray<int32>())
+		for (int32 Tool = 0; Tools && Tool < UCOMP_PrisonerTools::Bag; ++Tool) // the bag earns no quota (G-238)
 		{
-			Sum += Level;
+			Sum += Tools->GetToolLevel(Tool);
 			++Count;
 		}
 	}

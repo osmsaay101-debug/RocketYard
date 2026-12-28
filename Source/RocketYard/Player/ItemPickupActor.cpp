@@ -4,6 +4,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYTrade.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -208,17 +209,33 @@ void AItemPickupActor::RefreshVisuals()
 		AuthoredRelLoc = FVector(0.f, 0.f, -6.f);
 	}
 
+	// G-237: a diamond, a ruby and all else the smugglers know look like on their counter; a box is only for what has no model
+	FString GoodsMesh;
+	if (const FRYTradeGoodsRow* Goods = AuthoredMeshPath ? nullptr : FRYTrade::FindGoods(ItemData.ItemId); Goods && Goods->Models.Num() > 0)
+	{
+		GoodsMesh = Goods->Models[0].ToString();
+		AuthoredMeshPath = *GoodsMesh;
+	}
+	const bool bFit = !GoodsMesh.IsEmpty();
+
 	const int32 Generation = ++VisualGeneration;
 	if (AuthoredMeshPath)
 	{
 		// F7-08: no blocking load. Use the mesh if it is already in memory, else stream it and show the shape meanwhile.
 		const FSoftObjectPath MeshPath(AuthoredMeshPath);
-		auto ApplyAuthored = [this, AuthoredScale, AuthoredRelLoc](UStaticMesh* Mesh)
+		auto ApplyAuthored = [this, AuthoredScale, AuthoredRelLoc, bFit](UStaticMesh* Mesh)
 		{
+			FVector Scale = AuthoredScale, Where = AuthoredRelLoc;
+			if (bFit) // as big as a hand, standing where the ball it rolls with touches the ground
+			{
+				const FBox Box = Mesh->GetBoundingBox();
+				Scale = FVector(FMath::Clamp(26.0 / FMath::Max(1.0, Box.GetSize().GetMax()), 0.05, 3.0));
+				Where = FVector(-Box.GetCenter().X, -Box.GetCenter().Y, -Box.Min.Z) * Scale - FVector(0.0, 0.0, 23.0);
+			}
 			ItemMesh->SetStaticMesh(Mesh);
 			ItemMesh->EmptyOverrideMaterials();
-			ItemMesh->SetRelativeScale3D(AuthoredScale);
-			ItemMesh->SetRelativeLocation(AuthoredRelLoc);
+			ItemMesh->SetRelativeScale3D(Scale);
+			ItemMesh->SetRelativeLocation(Where);
 		};
 		if (UStaticMesh* Loaded = Cast<UStaticMesh>(MeshPath.ResolveObject()))
 		{
@@ -357,5 +374,5 @@ void AItemPickupActor::Interact_Implementation(AController* Interactor)
 FText AItemPickupActor::GetInteractPrompt_Implementation() const
 {
 	const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
-	return FText::FromString(FString::Printf(TEXT("[E] %s (x%d) Al"), *Label, FMath::Max(1, ItemData.Quantity)));
+	return FText::FromString(ItemData.Quantity > 1 ? FString::Printf(TEXT("[E] Al: %s (x%d)"), *Label, ItemData.Quantity) : TEXT("[E] Al: ") + Label);
 }

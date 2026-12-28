@@ -221,14 +221,14 @@ void UWBP_TactileHud::BuildLayout()
 	// what to do, and the short progress text on the right
 	UHorizontalBox* Header = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TactileHud_Header"));
 	Body->AddChildToVerticalBox(Header);
-	SubtitleText = RYScrap::Text(Tree, TEXT("TactileHud_Subtitle"), 17, RYScrap::InkDim);
+	SubtitleText = RYScrap::Text(Tree, TEXT("TactileHud_Subtitle"), 17, RYScrap::PenDim);
 	SubtitleText->SetAutoWrapText(true);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(SubtitleText))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	ProgressText = RYScrap::Text(Tree, TEXT("TactileHud_ProgressText"), 15, RYScrap::Ink, true);
+	ProgressText = RYScrap::Text(Tree, TEXT("TactileHud_ProgressText"), 15, RYScrap::Pen, true);
 	ProgressText->SetJustification(ETextJustify::Right);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(ProgressText))
 	{
@@ -237,7 +237,7 @@ void UWBP_TactileHud::BuildLayout()
 	}
 
 	// how much is done: marks where it can be counted, else a stroke of paint in a pencilled box
-	Tally.Build(Tree, TEXT("TactileHud_Tally"), 34.f, RYScrap::Ink);
+	Tally.Build(Tree, TEXT("TactileHud_Tally"), 34.f, RYScrap::Pen);
 	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(Tally.Root))
 	{
 		S->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
@@ -259,7 +259,7 @@ void UWBP_TactileHud::BuildLayout()
 	FillOverlay(ProgBar, ProgBox, FMargin(0.f, 1.f));
 	ProgressFill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_ProgressFill"));
 	ProgressFill->SetBrush(RYScrap::Paint());
-	ProgressFill->SetBrushColor(RYScrap::Turquoise);
+	ProgressFill->SetBrushColor(RYScrap::TonePaint(ERYTactileHudTone::Neutral));
 	// the fill spans the track and is scaled from its left edge (a render transform: no layout pass while it glides)
 	ProgressFill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
 	ProgressFill->SetRenderScale(FVector2D(0.f, 1.f));
@@ -319,13 +319,13 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 
 	UHorizontalBox* Head = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Head")));
 	Row.Root->AddChildToVerticalBox(Head);
-	Row.Label = RYScrap::Text(Tree, *(P + TEXT("_Label")), 16, RYScrap::InkDim);
+	Row.Label = RYScrap::Text(Tree, *(P + TEXT("_Label")), 16, RYScrap::PenDim);
 	if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Row.Label))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Bottom);
 	}
-	Row.Value = RYScrap::Text(Tree, *(P + TEXT("_Value")), 16, RYScrap::Ink);
+	Row.Value = RYScrap::Text(Tree, *(P + TEXT("_Value")), 16, RYScrap::Pen);
 	Row.Value->SetJustification(ETextJustify::Right);
 	if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Row.Value))
 	{
@@ -363,7 +363,7 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 	FillOverlay(Bar, FillBox, FMargin(0.f, 4.f));
 	Row.Fill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Fill")));
 	Row.Fill->SetBrush(RYScrap::Paint());
-	Row.Fill->SetBrushColor(RYScrap::Turquoise);
+	Row.Fill->SetBrushColor(RYScrap::TonePaint(ERYTactileHudTone::Neutral));
 	Row.Fill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
 	Row.Fill->SetRenderScale(FVector2D(0.f, 1.f));
 	Row.FillSlot = AddFill(FillBox, Row.Fill, 1.f);
@@ -399,6 +399,8 @@ void UWBP_TactileHud::MakeKeyRow(FRYTactileHudControlRow& Row, const FString& Na
 	Row.CapBox = CapSize;
 	Row.Cap = RYScrap::KeyTag(Tree, *(Name + TEXT("_Cap")), FString(), KeySize);
 	Row.CapText = Cast<UTextBlock>(Row.Cap->GetContent());
+	Row.Cap->SetPadding(FMargin(KeySize * 0.95f, 0.f, KeySize * 0.95f, KeySize * 0.12f)); // the row says how high it is
+	Row.Cap->SetVerticalAlignment(VAlign_Center);
 	CapSize->SetContent(Row.Cap);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(CapSize))
 	{
@@ -406,7 +408,7 @@ void UWBP_TactileHud::MakeKeyRow(FRYTactileHudControlRow& Row, const FString& Na
 		S->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 	}
 
-	Row.Action = RYScrap::Text(Tree, *(Name + TEXT("_Action")), TextSize, RYScrap::Ink);
+	Row.Action = RYScrap::Text(Tree, *(Name + TEXT("_Action")), TextSize, RYScrap::Pen);
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(Row.Action))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -449,7 +451,7 @@ void UWBP_TactileHud::BuildStrip()
 			S->SetPadding(FMargin(0.f, 0.f, Right, 0.f));
 		}
 	};
-	StripTally.Build(Tree, TEXT("TactileHud_StripTally"), 24.f, RYScrap::Ink);
+	StripTally.Build(Tree, TEXT("TactileHud_StripTally"), 24.f, RYScrap::Pen);
 	Add(StripTally.Root, 14.f);
 	UTextBlock* News = nullptr;
 	StripNews = RYScrap::PaintedLine(Tree, TEXT("TactileHud_StripNews"), 15, &News);
@@ -488,7 +490,7 @@ void UWBP_TactileHud::BuildInfoRow()
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
 	}
-	InfoRow.Action = RYScrap::Text(Tree, TEXT("TactileHud_Info_Action"), 14, RYScrap::InkDim);
+	InfoRow.Action = RYScrap::Text(Tree, TEXT("TactileHud_Info_Action"), 14, RYScrap::PenDim);
 	if (UHorizontalBoxSlot* S = InfoRow.Root->AddChildToHorizontalBox(InfoRow.Action))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -861,7 +863,7 @@ void UWBP_TactileHud::ApplyState()
 	if (TagTone != S.TagTone)
 	{
 		TagTone = S.TagTone;
-		TagText->SetColorAndOpacity(FSlateColor(TagTone == ERYTactileHudTone::Good ? RYScrap::Green : TagTone == ERYTactileHudTone::Bad ? RYScrap::Red : RYScrap::Ink));
+		TagText->SetColorAndOpacity(FSlateColor(TagTone == ERYTactileHudTone::Good ? RYKit::InkGood : TagTone == ERYTactileHudTone::Bad ? RYKit::InkBad : RYScrap::Ink));
 	}
 	SetShown(ControlBox, ShownControls > 0 || !S.Info.Key.IsEmpty());
 	const FMargin ControlPad(0.f, S.bThin && S.Subtitle.IsEmpty() && !bMarks ? 0.f : S.bThin ? 6.f : 12.f, 0.f, 0.f);
@@ -935,13 +937,7 @@ void UWBP_TactileHud::ApplySigns()
 	{
 		SignArrow->SetRenderTransformAngle(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-S.HintArrow.Y, S.HintArrow.X))) + 180.f); // the picture points left
 	}
-	const int32 Frame = S.SignRing < 0.f ? -1 : FMath::Clamp(FMath::CeilToInt(S.SignRing * 31.f), 0, 31);
-	SetShown(SignRing, Frame >= 0);
-	if (Frame >= 0 && Frame != SignRingFrame)
-	{
-		SignRing->SetBrush(RYKit::Ring(Frame / 31.f, SignRingSize));
-	}
-	SignRingFrame = Frame;
+	SetShown(SignRing, S.SignRing >= 0.f);
 
 	SetTextIfChanged(SignText, S.SignWord);
 	SignText->SetColorAndOpacity(FSlateColor(S.SignTone == ERYTactileHudTone::Bad ? RYKit::InkBad : S.SignTone == ERYTactileHudTone::Good ? RYKit::InkGood : RYKit::Ink));
@@ -970,6 +966,10 @@ void UWBP_TactileHud::AnimateSigns(float Dt)
 		SignMouse->SetRenderTranslation(bSignBeside ? FVector2D(-SignBeside - 0.5 * SignTape->GetDesiredSize().X, -20.0) : FVector2D::ZeroVector);
 	}
 	SignTape->SetRenderTranslation(bSignBeside ? FVector2D(-SignBeside - 0.5 * SignTape->GetDesiredSize().X, MouseShown == ERYMouseSign::None ? -74.0 : -36.0) : FVector2D::ZeroVector);
+	if (S.SignRing >= 0.f)
+	{
+		RYKit::SetRing(SignRing, S.SignRing, SignRingSize); // G-243: every frame, without steps
+	}
 	SignRing->SetRenderScale(FVector2D(1.f, 1.f) * (bSignBeside ? 1.f + 0.12f * Beat : 1.f));
 }
 
@@ -1014,7 +1014,7 @@ void UWBP_TactileHud::ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHud
 		Row.bToneSet = true;
 		Row.Tone = M.Tone;
 		Row.Fill->SetBrushColor(RYScrap::TonePaint(M.Tone));
-		Row.Value->SetColorAndOpacity(FSlateColor(M.Tone == ERYTactileHudTone::Bad ? RYScrap::Red : RYScrap::Ink));
+		Row.Value->SetColorAndOpacity(FSlateColor(M.Tone == ERYTactileHudTone::Bad ? RYStyle::Bad : RYScrap::Pen));
 	}
 
 	// the band lights up while the value sits in it
@@ -1077,9 +1077,10 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (PollTimer <= 0.f || Station != LastStation.Get())
 	{
 		// idle: a slower read (a station change still wakes it at once)
-		PollTimer = bWantVisible ? PollInterval : PollInterval * 3.f;
 		const bool bWasVisible = bWantVisible;
 		bWantVisible = PollState();
+		// G-243: a ring that fills (the cast) is read every frame, twenty times a second it went up in jumps
+		PollTimer = !bWantVisible ? PollInterval * 3.f : PolledState.SignRing >= 0.f ? 0.f : PollInterval;
 		if (bWantVisible)
 		{
 			const bool bNewSession = !bWasVisible || ShowAlpha <= 0.f;

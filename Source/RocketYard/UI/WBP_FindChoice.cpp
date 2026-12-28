@@ -113,7 +113,7 @@ TSharedRef<SWidget> UWBP_FindChoice::RebuildWidget()
 		UHorizontalBox* Top = AddRow(TEXT("FindTop"), 0.f);
 		Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("FindIcon"));
 		AddTo(Top, Icon, 8.f);
-		Title = RYScrap::Text(WidgetTree, TEXT("FindTitle"), 20, RYScrap::Ink, true);
+		Title = RYScrap::Text(WidgetTree, TEXT("FindTitle"), 20, RYScrap::Pen, true);
 		AddTo(Top, Title, 0.f);
 
 		UHorizontalBox* Answers = AddRow(TEXT("FindAnswers"), 5.f);

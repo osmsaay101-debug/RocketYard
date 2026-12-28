@@ -223,7 +223,6 @@ private:
 	float StripPop = 1.f;
 	bool bSignBeside = false; // G-223: the ring lies round a thing
 	ERYMouseSign MouseShown = ERYMouseSign::None;
-	int32 SignRingFrame = -1;
 	float SignPop = 1.f;
 	ERYTactileHudTone TagTone = ERYTactileHudTone::Neutral;
 	bool bWantVisible = false;

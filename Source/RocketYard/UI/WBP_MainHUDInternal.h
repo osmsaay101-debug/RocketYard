@@ -6,6 +6,7 @@
 #include "UI/ItemUpgradePreviewStage.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYKit.h"
 #include "Components/ButtonSlot.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "AudioDevice.h"
@@ -80,17 +81,22 @@ namespace RYMainHUD
 	}
 
 	/** The background of a HUD panel */
-	inline UImage* MakePanelBg(UWidgetTree* Tree, const FName Name, const FLinearColor& Rim = RYStyle::GlassRim)
+	inline UImage* MakePanelBg(UWidgetTree* Tree, const FName Name)
 	{
 		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
-		Img->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, Rim, 12.f, 1.5f));
+		Img->SetBrush(RYKit::Plate());
 		return Img;
 	}
 
-	/** A square for an item or a tool; the chosen one has the accent rim */
+	/** A square for an item or a tool; the chosen one is orange */
 	inline FSlateBrush MakeSlotBrush(bool bActive = false)
 	{
-		return FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, bActive ? RYStyle::Accent : RYStyle::GlassRim, 10.f, bActive ? 2.5f : 1.5f);
+		FSlateBrush Tin = RYKit::Plate(0.5f);
+		if (bActive)
+		{
+			RYKit::Button(RYStyle::Accent, Tin, 0.5f);
+		}
+		return Tin;
 	}
 	inline UImage* MakeSlotBg(UWidgetTree* Tree, const FName Name, bool bActive = false)
 	{

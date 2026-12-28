@@ -715,7 +715,7 @@ FString URYTestLibrary::RecordForTest(ACH_Prisoner* Prisoner, bool bFill)
 	FRYPrisonerRecord Now = PS->BuildRecord(Prisoner->GetStashComponent());
 	if (bFill)
 	{
-		Now.bHasXRayProofBag = Now.bHasSoilVacuum = Now.bHasChainSaw = Now.bHasFishingNet = true;
+		Now.bHasXRayProofBag = Now.bHasSoilVacuum = Now.bHasChainSaw = Now.bHasFishingNet = Now.bHasFeltSoles = Now.bHasPass = true;
 		Now.OwnedTools = 0xFF;
 		for (int32& Level : Now.ToolLevels)
 		{

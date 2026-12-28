@@ -337,9 +337,9 @@ bool FRYToolBenchTest::RunTest(const FString& Parameters)
 	}
 	// Saves from before: the fifth level becomes the best one of today, the others stay; six levels are pick, hoe, rod, lamp, axe, basket
 	Tools->RestoreLevels({ 5, 4, 3, 1, 5 });
-	TestTrue(TEXT("a save from before G-203"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 4 }));
+	TestTrue(TEXT("a save from before G-203"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 4, 1 }));
 	Tools->RestoreLevels({ 5, 2, 3, 1, 4, 2 });
-	TestTrue(TEXT("a save from before G-91"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 2 }));
+	TestTrue(TEXT("a save from before G-91"), Tools->GetToolLevels() == TArray<int32>({ 4, 4, 3, 1, 2, 1 }));
 	return true;
 }
 

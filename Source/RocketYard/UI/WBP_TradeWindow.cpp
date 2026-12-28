@@ -512,9 +512,13 @@ void UWBP_TradeWindow::RefreshOffer()
 		Texts.Set(Txt_BuyPrice, FString::Printf(TEXT("$%d"), G->Price));
 		Texts.Set(Txt_BuyNote, G->bTaken ? (Chosen == ABlackMarketShipBase::RocketChairId ? FString(TEXT("Rokette yer kalmadı (8/8)")) : FString(TEXT("Alındı")))
 			: bShort ? FString::Printf(TEXT("%s $%d eksik"), G->bFromVault ? TEXT("Kasada") : TEXT("Cebinde"), Missing)
-			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir")));
+			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir")) + ABlackMarketShipBase::GetUseLine(Chosen));
 		Txt_BuyNote->SetColorAndOpacity(bShort ? RYStyle::Bad : RYStyle::TextDim);
-		Btn_Buy->SetIsEnabled(!G->bTaken && OfferPause <= 0.f);
+		const ABlackMarketShipBase* Market = GetMarket();
+		const FString WhyNot = Market && !G->bTaken ? Market->GetLockReason(Stash, Chosen).ToString() : FString(); // G-239
+		Texts.Set(Txt_BuyWhyNot, WhyNot);
+		Txt_BuyWhyNot->SetVisibility(WhyNot.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		Btn_Buy->SetIsEnabled(!G->bTaken && WhyNot.IsEmpty() && OfferPause <= 0.f);
 	}
 	else if (G)
 	{

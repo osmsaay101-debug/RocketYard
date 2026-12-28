@@ -67,6 +67,7 @@ namespace UpgradeBench
 		case FTools::Rod: return { 104.f, 56.f };
 		case FTools::Lamp: return { 58.f, 205.f, true };
 		case FTools::Basket: return { 44.f, 24.f, true, 9.f };
+		case FTools::Bag: return { 46.f, 200.f, true, 6.f };
 		default: return { 80.f, 36.f };
 		}
 	}

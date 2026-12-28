@@ -1,4 +1,6 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/SmokeCloud.h"
+#include "AI_And_Events/WatchRules.h"
 #include "AI_And_Events/XRaySearchMinigame.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "MaterialDomain.h"
@@ -1112,6 +1114,13 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		StopChase();
 		return;
 	}
+	if (ASmokeCloud::Hides(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 62.f), Target->GetActorLocation() + FVector(0.f, 0.f, 40.f))) // G-240
+	{
+		Tell(Target, TEXT("Duman! Gardiyan izini kaybetti."), ENotifySeverity::Success);
+		StopChase();
+		WaypointPauseTimer = 3.f;
+		return;
+	}
 	if (Dist2D < TaseRange + 65.f && UCOMP_SeaJunk::Stinks(Target)) // G-165: just out of his arm's reach
 	{
 		Tell(Target, TEXT("Öğğ! Gardiyan kokuna dayanamadı."), ENotifySeverity::Success);
@@ -1460,6 +1469,15 @@ bool AAI_GuardPatrol::Spot(ACH_Prisoner* Prisoner, float Seconds)
 		return false;
 	}
 	Spotted.Reset();
+	if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent(); Stash && Stash->bHasPass) // G-240
+	{
+		const float Good = FWatchRulesRow::Get().PassSeconds;
+		Stash->bHasPass = false;
+		Stash->PassGoodUntil = GetWorld()->GetTimeSeconds() + Good;
+		Tell(Prisoner, *FString::Printf(TEXT("Gardiyan geçiş kâğıdını okudu ve cebine attı: %d saniye serbestsin."), FMath::RoundToInt(Good)), ENotifySeverity::Success);
+		WaypointPauseTimer = 2.f;
+		return false;
+	}
 	return true;
 }
 
@@ -1610,6 +1628,11 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 			continue;
 		}
 
+		if (Phase == EDayPhase::Night && Prisoner->GetStashComponent()->PassGoodUntil > GetWorld()->GetTimeSeconds())
+		{
+			continue; // G-240: he has shown his pass
+		}
+
 		const float Dist = FMath::Sqrt(DistSq);
 		const float AbsDZ = FMath::Abs(PLoc.Z - MyLoc.Z);
 		const bool bCrouched = Prisoner->bIsCrouched;
@@ -1677,7 +1700,8 @@ ERYSteps AAI_GuardPatrol::HearStepsOf(const ACH_Prisoner* Prisoner) const
 	const FWatchRulesRow& Rules = FWatchRulesRow::Get();
 	const FVector At = Prisoner->GetActorLocation(), Off = At - GetActorLocation();
 	const ERYSteps Steps = Rules.StepsAt(Prisoner->bIsCrouched, Prisoner->GetVelocity().Size2D());
-	const float Reach = FMath::Min(Rules.HeardFrom(Steps), Turn.IsAway() ? FGuardRulesRow::Get().BreakHearing : UE_BIG_NUMBER); // on his break only what is close
+	const bool bFelt = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bHasFeltSoles; // G-240
+	const float Reach = FMath::Min(Rules.HeardFrom(Steps) * (bFelt ? Rules.FeltHeard : 1.f), Turn.IsAway() ? FGuardRulesRow::Get().BreakHearing : UE_BIG_NUMBER); // on his break only what is close
 	if (Steps == ERYSteps::None || FMath::Abs(Off.Z) > 260.0 || Off.SizeSquared() > FMath::Square(Reach))
 	{
 		return ERYSteps::None;
@@ -1874,6 +1898,10 @@ bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
 	if (UCOMP_PrisonerWatch::IsCoveredFrom(TargetPrisoner, GetActorLocation()))
 	{
 		return false; // G-155: the corn has no collision, but it hides whoever moves slowly in it
+	}
+	if (ASmokeCloud::Hides(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 62.f), TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 40.f)))
+	{
+		return false; // G-240
 	}
 	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
 	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);

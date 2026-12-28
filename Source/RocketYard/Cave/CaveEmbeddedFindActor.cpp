@@ -212,10 +212,10 @@ FText ACaveEmbeddedFindActor::GetInteractPrompt_Implementation() const
 
 	switch (FindKind)
 	{
-	case ECaveEmbeddedFindKind::IronOre:        return FText::FromString(TEXT("[E] Gömülü Demir Cevherini Çıkar (Mini Oyun)"));
-	case ECaveEmbeddedFindKind::GoldNugget:     return FText::FromString(TEXT("[E] Gömülü Altın Külçesini Çıkar (Mini Oyun)"));
-	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[SOL TIK] Gömülü Elması Kazmayla Kır"));
-	case ECaveEmbeddedFindKind::AbsurdProp:     return FText::FromString(TEXT("[E] Toprağa Gömülü Garip Cismi Çıkar (Mini Oyun)"));
+	case ECaveEmbeddedFindKind::IronOre:        return FText::FromString(TEXT("[E] Çıkar: Gömülü Demir Cevheri"));
+	case ECaveEmbeddedFindKind::GoldNugget:     return FText::FromString(TEXT("[E] Çıkar: Gömülü Altın Külçesi"));
+	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[SOL TIK] Kazmayla kır: Gömülü Elmas"));
+	case ECaveEmbeddedFindKind::AbsurdProp:     return FText::FromString(TEXT("[E] Çıkar: Gömülü Garip Cisim"));
 	default:                                    return FText::FromString(TEXT("[E] Topraktan Çıkar"));
 	}
 }

@@ -21,7 +21,7 @@
 
 namespace SportsMatchUI
 {
-	const FLinearColor Team[2] = { RYStyle::FromSRGB(214, 74, 62), RYStyle::FromSRGB(84, 140, 224) };
+	const FLinearColor Team[2] = { RYStyle::FromSRGB(255, 138, 120), RYStyle::FromSRGB(143, 192, 255) };
 	const TCHAR* const TeamName[2] = { TEXT("KIRMIZI"), TEXT("MAVİ") };
 
 	/** What decides, in one sentence */

@@ -75,5 +75,5 @@ void AClubGlass::Interact_Implementation(AController* Interactor)
 FText AClubGlass::GetInteractPrompt_Implementation() const
 {
 	const FRYClubDrinkRow* Drink = IsValid(Stage) ? Stage->DrinkRow(Kind) : nullptr;
-	return Drink ? RYUseKeys::Line(ERYUse::Take, FString::Printf(TEXT("%s Al (%d/%d)"), *Drink->DisplayName.ToString(), SipsLeft, Drink->Sips)) : FText::GetEmpty();
+	return Drink ? RYUseKeys::Line(ERYUse::Take, FString::Printf(TEXT("Al: %s (%d/%d)"), *Drink->DisplayName.ToString(), SipsLeft, Drink->Sips)) : FText::GetEmpty();
 }

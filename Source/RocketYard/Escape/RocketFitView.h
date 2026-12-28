@@ -81,11 +81,11 @@ private:
 	/** Shows one more of this model for this frame */
 	UStaticMeshComponent* Put(const TCHAR* Mesh, const FTransform& Where);
 	void Tint(UStaticMeshComponent* Piece, const FLinearColor& Color, float Glow);
-	/** A gloved hand round a bar at Grip that runs along Thumb; the arm in its sleeve comes in over the lower edge of the picture on that side */
-	void PutHand(const FVector& Grip, const FVector& Thumb, bool bLeft = false);
+	/** G-242: no hands, no arms: where he has no tool a small pale mark tells where he points */
+	void PutPointer(const FVector& Where);
 	/** The hammer waits at the lower right edge of the picture; only for a blow (Since: s since then) its face falls on Contact, along Strike */
 	void PutHammer(const FVector& Contact, const FVector& Strike, const FVector& HandleTo, double Since);
-	/** A tool whose tip is at Tip, in the right hand */
+	/** A tool whose tip is at Tip */
 	void PutTool(const TCHAR* Mesh, const FVector& Tip);
 	/** A shining ring round what is to be done next */
 	void PutMark(const FVector& Where, double Size, const FLinearColor& Color, bool bBeats = true);

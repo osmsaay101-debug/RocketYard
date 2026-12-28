@@ -166,9 +166,9 @@ STEPS += [
     (0.1, lambda: key("E")), (1.4, lambda: levels("both have taken theirs, in the same moment", "-1 -1 5 5")), (0.1, lambda: smokes("the cigarettes are gone", "255 0")),
     (0.2, lambda: place(canteen(), BEFORE, 100.0)), (1.2, lambda: face_at(45, -64, 115)), (0.6, lambda: reads("looks at the packs", "Doldur")),
     (0.1, lambda: face_at(75, 20, 80)), (0.6, lambda: reads("looks below the counter", "Doldur")),
-] + fill("kivi", "cilek", ("Kivi Oraleti Doldur", "Çilek Oraleti Doldur"), "day") + back(("Kivi Oraleti", "Çilek Oraleti"), "table_day") + [
+] + fill("kivi", "cilek", ("Doldur: Kivi Oraleti", "Doldur: Çilek Oraleti"), "day") + back(("Kivi Oraleti", "Çilek Oraleti"), "table_day") + [
     (0.1, no_guards), (0.2, lambda: T.gm().advance_phase()), (0.5, lambda: T.gm().advance_phase()), (9.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))),
     (0.1, lambda: place(okey(0), SIDES, 95.0)), (1.0, face_glass), (0.6, lambda: reads("full glasses", "Kivi Oraleti Bardağını Al", "Çilek Oraleti Bardağını Al")), (0.1, lambda: key("E")),
     (1.2, lambda: levels("both have taken theirs at night", "-1 -1 5 5")),
-] + fill("muz", "oralet", ("Muz Oraleti Doldur", "Oralet Doldur"), "night") + back(("Muz Oraleti", "Oralet Bardağını Al"), "table_night")
+] + fill("muz", "oralet", ("Doldur: Muz Oraleti", "Doldur: Oralet"), "night") + back(("Muz Oraleti", "Oralet Bardağını Al"), "table_night")
 T.run("g182_tea_refill", STEPS)

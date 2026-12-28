@@ -48,6 +48,10 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 StagesMoreEachNight = 1;
 
+	/** G-239: so many rocket parts he sells the whole team in one night */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 PartsPerNight = 3;
+
 	/** Contraband plants in the corn field, and how long a picked one takes to grow again */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 WeedPlants = 8;

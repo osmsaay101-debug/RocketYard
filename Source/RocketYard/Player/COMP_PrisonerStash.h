@@ -45,6 +45,17 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasFishingNet = false;
 
+	/** G-240: felt under his shoes: guards hear his steps only from near (AAI_GuardPatrol::HearStepsOf) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasFeltSoles = false;
+
+	/** G-240: a pass. The first guard who catches sight of him at night reads it and keeps it; then nobody minds him for a while */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasPass = false;
+
+	/** Server: world time until which the pass he has shown is good */
+	double PassGoodUntil = -1.0;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
@@ -185,8 +196,11 @@ public:
 	/** G-76: it would find a place in the bag and not fall to the floor */
 	bool HasRoomFor(const FInventoryItemData& Item) const;
 
-	/** G-77: the slots of the belt bag. One slot holds any number of the same item */
-	static constexpr int32 MaxContrabandSlots = 5;
+	/** G-77: the slots of the belt bag. G-238: four, and each holds GetBagDepth() pieces of the same item */
+	static constexpr int32 MaxContrabandSlots = 4;
+	/** G-238: pieces one slot holds: the level of the bag, bought at the bench (DT_ToolUpgrades, BagDepth). Every machine */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	int32 GetBagDepth() const;
 
 	/** The slots it has right now: more than MaxContrabandSlots only while a save from before G-77 fills them (nothing new gets in) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
@@ -204,6 +218,9 @@ protected:
 private:
 	/** Inside the ocean volume; air only runs out while the head is below the surface */
 	bool bInWaterVolume = false;
+
+	/** How many more pieces of this item find a place */
+	int32 RoomFor(FName ItemId) const;
 
 	/** Onto the same item or into a free slot; bEvenWhenFull: what an older save holds is never lost */
 	void PutInBag(const FInventoryItemData& Item, bool bEvenWhenFull);

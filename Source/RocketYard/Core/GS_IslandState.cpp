@@ -55,6 +55,17 @@ void AGS_IslandState::OrderRocketPart(FName PartId)
 	ForceNetUpdate();
 }
 
+int32 AGS_IslandState::CountPartsOrderedTonight() const
+{
+	const int32 Due = CurrentDay + (CurrentPhase == EDayPhase::Night ? 1 : 0);
+	int32 Count = 0;
+	for (const FRocketOrder& Order : RocketPartsOrdered)
+	{
+		Count += Order.DueDay == Due ? 1 : 0;
+	}
+	return Count;
+}
+
 void AGS_IslandState::OnRep_CurrentPhase()
 {
 	OnPhaseChanged.Broadcast(CurrentPhase);

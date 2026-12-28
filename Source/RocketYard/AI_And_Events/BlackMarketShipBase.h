@@ -71,6 +71,10 @@ public:
 	/** G-83: every machine: this prisoner has bought this thing for himself already (bag, air tank, soil vacuum) */
 	static bool IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FName ItemId);
 
+	/** G-239: every machine: why he does not sell this to this prisoner now, money and what is sold out aside: a tool that is not at its best
+	 *  level, the parts of the night, a full bag. Empty = he does */
+	FText GetLockReason(const UCOMP_PrisonerStash* Stash, FName ItemId) const;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> BlackMarketTable;
 
@@ -82,6 +86,13 @@ public:
 	static const FName ChainSawId;
 	/** DT_BlackMarket: the throw net (G-87) */
 	static const FName FishingNetId;
+	/** G-240. The smoke bomb and the alarm clock are things for the bag and the hands (ACaveOddity), the soles and the pass he has on him */
+	static const FName SmokeBombId;
+	static const FName AlarmClockId;
+	static const FName FeltSolesId;
+	static const FName PassId;
+	/** G-240: what the new things are good for, on a line of its own; empty = everybody knows */
+	static FString GetUseLine(FName ItemId);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);

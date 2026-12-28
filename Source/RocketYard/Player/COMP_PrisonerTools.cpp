@@ -187,7 +187,10 @@ void UCOMP_PrisonerTools::BeginPlay()
 	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
 	if (Prisoner()->HasAuthority())
 	{
-		RestoreLevels(ToolLevels); // the ones that are missing start at 1
+		if (ToolLevels.Num() != NumLevels)
+		{
+			RestoreLevels({}); // everything starts at 1
+		}
 		RefreshOwnedTools(); // G-150: a guest who comes later finds the stands standing
 	}
 }
@@ -644,6 +647,24 @@ int32 UCOMP_PrisonerTools::GetHooks(int32 Level)
 	return Row ? FMath::Clamp(Row->Hooks, 1, MostHooks) : 1;
 }
 
+int32 UCOMP_PrisonerTools::GetBagDepth(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->BagDepth, 1, 50) : 1;
+}
+
+const TCHAR* UCOMP_PrisonerTools::GetNameOfLeveled(int32 ToolIndex)
+{
+	static const TCHAR* Names[NumLevels] = { TEXT("kazman"), TEXT("baltan"), TEXT("oltan"), TEXT("kafa fenerin"), TEXT("sepetin"), TEXT("çantan") };
+	return ToolIndex >= 0 && ToolIndex < NumLevels ? Names[ToolIndex] : TEXT("");
+}
+
+UStaticMesh* UCOMP_PrisonerTools::GetBagMesh(int32 Level)
+{
+	const int32 At = FMath::Clamp(Level, 1, MaxToolLevel);
+	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Tools/Bag/SM_Tool_Bag_L%d.SM_Tool_Bag_L%d"), At, At));
+}
+
 UStaticMesh* UCOMP_PrisonerTools::GetHookMesh()
 {
 	return GetDefault<UCOMP_PrisonerTools>()->HookMesh;
@@ -674,13 +695,13 @@ void UCOMP_PrisonerTools::HangHooksOnRod(UInstancedStaticMeshComponent* On, int3
 	}
 }
 
-void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
+void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels, int32 BagLevel)
 {
 	if (Prisoner()->HasAuthority())
 	{
 		// G-91: a save from before was pick, hoe, rod, lamp and, since G-82, axe, basket. The hoe is gone, the rest keep their levels.
 		// G-203: the fifth level of an older save is the fourth now, which is just as strong
-		static const int32 Before[NumLevels] = { 0, 4, 2, 3, 5 };
+		static const int32 Before[NumLevels] = { 0, 4, 2, 3, 5, INDEX_NONE };
 		const bool bBefore = Levels.Num() == 4 || Levels.Num() == 6;
 		TArray<int32> Now;
 		for (int32 i = 0; i < NumLevels; ++i)
@@ -688,6 +709,7 @@ void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
 			const int32 From = bBefore ? Before[i] : i;
 			Now.Add(Levels.IsValidIndex(From) ? FMath::Clamp(Levels[From], 1, MaxToolLevel) : 1);
 		}
+		Now[Bag] = FMath::Clamp(BagLevel, 1, MaxToolLevel); // G-238
 		ToolLevels = MoveTemp(Now);
 		ApplyToolLevelEffects();
 	}
@@ -705,6 +727,10 @@ UStaticMesh* UCOMP_PrisonerTools::GetToolMesh(int32 ToolIndex, int32 Level)
 	if (ToolIndex == Basket)
 	{
 		return Held->BasketMesh;
+	}
+	if (ToolIndex == Bag)
+	{
+		return GetBagMesh(Level);
 	}
 	const int32 At = ToolIndex * MaxToolLevel + FMath::Clamp(Level, 1, MaxToolLevel) - 1;
 	return Held->ToolMeshes.IsValidIndex(At) ? Held->ToolMeshes[At].Get() : nullptr;

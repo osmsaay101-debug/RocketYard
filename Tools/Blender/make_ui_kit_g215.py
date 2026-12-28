@@ -33,16 +33,21 @@ def job(name):
     def d(f): J[name]=f; return f
     return d
 # ---- keys: 64 high, 10 of air for the shadow
-for n,col,ch in (('Key',BTN,.7),('KeyLit',YEL,.7),('KeyOff',0x5a626d,.5)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,64,60,col=col,thick=.09,chip=ch),shoot(n,84,80,3))
-for n,col,ch in (('KeyWide',BTN,.6),('KeyWideLit',YEL,.6)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,150,60,col=col,thick=.09,chip=ch),shoot(n,170,80,3))
+for n,col,ch in (('Key',KEYC,.7),('KeyLit',YEL,.7),('KeyOff',0x7b8189,.5)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,64,60,col=col,thick=.09,chip=ch),shoot(n,84,80,3))
+for n,col,ch in (('KeyWide',KEYC,.6),('KeyWideLit',YEL,.6)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,150,60,col=col,thick=.09,chip=ch),shoot(n,170,80,3))
 # ---- buttons: 6 of air
-for n,col,ch in (('BtnNavy',BTN,.75),('BtnOrange',ORANGE,.8),('BtnRed',BAD,.8),('BtnYellow',YEL,.8),('BtnGreen',0x3f9a62,.75),('BtnDark',0x2a333f,.1)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,300,60,col=col,thick=.03,chip=ch,r=.13),shoot(n,312,72,2.5))
+for n,col,ch in (('BtnNavy',BTN,.75),('BtnOrange',ORANGE,.8),('BtnRed',BAD,.8),('BtnYellow',YEL,.8),('BtnGreen',0x3f9a62,.75),('BtnDark',0x3e4147,.1)): J[n]=lambda col=col,ch=ch,n=n:(tin(*C,300,60,col=col,thick=.03,chip=ch,r=.13),shoot(n,312,72,2.5))
 @job('Panel')
 def _():
     kit.AGE=.3; tin(*C,860,600,col=NAVY,thick=.08,r=.16,chip=.5); kit.AGE=AGE0
     for x in (-1,1):
         for y in (-1,1): screw(960+x*404,540+y*274,.215,r=.075)
     shoot('Panel',880,620,1.5)
+# G-237: the plates of the screen itself (money, quota, tools, news): the window's tin, thinner; Blank is pale, the code gives it its colour
+@job('Plate')
+def _(): kit.AGE=.3; tin(*C,420,90,col=NAVY,thick=.03,chip=.35,r=.13); kit.AGE=AGE0; shoot('Plate',432,102,2.5)
+@job('Blank')
+def _(): kit.AGE=.15; tin(*C,300,60,col=0xe9e7e2,thick=.02,chip=.0,r=.1); kit.AGE=AGE0; shoot('Blank',312,72,2.5)
 @job('Tape')
 def _(): tape(*C,400,60,z=.02,rot=0); shoot('Tape',416,76,2.5)
 @job('Tag')
@@ -62,7 +67,7 @@ def _():
 def _():
     cloth(960,540,1180,640,.0,0xb09a66,.35,.08,.06); f=lambda *q:stitch(*q,.12,step=20,ln=12); f(400,250,1520,250); f(400,830,1520,830); f(396,252,396,830); f(1524,252,1524,830)
     cloth(960,704,1080,220,.10,0x7a2a24,.12,.03,.03)
-    for i in range(6): stitch(426+i*213.6,612,426+i*213.6,796,.18,0xb08a5a)
+    for i in range(5): stitch(426+i*267,612,426+i*267,796,.18,0xb08a5a) # G-238: four cells
     shoot('Bag',1220,690,1.5)
 @job('Pocket')
 def _():

@@ -68,6 +68,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			bool bOnThing = false; // G-215: the prompt is about what he looks at
 			float MatProgress = 0.f;
 			FText RawPrompt;
+			FString ThingName; // G-237: stands over the key
 
 			if (ACH_Prisoner* MyPrisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 			{
@@ -274,6 +275,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								if (bOnThing)
 								{
 									WorldMark.Follow(Hit); // G-220: always the same place of that thing
+									ThingName = NamedFor.Get() == HitActor && NamedLine.EqualTo(RawPrompt) ? NamedAs : RYKeyMarks::NameOf(Hit, RawPrompt.ToString());
+									NamedFor = HitActor;
+									NamedLine = RawPrompt;
+									NamedAs = ThingName;
 								}
 							}
 						}
@@ -367,7 +372,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			InteractCardRoot->SetVisibility(bKeys ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 			const float Ring = bShowMatRow || bForceBarOnly ? MatProgress : 0.f;
 			const FVector2D HudSize = MyGeometry.GetLocalSize();
-			WorldMark.Show(bKeys ? OnThing : FString(), false, bOnThing ? Ring : 0.f, PC, InDeltaTime);
+			WorldMark.Show(bKeys ? OnThing : FString(), false, bOnThing ? Ring : 0.f, PC, InDeltaTime, ThingName);
 			WorldMark.PlaceOnThing(PC, HudSize);
 			HandsMark.Show(bKeys ? AtHands : FString(), true, bOnThing ? 0.f : Ring, PC, InDeltaTime);
 			HandsMark.PlaceAt(FVector2D(HudSize.X * 0.63, HudSize.Y - 190.0), 0.72f); // over the tools
@@ -488,13 +493,22 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						DynIcon->SetVisibility(Prisoner->FindComponentByClass<UCOMP_PrisonerTools>() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 					}
 					const bool bActive = Idx == 3 ? bHeadlampOn : Idx == 6 ? SmokeSlot == 2 : ToolSlot == Idx + 1;
+					while (!HotbarLit.IsValidIndex(Idx))
+					{
+						HotbarLit.Add(-1);
+					}
+					if (HotbarLit[Idx] == (bActive ? 1 : 0))
+					{
+						continue;
+					}
+					HotbarLit[Idx] = bActive ? 1 : 0;
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
 						BgImg->SetBrush(MakeSlotBrush(bActive));
 					}
 					if (HotbarSlotBorders.IsValidIndex(Idx) && HotbarSlotBorders[Idx])
 					{
-						FRocketYardUIBuilder::SetKeyCapLit(HotbarSlotBorders[Idx], bActive, 1.f);
+						RYKit::SetKey(HotbarSlotBorders[Idx], bActive ? ERYKitKey::Lit : ERYKitKey::Plain);
 					}
 				}
 			}

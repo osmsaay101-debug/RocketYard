@@ -87,7 +87,7 @@ bool FRYFindBagTest::RunTest(const FString& Parameters)
 
 	// ---- 1. Every row of the table: what goes in, what does not
 	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_CaveOddities.DT_CaveOddities"));
-	const TSet<FName> Small = { TEXT("Drum"), TEXT("Horn"), TEXT("Megaphone"), TEXT("Duck"), TEXT("Bowling") };
+	const TSet<FName> Small = { TEXT("Drum"), TEXT("Horn"), TEXT("Megaphone"), TEXT("Duck"), TEXT("Bowling"), TEXT("Shop_SmokeBomb"), TEXT("Shop_AlarmClock") };
 	int32 Rows = 0, Went = 0;
 	if (TestNotNull(TEXT("the table"), Table))
 	{
@@ -148,14 +148,16 @@ bool FRYFindBagTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("five small finds"), Went, 5);
 	AddInfo(FString::Printf(TEXT("%d rows, %d go into the bag"), Rows, Went));
 
-	// ---- 3. Two ducks of the same kind share a slot and both come out
+	// ---- 3. Two ducks of the same kind lie in two places (G-238) and both come out
 	FInventoryItemData Ducks;
 	if (TestTrue(TEXT("a duck"), ACaveOddity::AsBagItem(TEXT("Duck"), 0, Ducks)))
 	{
 		Bag->AddContrabandItem(Ducks);
 		Bag->AddContrabandItem(Ducks);
-		TestTrue(TEXT("one slot"), Bag->SecretStash.Num() == 1 && Bag->SecretStash[0].Quantity == 2);
+		TestTrue(TEXT("two places, one duck in each"), Bag->SecretStash.Num() == 2 && Bag->SecretStash[0].Quantity == 1);
 		Bag->Server_DropItemFromSlot(0, 0);
+		Wait(World, 1.f);
+		Bag->Server_DropItemFromSlot(1, 0);
 		TestEqual(TEXT("two ducks"), Lying(World, TEXT("Duck")).Num(), 2);
 	}
 

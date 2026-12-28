@@ -1,6 +1,6 @@
 // Rocket Yard — G-215: the pieces of the windows and of the interaction keys: tin plates, keys, paper tags, tape, the canvas bag, the table of
-// the traders, the sign post of the menu. Pictures: Tools/Blender/make_ui_kit_g215.py -> /Game/UI/Theme/Kit. The colours stay those of RYStyle;
-// the game screen itself (money, clock, tools, quota) keeps its flat panels.
+// the traders, the sign post of the menu. Pictures: Tools/Blender/make_ui_kit_g215.py -> /Game/UI/Theme/Kit. The colours are those of RYStyle.
+// G-237: everything that has a background is made of these: the game screen (money, tools, quota, notices) and the signs at the work too.
 
 #pragma once
 
@@ -30,11 +30,15 @@ namespace RYKit
 
 	/** A window's plate; Scale: the size of its corners and screws */
 	ROCKETYARD_API FSlateBrush Panel(float Scale = 0.72f);
+	/** A small plate on the game screen: the window's tin without its screws */
+	ROCKETYARD_API FSlateBrush Plate(float Scale = 0.6f);
+	/** The same tin unpainted, pale: tint it */
+	ROCKETYARD_API FSlateBrush Blank(float Scale = 0.5f);
 	/** A row or a card on a window */
 	ROCKETYARD_API FSlateBrush Card();
 	/** The tin that belongs to a button colour of RYStyle; false for any other colour */
 	ROCKETYARD_API bool Button(const FLinearColor& Fill, FSlateBrush& OutBrush, float Scale = 0.75f);
-	ROCKETYARD_API FSlateBrush Tape();
+	ROCKETYARD_API FSlateBrush Tape(float Scale = 0.75f);
 
 	/** A key; its text is "<Name>_Txt". Size: the letter */
 	ROCKETYARD_API UBorder* Key(UWidgetTree* Tree, FName Name, const FString& Letter, int32 Size = 14);
@@ -44,8 +48,8 @@ namespace RYKit
 	/** Words on a paper tag, "<Name>_Txt"; String: it hangs on a string */
 	ROCKETYARD_API UBorder* PaperTag(UWidgetTree* Tree, FName Name, const FString& Words, int32 Size, bool bString, float Turn = 0.f);
 
-	/** The ring round a key that is held: 0..1 */
-	ROCKETYARD_API FSlateBrush Ring(float Share, float Size);
+	/** The ring round a key that is held, 0..1. G-243: every frame, it fills without steps (M_UI_KitRing) */
+	ROCKETYARD_API void SetRing(UImage* Image, float Share, float Size);
 
 	/** A line all in capitals as a sentence, also in Turkish; a line that has small letters stays */
 	ROCKETYARD_API FString Sentence(const FString& Line);

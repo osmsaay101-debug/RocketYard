@@ -420,7 +420,7 @@ FText APirateBoatBase::GetInteractPrompt_Implementation() const
 {
 	const FString Label = (BoatIndex >= 0 && BoatIndex < NumBoatSpots) ? BoatSpots[BoatIndex].Label : TEXT("Gece Teknesi");
 	return FText::FromString(bIsPresent
-		? FString::Printf(TEXT("[E] %s ile Pazarlık Yap"), *Label)
-		: FString::Printf(TEXT("[E] %s (Kapalı)"), *Label));
+		? FString::Printf(TEXT("[E] Pazarlık Yap: %s"), *Label)
+		: FString::Printf(TEXT("[E] Pazarlık Yap: %s (Kapalı)"), *Label));
 }
 

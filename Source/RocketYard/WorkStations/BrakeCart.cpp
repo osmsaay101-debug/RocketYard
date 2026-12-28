@@ -275,7 +275,31 @@ ACH_Prisoner* ABrakeCart::InSeat(int32 Seat) const
 
 bool ABrakeCart::HasFreeSeat() const
 {
-	return !InSeat(1) || !InSeat(2);
+	return !GetToilet() && (!InSeat(1) || !InSeat(2));
+}
+
+ACaveOddity* ABrakeCart::GetToilet() const
+{
+	TArray<AActor*> On;
+	GetAttachedActors(On, true, true);
+	for (AActor* Thing : On)
+	{
+		if (ACaveOddity* O = Cast<ACaveOddity>(Thing); O && O->GetKind() == ECaveOddity::GoldToilet)
+		{
+			return O;
+		}
+	}
+	return nullptr;
+}
+
+bool ABrakeCart::HasRoomForToilet() const
+{
+	return Hopper && Hopper->Where() == EHopperPlace::OnCart && !IsTipped() && IsStill() && !InSeat(1) && !InSeat(2) && !GetToilet();
+}
+
+FTransform ABrakeCart::PlaceForToilet(double HalfHeight) const
+{
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(0.0, 0.0, HopperZ + 8.0 + 34.0 * LoadOnWheels() + HalfHeight));
 }
 
 ABrakeCart* ABrakeCart::RiddenBy(const ACH_Prisoner* Prisoner)
@@ -285,7 +309,7 @@ ABrakeCart* ABrakeCart::RiddenBy(const ACH_Prisoner* Prisoner)
 
 bool ABrakeCart::Ride(ACH_Prisoner* Prisoner)
 {
-	if (!HasAuthority() || !HandsAreFree(Prisoner) || IsTipped() || !Hopper || Hopper->Where() != EHopperPlace::OnCart || FMath::Abs(Motion.Speed) > 260.f)
+	if (!HasAuthority() || !HandsAreFree(Prisoner) || IsTipped() || !Hopper || Hopper->Where() != EHopperPlace::OnCart || FMath::Abs(Motion.Speed) > 260.f || GetToilet())
 	{
 		return false;
 	}
@@ -1689,6 +1713,11 @@ void ACaveHopper::Interact_Implementation(AController* Interactor)
 		Cart->Ride(Who);
 		break;
 	case EUse::Lift:
+		if (Spot.Kind == EHopperPlace::OnCart && Cart->GetToilet())
+		{
+			TellRider(Who, TEXT("Haznede altın klozet duruyor, önce onu indir."), ENotifySeverity::Warning);
+			return;
+		}
 		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 		{
 			if (Spot.Kind == EHopperPlace::OnCart && ABrakeCart::RiddenBy(*It) == Cart && It->GetSeatPose() != ERYSeatPose::Stand)

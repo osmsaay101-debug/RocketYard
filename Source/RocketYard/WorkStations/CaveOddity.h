@@ -65,7 +65,13 @@ enum class ECaveOddity : uint8
 	/** Goes round somebody; whoever he bumps into flies */
 	SwimRing,
 	/** One makes him limp, two make him run */
-	YellowBoot
+	YellowBoot,
+
+	// ---- G-240: from the black market; no junk and no find of the mine (IsShop). CaveOddityShop.cpp
+	/** Thrown it bursts where it comes down: ASmokeCloud */
+	SmokeBomb,
+	/** Wound up it rings after a while, and guards come to look */
+	AlarmClock
 };
 
 /** One absurd find (DT_CaveOddities) */
@@ -216,6 +222,10 @@ public:
 	/** Server: gives as much of it as the quota still wants; returns the points. Can destroy it */
 	int32 DeliverQuota(class AGM_PrisonIsland* GM);
 	FVector GetHalfSize() const { return HalfSize(); }
+	ECaveOddity GetKind() const { return Info.Kind; }
+	/** G-240, the alarm clock: server time it rings at (0: not wound up), and how often it has called guards since */
+	float GetRingsAt() const { return BangAt; }
+	int32 GetTimesCalled() const { return Called; }
 	/** Goods and stone that ride on this actor */
 	static void GoodsOn(const AActor* Carrier, TArray<ACaveOddity*>& Out);
 	/** Goods and stone that lie on the ground there */
@@ -269,7 +279,14 @@ public:
 	static int32 GiveToBaskets(ACH_Prisoner* To, const FInventoryItemData& Item);
 
 	// ---- G-165: the junk from the fishing hook. CaveOddityJunk.cpp ----
-	static bool IsJunk(ECaveOddity What) { return What > ECaveOddity::Loot; }
+	static bool IsJunk(ECaveOddity What) { return What > ECaveOddity::Loot && !IsShop(What); }
+	/** G-240: a thing the smuggler sells; the mine's scale does not buy it */
+	static bool IsShop(ECaveOddity What) { return What >= ECaveOddity::SmokeBomb; }
+	bool IsShop() const { return IsShop(Info.Kind); }
+	/** The row of DT_CaveOddities of what the smuggler calls ItemId; None = he sells no such thing for the hands */
+	static FName ShopRow(FName ItemId);
+	/** G-241: the cart whose tub he can put the golden toilet he carries into, by where he stands and looks */
+	static class ABrakeCart* CartForToilet(const ACH_Prisoner* Prisoner);
 	bool IsJunk() const { return IsJunk(Info.Kind); }
 	/** Its row in DT_CaveOddities */
 	static FName JunkRow(ECaveOddity What);
@@ -440,6 +457,13 @@ private:
 	bool TickOnBack();
 	void ApplyRow();
 	/** G-75: the hopper that stands near enough before him to take a piece, full or not; null = none */
+	/** G-240, server: true = it is gone */
+	bool TickShop();
+	void UpdateShop();
+	/** G-240, server: the smoke bomb has come down hard: it bursts with the next tick */
+	bool bBurst = false;
+	/** ... guards have been called to the ringing clock so many times */
+	int32 Called = 0;
 	static ACaveHopper* HopperInReach(const ACH_Prisoner* Prisoner);
 	void ShowMesh(UStaticMesh* Mesh);
 	/** G-156: draws the cracks anew, only when their number or the model has changed */

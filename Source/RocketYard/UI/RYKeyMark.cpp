@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "UI/RYKit.h"
 #include "UI/RYScrapStyle.h"
+#include "UI/RocketYardUIBuilder.h"
 
 namespace
 {
@@ -136,10 +137,11 @@ namespace
 		}
 		else if (bKey)
 		{
-			// "KALDIR: ALTIN KLOZET": he sees what it is. Whom a pass goes to he does not
+			// "KALDIR: ALTIN KLOZET": the name goes over the key. Whom a pass goes to stays beside it
 			int32 Colon = INDEX_NONE;
 			if (Text.FindChar(TEXT(':'), Colon) && !Upper.StartsWith(TEXT("PAS:")))
 			{
+				Part.Name = RYKit::Sentence(Text.Mid(Colon + 1).TrimStartAndEnd());
 				Text = Text.Left(Colon);
 			}
 		}
@@ -251,6 +253,15 @@ void FRYKeyMark::Build(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& N
 	UCanvasPanelSlot* RootSlot = Canvas->AddChildToCanvas(Root);
 	RootSlot->SetAutoSize(true);
 
+	NamePlate = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(Name + TEXT("_Name")));
+	NamePlate->SetBrush(RYKit::Plate(0.5f));
+	NamePlate->SetPadding(FMargin(18.f, 6.f, 20.f, 10.f)); // the plate's own shadow is on the right and below
+	NamePlate->SetVisibility(ESlateVisibility::Collapsed);
+	NamePlate->SetContent(FRocketYardUIBuilder::MakeHeading(Tree, *(Name + TEXT("_Name_Txt")), FString(), 19));
+	UVerticalBoxSlot* NameSlot = Root->AddChildToVerticalBox(NamePlate);
+	NameSlot->SetHorizontalAlignment(HAlign_Left);
+	NameSlot->SetPadding(FMargin(4.f, 0.f, 0.f, 2.f));
+
 	auto Middle = [](UHorizontalBox* Row, UWidget* Child, float Before)
 	{
 		UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Child);
@@ -295,15 +306,19 @@ void FRYKeyMark::Build(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& N
 	}
 }
 
-void FRYKeyMark::Write(const FString& Line, bool bWords)
+void FRYKeyMark::Write(const FString& Line, bool bWords, const FString& Name)
 {
 	Shown = Line;
+	ShownName = Name;
 	bShownWords = bWords;
 	Parts = RYKeyMarks::Read(Line);
 	int32 Keys = 0;
+	FString Called = Name;
+	FString AllSaid;
 	for (const FRYKeyPart& Part : Parts)
 	{
 		Keys += Part.Key.IsEmpty() ? 0 : 1;
+		Called = Called.IsEmpty() ? Part.Name : Called;
 	}
 	for (int32 i = 0; i < Rows.Num(); ++i)
 	{
@@ -318,7 +333,6 @@ void FRYKeyMark::Write(const FString& Line, bool bWords)
 		const bool bKey = !Part.Key.IsEmpty();
 		Row.Pressed = bKey ? KeyNamed(Part.Key) : FKey();
 		Row.bDown = false;
-		Row.RingFrame = -1;
 		Row.Cell->SetVisibility(bKey ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		const bool bMouse = Row.Pressed.IsMouseButton();
 		Row.Key->SetVisibility(bMouse ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -341,12 +355,17 @@ void FRYKeyMark::Write(const FString& Line, bool bWords)
 
 		const bool bSays = bWords || Keys != 1 || !bKey || Parts.Num() > 1;
 		const FString Said = !Part.Note.IsEmpty() && !(bSays && Keys > 1) ? Part.Note : bSays ? Part.Words : FString();
+		AllSaid += Said;
 		Cast<UTextBlock>(Row.Tape->GetContent())->SetText(FText::FromString(Said));
 		Row.Tape->SetVisibility(Said.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
+	// not over a line that says it already ("Zar masası dolu")
+	const bool bName = !Called.IsEmpty() && Keys > 0 && !RYScrap::Upper(AllSaid).Contains(RYScrap::Upper(Called));
+	NamePlate->SetVisibility(bName ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	Cast<UTextBlock>(NamePlate->GetContent())->SetText(FText::FromString(Called));
 }
 
-void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const APlayerController* PC, float DeltaTime)
+void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const APlayerController* PC, float DeltaTime, const FString& Name)
 {
 	if (!Root)
 	{
@@ -370,9 +389,9 @@ void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const AP
 		Age = 0.f;
 	}
 	Age += DeltaTime;
-	if (Line != Shown || bWords != bShownWords)
+	if (Line != Shown || bWords != bShownWords || Name != ShownName)
 	{
-		Write(Line, bWords);
+		Write(Line, bWords, Name);
 	}
 
 	// the ring belongs to the key that is held; without one, to the first
@@ -381,15 +400,10 @@ void FRYKeyMark::Show(const FString& Line, bool bWords, float Progress, const AP
 	for (int32 i = 0; i < FMath::Min(Rows.Num(), Parts.Num()); ++i)
 	{
 		FRow& Row = Rows[i];
-		const int32 Frame = i == Held ? (Progress <= 0.f ? 0 : FMath::Clamp(FMath::CeilToInt(Progress * 31.f), 1, 31)) : -2;
-		if (Frame != Row.RingFrame)
+		Row.Ring->SetVisibility(i == Held ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (i == Held)
 		{
-			Row.RingFrame = Frame;
-			Row.Ring->SetVisibility(Frame >= 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-			if (Frame >= 0)
-			{
-				Row.Ring->SetBrush(RYKit::Ring(Frame / 31.f, KeyRingSize));
-			}
+			RYKit::SetRing(Row.Ring, Progress, KeyRingSize); // G-243: every frame, without steps
 		}
 		const bool bDown = PC && Row.Pressed.IsValid() && !Parts[i].bOff && PC->IsInputKeyDown(Row.Pressed);
 		if (bDown != Row.bDown)
@@ -442,7 +456,7 @@ void FRYKeyMark::PlaceOnThing(const APlayerController* PC, const FVector2D& Scre
 		At = Screen * 0.5f;
 	}
 	At.X = FMath::Clamp(At.X, 70.0, FMath::Max(70.0, Screen.X - 260.0));
-	At.Y = FMath::Clamp(At.Y, 150.0, FMath::Max(150.0, Screen.Y - 210.0)); // clear of the money box and the tools
+	At.Y = FMath::Clamp(At.Y, 185.0, FMath::Max(185.0, Screen.Y - 210.0)); // clear of the money box and the tools
 	const float Scale = FMath::GetMappedRangeValueClamped(FVector2D(90.0, 320.0), FVector2D(0.9, 0.66), FVector::Dist(Eye, Place));
 	LastScale = Scale * FMath::InterpEaseOut(0.8f, 1.f, FMath::Clamp(Age / 0.12f, 0.f, 1.f), 2.f);
 	Root->SetRenderTransformPivot(FVector2D::ZeroVector);
@@ -451,7 +465,8 @@ void FRYKeyMark::PlaceOnThing(const APlayerController* PC, const FVector2D& Scre
 	{
 		// the key itself stands there; a line without a key stands there with its middle
 		const bool bNoKey = Parts.Num() == 1 && Parts[0].Key.IsEmpty();
-		S->SetPosition(At - (bNoKey ? FVector2D(Root->GetDesiredSize()) : FVector2D(KeyCellWide, KeyCellHigh)) * 0.5 * LastScale);
+		const double Over = NamePlate->GetVisibility() == ESlateVisibility::Collapsed ? 0.0 : NamePlate->GetDesiredSize().Y + 2.0; // the name is above that place
+		S->SetPosition(At - ((bNoKey ? FVector2D(Root->GetDesiredSize()) : FVector2D(KeyCellWide, KeyCellHigh)) * 0.5 + FVector2D(0.0, Over)) * LastScale);
 	}
 }
 
