@@ -578,5 +578,33 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Oyunun başında tezgâhta çanta görünüyor.
     - [x] Sunucuda parası ödenen çanta yükseliyor ve göz başına aldığı artıyor.
 
+- [ ] **G-245** Ses ayarları ayrı ayrı ayarlansın — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-245-247-ayarlar
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Audio/`, `UI/WBP_SettingsPanel.cpp`, `Content/Audio`
+  - **Sorun:** Ayarlarda tek bir "Ana Ses" var. Etraf sesi ile oyuncuların sesi ayrı kısılamıyor.
+  - **Yapılacak:** Ana ses, etraf sesi, efektler, ayak sesleri, müzik, oyuncuların konuşması ve kendi mikrofonun ayrı ayrı ayarlanır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her kaydırıcı yalnızca kendi ses grubunu değiştiriyor.
+    - [ ] Değerler kaydediliyor ve yeni bölümde de geçerli kalıyor.
+
+- [ ] **G-246** Tuşlar ayarlardan değiştirilebilsin — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-245-247-ayarlar
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `Core/RYKeys`, `Player/RYPlayerInput`, `UI/WBP_SettingsPanel.cpp`, `UI/RYKeyMark.cpp`
+  - **Sorun:** Tuşlar koda yazılı, ayarlarda yalnızca listeleniyor.
+  - **Yapılacak:** Oyuncu satıra tıklar, yeni tuşa basar. Kullanılan bir tuş seçilirse iki tuş yer değiştirir. Ekrandaki işaretler yeni tuşu gösterir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Değiştirilen tuş oyunda işi yapıyor, eski tuş yapmıyor.
+    - [ ] Oyundaki tuş işaretleri yeni tuşu gösteriyor.
+    - [ ] Tuşlar kaydediliyor ve "Varsayılan" ile geri dönüyor.
+
+- [ ] **G-247** Pencereler ahşap üstüne çakılmış hafif paslı metal gibi görünsün — 🚧 Kişi 3 · 2026-12-28 · feat/k3-g-245-247-ayarlar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/make_ui_kit_g215.py`, `Content/UI/Theme/Kit`, `UI/RocketYardUIBuilder`, `UI/WBP_SettingsPanel.cpp`
+  - **Sorun:** Pencerelerin grisi soğuk duruyor, üstündeki yazılar yeterince keskin değil.
+  - **Yapılacak:** Ahşap zemin, üstüne çakılmış hafif paslı metal, daha yumuşak ve sıcak renk, keskin yazı.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ayarlar penceresi yeni görünümde ve yazılar okunaklı.
+    - [ ] Aynı parçaları kullanan diğer pencerelerde bozulma yok.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
