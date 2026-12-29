@@ -900,10 +900,10 @@ FText UCOMP_Smoking::GetPrompt() const
 	if (State.bLit)
 	{
 		// He is told twice, then the view is free
-		return TimesDrawn < 2 ? FText::FromString(TEXT("[Sol Tık] Basılı tut: içine çek, bırak: üfle")) : FText::GetEmpty();
+		return TimesDrawn < 2 ? FText::FromString(TEXT("[SOL TIK] Basılı tut: içine çek, bırak: üfle")) : FText::GetEmpty();
 	}
-	const FString Others = Packs.Num() > 1 ? TEXT("   -   [Sağ Tık] Başka marka") : TEXT("");
-	return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s Yak%s"), *R->DisplayName.ToString(), *Others));
+	const FString Others = Packs.Num() > 1 ? TEXT("   -   [SAĞ TIK] Başka marka") : TEXT("");
+	return FText::FromString(FString::Printf(TEXT("[SOL TIK] %s Yak%s"), *R->DisplayName.ToString(), *Others));
 }
 
 bool UCOMP_Smoking::GetHud(FRYSmokeHud& Out) const

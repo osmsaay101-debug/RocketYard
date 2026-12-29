@@ -260,6 +260,7 @@ void AGM_PrisonIsland::AttachRecord(APS_Prisoner* PS)
 		PS->JoinSlot = NextJoinSlot++;
 		PS->PrisonerNumber = PickFreePrisonerNumber();
 	}
+	GiveCell(PS); // G-286
 }
 
 void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
@@ -272,13 +273,16 @@ void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
 	{
 		if (PS->ApplyPendingRecord(Prisoner->GetStashComponent()))
 		{
-			if (const float Left = PS->TakeSolitaryLeft(); Left > 0.f && SolitaryCell)
+			if (const float Left = PS->TakeSolitaryLeft(); Left > 0.f && GetCellOf(Prisoner))
 			{
 				// G-175: a moment later, when he stands where he was put
 				FTimerHandle Later;
 				GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(Prisoner, [this, Prisoner, Left]()
 				{
-					SolitaryCell->LockUpAgain(Prisoner, Left);
+					if (ASolitaryCell* Cell = GetCellOf(Prisoner))
+					{
+						Cell->LockUpAgain(Prisoner, Left);
+					}
 				}), 0.5f, false);
 			}
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
@@ -320,7 +324,7 @@ float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
 	{
 		Canteen->ServerDrop(Prisoner); // paid for: it stays where he was
 	}
-	if (!SolitaryCell)
+	if (SolitaryCells.Num() == 0)
 	{
 		return 0.f;
 	}
@@ -330,9 +334,59 @@ float AGM_PrisonIsland::SettleBeforeLeaving(ACH_Prisoner* Prisoner)
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 		Stash->ConfiscateContraband();
 		RYStats::Add(Prisoner, ERYStat::Caught);
-		return SolitaryCell->GetSentence();
+		return ASolitaryCell::GetSentence();
 	}
-	return SolitaryCell->GetTimeLeft(Prisoner);
+	float Left = 0.f;
+	for (const ASolitaryCell* Cell : SolitaryCells)
+	{
+		Left = FMath::Max(Left, Cell ? Cell->GetTimeLeft(Prisoner) : 0.f);
+	}
+	return Left;
+}
+
+ASolitaryCell* AGM_PrisonIsland::GetCellOf(const ACH_Prisoner* Prisoner)
+{
+	APS_Prisoner* PS = Prisoner ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	if (PS)
+	{
+		GiveCell(PS);
+	}
+	const int32 Index = PS ? PS->CellNumber - 1 : SolitaryCells.Num() - 1;
+	return SolitaryCells.IsValidIndex(Index) ? SolitaryCells[Index].Get() : nullptr;
+}
+
+void AGM_PrisonIsland::GiveCell(APS_Prisoner* PS)
+{
+	// Those who are here first, then those who may come back; with eight cells nobody who is here is left over
+	uint32 Here = 0, Away = 0;
+	if (const AGameStateBase* GS = GetGameState<AGameStateBase>())
+	{
+		for (const APlayerState* Other : GS->PlayerArray)
+		{
+			const APS_Prisoner* P = Cast<APS_Prisoner>(Other);
+			Here |= P && P != PS && !P->bSuperseded && P->CellNumber > 0 ? 1u << P->CellNumber : 0u;
+		}
+	}
+	const auto Fits = [](int32 Number, uint32 Taken) { return Number >= 1 && Number <= ASolitaryCell::NumCells && !(Taken & (1u << Number)); };
+	if (Fits(PS->CellNumber, Here))
+	{
+		return;
+	}
+	for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+	{
+		Away |= Pair.Value.CellNumber > 0 ? 1u << Pair.Value.CellNumber : 0u;
+	}
+	for (const uint32 Taken : { Here | Away, Here })
+	{
+		for (int32 Number = 1; Number <= ASolitaryCell::NumCells; ++Number)
+		{
+			if (Fits(Number, Taken))
+			{
+				PS->CellNumber = Number;
+				return;
+			}
+		}
+	}
 }
 
 bool AGM_PrisonIsland::TakeOverBrokenConnection(APS_Prisoner* PS, FRYPrisonerRecord& Out)
@@ -407,8 +461,9 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
 	Save->RocketPartsOrdered = GS->RocketPartsOrdered;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
-	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
-	Save->NightsSinceCasino = GS->NightsSinceCasino;
+	Save->BoatNights = BoatNights;
+	Save->QuotaTeam = QuotaTeam;
+	Save->QuotaTeamFactor = bNight ? 0.f : QuotaTeamFactor;
 	Save->QuotaToolMultiplier = bNight ? MeasureToolQuota() : QuotaToolMultiplier;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
@@ -468,8 +523,9 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
 	GS->RocketPartsOrdered = PendingLoad->RocketPartsOrdered;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
-	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
-	GS->NightsSinceCasino = FMath::Max(0, PendingLoad->NightsSinceCasino);
+	BoatNights = PendingLoad->BoatNights;
+	QuotaTeam = FMath::Clamp(PendingLoad->QuotaTeam > 0 ? PendingLoad->QuotaTeam : PendingLoad->PeakPlayers, 1, URocketYardScalingLibrary::MaxPlayers); // G-289: his friends have RejoinGrace to come back
+	TeamFullAt = GetWorld()->GetTimeSeconds();
 	CarriedDeficit = PendingLoad->CarriedDeficit;
 	QuotaToolMultiplier = FMath::Max(1.f, PendingLoad->QuotaToolMultiplier);
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
@@ -493,6 +549,17 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	InitializeDailyQuotas();
 	if (PendingLoad->Delivered.Num() > 0)
 	{
+		if (PendingLoad->QuotaTeamFactor > 0.f)
+		{
+			// G-289: somebody came or left in the middle of that day
+			QuotaTeamFactor = PendingLoad->QuotaTeamFactor;
+			GS->DailyQuotaTarget = 0;
+			for (FResourceQuotaEntry& Entry : GS->DailyQuotas)
+			{
+				Entry.TargetAmount = GetQuotaTarget(Entry.ResourceId, QuotaBases.FindRef(Entry.ResourceId));
+				GS->DailyQuotaTarget += Entry.TargetAmount;
+			}
+		}
 		// G-175: not through RecountQuota: what has paid does not pay again
 		GS->DailyQuotaCurrent = 0;
 		for (FResourceQuotaEntry& Entry : GS->DailyQuotas)
@@ -551,41 +618,6 @@ void AGM_PrisonIsland::EndMatchLost(const FText& Reason)
 	UE_LOG(LogTemp, Log, TEXT("RY lose: %s"), *Reason.ToString());
 }
 
-void AGM_PrisonIsland::CheckAllInSolitary()
-{
-	const FQuotaPenaltyRow Pen = GetQuotaPenalty();
-	if (Pen.AllInSolitaryLoseMinPlayers <= 0)
-	{
-		return;
-	}
-	int32 Active = 0;
-	int32 Locked = 0;
-	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
-	{
-		if (!It->GetController() || It->IsAdminSpectating())
-		{
-			continue;
-		}
-		++Active;
-		if (const UCOMP_PrisonerStash* Stash = It->GetStashComponent())
-		{
-			Locked += Stash->bIsInSolitaryCell ? 1 : 0;
-		}
-	}
-	for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
-	{
-		// G-175: somebody free has just lost his connection: the game is not lost over that, he may be back in a moment
-		if (Pair.Value.OfflineSince > 0.0 && Pair.Value.SolitaryLeft <= 0.f && GetWorld()->GetTimeSeconds() - Pair.Value.OfflineSince < RejoinGrace)
-		{
-			return;
-		}
-	}
-	if (Active >= Pen.AllInSolitaryLoseMinPlayers && Locked == Active)
-	{
-		EndMatchLost(FText::FromString(TEXT("Herkes aynı anda hücrede: kaçış planı çöktü. Müdür hepinizi ana cezaevine sevk etti.")));
-	}
-}
-
 void AGM_PrisonIsland::BeginPlay()
 {
 	Super::BeginPlay();
@@ -595,7 +627,7 @@ void AGM_PrisonIsland::BeginPlay()
 	SetupIslandActivities();
 	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
 	{
-		IslandState->PreGame->Begin(SolitaryCell != nullptr); // G-170: the first day waits for the players; only the island has the cell
+		IslandState->PreGame->Begin(SolitaryCells.Num() > 0); // G-170: the first day waits for the players; only the island has the cell
 	}
 	ApplyPhaseState(EDayPhase::Day);
 	ApplyLoadedSave(); // F6-02
@@ -629,7 +661,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), FTransform(ASolitaryCell::DoorHinge) * RYDormLayout::Dorm(), Params);
+	ASolitaryCell::SpawnAll(World, SolitaryCells); // G-286: a door for every cell
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
 	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
@@ -917,9 +949,9 @@ FVector AGM_PrisonIsland::GetDormWakeLocation() const
 
 void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)
 {
-	if (SolitaryCell)
+	if (ASolitaryCell* Cell = GetCellOf(Prisoner))
 	{
-		SolitaryCell->LockUp(Prisoner);
+		Cell->LockUp(Prisoner);
 	}
 }
 
@@ -1018,11 +1050,19 @@ void AGM_PrisonIsland::ApplyPlayerCountScaling()
 		{
 			Prisoners += PS && !PS->IsABot() && !PS->IsOnlyASpectator() ? 1 : 0;
 		}
-		// G-172: a bigger team than ever before. What is left of the rocket gets dearer at once, today's quota only while nothing
-		// has been delivered; else the next morning brings the new one
-		if (IslandState->RaisePeakPlayers(Prisoners) && IslandState->DailyQuotaCurrent == 0 && IslandState->CurrentPhase != EDayPhase::Night)
+		// G-172: a bigger team than ever before: what is left of the rocket gets dearer at once
+		IslandState->RaisePeakPlayers(Prisoners);
+
+		// G-289: the quota goes by those who are here: at once for one who comes, a little later for one who leaves: he may be back in a moment
+		const double Now = World->GetTimeSeconds();
+		if (Prisoners >= QuotaTeam)
 		{
-			InitializeDailyQuotas();
+			TeamFullAt = Now;
+			SetQuotaTeam(Prisoners);
+		}
+		else if (Prisoners > 0 && Now - TeamFullAt >= RejoinGrace)
+		{
+			SetQuotaTeam(Prisoners);
 		}
 	}
 }
@@ -1037,16 +1077,11 @@ void AGM_PrisonIsland::Tick(float DeltaSeconds)
 		return;
 	}
 
-	SolitaryCheckTimer += DeltaSeconds;
-	if (SolitaryCheckTimer >= 1.f)
+	TeamCheckTimer += DeltaSeconds;
+	if (TeamCheckTimer >= 1.f)
 	{
-		SolitaryCheckTimer = 0.f;
+		TeamCheckTimer = 0.f;
 		ApplyPlayerCountScaling(); // G-172: also those who came along with the host from another map
-		CheckAllInSolitary(); // F6-02
-		if (IslandState->bMatchLost)
-		{
-			return;
-		}
 	}
 
 	if (IslandState->GetPhaseTimeRemaining() <= 0.f)
@@ -1106,7 +1141,7 @@ void AGM_PrisonIsland::StartNewDay()
 	{
 		It->ResetDailyChecks();
 	}
-	if (SolitaryCell)
+	if (SolitaryCells.Num() > 0)
 	{
 		SpawnWashedBarrel();
 		TellEveryone(TEXT("Yeni gün! Gece dalgaları kıyıya bir fıçı vurmuş, bulan kapar."));
@@ -1124,6 +1159,23 @@ void AGM_PrisonIsland::StartNewDay()
 	SaveIslandNow(); // F6-02: every morning
 }
 
+float AGM_PrisonIsland::GetQuotaScale() const
+{
+	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	return QuotaTeamFactor * URocketYardScalingLibrary::GetDayQuotaMultiplier(GetQuotaDayScaling(), IslandState ? IslandState->CurrentDay : 1) * QuotaToolMultiplier;
+}
+
+int32 AGM_PrisonIsland::GetQuotaTarget(FName ResourceId, int32 BaseAmount) const
+{
+	int32 Target = FMath::Max(1, FMath::RoundToInt(static_cast<float>(BaseAmount) * GetQuotaScale()));
+	if (const int32* Carried = CarriedDeficit.Find(ResourceId))
+	{
+		// F6-02: yesterday's missing amount, at most CarryOverCapFraction of today's own target
+		Target += FMath::Min(*Carried, FMath::RoundToInt(Target * FMath::Max(0.f, GetQuotaPenalty().CarryOverCapFraction)));
+	}
+	return Target;
+}
+
 void AGM_PrisonIsland::InitializeDailyQuotas()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
@@ -1132,53 +1184,60 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 		return;
 	}
 
+	QuotaTeamFactor = URocketYardScalingLibrary::GetTeamQuotaMultiplier(GetQuotaDayScaling(), QuotaTeam);
 	IslandState->DailyQuotas.Empty();
 	IslandState->DailyQuotaCurrent = 0;
-	int32 TotalTarget = 0;
-	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetTeamSize(this))
-		* URocketYardScalingLibrary::GetDayQuotaMultiplier(GetQuotaDayScaling(), IslandState->CurrentDay) * QuotaToolMultiplier;
-
 	if (DailyQuotasTable)
 	{
 		TArray<FDailyQuotaRow*> Rows;
 		DailyQuotasTable->GetAllRows<FDailyQuotaRow>(TEXT("InitializeDailyQuotas"), Rows);
 		for (const FDailyQuotaRow* Row : Rows)
 		{
-			if (!Row)
+			if (Row)
 			{
-				continue;
+				IslandState->DailyQuotas.Add({ Row->ResourceId, Row->DisplayName, 0, Row->BaseTargetAmount });
 			}
-			FResourceQuotaEntry Entry;
-			Entry.ResourceId = Row->ResourceId;
-			Entry.DisplayName = Row->DisplayName;
-			Entry.CurrentAmount = 0;
-			Entry.TargetAmount = FMath::Max(1, FMath::RoundToInt(static_cast<float>(Row->BaseTargetAmount) * QuotaScale));
-			if (const int32* Carried = CarriedDeficit.Find(Entry.ResourceId))
-			{
-				// F6-02: yesterday's missing amount, at most CarryOverCapFraction of today's own target
-				Entry.TargetAmount += FMath::Min(*Carried, FMath::RoundToInt(Entry.TargetAmount * FMath::Max(0.f, GetQuotaPenalty().CarryOverCapFraction)));
-			}
-			TotalTarget += Entry.TargetAmount;
-			IslandState->DailyQuotas.Add(Entry);
 		}
 	}
 	else
 	{
-		auto Scaled = [QuotaScale](int32 Val) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Val) * QuotaScale)); };
-		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(60) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(30) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(48) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(22) });
-
-		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
-		{
-			TotalTarget += Entry.TargetAmount;
-		}
+		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, 12 });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, 6 });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, 10 });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, 4 });
 	}
-
-	IslandState->DailyQuotaTarget = TotalTarget;
+	QuotaBases.Reset();
+	IslandState->DailyQuotaTarget = 0;
+	for (FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+	{
+		QuotaBases.Add(Entry.ResourceId, Entry.TargetAmount);
+		Entry.TargetAmount = GetQuotaTarget(Entry.ResourceId, Entry.TargetAmount);
+		IslandState->DailyQuotaTarget += Entry.TargetAmount;
+	}
 	IslandState->OnDailyQuotasUpdated.Broadcast(IslandState->DailyQuotas);
 	IslandState->OnQuotaUpdated.Broadcast(IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget);
+}
+
+void AGM_PrisonIsland::SetQuotaTeam(int32 Prisoners)
+{
+	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	const int32 Before = QuotaTeam;
+	QuotaTeam = FMath::Clamp(Prisoners, 1, URocketYardScalingLibrary::MaxPlayers);
+	if (!IslandState || QuotaTeam == Before || IslandState->CurrentPhase == EDayPhase::Night || IslandState->DailyQuotas.Num() == 0)
+	{
+		return; // at night the day is settled: the next morning goes by the new number
+	}
+	const FQuotaDayScalingRow Scaling = GetQuotaDayScaling();
+	const float Left = IslandState->IsPreGame() ? 1.f : IslandState->CurrentPhase == EDayPhase::Day ? FMath::Clamp(IslandState->GetPhaseTimeRemaining() / FMath::Max(1.f, DayDuration), 0.f, 1.f) : 0.f;
+	QuotaTeamFactor = FMath::Max(0.f, QuotaTeamFactor + Left * (URocketYardScalingLibrary::GetTeamQuotaMultiplier(Scaling, QuotaTeam) - URocketYardScalingLibrary::GetTeamQuotaMultiplier(Scaling, Before)));
+	IslandState->DailyQuotaTarget = 0;
+	for (FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+	{
+		Entry.TargetAmount = GetQuotaTarget(Entry.ResourceId, QuotaBases.FindRef(Entry.ResourceId));
+		Entry.CurrentAmount = FMath::Min(Entry.CurrentAmount, Entry.TargetAmount);
+		IslandState->DailyQuotaTarget += Entry.TargetAmount;
+	}
+	RecountQuota();
 }
 
 void AGM_PrisonIsland::AddResourceToQuota(FName ResourceId, int32 Amount)
@@ -1328,13 +1387,18 @@ void AGM_PrisonIsland::ContributeToSharedVault(int32 Amount)
 	}
 }
 
-void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, int32 NightsSinceCasino, TArray<FName>& OutIds, TArray<FText>& OutNames)
+void AGM_PrisonIsland::PickNightBoats(int32 Night, const TMap<FName, int32>& LastNights, TArray<FName>& OutIds, TArray<FText>& OutNames)
 {
 	OutIds.Reset();
 	OutNames.Reset();
+	const FRYEconomyRow& Economy = FRYEconomyRow::Get();
+	if (Night < Economy.FirstBoatNight)
+	{
+		return; // G-287: the pier stays empty
+	}
 
 	struct FCandidate { FName Id; FText Name; float Weight; };
-	TArray<FCandidate> Traders;
+	TArray<FCandidate> Pool;
 	if (NightBoatsTable)
 	{
 		TArray<FNightBoatRow*> Rows;
@@ -1346,100 +1410,67 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, int32 Nights
 			{
 				continue;
 			}
-			if (FCandidate* Same = Traders.FindByPredicate([Row](const FCandidate& C) { return C.Id == Row->BoatId; }))
+			if (FCandidate* Same = Pool.FindByPredicate([Row](const FCandidate& C) { return C.Id == Row->BoatId; }))
 			{
 				Same->Weight += Row->SpawnWeight;
 			}
 			else
 			{
-				Traders.Add({ Row->BoatId, Row->BoatDisplayName, Row->SpawnWeight });
+				Pool.Add({ Row->BoatId, Row->BoatDisplayName, Row->SpawnWeight });
 			}
 		}
 	}
-	if (Traders.Num() == 0)
+	if (Pool.Num() == 0)
 	{
 		// No table: the three traders, alike
-		Traders.Add({ FName(TEXT("Mafia")), FText::FromString(TEXT("Mafya Teknesi")), 1.f });
-		Traders.Add({ FName(TEXT("Dancer")), FText::FromString(TEXT("Dansöz Teknesi")), 1.f });
-		Traders.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Hippi Teknesi")), 1.f });
+		Pool.Add({ FName(TEXT("Mafia")), FText::FromString(TEXT("Mafya Teknesi")), 1.f });
+		Pool.Add({ FName(TEXT("Dancer")), FText::FromString(TEXT("Dansöz Teknesi")), 1.f });
+		Pool.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Hippi Teknesi")), 1.f });
 	}
 
-	TArray<FCandidate> Pool = Traders;
-	const FCandidate Market{ AGS_IslandState::BlackMarketBoatId(), FText::FromString(TEXT("Kara Borsa")), FMath::Max(0.f, BlackMarketSpawnWeight) };
-	const bool bForceMarket = MaxNightsWithoutBlackMarket >= 0 && NightsSinceBlackMarket >= MaxNightsWithoutBlackMarket;
-	bool bMarket = false;
-	if (bForceMarket)
+	const FName Market = AGS_IslandState::BlackMarketBoatId(), Casino = AGS_IslandState::CasinoBoatId(), Club(TEXT("Dancer"));
+	const bool bMarket = (Night - Economy.FirstBoatNight) % FMath::Max(1, Economy.MarketEveryNights) == 0;
+	if (!bMarket && CasinoSpawnWeight > 0.f)
 	{
-		bMarket = true;
+		Pool.Add({ Casino, FText::FromString(TEXT("Kumar Gemisi")), CasinoSpawnWeight }); // G-09: never with the black market: one boat a night always buys goods
 	}
-	else if (Market.Weight > 0.f)
-	{
-		Pool.Add(Market);
-	}
-	const FCandidate Casino{ AGS_IslandState::CasinoBoatId(), FText::FromString(TEXT("Kumar Gemisi")), FMath::Max(0.f, CasinoSpawnWeight) };
-	// G-107: the casino's turn; a weight of 0 still keeps it away for good
-	const bool bForceCasino = !bMarket && Casino.Weight > 0.f && NightsSinceCasino >= MaxNightsWithoutCasino;
-	if (!bMarket && !bForceCasino && Casino.Weight > 0.f)
-	{
-		Pool.Add(Casino);
-	}
-	// G-09: boats that can not come on the same night as the one just picked
-	const auto DropRivals = [&Pool, &Market, &Casino](FName Id)
-	{
-		const FName Club(TEXT("Dancer"));
-		Pool.RemoveAll([&](const FCandidate& C)
-		{
-			return (Id == Casino.Id && (C.Id == Market.Id || C.Id == Club)) || (C.Id == Casino.Id && (Id == Market.Id || Id == Club));
-		});
-	};
+	const auto NightsAway = [&LastNights, Night](FName Id) { return FMath::Max(1, Night - LastNights.FindRef(Id)); };
 
-	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, FMath::Min(ABoatRouteActor::NumBerths, Traders.Num() + 1)); // G-28: the pier has two berths
-	TArray<FCandidate> Picked;
-	if (bForceCasino)
+	const int32 Wanted = ABoatRouteActor::NumBerths; // G-28: the pier has two berths
+	while (OutIds.Num() + (bMarket ? 1 : 0) < Wanted && Pool.Num() > 0)
 	{
-		Picked.Add(Casino);
-		DropRivals(Casino.Id);
-	}
-	while (Picked.Num() + (bMarket ? 1 : 0) < Wanted && Pool.Num() > 0)
-	{
+		// Who was here last night stays away as long as there is another one, and the longer one has been away the sooner he comes
+		const bool bOther = Pool.ContainsByPredicate([&](const FCandidate& C) { return NightsAway(C.Id) > 1; });
+		const auto Weight = [&](const FCandidate& C) { const int32 Away = NightsAway(C.Id); return bOther && Away <= 1 ? 0.f : C.Weight * Away * Away; };
 		float Total = 0.f;
 		for (const FCandidate& C : Pool)
 		{
-			Total += C.Weight;
+			Total += Weight(C);
 		}
 		float Roll = NightBoatRng.FRandRange(0.f, Total);
-		int32 Index = Pool.Num() - 1;
+		int32 Index = INDEX_NONE;
 		for (int32 k = 0; k < Pool.Num(); ++k)
 		{
-			if (Roll < Pool[k].Weight)
+			if (Weight(Pool[k]) > 0.f)
 			{
-				Index = k;
-				break;
+				Index = k; // the last one that can come takes what rounding leaves over
+				if (Roll < Weight(Pool[k]))
+				{
+					break;
+				}
+				Roll -= Weight(Pool[k]);
 			}
-			Roll -= Pool[k].Weight;
 		}
 		const FCandidate Chosen = Pool[Index];
-		if (Chosen.Id == Market.Id)
-		{
-			bMarket = true;
-		}
-		else
-		{
-			Picked.Add(Chosen);
-		}
-		Pool.RemoveAt(Index);
-		DropRivals(Chosen.Id);
-	}
-
-	for (const FCandidate& C : Picked)
-	{
-		OutIds.Add(C.Id);
-		OutNames.Add(C.Name);
+		OutIds.Add(Chosen.Id);
+		OutNames.Add(Chosen.Name);
+		// G-09: the casino and the club both need the same side of the pier
+		Pool.RemoveAll([&](const FCandidate& C) { return C.Id == Chosen.Id || (Chosen.Id == Casino && C.Id == Club) || (Chosen.Id == Club && C.Id == Casino); });
 	}
 	if (bMarket)
 	{
-		OutIds.Add(Market.Id);
-		OutNames.Add(Market.Name);
+		OutIds.Add(Market);
+		OutNames.Add(FText::FromString(TEXT("Kara Borsa")));
 	}
 }
 
@@ -1447,16 +1478,18 @@ TArray<FName> AGM_PrisonIsland::Debug_SimulateNightBoats(int32 Nights)
 {
 	TArray<FName> Out;
 	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
-	int32 Since = IslandState ? IslandState->NightsSinceBlackMarket : 1;
-	int32 SinceCasino = IslandState ? IslandState->NightsSinceCasino : 0;
+	const int32 First = IslandState ? IslandState->CurrentDay : 1;
+	TMap<FName, int32> LastNights = BoatNights;
 	for (int32 i = 0; i < FMath::Clamp(Nights, 0, 100000); ++i)
 	{
 		TArray<FName> Ids;
 		TArray<FText> Names;
-		PickNightBoats(Since, SinceCasino, Ids, Names);
-		Since = Ids.Contains(AGS_IslandState::BlackMarketBoatId()) ? 0 : Since + 1;
-		SinceCasino = Ids.Contains(AGS_IslandState::CasinoBoatId()) ? 0 : SinceCasino + 1;
-		for (int32 k = 0; k < BoatsPerNight; ++k)
+		PickNightBoats(First + i, LastNights, Ids, Names);
+		for (const FName Id : Ids)
+		{
+			LastNights.Add(Id, First + i);
+		}
+		for (int32 k = 0; k < ABoatRouteActor::NumBerths; ++k)
 		{
 			Out.Add(Ids.IsValidIndex(k) ? Ids[k] : NAME_None);
 		}
@@ -1472,13 +1505,14 @@ void AGM_PrisonIsland::SelectNightBoat()
 		return;
 	}
 
-	// G-02: two boats every night; the black market at most every other night (MaxNightsWithoutBlackMarket)
+	// G-287: nobody on the first night; then two boats, the black market on every second one of these nights
 	TArray<FName> Ids;
 	TArray<FText> Names;
-	PickNightBoats(IslandState->NightsSinceBlackMarket, IslandState->NightsSinceCasino, Ids, Names);
-	const bool bMarket = Ids.Contains(AGS_IslandState::BlackMarketBoatId());
-	IslandState->NightsSinceBlackMarket = bMarket ? 0 : IslandState->NightsSinceBlackMarket + 1;
-	IslandState->NightsSinceCasino = Ids.Contains(AGS_IslandState::CasinoBoatId()) ? 0 : IslandState->NightsSinceCasino + 1;
+	PickNightBoats(IslandState->CurrentDay, BoatNights, Ids, Names);
+	for (const FName Id : Ids)
+	{
+		BoatNights.Add(Id, IslandState->CurrentDay);
+	}
 	IslandState->ActiveNightBoatIds = Ids;
 
 	FName FirstTrader = NAME_None;
@@ -1526,7 +1560,7 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		IslandState->EveningBridgeDuration = EveningBridgeDuration;
 		IslandState->NightDuration = NightDuration;
 		IslandState->SetPhaseTimeRemaining(GetDurationForPhase(NewPhase));
-		IslandState->bPirateBoatPresent = (NewPhase == EDayPhase::Night);
+		IslandState->bPirateBoatPresent = NewPhase == EDayPhase::Night && IslandState->ActiveNightBoatIds.Num() > 0;
 		// G-02: the black market comes only on the nights it is one of the boats
 		IslandState->bBlackMarketShipDocked = NewPhase == EDayPhase::Night && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId());
 		RefreshTraders(NewPhase);

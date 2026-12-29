@@ -168,8 +168,8 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	Yard.Wait(2.f);
 
 	const struct { const TCHAR* Name; AActor* Thing; FKey Key; } Things[] = {
-		{ TEXT("a log"), Log, E }, { TEXT("a basket"), Basket, F }, { TEXT("the toilet"), Toilet, F }, { TEXT("the bed"), Bed, F }, { TEXT("the lamp"), Lamp, E },
-		{ TEXT("the sink"), Sink, E }, { TEXT("the basket rack"), Rack, F }, { TEXT("the tuktuk"), Tuktuk, F }, { TEXT("a rocket chair"), Chair, E } };
+		{ TEXT("a log"), Log, E }, { TEXT("a basket"), Basket, E }, { TEXT("the toilet"), Toilet, F }, { TEXT("the bed"), Bed, F }, { TEXT("the lamp"), Lamp, E },
+		{ TEXT("the sink"), Sink, E }, { TEXT("the basket rack"), Rack, E }, { TEXT("the tuktuk"), Tuktuk, F }, { TEXT("a rocket chair"), Chair, E } };
 	for (const auto& T : Things)
 	{
 		if (!TestNotNull(T.Name, T.Thing) || !TestTrue(FString::Printf(TEXT("%s can be aimed at"), T.Name), Yard.StandAt(T.Thing, T.Thing == Tuktuk)))
@@ -212,14 +212,14 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	}
 	if (Yard.StandAt(Basket))
 	{
-		Yard.PressE();
-		TestNull(TEXT("E does not take hold of the basket"), ACaveOddity::CarriedBy(P));
 		Yard.PressF();
-		TestEqual(TEXT("F takes hold of the basket"), ACaveOddity::CarriedBy(P), Basket);
+		TestNull(TEXT("F does not take the basket"), ACaveOddity::CarriedBy(P));
 		Yard.PressE();
-		TestEqual(TEXT("E does not let go of it"), ACaveOddity::CarriedBy(P), Basket);
+		TestEqual(TEXT("E takes the basket"), ACaveOddity::CarriedBy(P), Basket);
 		Yard.PressF();
-		TestNull(TEXT("F lets go of it"), ACaveOddity::CarriedBy(P));
+		TestEqual(TEXT("F does not put it down"), ACaveOddity::CarriedBy(P), Basket);
+		Yard.PressE();
+		TestNull(TEXT("E puts it down"), ACaveOddity::CarriedBy(P));
 	}
 	if (Yard.StandAt(Log))
 	{
@@ -269,7 +269,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	};
 	auto Holds = [&] { return P->GetCarriedActor() == Ball; };
 	Place();
-	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tık] Şut   -   [Sağ Tık] Topu Sür")));
+	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [SOL TIK] Şut   -   [SAĞ TIK] Topu Sür")));
 	Yard.PressE();
 	TestTrue(TEXT("E takes the football"), Holds());
 	AddInfo(FString::Printf(TEXT("with the ball: %s"), *Yard.Hands->GetBallPrompt().ToString()));
@@ -322,7 +322,7 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 
 	Place();
 	Yard.PC->SetControlRotation(FRotator(0.0, 150.0, 0.0));
-	TestFalse(TEXT("behind his back it is not kicked"), Yard.Hands->GetBallPrompt().ToString().Contains(TEXT("Sol Tik")));
+	TestFalse(TEXT("behind his back it is not kicked"), Yard.Hands->GetBallPrompt().ToString().Contains(TEXT("SOL TIK")));
 
 	Place(ESportsBallType::Basketball);
 	Yard.PressE();

@@ -150,3 +150,37 @@ Sahte elmas şakadır (2, sarhoş 3 verir), kademesi yoktur.
 **Aletler:** üç yükseltme, 150, 350, 650. En üst seviye eski 5. seviye kadar güçlüdür; eski kayıttaki 5. seviye bugünün 4. seviyesi olur. Kota, ekibin aletleri ortalama 2. seviyeye gelince artar (%5, %10, %15).
 
 **Hesabın gösterdiği:** Her ekip yaklaşık 2:47'de kalkar; bu, kaçakçının bütün parçaları getirebildiği en erken zamandır. Süreyi artık para değil kaçakçı belirliyor, çünkü G-196'dan beri ağır balıktan kesin mücevher çıkıyor: 1. seviye oltayla balık saatte yaklaşık 12.000 $, tarla ve maden 2.500–5.500 $ getiriyor. Bu sayılar tahmindir, oyuncularla ölçülmedi.
+
+## 8. Gün süresi, kota ve gemiler (G-286 … G-290, G-305, 2026-12-29)
+
+Bu bölüm kota tablosunun, gemi sırasının ve çantanın önceki sayılarının yerine geçer. Hesap: `Tools/Tests/economy_g172.py`; bir sayıyı denemek için `--set DaySeconds=1200 NightSeconds=480`. Sonuçlar tahmindir, oyuncularla ölçülmedi.
+
+**Gemiler:** 1. gece yok. Sonra her gece iki farklı gemi; Kara Borsa 2., 4., 6. … gece (`DT_Economy`: `FirstBoatNight`, `MarketEveryNights`). Dün gelen bugün gelmez, uzun süredir gelmeyenin şansı artar.
+
+**Oyunun süresi:** Para herkese yetiyor. Süreyi kaçakçının gelişi belirliyor: iki gecede bir gelir, gecede en çok `PartsPerNight` parça satar. 12 parça bitince bir gün sonra kalkılır.
+
+| Gündüz / köprü / gece (dk) | Gecede parça | Kalkış günü | Oyun | Kotanın günden aldığı pay: 1. gün, 1 kişi … 8 kişi |
+| :--- | ---: | ---: | ---: | :--- |
+| 36 / 1 / 14 (eski) | 3 | 9 | 6:58 | %19 … %16 |
+| **20 / 1 / 8 (seçilen, 2026-12-29)** | **4** | **7** | **3:05** | **%35 … %29** |
+| 20 / 1 / 8 | 3 | 9 | 4:02 | %35 … %29 |
+| 25 / 1 / 10 | 6 | 5 | 2:38 | %28 … %23 |
+| 15 / 1 / 6 | 3 | 9 | 3:06 | %46 … %39 |
+
+**Bir günün döngüsü (20 dakika gündüz, tek kişi):** yaklaşık 7 dakika kota, geri kalan 13 dakika maden, roket ve kaçak işleri. Beşinci gün kota 9 dakikaya yaklaşır. Gece 8 dakika: gemilere gidip satmak, almak ve dönmek.
+
+**Kota (1. gün, odun / taş / mısır / balık).** Tablodaki sayı bir kişinindir (12/6/10/4); kişi çarpanı `DT_QuotaDayScaling.TeamFactors`.
+
+| Oyuncu | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Çarpan | 1,00 | 1,90 | 2,75 | 3,60 | 4,40 | 5,20 | 5,95 | 6,70 |
+| 1. gün | 12/6/10/4 | 23/11/19/8 | 33/17/28/11 | 43/22/36/14 | 53/26/44/18 | 62/31/52/21 | 71/36/60/24 | 80/40/67/27 |
+| 5. gün | 17/8/14/6 | 32/16/27/11 | 46/23/39/15 | 60/30/50/20 | 74/37/62/25 | 87/44/73/29 | 100/50/83/33 | 113/56/94/38 |
+
+- Günler: 1, 1,1, 1,2, 1,3, 1,4, sonra her gün +0,1; en çok 2 kat (eskisi 3,5 kat).
+- Kota o an adada olan kişi sayısına göredir. Gün içinde gelen ya da giden, yalnız günün kalan kısmı kadar değiştirir; teslim edilen silinmez. Çıkan için 2 dakika beklenir, geri dönebilir. Gece değişmez, ertesi sabah yeni sayıyla başlar.
+- Roket fiyatları eskisi gibi en kalabalık ana göre (`MorePerPrisoner`).
+
+**Çanta:** 3, 4, 5, 7 göz (`DT_ToolUpgrades.BagSlots`), X-ray çantasıyla bir fazla (`DT_Economy.XRayBagSlots`). Her göz tek parça.
+
+**Gardiyanın düşmesi:** 8–12 saniyede bir %1 (`DT_GuardRules`: `TripChance`, `TripEvery`), bir kovalamada en çok bir kez. Kovalama 22 saniyede bittiği için kovalama başına en çok yaklaşık %2. Oyuncunun yaptıkları (yüzüne don, sabun, bomba, tuvalet) hep düşürür; onlara dokunulmadı, çünkü malzeme isterler ve düşürmek işleri zaten bu.

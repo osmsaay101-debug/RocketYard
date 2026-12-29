@@ -188,8 +188,11 @@ void APirateBoatBase::OnRep_BoatIndex()
 				FDockNpc::Dress(CaptainMesh, *Fit);
 				InteractBox->SetRelativeLocation(Fit->BoxCenter);
 				InteractBox->SetBoxExtent(Fit->BoxExtent);
-				SignalLight->SetRelativeLocation(FVector(55.f, 0.f, 175.f));
-				SignalLight->SetAttenuationRadius(260.f);
+				// G-296: the ship's own lamps light the counter; this one only takes the shade out of his face (900 lumens half a metre before it made it white)
+				SignalLight->SetRelativeLocation(FVector(95.f, -35.f, 205.f));
+				SignalLight->SetAttenuationRadius(300.f);
+				SignalLight->SetIntensity(50.f);
+				SignalLight->SetLightColor(FLinearColor(1.f, 0.82f, 0.62f));
 			}
 			Voyage->AddPassenger(this, Place);
 			Voyage->SetBoarding(BoardingMeshes[BoatIndex]);

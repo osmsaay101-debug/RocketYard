@@ -72,7 +72,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	Btn_Unstuck->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseUnstuckClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, Btn_Unstuck, 8.f);
 
-	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("ANA MENÜYE DÖN"), Col_SteelRim);
+	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("KAYDET VE MENÜYE DÖN"), Col_SteelRim);
 	BtnReturnMenu->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseReturnMenuClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnReturnMenu, 8.f);
 
@@ -222,7 +222,7 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 				{
 					Pieces += FMath::Max(1, Item.Quantity);
 				}
-				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Pieces, UCOMP_PrisonerStash::MaxContrabandSlots * Stash->GetBagDepth())));
+				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Pieces, Stash->GetBagCapacity())));
 			}
 		}
 	}

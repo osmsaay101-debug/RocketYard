@@ -72,24 +72,6 @@ def do_smoke():
     finish(m, path)
 
 
-def do_sea():
-    path = DEST + "/M_RocketFarSea"
-    if EAL.does_asset_exist(path):
-        m = unreal.load_asset(path)
-        MEL.delete_all_material_expressions(m)
-    else:
-        m = TOOLS.create_asset("M_RocketFarSea", DEST, unreal.Material, unreal.MaterialFactoryNew())
-    # the constants of M_Map_StylizedOcean (rebuild_map_overhaul_v2.py)
-    colour = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 0)
-    colour.set_editor_property("constant", unreal.LinearColor(0.03, 0.24, 0.36, 1.0))
-    assert MEL.connect_material_property(colour, "", P.MP_BASE_COLOR)
-    for i, (prop, v) in enumerate(((P.MP_ROUGHNESS, 0.14), (P.MP_SPECULAR, 0.78))):
-        n = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 160 + 100 * i)
-        n.set_editor_property("r", v)
-        assert MEL.connect_material_property(n, "", prop)
-    finish(m, path)
-
-
 def finish(m, path):
     MEL.recompile_material(m)
     EAL.save_asset(path, only_if_is_dirty=False)
@@ -99,5 +81,5 @@ def finish(m, path):
 
 do_table()
 do_smoke()
-do_sea()
+# M_RocketFarSea is made by import_sky_g297.py since G-297
 say("done")

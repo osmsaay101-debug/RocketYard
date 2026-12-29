@@ -31,6 +31,9 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
 	FRYMatchStats Stats;
 
+	/** G-286 (server): his cell in the dorm, 1..8; kept on rejoin */
+	int32 CellNumber = 0;
+
 	/** G-50 (server): which of the prisoner bodies this player has; picked once and kept on rejoin (the pawn replicates it) */
 	int32 LookIndex = -1;
 

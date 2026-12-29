@@ -152,5 +152,5 @@ void AFarmBasketRack::Interact_Implementation(AController* Interactor)
 
 FText AFarmBasketRack::GetInteractPrompt_Implementation() const
 {
-	return RYUseKeys::Line(ERYUse::Hold, TakeLine);
+	return RYUseKeys::Line(ERYUse::Take, TakeLine);
 }

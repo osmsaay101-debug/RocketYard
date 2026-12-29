@@ -200,7 +200,9 @@ LEN = {}
 DECKS = (2.05, 4.40, 6.75)
 IN, OUTER, TAN = 3.35, 4.55, math.tan(PI / 8)
 FLOOR = -0.65
-FLAPS = ((1.17, 1.50, 0, 2), (1.10, 1.50, 1, 3), (1.85, 1.30, 2, 2))                 # length, width, deck, bay
+# G-282: a service tower at the stairs' side (+X), a bay less on every deck; the rocket's left, its back and its nose stand free
+BAYS = ((0, 1, 2), (0, 1), (0,))                                                   # bay k looks along 45k degrees: 0 the stairs, 2 the door
+FLAPS = ((1.17, 1.50, 0, 2), (1.10, 1.50, 1, 1), (1.85, 1.30, 2, 0))                 # length, width, deck, bay
 
 
 def board(s, tag, L, w, t, mat, nails=(), cuts=2, low=0.35, dens=1.0, rag=0.006):
@@ -429,8 +431,8 @@ def scaffold(look=True):
         return Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))  # out, along
 
     # the decks: boards along the edges, cut on the mitre at the corners
-    for z in DECKS:
-        for k in range(8):
+    for lv, z in enumerate(DECKS):
+        for k in BAYS[lv]:
             n, t = bay(k)
             rows, w = 6, (OUTER - IN) / 6
             for j in range(rows):
@@ -453,33 +455,35 @@ def scaffold(look=True):
                     it.append((tag, lay))
             for x in (-0.55, 0.55):                                                # joists
                 it.append(run("joist", n * (IN + 0.02) + t * (x + u(-0.1, 0.1)) + UP * (z - 0.045), n * (OUTER - 0.02) + t * (x + u(-0.1, 0.1)) + UP * (z - 0.045)))
+        for k in (-1,) + BAYS[lv]:
             it.append(run("joist", polar(IN / math.cos(PI / 8), 22.5 + 45 * k, z - 0.045), polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, z - 0.045)))
-        for k, tag, r, e, a in ((0, "plate", 3.95, 0.9, 0.05), (3, "scrap", 3.75, -0.7, 1.45), (5, "plate", 4.05, 0.3, 1.62), (6, "scrap", 4.15, -0.6, -0.12), (1, "scrap", 4.0, 0.2, 0.3)):
-            if (k + int(z)) % 5 == 0:
-                continue
-            n, t = bay((k + int(z)) % 8)
-            it.append((tag, T(n * (r + u(-0.1, 0.1)) + t * (e + u(-0.3, 0.3)) + UP * z) @ R(a + (k + int(z)) * PI / 4 + PI / 2, 4, "Z")))
+    for lv, k, tag, r, e, a in ((0, 0, "plate", 3.95, 0.9, 0.05), (0, 1, "scrap", 4.10, -0.5, 1.45), (0, 2, "plate", 4.05, -0.6, 1.62), (1, 1, "scrap", 4.10, 0.8, -0.12), (1, 0, "scrap", 3.8, 0.6, 0.3), (2, 0, "plate", 4.0, 0.9, 1.5)):
+        n, t = bay(k)
+        it.append((tag, T(n * r + t * e + UP * DECKS[lv]) @ R(a + k * PI / 4 + PI / 2, 4, "Z")))
 
     # posts at the corners of the two octagons and of the stairs
     KIND = ("poleA", "ptube", "poleB", "ptube2", "poleA", "ptube", "poleB", "ptube2")
-    posts = []
-    for k in range(8):
-        posts.append((polar(IN / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 1, -0.245))          # they stand on the lower step of the pad
-        posts.append((polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, 0), k, FLOOR))
+    posts = []                                                                     # foot, kind, height of the foot, the last deck it carries
+    for k in range(-1, 3):
+        last = max(lv for lv in range(3) if k in BAYS[lv] or k + 1 in BAYS[lv])
+        posts.append((polar(IN / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 1, -0.245, last))    # they stand on the lower step of the pad
+        posts.append((polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 2, FLOOR, last))
     for i, (x, y) in enumerate(((6.55, -1.95), (6.55, -0.85), (6.55, 0.85), (6.55, 1.95), (5.55, 1.95), (5.55, 0.85), (5.55, -0.85), (5.55, -1.95))):
-        posts.append((Vector((x, y, 0)), i + 1 + (i > 3), FLOOR))
-    for p, k, z0 in posts:
+        posts.append((Vector((x, y, 0)), i + 1 + (i > 3), FLOOR, 2))
+    for p, k, z0, last in posts:
         tag = KIND[k % 8]
-        zs = (z0 if z0 > -0.5 else z0 - 0.05, DECKS[0] - 0.30, DECKS[1] - 0.30, DECKS[2] + 0.95)
+        end = DECKS[last] + 0.95 if p.y < 0 or p.x < 5 else 6.55                      # beside the upper landing it ends with the rail there
+        zs = [z0 if z0 > -0.5 else z0 - 0.05] + [DECKS[lv] - 0.30 for lv in range(last)] + [end]
         off = Vector((u(-0.012, 0.012), u(-0.012, 0.012), 0))
         for i, (a, b) in enumerate(zip(zs, zs[1:])):
-            q = [Vector((p.x, p.y, v)) + off * (1 if (i + j) % 2 else -1) for j, v in enumerate((a - (0.06 if i else 0), b + (0.06 if i < 2 else u(-0.02, 0.05))))]
+            q = [Vector((p.x, p.y, v)) + off * (1 if (i + j) % 2 else -1) for j, v in enumerate((a - (0.06 if i else 0), b + (0.06 if i < last else u(-0.02, 0.05))))]
             it.append(run(tag if rng.random() < 0.75 else KIND[(k + 2) % 8], q[0], q[1], up=(math.cos(k), math.sin(k), 0)))
-        for z in DECKS:
+        for z in DECKS[:last + 1]:
             wood = tag.startswith("pole")
             if z0 < -0.5:                                                          # nobody comes close to it on the inner side
-                it.append(("lash" if wood else "clamp", T((p.x, p.y, z - 0.185)) @ R(k * 1.3 + z, 4, "Z")))
-            it.append((("lash_t" if (k + int(z)) % 3 else "lash") if wood else "clamp", T((p.x, p.y, z + 0.93)) @ R(k * 2.1 + z, 4, "Z")))
+                it.append(("lash" if wood else "clamp", T((p.x, p.y, min(z, end) - 0.185)) @ R(k * 1.3 + z, 4, "Z")))
+            if z + 0.93 < end:
+                it.append((("lash_t" if (k + int(z)) % 3 else "lash") if wood else "clamp", T((p.x, p.y, z + 0.93)) @ R(k * 2.1 + z, 4, "Z")))
         if z0 > -0.5:
             it.append(("sole", T((p.x * 0.985, p.y * 0.985, -0.245)) @ R(u(-0.2, 0.2), 4, "Z")))
         else:
@@ -487,15 +491,12 @@ def scaffold(look=True):
 
     TUBES, RAILS = ("tubeA", "tubeB", "tubeA", "tubeC"), ("railA", "railB", "tubeA", "tubeB", "railA", "tubeC")
 
-    def rail(a, b, z, toe=True, stand=True, high=0.95):
-        """Two bars and a toe board along the edge a-b of a deck at z; stand: which ends get an upright of their own"""
+    def rail(a, b, z, stand=True, high=0.95):
+        """Two bars along the edge a-b of a deck at z, no board under them: one looks through; stand: which ends get an upright of their own"""
         a, b = Vector((a[0], a[1], 0)), Vector((b[0], b[1], 0))
         d = (b - a).normalized()
         for h in (high - 0.03, 0.50):
             it.append(run(pick(RAILS), a - d * 0.05 + UP * (z + h + u(-0.015, 0.015)), b + d * 0.05 + UP * (z + h + u(-0.015, 0.015))))
-        if toe:
-            n = Vector((-d.y, d.x, 0))
-            it.append(run("toe" if (b - a).length > 1.9 else "toe2", a + d * 0.03 + UP * (z + 0.085), b - d * 0.03 + UP * (z + 0.085), up=n))
         for q, on in ((a, stand in (True, "a")), (b, stand in (True, "b"))):
             if on:
                 it.append(run("tubeA", q + UP * (z - 0.17), q + UP * (z + high + 0.02)))
@@ -504,7 +505,12 @@ def scaffold(look=True):
             it.append(run(pick(("railA", "tubeA")), m + UP * (z - 0.17), m + UP * (z + high)))
 
     for lv, z in enumerate(DECKS):
-        for k in range(8):
+        for g, side in ((-22.5, -1), (22.5 + 45 * BAYS[lv][-1], 1)):                # across both ends of the deck, on the posts' far side: one turns in from the stairs there
+            off = polar(0.08, g + 90 * side, 0)
+            a, b = polar(IN / math.cos(PI / 8), g, 0) + off, polar(OUTER / math.cos(PI / 8), g, 0) + off
+            it.append(run("tubeB", a + UP * (z - 0.175), b + UP * (z - 0.175)))
+            rail(a, b, z, stand=False)
+        for k in BAYS[lv]:
             n, t = bay(k)
             for r, inner in ((IN, True), (OUTER, False)):
                 h = r * TAN
@@ -518,16 +524,11 @@ def scaffold(look=True):
                     rail((OUTER, -0.85), b, z, stand="a")
                 else:
                     rail(a, b, z, stand=False)
-        # braces outside; the ground stays free where people work, at the stairs and in front of the door
-        for k in range(1, 8):
-            if lv == 0 and k not in (5, 7):
-                continue
-            n, t = bay(k)
-            h, z0, z1, o = OUTER * TAN, (FLOOR + 0.25, DECKS[0], DECKS[1])[lv], z - 0.25, n * (OUTER + 0.065)
-            it.append(run(TUBES[(k + lv) % 3], o - t * h * 0.97 + UP * z0, o + t * h * 0.97 + UP * z1))
-            if (k + lv) % 3:
-                it.append(run(TUBES[(k + lv + 1) % 3], o + n * 0.05 + t * h * 0.97 + UP * z0, o + n * 0.05 - t * h * 0.97 + UP * z1))
-                it.append(("clamp", T(o + n * 0.025 + UP * (z0 + z1) / 2) @ R(PI / 2, 4, t) @ Matrix.Diagonal((0.8, 0.8, 0.9, 1))))
+        # one brace outside, over the deck below; the ground stays free where people work, at the stairs and in front of the door
+        if lv == 1:
+            n, t = bay(1)
+            h, o = OUTER * TAN, n * (OUTER + 0.065)
+            it.append(run("tubeB", o + t * h * 0.97 + UP * DECKS[0], o - t * h * 0.97 + UP * (z - 0.25)))
 
     # the stairs
     HALF = (0.70, 3.225, 5.575)
@@ -561,18 +562,18 @@ def scaffold(look=True):
     for z in HALF:
         rail((4.62, 1.95), (6.55, 1.95), z, stand=False)
         rail((6.55, 0.85), (6.55, 1.95), z, stand=False)
-        rail((4.60, 0.88), (4.60, 1.90), z)
+        rail((4.57, 0.88), (4.57, 1.90), z)
     for z in DECKS:
         rail((4.62, -1.95), (6.55, -1.95), z, stand=False)
         rail((6.55, -1.95), (6.55, -0.85), z, stand=False)
     rail((4.55, -0.85), (5.55, -0.85), DECKS[2], stand=False)
     for lv, (z0, z1) in enumerate(((FLOOR + 0.2, 1.80), (DECKS[0], 4.15), (DECKS[1], 6.50))):
-        it.append(run(TUBES[lv], (6.62, -0.85, z0), (6.62, 0.85, z1)))
-        it.append(run(TUBES[lv + 1], (6.67, 0.85, z0), (6.67, -0.85, z1)))
-        it.append(run(TUBES[lv], (4.60, 2.03, z0), (6.55, 2.03, z1)))
-        it.append(run(TUBES[(lv + 2) % 3], (6.55, 2.08, z0), (4.60, 2.08, z1)))
+        s_ = 0.85 if lv % 2 else -0.85
+        it.append(run(TUBES[lv + 1], (6.62, s_, z0), (6.62, -s_, z1)))
+        if lv < 2:
+            it.append(run(TUBES[lv], (5.55 if lv else 6.55, 2.03, z0), (6.55 if lv else 5.55, 2.03, z1)))
         if lv:
-            it.append(run(TUBES[lv], (4.60, -2.03, z0), (6.55, -2.03, z1)))
+            it.append(run(TUBES[lv], (4.60 if lv > 1 else 6.55, -2.03, z0), (6.55 if lv > 1 else 4.60, -2.03, z1)))
 
     # what hangs on it
     def lantern(p, deg, z):
@@ -580,19 +581,18 @@ def scaffold(look=True):
         it.append(("lantern", m))
         glow.append(("pane", m))
         lamps.append(m @ Vector((0.20, 0, -0.21)))
-    for lv, degs in enumerate(((112.5, 202.5, 292.5), (22.5, 157.5, 247.5), (112.5, 202.5, 337.5))):
-        for g in degs:
-            lantern(polar(OUTER / math.cos(PI / 8), g, 0), g, DECKS[lv] + (1.82 if lv < 2 else 0.80))
+    for lv, g, high in ((0, 112.5, 0.80), (0, 22.5, 1.82), (1, 67.5, 0.80), (1, -22.5, 1.82), (2, 22.5, 0.80)):
+        lantern(polar(OUTER / math.cos(PI / 8), g, 0), g, DECKS[lv] + high)
     lantern(Vector((6.55, -1.95, 0)), -45, FLOOR + 2.15)                            # beside the way in, not over it
     lantern(Vector((6.55, 1.95, 0)), 45, HALF[1] + 1.80)
-    for tag, k, lv, e in (("tarpA", 5, 0, 0.1), ("tarpB", 4, 1, -0.5), ("tarpC", 6, 2, 0.4), ("tin", 7, 1, 0.7), ("tin", 3, 2, -0.4), ("tarpB", 1, 2, 0.3), ("tarpC", 3, 0, 0.6)):
-        n, t = bay(k)
-        it.append((tag, T(n * OUTER + t * e + UP * (DECKS[lv] + 0.92)) @ axes(-t, n, UP)))
-    for g, r, z in ((247.5, OUTER, DECKS[0] + 1.5), (67.5, OUTER, DECKS[2] + 0.9)):
+    # cloth and tin only on the stairs' far side, where they hide nothing
+    it.append(("tarpC", T((6.55, 1.40, HALF[1] + 0.92)) @ axes((0, -1, 0), (1, 0, 0), UP) @ Matrix.Diagonal((0.5, 1, 1, 1))))
+    it.append(("tin", T((6.55, -1.40, DECKS[1] + 0.92)) @ axes((0, -1, 0), (1, 0, 0), UP) @ Matrix.Diagonal((0.84, 1, 1, 1))))
+    for g, r, z in ((22.5, OUTER, DECKS[1] + 1.5), (-22.5, OUTER, DECKS[2] + 0.9)):
         p = polar(r / math.cos(PI / 8), g, z)
         it.append(("coil", T(p) @ R(math.radians(g), 4, "Z")))
-    p = polar(OUTER / math.cos(PI / 8), 247.5, 0)                                    # a hoist at the back
-    d = p.normalized()
+    p = polar(OUTER / math.cos(PI / 8), -22.5, 0)                                    # a hoist at the back
+    d = Vector((0, -1, 0))
     top = DECKS[2] + 0.92
     it.append(run("poleA", p - d * 0.08 + UP * top, p + d * 1.15 + UP * (top + 0.22)))
     it.append(run("tubeA", p + UP * (top - 0.75), p + d * 0.75 + UP * (top + 0.10)))
@@ -1202,10 +1202,12 @@ def pallet(a):
         for x in (-0.74, 0.0, 0.74):
             for s in (-1, 1):
                 a.stud((x + a.u(-0.01, 0.01), y + s * 0.045, 0.161), (0, 0, 1), 0.010)
+    a.density = 0.6                                                                # hidden under the boards: the picture's room goes to the cloths
     for x in (-0.74, 0.0, 0.74):
         a.box((0.115, 1.68, 0.090), (x, 0, 0.070), "wood_dark", bevel=0.006)
     for y in (-0.76, 0.0, 0.76):
         a.box((1.68, 0.12, 0.025), (0, y, 0.0125), "wood_dark", bevel=0)
+    a.density = 1.0
     for sx in (-1, 1):
         for sy in (-1, 1):
             c = Vector((sx * 0.735, sy * 0.735, 0.163))                              # an iron plate, a ring in it, a sling that lies there
@@ -1229,7 +1231,23 @@ def pallet(a):
             a.stud((x, y, 0.166), (0, 0, 1), 0.010)
 
 
+def cloth(a, fn, us, vs, mat, hole=None, outward=None):
+    """Part.sheet with its front to the outside. All cloths here run round the load with u and from the top to the rim with v, and du x dv
+    of that is the INSIDE: the bake then takes the occlusion there, and a patch 16 mm over the cloth came out pitch black (G-302)."""
+    n = len(a.bm.faces)
+    a.sheet(fn, us[::-1], vs, mat, hole=hole)
+    a.bm.faces.ensure_lookup_table()
+    bad = 0
+    for f in a.bm.faces[n:]:
+        f.normal_update()
+        c = a.frame.inverted() @ f.calc_center_median()
+        bad += f.normal.dot(outward(c)) < -0.2
+    if bad > 0.15 * (len(a.bm.faces) - n):
+        raise RuntimeError("%s: %d of %d faces of a cloth look inside" % (mat, bad, len(a.bm.faces) - n))
+
+
 NET = [(0.045, 1.185), (0.16, 1.150), (0.38, 1.125), (0.64, 1.095), (0.84, 1.030), (0.935, 0.900), (0.945, 0.66), (0.935, 0.42), (0.955, 0.20), (0.985, 0.060), (1.035, 0.004)]
+NETS, SLANT = 14, 0.40                                                             # ropes each way, how far round they run
 
 
 def net(a):
@@ -1247,28 +1265,82 @@ def net(a):
         z += (0.06 * noise.noise((c * q * 2.2, s * q * 2.2, 7)) if 0.1 < v < 0.5 else 0)
         n = Vector((c * min(1, z < 1.0), s * min(1, z < 1.0), 0.25 if z < 1.0 else 1.0)).normalized()
         return Vector((r * c, r * s, max(0.0, z))) + n * lift
-    us, vs = [k / 40 for k in range(41)], [k / 20 for k in range(21)]
-    which = {}
-    for k in range(40):                                                            # three cloths sewn together
-        for j in range(20):
-            which[(k, j)] = "dv_greencloth" if 6 <= k < 17 else "dv_blue" if 26 <= k < 32 and j > 6 else "dv_canvas"
-    a.density = 0.8
+
+    def skin(u, v, lift=0.0):
+        """The cloth itself: it swells between the ropes, is drawn in under them and hangs in folds at the foot"""
+        x = SLANT * max(0.0, v) ** 0.8
+        p, q = (abs(math.sin(PI * NETS * (u + k * x))) for k in (-1, 1))
+        t = u * TAU
+        fold = noise.noise((math.cos(t) * 9, math.sin(t) * 9, v * 2.5 + 4))
+        k = min(1.0, max(0.0, (v - 0.08) / 0.12)) * min(1.0, (1.0 - v) / 0.06)
+        return base(u, v, lift + k * (0.030 * (p * q) ** 0.6 - 0.014 - 0.022 * abs(fold) * (0.35 + 0.9 * v)))
+    out = lambda c: Vector((c.x, c.y, 2.5 * max(0.0, c.z - 0.85)))
+    U, W = 84, 26
+    us, vs = [k / U for k in range(U + 1)], [k / W for k in range(W + 1)]
+    SEAMS = (6 / 40, 17 / 40, 26 / 40, 32 / 40)
+    LOW = 7 / 20                                                                   # the blue cloth begins here
+
+    def which(u, v):                                                               # three cloths sewn together
+        return "dv_greencloth" if SEAMS[0] <= u < SEAMS[1] else "dv_blue" if SEAMS[2] <= u < SEAMS[3] and v > LOW else "dv_canvas"
+    us, vs = sorted(set(us) | set(SEAMS)), sorted(set(vs) | {LOW})
+    a.density = 1.5
     for m in ("dv_canvas", "dv_greencloth", "dv_blue"):
-        a.sheet(base, us, vs, m, hole=lambda u, v: which[(int(u * 40), int(v * 20))] != m)
+        cloth(a, skin, us, vs, m, hole=lambda u, v: which(u, v) != m, outward=out)
     for u0, u1, v0, v1, m in ((0.03, 0.10, 0.56, 0.74, "dv_greencloth"), (0.52, 0.60, 0.66, 0.86, "cloth_red"), (0.22, 0.29, 0.60, 0.76, "dv_canvas"), (0.86, 0.95, 0.24, 0.40, "dv_blue")):
-        a.sheet(lambda u, v: base(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, 0.016), [k / 6 for k in range(7)], [k / 6 for k in range(7)], m)
+        rag = lambda u, v: (u0 + (u1 - u0) * (u + 0.05 * noise.noise((v * 4, u0 * 50, 1))), v0 + (v1 - v0) * (v + 0.05 * noise.noise((u * 4, u0 * 50, 5))))
+        a.density = 1.5
+        cloth(a, lambda u, v: skin(*rag(u, v), 0.007 - 0.006 * (max(abs(u - 0.5), abs(v - 0.5)) > 0.49)), [k / 8 for k in range(9)], [k / 8 for k in range(9)], m, outward=out)
+        a.density = 0.35
+        for i in range(5):                                                         # sewn on by hand
+            t = (i + 0.5) / 5
+            for (x0, y0), (x1, y1) in (((t, 0.10), (t + 0.03, -0.07)), ((t, 0.90), (t - 0.03, 1.07)), ((0.10, t), (-0.07, t + 0.03)), ((0.90, t), (1.07, t - 0.03))):
+                a.tube([skin(*rag(x0, y0), 0.010), skin(*rag(x1, y1), 0.006)], 0.0042, "dv_rope", segs=3)
+    for u0, m in zip(SEAMS, ("dv_greencloth", "dv_canvas", "dv_blue", "dv_canvas")):   # a hem over every join, and its stitches
+        top = LOW if u0 in SEAMS[2:] else 0.10
+        rows = [top + (0.985 - top) * k / 16 for k in range(17)]
+        a.density = 1.2
+        cloth(a, lambda u, v: skin(u0 + (u - 0.5) * 0.013, v, (0.001, 0.009, 0.009, 0.001)[round(u * 3)]), [0, 1 / 3, 2 / 3, 1], rows, m, outward=out)
+        a.density = 0.35
+        for i in range(12):
+            v = top + 0.03 + (0.94 - top) * i / 12
+            a.tube([skin(u0 - 0.0065, v, 0.006), skin(u0, v + 0.008, 0.0125), skin(u0 + 0.0065, v + 0.016, 0.006)], 0.0042, "dv_rope", segs=3)
+    a.density = 1.2
+    cloth(a, lambda u, v: skin(SEAMS[2] + (SEAMS[3] - SEAMS[2]) * u, LOW + (v - 0.5) * 0.030, (0.001, 0.009, 0.009, 0.001)[round(v * 3)]), [k / 10 for k in range(11)], [0, 1 / 3, 2 / 3, 1], "dv_blue", outward=out)
     a.density = 0.35
-    n = 14
     for s in (-1, 1):                                                              # the net's two ways, crossing on the cloth
-        for k in range(n):
-            a.tube([base((k / n + s * (0.40 * v ** 0.8)) % 1.0, v, 0.022 if s > 0 else 0.027) for v in [0.10 + 0.87 * i / 13 for i in range(14)]], 0.0135, "dv_rope", segs=4)
+        for k in range(NETS):
+            a.tube([base((k / NETS + s * (SLANT * v ** 0.8)) % 1.0, v, 0.016 if s > 0 else 0.024) for v in [0.10 + 0.87 * i / 13 for i in range(14)]], 0.0135, "dv_rope", segs=5)
     a.tube([base(k / 32, 0.965, 0.018) for k in range(32)], 0.019, "dv_rope", segs=5, closed=True)
     a.density = 1.0
     a.lathe([(0.05, 1.135), (0.085, 1.150), (0.060, 1.168), (0.080, 1.185), (0.045, 1.196)], (0, 0, 0), "dv_rope", segs=12)
     a.density = 0.35
     for k in range(4):                                                             # two thick ropes over all of it, from corner to corner
-        a.tube([base(k / 4 + 0.117 + 0.006 * math.sin(9 * v), v, 0.036) for v in [0.08 + 0.89 * q / 12 for q in range(13)]], 0.021, "dv_rope", segs=5)
+        a.tube([base(k / 4 + 0.117 + 0.006 * math.sin(9 * v), v, 0.036) for v in [0.08 + 0.89 * q / 12 for q in range(13)]], 0.021, "dv_rope", segs=6)
     a.density = 1.0
+
+
+def weathered(mat, pale, dirt):
+    """Cloth that lay in sun and rain: bleached fields, stains with an edge, fine creases in its relief"""
+    noise_ = lambda n, pos, k, scale, detail=5.0: n("ShaderNodeTexNoise", {"Vector": n("ShaderNodeVectorMath", {0: pos, 1: k}, operation="MULTIPLY"), "Scale": scale, "Detail": detail, "Roughness": 0.6})
+    span = lambda n, v, lo, hi, top: n("ShaderNodeMapRange", {"Value": v, "From Min": lo, "From Max": hi, "To Max": top})
+    overlay(mat, pale, lambda n, pos: span(n, noise_(n, pos, (1, 1, 1), 2.6), 0.48, 0.66, 0.55))
+    overlay(mat, dirt, lambda n, pos: span(n, noise_(n, pos, (1.0, 1.0, 0.55), 4.2, 9.0), 0.585, 0.612, 0.42))
+    nt = kit._material(mat).node_tree
+    b = next(x for x in nt.nodes if x.type == "BUMP")
+    geo = next(x for x in nt.nodes if x.type == "NEW_GEOMETRY")
+
+    def n(t, ins, **props):
+        x = nt.nodes.new(t)
+        for k, v in props.items():
+            setattr(x, k, v)
+        for k, v in ins.items():
+            nt.links.new(v, x.inputs[k]) if hasattr(v, "is_output") else setattr(x.inputs[k], "default_value", v)
+        return x.outputs[0]
+    h = b.inputs["Height"].links[0].from_socket
+    for k, scale, deep in (((1.0, 1.0, 0.45), 5.0, 2.6), ((0.7, 0.7, 1.0), 11.0, 1.3)):    # ridged noise: long creases, short ones across
+        r = n("ShaderNodeMath", {0: n("ShaderNodeMath", {0: noise_(n, geo.outputs["Position"], k, scale, 2.0), 1: 0.5}, operation="SUBTRACT")}, operation="ABSOLUTE")
+        h = n("ShaderNodeMath", {0: h, 1: n("ShaderNodeMapRange", {"Value": r, "From Min": 0.0, "From Max": 0.09, "To Min": deep, "To Max": 0.0})}, operation="ADD")
+    nt.links.new(h, b.inputs["Height"])
 
 
 def chute_pt(u, v):
@@ -1288,12 +1360,12 @@ def chute(a):
     us, vs = [k / 4 for k in range(5)], [0, 0.12, 0.27, 0.43, 0.59, 0.74, 0.87, 1.0]
     for i, m in enumerate(GORES):
         a.begin("gore%d" % i)
-        a.sheet(chute_pt, us, vs, m)
+        cloth(a, chute_pt, us, vs, m, outward=lambda c: c - Vector((0, 0, 2.44)))
         a.tube([chute_pt(0, v) + Vector((0, 0, 0.006)) for v in vs], 0.016, "dv_rope", segs=4)
         a.tube([chute_pt(u, 1) for u in us], 0.013, "dv_rope", segs=4)
         if i in (0, 2, 3):                                                         # mended
             c, m2 = ((0.55, 0.55), "dv_blue") if i == 0 else ((0.45, 0.78), "dv_greencloth") if i == 2 else ((0.5, 0.40), "cloth_red")
-            a.sheet(lambda u, v: (lambda q: q + (q - Vector((0, 0, 2.44))).normalized() * 0.020)(chute_pt(c[0] + (u - 0.5) * 0.42, c[1] + (v - 0.5) * 0.19)), [k / 4 for k in range(5)], [k / 4 for k in range(5)], m2)
+            cloth(a, lambda u, v: (lambda q: q + (q - Vector((0, 0, 2.44))).normalized() * 0.008)(chute_pt(c[0] + (u - 0.5) * 0.42, c[1] + (v - 0.5) * 0.19)), [k / 4 for k in range(5)], [k / 4 for k in range(5)], m2, outward=lambda c: c - Vector((0, 0, 2.44)))
     a.begin("line")
     a.density = 0.4
     p = chute_pt(0, 1)
@@ -1323,7 +1395,7 @@ def chute_down(a):
     us, vs = [k / N for k in range(N + 1)], [0.03, 0.12, 0.22, 0.32, 0.42, 0.52, 0.62, 0.72, 0.81, 0.90, 1.0]
     a.density = 0.6
     for i, m in enumerate(sorted(set(GORES))):
-        a.sheet(fn, us, vs, m, hole=lambda u, v: GORES[int(u * 12) % 6] != m)
+        cloth(a, fn, us, vs, m, hole=lambda u, v: GORES[int(u * 12) % 6] != m, outward=lambda c: UP)
     a.density = 0.4
     for k in range(12):
         a.tube([fn(k / 12, v) + UP * 0.008 for v in vs[:-1]] + [fn(k / 12, 0.97) + UP * 0.012], 0.013, "dv_rope", segs=4)
@@ -1357,6 +1429,8 @@ def drop():
         a.density = 1.0
         fn(a)
     ticking("dv_mattress", "#3F5C7C", 0.075)
+    for m, pale, dirt in (("dv_canvas", "#B9AB86", "#54462F"), ("dv_greencloth", "#7F8B62", "#33351F"), ("dv_blue", "#7D98A8", "#2F3A40"), ("cloth_red", "#B9654F", "#4F2A22")):
+        weathered(m, pale, dirt)
     a.bake(int(2048 * Q), 24 if Q == 1 else 6)
     see(a)
     I = Matrix.Identity(4)
@@ -1370,6 +1444,14 @@ def drop():
     obs["ChuteDown"].location = (-0.3, 2.4, 0)
     obs["Net"].location, obs["Flare"].location = (0, -2.2, 0), (1.1, 0.0, 0.0)
     picture("drop_ground", [obs["Pallet"], obs["Net"], obs["ChuteDown"], obs["Flare"]], (5.2, 0.8, 1.9), (0, 0.1, 0.3), 55, (1300, 800))
+    if "near" in ARG:                                                              # the load from its four sides, the chutes from above
+        obs["Net"].location = (0, 0, 0.16)
+        for k in range(4):
+            t = k * PI / 2 + 0.35
+            picture("drop_side%d" % (k + 1), [obs["Pallet"], obs["Net"]], (3.1 * math.cos(t), 3.1 * math.sin(t), 1.5), (0, 0, 0.68), 42, (900, 800))
+        obs["ChuteDown"].location = (0, 0, 0)
+        picture("drop_down", [obs["ChuteDown"]], (2.6, 1.2, 2.2), (0, 0, 0.1), 50, (900, 700))
+        picture("drop_chute", [obs["Chute"]], (3.6, 1.6, 6.9), (0, 0, 4.3), 50, (900, 700))
     obs["Flare"].location = (0, 0, 0)
     picture("drop_flare", [obs["Flare"]], (0.22, 0.20, 0.17), (0, 0, 0.01), 50, (700, 500))
 

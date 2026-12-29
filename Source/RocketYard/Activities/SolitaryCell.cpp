@@ -6,7 +6,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYMatchStats.h"
+#include "Core/DormLayout.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -17,16 +19,67 @@
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
 
-const FVector ASolitaryCell::DoorHinge(12000.f, -16772.f, 446.f);
-
 namespace
 {
-	const FVector InsideFromHinge(-150.f, -118.f, 90.f); // G-129: the cell moves with the building
+	// The cells lie along the corridor, 1 to 4 on one side and 5 to 8 on the other, each 4 m long. Measured where the building stood at first (RYDormLayout)
+	const FVector HingeOfLast(12000.f, -16772.f, 446.f);
+	constexpr float CellLength = 400.f;
+	constexpr float AcrossCorridor = 300.f;
+	constexpr float DoorWidth = 136.f;
 	const FVector OutsideFromHinge(135.f, -68.f, 92.f);  // G-153: in front of the doorway
 	constexpr float SentenceSeconds = 60.f;
 	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
 	const FVector LockSpot(-21.f, -110.f, 108.f); // the keyway's face on the inside of the door; farther out the post of the fixed bars hides it
+}
+
+FTransform ASolitaryCell::GetDoorPlace(int32 InNumber)
+{
+	const bool bOther = InNumber <= 4;
+	FVector Hinge = HingeOfLast;
+	Hinge.Y -= CellLength * ((bOther ? 4 : 8) - InNumber);
+	if (bOther)
+	{
+		Hinge += FVector(AcrossCorridor, -DoorWidth, 0.f); // turned round it closes the same opening from its other side
+	}
+	return FTransform(FRotator(0.f, bOther ? 180.f : 0.f, 0.f), Hinge) * RYDormLayout::Dorm();
+}
+
+void ASolitaryCell::SpawnAll(UWorld* World, TArray<TObjectPtr<ASolitaryCell>>& Out)
+{
+	Out.Reset();
+	for (int32 i = 1; i <= NumCells; ++i)
+	{
+		const FTransform At = GetDoorPlace(i);
+		if (ASolitaryCell* Cell = World->SpawnActorDeferred<ASolitaryCell>(StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Cell->Number = static_cast<uint8>(i);
+			Cell->FinishSpawning(At);
+			Out.Add(Cell);
+		}
+	}
+}
+
+FVector ASolitaryCell::GetInsideSpot() const
+{
+	return FVector(-150.f, IsMirrored() ? -18.f : -118.f, 90.f); // G-129: the cell moves with the building
+}
+
+void ASolitaryCell::SendVisitorsOut()
+{
+	const float Middle = IsMirrored() ? 32.f : -168.f;
+	int32 Out = 0;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const FVector In = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+		if (In.X > -5.f || In.X < -360.f || FMath::Abs(In.Y - Middle) > 190.f || FMath::Abs(In.Z - 90.f) > 150.f
+			|| FindInmate(*It) != INDEX_NONE || It->IsAdminSpectating() || It->IsSeated())
+		{
+			continue; // who sits on the bed goes when he gets up
+		}
+		It->TeleportTo(GetActorTransform().TransformPosition(OutsideFromHinge + FVector(20.f, (Out++ % 2 ? -70.f : 0.f), 0.f)), GetActorRotation(), false, true);
+		Tell(Cast<APC_PrisonerController>(It->GetController()), TEXT("Hücre kapandı, seni dışarı çıkardılar."), ENotifySeverity::Info);
+	}
 }
 
 ASolitaryCell::ASolitaryCell()
@@ -130,6 +183,7 @@ void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASolitaryCell, PickBreaks);
 	DOREPLIFETIME(ASolitaryCell, LastPicker);
+	DOREPLIFETIME_CONDITION(ASolitaryCell, Number, COND_InitialOnly);
 	DOREPLIFETIME(ASolitaryCell, bLocked);
 	DOREPLIFETIME(ASolitaryCell, SecondsLeft);
 	DOREPLIFETIME(ASolitaryCell, Sitting);
@@ -145,7 +199,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	{
 		// Shut at once so nobody slips out behind the slam; slide open slowly, for whoever picked it once the lock has turned
 		DoorSlide = bLocked ? 0.f : FMath::FInterpConstantTo(DoorSlide, TargetSlide, LockView ? 0.f : DeltaSeconds, 170.f);
-		DoorMesh->SetRelativeLocation(FVector(0.f, -DoorSlide, 0.f));
+		DoorMesh->SetRelativeLocation(FVector(0.f, IsMirrored() ? DoorSlide : -DoorSlide, 0.f)); // always in front of the fixed bars
 		DoorMesh->SetVisibility(DoorSlide != OpenDoorSlide);
 		LockCase->SetVisibility(DoorSlide != OpenDoorSlide && !LockView);
 		DoorMesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
@@ -158,6 +212,13 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 		return;
 	}
 
+	VisitorTimer -= DeltaSeconds;
+	if (VisitorTimer <= 0.f)
+	{
+		VisitorTimer = 0.5f;
+		SendVisitorsOut();
+	}
+
 	// Somebody who left by other means (disconnect, admin, fainting) no longer counts
 	int32 NumSitting = 0; // still have to sit
 	SecondsLeft = 0;
@@ -165,7 +226,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	{
 		FRYInmate& Inmate = Sitting[i];
 		ACH_Prisoner* Who = Inmate.Who;
-		const bool bGone = !IsValid(Who) || FVector::Dist(Who->GetActorLocation(), GetActorTransform().TransformPosition(InsideFromHinge)) > EscapedDistance;
+		const bool bGone = !IsValid(Who) || FVector::Dist(Who->GetActorLocation(), GetActorTransform().TransformPosition(GetInsideSpot())) > EscapedDistance;
 		if (bGone)
 		{
 			if (IsValid(Who) && Who->GetStashComponent())
@@ -244,8 +305,8 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 
 	const int32 Seconds = FMath::CeilToInt(SentenceSeconds);
 	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
-		? FString::Printf(TEXT("Hücreye atıldın, %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Confiscated, Seconds)
-		: FString::Printf(TEXT("Hücreye atıldın. Kilidi kurcala ya da %d sn bekle."), Seconds), ENotifySeverity::Danger);
+		? FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara), %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Number, Confiscated, Seconds)
+		: FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara). Kilidi kurcala ya da %d sn bekle."), Number, Seconds), ENotifySeverity::Danger);
 }
 
 float ASolitaryCell::GetSentence()
@@ -272,7 +333,7 @@ float ASolitaryCell::GetTimeLeft(const ACH_Prisoner* Prisoner) const
 void ASolitaryCell::PutInside(ACH_Prisoner* Prisoner, float Seconds)
 {
 	Prisoner->GetStashComponent()->bIsInSolitaryCell = true;
-	const FVector Spot = GetActorTransform().TransformPosition(InsideFromHinge + FVector(Sitting.Num() % 2 ? -110.f : 0.f, 0.f, 0.f));
+	const FVector Spot = GetActorTransform().TransformPosition(GetInsideSpot());
 	Prisoner->TeleportTo(Spot, GetActorRotation(), false, true);
 	const int32 Old = FindInmate(Prisoner);
 	FRYInmate& Inmate = Old == INDEX_NONE ? Sitting.AddDefaulted_GetRef() : Sitting[Old];
@@ -281,6 +342,7 @@ void ASolitaryCell::PutInside(ACH_Prisoner* Prisoner, float Seconds)
 	Inmate.Seconds = FMath::CeilToInt(Seconds);
 	SecondsLeft = FMath::Max(SecondsLeft, Inmate.Seconds);
 	bLocked = true;
+	VisitorTimer = 0.f;
 }
 
 void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* Opener)
@@ -477,8 +539,8 @@ bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	const RYLockPick::FLogic* Lock = Tactile ? static_cast<const RYLockPick::FLogic*>(Tactile->GetLocalTask()) : nullptr;
 	Out.bThin = true;
 	// (the mouse moves the pick: that is seen at once)
-	Out.Controls.Emplace(INVTEXT("RMB"), INVTEXT("Gerilim (basılı tut)"), Lock && !Lock->bTension);
-	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Pimi kaldır (basılı tut)"), Lock && Lock->bTension && !Lock->bHold);
+	Out.Controls.Emplace(RYMouse::Right(), INVTEXT("Gerilim (basılı tut)"), Lock && !Lock->bTension);
+	Out.Controls.Emplace(RYMouse::Left(), INVTEXT("Pimi kaldır (basılı tut)"), Lock && Lock->bTension && !Lock->bHold);
 	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"));
 	if (!Lock)
 	{

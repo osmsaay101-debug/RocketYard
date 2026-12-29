@@ -13,6 +13,14 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
+	/** G-290: how likely (0..1) a guard who chases somebody falls over his own feet, asked every so many seconds (between the two), and at most once in
+	 *  a chase. What the prisoners do to him (undies, soap, bombs) always works */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Chase")
+	float TripChance = 0.01f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Chase")
+	FVector2D TripEvery = FVector2D(8.0, 12.0);
+
 	/** What ends a pat-down */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bribe")
 	int32 BribePrice = 45;

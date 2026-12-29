@@ -41,9 +41,9 @@ enum class ERYUse : uint8
 	Use,
 	/** a thing goes into the hand or the bag, or is put down again */
 	Take,
-	/** gets on a vehicle, a cart or a seat, and off again */
+	/** sits down, gets on a vehicle or a cart, and gets up or off again */
 	Ride,
-	/** takes hold of something big (a basket, a cart's box), and lets go of it */
+	/** pushes a cart, rights one that lies on its side, shoves with the fist */
 	Hold
 };
 

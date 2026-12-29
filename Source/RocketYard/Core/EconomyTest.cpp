@@ -63,7 +63,7 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 	const TPair<int32, float> Sizes[] = { { 1, 1.f }, { 2, 1.65f }, { 4, 2.95f }, { 6, 4.25f }, { 8, 5.55f } }; // G-204: 1 + 0.65 x (prisoners - 1)
 	for (const TPair<int32, float>& Size : Sizes)
 	{
-		TestEqual(FString::Printf(TEXT("the factor of %d"), Size.Key), URocketYardScalingLibrary::GetQuotaMultiplier(Size.Key), Size.Value, 0.001f);
+		TestEqual(FString::Printf(TEXT("the factor of %d"), Size.Key), Economy.GetTeamFactor(Size.Key), Size.Value, 0.001f);
 	}
 	for (const int32 Between : { 3, 5, 7 })
 	{
@@ -78,8 +78,7 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		TestEqual(TEXT("the day is three times as long as it was"), Island.GM->DayDuration, 3.f * 720.f);
-		TestEqual(TEXT("the night twice"), Island.GM->NightDuration, 2.f * 420.f);
+		TestTrue(TEXT("the phases are as long as the table says"), Island.GM->DayDuration == Economy.DaySeconds && Island.GM->NightDuration == Economy.NightSeconds && Island.State->DayDuration == Economy.DaySeconds);
 
 		ARocketSiteBase* Site = Spawn<ARocketSiteBase>(Island, FVector(-7000.0, 0.0, 0.0));
 		ABlackMarketShipBase* Ship = Spawn<ABlackMarketShipBase>(Island, FVector(7000.0, 0.0, 0.0));
@@ -118,11 +117,12 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 		for (const TPair<int32, float>& Size : Sizes)
 		{
 			TestEqual(TEXT("only a bigger team counts"), Island.State->RaisePeakPlayers(Size.Key), Size.Key > 1);
+			Island.GM->SetQuotaTeam(Size.Key);
 			Island.GM->InitializeDailyQuotas();
-			for (const TPair<FName, int32>& Base : TMap<FName, int32>{ { TEXT("Wood"), 20 }, { TEXT("Stone"), 10 }, { TEXT("Hay"), 16 }, { TEXT("Fish"), 7 } })
+			for (const TPair<FName, int32>& Base : TMap<FName, int32>{ { TEXT("Wood"), 12 }, { TEXT("Stone"), 6 }, { TEXT("Hay"), 10 }, { TEXT("Fish"), 4 } })
 			{
 				const FResourceQuotaEntry* Entry = Island.State->DailyQuotas.FindByPredicate([&Base](const FResourceQuotaEntry& E) { return E.ResourceId == Base.Key; });
-				TestEqual(FString::Printf(TEXT("%s for %d"), *Base.Key.ToString(), Size.Key), Entry ? Entry->TargetAmount : 0, FMath::RoundToInt(Base.Value * Economy.GetTeamFactor(Size.Key)));
+				TestEqual(FString::Printf(TEXT("%s for %d"), *Base.Key.ToString(), Size.Key), Entry ? Entry->TargetAmount : 0, FMath::RoundToInt(Base.Value * URocketYardScalingLibrary::GetTeamQuotaMultiplier(Island.GM->GetQuotaDayScaling(), Size.Key)));
 			}
 			for (const TPair<FName, int32>& Offer : Offered())
 			{
@@ -168,20 +168,30 @@ bool FRYEconomyTeamTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("two prisoners and a bot"), Island.State->PeakPlayers, 2);
 		TestTrue(TEXT("what is paid stays paid"), Site->IsPartOwnedOrInstalled(First));
 		TestTrue(TEXT("the next part is dearer"), ARocketSiteBase::GetPartPrice(Island.State, Second) > CheapPart);
-		TestTrue(TEXT("nothing was delivered yet: today's quota is the bigger one"), Island.State->DailyQuotaTarget > SmallQuota);
+		TestTrue(TEXT("today's quota is the one for two"), Island.State->DailyQuotaTarget > SmallQuota);
 
 		// The pay: 40 for each of the goods as soon as it is full, once, and 60 at nightfall
 		UCOMP_PrisonerStash* Pocket = StashOf(Host);
 		const int32 Before = Pocket->PersonalBlackMarketCoins;
 		const int32 BigQuota = Island.State->DailyQuotaTarget;
-		const TArray<FResourceQuotaEntry> Today = Island.State->DailyQuotas;
+		TArray<FResourceQuotaEntry> Today = Island.State->DailyQuotas;
 		Island.GM->AddResourceToQuota(Today[0].ResourceId, Today[0].TargetAmount - 1);
 		TestEqual(TEXT("one short: nothing yet"), Pocket->PersonalBlackMarketCoins - Before, 0);
-		Join(Island, 4);
+		APC_PrisonerController* Third = Join(Island, 4);
 		Island.GM->ApplyPlayerCountScaling();
 		TestEqual(TEXT("a third prisoner in the middle of the work"), Island.State->PeakPlayers, 3);
-		TestEqual(TEXT("today's quota stays"), Island.State->DailyQuotaTarget, BigQuota);
-		Island.GM->AddResourceToQuota(Today[0].ResourceId, 1);
+		// G-289: the quota follows him, what was brought stays; when he leaves it waits two minutes for him
+		TestTrue(TEXT("today's quota is the one for three"), Island.State->DailyQuotaTarget > BigQuota);
+		TestEqual(TEXT("what was brought stays"), Island.State->DailyQuotas[0].CurrentAmount, Today[0].TargetAmount - 1);
+		const int32 ForThree = Island.State->DailyQuotaTarget;
+		Third->PlayerState->Destroy();
+		Island.GM->ApplyPlayerCountScaling();
+		TestEqual(TEXT("he may be back in a moment"), Island.State->DailyQuotaTarget, ForThree);
+		Island.World->TimeSeconds += 125.0;
+		Island.GM->ApplyPlayerCountScaling();
+		TestTrue(TEXT("he stays away"), Island.State->DailyQuotaTarget < ForThree && Island.State->DailyQuotaTarget >= BigQuota);
+		Today = Island.State->DailyQuotas;
+		Island.GM->AddResourceToQuota(Today[0].ResourceId, Today[0].TargetAmount - Today[0].CurrentAmount);
 		TestEqual(TEXT("the first good is full"), Pocket->PersonalBlackMarketCoins - Before, 40);
 		TestEqual(TEXT("everybody gets it"), StashOf(Friend)->PersonalBlackMarketCoins, Pocket->PersonalBlackMarketCoins);
 		Island.GM->AddResourceToQuota(Today[0].ResourceId, 5);

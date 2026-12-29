@@ -58,7 +58,7 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	}
 
 	const TCHAR* Title = TEXT("HÜCRE KİLİDİ");
-	const TCHAR* Hint = TEXT("İğne yeşildeyken [SPACE] bas. 3 pimi üst üste düşür.");
+	const TCHAR* Hint = TEXT("İğne yeşildeyken [BOŞLUK] bas. 3 pimi üst üste düşür.");
 	if (bDice)
 	{
 		Title = TEXT("ZAR MASASI");
@@ -67,7 +67,7 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	else if (Mode == EPrisonMiniGame::ArmWrestle)
 	{
 		Title = TEXT("BİLEK GÜREŞİ");
-		Hint = TEXT("[SPACE] tuşuna durmadan bas, bileği bükülen kaybeder!");
+		Hint = TEXT("[BOŞLUK] tuşuna durmadan bas, bileği bükülen kaybeder!");
 	}
 
 	const auto AddCenteredText = [this, Box](const TCHAR* Name, const FString& Text, int32 Size, const FLinearColor& Color)
@@ -94,7 +94,7 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	else
 	{
 		AddTrack(Box);
-		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[SPACE] BASTIR!") : TEXT("[SPACE] DUR"), RYStyle::Accent, [this]() { PressAction(); });
+		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[BOŞLUK] BASTIR!") : TEXT("[BOŞLUK] DUR"), RYStyle::Accent, [this]() { PressAction(); });
 	}
 
 	Txt_Feedback = AddCenteredText(TEXT("Txt_Feedback"), TEXT(" "), 15, RYStyle::TextMain);

@@ -666,7 +666,7 @@ def flame():
 
 
 def show(names, places):
-    """The finished FBX files with their textures, alone in the picture"""
+    """The finished FBX files with their textures, alone in the picture; p_goods, since the files bring an M_CanteenGoods with an old path"""
     for o in list(bpy.data.objects):
         if o.type == "MESH":
             o.hide_render = True
@@ -676,7 +676,7 @@ def show(names, places):
         bpy.ops.import_scene.fbx(filepath=os.path.join(OUT, n + ".fbx"))
         ob = next(o for o in bpy.data.objects if o not in old and o.type == "MESH")
         ob.data.materials.clear()
-        ob.data.materials.append(goods() if "Pack" in n else pbr("p_lighter", TEX, "Lighter") if n == "SM_Lighter" else pbr("p_cig", TEX, "Cigarette"))
+        ob.data.materials.append(pbr("p_goods", os.path.join(CANTEEN, "Textures"), "CanteenGoods") if "Pack" in n else pbr("p_lighter", TEX, "Lighter") if n == "SM_Lighter" else pbr("p_cig", TEX, "Cigarette"))
         for p in ob.data.polygons:
             p.material_index = 0
         ob.matrix_world = places[i] @ ob.matrix_world

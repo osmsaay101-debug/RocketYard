@@ -117,8 +117,11 @@ void ABlackMarketShipBase::BeginPlay()
 		FDockNpc::Dress(SmugglerMesh, *Fit);
 		InteractBox->SetRelativeLocation(Fit->BoxCenter);
 		InteractBox->SetBoxExtent(Fit->BoxExtent);
-		StallLight->SetRelativeLocation(FVector(55.f, 0.f, 185.f));
+		// G-296: a soft one beside the ship's own lamps, not a white face
+		StallLight->SetRelativeLocation(FVector(95.f, -35.f, 215.f));
 		StallLight->SetAttenuationRadius(320.f);
+		StallLight->SetIntensity(130.f);
+		StallLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
 		StallMesh->SetVisibility(false);
 		StallMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
@@ -271,6 +274,7 @@ TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const
 			Offer.Category = EItemCategory::RocketPart;
 			Offer.CoinPrice = URocketYardScalingLibrary::GetTeamPrice(this, Part->CoinCost); // G-172: a goal of the whole team
 			Offer.bRequiresSharedVault = true;
+			Offer.Info = Part->Info;
 		}
 	}
 	if (BlackMarketTable)
@@ -307,14 +311,6 @@ bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FNam
 		|| (ItemId == FishingNetId && Stash->bHasFishingNet)
 		|| (ItemId == FeltSolesId && Stash->bHasFeltSoles)
 		|| (ItemId == PassId && Stash->bHasPass));
-}
-
-FString ABlackMarketShipBase::GetUseLine(FName ItemId)
-{
-	return ItemId == SmokeBombId ? TEXT("\nEline al, fırlat: duman seni saklar")
-		: ItemId == AlarmClockId ? TEXT("\nKur, bırak: çalınca gardiyan oraya gider")
-		: ItemId == FeltSolesId ? TEXT("\nAdımların daha az duyulur")
-		: ItemId == PassId ? TEXT("\nGece yakalanınca bir kez bırakırlar") : TEXT("");
 }
 
 FText ABlackMarketShipBase::GetLockReason(const UCOMP_PrisonerStash* Stash, FName ItemId) const

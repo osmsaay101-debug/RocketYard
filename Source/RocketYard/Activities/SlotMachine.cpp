@@ -373,8 +373,8 @@ bool ASlotMachine::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 	{
 		Out.Status = FText::FromString(Coins < Stake ? TEXT("Bu bahse paran yetmiyor") : TEXT("Şansını dene"));
 	}
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("Kolu çek ($%d)"), Stake)), !bTurning && Coins >= Stake));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Bahsi değiştir")));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), FText::FromString(FString::Printf(TEXT("Kolu çek ($%d)"), Stake)), !bTurning && Coins >= Stake));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Right(), INVTEXT("Bahsi değiştir")));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));
 	return true;
 }

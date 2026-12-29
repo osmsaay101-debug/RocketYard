@@ -103,6 +103,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Refs")
 	TObjectPtr<AStaticMeshActor> NightStarDome;
 
+	/** 0 no stars in the sky .. 1 all of them */
+	float GetStarLight() const { return StarLight; }
+
 private:
 	struct FAtmosphereTarget
 	{
@@ -153,6 +156,10 @@ private:
 
 	FAtmosphereTarget CurrentState;
 	bool bStateInitialized = false;
+	/** 0 no stars .. 1 all of them */
+	float StarLight = 0.0f;
+
+	bool bMoonOnSea = true;
 	float SweepClock = 0.0f;
 	float FastForwardClock = 0.0f;
 };

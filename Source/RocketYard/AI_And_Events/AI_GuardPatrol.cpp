@@ -318,7 +318,7 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 	if (!bWasAlreadyAlerted)
 	{
 		bHasTrippedThisChase = false;
-		NextTripCheckTimer = 3.5f;
+		NextTripCheckTimer = FGuardRulesRow::Get().TripEvery.X;
 	}
 	RefreshTaserVisuals();
 }
@@ -1147,20 +1147,20 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		return;
 	}
 
-	// Check if the chubby guard trips over his own feet while sprinting!
+	// G-290: very seldom he falls over his own feet
 	NextTripCheckTimer -= DeltaSeconds;
 	if (NextTripCheckTimer <= 0.f && Dist2D > TaseRange + 40.f)
 	{
-		if (!bHasTrippedThisChase || FMath::FRand() < 0.45f)
+		const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+		NextTripCheckTimer = FMath::FRandRange(Rules.TripEvery.X, FMath::Max(Rules.TripEvery.X, Rules.TripEvery.Y));
+		if (!bHasTrippedThisChase && FMath::FRand() < Rules.TripChance)
 		{
 			bHasTrippedThisChase = true;
-			NextTripCheckTimer = FMath::FRandRange(6.0f, 9.0f);
 			GetCharacterMovement()->StopMovementImmediately();
 			Multicast_PlayTripAndFall();
 			Tell(Target, TEXT("Gardiyan ayağına takılıp düştü! Şimdi kaç!"), ENotifySeverity::Success);
 			return;
 		}
-		NextTripCheckTimer = FMath::FRandRange(4.5f, 7.0f);
 	}
 
 	WalkTo(Target->GetActorLocation(), ChaseMoveSpeed, TaseRange * 0.6f, DeltaSeconds);
