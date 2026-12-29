@@ -1009,15 +1009,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] 20 gecelik denemede her gece iki farklı gemi var, Kara Borsa hiç aksamıyor, öteki gemilerin hepsi geliyor.
     - [x] Kayıttan dönünce sıra bozulmuyor.
 
-- [ ] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın — ✅ 2026-12-29 · Kişi 3 · 28f31903 · PR #247
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.h`, `Core/GS_IslandState.h`, `Core/RYEconomy.h`
   - **Sorun:** (2026-12-29, ekip) Bir gün 51 dakika sürüyor: gündüz 36, köprü kontrolü 1, gece 14 dakika. Süreler üç ayrı dosyada yazılı.
   - **Yapılacak:** Yol, iş, kota ve gece süreleri hesaplanır, yeni gündüz ve gece süresi önerilir. Onaydan sonra uygulanır; süreler tek yerden okunur. Kota (G-289) ve kazanç yeni süreye göre ayarlanır.
   - **Bitti sayılır:**
-    - [ ] Hesap yazıldı, yeni süreleri kullanıcı onayladı.
+    - [x] Hesap yazıldı, yeni süreleri kullanıcı onayladı.
     - [x] Derleme geçiyor, süreler tek yerden okunuyor.
-    - [ ] Işık, gemi, gardiyan ve sayaç yeni sürelere uyuyor.
-  - ⚠️ Kısmen: hesap yazıldı (`docs/tasarim/ekonomi_g172.md`, bölüm 8), öneri 20 / 1 / 8 dakika ve gecede 4 parça. Kullanıcının onayı bekleniyor; süreler hâlâ 36 / 1 / 14. Onaydan sonra yalnız `DT_Economy` değişir.
+    - [x] Işık, gemi, gardiyan ve sayaç yeni sürelere uyuyor.
 
 - [x] **G-289** Kota oynayan kişi sayısına göre ayarlansın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/RYEconomy.h`, `DT_DailyQuotas`, `DT_QuotaDayScaling`

@@ -162,12 +162,12 @@ Bu bölüm kota tablosunun, gemi sırasının ve çantanın önceki sayıların�
 | Gündüz / köprü / gece (dk) | Gecede parça | Kalkış günü | Oyun | Kotanın günden aldığı pay: 1. gün, 1 kişi … 8 kişi |
 | :--- | ---: | ---: | ---: | :--- |
 | 36 / 1 / 14 (eski) | 3 | 9 | 6:58 | %19 … %16 |
-| **20 / 1 / 8 (öneri)** | **4** | **7** | **3:05** | **%35 … %29** |
+| **20 / 1 / 8 (seçilen, 2026-12-29)** | **4** | **7** | **3:05** | **%35 … %29** |
 | 20 / 1 / 8 | 3 | 9 | 4:02 | %35 … %29 |
 | 25 / 1 / 10 | 6 | 5 | 2:38 | %28 … %23 |
 | 15 / 1 / 6 | 3 | 9 | 3:06 | %46 … %39 |
 
-**Bir günün döngüsü (öneri, 20 dakika gündüz, tek kişi):** yaklaşık 7 dakika kota, geri kalan 13 dakika maden, roket ve kaçak işleri. Beşinci gün kota 9 dakikaya yaklaşır. Gece 8 dakika: gemilere gidip satmak, almak ve dönmek.
+**Bir günün döngüsü (20 dakika gündüz, tek kişi):** yaklaşık 7 dakika kota, geri kalan 13 dakika maden, roket ve kaçak işleri. Beşinci gün kota 9 dakikaya yaklaşır. Gece 8 dakika: gemilere gidip satmak, almak ve dönmek.
 
 **Kota (1. gün, odun / taş / mısır / balık).** Tablodaki sayı bir kişinindir (12/6/10/4); kişi çarpanı `DT_QuotaDayScaling.TeamFactors`.
 
