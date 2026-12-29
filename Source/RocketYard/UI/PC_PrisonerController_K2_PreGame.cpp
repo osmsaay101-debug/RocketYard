@@ -4,6 +4,7 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Core/COMP_PreGame.h"
 #include "Engine/World.h"
+#include "Intro/COMP_Intro.h"
 #include "Player/CH_Prisoner.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_PreGame.h"
@@ -85,4 +86,13 @@ void APC_PrisonerController_K2::Server_SetReady_Implementation(bool bReady)
 	}
 	NextReadyTime = Now + 0.25;
 	PreGame->SetReady(PlayerState, bReady);
+}
+
+void APC_PrisonerController_K2::Server_SkipIntro_Implementation()
+{
+	// Who: a passenger, only for himself (UCOMP_Intro::Vote looks). From how far: no place. How often: his second word changes nothing
+	if (UCOMP_Intro* Intro = UCOMP_Intro::Get(GetWorld()))
+	{
+		Intro->Vote(PlayerState);
+	}
 }

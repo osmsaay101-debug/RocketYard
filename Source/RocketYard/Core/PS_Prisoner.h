@@ -31,6 +31,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
 	FRYMatchStats Stats;
 
+	/** G-310: he has read the letter in his cell and can pick its lock from now on; kept on rejoin and in the save */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
+	bool bKnowsLocks = false;
+
 	/** G-286 (server): his cell in the dorm, 1..8; kept on rejoin */
 	int32 CellNumber = 0;
 

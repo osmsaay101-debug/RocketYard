@@ -1,6 +1,7 @@
 #include "Core/COMP_PreGame.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
+#include "Intro/COMP_Intro.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -165,7 +166,8 @@ void UCOMP_PreGame::StartGame()
 	StartsAt = 0.0;
 	ReadyPlayers.Reset();
 	GetWorld()->GetTimerManager().ClearTimer(LookTimer);
-	if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
+	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
+	if (GM && !State->Intro->Begin()) // G-309: a new game begins with the ship; the day starts when that is over
 	{
 		GM->StartFirstDay();
 	}

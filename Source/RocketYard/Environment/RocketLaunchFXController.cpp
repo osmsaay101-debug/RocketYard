@@ -14,6 +14,7 @@
 #include "Engine/StaticMesh.h"
 #include "Environment/IslandAtmosphereController.h"
 #include "Escape/RocketChair.h"
+#include "Escape/RocketEnding.h"
 #include "Escape/RocketFlight.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
@@ -26,9 +27,7 @@ namespace
 	// The bell of the main motor, in the rocket's own coordinates
 	constexpr double NozzleZ = 18.0;
 
-	// ---- the smoke: SM_SmokePuff is one quad (cm), its material takes six numbers: opacity, picture 0..7, age 0..1, colour
-	constexpr double PuffQuadSize = 100.0;
-	constexpr int32 PuffNumbers = 6;
+	// ---- the smoke (RYSmokeQuads)
 	/** One puff every so many seconds */
 	constexpr double PuffEvery = 0.07, FirstPuff = 0.25;
 	/** What is blown out on the pad lasts longer: it fills the cave and comes out of the crater behind the rocket */
@@ -197,7 +196,7 @@ void ARocketLaunchFXController::StartEffects()
 		SmokeQuads->SetMobility(EComponentMobility::Movable);
 		SmokeQuads->SetStaticMesh(SmokeQuad);
 		SmokeQuads->SetMaterial(0, SmokeQuadMaterial);
-		SmokeQuads->SetNumCustomDataFloats(PuffNumbers);
+		SmokeQuads->SetNumCustomDataFloats(RYSmokeQuads::Numbers);
 		SmokeQuads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		SmokeQuads->SetCanEverAffectNavigation(false);
 		SmokeQuads->SetCastShadow(false);
@@ -300,7 +299,8 @@ void ARocketLaunchFXController::Tick(float DeltaTime)
 		return;
 	}
 	LaunchElapsed = bReal ? Of->GetFlightSeconds() : LaunchElapsed + DeltaTime;
-	const FRYFlightState Flight = RYFlight::At(LaunchElapsed, Set);
+	const ERYRocketEnding Ending = bReal ? Of->GetEnding() : ERYRocketEnding::None;
+	const FRYFlightState Flight = RYEnding::At(Ending, LaunchElapsed, Set);
 	if (!bReal && Of)
 	{
 		const FTransform Pad = Of->GetPadRoot()->GetComponentTransform();
@@ -309,7 +309,8 @@ void ARocketLaunchFXController::Tick(float DeltaTime)
 
 	// Whose eyes: the camera manager still has the picture before, and the rocket is fast
 	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
-	const bool bRides = Viewer && ARocketChair::SatOn(Cast<ACH_Prisoner>(Viewer->GetPawn()));
+	const bool bFilm = bReal && LaunchElapsed >= RYEnding::SceneFrom(Ending, Set); // G-312: all see the end from the same place
+	const bool bRides = bFilm ? Ending == ERYRocketEnding::Moon : Viewer && ARocketChair::SatOn(Cast<ACH_Prisoner>(Viewer->GetPawn()));
 	const FVector RocketNow = Of ? Of->GetRocketRoot()->GetComponentLocation() : GetActorLocation();
 	FVector Eye = GetActorLocation() + FVector(0.0, -3000.0, 500.0), EyeUp = FVector::UpVector;
 	if (const ACameraActor* Camera = Viewer ? Cast<ACameraActor>(Viewer->GetViewTarget()) : nullptr)
@@ -329,7 +330,8 @@ void ARocketLaunchFXController::Tick(float DeltaTime)
 	UpdateSound(Flight, bRides);
 
 	// The trail hangs in the sky a little longer than the rocket
-	if (LaunchElapsed >= Set.Total() + TrailLife)
+	const double Out = Ending == ERYRocketEnding::Moon ? RYEnding::Total(Ending, Set) : (Ending == ERYRocketEnding::Explosion ? RYEnding::BlastAt(Set) : Set.Total()) + TrailLife;
+	if (LaunchElapsed >= Out)
 	{
 		bFlightDone = true;
 		StopEffects();
@@ -409,7 +411,8 @@ void ARocketLaunchFXController::UpdateSmoke(const FRYFlightState& Flight, const 
 	Puffs.Reset();
 
 	// ---- the trail. All of it from the time a puff was blown out at: where the rocket was then, how far the air let it go since
-	const double LastBorn = FMath::Min(Now, Set.IgnitionSeconds + Set.ClimbSeconds * 0.95);
+	const bool bBursts = Of && Of->GetEnding() == ERYRocketEnding::Explosion;
+	const double LastBorn = FMath::Min(Now, bBursts ? RYEnding::BlastAt(Set) : Set.IgnitionSeconds + Set.ClimbSeconds * 0.95);
 	const int32 Newest = FMath::FloorToInt32((LastBorn - FirstPuff) / PuffEvery);
 	const int32 Oldest = FMath::Max(0, FMath::CeilToInt32((Now - PadLife - FirstPuff) / PuffEvery));
 	for (int32 i = Oldest; i <= Newest; ++i)
@@ -516,47 +519,7 @@ void ARocketLaunchFXController::UpdateSmoke(const FRYFlightState& Flight, const 
 		}
 	}
 
-	// ---- drawn: the far ones first, so that the near ones lie over them
-	Puffs.Sort([](const FPuff& A, const FPuff& B) { return A.Far > B.Far; });
-	const int32 Shown = FMath::Max(SmokeQuads->GetInstanceCount(), Puffs.Num());
-	if (Shown == 0)
-	{
-		return;
-	}
-	Places.SetNumUninitialized(Shown, EAllowShrinking::No);
-	Data.SetNumZeroed(Shown * PuffNumbers, EAllowShrinking::No);
-	for (int32 i = 0; i < Shown; ++i)
-	{
-		float* Its = &Data[i * PuffNumbers];
-		if (i >= Puffs.Num())
-		{
-			// A quad without a puff waits for the next one, too small to be seen
-			Places[i] = FTransform(FQuat::Identity, Fire, FVector::ZeroVector);
-			FMemory::Memzero(Its, sizeof(float) * PuffNumbers);
-			continue;
-		}
-		const FPuff& P = Puffs[i];
-		const FVector To = (Eye - P.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-		const bool bLong = P.Long > 1.05;
-		const FVector Top = bLong ? P.Along : FQuat(To, P.Roll).RotateVector(EyeUp);
-		// Shorter where one looks along it
-		const double Stretch = bLong ? FMath::Lerp(1.0, P.Long, FMath::Max(FVector::CrossProduct(P.Along, To).Size(), 0.2)) : 1.0;
-		Places[i] = FTransform(FRotationMatrix::MakeFromXZ(To, Top).ToQuat(), P.At, FVector(1.0, P.Size / PuffQuadSize, P.Size * Stretch / PuffQuadSize));
-		Its[0] = P.Opacity;
-		Its[1] = P.Look;
-		Its[2] = P.Age;
-		Its[3] = P.Colour.R;
-		Its[4] = P.Colour.G;
-		Its[5] = P.Colour.B;
-	}
-	if (const int32 Missing = Shown - SmokeQuads->GetInstanceCount(); Missing > 0)
-	{
-		TArray<FTransform> New;
-		New.Init(FTransform(FQuat::Identity, Fire, FVector::ZeroVector), Missing);
-		SmokeQuads->AddInstances(New, false, true, false);
-	}
-	SmokeQuads->SetCustomData(0, Shown - 1, Data, false);
-	SmokeQuads->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+	RYSmokeQuads::Draw(SmokeQuads, Puffs, Eye, EyeUp, Store);
 }
 
 void ARocketLaunchFXController::UpdateSound(const FRYFlightState& Flight, bool bRides)

@@ -298,6 +298,7 @@ public:
 
 	/** G-161: his looks. Server: puts them on for everybody */
 	void SetAvatar(const FRYAvatar& Look);
+	const FRYAvatar& GetAvatar() const { return Avatar; }
 	class UCOMP_Avatar* GetAvatarComponent() const { return AvatarComponent; }
 	/** The headlamp goes where it belongs on this head and hat */
 	void WearHeadlampOf(const class UCOMP_Avatar& Worn);

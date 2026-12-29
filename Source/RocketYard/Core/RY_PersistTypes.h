@@ -49,6 +49,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 CellNumber = 0;
 
+	/** G-310: he has learnt to pick the lock of his cell */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bKnowsLocks = false;
+
 	/** G-50: which body (row Prisoner_<n+1> of DT_CharacterLooks); -1: a save from before, the server picks one */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 LookIndex = -1;

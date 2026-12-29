@@ -1192,41 +1192,41 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Başlangıç ve son (2026-12-29, kullanıcı)
 
-- [ ] **G-309** Oyun, adaya gelişin sinematiğiyle başlasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-309-giris-son
+- [x] **G-309** Oyun, adaya gelişin sinematiğiyle başlasın — ✅ 2026-12-29 · Kişi 3 · 44c57ac1 · PR #252
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** yeni `Intro/`, `Core/GM_PrisonIsland.cpp`, `Core/COMP_PreGame`, `Environment/IslandAtmosphereController`
   - **Sorun:** (2026-12-29, kullanıcı) Oyun başlayınca oyuncu neden adada olduğunu, ne yapacağını bilmiyor.
   - **Yapılacak:** Akşamüstü gemiyle sahile gelinir, kaç oyuncu varsa o kadar mahkum indirilir. Gardiyan altyazıyla anlatır (sesi yok): suçları yüzünden buradalar, her gün mısır, odun, balık ve kaya toplayacaklar, değerli eşyaları teslim edecekler. Sonra sırayla X-ray'den geçilir, köprüden avluya yürünür, hücrelere konulur. Bu sırada oyuncular yürümez, yalnız izler.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] İki oyuncuyla: ikisi de aynı anda aynı sahneyi görüyor, sahnede iki mahkum var, sonunda herkes kendi hücresinde.
-    - [ ] Her bölümün resmi: gemi, sahil, X-ray, köprü, avlu, hücre.
-    - [ ] Kayıttan dönünce ve sonradan katılınca sahne oynamıyor, oyun başlıyor.
+    - [x] Derleme geçiyor.
+    - [x] İki oyuncuyla: ikisi de aynı anda aynı sahneyi görüyor, sahnede iki mahkum var, sonunda herkes kendi hücresinde.
+    - [x] Her bölümün resmi: gemi, sahil, X-ray, köprü, avlu, hücre.
+    - [x] Kayıttan dönünce ve sonradan katılınca sahne oynamıyor, oyun başlıyor.
 
-- [ ] **G-310** Hücrede mektup ve maymuncuk, ilk iş kilidi açmak — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-309-giris-son
+- [x] **G-310** Hücrede mektup ve maymuncuk, ilk iş kilidi açmak — ✅ 2026-12-29 · Kişi 3 · 44c57ac1 · PR #252
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** yeni `Intro/CellLetter`, `Activities/SolitaryCell.*`, `Core/PS_Prisoner.h`, `Core/RY_PersistTypes.h`
   - **Sorun:** (2026-12-29, kullanıcı) Kilit oyunu ancak ceza yiyince görülüyor, oyunun başında kimse öğretmiyor.
   - **Yapılacak:** Herkesin hücresinde küçük bir mektup durur, içinden maymuncuk çıkar. Maymuncuk ele alınmaz, kilit açma öğrenilmiş sayılır ve bir daha gerekmez. İlk iş, hücrenin kilidini kilit oyunuyla açmaktır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Mektup okunmadan kilit açılamıyor, okununca açılıyor; sonraki cezalarda mektup gerekmiyor, kayıttan sonra da.
-    - [ ] Mektubun yazısı ekrana sığıyor, kullanıcının metni aynen duruyor.
+    - [x] Derleme geçiyor.
+    - [x] Mektup okunmadan kilit açılamıyor, okununca açılıyor; sonraki cezalarda mektup gerekmiyor, kayıttan sonra da.
+    - [x] Mektubun yazısı ekrana sığıyor, kullanıcının metni aynen duruyor.
 
-- [ ] **G-311** Gizli atölyede tahtanın yanında ikinci not — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-309-giris-son
+- [x] **G-311** Gizli atölyede tahtanın yanında ikinci not — ✅ 2026-12-29 · Kişi 3 · 44c57ac1 · PR #252
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** yeni `Intro/CellLetter`, gizli atölye haritası (betikle)
   - **Sorun:** (2026-12-29, kullanıcı) Gemilerin gece geldiğini ve roketin nasıl yapılacağını kimse söylemiyor.
   - **Yapılacak:** Planların asılı olduğu tahtanın yanında bir not bulunur: gece gemiler gelir, ağır balıklar hazine yutmuş olabilir, tarlada şifalı otlar, madende elmaslar var; bunlar X-ray'den gizlice geçirilip gece satılır, roket yapılır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Not atölyede görünüyor, [E] ile okunuyor.
+    - [x] Derleme geçiyor.
+    - [x] Not atölyede görünüyor, [E] ile okunuyor.
 
-- [ ] **G-312** Kaçışın iki sonu olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-309-giris-son
+- [x] **G-312** Kaçışın iki sonu olsun — ✅ 2026-12-29 · Kişi 3 · 44c57ac1 · PR #252
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketFlight.*`, `Escape/RocketFlightView.*`, `Escape/RocketSiteBase.*`, `UI/WBP_MatchEndBase`
   - **Sorun:** (2026-12-29, kullanıcı) Kaçış tek türlü bitiyor, arkada adam bırakmanın bir sonucu yok.
   - **Yapılacak:** Herkes roketteyse roket uzaya çıkar, yıldızların arasından süzülür, hızlanır, uyarı sesi verir ve aya çakılır. Bir kişi bile binmediyse biraz yükselir ve infilak eder.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] İki oyuncuyla: ikisi de binince ay sonu, biri kalınca infilak sonu oynuyor; iki makine de aynı sonu görüyor.
-    - [ ] İki sonun resimleri: uzay, uyarı, ay, çakılma, infilak.
+    - [x] Derleme geçiyor.
+    - [x] İki oyuncuyla: ikisi de binince ay sonu, biri kalınca infilak sonu oynuyor; iki makine de aynı sonu görüyor.
+    - [x] İki sonun resimleri: uzay, uyarı, ay, çakılma, infilak.
 
 ##### Bunlar bitince hatırlatılacak
 

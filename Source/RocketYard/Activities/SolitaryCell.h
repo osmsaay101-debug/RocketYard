@@ -53,6 +53,8 @@ public:
 
 	/** Server: searches the prisoner, puts them in the cell and starts their clock (nobody else's) */
 	void LockUp(ACH_Prisoner* Prisoner);
+	/** G-309, server: he has just come off the ship: shut in with the letter on his bed. No punishment: nothing is taken or counted */
+	void WelcomeIn(ACH_Prisoner* Prisoner);
 	/** G-175, server: he left the game while he sat (or was about to) and is back: the rest of his time, nothing is searched or counted again */
 	void LockUpAgain(ACH_Prisoner* Prisoner, float Seconds);
 	/** Server: seconds he still has to sit; 0: he is not locked up */
@@ -125,6 +127,9 @@ protected:
 	/** G-153, server: his time is up while others still sit: he is put in front of the closed door */
 	void LetOut(int32 Index);
 
+	/** G-310: he has read the letter on the bed, or nobody asks for that (every machine) */
+	static bool KnowsLocks(const ACH_Prisoner* Prisoner);
+
 	/** G-153: Prisoner's place in Sitting; INDEX_NONE: he is not locked up here (every machine) */
 	int32 FindInmate(const ACH_Prisoner* Prisoner) const;
 
@@ -158,6 +163,10 @@ protected:
 
 	UPROPERTY(Replicated)
 	uint8 Number = NumCells;
+
+	/** G-310: whoever sits here has not been punished, he is new */
+	UPROPERTY(Replicated)
+	bool bWelcome = false;
 
 	/** Server: seconds until the next look for visitors */
 	float VisitorTimer = 0.f;

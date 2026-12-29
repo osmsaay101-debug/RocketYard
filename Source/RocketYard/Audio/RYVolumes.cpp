@@ -19,7 +19,7 @@ namespace
 		const TCHAR* Class; // null: not a sound class
 		float Loudest;
 	};
-	const FVolumeRow Rows[] = {
+	const FVolumeRow VolumeRows[] = {
 		{ TEXT("MasterVolume"), nullptr, 1.f },
 		{ TEXT("AmbienceVolume"), TEXT("/Game/Audio/Classes/SC_Ambience.SC_Ambience"), 1.f },
 		{ TEXT("EffectsVolume"), TEXT("/Game/Audio/Classes/SC_Effects.SC_Effects"), 1.f },
@@ -28,9 +28,9 @@ namespace
 		{ TEXT("VoiceVolume"), TEXT("/Game/Audio/Classes/SC_Voices.SC_Voices"), 2.f },
 		{ TEXT("MicVolume"), nullptr, 2.f },
 	};
-	static_assert(UE_ARRAY_COUNT(Rows) == static_cast<int32>(ERYVolume::Num), "one row for each volume");
+	static_assert(UE_ARRAY_COUNT(VolumeRows) == static_cast<int32>(ERYVolume::Num), "one row for each volume");
 
-	const FVolumeRow& RowOf(ERYVolume What) { return Rows[static_cast<int32>(What)]; }
+	const FVolumeRow& RowOf(ERYVolume What) { return VolumeRows[static_cast<int32>(What)]; }
 
 	USoundMix* PlayersMix()
 	{

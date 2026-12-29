@@ -69,6 +69,7 @@ def s_board():
 def s_launch():
     T.check("one sits in the rocket", len(site(0).get_editor_property("seated_prisoners")) == 1 and server_pc(FLIES).get_controlled_pawn().is_seated())
     S["z"] = [flier(k).get_actor_location().z if flier(k) else None for k in (0, 1)]
+    unreal.SystemLibrary.execute_console_command(site(0), "ry.Ending 0")  # G-312: the flight alone, not what becomes of it
     later(site(0), "ExecuteRocketLaunch", 0.0)
 
 

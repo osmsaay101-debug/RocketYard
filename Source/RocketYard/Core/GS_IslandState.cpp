@@ -1,5 +1,6 @@
 #include "Core/GS_IslandState.h"
 #include "Core/COMP_PreGame.h"
+#include "Intro/COMP_Intro.h"
 #include "Core/RocketYardScaling.h"
 #include "Net/UnrealNetwork.h"
 
@@ -7,11 +8,12 @@ AGS_IslandState::AGS_IslandState()
 {
 	bReplicates = true;
 	PreGame = CreateDefaultSubobject<UCOMP_PreGame>(TEXT("PreGame")); // G-170
+	Intro = CreateDefaultSubobject<UCOMP_Intro>(TEXT("Intro")); // G-309
 }
 
 bool AGS_IslandState::IsPreGame() const
 {
-	return PreGame && PreGame->IsWaiting();
+	return (PreGame && PreGame->IsWaiting()) || (Intro && Intro->IsPlaying());
 }
 
 void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

@@ -15,6 +15,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
+#include "Intro/IntroScene.h"
+#include "Tactile/RYTactileFX.h"
+#include "UI/WBP_Letter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -348,6 +351,20 @@ void APC_PrisonerController_K2::Client_OpenRocketLaunchConfirm_Implementation(AR
 	}
 }
 
+void APC_PrisonerController_K2::Client_OpenLetter_Implementation(ERYLetter Letter, bool bLearnt)
+{
+	if (!IsLocalController() || IsWindowOpen())
+	{
+		return;
+	}
+	if (UWBP_Letter* Page = CreateWidget<UWBP_Letter>(this, UWBP_Letter::StaticClass()))
+	{
+		Page->Init(Letter, bLearnt);
+		URYTactileFX::Sound(this, URYTactileFX::FindSound(TEXT("/Game/Audio/Dorm/SFX_Dorm_PaperRoll.SFX_Dorm_PaperRoll")), ERYProcSfx::Click, GetPawn() ? GetPawn()->GetActorLocation() : FVector::ZeroVector, 0.5f, 1.3f);
+		OpenWindow(Page, 20, false, 0.f);
+	}
+}
+
 void APC_PrisonerController_K2::Client_OpenPickBench_Implementation()
 {
 	if (IsLocalController() && ActiveHUD && !IsWindowOpen())
@@ -656,6 +673,10 @@ void APC_PrisonerController_K2::ToggleInventoryUI()
 
 void APC_PrisonerController_K2::TogglePauseMenuUI()
 {
+	if (AIntroScene::Runs(GetWorld()))
+	{
+		return; // G-309: the pause menu would open behind the film
+	}
 	// ESC reached the game (the window lost keyboard focus): close the window instead of pausing
 	if (IsWindowOpen())
 	{
