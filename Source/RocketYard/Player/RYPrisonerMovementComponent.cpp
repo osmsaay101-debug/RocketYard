@@ -18,6 +18,10 @@ const FName URYPrisonerMovementComponent::LadderTag(TEXT("Ladder"));
 URYPrisonerMovementComponent::URYPrisonerMovementComponent()
 {
 	NavAgentProps.bCanSwim = true;
+	// G-280: a body with weight: a short push to full speed and a short stop, instead of on and off
+	MaxAcceleration = 1700.f;
+	BrakingDecelerationWalking = 1150.f;
+	BrakingFrictionFactor = 1.f;
 	MaxSwimSpeed = 300.f;
 	// Floats with about 70% of the body under water: the head and the camera stay above the surface
 	Buoyancy = 1.42f;

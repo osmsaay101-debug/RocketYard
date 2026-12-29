@@ -319,9 +319,9 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.MoonRot = FRotator(-44.f, 130.f, 0.f);
 		T.MoonIntensity = 1.55f;
 		T.MoonColor = FLinearColor(0.48f, 0.68f, 1.0f);
-		T.SkyIntensity = 1.30f; // G-187: moonlit shade can be read, the night stays blue
+		T.SkyIntensity = 0.95f; // G-187: moonlit shade can be read, the night stays blue
 		T.SkyTint = FLinearColor(0.22f, 0.31f, 0.50f);
-		T.CaveSkyScale = 0.12f;
+		T.CaveSkyScale = 0.16f;
 		T.FogDensity = 0.0135f;
 		T.FogColor = FLinearColor(0.03f, 0.06f, 0.14f);
 		T.NightLightAlpha = 1.0f;
