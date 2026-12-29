@@ -24,7 +24,7 @@ F = np.float32
 mix = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]
 SKIN, GOLD, GOLD_D, GOLD_L = hexc("#CB8E68"), hexc("#D9A23A"), hexc("#7A4A12"), hexc("#FFE08A")
 PLUM, PLUM_D, PLUM_L = hexc("#7A1FB8"), hexc("#2A0A48"), hexc("#D48CFF")
-SILVER, SILVER_D, BLACK, PINK = hexc("#C9CED8"), hexc("#4A4F5C"), hexc("#17151B"), hexc("#D61F8C")
+SILVER, SILVER_D, PINK = hexc("#C9CED8"), hexc("#4A4F5C"), hexc("#D61F8C")
 
 
 def normal_of(h):
@@ -329,26 +329,19 @@ def outfit(_):
     r2, m2 = np.full(X.shape, .30), np.full(X.shape, .55)
     c2, h2, r2, m2 = piping(c2, h2, r2, m2, np.abs(np.abs((v - .875) / .15 * .046) - .0205), .0028, .36 / u.shape[1])
     done(at, np.where(strap[..., None], c2, col), np.where(strap, h2, h), np.where(strap, r2, ro), np.where(strap, m2, me))
-    # --- boots: black patent leather, a silver cord at the top, a zip inside; v = height / boot
+    # --- shoes: silver glitter, a cord along the edge; v = 0 at the sole .. 1 at the edge
     at, u, v = field("boot")
-    z = v * D.BOOT
-    a = np.abs((u + .5) % 1 - .5)
-    soft = fbm(np.stack([u * 6, z * 14, 0 * u], -1).reshape(-1, 3), 1, 3, 9).reshape(u.shape)
-    crease = bell(z, .118 + .010 * np.sin(u * 2 * np.pi), .0040) + .7 * bell(z, .138 + .008 * np.sin(u * 2 * np.pi + 1), .0035)
-    col = np.broadcast_to(BLACK, u.shape + (3,)) * (1 + .3 * (soft - .5) + .4 * crease)[..., None]
-    h, ro, me = 3 * soft - 4 * crease, .20 + .10 * (soft - .5) + .1 * crease, 0 * u
-    px = .30 / u.shape[1]
-    for y0, r in ((D.BOOT - .008, .0050),):
-        col, h, ro, me = piping(col, h, ro, me, np.abs(z - y0), r, px * 1.3)
-    done(at, col, h, ro, me, 1 - .35 * step(.03, 0, z))
-    # --- sole: black rubber, a pink line round it, dark tread below
+    X, Y, px = u * .50, v * .060, .50 / u.shape[1]
+    col, h = sequins(X, Y, px, .0040, SILVER, SILVER_D, np.ones(3), 5.)
+    ro, me = np.full(X.shape, .26), np.full(X.shape, .80)
+    col, h, ro, me = piping(col, h, ro, me, np.abs(Y - .0580), .0022, px)
+    done(at, col, h, ro, me, 1 - .3 * step(.15, 0, v))
+    # --- sole: dark plum
     at, u, v = field("sole")
-    col = np.broadcast_to(BLACK * 1.2, u.shape + (3,))
-    line_ = bell(v, .62, .05)
-    done(at, mix(col, PINK, line_), 1.2 * np.sin(v * 60) * (v > .2) - 2 * line_, np.full(u.shape, .42), 0 * u)
+    done(at, np.broadcast_to(PLUM_D, u.shape + (3,)), 0 * u, np.full(u.shape, .30), 0 * u)
     # --- jewellery; shorts
     at, u, v = field("gold")
-    done(at, mix(np.broadcast_to(SILVER, u.shape + (3,)), SILVER_D, .15 * step(.4, 0, np.sin(v * 380) * .5 + .5)), 0 * u, 0 * u + .20, 0 * u + 1)
+    done(at, np.broadcast_to(SILVER, u.shape + (3,)), 0 * u, 0 * u + .20, 0 * u + 1)
     at, u, v = field("slip")
     w = np.sin(u * 900) * np.sin(v * 420)
     done(at, np.broadcast_to(PLUM_D * 1.25, u.shape + (3,)), .3 * w, 0 * u + .55, 0 * u, .85)

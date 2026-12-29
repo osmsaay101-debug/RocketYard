@@ -68,6 +68,7 @@ def load():
     bpy.ops.wm.open_mainfile(filepath=os.path.join(D.SAVE, "dancer.blend"))
     ARM = bpy.data.objects["Armature"]
     b = ARM.data.bones
+    BALL[1], HEEL[1] = ARM["ball_y"], ARM["heel_y"]                                                 # where her shoes touch the floor
     ORDER = []
     todo = [q for q in b if not q.parent]
     while todo:
@@ -170,6 +171,8 @@ class Moves:
 
     def settle(self, follow=.62, soft=5., arms=1.8, bend=-.022):
         """Hips over the foot that carries, low enough for both legs; everything gets its softness."""
+        for f in (self.L, self.R):                                                                   # on heels the foot has less way left to stretch
+            f[:, 4] = np.where(f[:, 4] > 0, f[:, 4] * .55, f[:, 4] * .8)
         l, r = self.L, self.R
         up = lambda f: np.clip(1 - f[:, 2] / .030 - np.abs(f[:, 4]) / 60, .06, 1)
         wl, wr = up(l), up(r)
