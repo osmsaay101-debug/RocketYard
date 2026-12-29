@@ -972,7 +972,8 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Bitti sayılır:**
     - [x] Motor resminde kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
     - [ ] Dans müziğin temposuna oturuyor; müzik başa sararken kesilmiyor.
-    - [ ] Kullanıcı görünüşü, dansı ve müziği onayladı.
+    - [x] Kullanıcı görünüşü, dansı ve müziği onayladı.
+  - ⚠️ Kısmen: Müzik ölçüldü (32 sn, 120 vuruş, ek yeri pürüzsüz) ve dansla birlikte videoda görüldü; oyunun içinde dinlenmedi.
 
 - [x] **G-285** Oyun, Steam'deki coop oyuncularının gözüyle baştan sona oynansın — ✅ 2026-12-29 · Kişi 3 · d3edf598 · PR #242
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `docs/test/g285/`
@@ -1095,14 +1096,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Karakterler ve ışık
 
-- [ ] **G-295** Dansöz bizim karakter tarzımıza uysun, güzel kalsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
+- [x] **G-295** Dansöz bizim karakter tarzımıza uysun, güzel kalsın — ✅ 2026-12-29 · Kişi 3 · db84ab6a · PR #251
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Tools/Blender/*dancer*g273.py`
   - **Sorun:** (2026-12-29, ekip) "dansöz çok iyi olmuş ama bizim karakter tiplemesine uymuyor". Yüzü ve bedeni gerçekçi, ötekiler karikatür.
   - **Yapılacak:** Yüz, oranlar ve boyama öteki karakterlerin tarzına getirilir, güzelliği korunur. G-284 (kıyafet, dans, müzik) bitince üstüne yapılır; modellemeden önce erken resim gösterilir.
   - **Bitti sayılır:**
     - [x] Satıcılarla yan yana motor resminde aynı oyundan görünüyor.
     - [x] Danslar yeni bedende bozulmuyor.
-    - [ ] Kullanıcı görünüşü onayladı.
+    - [x] Kullanıcı görünüşü onayladı.
 
 - [x] **G-296** Satıcıların yüzü ışıktan patlamasın, kafa lambası yakın duvarı bembeyaz yapmasın — ✅ 2026-12-29 · Kişi 3 · 0afeed3e · PR #246
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** gemilerdeki lambalar, `Player/` (kafa lambası)
