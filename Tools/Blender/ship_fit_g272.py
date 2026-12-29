@@ -211,7 +211,7 @@ THINGS = {
               ("SM_Ship_Rich_Interior", [(286, -216, 180), (286, -216, 198), (286, -216, 157)], dict(down=144)), ("SM_Ship_Rich_Interior", [(-255, 120, 166)], dict(down=144, one=1)),
               ("SM_Ship_Rich_Interior", [(69, -162, 189)], dict(down=144, **SEAT)), ("SM_Ship_Rich_Interior", [(168, -71, 189)], dict(down=144, **SEAT))],
     "Stoner": [("SM_Boat_Weed", [(663, 0, 99)], dict(one=1)), ("SM_Ship_Weed_Interior", [(605, 0, 96)], dict(down=80, one=1))]
-    + [("SM_Ship_Weed_Interior", [(585, y, 99), (585, y, 130)], dict(down=80)) for y in (-95, 95)],
+    + [("SM_Ship_Weed_Interior", [(585, y, 99), (585, y, z)], dict(down=80)) for y, z in ((-95, 156), (95, 131))],       # G-299: peace sign, flower pot
     "Club": [("SM_Boat_StripClub_Hull", [[x, -356, 438], [14, 14, 289], 0, 0]) for x in (93, 251)]                                       # brass arch at the gangplank
     + [("SM_Boat_StripClub_Interior", [p], dict(down=614, one=1)) for p in ((135, -175, 636), (-25, -135, 636))]
     + [("SM_Boat_StripClub_Interior", [[40, 170, 634.4], [43, 43, 40.7], 32.6, 0])]                    # turned: who stands up from the sofa behind it needs the room
@@ -224,7 +224,8 @@ THINGS = {
 # Boxes that nothing here gets right
 INSTEAD = {("BlackMarket", 535, -100, 160): [[[535, -95, 146.5], [108, 98, 23], 0, 0]],                  # the hold: its rim, without the lid
            ("Stoner", -225, 85, 402): [[[-249, 85, 388.1], [12, 9.3, 92.2], 0, 0], [[-234.8, 66.9, 374.5], [12.6, 18, 65.1], 0, 0], [[-234, 84.9, 394.7], [18, 18, 105.4], 0, 0],
-                                       [[-234.8, 102.9, 374.7], [12.7, 18, 65.3], 0, 0], [[-206.3, 85, 395], [37.4, 12.9, 106], 0, 0]]}      # 23 cm lower than it looks: a step to the awning
+                                       [[-234.8, 102.9, 374.7], [12.7, 18, 65.3], 0, 0], [[-206.3, 85, 395], [37.4, 12.9, 106], 0, 0]],      # 23 cm lower than it looks: a step to the awning
+           ("Stoner", -585, -195, 382): [[[-585, -195, 367.2], [38, 38, 50.4], 0, 0]], ("Stoner", -395, -212, 382): [[[-395, -212, 367.2], [40, 40, 50.4], 0, 0]]}      # G-299: the tubs, not the paper windmills and the flowers
 # The stools can not be walked through any more: these ways end in front of them.
 ENDS = {"Casino": dict({"slot_%d" % i: (72.0 + 80 * i, 146.0) for i in range(6)}, piano=(-815.0, 0.0), sun_side=(530.0, -200.0))}
 

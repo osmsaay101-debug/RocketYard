@@ -226,6 +226,11 @@ def Shed(tex):
         with a.at((X + 0.26, 0, 2.79)):
             lantern(a, "steel_dark")
         a.tube([(X + 0.065, 0.075 * math.cos(g), 3.26 + 0.095 * math.sin(g)) for g in [-0.95 + (PI + 1.9) * k / 9 for k in range(10)]], 0.013, "iron_rust", segs=5)
+    # G-298: the lantern over the way to the bench; its light is WorkFarm_ShedLight on the map (place_places_g298.py)
+    with a.dens(1.6):
+        a.tube([(-1.45, 0.12, 2.80), (-1.442, 0.12, 2.925), (-1.5, 0.12, 2.94), (-1.558, 0.12, 2.925), (-1.555, 0.12, 2.79), (-1.5, 0.12, 2.735), (-1.46, 0.12, 2.785)], 0.007, "iron_rust", segs=6, smooth_path=2)
+        with a.at((-1.5, 0.12, 2.735)):
+            lantern(a, "steel_dark")
     # rain barrel under the gutter
     with a.dens(1.0):
         with a.at((2.55, -2.63, 0)):

@@ -28,7 +28,7 @@ PROPS = {
     "SM_Shop_Engine": (g37.DEST, MID, (-96, -61, -2, 108, 110, 295), "boxes"),
     "SM_Shop_Anvil": (g37.DEST, SMALL, (-27, -43, 0, 33, 27, 82), "boxes"),
     "SM_Shop_Scrap": (g37.DEST, MID, (-64, -113, -16, 84, 87, 154), "boxes"),
-    "SM_Shop_Stove": (g37.DEST, SMALL, (-77, -30, 0, 49, 79, 198), "boxes"),
+    "SM_Shop_Stove": (g37.DEST, SMALL, (-193, -31, 0, 49, 79, 263), "boxes"),
     "SM_Shop_Bed": (g37.DEST, SMALL, (-103, -55, 0, 103, 56, 24), "boxes"),
     "SM_Shop_CrateTable": (g37.DEST, SMALL, (-32, -42, 0, 32, 43, 62), "boxes"),
     "SM_Shop_GasLamp": (g37.DEST, SMALL, (-10, -12, 0, 12, 12, 50), "boxes"),
