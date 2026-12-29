@@ -12,7 +12,7 @@ import unreal
 
 NEW = {"DT_Economy": "RYEconomyRow"}
 TABLES = list(NEW) + [
-    "DT_BlackMarket", "DT_CaveOddities", "DT_ToolUpgrades", "DT_TradeGoods", "DT_WorkDrops",
+    "DT_BlackMarket", "DT_RocketParts", "DT_CaveOddities", "DT_ToolUpgrades", "DT_TradeGoods", "DT_WorkDrops",
 ]
 DATA = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "Data")
 EAL, F = unreal.EditorAssetLibrary, unreal.DataTableFunctionLibrary

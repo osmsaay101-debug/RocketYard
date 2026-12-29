@@ -25,7 +25,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
-	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Hold; }
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Take; }
 
 	/** ItemId of what goes into its baskets */
 	FName GetBasketFor() const { return BasketFor; }

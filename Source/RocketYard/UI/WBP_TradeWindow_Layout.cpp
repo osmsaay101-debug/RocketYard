@@ -333,7 +333,11 @@ void UWBP_TradeWindow::BuildBuyPage(UVerticalBox* BuyPage)
 	Txt_BuyName = Cast<UTextBlock>(NameTape->GetContent());
 	AddV(BuyPage, NameTape, 10.f)->SetHorizontalAlignment(HAlign_Center);
 	Img_Buy = Make<UImage>(WidgetTree, TEXT("Img_Buy"));
-	AddV(BuyPage, Sized(WidgetTree, TEXT("Img_Buy_Size"), Img_Buy, 440.f, 440.f), 10.f)->SetHorizontalAlignment(HAlign_Center);
+	AddV(BuyPage, Sized(WidgetTree, TEXT("Img_Buy_Size"), Img_Buy, 376.f, 376.f), 6.f)->SetHorizontalAlignment(HAlign_Center);
+	Txt_BuyInfo = Line(WidgetTree, TEXT("Txt_BuyInfo"), 17, RYStyle::TextMain); // G-292
+	Txt_BuyInfo->SetAutoWrapText(true);
+	Txt_BuyInfo->SetJustification(ETextJustify::Center);
+	AddV(BuyPage, Txt_BuyInfo, 12.f);
 	UBorder* PriceTag = RYKit::PaperTag(WidgetTree, TEXT("BuyPriceTag"), FString(), 27, false, -1.f);
 	Txt_BuyPrice = Cast<UTextBlock>(PriceTag->GetContent());
 	Txt_BuyPrice->SetColorAndOpacity(FSlateColor(RYKit::InkGood));

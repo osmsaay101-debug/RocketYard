@@ -518,7 +518,7 @@ FText AGymStation::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	const TCHAR* What = Station->Type == EGymStationType::PullUp ? TEXT("Barfiks Çek") : Station->Type == EGymStationType::Dips ? TEXT("Alçal ve Kalk") : TEXT("Halteri Kaldır");
 	const FString Count = Station->Reps.Count > 0 ? FString::Printf(TEXT(" (%d)"), Station->Reps.Count) : FString();
-	return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s%s   -   %s %s"), What, *Count, *RYUseKeys::Tag(ERYUse::Ride), Station->Type == EGymStationType::Bench ? TEXT("Kalk") : TEXT("In")));
+	return FText::FromString(FString::Printf(TEXT("[SOL TIK] %s%s   -   %s %s"), What, *Count, *RYUseKeys::Tag(ERYUse::Ride), Station->Type == EGymStationType::Bench ? TEXT("Kalk") : TEXT("In")));
 }
 
 void AGymStation::ServerRep(ACH_Prisoner* Prisoner)

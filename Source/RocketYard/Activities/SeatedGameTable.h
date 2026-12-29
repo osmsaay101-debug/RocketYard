@@ -295,10 +295,10 @@ protected:
 	/** "Kalk", the last control of every panel here */
 	static FRYTactileHudControl UpControl();
 	/** G-174: the mouse as the panels of these tables write it */
-	static FText KeyLeft() { return INVTEXT("Sol Tık"); }
-	static FText KeyRight() { return INVTEXT("Sağ Tık"); }
-	static FText KeyMouse() { return INVTEXT("Fare"); }
-	static FText KeyWheel() { return INVTEXT("Tekerlek"); }
+	static FText KeyLeft() { return RYMouse::Left(); }
+	static FText KeyRight() { return RYMouse::Right(); }
+	static FText KeyMouse() { return RYMouse::Move(); }
+	static FText KeyWheel() { return RYMouse::Wheel(); }
 	/** G-174, last: makes the full panel the thin line, or a card with the rules while he has it open (G-209) */
 	void TrimHud(FRYTactileHudState& Out) const;
 	/** G-209: the rules of the game that is played here now, in a few short lines */

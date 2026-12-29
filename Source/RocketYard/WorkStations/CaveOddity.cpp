@@ -1362,7 +1362,7 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 
 ERYUse ACaveOddity::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
 {
-	return IsBasket() ? ERYUse::Hold : ERYUse::Take;
+	return ERYUse::Take;
 }
 
 bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
@@ -1379,8 +1379,7 @@ bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
 		{
 			return false;
 		}
-		// The basket is let go with the key that took hold of it; corn goes in and out of it with the other one
-		OutUse = !O->IsBasket() ? ERYUse::Take : At == EGoal::Fill || At == EGoal::QuotaBox ? ERYUse::Use : ERYUse::Hold;
+		OutUse = O->IsBasket() && (At == EGoal::Fill || At == EGoal::QuotaBox) ? ERYUse::Use : ERYUse::Take;
 		return true;
 	}
 	OutUse = SatOn(Prisoner) ? ERYUse::Ride : ERYUse::Take;
@@ -1402,13 +1401,13 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 	}
 	if (!HasSeat())
 	{
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("AL: ") + Name);
+		return RYUseKeys::Line(ERYUse::Take, TEXT("AL: ") + Name);
 	}
 	if (IsValid(Sitter))
 	{
 		return FText::FromString(FString::Printf(TEXT("%s DOLU"), *Name));
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] KALDIR: %s   %s"), *Name, Me->GetEquippedToolSlot() == 0 ? TEXT("[SOL TIK] OTUR") : TEXT("(ELİN BOŞKEN [SOL TIK]: OTUR)")));
+	return FText::FromString(FString::Printf(TEXT("[E] KALDIR: %s   %s"), *Name, Me->GetEquippedToolSlot() == 0 ? TEXT("[F] OTUR") : TEXT("(ELİN BOŞKEN [F]: OTUR)"))); // G-293
 }
 
 FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)

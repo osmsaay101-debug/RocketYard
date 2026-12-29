@@ -78,6 +78,7 @@ private:
 	struct FGoods
 	{
 		FInventoryItemData Item; // with the name shown and how many there are
+		FText Info;              // buying: what it is good for (G-292)
 		int32 Price = 0;
 		bool bFromVault = false; // buying: the vault pays, not the pocket
 		bool bTaken = false;     // buying: sold out, or he has it already; selling: the trader has had enough of it (G-172)
@@ -154,6 +155,7 @@ private:
 	UTextBlock* Txt_Page = nullptr;
 	UTextBlock* Txt_BuyName = nullptr;
 	UTextBlock* Txt_BuyPrice = nullptr;
+	UTextBlock* Txt_BuyInfo = nullptr; // G-292
 	UTextBlock* Txt_BuyNote = nullptr;
 	UTextBlock* Txt_BuyWhyNot = nullptr; // why the chosen goods are not sold to him yet
 	UTextBlock* Txt_SellName = nullptr;

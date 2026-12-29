@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "UI/RYKit.h"
+#include "UI/WBP_Guide.h"
 #include "UI/RYScrapStyle.h"
 #include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
@@ -28,6 +29,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	TRACE_CPUPROFILER_EVENT_SCOPE(RY_HUDTick); // F7-10: the HUD's own per-frame work in Insights
 	Super::NativeTick(MyGeometry, InDeltaTime);
 	TickUnstuckButton(); // G-175
+	if (Guide)
+	{
+		Guide->Refresh(InDeltaTime); // G-291
+	}
 
 	TickNotifications(InDeltaTime);
 	TickFeedback(InDeltaTime);
@@ -74,7 +79,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[Sol Tık] Balığı tokatla (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[SOL TIK] Balığı tokatla (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;

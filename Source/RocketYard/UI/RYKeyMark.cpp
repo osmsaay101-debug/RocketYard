@@ -75,7 +75,7 @@ namespace
 	FKey KeyNamed(const FString& Name)
 	{
 		const FString Upper = RYScrap::Upper(Name);
-		return Upper == TEXT("SOL TIK") ? EKeys::LeftMouseButton : Upper == TEXT("SAĞ TIK") ? EKeys::RightMouseButton : Upper == TEXT("SPACE") ? EKeys::SpaceBar : FKey(*Name);
+		return Upper == TEXT("SOL TIK") ? EKeys::LeftMouseButton : Upper == TEXT("SAĞ TIK") ? EKeys::RightMouseButton : Upper == TEXT("SPACE") || Upper == TEXT("BOŞLUK") ? EKeys::SpaceBar : FKey(*Name);
 	}
 
 	void Finish(FRYKeyPart& Part, FString Text)
