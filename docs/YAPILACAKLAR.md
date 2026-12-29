@@ -965,5 +965,23 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Menüde roket açıkça görünüyor, siyah boşluk yok, yazılar okunuyor.
     - [ ] Görüntü başa dönerken sıçramıyor.
 
+- [ ] **G-284** Dansöz gece kulübü dansçısı olsun: mini etek, crop üst, yeni hareketler ve müzik — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, `MUS_Club_Dancer_Loop`, `Tools/Blender/*dancer*g273.py`
+  - **Sorun:** (2026-12-29, kullanıcı) Modeli güzel, ama dans ve animasyonlar kötü, üstü kötü, halk oyunları dansözü gibi duruyor. "mini etekli ve croplu gece klubü dansçısı olsun".
+  - **Yapılacak:** Yüz ve beden kalır. Kıyafet pullu crop üst, mini etek (içinde şort) ve platform çizme olur. Beş hareket silinip baştan yapılır, dans disko tarzında olur. Sahne müziği kulüp parçasıyla değişir.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [ ] Dans müziğin temposuna oturuyor; müzik başa sararken kesilmiyor.
+    - [ ] Kullanıcı görünüşü, dansı ve müziği onayladı.
+
+- [ ] **G-285** Oyun, Steam'deki coop oyuncularının gözüyle baştan sona oynansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-285-oyuncu-gozu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `docs/test/g285/`
+  - **Sorun:** (2026-12-29, kullanıcı) Benzer coop oyunların yorumlarından bir oyuncu karakteri çıkarılsın; bu karakter oyunu baştan sona oynayıp beğenmediklerini ve eksik bulduklarını not alsın.
+  - **Yapılacak:** Yorumlar okunur, karakter yazılır, oyun onun gözüyle oynanır, notlar ve puan yazılır. Oyunda hiçbir şey değiştirilmez.
+  - **Bitti sayılır:**
+    - [ ] Karakter ve dayandığı yorumlar yazıldı.
+    - [ ] Oyun menüden roketle kaçışa kadar oynandı; komutla geçilen yerler açıkça yazıldı.
+    - [ ] Eleştiriler önem sırasıyla, resimleriyle not edildi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
