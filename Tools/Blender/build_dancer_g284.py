@@ -54,6 +54,7 @@ def space(s):
 
 # ================================================================================================ the skirt's shape, used by mesh, bones and simulation
 NSK, SEG = 20, 6
+LINING, SHEER = (.600, .535), (.36, .85)                                                             # the lining ends between these heights; how dense the chiffon is, seen flat and seen edge on (the engine has its own numbers in import_dancer_g284.py)
 SLIT = .46                                                                                           # opens over her left leg, from a little above the knee
 TOPZ, HEMZ = .966, .100
 SKT = tuple(k / 30 for k in (1, 5, 10, 15, 20, 25, 30))                                                                 # joints of a chain along the cloth
@@ -921,6 +922,8 @@ def skin_w(P):
         W[:, IX[side + "Hand"]] += left
     h = HC + (q - HC) / HK
     sk = np.asarray(step(1.200, 1.245, h[:, 2]), float) * (np.abs(h[:, 0]) < .20)                    # the skull does not bend
+    out_ = np.linalg.norm(q[:, :2] - (0, .008), axis=1)                                              # nor does the jaw: what stands out from the neck goes with the head, low as it lies
+    sk = np.maximum(sk, f_(.050, .078, out_) * f_(1.150, 1.166, h[:, 2]) * f_(.03, -.02, q[:, 1]) * (np.abs(h[:, 0]) < .20))
     W *= (1 - sk)[:, None]
     W[:, IX["Head"]] += sk
     for side, s in SIDES:
@@ -1116,6 +1119,25 @@ def put_together(arm):
     return ob
 
 
+def veil(ob):
+    """The skirt is chiffon: lined to a little above the knee, sheer below it, the golden hem dense. A material of its own on the outfit's sheet; how dense it is stands in the corners' green."""
+    import json
+    me = ob.data
+    me.materials.append(bpy.data.materials.new("MI_Club_Dancer_Veil"))
+    pc, m = np.empty(len(me.polygons), np.int32), np.empty(len(me.polygons), np.int32)
+    me.attributes["piece"].data.foreach_get("value", pc), me.polygons.foreach_get("material_index", m)
+    m[pc == [p["name"] for p in json.loads(ob["pieces"])].index("satin")] = len(MATS)
+    me.polygons.foreach_set("material_index", m)
+    z = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", z)
+    z = z[2::3]
+    d = np.maximum(step(LINING[1], LINING[0], z), step(.158, .150, z)).astype(np.float32)
+    me.attributes.new("dense", "FLOAT", "POINT").data.foreach_set("value", d)
+    v = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", v)
+    me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.stack([0 * d, d, 0 * d, 0 * d + 1], 1)[v].ravel())      # green: for the engine
+
+
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     shapes(OPT.get("who", "mor"))
@@ -1135,6 +1157,7 @@ def build():
     import json
     ob["pieces"] = json.dumps(names)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SAVE, "stage.blend"), compress=True)
+    veil(ob)
     export(ob, arm, os.path.join(G50, "SK_Club_Dancer.fbx"))
     for o in list(bpy.data.objects):
         if o not in (ob, arm):
@@ -1148,7 +1171,7 @@ def export(ob, arm, path):
     ob.select_set(True), arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"}, use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=False, axis_forward="-Y", axis_up="Z",
-                             apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", path_mode="STRIP")
+                             apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", colors_type="LINEAR", path_mode="STRIP")
 
 
 # ================================================================================================ the sheets
@@ -1308,6 +1331,14 @@ def dress():
     for n in MATS:
         m = bpy.data.materials["MI_Club_Dancer_" + n]
         K.textured(m, {k: os.path.join(G50, "Textures", "T_Club_Dancer_%s_%s.png" % (n, k)) for k in ("BC", "N", "ORM")})
+    m = bpy.data.materials["MI_Club_Dancer_Veil"]
+    K.textured(m, {k: os.path.join(G50, "Textures", "T_Club_Dancer_Outfit_%s.png" % k) for k in ("BC", "N", "ORM")})
+    nt = m.node_tree
+    at, lw, r, mx = (nt.nodes.new("ShaderNode" + k) for k in ("Attribute", "LayerWeight", "MapRange", "Math"))
+    at.attribute_name, mx.operation = "dense", "MAXIMUM"
+    r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = SHEER
+    nt.links.new(lw.outputs["Facing"], r.inputs["Value"]), nt.links.new(r.outputs[0], mx.inputs[0]), nt.links.new(at.outputs["Fac"], mx.inputs[1])
+    nt.links.new(mx.outputs[0], next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"])
 
 
 def look(out, views, mid, height):

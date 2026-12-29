@@ -1,8 +1,8 @@
 """
 G-284: the club's belly dancer. SourceArt/Art/Characters/G50 -> /Game/Art/Characters/G50, on a skeleton of her own.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dancer_g284.py [tex] [body] [clips]"
-Without words all three. Safe to run again. Every line starts with VV [G284]; a problem says FAILED.
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dancer_g284.py [tex] [veil] [body] [clips]"
+Without words all. Safe to run again. Every line starts with VV [G284]; a problem says FAILED.
 """
 import os
 import sys
@@ -63,6 +63,45 @@ def do_tex():
         say("MI_Club_Dancer_%s two sided %s" % (n, mi.get_editor_property("base_property_overrides").get_editor_property("two_sided")))
 
 
+def do_veil():
+    """The skirt's chiffon: the characters' material, masked and dithered. Lined to above the knee, sheer below, hem dense (the corners' green says where; denser than SHEER in build_dancer_g284.py, the dither eats some)."""
+    p, node, P = D + "/M_Club_Dancer_Veil", MEL.create_material_expression, unreal.MaterialProperty
+    if EAL.does_asset_exist(p):
+        EAL.delete_asset(p)
+    m = EAL.duplicate_asset(D + "/M_Character_G50", p)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("dither_opacity_mask", True)
+    m.set_editor_property("opacity_mask_clip_value", .5)
+    ex = lambda k, y: node(m, getattr(unreal, "MaterialExpression" + k), -900, 1000 + y)
+    ok = []
+    link = lambda a, o, b, i: ok.append(MEL.connect_material_expressions(a, o, b, i))
+    col, fr, cu = ex("VertexColor", 0), ex("Fresnel", 300), ex("Custom", 400)
+    fr.set_editor_property("exponent", 2.)
+    fr.set_editor_property("base_reflect_fraction", 0.)
+    ins = []
+    for k in ("Dense", "Edge"):
+        c = unreal.CustomInput()
+        c.set_editor_property("input_name", k)
+        ins.append(c)
+    cu.set_editor_property("inputs", ins)
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    cu.set_editor_property("code", "return max(lerp(0.52, 0.90, saturate(Edge)), Dense);")
+    link(col, "G", cu, "Dense"), link(fr, "", cu, "Edge")
+    mk = MEL.get_material_property_input_node(m, P.MP_MATERIAL_ATTRIBUTES)                           # the characters' material goes through one bundle
+    link(cu, "", mk, "OpacityMask")
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    q = D + "/MI_Club_Dancer_Veil"
+    mi = unreal.load_asset(q) if EAL.does_asset_exist(q) else TOOLS.create_asset("MI_Club_Dancer_Veil", D, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, m)
+    for k in ("BC", "N", "ORM"):
+        MEL.set_material_instance_texture_parameter_value(mi, k, unreal.load_asset("%s/Textures/T_Club_Dancer_Outfit_%s" % (D, k)))
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+    say("%schiffon, links %s" % ("" if all(ok) else "FAILED ", ok))
+
+
 def do_body():
     for a in ["Anim_Club_Dancer_" + c for c in CLIPS] + ["SK_Club_Dancer", "SK_Club_Dancer_Skeleton"]:
         if EAL.does_asset_exist(D + "/" + a):
@@ -71,6 +110,7 @@ def do_body():
     o.import_mesh, o.import_as_skeletal, o.import_animations, o.import_materials, o.import_textures = True, True, False, False, False
     o.mesh_type_to_import, o.skeleton, o.create_physics_asset = unreal.FBXImportType.FBXIT_SKELETAL_MESH, None, False
     o.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    o.skeletal_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     sk = task(SRC + "SK_Club_Dancer.fbx", "SK_Club_Dancer", D, o)
     new = []
     for q in sk.get_editor_property("materials"):
@@ -113,7 +153,7 @@ def do_old():
             say("old %s used by %s, deleted %s" % (a, refs, EAL.delete_asset(p) if not refs else False))
 
 
-words = [w for w in sys.argv[1:] if w in ("tex", "body", "clips", "old")] or ["tex", "body", "clips", "old"]
+words = [w for w in sys.argv[1:] if w in ("tex", "veil", "body", "clips", "old")] or ["tex", "veil", "body", "clips", "old"]
 for w in words:
-    {"tex": do_tex, "body": do_body, "clips": do_clips, "old": do_old}[w]()
+    {"tex": do_tex, "veil": do_veil, "body": do_body, "clips": do_clips, "old": do_old}[w]()
 say("done")
