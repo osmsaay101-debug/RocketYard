@@ -106,7 +106,7 @@ const TArray<RYKeys::FAction>& RYKeys::Actions()
 		{ TEXT("Use"), EKeys::E, TEXT("E"), TEXT("Al, bırak, kullan"), EGroup::Use },
 		{ TEXT("Ride"), EKeys::F, TEXT("F"), TEXT("Otur, bin, kalk, it"), EGroup::Use },
 		{ TEXT("Drop"), EKeys::Q, TEXT("Q"), TEXT("Elindekini yere bırak"), EGroup::Use },
-		{ TEXT("Untie"), EKeys::G, TEXT("G"), TEXT("Roket koltuğunu çöz"), EGroup::Use },
+		{ TEXT("Untie"), EKeys::G, TEXT("G"), TEXT("Roket sandalyesini çöz"), EGroup::Use },
 		{ TEXT("Ash"), EKeys::R, TEXT("R"), TEXT("Küllük, bahsi tekrarla"), EGroup::Use },
 		{ TEXT("Tea"), EKeys::X, TEXT("X"), TEXT("Çay iç, bahsi katla"), EGroup::Use },
 		{ TEXT("Rules"), EKeys::H, TEXT("H"), TEXT("Masada kuralları aç"), EGroup::Use },

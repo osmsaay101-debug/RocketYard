@@ -7,7 +7,6 @@ import ry_pie as T
 
 V, CAT = unreal.Vector, unreal.ItemCategory
 S = {}
-BOX = "quota"
 
 
 def guide(k):
@@ -136,7 +135,10 @@ def c_pier():
     T.check("on the pier: done", "Night" in done(1), "%s at %s" % (done(1), T.pawn(1).get_actor_location()))
     says(1, "Market", "the black market")
     T.shot(1, "market")
-    T.open_trade(1, T.actors(1, unreal.BlackMarketShipBase)[0])
+
+
+def docked():
+    return T.actors(1, unreal.BlackMarketShipBase)[0].get_editor_property("is_docked")
 
 
 def c_market():
@@ -168,6 +170,7 @@ def c_down():
     T.check("[E] puts it down", held() is None, str(held()))
     t = T.actors(0, unreal.ArmWrestleTable)[0]
     S["table"] = t
+    T.pawn(0).get_stash_component().add_personal_coins(500)
     T.log("the table says: %s" % t.get_interact_prompt())
     put(0, t.get_actor_transform().transform_location(V(-150, 0, 110)))
 
@@ -194,9 +197,9 @@ def c_up():
 
 
 T.run("g291_guide", [
-    (2.0, s_new), (1.0, c_new)] + [(0.5, lambda: step(1)) for _ in range(5)] + [(2.6, c_walked),
+    (2.0, s_new), (1.0, c_new), (0.5, lambda: unreal.RYTestLibrary.call_later(T.pawn(1).get_component_by_class(unreal.COMP_PrisonerTools), "Server_EquipToolSlot 0", 0.0))] + [(0.5, lambda: step(1)) for _ in range(5)] + [(2.6, c_walked),
     (0.2, lambda: srv(1).get_stash_component().add_legal_item(item("Stone", CAT.LEGAL_QUOTA))), (3.0, c_goods),
     (0.2, s_box), (1.0, aim_box), (0.4, lambda: key(1, "E")), (3.0, c_paid), (2.5, c_hide), (1.0, c_closed), (1.0, c_back),
-    (2.0, c_evening), (3.0, c_dorm), (1.0, s_boats), (6.0, c_night), (3.5, c_pier), (2.0, c_market),
+    (2.0, c_evening), (3.0, c_dorm), (1.0, s_boats), (6.0, c_night), (3.5, c_pier), ("until", 60, docked, "the ship is in"), (0.5, lambda: T.open_trade(1, T.actors(1, unreal.BlackMarketShipBase)[0])), (2.0, c_market),
     (0.5, s_basket), (1.0, aim_basket), (0.4, lambda: key(0, "E")), (1.2, c_basket), (0.2, lambda: key(0, "E")), (1.2, c_down),
     (1.0, aim_table), (0.4, lambda: key(0, "E")), (1.0, c_not_e), (0.4, lambda: key(0, "F")), (1.5, c_sits), (0.4, lambda: key(0, "F")), (1.5, c_up)])

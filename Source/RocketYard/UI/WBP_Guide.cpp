@@ -68,7 +68,7 @@ void UWBP_Guide::BuildLayout()
 	UVerticalBox* Rows = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Guide_Rows"));
 	Card->SetContent(Rows);
 
-	Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Guide_Title"), FString(), 15, RYStyle::Accent);
+	Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Guide_Title"), FString(), 16, RYStyle::Warn);
 	Rows->AddChildToVerticalBox(Title);
 	Words = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Guide_Words"), FString(), 15, RYStyle::TextMain);
 	Words->SetAutoWrapText(false);
@@ -84,7 +84,9 @@ void UWBP_Guide::BuildLayout()
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 	}
-	if (UHorizontalBoxSlot* S = Away->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Guide_AwayWords"), TEXT("Öğreticiyi kapat"), 12, RYStyle::TextDim)))
+	UTextBlock* AwayWords = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Guide_AwayWords"), TEXT("Öğreticiyi kapat"), 12, RYStyle::TextDim);
+	AwayWords->SetAutoWrapText(false);
+	if (UHorizontalBoxSlot* S = Away->AddChildToHorizontalBox(AwayWords))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
@@ -297,7 +299,7 @@ void UWBP_Guide::Refresh(float DeltaSeconds)
 	}
 	Texts.Set(Title, GuideSteps[Shown].Title);
 	Texts.Set(Words, RYKeys::InText(WordsOf(Shown)));
-	Title->SetColorAndOpacity(FSlateColor(Praise > 0.f ? RYStyle::Good : RYStyle::Accent));
+	Title->SetColorAndOpacity(FSlateColor(Praise > 0.f ? RYStyle::Good : RYStyle::Warn));
 	Words->SetColorAndOpacity(FSlateColor(Praise > 0.f ? RYStyle::Good : RYStyle::TextMain));
 	// Comes in from the side, goes when it is done
 	Seen += DeltaSeconds;
