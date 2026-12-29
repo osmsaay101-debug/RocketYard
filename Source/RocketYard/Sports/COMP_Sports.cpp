@@ -418,7 +418,7 @@ void UCOMP_Sports::HandleAltRelease()
 	}
 	FindMates(Ball);
 	ACH_Prisoner* To = GetChosen();
-	if (!bHand || To)
+	if (To) // G-308: nobody to pass to, nothing happens
 	{
 		Server_Pass(To, GetWorld()->GetTimeSeconds() - Since > HighPassAfter);
 	}
@@ -467,7 +467,7 @@ void UCOMP_Sports::Server_Pass_Implementation(ACH_Prisoner* To, bool bHigh)
 		To = nullptr;
 	}
 	UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
-	if ((Held && !To) || (!Held && Energy && !Energy->CanKick()))
+	if (!To || (!Held && Energy && !Energy->CanKick()))
 	{
 		return;
 	}

@@ -222,7 +222,6 @@ void ASportsBall::Kick(const ACH_Prisoner* Kicker, float Charge)
 	IgnoreUntil = Now + 0.4;
 	LastTouchTime = Now;
 	LetGoBy = nullptr;
-	Dribbler = nullptr;
 	bPassFlies = false;
 	NoteTouch(const_cast<ACH_Prisoner*>(Kicker));
 	SetBallVelocity(Velocity);
@@ -453,7 +452,6 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 		HolderSpot = Holder->GetActorLocation();
 		LetGoBy = Holder;
 		NoteTouch(Holder);
-		Dribbler = nullptr;
 		bPassFlies = false;
 		Lob.Time = -1.f;
 		if (!CanKeepHolding(Holder))
@@ -483,7 +481,6 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 			return; // caught
 		}
 		TouchBodies();
-		KeepAtFeet(DeltaSeconds);
 		PassThroughNet(DeltaSeconds);
 	}
 
@@ -541,7 +538,7 @@ void ASportsBall::PutOnSpot(const FVector& Ground)
 	LastTouchTime = GetWorld()->GetTimeSeconds();
 	LetGoBy = LastBy = nullptr;
 	Shot.By = nullptr;
-	Dribbler = PassFrom = PassFor = nullptr;
+	PassFrom = PassFor = nullptr;
 	bPassFlies = false;
 	Lob.Time = -1.f;
 	SetActorLocationAndRotation(Ground + FVector(0.f, 0.f, BallRadius + 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
@@ -594,17 +591,12 @@ void ASportsBall::TouchBodies()
 		{
 			// G-188: the pass was for him: it stops at his feet
 			bPassFlies = false;
-			Dribbler = Prisoner;
 			Wanted = PersonVelocity * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, FMath::Min(Velocity.Z, -60.0));
 			Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 			Multicast_Sound(static_cast<uint8>(EBallSound::Bounce), 0.3f);
 		}
 		else if (PersonSpeed > 30.f && (PersonDir | Normal) > 0.1f)
 		{
-			if (Prisoner && Prisoner->GetEquippedToolSlot() == 0)
-			{
-				Dribbler = Prisoner;
-			}
 			// Walking into it: the ball goes along, mostly where the body goes, a bit faster than the body
 			const FVector Dir = (PersonDir * 0.65f + Normal.GetSafeNormal2D() * 0.35f).GetSafeNormal2D();
 			const float Speed = PersonSpeed * DribbleLead + 40.f;
@@ -643,10 +635,6 @@ void ASportsBall::TouchBodies()
 			if (Prisoner)
 			{
 				NoteTouch(Prisoner);
-			}
-			if (Dribbler != Prisoner)
-			{
-				Dribbler = nullptr;
 			}
 			SetBallVelocity(Wanted);
 		}
@@ -866,7 +854,7 @@ void ASportsBall::PassTo(ACH_Prisoner* From, ACH_Prisoner* To, bool bHigh)
 {
 	using namespace BallPassLocal;
 	const bool bHand = From && GetHolder() == From;
-	if (!HasAuthority() || !From || (!bHand && (GetAttachParentActor() || !Body->IsSimulatingPhysics())) || (bHand && !To))
+	if (!HasAuthority() || !From || !To || (!bHand && (GetAttachParentActor() || !Body->IsSimulatingPhysics())))
 	{
 		return;
 	}
@@ -894,39 +882,31 @@ void ASportsBall::PassTo(ACH_Prisoner* From, ACH_Prisoner* To, bool bHigh)
 		IgnoreUntil = Now + 0.4;
 		LastTouchTime = Now;
 		LetGoBy = nullptr;
-		if (!To)
+		const FVector Feet = To->GetActorLocation() - FVector(0.0, 0.0, To->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - BallRadius);
+		const FVector Runs = To->GetVelocity() * FVector(1.0, 1.0, 0.0);
+		FVector Goal = Feet;
+		for (int32 i = 0; i < 3; ++i)
 		{
-			Velocity = FRotator(0.0, From->GetControlRotation().Yaw, 0.0).Vector() * (TouchSpeed + 0.4 * From->GetVelocity().Size2D());
-		}
-		else
-		{
-			const FVector Feet = To->GetActorLocation() - FVector(0.0, 0.0, To->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - BallRadius);
-			const FVector Runs = To->GetVelocity() * FVector(1.0, 1.0, 0.0);
-			FVector Goal = Feet;
-			for (int32 i = 0; i < 3; ++i)
+			const double Way = FVector::Dist2D(Here, Goal);
+			if (bHigh)
 			{
-				const double Way = FVector::Dist2D(Here, Goal);
-				if (bHigh)
-				{
-					const double Time = FMath::Clamp(0.75 + Way / 2600.0, 0.8, 1.9);
-					Goal = Feet + Runs * Time;
-					Velocity = FlyTo(Here, Goal, Time, Damping, Gravity);
-				}
-				else
-				{
-					const double Speed = FMath::Min(PassArrival + RollLoss * Way, static_cast<double>(KickSpeed));
-					Goal = Feet + Runs * (FMath::Loge(Speed / PassArrival) / RollLoss) * 0.9;
-					Velocity = (Goal - Here).GetSafeNormal2D() * Speed;
-				}
+				const double Time = FMath::Clamp(0.75 + Way / 2600.0, 0.8, 1.9);
+				Goal = Feet + Runs * Time;
+				Velocity = FlyTo(Here, Goal, Time, Damping, Gravity);
+			}
+			else
+			{
+				const double Speed = FMath::Min(PassArrival + RollLoss * Way, static_cast<double>(KickSpeed));
+				Goal = Feet + Runs * (FMath::Loge(Speed / PassArrival) / RollLoss) * 0.9;
+				Velocity = (Goal - Here).GetSafeNormal2D() * Speed;
 			}
 		}
 		Multicast_Sound(static_cast<uint8>(EBallSound::Kick), bHigh ? 0.7f : 0.5f);
 	}
-	Dribbler = nullptr;
 	LastBy = PassFrom = From;
 	PassFor = To;
 	PassAt = Now;
-	bPassFlies = To != nullptr;
+	bPassFlies = true;
 	bPassByHand = bHand;
 	SetBallVelocity(Velocity);
 	// It rolls from the start: no speed is lost to sliding
@@ -969,47 +949,6 @@ void ASportsBall::TickPass(float DeltaSeconds)
 		const FVector New = FMath::VInterpNormalRotationTo(Flat.GetSafeNormal(), Way, DeltaSeconds, 70.f) * Flat.Size();
 		SetBallVelocity(FVector(New.X, New.Y, Velocity.Z));
 	}
-}
-
-void ASportsBall::KeepAtFeet(float DeltaSeconds)
-{
-	const ACH_Prisoner* Who = Dribbler.Get();
-	if (BallType != ESportsBallType::Football || !Who)
-	{
-		return;
-	}
-	const FVector Here = GetActorLocation(), Middle = Who->GetActorLocation();
-	const UCapsuleComponent* Capsule = Who->GetCapsuleComponent();
-	const FVector Velocity = Body->GetPhysicsLinearVelocity();
-	const double Up = Here.Z - (Middle.Z - Capsule->GetScaledCapsuleHalfHeight());
-	if (LastBy != Dribbler || Who->GetEquippedToolSlot() != 0 || Who->GetCarriedActor() || Who->IsTased() || Who->IsGettingUp() || Who->IsSeated()
-		|| !Who->GetCharacterMovement()->IsMovingOnGround() || FVector::Dist2D(Here, Middle) > 190.0 || Up > 75.0 || Velocity.Size2D() > 1100.0)
-	{
-		Dribbler = nullptr;
-		return;
-	}
-	const FVector Runs = Who->GetVelocity() * FVector(1.0, 1.0, 0.0);
-	FVector Wanted = FVector::ZeroVector;
-	if (Runs.SizeSquared() > FMath::Square(60.0))
-	{
-		// A step before his toes, where he goes now; round him, never through him
-		const FVector Ahead = Runs.GetSafeNormal();
-		FVector Spot = Middle + Ahead * (Capsule->GetScaledCapsuleRadius() + BallRadius + 26.0);
-		const FVector From = Here - Middle;
-		if ((From | Ahead) < 0.0)
-		{
-			const FVector Aside = (From - Ahead * (From | Ahead)).GetSafeNormal2D();
-			Spot = Middle + (Aside.IsNearlyZero() ? FVector(-Ahead.Y, Ahead.X, 0.0) : Aside) * (Capsule->GetScaledCapsuleRadius() + BallRadius + 14.0);
-		}
-		Wanted = Runs + ((Spot - Here) * FVector(1.0, 1.0, 0.0) * 5.0).GetClampedToMaxSize2D(380.0);
-	}
-	if (const double IntoWall = Wanted | WallNormal; GetWorld()->GetTimeSeconds() - WallTime < 0.12 && IntoWall < 0.0)
-	{
-		Wanted -= WallNormal * IntoWall;
-	}
-	const FVector New = FMath::VInterpTo(Velocity * FVector(1.0, 1.0, 0.0), Wanted, DeltaSeconds, CloseControl);
-	LastTouchTime = GetWorld()->GetTimeSeconds();
-	SetBallVelocity(FVector(New.X, New.Y, Velocity.Z));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

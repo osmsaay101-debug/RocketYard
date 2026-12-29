@@ -610,7 +610,7 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 			return RYUseKeys::Line(ERYUse::Take, TEXT("Topu Al"));
 		}
 		const FString Mate = Prisoner()->GetSports()->GetChosenName(); // G-188
-		const FString Feet = TEXT("[SOL TIK] Şut   -   [SAĞ TIK] ") + (Mate.IsEmpty() ? FString(TEXT("Topu Sür")) : TEXT("Pas: ") + Mate);
+		const FString Feet = TEXT("[SOL TIK] Şut") + (Mate.IsEmpty() ? FString() : TEXT("   -   [SAĞ TIK] Pas: ") + Mate);
 		return ASportsScoreboard::MayPlay(Prisoner(), Ball, true) ? RYUseKeys::Line(ERYUse::Take, *(TEXT("Topu Al   -   ") + Feet)) : FText::FromString(Feet);
 	}
 	return FText::GetEmpty();

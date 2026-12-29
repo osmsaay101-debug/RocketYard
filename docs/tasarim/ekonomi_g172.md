@@ -183,4 +183,4 @@ Bu bölüm kota tablosunun, gemi sırasının ve çantanın önceki sayıların�
 
 **Çanta:** 3, 4, 5, 7 göz (`DT_ToolUpgrades.BagSlots`), X-ray çantasıyla bir fazla (`DT_Economy.XRayBagSlots`). Her göz tek parça.
 
-**Gardiyanın düşmesi:** 8–12 saniyede bir %1 (`DT_GuardRules`: `TripChance`, `TripEvery`), bir kovalamada en çok bir kez. Kovalama 22 saniyede bittiği için kovalama başına en çok yaklaşık %2. Oyuncunun yaptıkları (yüzüne don, sabun, bomba, tuvalet) hep düşürür; onlara dokunulmadı, çünkü malzeme isterler ve düşürmek işleri zaten bu.
+**Gardiyanın düşmesi:** Gardiyan kovalarken kendiliğinden düşmez (2026-12-29, kullanıcının kararı). Oyuncunun yaptıkları (yüzüne don, sabun, bomba, tuvalet) yine düşürür.

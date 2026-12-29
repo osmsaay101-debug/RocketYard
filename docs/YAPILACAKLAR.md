@@ -1027,14 +1027,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
     - [x] Derleme geçiyor.
 
-- [ ] **G-290** Gardiyanın düşmesi çok zor olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-290** Gardiyanın düşmesi çok zor olsun — ✅ 2026-12-29 · Kişi 3 · b6cd0f68 · PR #248
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.cpp`, `DT_GuardRules`
   - **Sorun:** (2026-12-29, ekip) Kovalayan gardiyan çok sık tökezliyor: her kovalamada ilk seferinde kesin düşüyor, sonra birkaç saniyede bir %45 ihtimalle yine düşüyor.
   - **Yapılacak:** Kendiliğinden düşme çok ender olur; ihtimal ve aralık tablodan okunur. Oyuncunun kurduğu tuzakların etkisi ayrıca gözden geçirilir.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
-  - ⚠️ Kısmen: kovalama başına düşme ihtimali hesapla en çok %2 (tablodan); oyunda on kovalama sayılmadı.
+    - [x] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
+  - **Karar:** (2026-12-29, kullanıcı) Kendiliğinden düşme tamamen kalktı; 15 tam kovalamada hiç düşmedi. Oyuncunun yaptıkları yine düşürür.
 
 - [x] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `DT_ToolUpgrades`, `UI/` (çanta), `Core/RY_PersistTypes.h`
@@ -1168,6 +1168,26 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Bitti sayılır:**
     - [x] Pakette, rafta ve ekranda gerçek marka adı kalmadı.
     - [x] Yeni adların her biri arandı, aynı adda marka bulunmadı.
+
+- [ ] **G-307** Koğuş radyosunun müziği değişsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-307-radyo-muzigi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `SFX_DormRadio_Track`, `Tools/UE5/import_dorm_radio_assets.py`
+  - **Sorun:** (2026-12-29, kullanıcı) Radyoda bir şarkıcının kaydı çalıyor, telif sorunu çıkarır.
+  - **Yapılacak:** Kullanıcının verdiği yeni parça radyoya konur, başa sararken takılmaz, sesi eskisi kadar olur.
+  - **Bitti sayılır:**
+    - [x] Oyundaki dosya yeni parça; döngü ölçü başında, ses seviyesi eskisiyle aynı.
+    - [ ] Kullanıcı oyunda dinleyip beğendi.
+    - [ ] Yayından önce parçanın ticari kullanım hakkı belli (Suno'dan üyeyken indirilmiş dosya).
+  - ⚠️ Kısmen: parça oyunda; kullanıcının dinlemesi ve üyeyken indirilmiş dosya bekleniyor (şimdiki, ekran kaydından alınmış).
+
+- [ ] **G-308** Futbolda top sürme kalksın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-308-top-surme-kalksin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Props/SportsBall`, `Sports/COMP_Sports`, `Player/COMP_PrisonerInteraction.cpp`
+  - **Sorun:** (2026-12-29, kullanıcı) "futbolda top sürme kalksın". Top koşanın ayağına yapışıyor, sağ tık da topu öne sürüyor (G-188).
+  - **Yapılacak:** Top ayağa yapışmaz. Sağ tık yalnız takım arkadaşına pas verir, yanında kimse yoksa bir şey yapmaz. Topa yürüyünce eskisi gibi yuvarlanır.
+  - **Bitti sayılır:**
+    - [x] Ayağa yapışma ve sağ tıkla sürme kodda ve ekrandaki yazıda yok.
+    - [x] Derleme geçiyor.
+    - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: main'de; oyunda denenmedi, kullanıcının denemesi bekleniyor.
 
 ##### Bunlar bitince hatırlatılacak
 
