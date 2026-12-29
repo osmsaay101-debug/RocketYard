@@ -157,14 +157,17 @@ def check_way():
             z2, stops = walk(up[::-1], decks[d + 1])
             check("and down again", not stops and abs(z2 - z) < 6, "feet at %.0f %s" % (z2, stops))
             z = decks[d + 1]
-    for d in range(1, 4):
+    # G-282: the decks have 3, 2 and 1 sides, from the stairs towards the door
+    for d, sides in ((1, 3), (2, 2), (3, 1)):
         for r in (384.0, 395.0, 406.0):
-            ring = [(r / math.cos(math.pi / 8) * math.cos(math.radians(g + 22.5)), r / math.cos(math.pi / 8) * math.sin(math.radians(g + 22.5))) for g in range(0, 361, 45)]
+            ring = [(r, -100.0)] + [(r / math.cos(math.pi / 8) * math.cos(math.radians(45 * k + 22.5)), r / math.cos(math.pi / 8) * math.sin(math.radians(45 * k + 22.5))) for k in range(sides - 1)]
+            last = math.radians(45 * (sides - 1))
+            ring.append((r * math.cos(last) - 100 * math.sin(last), r * math.sin(last) + 100 * math.cos(last)))
             z, stops = walk(ring, decks[d])
             check("round deck %d, %d cm from the middle" % (d, r), not stops and abs(z - decks[d]) < 6, "feet at %.0f %s" % (z, stops))
         z, stops = walk([(505, -140), (400, -140)], decks[d])
         check("from the landing onto deck %d" % d, not stops and abs(z - decks[d]) < 6, str(stops))
-    for d, angle, reach in ((1, 90.0, 235.0), (2, 135.0, 272.0), (3, 90.0, 200.0)):
+    for d, angle, reach in ((1, 90.0, 235.0), (2, 45.0, 272.0), (3, 0.0, 200.0)):
         out = [(q * math.cos(math.radians(angle)), q * math.sin(math.radians(angle))) for q in (395.0, reach)]
         for side in (0.0, -15.0, 15.0):
             sx, sy = -math.sin(math.radians(angle)) * side, math.cos(math.radians(angle)) * side
@@ -174,8 +177,8 @@ def check_way():
     # through the rails and off the deck: he must not
     for d in range(1, 4):
         held, through = 0, []
-        for g in range(5, 360, 10):
-            if (g < 45 or g > 315):
+        for g in range(-15, 45 * (4 - d) - 25, 5):                                  # over the deck's own sides
+            if g < 25:
                 continue                                                           # the stairs stand there
             a = math.radians(g)
             z = decks[d] + HALF + 3

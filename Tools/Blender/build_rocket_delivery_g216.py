@@ -200,7 +200,9 @@ LEN = {}
 DECKS = (2.05, 4.40, 6.75)
 IN, OUTER, TAN = 3.35, 4.55, math.tan(PI / 8)
 FLOOR = -0.65
-FLAPS = ((1.17, 1.50, 0, 2), (1.10, 1.50, 1, 3), (1.85, 1.30, 2, 2))                 # length, width, deck, bay
+# G-282: a service tower at the stairs' side (+X), a bay less on every deck; the rocket's left, its back and its nose stand free
+BAYS = ((0, 1, 2), (0, 1), (0,))                                                   # bay k looks along 45k degrees: 0 the stairs, 2 the door
+FLAPS = ((1.17, 1.50, 0, 2), (1.10, 1.50, 1, 1), (1.85, 1.30, 2, 0))                 # length, width, deck, bay
 
 
 def board(s, tag, L, w, t, mat, nails=(), cuts=2, low=0.35, dens=1.0, rag=0.006):
@@ -429,8 +431,8 @@ def scaffold(look=True):
         return Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))  # out, along
 
     # the decks: boards along the edges, cut on the mitre at the corners
-    for z in DECKS:
-        for k in range(8):
+    for lv, z in enumerate(DECKS):
+        for k in BAYS[lv]:
             n, t = bay(k)
             rows, w = 6, (OUTER - IN) / 6
             for j in range(rows):
@@ -453,33 +455,35 @@ def scaffold(look=True):
                     it.append((tag, lay))
             for x in (-0.55, 0.55):                                                # joists
                 it.append(run("joist", n * (IN + 0.02) + t * (x + u(-0.1, 0.1)) + UP * (z - 0.045), n * (OUTER - 0.02) + t * (x + u(-0.1, 0.1)) + UP * (z - 0.045)))
+        for k in (-1,) + BAYS[lv]:
             it.append(run("joist", polar(IN / math.cos(PI / 8), 22.5 + 45 * k, z - 0.045), polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, z - 0.045)))
-        for k, tag, r, e, a in ((0, "plate", 3.95, 0.9, 0.05), (3, "scrap", 3.75, -0.7, 1.45), (5, "plate", 4.05, 0.3, 1.62), (6, "scrap", 4.15, -0.6, -0.12), (1, "scrap", 4.0, 0.2, 0.3)):
-            if (k + int(z)) % 5 == 0:
-                continue
-            n, t = bay((k + int(z)) % 8)
-            it.append((tag, T(n * (r + u(-0.1, 0.1)) + t * (e + u(-0.3, 0.3)) + UP * z) @ R(a + (k + int(z)) * PI / 4 + PI / 2, 4, "Z")))
+    for lv, k, tag, r, e, a in ((0, 0, "plate", 3.95, 0.9, 0.05), (0, 1, "scrap", 4.10, -0.5, 1.45), (0, 2, "plate", 4.05, -0.6, 1.62), (1, 1, "scrap", 4.10, 0.8, -0.12), (1, 0, "scrap", 3.8, 0.6, 0.3), (2, 0, "plate", 4.0, 0.9, 1.5)):
+        n, t = bay(k)
+        it.append((tag, T(n * r + t * e + UP * DECKS[lv]) @ R(a + k * PI / 4 + PI / 2, 4, "Z")))
 
     # posts at the corners of the two octagons and of the stairs
     KIND = ("poleA", "ptube", "poleB", "ptube2", "poleA", "ptube", "poleB", "ptube2")
-    posts = []
-    for k in range(8):
-        posts.append((polar(IN / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 1, -0.245))          # they stand on the lower step of the pad
-        posts.append((polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, 0), k, FLOOR))
+    posts = []                                                                     # foot, kind, height of the foot, the last deck it carries
+    for k in range(-1, 3):
+        last = max(lv for lv in range(3) if k in BAYS[lv] or k + 1 in BAYS[lv])
+        posts.append((polar(IN / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 1, -0.245, last))    # they stand on the lower step of the pad
+        posts.append((polar(OUTER / math.cos(PI / 8), 22.5 + 45 * k, 0), k + 2, FLOOR, last))
     for i, (x, y) in enumerate(((6.55, -1.95), (6.55, -0.85), (6.55, 0.85), (6.55, 1.95), (5.55, 1.95), (5.55, 0.85), (5.55, -0.85), (5.55, -1.95))):
-        posts.append((Vector((x, y, 0)), i + 1 + (i > 3), FLOOR))
-    for p, k, z0 in posts:
+        posts.append((Vector((x, y, 0)), i + 1 + (i > 3), FLOOR, 2))
+    for p, k, z0, last in posts:
         tag = KIND[k % 8]
-        zs = (z0 if z0 > -0.5 else z0 - 0.05, DECKS[0] - 0.30, DECKS[1] - 0.30, DECKS[2] + 0.95)
+        end = DECKS[last] + 0.95 if p.y < 0 or p.x < 5 else 6.55                      # beside the upper landing it ends with the rail there
+        zs = [z0 if z0 > -0.5 else z0 - 0.05] + [DECKS[lv] - 0.30 for lv in range(last)] + [end]
         off = Vector((u(-0.012, 0.012), u(-0.012, 0.012), 0))
         for i, (a, b) in enumerate(zip(zs, zs[1:])):
-            q = [Vector((p.x, p.y, v)) + off * (1 if (i + j) % 2 else -1) for j, v in enumerate((a - (0.06 if i else 0), b + (0.06 if i < 2 else u(-0.02, 0.05))))]
+            q = [Vector((p.x, p.y, v)) + off * (1 if (i + j) % 2 else -1) for j, v in enumerate((a - (0.06 if i else 0), b + (0.06 if i < last else u(-0.02, 0.05))))]
             it.append(run(tag if rng.random() < 0.75 else KIND[(k + 2) % 8], q[0], q[1], up=(math.cos(k), math.sin(k), 0)))
-        for z in DECKS:
+        for z in DECKS[:last + 1]:
             wood = tag.startswith("pole")
             if z0 < -0.5:                                                          # nobody comes close to it on the inner side
-                it.append(("lash" if wood else "clamp", T((p.x, p.y, z - 0.185)) @ R(k * 1.3 + z, 4, "Z")))
-            it.append((("lash_t" if (k + int(z)) % 3 else "lash") if wood else "clamp", T((p.x, p.y, z + 0.93)) @ R(k * 2.1 + z, 4, "Z")))
+                it.append(("lash" if wood else "clamp", T((p.x, p.y, min(z, end) - 0.185)) @ R(k * 1.3 + z, 4, "Z")))
+            if z + 0.93 < end:
+                it.append((("lash_t" if (k + int(z)) % 3 else "lash") if wood else "clamp", T((p.x, p.y, z + 0.93)) @ R(k * 2.1 + z, 4, "Z")))
         if z0 > -0.5:
             it.append(("sole", T((p.x * 0.985, p.y * 0.985, -0.245)) @ R(u(-0.2, 0.2), 4, "Z")))
         else:
@@ -487,15 +491,12 @@ def scaffold(look=True):
 
     TUBES, RAILS = ("tubeA", "tubeB", "tubeA", "tubeC"), ("railA", "railB", "tubeA", "tubeB", "railA", "tubeC")
 
-    def rail(a, b, z, toe=True, stand=True, high=0.95):
-        """Two bars and a toe board along the edge a-b of a deck at z; stand: which ends get an upright of their own"""
+    def rail(a, b, z, stand=True, high=0.95):
+        """Two bars along the edge a-b of a deck at z, no board under them: one looks through; stand: which ends get an upright of their own"""
         a, b = Vector((a[0], a[1], 0)), Vector((b[0], b[1], 0))
         d = (b - a).normalized()
         for h in (high - 0.03, 0.50):
             it.append(run(pick(RAILS), a - d * 0.05 + UP * (z + h + u(-0.015, 0.015)), b + d * 0.05 + UP * (z + h + u(-0.015, 0.015))))
-        if toe:
-            n = Vector((-d.y, d.x, 0))
-            it.append(run("toe" if (b - a).length > 1.9 else "toe2", a + d * 0.03 + UP * (z + 0.085), b - d * 0.03 + UP * (z + 0.085), up=n))
         for q, on in ((a, stand in (True, "a")), (b, stand in (True, "b"))):
             if on:
                 it.append(run("tubeA", q + UP * (z - 0.17), q + UP * (z + high + 0.02)))
@@ -504,7 +505,11 @@ def scaffold(look=True):
             it.append(run(pick(("railA", "tubeA")), m + UP * (z - 0.17), m + UP * (z + high)))
 
     for lv, z in enumerate(DECKS):
-        for k in range(8):
+        for g in (-22.5, 22.5 + 45 * BAYS[lv][-1]):                                # across both ends of the deck
+            a, b = polar(IN / math.cos(PI / 8), g, 0), polar(OUTER / math.cos(PI / 8), g, 0)
+            it.append(run("tubeB", a + UP * (z - 0.175), b + UP * (z - 0.175)))
+            rail(a, b, z, stand=False)
+        for k in BAYS[lv]:
             n, t = bay(k)
             for r, inner in ((IN, True), (OUTER, False)):
                 h = r * TAN
@@ -518,16 +523,11 @@ def scaffold(look=True):
                     rail((OUTER, -0.85), b, z, stand="a")
                 else:
                     rail(a, b, z, stand=False)
-        # braces outside; the ground stays free where people work, at the stairs and in front of the door
-        for k in range(1, 8):
-            if lv == 0 and k not in (5, 7):
-                continue
-            n, t = bay(k)
-            h, z0, z1, o = OUTER * TAN, (FLOOR + 0.25, DECKS[0], DECKS[1])[lv], z - 0.25, n * (OUTER + 0.065)
-            it.append(run(TUBES[(k + lv) % 3], o - t * h * 0.97 + UP * z0, o + t * h * 0.97 + UP * z1))
-            if (k + lv) % 3:
-                it.append(run(TUBES[(k + lv + 1) % 3], o + n * 0.05 + t * h * 0.97 + UP * z0, o + n * 0.05 - t * h * 0.97 + UP * z1))
-                it.append(("clamp", T(o + n * 0.025 + UP * (z0 + z1) / 2) @ R(PI / 2, 4, t) @ Matrix.Diagonal((0.8, 0.8, 0.9, 1))))
+        # one brace outside, over the deck below; the ground stays free where people work, at the stairs and in front of the door
+        if lv == 1:
+            n, t = bay(1)
+            h, o = OUTER * TAN, n * (OUTER + 0.065)
+            it.append(run("tubeB", o + t * h * 0.97 + UP * DECKS[0], o - t * h * 0.97 + UP * (z - 0.25)))
 
     # the stairs
     HALF = (0.70, 3.225, 5.575)
@@ -567,12 +567,12 @@ def scaffold(look=True):
         rail((6.55, -1.95), (6.55, -0.85), z, stand=False)
     rail((4.55, -0.85), (5.55, -0.85), DECKS[2], stand=False)
     for lv, (z0, z1) in enumerate(((FLOOR + 0.2, 1.80), (DECKS[0], 4.15), (DECKS[1], 6.50))):
-        it.append(run(TUBES[lv], (6.62, -0.85, z0), (6.62, 0.85, z1)))
-        it.append(run(TUBES[lv + 1], (6.67, 0.85, z0), (6.67, -0.85, z1)))
-        it.append(run(TUBES[lv], (4.60, 2.03, z0), (6.55, 2.03, z1)))
-        it.append(run(TUBES[(lv + 2) % 3], (6.55, 2.08, z0), (4.60, 2.08, z1)))
+        s_ = 0.85 if lv % 2 else -0.85
+        it.append(run(TUBES[lv + 1], (6.62, s_, z0), (6.62, -s_, z1)))
+        if lv < 2:
+            it.append(run(TUBES[lv], (5.55 if lv else 6.55, 2.03, z0), (6.55 if lv else 5.55, 2.03, z1)))
         if lv:
-            it.append(run(TUBES[lv], (4.60, -2.03, z0), (6.55, -2.03, z1)))
+            it.append(run(TUBES[lv], (4.60 if lv > 1 else 6.55, -2.03, z0), (6.55 if lv > 1 else 4.60, -2.03, z1)))
 
     # what hangs on it
     def lantern(p, deg, z):
@@ -580,19 +580,18 @@ def scaffold(look=True):
         it.append(("lantern", m))
         glow.append(("pane", m))
         lamps.append(m @ Vector((0.20, 0, -0.21)))
-    for lv, degs in enumerate(((112.5, 202.5, 292.5), (22.5, 157.5, 247.5), (112.5, 202.5, 337.5))):
-        for g in degs:
-            lantern(polar(OUTER / math.cos(PI / 8), g, 0), g, DECKS[lv] + (1.82 if lv < 2 else 0.80))
+    for lv, g, high in ((0, 112.5, 0.80), (0, 22.5, 1.82), (1, 67.5, 0.80), (1, -22.5, 1.82), (2, 22.5, 0.80)):
+        lantern(polar(OUTER / math.cos(PI / 8), g, 0), g, DECKS[lv] + high)
     lantern(Vector((6.55, -1.95, 0)), -45, FLOOR + 2.15)                            # beside the way in, not over it
     lantern(Vector((6.55, 1.95, 0)), 45, HALF[1] + 1.80)
-    for tag, k, lv, e in (("tarpA", 5, 0, 0.1), ("tarpB", 4, 1, -0.5), ("tarpC", 6, 2, 0.4), ("tin", 7, 1, 0.7), ("tin", 3, 2, -0.4), ("tarpB", 1, 2, 0.3), ("tarpC", 3, 0, 0.6)):
-        n, t = bay(k)
-        it.append((tag, T(n * OUTER + t * e + UP * (DECKS[lv] + 0.92)) @ axes(-t, n, UP)))
-    for g, r, z in ((247.5, OUTER, DECKS[0] + 1.5), (67.5, OUTER, DECKS[2] + 0.9)):
+    # cloth and tin only on the stairs' far side, where they hide nothing
+    it.append(("tarpC", T((6.55, 1.40, HALF[1] + 0.92)) @ axes((0, -1, 0), (1, 0, 0), UP) @ Matrix.Diagonal((0.5, 1, 1, 1))))
+    it.append(("tin", T((6.55, -1.40, DECKS[1] + 0.92)) @ axes((0, -1, 0), (1, 0, 0), UP) @ Matrix.Diagonal((0.84, 1, 1, 1))))
+    for g, r, z in ((22.5, OUTER, DECKS[1] + 1.5), (-22.5, OUTER, DECKS[2] + 0.9)):
         p = polar(r / math.cos(PI / 8), g, z)
         it.append(("coil", T(p) @ R(math.radians(g), 4, "Z")))
-    p = polar(OUTER / math.cos(PI / 8), 247.5, 0)                                    # a hoist at the back
-    d = p.normalized()
+    p = polar(OUTER / math.cos(PI / 8), -22.5, 0)                                    # a hoist at the back
+    d = Vector((0, -1, 0))
     top = DECKS[2] + 0.92
     it.append(run("poleA", p - d * 0.08 + UP * top, p + d * 1.15 + UP * (top + 0.22)))
     it.append(run("tubeA", p + UP * (top - 0.75), p + d * 0.75 + UP * (top + 0.10)))
