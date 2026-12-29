@@ -10,6 +10,7 @@ skirt, hair, the belt's fringe and the cords at her hips follow by a small simul
 import math
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -162,7 +163,7 @@ class Moves:
         self.n, self.loop = n, loop
         z = lambda d: np.zeros((n + 1, d))
         self.hips, self.pel, self.chest, self.head, self.slide = z(3), z(3), z(3), z(3), z(1)
-        self.turn, self.shrug, self.lid = z(1), z(1), z(1)
+        self.turn, self.shrug, self.lid, self.push = z(1), z(1), z(1), z(1)
         self.quick = z(3)                                                                            # shimmy: on top of pel, never softened
         self.L, self.R = z(5), z(5)
         self.HL, self.HR = np.tile(hand("down"), (n + 1, 1)), np.tile(hand("down"), (n + 1, 1))
@@ -180,7 +181,7 @@ class Moves:
         mid = (H["LeftFoot"] + H["RightFoot"]) / 2 - PIV
         c = (flat_[1] * wl[:, None] + flat_[-1] * wr[:, None]) / (wl + wr)[:, None] - PIV - np.stack([q @ mid for q in R])
         self.hips[:, :2] += soften(c[:, :2] * follow, soft, self.loop)
-        for k in ("pel", "chest", "head", "shrug", "slide"):
+        for k in ("pel", "chest", "head", "shrug", "slide", "push"):
             setattr(self, k, soften(getattr(self, k), 1.4, self.loop))
         self.pel = self.pel + self.quick
         dz = np.full(self.n + 1, 9.)
@@ -219,9 +220,9 @@ def solve(m, i):
         P[n] = (R, P[p][1] + P[p][0] @ (H[n] - H[p]))
     P["Hips"] = (T @ pel, T @ (H["Hips"] - PIV) + PIV + m.hips[i])
     rel = pel.T @ ch
-    sl = float(m.slide[i, 0])                                                                        # ribs to one side: bends below, straight above
+    sl, pu = float(m.slide[i, 0]), float(m.push[i, 0])                                                                        # ribs to one side: bends below, straight above
     for n, f, k in (("Spine", .22, 1.), ("Spine1", .50, 1.), ("Spine2", .80, -.35)):
-        put(n, T @ pel @ part(rel, f) @ rot((0, 1, 0), sl * k))
+        put(n, T @ pel @ part(rel, f) @ rot((0, 1, 0), sl * k) @ rot((1, 0, 0), pu * k))
     put("Chest", T @ ch)
     reh = ch.T @ hd
     put("Neck", T @ ch @ part(reh, .35)), put("Neck1", T @ ch @ part(reh, .68)), put("Head", T @ hd)
@@ -288,8 +289,103 @@ CH = lambda: ([["Skirt%02d_%d" % (i, k + 1) for k in range(D.SEG)] for i in rang
               [["Fringe%d" % i] for i in range(D.NFR)] + [["%sCord%d" % (s, k + 1) for k in range(3)] for s, _ in SIDES])
 
 
+def cloth(poses, order):
+    """The skirt as real cloth: a wide silk circle, held by the belt, falling over her legs. -> (frames, chains, joints, 3) for the frames of `order`"""
+    sc = bpy.context.scene
+    ob = bpy.data.objects["SK_Club_Dancer"]
+    import bmesh
+    import json
+    names = [q["name"] for q in json.loads(ob["pieces"])]
+    # her hips, legs and shoes, light, on the skeleton
+    leg = ob.copy()
+    leg.data = ob.data.copy()
+    sc.collection.objects.link(leg)
+    bm = bmesh.new()
+    bm.from_mesh(leg.data)
+    pc = bm.faces.layers.int["piece"]
+    keep = {i for i, n in enumerate(names) if n in ("body", "legs", "shorts", "shoes")}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[pc] not in keep or max(v.co.z for v in f.verts) > 1.02 or max(abs(v.co.x) for v in f.verts) > .24], context="FACES")
+    bm.to_mesh(leg.data)
+    bm.free()
+    d = leg.modifiers.new("d", "DECIMATE")
+    d.ratio = min(1., 1400 / max(len(leg.data.polygons), 1))
+    leg.modifiers.move(len(leg.modifiers) - 1, 0)
+    leg.modifiers.new("c", "COLLISION")
+    leg.collision.thickness_outer, leg.collision.thickness_inner, leg.collision.cloth_friction, leg.collision.damping = .026, .05, 2., .2
+    # the cloth: 80 fields round, 30 down, open below the slit's top
+    C_, R_ = D.NSK * 4, 30
+    ang = D.SLIT + TAU * np.arange(C_ + 1) / C_
+    t = np.arange(R_ + 1) / R_
+    P = np.stack([D.skirt_at(a, t) for a in ang])                                                    # (columns, rows, 3)
+    idx = np.arange((C_ + 1) * (R_ + 1)).reshape(C_ + 1, R_ + 1)
+    shut = t < .40
+    idx[C_, shut] = idx[0, shut]
+    used, inv = np.unique(idx, return_inverse=True)
+    inv = inv.reshape(idx.shape)
+    V = P.reshape(-1, 3)[used]
+    me = bpy.data.meshes.new("cloth")
+    me.from_pydata(V.tolist(), [], [(int(inv[i, j]), int(inv[i + 1, j]), int(inv[i + 1, j + 1]), int(inv[i, j + 1])) for i in range(C_) for j in range(R_)])
+    sk = bpy.data.objects.new("cloth", me)
+    sc.collection.objects.link(sk)
+    mid = np.array([0, .012])                                                                        # cut much wider than it hangs: that is where folds and flight come from
+    W_ = P.copy()
+    wide = 1 + .75 * np.asarray(step(.10, 1, t)) ** .9
+    W_[..., :2] = mid + (P[..., :2] - mid) * wide[None, :, None]
+    L = np.linalg.norm(np.diff(P, axis=1), axis=2)
+    out = np.linalg.norm(np.diff(W_[..., :2], axis=1), axis=2)
+    W_[:, 1:, 2] = W_[:, :1, 2] - np.cumsum(np.sqrt(np.maximum(L ** 2 - out ** 2, (.15 * L) ** 2)), 1)
+    sk.shape_key_add(name="Basis")
+    kb = sk.shape_key_add(name="cut")
+    kb.data.foreach_set("co", W_.reshape(-1, 3)[used].astype(np.float32).ravel())
+    hip, pin = sk.vertex_groups.new(name="Hips"), sk.vertex_groups.new(name="pin")
+    hip.add(list(range(len(V))), 1., "REPLACE")
+    hold = np.asarray(step(.24, .10, np.broadcast_to(t, idx.shape)))
+    for (i, j), v in np.ndenumerate(inv):
+        if hold[i, j] > .01:
+            pin.add([int(v)], float(hold[i, j]), "REPLACE")
+    sk.modifiers.new("a", "ARMATURE").object = ARM
+    c = sk.modifiers.new("cloth", "CLOTH")
+    q = c.settings
+    q.rest_shape_key = kb
+    q.vertex_group_mass, q.pin_stiffness = "pin", 1.
+    q.quality, q.mass, q.air_damping = 7, .12, .9
+    q.tension_stiffness = q.compression_stiffness = 14
+    q.shear_stiffness, q.bending_stiffness = 4, .35
+    q.tension_damping = q.compression_damping = 4
+    q.shear_damping, q.bending_damping = 3, .4
+    c.collision_settings.use_collision, c.collision_settings.collision_quality, c.collision_settings.distance_min = True, 2, .010
+    c.collision_settings.use_self_collision = False
+    c.point_cache.frame_start, c.point_cache.frame_end = 1, len(order) + 1
+    sc.render.fps, sc.frame_start, sc.frame_end = FPS, 1, len(order) + 1
+
+    def pose(scene, *_):
+        k = min(max(scene.frame_current - 1, 0), len(order) - 1)
+        for b, m in BASE[order[k]].items():
+            ARM.pose.bones[b].matrix_basis = m
+    move = [b for b in ORDER if b in poses[0]]
+    BASE = {f: {b: Matrix(m.tolist()) for b, m in basis(poses[f], move).items()} for f in set(order)}
+    bpy.app.handlers.frame_change_pre.append(pose)
+    ob.hide_viewport = True                                                                          # her heavy self need not follow
+    t0 = time.time()
+    got = []
+    col, row = np.arange(D.NSK) * 4 + 2, np.round(np.array(D.SKT) * R_).astype(int)
+    pick = inv[col][:, row]
+    for f in range(1, len(order) + 1):
+        sc.frame_set(f)
+        e = sk.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        x = np.empty(len(V) * 3, np.float32)
+        e.data.vertices.foreach_get("co", x)
+        got.append(x.reshape(-1, 3)[pick].astype(float))
+        if f % 60 == 0:
+            print("[G284]   cloth %d of %d, %.0f s" % (f, len(order), time.time() - t0), flush=True)
+    bpy.app.handlers.frame_change_pre.remove(pose)
+    bpy.data.objects.remove(sk), bpy.data.objects.remove(leg)
+    ob.hide_viewport = False
+    return np.array(got)
+
+
 def swing(poses, loop, turn):
-    """Chains of points that follow with inertia. -> per frame {bone: turn away from rest}"""
+    """The skirt from the cloth, hair, fringe and cords as chains that follow with inertia. -> per frame {bone: turn away from rest}"""
     sk, ha, fr = CH()
     n = len(poses)
     out = [{} for _ in poses]
@@ -299,16 +395,11 @@ def swing(poses, loop, turn):
     old = {k: v.copy() for k, v in X.items()}
     SUB = 6
     dt = 1 / FPS / SUB
-    order = (list(range(n - 1)) * 2 if loop else [0] * 40 + list(range(n)))
+    order = (list(range(n - 1)) * max(2, math.ceil(150 / (n - 1))) if loop else [0] * 40 + list(range(n)))
     write = len(order) - (n - 1 if loop else n)
     lerp = lambda a, b, u: a + (b - a) * u
     prev = poses[order[0]]
-    Z = np.array([rest[c[0]] for c in sk])
-    seg = np.linalg.norm(np.diff(Z, axis=1), axis=2)
-    hoop = np.linalg.norm(Z - np.roll(Z, 1, 0), axis=2)
-    ks = np.array([0, .060, .026, .014, .0085, .0065])[None, :, None]                                # how strongly the cloth wants back to its fall
-    joined = np.ones((D.NSK, D.SEG + 1))
-    joined[0, 3:] = 0                                                                                # the slit: chain 0 and the last one part below it
+    SK = cloth(poses, order)
     zs = np.array(D.SKT)
 
     def seat(q):
@@ -327,51 +418,7 @@ def swing(poses, loop, turn):
             u = (q + 1) / SUB
             at = lambda b: (lerp(prev[b][0], now[b][0], u), lerp(prev[b][1], now[b][1], u))
             Rh, ph = at("Hips")
-            caps = []
-            for side, _ in SIDES:
-                a, b, c = at(side + "UpLeg")[1], at(side + "Leg")[1], at(side + "Foot")[1]
-                Rf = at(side + "Foot")[0]
-                caps += [(a, b, .084, .058), (b, c, .058, .040), (c, c + Rf @ (H[side + "ToeBase"] - H[side + "Foot"]), .045, .038)]
-            S_ = np.array([X[c[0]] for c in sk])                                                     # (chains, joints, 3)
-            O_ = np.array([old[c[0]] for c in sk])
-            want = ph + (Z - H["Hips"]) @ Rh.T
-            O2 = S_.copy()
-            away = (S_ - ph) * [1, 1, 0]
-            S_ = S_ + (S_ - O_) * .976 + away * (2.6 * w_ * w_ * dt * dt) + (want - S_) * ks
-            S_[:, 0] = want[:, 0]
-            for _ in range(4):
-                for a, b, r0, r1 in caps:
-                    ab = b - a
-
-                    def out_of(Q):
-                        w = np.clip(((Q - a) @ ab) / (ab @ ab), 0, 1)
-                        d = Q - a - w[..., None] * ab
-                        L0 = np.linalg.norm(d, axis=2)
-                        d[..., 2] *= .2
-                        d += (Q - ph) * [.12, .12, 0]                                                # never to the inside
-                        L = np.linalg.norm(d, axis=2)
-                        return d / (L[..., None] + 1e-9) * np.maximum(r0 + (r1 - r0) * w + .030 - L0, 0)[..., None]
-                    p = out_of(S_)
-                    S_[:, 1:] += p[:, 1:]
-                    for u_ in (.33, .67):                                                            # and between the points of a chain
-                        p = out_of(S_[:, :-1] * (1 - u_) + S_[:, 1:] * u_)
-                        S_[:, 1:-1] += p[:, 1:] * (1 - u_)
-                        S_[:, 1:] += p * u_
-                    p = out_of((S_ + np.roll(S_, 1, 0)) / 2) * joined[..., None]                     # and between two chains
-                    S_[:, 1:] += p[:, 1:] * .7
-                    S_[:, 1:] += np.roll(p, -1, 0)[:, 1:] * .7
-                e = S_ - np.roll(S_, 1, 0)                                                           # neighbours: cloth stretches a little, then holds
-                L = np.linalg.norm(e, axis=2)
-                c = (e / (L[..., None] + 1e-9)) * (np.maximum(L - hoop * 1.18, 0) * .5 * joined)[..., None]
-                S_ -= c
-                S_ += np.roll(c, -1, 0)
-                S_[:, 0] = want[:, 0]
-                for k in range(D.SEG):
-                    e = S_[:, k + 1] - S_[:, k]
-                    S_[:, k + 1] = S_[:, k] + e / np.linalg.norm(e, axis=1, keepdims=True) * seg[:, k, None]
-                S_[:, 1:, 2] = np.maximum(S_[:, 1:, 2], .012)
-            for i, c in enumerate(sk):
-                X[c[0]], old[c[0]] = S_[i], O2[i]
+            S_ = lerp(SK[max(t - 1, 0)], SK[t], u)
             # fringe and cords hang straight down from the belt, outside the cloth
             for c in fr:
                 k0 = c[0]
@@ -402,7 +449,7 @@ def swing(poses, loop, turn):
                 f_ = np.array([0, .25, .6, .85, 1.])[:, None]
                 w2 = a * (1 - f_) + b * f_
                 o2 = x.copy()
-                x = x + (x - o) * .970 + away_of(x, ph, w_, dt) + (w2 - x) * np.array([0, .080, .036, .020, .013])[:, None]
+                x = x + (x - o) * .978 + away_of(x, ph, w_, dt) + (w2 - x) * np.array([0, .060, .022, .0105, .0068])[:, None]
                 x[0] = a[0]
                 sg = np.linalg.norm(np.diff(z, axis=0), axis=1)
                 for _ in range(3):
@@ -419,12 +466,15 @@ def swing(poses, loop, turn):
                         x[k + 1] = x[k] + e / np.linalg.norm(e) * sg[k]
                 X[k0], old[k0] = x, o2
         prev = now
-        if t >= write:
-            tape.append({k: v.copy() for k, v in X.items()})
-    # the tape, seen from the hips (hair: from the ribs), loses its jitter; then points become turns
-    for c, base, s_ in [(c, "Hips", 1.5) for c in sk] + [(c, "Hips", .9) for c in fr] + [(c, "Chest", 1.1) for c in ha]:
+        tape.append({**{k: v.copy() for k, v in X.items()}, **{c[0]: SK[t][i] for i, c in enumerate(sk)}})
+    # seen from the hips (hair: from the ribs); a loop's last frames glide into those that came before its first; then points become turns
+    first, tape = tape[2 * write - len(tape):write] if loop else [], tape[write:]
+    for c, base, s_ in [(c, "Hips", 1.1) for c in sk] + [(c, "Hips", 1.1) for c in fr] + [(c, "Chest", 1.1) for c in ha]:
         q = np.array([(x[c[0]] - P[base][1]) @ P[base][0] for x, P in zip(tape, poses)])
         if loop:
+            o = np.array([(x[c[0]] - P[base][1]) @ P[base][0] for x, P in zip(first, poses)])
+            g = smooth((np.arange(len(q)) - (len(q) - 24)) / 23)[:, None, None]
+            q = q * (1 - g) + o * g
             q = np.concatenate([q, q[:1]])
         q = soften(q.reshape(len(q), -1), s_, loop).reshape(q.shape)
         root = "Head" if c in ha else "Hips"
@@ -435,11 +485,21 @@ def swing(poses, loop, turn):
             R = now[root][0]
             for k, b in enumerate(c):
                 d0, d1 = R @ unit(z[k + 1] - z[k]), unit(x[k + 1] - x[k])
+                if k:                                                                                # a fold never bends right back: the bone would flip over
+                    d1 = unit(d1 + d0 * (.45 + .9 * float(step(.2, -.8, d0 @ d1))))
                 v = np.cross(d0, d1)
                 s = np.linalg.norm(v)
                 if s > 1e-7:
                     R = rot(v, math.degrees(math.atan2(s, d0 @ d1))) @ R
                 out[g][b] = R
+        for b in c:                                                                                  # and no bone turns over within one frame
+            r = np.array([poses[g][root][0].T @ out[g][b] for g in range(len(tape))])
+            if loop:
+                r[-1] = r[0]
+            u, _, v = np.linalg.svd(soften(r.reshape(len(r), -1), 1.3, loop).reshape(-1, 3, 3))
+            u[:, :, 2] *= np.sign(np.linalg.det(u @ v))[:, None]
+            for g, q_ in enumerate(u @ v):
+                out[g][b] = poses[g][root][0] @ q_
     return out
 
 
@@ -452,12 +512,8 @@ def run(m):
     if m.loop:
         poses[-1] = poses[0]
     sw = swing(poses, m.loop, m.turn[:, 0])
-    if m.loop:                                                                                       # close what is left between the end and the beginning
+    if m.loop:
         sw[-1] = sw[0]
-        for k in range(1, 13):
-            for b in sw[0]:
-                last = sw[-1 - k][b]
-                sw[-1 - k][b] = last @ part(last.T @ sw[0][b], .5 * (1 - k / 13) ** 2)
     for P, s in zip(poses, sw):
         for b in ORDER:
             if b in s:
@@ -466,11 +522,11 @@ def run(m):
     return poses
 
 
-def basis(P):
+def basis(P, names=None):
     """Blender's own numbers for one frame."""
     out = {}
     M = {}
-    for b in ORDER:
+    for b in names or ORDER:
         q = np.eye(4)
         q[:3, :3], q[:3, 3] = P[b][0] @ RESTM[b][:3, :3], P[b][1]
         M[b] = q
@@ -482,11 +538,11 @@ def basis(P):
 
 
 # ------------------------------------------------------------------------------------------------ the five clips
-def steps(keys, n, unit_=BEAT):
+def steps(keys, n, unit_=BEAT, yaw0=0.):
     """keys [(leaves, lands, x, y, yaw, height, pitch at the end)] from a foot at rest: planted in between, no sliding."""
     out = np.zeros((n + 1, 5))
     for f in range(n + 1):
-        t, cur = f / unit_, np.zeros(5)
+        t, cur = f / unit_, np.array([0, 0, 0, yaw0, 0.])
         for t0, t1, x, y, yaw, hgt, pit in keys:
             new = np.array([x, y, 0, yaw, pit], float)
             if t >= t1:
@@ -524,108 +580,116 @@ blinks = lambda n, at, loop=True: 60 * pulses(n, at, 1.5, 1, loop)[:, None]
 
 
 def dance():
-    """8 bars of belly dance to the darbuka's maqsum (D T . T D . T .): hip drops and lifts, one arm up | the same to the other side | big hip circles, arms rise and cross |
-    a turn, the skirt opens | figures of eight under snake arms | shimmy with the wrists crossed overhead | a turn back | half turned: hip lifts, a hand at the temple, a last accent."""
+    """8 bars of belly dance over club music, everything flows into the next thing: slow tall figures of eight with snake arms | body waves, half turned, an arm overhead |
+    a spin, the skirt opens | hip locks right right left left under crossed wrists | big hip circles, down and up again, the hair follows | a spin back | shimmy into the last accents."""
     n = 480
     m = Moves(n)
     b = np.arange(n + 1) / BEAT
-    w = lambda a, c, e=.6: smooth(np.minimum((b - a) / e, (c - b) / e))
+    w = lambda a, c, e=.9: smooth(np.minimum((b - a) / e + .5, (c - b) / e + .5))                    # neighbours overlap: no stop between two moves
     th1, L4, R4 = turning(12, 1, 0)
     th2, L7, R7 = turning(24, -1, 360)
-    F0, NAR = 360, .030
-    Lk, Rk = [(.02, .40, -NAR, .010, 4, .015, 0)], [(-.60, -.05, NAR, -.095, -6, .02, 44)]            # the free foot in front, on its ball: that hip can speak
-    Rk += [(3.5, 3.95, NAR, .010, -4, .025, 0)]
-    Lk += [(3.95, 4.35, -NAR, -.095, 6, .025, 44), (7.5, 7.95, -.010, 0, 4, .02, 0)]
-    Rk += [(7.95, 8.35, .010, 0, -4, .015, 0)]
-    Lk, Rk = Lk + L4, Rk + R4
-    Lk += [(20.05, 20.4, -.035, 0, F0 + 3, .015, 0)]
-    Rk += [(20.35, 20.7, .035, 0, F0 - 3, .015, 0)]
-    for k in range(6):                                                                               # tiny steps carry the shimmy
-        (Lk if k % 2 else Rk).extend([(20.9 + .5 * k, 21.1 + .5 * k, .035 * (-1 if k % 2 else 1), 0, F0 + (3 if k % 2 else -3), .006, 22), (21.15 + .5 * k, 21.35 + .5 * k, .035 * (-1 if k % 2 else 1), 0, F0 + (3 if k % 2 else -3), .004, 0)])
-    Lk, Rk = Lk + L7, Rk + R7
-    Lk += [(28.05, 28.45, -NAR, -.020, 22, .02, 0), (31.45, 31.95, 0, 0, 0, .02, 0)]
-    Rk += [(28.40, 28.80, NAR, -.095, 18, .025, 44), (31.40, 31.95, NAR, -.095, -6, .02, 44)]
-    m.L, m.R = steps(sorted(Lk), n), steps(sorted(Rk), n)
-    if True:                                                                                         # the first pose already has the free foot in front
-        m.R[: int(.05 * BEAT) + 1] = m.R[-1]
+    m.L, m.R = steps(sorted(L4 + [(16.1, 16.5, 0, 0, 360, .02, 0)]), n), steps(sorted(R4 + [(16.4, 16.8, 0, 0, 360, .02, 0)]), n)
+    late = b >= 24
+    m.L[late], m.R[late] = steps(sorted(L7), n, yaw0=360.)[late], steps(sorted(R7), n, yaw0=360.)[late]
     m.turn[:, 0] = [th1(t) if t < 20 else th2(t) for t in b]
-    A1, A2, A3, A4, A5, A6, A7, A8 = w(-1, 4), w(4, 8), w(8, 12), w(12, 16), w(16, 20), w(20, 24, .5), w(24, 28), w(28, 32.6)
-    # maqsum: the hip falls on the low stroke (D), jumps on the high one (T)
-    bars = lambda a, c, at: [q * 4 + x for q in range(int(a // 4), int(c // 4)) for x in at]
-    D_, T_ = pulses(n, bars(0, 32, (0, 2)), 2.3), pulses(n, bars(0, 32, (.5, 1.5, 3)), 2.3)
-    small = pulses(n, bars(0, 32, (2.5, 3.5)), 1.8)
-    acc = 1.15 * T_ + .45 * small - .95 * D_
-    for A, s in ((A1, 1), (A2, -1), (A8, 1)):                                                        # s = 1: her right hip
-        m.pel[:, 2] += s * (12 * acc + 2) * A
-        m.pel[:, 1] += s * (8 * acc) * A
-        m.hips[:, 0] += -s * .020 * (1 + acc) * A
-        m.slide[:, 0] += s * 2.5 * A                                                                 # ribs lifted off the working hip
-        m.chest[:, 2] += -s * 2.5 * A
-        m.head[:, 1] += -s * 14 * A
-        m.head[:, 2] += -s * 6 * A
-    m.chest[:, 1] += -14 * A8
-    m.pel[:, 1] += 18 * A8
-    m.head[:, 1] += 18 * A8
-    # hip circles: a wide slow ring under ribs that stay where they are
-    e = TAU * (b - 8) / 2
-    m.hips[:, 0] += .068 * np.sin(e) * A3
-    m.hips[:, 1] += (.046 * np.cos(e) + .004) * A3
-    m.pel[:, 2] += 9 * np.sin(e) * A3
-    m.pel[:, 0] += -10 * np.cos(e) * A3
-    m.chest[:, 0] += 3 * np.cos(e) * A3
-    m.head[:, 2] += 5 * np.sin(e / 2) * A3
-    # turns: she looks ahead, ribs high
-    m.head[:, 1] += 24 * A4 - 24 * A7
-    m.chest[:, 0] += -6 * (A4 + A7)
-    m.chest[:, 2] += -5 * A4 + 5 * A7
-    m.pel[:, 2] += 4 * np.sin(TAU * b) * (A4 + A7)
-    # figures of eight, flat: forward with one hip, back with the other, a ribbon under the snake arms
-    e = TAU * (b - 16) / 2
-    m.hips[:, 0] += .058 * np.sin(e) * A5
-    m.hips[:, 1] += .020 * np.sin(2 * e) * A5
-    m.pel[:, 1] += 20 * np.cos(e) * A5
-    m.pel[:, 2] += 8 * np.sin(e) * A5
-    m.chest[:, 1] += -5 * np.cos(e) * A5
-    m.slide[:, 0] += -4 * np.sin(e) * A5
-    m.head[:, 1] += 14 * np.sin(TAU * (b - 16) / 4) * A5
-    m.head[:, 2] += 4 * np.sin(TAU * (b - 16) / 4) * A5
-    # shimmy: small and very fast, while she sinks and rises
-    sh = np.sin(TAU * b * 3)
-    lvl = A6 + .45 * w(18, 20, .5) + .40 * w(10, 12, .5) + .45 * w(30, 32, .5) + .35 * w(6, 8, .5)
-    m.quick[:, 2] += 4.2 * sh * lvl
-    m.quick[:, 1] += 6.0 * np.sin(TAU * b * 3 + .9) * lvl
-    m.hips[:, 2] += -.034 * (.5 - .5 * np.cos(TAU * (b - 20) / 4)) * A6
-    m.hips[:, 0] += .030 * np.sin(TAU * (b - 20) / 4) * A6
-    m.chest[:, 2] += 4 * np.sin(TAU * (b - 20) / 4) * A6
-    m.head[:, 2] += -9 * np.sin(TAU * (b - 20) / 4) * A6
-    m.hips[:, 2] += -.007 * (.5 + .5 * np.cos(TAU * b)) * (1 - A4 - A7)
-    m.chest[:, 0] += -3
-    m.head[:, 0] += -3 + 2 * np.cos(TAU * b / 2)
-    # arms
-    cr, cr2, hi, sd, lo, tp, cf = (hand(k) for k in ("crown", "crown2", "high", "side", "low", "temple", "chestl"))
-    LK = [(0, hi), (3.3, hi), (4.7, sd), (7.4, sd), (8.4, lo), (9.6, sd), (11.0, cr), (12.0, cr), (13.0, hi), (15.0, hi), (16.2, sd), (19.6, sd), (20.9, cr), (23.7, cr), (24.8, sd), (27.2, sd), (28.6, cf), (29.2, sd), (31.0, sd), (32, hi)]
-    RK = [(0, sd), (3.3, sd), (4.7, hi), (7.4, hi), (8.6, lo), (9.6, sd), (11.0, cr2), (12.0, cr2), (13.0, sd), (15.0, sd), (16.2, sd), (19.6, sd), (20.9, cr2), (23.7, cr2), (24.8, hi), (27.2, hi), (28.6, tp), (31.0, tp), (32, sd)]
+    A, B, C, D_, E, F, G = w(0, 8) + w(32, 40), w(8, 12), w(12, 16), w(16, 20), w(20, 24), w(24, 28), w(28, 32)
+    s_ = lambda per, lag=0., at=0.: np.sin(TAU * (b - at - lag) / per)
+    on = lambda at, wd=2.2: pulses(n, at, wd)
+
+    def sway(x, W):
+        """Her weight goes to one side: hips out, that hip up, the free heel off the floor, ribs the other way, the head a little later."""
+        m.hips[:, 0] += .125 * x * W
+        for f, side in ((m.L, 1), (m.R, -1)):
+            f[:, 4] += 46 * smooth((-side * x - .15) / .75) * W
+    # tall figures of eight: out, up, in, down; the ribs answer
+    a = s_(4)
+    sway(a, A)
+    m.pel[:, 2] += 23 * s_(4, .5) * A
+    m.pel[:, 1] += 18 * s_(4, 1.) * A
+    m.slide[:, 0] += -12 * s_(4, .35) * A
+    m.chest[:, 2] += -7 * s_(4, .3) * A
+    m.chest[:, 1] += -6 * s_(4, .9) * A
+    m.head[:, 2] += 9 * s_(4, .8) * A
+    m.head[:, 1] += -12 * s_(8, .5) * A
+    beat = on([q + .02 for q in range(32)], 2.4)
+    m.pel[:, 0] += 5 * beat * (A + E)                                                                # the kick lands low in the body, small
+    # body waves, half turned to the side: ribs forward, up, back, then the belly, then the hips
+    m.pel[:, 1] += 34 * B
+    m.chest[:, 1] += 30 * B
+    m.head[:, 1] += 2 * B
+    q = lambda lag: np.sin(TAU * (b - 8 - lag) / 2)
+    m.push[:, 0] += 15 * q(.0) * B
+    m.chest[:, 0] += (-6 - 13 * q(.28)) * B
+    m.pel[:, 0] += 15 * q(.85) * B
+    m.hips[:, 1] += -.045 * q(.75) * B
+    m.hips[:, 2] += -.030 * (.5 + .5 * q(.5)) * B
+    m.head[:, 0] += (-6 + 9 * q(.45)) * B
+    m.L[:, 4] += 30 * B * smooth(.5 + .8 * q(.7))
+    # spins: tall, ribs lifted, she leans into the turn and looks where she goes
+    for W, sg in ((C, 1), (F, -1)):
+        m.chest[:, 0] += -9 * W
+        m.chest[:, 2] += -8 * sg * W
+        m.pel[:, 2] += 9 * sg * W + 5 * s_(1) * W
+        m.head[:, 1] += 30 * sg * W
+        m.head[:, 0] += -5 * W
+    # hip locks: right right left left, each one stands still for a blink
+    at = lambda xs: [16 + x + 2 * k for k in range(2) for x in xs]
+    side = np.interp(b, [15.6, 16, 16.8, 17, 17.8, 18, 18.8, 19, 19.8, 20.2], [0, -1, -1, 1, 1, -1, -1, 1, 1, 0])
+    side = soften(side[:, None], 1.6)[:, 0]
+    hit = on(at((.0, .5, 1., 1.5)), 2.6)
+    sway(side * (.45 + .55 * hit), D_)
+    m.pel[:, 2] += 25 * side * (.12 + .88 * hit) * D_
+    m.pel[:, 1] += 12 * side * hit * D_
+    m.slide[:, 0] += -7 * side * D_
+    m.head[:, 2] += 8 * side * D_
+    # wide circles with the hips, sinking for four beats and rising; ribs circle against them, the head and the hair last
+    m.hips[:, 0] += .125 * s_(2, 0, 20) * E
+    m.hips[:, 1] += .090 * s_(2, -.5, 20) * E
+    m.pel[:, 2] += 15 * s_(2, .1, 20) * E
+    m.pel[:, 0] += -15 * s_(2, -.45, 20) * E
+    m.slide[:, 0] += -9 * s_(2, .1, 20) * E
+    m.push[:, 0] += 8 * s_(2, -.45, 20) * E
+    m.head[:, 2] += 15 * s_(2, .45, 20) * E
+    m.head[:, 0] += (-3 + 12 * s_(2, -.05, 20)) * E
+    m.hips[:, 2] += -.085 * (.5 - .5 * np.cos(TAU * (b - 20) / 4)) * E
+    # shimmy that rides on a slow sway, then three accents and up
+    x = s_(4, 0, 28)
+    sway(.8 * x * (b < 30.6) + 0 * x, G)
+    m.slide[:, 0] += -6 * x * G
+    m.head[:, 2] += 7 * s_(4, .5, 28) * G
+    lvl = w(28, 30.6, .5) + .55 * w(18.9, 20, .4) + .5 * w(6.4, 8, .5)
+    m.quick[:, 2] += 5.5 * np.sin(TAU * b * 3) * lvl
+    m.quick[:, 1] += 8.5 * np.sin(TAU * b * 3 + .9) * lvl
+    acc = on([30.5, 31.25], 2.4) - on([31.], 2.4)
+    m.pel[:, 2] += 21 * acc * G
+    m.hips[:, 0] += .070 * acc * G
+    m.head[:, 0] += -14 * on([31.], 4.) * G
+    m.chest[:, 0] += -4
+    m.head[:, 0] += -2
+    # arms: long soft paths; whatever the wrist does the hand does a moment later
+    cr, cr2, hi, sd, lo, tp = (hand(k) for k in ("crown", "crown2", "high", "side", "low", "temple"))
+    up = hand("high", w=(.150, -.050, 1.800), f=(-.45, -.10, .88))
+    fr = hand("offer", w=(.400, -.330, 1.330), f=(.30, -.90, .35), p=(-.20, -.35, -.90))
+    LK = [(0, hi), (2, sd), (4, lo), (6, sd), (8, up), (10, up), (12, sd), (13.2, hi), (15, sd), (16.4, cr), (19.6, cr), (21.2, sd), (22.2, lo), (23.6, sd), (25, sd), (26.6, hi), (28, sd), (29.4, fr), (30.6, sd), (31.2, up), (32, hi)]
+    RK = [(0, sd), (2, hi), (4, up), (6, sd), (7.6, lo), (9, tp), (11.2, tp), (12.6, sd), (15, sd), (16.4, cr2), (19.6, cr2), (21.2, sd), (22.2, lo), (23.6, sd), (25, hi), (26.6, sd), (28, tp), (29.6, tp), (30.8, sd), (32, sd)]
     m.HL, m.HR = keyed(LK, n), keyed(RK, n)
     for h, s in ((m.HL, 1), (m.HR, -1)):
-        ph = TAU * (b - 16) / 4 + (0 if s > 0 else math.pi)                                          # a wave from the shoulder to the fingertips; the other arm sinks
-        h[:, 2] += .200 * A5 * np.sin(ph)
-        h[:, 0] -= .085 * A5 * np.abs(np.sin(ph))
-        h[:, 5] += 2.0 * A5 * np.cos(ph - .4)
-        h[:, 8] += -1.05 * A5 * np.cos(ph - .8)
+        ph = TAU * b / 4 + (0 if s > 0 else math.pi)                                                 # the wave that runs from shoulder to fingertips
+        sn = .75 * A + .35 * B + .45 * (C + F) + .7 * E + .6 * G
+        h[:, 2] += .130 * sn * np.sin(ph)
+        h[:, 5] += 1.5 * sn * np.cos(ph + .3)                                                        # the elbow goes first
+        h[:, 8] += -.55 * sn * np.cos(ph - .7)
         for k in range(4):
-            h[:, 13 + k] += (12 + 2 * k) * A5 * np.cos(ph - 1.4 - .25 * k)
-        tw = A1 + A2 + .8 * A6 + A8 + .6 * A3                                                        # wrists draw circles, one round in two beats
-        q = TAU * b / 2 + (0 if s > 0 else 1.8)
-        h[:, 6] += .38 * tw * np.cos(q)
-        h[:, 7] += .38 * tw * np.sin(q)
-        h[:, 11] += .25 * tw * np.sin(q + .8)
-        h[:, 8] += .30 * (A4 + A7) * np.sin(TAU * b / 2 + s)
-        h[:, 2] += .018 * np.sin(TAU * b / 4 + s) * (A1 + A2 + A8)
-        for k in range(4):
-            h[:, 13 + k] += 9 * (tw + A4 + A7) * np.sin(q - .55 * k)
-    m.lid[:] = blinks(n, [52, 121, 190, 236, 300, 352, 431, 455])
-    m.lid[:, 0] += -5 + 6 * A6
-    return m.settle(follow=.55, soft=3.6, arms=2.4, bend=-.030)
+            h[:, 13 + k] += (10 + 3 * k) * sn * np.cos(ph - 1.3 - .35 * k)
+        q_ = TAU * b / 2 + (0 if s > 0 else 1.8)
+        h[:, 6] += .34 * (D_ + .5 * A) * np.cos(q_)
+        h[:, 7] += .34 * (D_ + .5 * A) * np.sin(q_)
+        v = soften(np.gradient(soften(h[:, :3], 2.5), axis=0) * FPS, 2.5)                            # and the hand trails behind the wrist like in water
+        v = np.concatenate([v[-1 - 3:-1], v[:-3]])[: n + 1]
+        h[:, 6:9] -= np.clip(v * .55, -.8, .8)
+    m.lid[:] = blinks(n, [58, 131, 236, 330, 412, 455])
+    m.lid[:, 0] += -5 + 9 * B + 6 * D_
+    return m.settle(follow=.30, soft=5., arms=2.6, bend=-.034)
 
 
 def bored():
@@ -690,7 +754,7 @@ def join(m, w=9):
     d = dance()
     f = np.arange(m.n + 1)
     a, z = smooth(np.clip(1 - f / w, 0, 1))[:, None], smooth(np.clip(1 - (m.n - f) / w, 0, 1))[:, None]
-    for k in ("hips", "pel", "chest", "head", "slide", "shrug", "lid", "L", "R", "HL", "HR"):
+    for k in ("hips", "pel", "chest", "head", "slide", "push", "shrug", "lid", "L", "R", "HL", "HR"):
         t = getattr(m, k)
         setattr(m, k, t + (getattr(d, k)[0] - t[0]) * a + (getattr(d, k)[0] - t[-1]) * z)
     return m
@@ -703,7 +767,7 @@ def thanks():
     k = lambda keys: keyed(keys, n, 1)
     hi, sd, fr = hand("high"), hand("side"), hand("front")
     m.HR = k([(0, sd), (6, fr), (13, hand("heart")), (28, hand("heart")), (34, fr), (40, hand("wave")), (51, hand("wave")), (60, sd)])
-    m.HL = k([(0, hi), (12, hand("offer", w=(.560, -.060, 1.260))), (27, hand("offer", w=(.560, -.060, 1.260))), (40, hand("hip")), (50, hand("hip")), (60, hi)])
+    m.HL = k([(0, hi), (12, hand("offer", w=(.560, -.060, 1.260))), (27, hand("offer", w=(.560, -.060, 1.260))), (40, hand("hip")), (47, hand("hip")), (54, sd), (60, hi)])
     f = np.arange(n + 1)
     wv = np.sin(TAU * (f - 38) / 7.0) * np.interp(f, [38, 42, 49, 53], [0, 1, 1, 0])
     m.HR[:, 6] += .50 * wv
@@ -724,8 +788,8 @@ def huff():
     m = Moves(n, False)
     k = lambda keys: keyed(keys, n, 1)
     hp, fr = hand("hip"), hand("front")
-    m.HL = np.tile(hp, (n + 1, 1))
-    m.HR = k([(0, hp), (12, hp), (19, fr), (25, hand("enough")), (34, hand("enough")), (41, fr), (48, hp)])
+    m.HL = k([(0, hand("high")), (5, hand("side")), (13, hp), (35, hp), (43, hand("side")), (48, hand("high"))])
+    m.HR = k([(0, hand("side")), (10, hp), (13, hp), (19, fr), (25, hand("enough")), (34, hand("enough")), (41, fr), (48, hand("side"))])
     m.shrug = k([(0, 0.), (6, 9.), (11, -3.), (18, 0.), (48, 0.)])
     m.head = k([(0, (0, 0, 0)), (5, (-8, 0, 0)), (11, (9, 0, 0)), (16, (3, 24, 0)), (21, (3, -24, 0)), (26, (2, 20, 0)), (31, (-6, 30, -6)), (38, (-8, 34, -7)), (48, (0, 0, 0))])
     m.chest = k([(0, (0, 0, 0)), (5, (-5, 0, 0)), (11, (10, 0, 0)), (18, (4, 0, 0)), (26, (2, 14, 0)), (35, (0, 14, 0)), (48, (0, 0, 0))])

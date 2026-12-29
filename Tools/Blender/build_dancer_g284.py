@@ -53,11 +53,11 @@ def space(s):
 
 
 # ================================================================================================ the skirt's shape, used by mesh, bones and simulation
-NSK, SEG = 12, 5
+NSK, SEG = 20, 6
 SLIT = .46                                                                                           # opens over her left leg, from a little above the knee
 TOPZ, HEMZ = .966, .100
-SKT = (.02, .20, .40, .60, .80, 1.0)                                                                 # joints of a chain along the cloth
-SKA = [SLIT + math.radians(15 + 30 * i) for i in range(NSK)]                                         # the slit lies between the last and the first chain
+SKT = tuple(k / 30 for k in (1, 5, 10, 15, 20, 25, 30))                                                                 # joints of a chain along the cloth
+SKA = [SLIT + 2 * PI * (i + .5) / NSK for i in range(NSK)]                                         # the slit lies between the last and the first chain
 _t, _r, _k = (0, .06, .12, .30, .55, 1), (.176, .188, .197, .214, .246, .335), (.79, .82, .845, .87, .90, .93)
 
 
