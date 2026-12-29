@@ -1228,6 +1228,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] İki oyuncuyla: ikisi de binince ay sonu, biri kalınca infilak sonu oynuyor; iki makine de aynı sonu görüyor.
     - [x] İki sonun resimleri: uzay, uyarı, ay, çakılma, infilak.
 
+- [ ] **G-313** F10 panelinde "ROKETİ KUR" tuşu geri gelsin — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-313-roketi-kur
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_AdminPanel.cpp`
+  - **Sorun:** (2026-12-30, kullanıcı) Tuş kaybolmuş. Yerinde duruyor ama üstünde "ZAMANI DURDUR" yazıyor: G-225'te bir tuş kalkınca sıra kaydı, zaman yazısı roket tuşuna yazılıyor.
+  - **Yapılacak:** Yazı sıra numarasına göre değil, tuşun işine göre seçilsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Panelde "ROKETİ KUR" yazıyor, basınca roket tamamlanıyor.
+    - [ ] "ZAMANI DURDUR" basınca "ZAMANI BAŞLAT" oluyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
