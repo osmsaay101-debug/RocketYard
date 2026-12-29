@@ -1192,7 +1192,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Bunlar bitince hatırlatılacak
 
-- [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun
+- [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/`
   - **Sorun:** (2026-12-29, ekip) Odun ve mısır hep aynı biçimde: vur, taşı. "odun ve mısır toplama mekaniğini geliştirelim sonrasında hatırlat".
   - **Yapılacak:** Bu bölümün öteki maddeleri bitince kullanıcıya hatırlatılır. Önce birkaç fikir sunulur, seçilen yapılır.
