@@ -989,7 +989,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Kurallar ve denge
 
-- [ ] **G-286** Hücreye düşmek oyunu bitirmesin, herkes kendi hücresine kapatılsın
+- [ ] **G-286** Hücreye düşmek oyunu bitirmesin, herkes kendi hücresine kapatılsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`CheckAllInSolitary`), `Core/RY_PersistTypes.h`, `Activities/SolitaryCell.*`
   - **Sorun:** (2026-12-29, ekip) İki kişiden itibaren herkes aynı anda hücredeyse oyun kaybediliyor ve kayıt siliniyor. Yakalanan herkes 8. odadaki tek hücreye atılıyor.
   - **Yapılacak:** Hücreye düşmekle kaybetme kalkar, kayıt silinmez. Yakalanan oyuncu 8. odaya değil, kendi odasına kapatılır; kapı ve kilit oyunu orada çalışır. Oda ile oyuncu eşleşmesi yoksa eklenir, sekiz oyuncuya yeter.
@@ -999,7 +999,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Her oyuncu kendi odasında kapalı kalıyor, süre bitince ya da kilidi açınca çıkıyor.
     - [ ] Sonradan katılan ve kayıttan dönen oyuncunun da kendi odası var.
 
-- [ ] **G-287** İlk gece gemi gelmesin, sonra her gece farklı iki gemi gelsin
+- [ ] **G-287** İlk gece gemi gelmesin, sonra her gece farklı iki gemi gelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`PickNightBoats`), `DT_NightBoats`
   - **Sorun:** (2026-12-29, ekip) Gemiler ilk geceden geliyor, hangi gece kimin geleceği belli değil. Kara Borsa gelmeyince roket parçası ve sandalye alınamıyor.
   - **Yapılacak:** 1. gece iskele boş kalır. 2. geceden başlayarak her gece birbirinden farklı iki gemi gelir, aynı ikili üst üste gelmez. Kara Borsa iki gecede bir kesin gelir (2., 4., 6. gece).
@@ -1009,7 +1009,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] 20 gecelik denemede her gece iki farklı gemi var, Kara Borsa hiç aksamıyor, öteki gemilerin hepsi geliyor.
     - [ ] Kayıttan dönünce sıra bozulmuyor.
 
-- [ ] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın
+- [ ] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.h`, `Core/GS_IslandState.h`, `Core/RYEconomy.h`
   - **Sorun:** (2026-12-29, ekip) Bir gün 51 dakika sürüyor: gündüz 36, köprü kontrolü 1, gece 14 dakika. Süreler üç ayrı dosyada yazılı.
   - **Yapılacak:** Yol, iş, kota ve gece süreleri hesaplanır, yeni gündüz ve gece süresi önerilir. Onaydan sonra uygulanır; süreler tek yerden okunur. Kota (G-289) ve kazanç yeni süreye göre ayarlanır.
@@ -1018,7 +1018,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor, süreler tek yerden okunuyor.
     - [ ] Işık, gemi, gardiyan ve sayaç yeni sürelere uyuyor.
 
-- [ ] **G-289** Kota oynayan kişi sayısına göre ayarlansın
+- [ ] **G-289** Kota oynayan kişi sayısına göre ayarlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/RYEconomy.h`, `DT_DailyQuotas`, `DT_QuotaDayScaling`
   - **Sorun:** (2026-12-29, ekip) Tek kişiye 1. gün 20 odun, 10 taş, 16 mısır, 7 balık düşüyor, yetişmiyor. Her ek kişi kotayı %65 artırıyor; kota beşinci güne kadar iki katına çıkıyor.
   - **Yapılacak:** 1'den 8'e kadar her kişi sayısı için bir günde yapılabilecek iş hesaplanır, kota ona göre ayarlanır. Tek kişi de rahatça bitirebilir. Gün süresi (G-288) belli olunca yapılır.
@@ -1027,7 +1027,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
     - [ ] Derleme geçiyor.
 
-- [ ] **G-290** Gardiyanın düşmesi çok zor olsun
+- [ ] **G-290** Gardiyanın düşmesi çok zor olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.cpp`, `DT_GuardRules`
   - **Sorun:** (2026-12-29, ekip) Kovalayan gardiyan çok sık tökezliyor: her kovalamada ilk seferinde kesin düşüyor, sonra birkaç saniyede bir %45 ihtimalle yine düşüyor.
   - **Yapılacak:** Kendiliğinden düşme çok ender olur; ihtimal ve aralık tablodan okunur. Oyuncunun kurduğu tuzakların etkisi ayrıca gözden geçirilir.
@@ -1035,7 +1035,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor.
     - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
 
-- [ ] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın
+- [ ] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `DT_ToolUpgrades`, `UI/` (çanta), `Core/RY_PersistTypes.h`
   - **Sorun:** (2026-12-29, kullanıcı) Çanta hep 4 gözlü; geliştirince göz sayısı değil, bir göze sığan aynı eşya artıyor (1, 2, 3, 5). X-Ray çantası yer eklemiyor.
   - **Yapılacak:** Çanta 3 gözle başlar, her göz bir parça alır. Tezgâhta geliştirdikçe göz artar, son seviyede 7 olur. X-Ray Korumalı Çanta bir göz daha ekler: tam gelişmiş çantayla 8. Sayılar tablodan okunur. Eski kayıtta fazla eşya varsa silinmez, yalnız yenisi girmez.
