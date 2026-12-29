@@ -1017,7 +1017,8 @@ void FAnimNode_RYCharacter::UpdateWeight(float DeltaTime)
 	{
 		const FVector2D Accel = (Velocity - LastVelocity) / DeltaTime;
 		WantForward = FMath::Clamp(static_cast<float>(Accel.X) * 0.006f, -7.f, 8.f) + FMath::Clamp((static_cast<float>(Velocity.X) - 420.f) * 0.018f, 0.f, 4.f);
-		WantSide = FMath::Clamp(static_cast<float>(Velocity.X) * FMath::DegreesToRadians(TurnRate) * 0.012f + static_cast<float>(Accel.Y) * 0.004f, -9.f, 9.f);
+		const float MaxSide = FMath::Clamp(Speed * 0.0125f, 0.f, 8.f); // a walker hardly leans
+		WantSide = FMath::Clamp(static_cast<float>(Velocity.X) * FMath::DegreesToRadians(TurnRate) * 0.009f + static_cast<float>(Accel.Y) * 0.004f, -MaxSide, MaxSide);
 	}
 	LastVelocity = Velocity;
 	LeanForward = FMath::FInterpTo(LeanForward, WantForward, DeltaTime, 7.f);
