@@ -210,9 +210,9 @@ HELD = {}
 
 
 def action(n):
-    if ST.get("acts_of") != me().get_name():
-        ST["acts"] = {int(a.get_name().split("_")[-1]) - 0: a for a in unreal.ObjectIterator(unreal.InputAction) if a.get_outer() == me()}
-        ST["acts_of"], ST["acts0"] = me().get_name(), min(ST["acts"])
+    if ST.get("acts_of") != me():
+        ST["acts"] = {int(a.get_name().split("_")[-1]): a for a in unreal.ObjectIterator(unreal.InputAction) if a.get_outer() == me()}
+        ST["acts_of"], ST["acts0"] = me(), min(ST["acts"])
     return ST["acts"][ST["acts0"] + ACT[n]]
 
 
