@@ -1096,7 +1096,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Karakterler ve ışık
 
-- [ ] **G-295** Dansöz bizim karakter tarzımıza uysun, güzel kalsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-295-dansoz-tarz
+- [ ] **G-295** Dansöz bizim karakter tarzımıza uysun, güzel kalsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Tools/Blender/*dancer*g273.py`
   - **Sorun:** (2026-12-29, ekip) "dansöz çok iyi olmuş ama bizim karakter tiplemesine uymuyor". Yüzü ve bedeni gerçekçi, ötekiler karikatür.
   - **Yapılacak:** Yüz, oranlar ve boyama öteki karakterlerin tarzına getirilir, güzelliği korunur. G-284 (kıyafet, dans, müzik) bitince üstüne yapılır; modellemeden önce erken resim gösterilir.
