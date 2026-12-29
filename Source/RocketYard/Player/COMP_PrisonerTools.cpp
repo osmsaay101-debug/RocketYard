@@ -448,6 +448,7 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		RefreshEquippedToolVisuals();
 	}
+	UpdateFlashlightShare(DeltaTime);
 	UpdatePush(DeltaTime);
 	UpdateToolSwing(DeltaTime);
 	StowTool(DeltaTime);
@@ -786,7 +787,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	if (Prisoner()->FlashlightBeam)
 	{
 		const float Mult = GetFlashlightRangeMultiplier();
-		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightBrightness(Prisoner()->IsLocallyControlled()));
+		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightBrightness(Prisoner()->IsLocallyControlled()) * FlashlightShare);
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
 		Prisoner()->FlashlightBeam->SetOuterConeAngle(FlashlightCone + (GetToolLevel(Lamp) - 1) * FlashlightConePerLevel);
 	}
@@ -1749,11 +1750,45 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
 		// F7-11: the beam you hold stays at full strength; everyone else's is dimmer on your screen (looks only, guards
 		// react to bFlashlightOn). Checked here because whether the pawn is ours is known only once it is possessed.
-		const float Brightness = GetFlashlightBrightness(bOwnBeam);
+		const float Brightness = GetFlashlightBrightness(bOwnBeam) * FlashlightShare;
 		if (!FMath::IsNearlyEqual(Prisoner()->FlashlightBeam->Intensity, Brightness))
 		{
 			Prisoner()->FlashlightBeam->SetIntensity(Brightness);
 		}
+	}
+}
+
+void UCOMP_PrisonerTools::UpdateFlashlightShare(float DeltaSeconds)
+{
+	const UWorld* World = GetWorld();
+	USpotLightComponent* Beam = Prisoner() ? Prisoner()->FlashlightBeam.Get() : nullptr;
+	if (!World || !World->IsGameWorld() || !Beam || !bFlashlightOn || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (Now >= NextFlashlightLook)
+	{
+		NextFlashlightLook = Now + 0.1;
+		// The middle of the beam and four places round it, so that a thin post does not count as a wall
+		static const FVector2D Rays[] = { FVector2D(0.0, 0.0), FVector2D(0.27, 0.0), FVector2D(-0.27, 0.0), FVector2D(0.0, 0.27), FVector2D(0.0, -0.27) };
+		const FTransform& At = Beam->GetComponentTransform();
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(HeadlampShare), false, Prisoner());
+		float Sum = 0.f;
+		for (const FVector2D& Ray : Rays)
+		{
+			const FVector To = At.GetLocation() + At.TransformVectorNoScale(FVector(1.0, Ray.X, Ray.Y).GetSafeNormal()) * FlashlightFullFrom;
+			FHitResult Hit;
+			const bool bHit = World->LineTraceSingleByChannel(Hit, At.GetLocation(), To, ECC_Visibility, Params);
+			Sum += GetFlashlightShare(bHit ? Hit.Distance : FlashlightFullFrom);
+		}
+		FlashlightShareWanted = Sum / UE_ARRAY_COUNT(Rays);
+	}
+	FlashlightShare = FMath::FInterpTo(FlashlightShare, FlashlightShareWanted, DeltaSeconds, 5.f);
+	const float Brightness = GetFlashlightBrightness(Prisoner()->IsLocallyControlled()) * FlashlightShare;
+	if (!FMath::IsNearlyEqual(Beam->Intensity, Brightness, 0.02f * Brightness))
+	{
+		Beam->SetIntensity(Brightness);
 	}
 }
 

@@ -78,6 +78,10 @@ public:
 	 *  about 5 m on it is as bright as the 500 lumens of G-01 were. No unit: with this falloff the engine takes the number as it is. */
 	static constexpr float FlashlightBrightness = 24.f;
 	static constexpr float FlashlightFalloff = 6.f;
+	/** G-296: what is close gets less of it, else a wall before the eyes is white: the share of the beam at a distance (cm). Full from FlashlightFullFrom on */
+	static constexpr float FlashlightNearShare = 0.10f;
+	static constexpr float FlashlightFullFrom = 900.f;
+	static float GetFlashlightShare(float Distance) { return FMath::Lerp(FlashlightNearShare, 1.f, FMath::Pow(FMath::Clamp(Distance / FlashlightFullFrom, 0.f, 1.f), 1.2f)); }
 	/** G-01: the level grows the reach, the brightness only a little */
 	static constexpr float FlashlightBrightnessPerLevel = 0.4f / (MaxToolLevel - 1);
 	static constexpr float FlashlightRangePerLevel = 1.4f / (MaxToolLevel - 1);
@@ -307,6 +311,11 @@ protected:
 	/** G-01, G-168: the lamp's own switch (server only): what the player chose with T. The beam (bFlashlightOn) burns only while this is on,
 	 *  he owns a lamp and no game keeps it dark, so a game gives him back what he had. */
 	bool bFlashlightSwitchOn = false;
+	/** G-296, looks only, on every machine: the beam is dimmed by what stands before it, softly like an eye that gets used to it */
+	void UpdateFlashlightShare(float DeltaSeconds);
+	float FlashlightShare = 1.f;
+	float FlashlightShareWanted = 1.f;
+	double NextFlashlightLook = 0.0;
 	/** G-168, server: until when ServerDarkenLampFor holds */
 	double LampDarkUntil = 0.0;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */

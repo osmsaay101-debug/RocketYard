@@ -22,6 +22,7 @@
 #include "Escape/RocketFlight.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/CH_Prisoner.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/WBP_MainHUDBase.h"
@@ -38,7 +39,7 @@ namespace
 	const FVector HullPlace(60.0, 335.0, 470.0);
 	constexpr float DoorYaw = 90.f;
 	/** Down along the hull, the whole island in the picture; later up to the horizon and the stars */
-	constexpr float LookDown = -78.f, LookOut = 12.f;
+	constexpr float LookDown = -78.f, LookOut = 3.f;
 	constexpr float OutsideFov = 80.f, SpaceFov = 74.f;
 	/** Between these shares of the climb his eyes go up */
 	constexpr float LookUpFrom = 0.60f, LookUpTo = 0.86f;
@@ -56,7 +57,13 @@ namespace
 	constexpr double StarsFrom = 250000.0, CloudsUntil = 300000.0;
 	/** The stars, the sun and the moon go with him, so far away that the sea hides them below the horizon */
 	constexpr double StarDistance = 3.0e7, DiscDistance = 2.0e7;
-	constexpr double FarSeaReach = 5.0e7;
+	// ---- G-297: the sea as Tools/Blender/build_sky_g297.py makes it: flat round the island, from SeaFlat on it falls like a ball of the radius SeaBend
+	constexpr double SeaMeshScale = 1.0, SeaFlat = 225000.0, SeaBend = 4.0e7;
+	constexpr double HazeDistance = 2.9e7, HazeMeshRadius = 100.0;
+	/** Between these heights the sun's spot on the sea goes away */
+	constexpr double GlintFrom = 5000.0, GlintUntil = 32000.0;
+	/** The air along the rim of the earth, by day and by night */
+	const FLinearColor HazeDay(0.55f, 1.15f, 2.1f), HazeNight(0.05f, 0.11f, 0.24f);
 }
 
 // ---------------------------------------------------------------------------------------------------------- the trembling
@@ -95,7 +102,9 @@ ARocketFlightView::ARocketFlightView()
 	PrimaryActorTick.TickGroup = TG_PostPhysics; // after the rocket, the chairs, the passengers and the island's sky
 	bReplicates = false;
 	GetCameraComponent()->bConstrainAspectRatio = false;
-	SeaPlane = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane")).Object;
+	SeaMesh = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/VFX/Rocket/SM_RocketFarSea.SM_RocketFarSea")).Object;
+	HazeMesh = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/VFX/Rocket/SM_RocketHaze.SM_RocketHaze")).Object;
+	HazeMaterial = ConstructorHelpers::FObjectFinder<UMaterialInterface>(TEXT("/Game/Art/VFX/Rocket/M_RocketHaze.M_RocketHaze")).Object;
 	SeaMaterial = ConstructorHelpers::FObjectFinder<UMaterialInterface>(TEXT("/Game/Art/VFX/Rocket/M_RocketFarSea.M_RocketFarSea")).Object;
 }
 
@@ -238,6 +247,7 @@ void ARocketFlightView::PutBack()
 		}
 	}
 	bDomeMoved = false;
+	SetGlint(1.f);
 }
 
 // ---------------------------------------------------------------------------------------------------------- who flies
@@ -324,7 +334,7 @@ void ARocketFlightView::FindSky()
 		break;
 	}
 
-	// The sea goes on: four planes round the island's own one, in the same light
+	// The sea goes on round the island's own one, in the same light
 	const UStaticMeshComponent* Sea = nullptr;
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It && !Sea; ++It)
 	{
@@ -334,33 +344,67 @@ void ARocketFlightView::FindSky()
 			Sea = Mesh;
 		}
 	}
-	if (!Sea || !SeaPlane)
+	if (!Sea)
 	{
 		return;
 	}
-	const FBox Has = Sea->Bounds.GetBox();
-	const double Z = Has.Max.Z;
-	const FBox2D Strips[] = {
-		FBox2D(FVector2D(-FarSeaReach, Has.Max.Y), FVector2D(FarSeaReach, FarSeaReach)),
-		FBox2D(FVector2D(-FarSeaReach, -FarSeaReach), FVector2D(FarSeaReach, Has.Min.Y)),
-		FBox2D(FVector2D(-FarSeaReach, Has.Min.Y), FVector2D(Has.Min.X, Has.Max.Y)),
-		FBox2D(FVector2D(Has.Max.X, Has.Min.Y), FVector2D(FarSeaReach, Has.Max.Y)) };
-	for (const FBox2D& Strip : Strips)
+	const FVector Middle = Sea->Bounds.Origin;
+	SeaHeight = Middle.Z;
+	FarSea = AddSkyPart(SeaMesh, SeaMaterial, Middle + FVector(0.0, 0.0, 30.0), SeaMeshScale);
+	if (FarSea)
 	{
-		UStaticMeshComponent* Plane = NewObject<UStaticMeshComponent>(this);
-		Plane->SetMobility(EComponentMobility::Movable);
-		Plane->SetStaticMesh(SeaPlane);
-		Plane->SetMaterial(0, SeaMaterial ? SeaMaterial.Get() : Sea->GetMaterial(0));
-		Plane->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Plane->SetCastShadow(false);
-		Plane->SetCanEverAffectNavigation(false);
-		Plane->bAffectDistanceFieldLighting = false;
-		Plane->bAffectDynamicIndirectLighting = false;
-		Plane->LightingChannels = Sea->LightingChannels;
-		const FVector2D Size = Strip.GetSize(), Middle = Strip.GetCenter();
-		Plane->SetWorldTransform(FTransform(FQuat::Identity, FVector(Middle.X, Middle.Y, Z), FVector(Size.X / 100.0, Size.Y / 100.0, 1.0)));
-		Plane->RegisterComponent();
-		FarSea.Add(Plane);
+		FarSea->LightingChannels = Sea->LightingChannels;
+		FarSea->MarkRenderStateDirty();
+	}
+	Haze = AddSkyPart(HazeMesh, HazeMaterial, GetActorLocation(), HazeDistance / HazeMeshRadius);
+}
+
+UStaticMeshComponent* ARocketFlightView::AddSkyPart(UStaticMesh* Mesh, UMaterialInterface* Material, const FVector& At, double Scale)
+{
+	if (!Mesh || !Material)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Mesh);
+	UMaterialInstanceDynamic* Own = UMaterialInstanceDynamic::Create(Material, this);
+	HazeLooks.Add(Own);
+	C->SetMaterial(0, Own);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetCanEverAffectNavigation(false);
+	C->bAffectDistanceFieldLighting = false;
+	C->bAffectDynamicIndirectLighting = false;
+	C->SetWorldTransform(FTransform(FQuat::Identity, At, FVector(Scale)));
+	C->RegisterComponent();
+	return C;
+}
+
+void ARocketFlightView::SetGlint(float Share)
+{
+	const AIslandAtmosphereController* Of = Atmosphere.Get();
+	if (Of && Glints.Num() == 0)
+	{
+		for (const ADirectionalLight* Light : { Of->SunLight.Get(), Of->MoonLight.Get() })
+		{
+			if (ULightComponent* Beam = Light ? Light->GetLightComponent() : nullptr)
+			{
+				Glints.Emplace(Beam, Beam->SpecularScale);
+			}
+		}
+	}
+	if (Share == Glint || (FMath::Abs(Share - Glint) < 0.02f && Share > 0.f && Share < 1.f))
+	{
+		return;
+	}
+	Glint = Share;
+	for (const TPair<TWeakObjectPtr<ULightComponent>, float>& Entry : Glints)
+	{
+		if (ULightComponent* Beam = Entry.Key.Get())
+		{
+			Beam->SetSpecularScale(Entry.Value * Share);
+		}
 	}
 }
 
@@ -394,6 +438,23 @@ void ARocketFlightView::TickSky(const FRYFlightState& Flight)
 	}
 
 	const FVector Eye = GetActorLocation();
+	SetGlint(1.f - FMath::SmoothStep(static_cast<float>(GlintFrom), static_cast<float>(GlintUntil), static_cast<float>(Flight.Height)));
+	{
+		// The rim of the sea against the level of the eye: where a line from the eye touches the falling part
+		const double Above = FMath::Max(0.0, Eye.Z - SeaHeight);
+		const double Slope = (FMath::Sqrt(SeaFlat * SeaFlat + 2.0 * SeaBend * Above) - SeaFlat) / SeaBend;
+		const float Daylight = Of->SunLight && Of->SunLight->GetLightComponent() ? FMath::Clamp(Of->SunLight->GetLightComponent()->Intensity / 3.5f, 0.f, 1.f) : 0.f;
+		const FLinearColor Glow = FMath::Lerp(HazeNight, HazeDay, Daylight) * FMath::SmoothStep(0.05f, 0.75f, Flight.Space);
+		for (UMaterialInstanceDynamic* Air : HazeLooks)
+		{
+			Air->SetScalarParameterValue(TEXT("Slope"), static_cast<float>(Slope));
+			Air->SetVectorParameterValue(TEXT("Glow"), Glow);
+		}
+		if (Haze)
+		{
+			Haze->SetWorldLocation(Eye);
+		}
+	}
 	AStaticMeshActor* Dome = Of->NightStarDome;
 	UStaticMeshComponent* Stars = Dome ? Dome->GetStaticMeshComponent() : nullptr;
 	if (!bDomeMoved)
@@ -416,6 +477,9 @@ void ARocketFlightView::TickSky(const FRYFlightState& Flight)
 		{
 			Dome->SetActorHiddenInGame(false);
 			Stars->SetVisibility(true);
+			// G-297: they come out as the sky turns black, and there is no air before the low ones
+			Stars->SetCustomPrimitiveDataFloat(0, FMath::Max(Of->GetStarLight(), FMath::SmoothStep(0.15f, 0.75f, Flight.Space)));
+			Stars->SetCustomPrimitiveDataFloat(1, Flight.Space);
 		}
 	}
 	auto Carry = [&Eye, Of](AStaticMeshActor* Disc, const ALight* Light, const FVector& Scale, double Near)
