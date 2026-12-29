@@ -649,10 +649,10 @@ int32 UCOMP_PrisonerTools::GetHooks(int32 Level)
 	return Row ? FMath::Clamp(Row->Hooks, 1, MostHooks) : 1;
 }
 
-int32 UCOMP_PrisonerTools::GetBagDepth(int32 Level)
+int32 UCOMP_PrisonerTools::GetBagSlots(int32 Level)
 {
 	const FToolUpgradeRow* Row = LevelRow(Level);
-	return Row ? FMath::Clamp(Row->BagDepth, 1, 50) : 1;
+	return Row ? FMath::Clamp(Row->BagSlots, 1, 12) : 3;
 }
 
 const TCHAR* UCOMP_PrisonerTools::GetNameOfLeveled(int32 ToolIndex)

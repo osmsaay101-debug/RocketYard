@@ -20,7 +20,7 @@ namespace
 	constexpr double PocketDown = -59.0;
 	const FVector2D ToolSize(260.0, 420.0);
 	constexpr double ToolDown = 410.0;  // of the tool's picture: where the pocket's upper edge crosses it
-	const FVector2D BagCell(1068.0 * BagSize / UCOMP_PrisonerStash::MaxContrabandSlots, 206.0 * BagSize); // make_ui_kit_g215.py, 'Bag': the seams of the lining
+	const FVector2D BagLining(1068.0 * BagSize, 206.0 * BagSize); // make_ui_kit_g215.py, 'Bag': inside the seams of the lining. G-305: its slots share it
 
 	/** How large the tool is drawn and how deep it is in its pocket */
 	const FVector2D PocketFit[] = { FVector2D(1.0, 85.0), FVector2D(0.68, 78.0), FVector2D(1.0, 60.0), FVector2D(1.0, 12.0) };
@@ -90,29 +90,39 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	Close->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleCloseInventoryClicked);
 	Put(Close, InBag(595.0, -330.0), FVector2D(52.0, 48.0));
 
-	// An older save can hold more than the four: then every cell gets smaller
+	// The more slots, the narrower they are
 	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("ContrabandFit"));
 	Fit->SetStretch(EStretch::ScaleToFit);
 	Fit->SetStretchDirection(EStretchDirection::DownOnly);
-	Put(Fit, InBag(0.0, 164.0), FVector2D(BagCell.X * UCOMP_PrisonerStash::MaxContrabandSlots, BagCell.Y));
+	Put(Fit, InBag(0.0, 164.0), BagLining);
 	BagGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("ContrabandGrid"));
 	Fit->AddChild(BagGrid);
-	while (ContrabandSlots.Num() < UCOMP_PrisonerStash::MaxContrabandSlots)
-	{
-		AddBagCell();
-	}
 }
 
 void UWBP_MainHUDBase::AddBagCell()
 {
 	const int32 i = ContrabandSlots.Num();
 	USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SecretCellSize_%d"), i));
-	CellSize->SetWidthOverride(BagCell.X);
-	CellSize->SetHeightOverride(BagCell.Y);
-	BagGrid->AddChildToUniformGrid(CellSize, i / UCOMP_PrisonerStash::MaxContrabandSlots, i % UCOMP_PrisonerStash::MaxContrabandSlots);
+	CellSize->SetHeightOverride(BagLining.Y);
+	BagGrid->AddChildToUniformGrid(CellSize, 0, i);
 
 	UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("SecretCellOv_%d"), i));
 	CellSize->AddChild(CellOverlay);
+
+	if (i > 0)
+	{
+		// the seam between this slot and the one before
+		const FVector2D SeamSize = FVector2D(24.0, 206.0) * BagSize;
+		UImage* Seam = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("SecretCellSeam_%d"), i));
+		Seam->SetBrush(RYKit::Picture(TEXT("Seam"), SeamSize));
+		Seam->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Seam->SetRenderTranslation(FVector2D(-0.5 * SeamSize.X, 0.0));
+		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(Seam))
+		{
+			S->SetHorizontalAlignment(HAlign_Left);
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+	}
 
 	UImage* CellIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("SecretCellIcon_%d"), i));
 	CellIcon->SetVisibility(ESlateVisibility::Collapsed);
@@ -125,6 +135,7 @@ void UWBP_MainHUDBase::AddBagCell()
 	// G-237: what it is called, on the lower edge of the cell
 	UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellName_%d"), i), FString(), 12, RYStyle::TextMain);
 	CellName->SetAutoWrapText(false);
+	CellName->SetJustification(ETextJustify::Center);
 	CellName->SetVisibility(ESlateVisibility::Collapsed);
 	UScaleBox* NameFit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), *FString::Printf(TEXT("SecretCellNameFit_%d"), i));
 	NameFit->SetStretch(EStretch::ScaleToFit);
@@ -135,7 +146,7 @@ void UWBP_MainHUDBase::AddBagCell()
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
 		S->SetVerticalAlignment(VAlign_Bottom);
-		S->SetPadding(FMargin(8.f, 0.f, 8.f, 3.f));
+		S->SetPadding(FMargin(6.f, 0.f, 6.f, 3.f));
 	}
 
 	UBorder* QtyTag = RYKit::PaperTag(WidgetTree, *FString::Printf(TEXT("SecretCellTag_%d"), i), FString(), 13, false, i % 2 ? 3.f : -3.f);
@@ -476,7 +487,7 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 
 	// Extra cells only while an older save still fills them; they go one by one as he empties them
 	const int32 BagSlots = Stash->GetBagSlots();
-	const int32 Depth = Stash->GetBagDepth();
+	const double CellWidth = BagLining.X / FMath::Max(1, BagSlots);
 	while (BagGrid && ContrabandSlots.Num() < BagSlots)
 	{
 		AddBagCell();
@@ -489,6 +500,10 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		FInventorySlotWidgets& W = ContrabandSlots[i];
 		if (W.RootWidget)
 		{
+			if (USizeBox* Cell = Cast<USizeBox>(W.RootWidget))
+			{
+				Cell->SetWidthOverride(CellWidth);
+			}
 			W.RootWidget->SetVisibility(i < BagSlots ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 		const FInventoryItemData* Item = Stash->FindItemAtSlot(i);
@@ -524,19 +539,25 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		}
 		if (W.IconImage)
 		{
+			W.IconImage->SetDesiredSizeOverride(FVector2D(FMath::Min(CellWidth, bModel ? 124.0 : 80.0)));
 			W.IconImage->SetVisibility(Item ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 		if (W.QtyText)
 		{
-			// G-238: how many of the pieces that fit there; in a bag of one a piece needs no number
+			// G-305: only what an older save has brought lies on each other
 			const int32 Pieces = Item ? FMath::Max(1, Item->Quantity) : 0;
-			const FString Count = Pieces > 0 && Depth > 1 ? FString::Printf(TEXT("%d/%d"), Pieces, Depth) : Pieces > 1 ? FString::Printf(TEXT("x%d"), Pieces) : FString();
+			const FString Count = Pieces > 1 ? FString::Printf(TEXT("x%d"), Pieces) : FString();
 			W.QtyText->SetText(FText::FromString(Count));
 			W.QtyText->GetParent()->SetVisibility(Count.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		}
 		if (W.NameText)
 		{
-			W.NameText->SetText(!Item ? FText::GetEmpty() : Item->DisplayName.IsEmpty() ? FText::FromName(Item->ItemId) : Item->DisplayName);
+			FString Name = !Item ? FString() : Item->DisplayName.IsEmpty() ? Item->ItemId.ToString() : Item->DisplayName.ToString();
+			if (int32 Gap = INDEX_NONE; CellWidth < 140.0 && Name.FindLastChar(TEXT(' '), Gap))
+			{
+				Name[Gap] = TEXT('\n'); // in a narrow slot two lines are larger than one
+			}
+			W.NameText->SetText(FText::FromString(Name));
 			W.NameText->SetVisibility(Item ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 	}

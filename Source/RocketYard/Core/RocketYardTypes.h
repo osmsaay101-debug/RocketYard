@@ -151,16 +151,20 @@ struct ROCKETYARD_API FQuotaDayScalingRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
+	/** G-289: what the base amounts (they are for one prisoner) are multiplied by for 1, 2, 3 ... prisoners */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	TArray<float> TeamFactors = { 1.f, 1.9f, 2.75f, 3.6f, 4.4f, 5.2f, 5.95f, 6.7f };
+
 	/** What the base amounts are multiplied by on day 1, 2, 3 ... */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
-	TArray<float> FirstDays = { 1.f, 1.2f, 1.45f, 1.75f, 2.05f };
+	TArray<float> FirstDays = { 1.f, 1.1f, 1.2f, 1.3f, 1.4f };
 
 	/** Added for every day after those */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
-	float LaterDayStep = 0.25f;
+	float LaterDayStep = 0.1f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
-	float MaxMultiplier = 3.5f;
+	float MaxMultiplier = 2.f;
 
 	/** A team whose tools are at this level on average gets ToolLevelStep more to do, and once more for each level above it */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")

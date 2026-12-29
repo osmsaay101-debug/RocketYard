@@ -6,6 +6,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RY_PersistTypes.h"
+#include "Core/RYEconomy.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Environment/SeaWaterVolume.h"
@@ -89,24 +90,23 @@ bool UCOMP_PrisonerStash::HasRoomFor(const FInventoryItemData& Item) const
 	{
 		return true; // G-89: into the hands or before his feet
 	}
-	return RoomFor(Item.ItemId) >= FMath::Max(1, Item.Quantity);
+	return GetRoom() >= FMath::Max(1, Item.Quantity);
 }
 
-int32 UCOMP_PrisonerStash::GetBagDepth() const
+int32 UCOMP_PrisonerStash::GetBagCapacity() const
 {
 	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
-	return UCOMP_PrisonerTools::GetBagDepth(Prisoner ? Prisoner->GetToolLevel(UCOMP_PrisonerTools::Bag) : 1);
+	return UCOMP_PrisonerTools::GetBagSlots(Prisoner ? Prisoner->GetToolLevel(UCOMP_PrisonerTools::Bag) : 1) + (bHasXRayProofBag ? FMath::Max(0, FRYEconomyRow::Get().XRayBagSlots) : 0);
 }
 
-int32 UCOMP_PrisonerStash::RoomFor(FName ItemId) const
+int32 UCOMP_PrisonerStash::GetRoom() const
 {
-	const int32 Depth = GetBagDepth();
-	int32 Room = FMath::Max(0, MaxContrabandSlots - SecretStash.Num()) * Depth;
+	int32 Pieces = 0;
 	for (const FInventoryItemData& It : SecretStash)
 	{
-		Room += It.ItemId == ItemId ? FMath::Max(0, Depth - FMath::Max(1, It.Quantity)) : 0;
+		Pieces += FMath::Max(1, It.Quantity);
 	}
-	return Room;
+	return FMath::Max(0, GetBagCapacity() - Pieces);
 }
 
 void UCOMP_PrisonerStash::EnsureValidSlots()
@@ -351,7 +351,7 @@ void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhe
 	FInventoryItemData Rest = Item;
 	Rest.Quantity = FMath::Max(1, Rest.Quantity);
 	Rest.SlotIndex = -1;
-	// G-238: so many of the rest as a place takes, with their share of the cracks
+	// So many of the rest, with their share of the cracks
 	auto Split = [&Rest](int32 Count)
 	{
 		FInventoryItemData Part = Rest;
@@ -361,19 +361,13 @@ void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhe
 		Rest.Cracks -= Part.Cracks;
 		return Part;
 	};
-	const int32 Depth = bEvenWhenFull ? MAX_int32 : GetBagDepth();
-	for (FInventoryItemData& It : SecretStash)
+	for (int32 Room = bEvenWhenFull ? 0 : GetRoom(); Room > 0 && Rest.Quantity > 0; --Room)
 	{
-		if (Rest.Quantity > 0 && It.ItemId == Item.ItemId && It.Quantity < Depth)
-		{
-			const FInventoryItemData Part = Split(Depth - FMath::Max(1, It.Quantity));
-			It.Quantity = FMath::Max(1, It.Quantity) + Part.Quantity;
-			It.Cracks += Part.Cracks;
-		}
+		SecretStash.Add(Split(1)); // G-305: a slot for every piece
 	}
-	while (Rest.Quantity > 0 && (bEvenWhenFull || SecretStash.Num() < MaxContrabandSlots))
+	if (bEvenWhenFull)
 	{
-		SecretStash.Add(Split(Depth));
+		SecretStash.Add(Split(Rest.Quantity));
 	}
 	EnsureValidSlots();
 	if (Rest.Quantity > 0)
@@ -388,7 +382,8 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	{
 		return;
 	}
-	// G-77: a save from before can hold nine kinds: they all stay until he takes them out, only nothing new fits
+	// G-77, G-305: a save from before can hold more: it all stays until he takes it out, only nothing new fits
+	bHasXRayProofBag = Record.bHasXRayProofBag;
 	SecretStash = Record.SecretStash;
 	EnsureValidSlots();
 	// and a basket as well: its goods lie before him now, the contraband of a stuffed fish comes out
@@ -416,7 +411,6 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 		}
 	}
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
-	bHasXRayProofBag = Record.bHasXRayProofBag;
 	bHasSoilVacuum = Record.bHasSoilVacuum;
 	bHasChainSaw = Record.bHasChainSaw;
 	bHasFishingNet = Record.bHasFishingNet;
@@ -625,30 +619,9 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, 
 	}
 
 	// Target slot is occupied
-	if (Items[ToIdx].ItemId == Items[FromIdx].ItemId)
+	if (MoveQty >= SourceQty)
 	{
-		// Merge into target stack, as far as it has room (G-238)
-		MoveQty = FMath::Min(MoveQty, GetBagDepth() - FMath::Max(1, Items[ToIdx].Quantity));
-		if (MoveQty <= 0)
-		{
-			return;
-		}
-		const int32 MovedCracks = FMath::RoundToInt(static_cast<float>(Items[FromIdx].Cracks) * MoveQty / SourceQty);
-		Items[ToIdx].Cracks += MovedCracks;
-		Items[FromIdx].Cracks -= MovedCracks;
-		Items[ToIdx].Quantity += MoveQty;
-		if (MoveQty >= SourceQty)
-		{
-			Items.RemoveAt(FromIdx);
-		}
-		else
-		{
-			Items[FromIdx].Quantity = SourceQty - MoveQty;
-		}
-	}
-	else if (MoveQty >= SourceQty)
-	{
-		// Swap slots when moving full stack onto a different item
+		// G-305: pieces do not go onto each other, they change places
 		Items[FromIdx].SlotIndex = ToSlot;
 		Items[ToIdx].SlotIndex = FromSlot;
 	}

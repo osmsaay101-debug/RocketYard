@@ -3,7 +3,7 @@
 import unreal
 PATH = "/Game/Data/DT_QuotaPenalty"
 ROW = {"CarryOverFraction": 1.0, "CarryOverCapFraction": 1.0, "RewardCutStreak": 2, "RewardCutBoatPayMultiplier": 0.75,
-       "EnergyCutStreak": 3, "EnergyCutMultiplier": 0.8, "LoseStreak": 5, "AllInSolitaryLoseMinPlayers": 2}
+       "EnergyCutStreak": 3, "EnergyCutMultiplier": 0.8, "LoseStreak": 5}
 struct = unreal.load_object(None, "/Script/RocketYard.QuotaPenaltyRow")
 dt = unreal.load_asset(PATH)
 if dt is None:

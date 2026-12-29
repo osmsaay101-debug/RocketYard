@@ -629,7 +629,7 @@ CELLS = {
     5: [wall_o("worldmap", 1.72, 1.74, 0.012), wall_l("handbill", 3.60, 1.66, 0.03), at("bench", 3.665, 3.02, 0, "in"), at("tea", 3.66, 3.36, 0.420, "in"), at("boots", 0.36, 3.72, 0, "L")],
     6: [wall_o("dartboard", 0.82, 1.72), wall_o("face", 1.80, 1.66, 0.04), at("locker", 3.70, 2.70, 0, "in"), at("tins", 3.70, 2.88, 0.386, "in"), at("kilim", 1.72, 3.25, 0, 0.06)],
     7: shelf("spoonshelf", 4.38, 1.52, ("clock", -0.13, 0.15), ("opentin", 0.12, 0)) + [wall_o("island", 1.80, 1.68, -0.03), wall_l("tally", 3.60, 1.60, 0.03), at("suitcase", 3.665, 2.70, 0, "in"), at("chess", 3.665, 2.72, 0.181, "in")],
-    8: [wall_o("cage", 3.40, 2.26), wall_o("rocket", 1.86, 1.66, 0.02), at("desk", 3.665, 3.52, 0, "in"), at("oillamp", 3.74, 3.78, 0.660, "in"), at("chair", 3.14, 3.46, 0, "L"), at("dumbbell", 1.25, 1.95, 0, 0.12)],
+    8: [wall_o("cage", 3.40, 2.26), wall_o("rocket", 1.86, 1.66, 0.02), at("desk", 3.665, 3.52, 0, "in"), at("oillamp", 3.74, 3.78, 0.660, "in"), at("chair", 3.14, 3.46, 0, "L")],                # G-300: the tin dumbbell behind the bars seemed to hang in the air
 }
 FREE = [("mop", (-8.56, -1.18, 0.016), 0.0), ("rules", (7.7025, 2.35, 1.70), 0.0)]        # corridor: far end; the wall that looks to the entrance
 FLOOR = 0.016                                                                # top of the floor tiles

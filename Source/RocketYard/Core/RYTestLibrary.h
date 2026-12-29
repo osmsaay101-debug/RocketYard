@@ -259,6 +259,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static FString RecordForTest(ACH_Prisoner* Prisoner, bool bFill);
 
+	/** G-286 (server): the prisoner is caught; Number 1..8 gives him that cell first, 0 leaves him his own. Returns the number of his cell */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static int32 LockUpForTest(ACH_Prisoner* Prisoner, int32 Number = 0);
+
 	/** G-175, server: seconds he still has to sit in the solitary cell */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	static float GetSolitaryLeftForTest(ACH_Prisoner* Prisoner);

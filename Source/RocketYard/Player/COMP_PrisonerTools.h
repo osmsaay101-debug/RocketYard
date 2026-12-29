@@ -39,8 +39,8 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelPace = 1.f;
 	/** G-86, the rod: how many hooks hang on the line at this level: at most so many fish come with one cast */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Hooks = 1;
-	/** G-238, the belt bag: how many pieces one of its places holds at this level */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BagDepth = 1;
+	/** G-305, the belt bag: how many slots it has at this level, each for one piece */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BagSlots = 3;
 };
 
 /**
@@ -218,8 +218,8 @@ public:
 	/** G-86: FToolUpgradeRow::Hooks of this rod level (1 at the first) */
 	static constexpr int32 MostHooks = 6;
 	static int32 GetHooks(int32 Level);
-	/** G-238: so many pieces one place of the belt bag holds at this level */
-	static int32 GetBagDepth(int32 Level);
+	/** G-305: so many slots the belt bag has at this level */
+	static int32 GetBagSlots(int32 Level);
 	/** G-239: everything the bench makes better, the basket and the bag too, as in "Önce kazman son seviye olmalı" */
 	static const TCHAR* GetNameOfLeveled(int32 ToolIndex);
 	/** SM_Tool_Bag_L1..L4 */

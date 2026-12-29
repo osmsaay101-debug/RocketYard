@@ -27,9 +27,10 @@ int32 URocketYardScalingLibrary::GetTeamPrice(const UObject* WorldContextObject,
 	return FRYEconomyRow::Get().GetTeamPrice(TablePrice, GetTeamSize(WorldContextObject));
 }
 
-float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
+float URocketYardScalingLibrary::GetTeamQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Prisoners)
 {
-	return FRYEconomyRow::Get().GetTeamFactor(PlayerCount);
+	const int32 Known = Scaling.TeamFactors.Num();
+	return Known == 0 ? static_cast<float>(FMath::Clamp(Prisoners, 1, MaxPlayers)) : Scaling.TeamFactors[FMath::Clamp(Prisoners, 1, Known) - 1];
 }
 
 float URocketYardScalingLibrary::GetDayQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Day)

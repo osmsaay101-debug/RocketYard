@@ -989,25 +989,25 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Kurallar ve denge
 
-- [ ] **G-286** Hücreye düşmek oyunu bitirmesin, herkes kendi hücresine kapatılsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-286** Hücreye düşmek oyunu bitirmesin, herkes kendi hücresine kapatılsın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`CheckAllInSolitary`), `Core/RY_PersistTypes.h`, `Activities/SolitaryCell.*`
   - **Sorun:** (2026-12-29, ekip) İki kişiden itibaren herkes aynı anda hücredeyse oyun kaybediliyor ve kayıt siliniyor. Yakalanan herkes 8. odadaki tek hücreye atılıyor.
   - **Yapılacak:** Hücreye düşmekle kaybetme kalkar, kayıt silinmez. Yakalanan oyuncu 8. odaya değil, kendi odasına kapatılır; kapı ve kilit oyunu orada çalışır. Oda ile oyuncu eşleşmesi yoksa eklenir, sekiz oyuncuya yeter.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] İki oyuncu aynı anda hücredeyken oyun sürüyor, kayıt duruyor.
-    - [ ] Her oyuncu kendi odasında kapalı kalıyor, süre bitince ya da kilidi açınca çıkıyor.
-    - [ ] Sonradan katılan ve kayıttan dönen oyuncunun da kendi odası var.
+    - [x] Derleme geçiyor.
+    - [x] İki oyuncu aynı anda hücredeyken oyun sürüyor, kayıt duruyor.
+    - [x] Her oyuncu kendi odasında kapalı kalıyor, süre bitince ya da kilidi açınca çıkıyor.
+    - [x] Sonradan katılan ve kayıttan dönen oyuncunun da kendi odası var.
 
-- [ ] **G-287** İlk gece gemi gelmesin, sonra her gece farklı iki gemi gelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-287** İlk gece gemi gelmesin, sonra her gece farklı iki gemi gelsin — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`PickNightBoats`), `DT_NightBoats`
   - **Sorun:** (2026-12-29, ekip) Gemiler ilk geceden geliyor, hangi gece kimin geleceği belli değil. Kara Borsa gelmeyince roket parçası ve sandalye alınamıyor.
   - **Yapılacak:** 1. gece iskele boş kalır. 2. geceden başlayarak her gece birbirinden farklı iki gemi gelir, aynı ikili üst üste gelmez. Kara Borsa iki gecede bir kesin gelir (2., 4., 6. gece).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] 1. gece hiç gemi yok.
-    - [ ] 20 gecelik denemede her gece iki farklı gemi var, Kara Borsa hiç aksamıyor, öteki gemilerin hepsi geliyor.
-    - [ ] Kayıttan dönünce sıra bozulmuyor.
+    - [x] Derleme geçiyor.
+    - [x] 1. gece hiç gemi yok.
+    - [x] 20 gecelik denemede her gece iki farklı gemi var, Kara Borsa hiç aksamıyor, öteki gemilerin hepsi geliyor.
+    - [x] Kayıttan dönünce sıra bozulmuyor.
 
 - [ ] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.h`, `Core/GS_IslandState.h`, `Core/RYEconomy.h`
@@ -1015,35 +1015,37 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Yapılacak:** Yol, iş, kota ve gece süreleri hesaplanır, yeni gündüz ve gece süresi önerilir. Onaydan sonra uygulanır; süreler tek yerden okunur. Kota (G-289) ve kazanç yeni süreye göre ayarlanır.
   - **Bitti sayılır:**
     - [ ] Hesap yazıldı, yeni süreleri kullanıcı onayladı.
-    - [ ] Derleme geçiyor, süreler tek yerden okunuyor.
+    - [x] Derleme geçiyor, süreler tek yerden okunuyor.
     - [ ] Işık, gemi, gardiyan ve sayaç yeni sürelere uyuyor.
+  - ⚠️ Kısmen: hesap yazıldı (`docs/tasarim/ekonomi_g172.md`, bölüm 8), öneri 20 / 1 / 8 dakika ve gecede 4 parça. Kullanıcının onayı bekleniyor; süreler hâlâ 36 / 1 / 14. Onaydan sonra yalnız `DT_Economy` değişir.
 
-- [ ] **G-289** Kota oynayan kişi sayısına göre ayarlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-289** Kota oynayan kişi sayısına göre ayarlansın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/RYEconomy.h`, `DT_DailyQuotas`, `DT_QuotaDayScaling`
   - **Sorun:** (2026-12-29, ekip) Tek kişiye 1. gün 20 odun, 10 taş, 16 mısır, 7 balık düşüyor, yetişmiyor. Her ek kişi kotayı %65 artırıyor; kota beşinci güne kadar iki katına çıkıyor.
   - **Yapılacak:** 1'den 8'e kadar her kişi sayısı için bir günde yapılabilecek iş hesaplanır, kota ona göre ayarlanır. Tek kişi de rahatça bitirebilir. Gün süresi (G-288) belli olunca yapılır.
   - **Bitti sayılır:**
-    - [ ] 1–8 kişi için kota tablosu yazıldı ve gün süresine sığıyor.
-    - [ ] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
-    - [ ] Derleme geçiyor.
+    - [x] 1–8 kişi için kota tablosu yazıldı ve gün süresine sığıyor.
+    - [x] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
+    - [x] Derleme geçiyor.
 
 - [ ] **G-290** Gardiyanın düşmesi çok zor olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.cpp`, `DT_GuardRules`
   - **Sorun:** (2026-12-29, ekip) Kovalayan gardiyan çok sık tökezliyor: her kovalamada ilk seferinde kesin düşüyor, sonra birkaç saniyede bir %45 ihtimalle yine düşüyor.
   - **Yapılacak:** Kendiliğinden düşme çok ender olur; ihtimal ve aralık tablodan okunur. Oyuncunun kurduğu tuzakların etkisi ayrıca gözden geçirilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
+  - ⚠️ Kısmen: kovalama başına düşme ihtimali hesapla en çok %2 (tablodan); oyunda on kovalama sayılmadı.
 
-- [ ] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `DT_ToolUpgrades`, `UI/` (çanta), `Core/RY_PersistTypes.h`
   - **Sorun:** (2026-12-29, kullanıcı) Çanta hep 4 gözlü; geliştirince göz sayısı değil, bir göze sığan aynı eşya artıyor (1, 2, 3, 5). X-Ray çantası yer eklemiyor.
   - **Yapılacak:** Çanta 3 gözle başlar, her göz bir parça alır. Tezgâhta geliştirdikçe göz artar, son seviyede 7 olur. X-Ray Korumalı Çanta bir göz daha ekler: tam gelişmiş çantayla 8. Sayılar tablodan okunur. Eski kayıtta fazla eşya varsa silinmez, yalnız yenisi girmez.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Çanta 3 parçayla başlıyor, son seviyede 7, X-Ray çantasıyla 8 parça alıyor.
-    - [ ] Çanta penceresi 3'ten 8'e kadar her sayıda düzgün görünüyor.
-    - [ ] Eski kayıt açılınca eşya kaybolmuyor; misafir oyuncuda da aynı.
+    - [x] Derleme geçiyor.
+    - [x] Çanta 3 parçayla başlıyor, son seviyede 7, X-Ray çantasıyla 8 parça alıyor.
+    - [x] Çanta penceresi 3'ten 8'e kadar her sayıda düzgün görünüyor.
+    - [x] Eski kayıt açılınca eşya kaybolmuyor; misafir oyuncuda da aynı.
 
 ##### Anlatma ve tuşlar
 
@@ -1123,50 +1125,50 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Yerler ve eşyalar
 
-- [ ] **G-298** Mısır kulübesinin içi aydınlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-298** Mısır kulübesinin içi aydınlansın — ✅ 2026-12-29 · Kişi 3 · 209fa124 · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main` (betikle), `Tools/Blender/build_workzones_g35_farm.py`
   - **Sorun:** (2026-12-29, ekip) Mısır kulübesinin içi çok karanlık.
   - **Yapılacak:** İçeriye uygun bir ışık konur.
   - **Bitti sayılır:**
-    - [ ] Gündüz ve akşam resminde içerideki eşyalar seçiliyor.
-    - [ ] Çizim süresi belirgin artmadı.
+    - [x] Gündüz ve akşam resminde içerideki eşyalar seçiliyor.
+    - [x] Çizim süresi belirgin artmadı.
 
-- [ ] **G-299** Hippi teknesinde otların yerine hippi süsleri — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-299** Hippi teknesinde otların yerine hippi süsleri — ✅ 2026-12-29 · Kişi 3 · adf20dab · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_stoner_g50.py`
   - **Sorun:** (2026-12-29, ekip) Teknenin içinde otlar duruyor.
   - **Yapılacak:** Otlar kalkar, yerlerine hippi sembolleri gelir (barış işareti, çiçekler, batik kumaş gibi).
   - **Bitti sayılır:**
-    - [ ] Teknede ot kalmadı, yerleri boş durmuyor.
-    - [ ] Yeni süsler ayrıntılı ve öteki eşyalarla aynı tarzda.
+    - [x] Teknede ot kalmadı, yerleri boş durmuyor.
+    - [x] Yeni süsler ayrıntılı ve öteki eşyalarla aynı tarzda.
 
-- [ ] **G-300** Havada kalan eşyalar: soba borusu, balık kulübesindeki toplar, hücre koridoru — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-300** Havada kalan eşyalar: soba borusu, balık kulübesindeki toplar, hücre koridoru — ✅ 2026-12-29 · Kişi 3 · c7c38b26 · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_props_g267.py`, `Tools/Blender/build_workzones_g35_fish.py`, `Map_Island_Main` (betikle)
   - **Sorun:** (2026-12-29, ekip) Mancave'de (gizli atölye) sobanın borusu duvara girmiyor, havada bitiyor. Balık kulübesinde teknenin üstündeki toplar havada. Hücre koridorunda havada halter gibi gri bir şey var.
   - **Yapılacak:** Boru duvara bağlanır, toplar yerine oturur, koridordaki nesne bulunup düzeltilir ya da kaldırılır.
   - **Bitti sayılır:**
-    - [ ] Üç yerin yakın resminde havada duran bir şey yok.
+    - [x] Üç yerin yakın resminde havada duran bir şey yok.
 
-- [ ] **G-301** Hücre kapısı ayrıntılansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-301** Hücre kapısı ayrıntılansın — ✅ 2026-12-29 · Kişi 3 · d3288c45 · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** tek kişilik hücrenin kapı modeli
   - **Sorun:** (2026-12-29, ekip) Kapı düz gri, üstünde boş bir sarı plaka var.
   - **Yapılacak:** Kapı yanındaki odalarla aynı kaliteye getirilir, boş plaka kalkar. Kapının nerede kullanılacağı G-286'ya bağlı, ondan sonra yapılır.
   - **Bitti sayılır:**
-    - [ ] Yakın resimde kapı yandaki odaların kapısıyla aynı kalitede, boş plaka yok.
+    - [x] Yakın resimde kapı yandaki odaların kapısıyla aynı kalitede, boş plaka yok.
 
-- [ ] **G-302** Helikopterin bıraktığı yükün dokusu düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-302** Helikopterin bıraktığı yükün dokusu düzelsin — ✅ 2026-12-29 · Kişi 3 · 97b05b7a · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_rocket_delivery_g216.py`
   - **Sorun:** (2026-12-29, ekip) Yükün örtüsünde simsiyah bir kare var.
   - **Yapılacak:** Örtünün dokusu onarılır.
   - **Bitti sayılır:**
-    - [ ] Yükün dört yanından resimde siyah kare ya da bozuk doku yok.
+    - [x] Yükün dört yanından resimde siyah kare ya da bozuk doku yok.
 
-- [ ] **G-303** Kantindeki sigaralar uydurma marka taşısın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
+- [x] **G-303** Kantindeki sigaralar uydurma marka taşısın — ✅ 2026-12-29 · Kişi 3 · 1bacee85 · PR #245
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_canteen_g115.py`, `build_dorm_canteen_g125.py`, `build_smoking_g126.py`, kantin adları
   - **Sorun:** (2026-12-29, ekip) "Samsun" ve "Maltepe" gerçek marka adı.
   - **Yapılacak:** Dünyada hiçbir yerde olmayan, tercihen Türkçe parodi adlar konur. Adlar internetten aranarak kontrol edilir. Paketin resmi de gerçek pakete benzemez.
   - **Bitti sayılır:**
-    - [ ] Pakette, rafta ve ekranda gerçek marka adı kalmadı.
-    - [ ] Yeni adların her biri arandı, aynı adda marka bulunmadı.
+    - [x] Pakette, rafta ve ekranda gerçek marka adı kalmadı.
+    - [x] Yeni adların her biri arandı, aynı adda marka bulunmadı.
 
 ##### Bunlar bitince hatırlatılacak
 

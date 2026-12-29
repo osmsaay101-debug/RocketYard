@@ -11,17 +11,21 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** The phases of a day, in seconds (G-174: the day three times, the night twice as long as before) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float DaySeconds = 2160.f;
+	/** The phases of a day, in seconds. The table is the one place they are changed (G-288); these stand in where it is not read yet */
+	static constexpr float UsualDay = 2160.f;
+	static constexpr float UsualEvening = 60.f;
+	static constexpr float UsualNight = 840.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float EveningSeconds = 60.f;
+	float DaySeconds = UsualDay;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float NightSeconds = 840.f;
+	float EveningSeconds = UsualEvening;
 
-	/** G-204: the team's goals (rocket parts, daily quota) stand in the tables for one prisoner; each further one adds this part of them */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float NightSeconds = UsualNight;
+
+	/** G-204: the rocket parts' prices stand in the tables for one prisoner; each further one adds this part of them */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float MorePerPrisoner = 0.65f;
 
@@ -51,6 +55,17 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	/** G-239: so many rocket parts he sells the whole team in one night */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 PartsPerNight = 3;
+
+	/** G-287: the first night on which boats come, and the black market on every so many-th night from then on */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 FirstBoatNight = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 MarketEveryNights = 2;
+
+	/** G-305: so many pieces more the X-ray proof bag holds */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 XRayBagSlots = 1;
 
 	/** Contraband plants in the corn field, and how long a picked one takes to grow again */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")

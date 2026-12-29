@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYQuotaDaysTest, "RocketYard.QuotaDays", EAuto
 bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 {
 	const TCHAR* const Prefix = TEXT("RYQuotaDaysTest");
-	const TMap<FName, int32> Base = { { TEXT("Wood"), 20 }, { TEXT("Stone"), 10 }, { TEXT("Hay"), 16 }, { TEXT("Fish"), 7 } };
+	const TMap<FName, int32> Base = { { TEXT("Wood"), 12 }, { TEXT("Stone"), 6 }, { TEXT("Hay"), 10 }, { TEXT("Fish"), 4 } };
 	FRYTestIsland::Clean(Prefix);
 	TArray<FResourceQuotaEntry> Saved;
 	{
@@ -21,10 +21,10 @@ bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 		{
 			return false;
 		}
-		const float Players = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetTeamSize(Island.World));
+		const float Players = URocketYardScalingLibrary::GetTeamQuotaMultiplier(Island.GM->GetQuotaDayScaling(), 1);
 		const auto Own = [&Base, Players](FName Id, float Day) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Base.FindRef(Id)) * (Players * Day))); };
 
-		const TPair<int32, float> Days[] = { { 1, 1.f }, { 2, 1.2f }, { 3, 1.45f }, { 4, 1.75f }, { 5, 2.05f }, { 6, 2.3f }, { 10, 3.3f }, { 11, 3.5f }, { 20, 3.5f } };
+		const TPair<int32, float> Days[] = { { 1, 1.f }, { 2, 1.1f }, { 3, 1.2f }, { 4, 1.3f }, { 5, 1.4f }, { 6, 1.5f }, { 10, 1.9f }, { 11, 2.f }, { 20, 2.f } };
 		for (const TPair<int32, float>& Day : Days)
 		{
 			Island.State->CurrentDay = Day.Key;
@@ -51,7 +51,7 @@ bool FRYQuotaDaysTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("the second day"), Island.State->CurrentDay, 2);
 		for (const FResourceQuotaEntry& Entry : Island.State->DailyQuotas)
 		{
-			TestEqual(FString::Printf(TEXT("%s with yesterday's"), *Entry.ResourceId.ToString()), Entry.TargetAmount, Own(Entry.ResourceId, 1.2f) + Own(Entry.ResourceId, 1.f));
+			TestEqual(FString::Printf(TEXT("%s with yesterday's"), *Entry.ResourceId.ToString()), Entry.TargetAmount, Own(Entry.ResourceId, 1.1f) + Own(Entry.ResourceId, 1.f));
 		}
 		Saved = Island.State->DailyQuotas;
 		TestTrue(TEXT("the island is saved"), Island.GM->SaveIslandNow());

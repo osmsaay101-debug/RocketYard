@@ -1,11 +1,12 @@
 """
-G-50: "Stoner" - painted hippie houseboat: bamboo, tie-dye awning, plant jungle, beanbags, lanterns. Shared parts: build_ship_mafia_g50.py.
+G-50: "Stoner" - painted hippie houseboat: bamboo, tie-dye awning, flowers, beanbags, lanterns. Shared parts: build_ship_mafia_g50.py.
 
   blender -b --factory-startup --python-exit-code 1 -P Tools/Blender/build_ship_stoner_g50.py -- [pictures: all | none | names...] [fast]
 
 Plan (metres in the frame, waterline 0.25, pier top 1.15):
   x -7.2 .. 7.5, half beam 2.92    main deck and cabin floor 0.80    ceiling 3.26    terrace 3.42
   opening x 1.60 .. 3.10 on both sides, right in front of the bamboo counter (x 4.15 .. 4.80) under the awning; the trader looks aft
+  G-299: no plant on board that could be taken for weed. In their places: records and a player, a toy bus, sand jars, peace signs, dream catchers, macrame, beads, flowers
   cabin x -6.7 .. -1.9 with its door in the front wall, stairs along the port side (foot x 1.45, top x -1.75) to the terrace on its roof
 """
 import os
@@ -53,11 +54,11 @@ def flower(a, r, tint, eye=YELLOW, petals=7, slot=PAINT, d=0.004):
     a.disc((0, 0, d + 0.003), r * 0.27, r * 0.27, slot, eye, seg=10)
 
 
-def peace(a, r, t, slot, tint):
+def peace(a, r, t, slot, tint, seg=22, sides=6):
     """Peace sign in the plane x-z of a."""
-    a.ring((0, 0, 0), r, t, slot, tint, 22, 6, axis="y")
+    a.ring((0, 0, 0), r, t, slot, tint, seg, sides, axis="y")
     for q in (math.pi / 2, -math.pi / 2, -math.pi * 0.25, -math.pi * 0.75):
-        a.pipe([(0, 0, 0), (r * math.cos(q), 0, r * math.sin(q))], t * 0.9, slot, tint, 6)
+        a.pipe([(0, 0, 0), (r * math.cos(q), 0, r * math.sin(q))], t * 0.9, slot, tint, sides)
 
 
 def tiedye(u, v, turns=1.6, arms=1):
@@ -111,15 +112,299 @@ def beanbag(k, c, r, tint, yaw=0.0, tint2=None):
     k.sheet_of(rows, FABRIC, tint, outward=a.p((0, 0, r * 0.2)), tints=lambda j, i: shade(tint if (i // 2) % 2 else tint2, 1.0))
 
 
-def jar(a, c, r=0.055, h=0.15, fill=LIME, lid=WHITE):
+def nub(k, p, r, slot, tint, seg=5, squash=1.0):
+    """Small bead: two pyramids with soft shading, 2 x seg triangles."""
+    b, o = len(k.v), k.some()
+    p = V(p)
+    P = [p - V((0, 0, r * squash))] + [p + V((r * math.cos(TAU * i / seg), r * math.sin(TAU * i / seg), 0)) for i in range(seg)] + [p + V((0, 0, r * squash))]
+    for i, q in enumerate(P):
+        k.v.append(q)
+        k.uv.append((o[0] + r * i, o[1] + q.z))
+        k.uv1.append((0.0, 0.0))
+        k.col.append((*tint, 1.0))
+    for i in range(seg):
+        m, n = b + 1 + i, b + 1 + (i + 1) % seg
+        for f in ((b, n, m), (b + seg + 1, m, n)):
+            k.f.append(f)
+            k.slot.append(SLOTS.index(slot))
+            k.smooth.append(True)
+
+
+def sand_jar(a, c, r=0.055, h=0.15, tints=RAINBOW, lid=OAK, seed=0, string=True):
+    """Glass jar with layers of coloured sand and a cork."""
     b = a.at(c)
-    b.lathe([(0, 0.004), (r * 0.92, 0.006), (r * 0.94, h * 0.72), (0, h * 0.76)], (0, 0, 0), FABRIC, fill, 9)
-    b.lathe([(r, 0.0), (r * 1.03, 0.01), (r * 1.03, h * 0.82)], (0, 0, 0), GLASS, (0.62, 0.76, 0.68), 9) if False else None
-    b.lathe([(r * 0.95, h * 0.70), (r * 1.0, h * 0.74), (r * 0.9, h * 0.86)], (0, 0, 0), GLASS, (0.70, 0.80, 0.76), 9)
-    b.lathe([(r * 0.98, h * 0.84), (r * 0.98, h), (0, h * 1.02)], (0, 0, 0), BRASS, lid, 9)
-    for i in range(4):
-        w = i * 1.7
-        b.ball((r * 0.80 * math.cos(w), r * 0.80 * math.sin(w), h * (0.18 + 0.14 * i)), r * 0.30, FABRIC, shade(fill, 1.25 if i % 2 else 0.7), 5)
+    m, rows, col = len(tints), [], []
+    for j in range(m + 1):
+        z = lambda i: h * 0.74 * j / m + (0.009 * math.sin(2 * TAU * i / 8 + j * 1.9 + seed) if 0 < j < m else 0.0)
+        row = [b.p((r * math.cos(TAU * i / 8), r * math.sin(TAU * i / 8), z(i))) for i in range(9)]
+        for t in ((j - 1,) if j == m else (0,) if j == 0 else (j - 1, j)):
+            rows.append(row)
+            col.append(tints[t])
+    a.k.sheet_of(rows, FABRIC, W1, outward=b.p((0, 0, h * 0.4)), tints=lambda j, i: col[j])
+    b.lathe([(r * 1.0, h * 0.73), (r * 1.02, h * 0.78), (r * 0.80, h * 0.88), (r * 0.80, h * 0.92)], (0, 0, 0), GLASS, (0.70, 0.80, 0.76), 8)
+    b.lathe([(r * 0.70, h * 0.90), (r * 0.76, h * 1.04), (0, h * 1.05)], (0, 0, 0), DECK, lid, 8)
+    if string:
+        b.ring((0, 0, h * 0.89), r * 0.82, 0.004, FABRIC, WHITE, 8, 3)
+
+
+def bloom(k, p, d, r, tint, eye=YELLOW, petals=7, cup=0.22):
+    """Flower head that looks along d; its petals are cupped and have a back."""
+    a = At(k, p, rot=V(d).normalized().to_track_quat("Z", "Y").to_matrix())
+    for i in range(petals):
+        w = TAU * i / petals
+        c, s = math.cos(w), math.sin(w)
+        rows = [[a.p(((x * c - y * s) * r, (x * s + y * c) * r, z * r)) for y in (-b, b)] for x, b, z in ((0.12, 0.05, 0.0), (0.68, 0.23, cup * 0.55), (1.0, 0.10, cup))]
+        e = 1.0 if i % 2 else 0.88
+        k.sheet_of(rows, FABRIC, tint, n=a.R @ V((0, 0, 1)), tints=lambda j, _: shade(tint, e * (0.70, 1.0, 1.1)[j]))
+        k.sheet_of(rows[::2], FABRIC, tint, n=a.R @ V((0, 0, -1)), tints=lambda j, _: shade(tint, e * (0.6, 0.85)[j]))
+    a.lathe([(0.25 * r, 0.02 * r), (0.19 * r, 0.16 * r), (0, 0.21 * r)], (0, 0, 0), FABRIC, eye, 6)
+
+
+def blooms(k, c, h, seed, tints, n=8, spread=0.18, r=0.07, look=None):
+    """Bunch of flowers that grows out of c: stems, heads, a few round leaves. look: the way the heads lean."""
+    q, c = random.Random(seed), V(c)
+    for i in range(n):
+        w = 2.4 * i + q.uniform(-0.2, 0.2)
+        e = V((math.cos(w), math.sin(w), 0)) * spread * math.sqrt((i + 0.3) / n)
+        t = c + e + V((0, 0, h * q.uniform(0.86, 1.0) * (1 - 0.30 * i / n)))
+        k.pipe([c + e * 0.25, c + e * 0.55 + V((0, 0, (t.z - c.z) * 0.55)), t], 0.007, FABRIC, shade(LEAF, q.uniform(0.8, 1.2)), 4)
+        bloom(k, t, e.normalized() * 0.55 + V((0, 0, 0.8)) + V(look or (0, 0, 0)), r * q.uniform(0.85, 1.15), tints[i % len(tints)], ORANGE if tints[i % len(tints)] == YELLOW else YELLOW)
+        if i % 2:
+            leaf(k, c + e * 0.3 + V((0, 0, h * 0.08)), (math.cos(w + 0.9), math.sin(w + 0.9), 0.9), h * 0.42, h * 0.16, shade(LEAF, q.uniform(0.8, 1.25)), 1.3, 3)
+
+
+def flowerpot(k, c, h, seed, tints, pot=RUST, band=WHITE, potr=0.14, n=9, look=None):
+    """Painted clay pot with a band of dots, full of flowers."""
+    c = V(c)
+    k.lathe([(0, 0), (potr * 0.78, 0), (potr, potr * 1.45), (potr * 1.12, potr * 1.47), (potr * 1.12, potr * 1.8), (potr * 0.94, potr * 1.8), (potr * 0.92, potr * 1.60)], c, STEEL, pot, 12)
+    At(k, c).disc((0, 0, potr * 1.62), potr * 0.93, potr * 0.93, FABRIC, lin("#3A2A1C", 1.2), seg=12)
+    k.lathe([(potr * 0.885, potr * 0.55), (potr * 0.90, potr * 0.57), (potr * 0.958, potr * 1.02), (potr * 0.945, potr * 1.04)], c, PAINT, band, 12)
+    for i in range(9):
+        w = TAU * (i + 0.5) / 9
+        nub(k, c + V((potr * 0.92 * math.cos(w), potr * 0.92 * math.sin(w), potr * 0.80)), potr * 0.14, PAINT, RAINBOW[i % 7], 6)
+    blooms(k, c + V((0, 0, potr * 1.62)), h, seed, tints, n, potr * 1.45, potr * 0.52, look)
+
+
+def feather(k, p, d, side, L, w, tint, tip):
+    """Hangs from p along d; side = across it."""
+    p, d, side = V(p), V(d).normalized(), V(side).normalized()
+    nn = d.cross(side)
+    rows = []
+    for t, b in ((0.0, 0.05), (0.14, 0.62), (0.45, 1.0), (0.76, 0.82), (1.0, 0.04)):
+        q = p + d * L * t + nn * L * 0.10 * t * t
+        rows.append([q - side * w / 2 * b - d * L * 0.05 * b, q + nn * 0.002, q + side * w / 2 * b - d * L * 0.05 * b])
+    k.sheet_of(rows, FABRIC, tint, n=nn, two=True, tints=lambda j, i: shade(tip if j > 2 else tint, 0.72 if i == 1 else 1.05))
+
+
+def catcher(k, c, r, yaw, ring=RUST, tints=(PINK, YELLOW, TEAL), n=8, tail=0.9):
+    """Dream catcher: wound hoop, woven net, beads and feathers. It hangs across x of yaw and looks along y."""
+    a = At(k, c, yaw)
+    a.ring((0, 0, 0), r, r * 0.065, FABRIC, ring, 18, 5, axis="y")
+    for i in range(6):                                           # winding
+        w = TAU * (i + 0.5) / 6
+        a.pipe([(r * math.cos(w + q), 0, r * math.sin(w + q)) for q in (-0.12, 0.12)], r * 0.080, FABRIC, tints[i % len(tints)], 5)
+    at = lambda q, w: (q * r * math.cos(w), 0, q * r * math.sin(w))
+    R = (0.97, 0.76, 0.54, 0.34, 0.17)
+    for m in range(4):                                           # every round hangs in the middle of the one before
+        P = []
+        for i in range(n):
+            P += [at(R[m], TAU * (i + 0.5 * m) / n), at(R[m + 1], TAU * (i + 0.5 * m + 0.5) / n)]
+        a.pipe(P, max(0.0022, r * 0.011), FABRIC, WHITE, 3, closed=True)
+    a.ball((0, 0, 0), r * 0.10, BRASS, GOLD, 8)
+    a.ring((0, 0, 0), r * 0.17, r * 0.018, BRASS, GOLD, 9, 3, axis="y")
+    for i in range(3):
+        nub(k, a.p(at(0.54, TAU * (i * 3 + 1) / n)), r * 0.060, PAINT, tints[i % len(tints)], 6)
+    a.pipe([(0, 0, r), (0, 0, r * 1.55)], 0.005, FABRIC, WHITE, 4)
+    for i, q in enumerate((-0.80, -0.42, 0.0, 0.42, 0.80)):
+        z = -math.sqrt(1 - q * q) * r
+        L = r * tail * (1.0 - 0.42 * abs(q))
+        a.pipe([(q * r, 0, z), (q * r, 0, z - L * 0.55)], 0.0035, FABRIC, WHITE, 3)
+        nub(k, a.p((q * r, 0, z - L * 0.28)), r * 0.065, PAINT, tints[i % len(tints)], 6)
+        nub(k, a.p((q * r, 0, z - L * 0.50)), r * 0.080, BRASS if i % 2 else PAINT, GOLD if i % 2 else SKY, 6)
+        feather(k, a.p((q * r, 0, z - L * 0.52)), (0, 0, -1), a.R @ Matrix.Rotation(0.35 * (i - 2), 3, "Z") @ V((1, 0, 0)), r * 0.95, r * 0.30, WHITE if i % 2 else tints[i // 2], tints[(i // 2 + 1) % len(tints)] if i % 2 else shade(tints[i // 2], 0.5))
+
+
+def macrame(k, a, b, h, n, tint=WHITE, bead=RUST):
+    """Knotted cord work that hangs from a-b, longest in the middle."""
+    a, b = V(a), V(b)
+    z = h * 0.17
+    at = lambda i, j: a.lerp(b, min(1.0, max(0.0, (i + 0.5 * (j % 2)) / n))) - V((0, 0, z * j))
+    for j in range(3):
+        k.pipe([at(i // 2 + (i % 2 and j % 2), j + i % 2) for i in range(2 * n + 1)], 0.0042, FABRIC, tint, 3)
+        for i in range(n):
+            nub(k, at(i, j + 1), 0.0125, FABRIC, shade(tint, 0.9), 4)
+    for i in range(n):
+        p = at(i, 3)
+        t = (i + 0.5) / n
+        L = (h - 3 * z) * (0.45 + 0.55 * math.sin(math.pi * t)) * (1.0 if i % 2 else 0.8)
+        k.pipe([p, p - V((0, 0, L))], 0.0075, FABRIC, shade(tint, 0.95 if i % 2 else 0.82), 4, r2=0.013)
+        if i % 3 == 1:
+            nub(k, p - V((0, 0, 0.022)), 0.018, PAINT, bead, 6)
+
+
+def beads(k, p, L, seed, tints=RAINBOW, gap=0.068):
+    """String of wooden beads."""
+    p = V(p)
+    k.pipe([p, p - V((0, 0, L))], 0.0028, FABRIC, WHITE, 3)
+    for i in range(max(1, int(L / gap))):
+        q = i + seed
+        nub(k, p - V((0, 0, L - gap * i - 0.01)), (0.021, 0.014, 0.017)[q % 3], (PAINT, VARNISH, PAINT)[q % 3], tints[(q * 2 + seed) % len(tints)] if q % 3 != 1 else BAM, 5, (1.0, 1.5, 1.0)[q % 3])
+
+
+def chimes(k, c, r=0.09, n=6):
+    """Wind chime of brass tubes under a painted disc."""
+    c = V(c)
+    k.lathe([(0, -0.012), (r * 1.15, -0.012), (r * 1.15, 0.006), (0, 0.012)], c, VARNISH, RUST, 12)
+    k.pipe([c, c + V((0, 0, 0.20))], 0.004, FABRIC, WHITE, 3)
+    for i in range(n):
+        w = TAU * i / n
+        p = c + V((r * math.cos(w), r * math.sin(w), -0.07))
+        k.pipe([p + V((0, 0, 0.07)), p], 0.002, FABRIC, WHITE, 3)
+        k.pipe([p, p - V((0, 0, 0.20 + 0.035 * i))], 0.011, BRASS, GOLD if i % 2 else CHROME, 6, caps=True)
+    k.pipe([c, c - V((0, 0, 0.42))], 0.002, FABRIC, WHITE, 3)
+    k.lathe([(0, -0.012), (0.045, -0.008), (0.045, 0.008), (0, 0.012)], c - V((0, 0, 0.21)), VARNISH, BAM2, 9)
+    bloom(k, c - V((0, 0, 0.45)), (0.3, 1, 0), 0.06, PINK, petals=6)
+
+
+def cloth_roll(k, p, d, r, L, tints):
+    """Rolled up cloth: the layers show at its ends."""
+    P, col = [], []
+    edge = [(0.0, 0), (0.30, 1), (0.62, 0), (1.0, 1)]
+    for z in (0.0, L):
+        ring = []
+        for (q0, _), (q1, t) in zip(edge, edge[1:]):
+            ring += [(q0 * r, z, t), (q1 * r, z, t)]
+        ring = ring if z == 0 else ring[::-1]
+        if z:
+            m = len(tints)
+            for i in range(m):
+                P += [(r * (1.0 if 0 < i else 0.98), L * i / m), (r, L * (i + 1) / m)]
+                col += [tints[i]] * 2
+        P += [(q, w) for q, w, _ in ring]
+        col += [tints[0] if t else shade(tints[1], 0.8) for _, _, t in ring]
+    k.lathe(P, p, FABRIC, W1, 8, V(d).normalized().to_track_quat("Z", "Y").to_matrix(), tints=lambda j: col[j])
+    a = At(k, p, rot=V(d).normalized().to_track_quat("Z", "Y").to_matrix())
+    a.ring((0, 0, L * 0.62), r * 1.01, 0.006, FABRIC, WHITE, 8, 3)
+
+
+def pinwheel(k, p, d, r, t1, t2):
+    """Paper windmill at p that looks along d."""
+    a = At(k, p, rot=V(d).normalized().to_track_quat("Z", "Y").to_matrix())
+    for i in range(8):
+        w = TAU * i / 8
+        at = lambda q, u, z: a.p((q * r * math.cos(w + u), q * r * math.sin(w + u), z * r))
+        k.sheet_of([[at(0.05, 0, 0.0), at(0.05, 0.6, 0.05)], [at(0.62, -0.05, 0.0), at(0.55, 0.62, 0.20)], [at(1.0, 0.0, 0.0), at(0.80, 0.50, 0.24)]], FABRIC, t2 if i % 2 else t1, n=a.R @ V((0, 0, 1)), two=True)
+    a.ball((0, 0, 0.10 * r), 0.13 * r, PAINT, YELLOW, 8)
+
+
+def peace_stand(k, c, r, yaw, tint, wood=OAK):
+    """Peace sign on a turned foot."""
+    a = At(k, c, yaw)
+    a.lathe([(0, 0), (r * 0.55, 0), (r * 0.55, r * 0.10), (r * 0.40, r * 0.16), (r * 0.14, r * 0.22), (r * 0.12, r * 0.34)], (0, 0, 0), VARNISH, wood, 12)
+    peace(a.at((0, 0, r * 1.38)), r, r * 0.095, PAINT, tint, 20, 5)
+    return a.at((0, 0, r * 1.38))
+
+
+def toy_bus(a, low=ORANGE, top=WHITE):
+    """Round little camper bus out of tin, 0.56 long, front at +x."""
+    A, B, K, n = 0.28, 0.115, 0.35, 20
+    pane = (0.055, 0.12, 0.15)
+    f = lambda w: math.copysign(abs(w) ** K, w)
+    loop = lambda sa, sb, z: [a.p((A * sa * f(math.cos(TAU * i / n)), B * sb * f(math.sin(TAU * i / n)), z)) for i in range(n + 1)]
+    nose = lambda y, sa=1.0: A * sa * (1 - min(1.0, abs(y) / B) ** (2 / K)) ** (K / 2)
+    mid = a.p((0, 0, 0.16))
+    a.k.sheet_of([loop(*q) for q in ((0, 0, 0.045), (0.93, 0.90, 0.045), (0.985, 0.97, 0.06), (1, 1, 0.10), (1, 1, 0.168))], PAINT, low, outward=mid)
+    a.k.sheet_of([loop(*q) for q in ((1, 1, 0.168), (0.985, 0.975, 0.172), (0.955, 0.92, 0.235), (0.93, 0.88, 0.262), (0.86, 0.80, 0.283), (0.70, 0.62, 0.294), (0, 0, 0.299))], PAINT, top, outward=mid)
+    a.k.pipe(loop(1.004, 1.01, 0.168)[:-1], 0.0045, BRASS, CHROME, 4, closed=True)
+    v = lambda z: 0.012 + 0.092 * ((z - 0.07) / 0.098) ** 1.25                     # the light V on the nose
+    Z_ = (0.070, 0.095, 0.120, 0.145, 0.166)
+    a.k.sheet_of([[a.p((nose(v(z) * q / 3) + 0.0025, v(z) * q / 3, z)) for q in range(-3, 4)] for z in Z_], PAINT, top, n=a.R @ V((1, 0, 0)))
+    for s in (-1, 1):
+        a.pipe([(nose(v(z)) + 0.003, s * v(z), z) for z in Z_], 0.0035, BRASS, CHROME, 4)
+        a.box((0.2675, s * 0.046, 0.206), (0.012, 0.078, 0.050), GLASS, pane, rot=(0, -0.13, s * 0.10), bevel=0)
+        a.box((-0.2655, s * 0.030, 0.206), (0.012, 0.058, 0.044), GLASS, pane, rot=(0, 0.13, -s * 0.03), bevel=0)
+        for x, w in ((-0.180, 0.082), (-0.085, 0.082), (0.010, 0.082), (0.120, 0.095)):
+            a.box((x, s * 0.1045, 0.206), (w, 0.012, 0.048), GLASS, pane, rot=(s * 0.09, 0, 0), bevel=0)
+        a.box((0.066, s * 0.1145, 0.115), (0.003, 0.004, 0.100), PAINT, shade(low, 0.45), bevel=0)      # joint and handle of the door
+        a.box((0.084, s * 0.1185, 0.150), (0.024, 0.006, 0.006), BRASS, CHROME, bevel=0)
+        a.lathe([(0.024, -0.012), (0.026, 0.006), (0.020, 0.011)], (0.272, s * 0.076, 0.105), BRASS, CHROME, 10, rot=(0, math.pi / 2, 0))
+        a.lathe([(0.021, 0.008), (0.012, 0.014), (0, 0.016)], (0.272, s * 0.076, 0.105), PAINT, lin("#FFF0C0", 1.25), 10, rot=(0, math.pi / 2, 0))
+        a.ball((-0.272, s * 0.085, 0.120), 0.012, PAINT, RUST, 6)
+        for x in (-0.165, 0.165):
+            a.lathe([(0.034, -0.02), (0.043, -0.012), (0.043, 0.012), (0.034, 0.02), (0, 0.02)], (x, s * 0.099, 0.043), FABRIC, LACQ, 10, rot=(math.pi / 2, 0, 0))
+            a.disc((x, s * 0.1195, 0.043), 0.028, 0.028, PAINT, top, n=(0, s, 0), seg=12)
+            a.lathe([(0.013, 0.0), (0.010, 0.006), (0, 0.008)], (x, s * 0.1195, 0.043), BRASS, CHROME, 8, rot=(-s * math.pi / 2, 0, 0))
+        side = Matrix((V((-s, 0, 0)), V((0, 0, 1)), V((0, s, 0)))).transposed()
+        for x, r, t, e in ((-0.215, 0.036, PINK, YELLOW), (-0.030, 0.046, YELLOW, RUST), (0.135, 0.030, WHITE, PURPLE)):
+            flower(At(a.k, a.p((x, s * 0.1155, 0.112)), rot=a.R @ side), r, t, e, 7)
+        peace(a.at((-0.115, s * 0.117, 0.112)), 0.032, 0.0045, PAINT, SKY, 12, 3)
+    for x in (-1, 1):
+        a.pipe([(x * 0.235, -0.122, 0.060), (x * 0.283, -0.092, 0.060), (x * 0.294, 0, 0.060), (x * 0.283, 0.092, 0.060), (x * 0.235, 0.122, 0.060)], 0.0085, BRASS, CHROME, 6, caps=True)
+    bloom(a.k, a.p((nose(0) + 0.007, 0, 0.128)), a.R @ V((1, 0, 0)), 0.030, YELLOW, ORANGE, 8, 0.12)
+    for x in (-0.13, 0.11):                                        # rack with a board and a case on the roof
+        a.pipe([(x, -0.078, 0.280), (x, -0.078, 0.312), (x, 0.078, 0.312), (x, 0.078, 0.280)], 0.0045, BRASS, CHROME, 4)
+    a.cushion((0.0, -0.036, 0.325), (0.44, 0.082, 0.018), VARNISH, SKY, seg=3)
+    a.box((0.0, -0.036, 0.3262), (0.40, 0.016, 0.0180), VARNISH, YELLOW, bevel=0)
+    a.box((-0.02, 0.044, 0.338), (0.13, 0.062, 0.042), VARNISH, RUST, bevel=0.007)
+    a.box((-0.02, 0.044, 0.338), (0.012, 0.065, 0.045), VARNISH, BAM2, bevel=0)
+
+
+def record_player(a, tint=PINK):
+    """Suitcase player, open, with a record on it; its front at +x."""
+    a.box((0.02, 0, 0.055), (0.32, 0.40, 0.11), PAINT, tint, bevel=0.014)
+    a.box((0.02, 0, 0.1105), (0.285, 0.365, 0.004), FABRIC, WHITE, bevel=0)
+    b = a.at((-0.150, 0, 0.115))
+    b.box((-0.022, 0, 0.150), (0.055, 0.40, 0.30), PAINT, tint, rot=(0, -0.10, 0), bevel=0.014)
+    b.box((0.008, 0, 0.151), (0.006, 0.35, 0.25), FABRIC, WHITE, rot=(0, -0.10, 0), bevel=0)
+    flower(At(a.k, b.p((0.0125, 0, 0.15)), rot=b.R @ Matrix.Rotation(-0.10, 3, "Y") @ Matrix((V((0, 1, 0)), V((0, 0, 1)), V((1, 0, 0)))).transposed()), 0.095, YELLOW, RUST, 8)
+    c = a.p((0.025, -0.035, 0.112))
+    g = (LACQ, shade(LACQ, 2.4))
+    P = [(0.150, 0.0), (0.150, 0.012)] + [(q, 0.012) for q in (0.148, 0.120, 0.120, 0.112, 0.112, 0.084, 0.084, 0.076, 0.076, 0.050)]
+    a.k.lathe(P, c, VARNISH, W1, 20, a.R, tints=lambda j: g[1] if j in (4, 5, 8, 9) else g[0])
+    a.k.lathe([(0.050, 0.0125), (0.018, 0.0125), (0.018, 0.0125), (0, 0.0125)], c, PAINT, W1, 14, a.R, tints=lambda j: ORANGE if j < 2 else YELLOW)
+    a.lathe([(0.005, 0.012), (0.004, 0.024), (0, 0.026)], (0.025, -0.035, 0.112), BRASS, CHROME, 6)
+    a.lathe([(0.026, 0), (0.024, 0.022), (0.010, 0.030), (0, 0.030)], (-0.085, 0.155, 0.112), BRASS, CHROME, 10)
+    a.pipe([(-0.085, 0.155, 0.146), (0.045, 0.145, 0.146), (0.090, 0.085, 0.136)], 0.0055, BRASS, CHROME, 5)
+    a.box((0.096, 0.077, 0.133), (0.034, 0.018, 0.012), PAINT, LACQ, rot=(0, 0.1, -0.9), bevel=0.003)
+    for i, t in enumerate((TEAL, YELLOW)):
+        a.lathe([(0.016, 0), (0.014, 0.014), (0, 0.016)], (0.135, 0.130 + 0.04 * i, 0.112), PAINT, t, 8)
+    for y in (-0.13, 0.13):
+        a.box((0.183, y, 0.095), (0.008, 0.030, 0.030), BRASS, GOLD, bevel=0.002)
+    a.pipe([(0.178, -0.055, 0.055), (0.205, -0.045, 0.055), (0.205, 0.045, 0.055), (0.178, 0.055, 0.055)], 0.007, VARNISH, DARKW, 5)
+
+
+def loudspeaker(a, h=0.54, tint=TEAL):
+    a.box((0, 0, h / 2), (0.24, 0.28, h), VARNISH, tint, bevel=0.012)
+    a.box((0.118, 0, h / 2), (0.012, 0.235, h - 0.05), FABRIC, lin("#C9A070", 1.2), bevel=0.003)
+    axis = (0, math.pi / 2, 0)
+    for z, r in ((h * 0.33, 0.098), (h * 0.76, 0.055)):
+        a.ring((0.126, 0, z), r, 0.008, BRASS, GOLD, 14, 4, axis="x")
+        a.lathe([(r * 0.95, 0.002), (r * 0.86, 0.013), (r * 0.74, 0.010), (r * 0.34, 0.001), (r * 0.30, 0.010), (0, 0.018)], (0.124, 0, z), FABRIC, shade(LACQ, 1.7), 14, rot=axis)
+    a.lathe([(0.013, 0), (0.011, 0.012), (0, 0.013)], (0.124, 0.075, h * 0.93), BRASS, GOLD, 8, rot=axis)
+
+
+def record_box(a, r):
+    """Open crate with records in their sleeves."""
+    a.box((0, 0, 0.012), (0.33, 0.40, 0.02), DECK, shade(OAK, 0.6), bevel=0)
+    for z in (0.055, 0.150):
+        for s in (-1, 1):
+            a.box((s * 0.165, 0, z), (0.018, 0.42, 0.080), DECK, shade(YELLOW, r.uniform(0.8, 1.05)), bevel=0.004)
+            a.box((0, s * 0.200, z), (0.33, 0.018, 0.080), DECK, shade(YELLOW, r.uniform(0.8, 1.05)), bevel=0.004)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            a.box((sx * 0.148, sy * 0.182, 0.10), (0.028, 0.028, 0.19), DECK, shade(YELLOW, 0.7), bevel=0)
+    T = [PURPLE, YELLOW, SKY, RUST, WHITE, TEAL, PINK, ORANGE, WHITE, PURPLE, YELLOW, PINK, TEAL]
+    for i, t in enumerate(T):
+        q = i / (len(T) - 1)
+        lean = lerp(-0.30, 0.10, q)
+        b = At(a.k, a.p((lerp(-0.085, 0.125, q), r.uniform(-0.015, 0.015), 0.024)), rot=a.R @ Matrix.Rotation(lean, 3, "Y"))
+        b.box((0, 0, 0.155 + 0.008 * (i % 3)), (0.007, 0.315, 0.315), FABRIC, t, bevel=0)
+        if i % 4 == 2:                                             # the record looks out
+            b.lathe([(0.148, -0.0012), (0.148, 0.0012)], (0, 0.012, 0.195), VARNISH, LACQ, 18, rot=(0, math.pi / 2, 0))
+            for s in (-1, 1):
+                b.disc((s * 0.0013, 0.012, 0.195), 0.148, 0.148, VARNISH, LACQ, n=(s, 0, 0), seg=18)
+    for j, t in enumerate((RUST, ORANGE, YELLOW, WHITE, SKY, PURPLE)):  # cover of the first one
+        b.disc((0.0042 + 0.0006 * j, 0, 0.175), 0.125 - 0.021 * j, 0.125 - 0.021 * j, FABRIC, t, n=(1, 0, 0), seg=16)
 
 
 def lava(a, c, light="#FF5AA0", s=1.0, metal=CHROME):
@@ -129,10 +414,10 @@ def lava(a, c, light="#FF5AA0", s=1.0, metal=CHROME):
     b.lathe([(0.030 * s, 0.335 * s), (0.022 * s, 0.38 * s), (0, 0.385 * s)], (0, 0, 0), BRASS, metal, 10)
 
 
-def mushroom(k, c, s, cap=RUST, glow=None, yaw=0):
+def mushroom(k, c, s, cap=RUST, glow=None, yaw=0, seg=12):
     a = At(k, c, yaw)
-    a.lathe([(0.30 * s, 0), (0.22 * s, 0.2 * s), (0.18 * s, 0.6 * s), (0.22 * s, 0.78 * s)], (0, 0, 0), FABRIC, WHITE, 9)
-    a.lathe([(0.20 * s, 0.70 * s), (0.62 * s, 0.66 * s), (0.66 * s, 0.76 * s), (0.50 * s, 1.0 * s), (0.25 * s, 1.14 * s), (0, 1.18 * s)], (0, 0, 0), GLOW if glow else PAINT, lin(glow) if glow else cap, 12)
+    a.lathe([(0.30 * s, 0), (0.22 * s, 0.2 * s), (0.18 * s, 0.6 * s), (0.22 * s, 0.78 * s)], (0, 0, 0), FABRIC, WHITE, seg * 3 // 4)
+    a.lathe([(0.20 * s, 0.70 * s), (0.62 * s, 0.66 * s), (0.66 * s, 0.76 * s), (0.50 * s, 1.0 * s), (0.25 * s, 1.14 * s), (0, 1.18 * s)], (0, 0, 0), GLOW if glow else PAINT, lin(glow) if glow else cap, seg)
     for i in range(6):
         w, q = i * 2.4, (0.50 if i % 2 else 0.30) * s
         a.disc((q * math.cos(w), q * math.sin(w), (1.03 if i % 2 else 1.135) * s), 0.075 * s, 0.075 * s, PAINT, WHITE, n=(math.cos(w) * (0.8 if i % 2 else 0.3), math.sin(w) * (0.8 if i % 2 else 0.3), 1), seg=7)
@@ -175,24 +460,6 @@ def hanging_pot(k, c, drop, seed, tint=LEAF, pot=ORANGE, L=0.34):
     for i in range(9):
         w = TAU * i / 9 + r.uniform(-0.2, 0.2)
         leaf(k, p + V((0, 0, 0.07)), (math.cos(w), math.sin(w), r.uniform(0.3, 1.1)), L * r.uniform(0.7, 1.4), 0.06, shade(tint, r.uniform(0.7, 1.3)), 2.0, 4)
-
-
-def herb(k, c, h, seed, tint=LEAF, pot=lin("#A5522F", 1.2), potr=0.13):
-    """Bushy plant with fingered leaves in a pot."""
-    r, c = random.Random(seed), V(c)
-    k.lathe([(0, 0), (potr * 0.75, 0), (potr, potr * 1.5), (potr * 1.1, potr * 1.5), (potr * 1.1, potr * 1.8), (potr * 0.9, potr * 1.8), (0, potr * 1.6)], c, STEEL, pot, 10)
-    o = c + V((0, 0, potr * 1.6))
-    k.pipe([o, o + V((0.01, 0, h * 0.95))], 0.012, FABRIC, shade(tint, 0.7), 5)
-    for j in range(5):
-        z = h * (0.22 + 0.17 * j)
-        for i in range(4 if j < 4 else 3):
-            w = TAU * i / 4 + j * 0.8 + r.uniform(-0.2, 0.2)
-            d = V((math.cos(w), math.sin(w), 0.45 + 0.2 * j))
-            q = o + V((0, 0, z)) + d.normalized() * 0.05
-            L = h * (0.42 - 0.05 * j)
-            for f in (-0.75, 0, 0.75):
-                e = Matrix.Rotation(f, 3, "Z") @ d
-                leaf(k, q, e, L * (1 if f == 0 else 0.72), L * 0.22, shade(tint, r.uniform(0.75, 1.3)), 0.8, 2)
 
 
 def spool(k, c, r=0.36, h=0.38, tint=OAK):
@@ -381,6 +648,11 @@ def counter(h):
                 p = c + V((r.uniform(-w * 0.36, w * 0.36), r.uniform(-0.40, 0.40), 0.53))
                 e = (r.uniform(-0.5, 0.5), r.uniform(-0.5, 0.5), 1.0)
                 leaf(h, p, e, r.uniform(0.5, 1.0), r.uniform(0.07, 0.15), shade(LEAF if i % 4 else lin("#6F8A2E", 1.2), r.uniform(0.6, 1.25)), r.uniform(0.8, 1.6), 4)
+            for i in range(4):                                   # G-299: flowers between the leaves
+                p = c + V((w * 0.26 * (-1) ** i, -0.30 + 0.20 * i, 0.53))
+                t = p + V((r.uniform(-0.12, 0.05), r.uniform(-0.05, 0.05), r.uniform(0.40, 0.68)))
+                h.pipe([p, p.lerp(t, 0.5) + V((0.02, 0, 0)), t], 0.008, FABRIC, LEAF, 4)
+                bloom(h, t, (-0.8, r.uniform(-0.4, 0.4), 0.8), r.uniform(0.075, 0.10), [PINK, WHITE, ORANGE, YELLOW, PURPLE][(i + int(x * 10) + s) % 5], RUST if i == 3 else YELLOW)
             h.solid(c + V((0, 0, 0.55)), (w + 0.04, y1 - 1.20, 1.10))
     # awning on bamboo posts
     P = {(x, s): V((x, s * y, z)) for x, y, z in ((3.32, 2.42, 3.62), (6.15, 1.62, 3.18)) for s in (-1, 1)}
@@ -464,18 +736,31 @@ def cabin(i):
     c_.ball((0.076, 0, -0.010), 0.013, PAINT, PINK, 5)
     b.pipe([(0.20, 0.22, 0.42), (0.20, 0.10, 0.42), (0.32, 0.08, 0.42), (0.46, 0.13, 0.43)], 0.026, FABRIC, dark, 6, caps=True)
     i.solid(b.p((0, 0, 0.25)), (1.85, 1.75, 0.5))
-    # rack of plants under a violet lamp
+    # shelf of treasures: records, player and loudspeaker below, the toy bus and lava lamps above, cloth rolls on top (G-299)
     a = At(i, (-6.36, -1.02, Z))
     for x in (-0.20, 0.20):
         for y in (-0.80, 0.80):
             a.box((x, y, 0.92), (0.05, 0.05, 1.84), DECK, OAK, bevel=0.006)
-    for z in (0.12, 0.98):
+    for z in (0.12, 0.98, 1.78):
         for q in range(3):
             a.box((-0.15 + 0.15 * q, 0, z), (0.14, 1.70, 0.03), DECK, shade(OAK, r.uniform(0.75, 1.1)), bevel=0.005)
-        a.box((0, 0, z + 0.79), (0.12, 1.4, 0.05), STEEL, WHITE, bevel=0.01)
-        a.box((0, 0, z + 0.76), (0.07, 1.3, 0.03), GLOW, lin("#C860FF", 0.8), bevel=0)
-        for q in range(4):
-            herb(i, a.p((0.0, -0.60 + 0.40 * q, z + 0.015)), r.uniform(0.34, 0.44), q + int(z * 10), shade([LEAF, lin("#5A8A3A", 1.3), lin("#7A5A9A", 1.2), LEAF][q], 1.1), [RUST, TEAL, YELLOW, PINK][(q + int(z)) % 4], 0.095)
+    loudspeaker(a.at((0.05, -0.60, 0.135), 8), 0.56, TEAL)
+    a.box((0.01, -0.165, 0.225), (0.36, 0.44, 0.18), PAINT, PURPLE, bevel=0.012)                    # the player stands on a painted chest
+    a.box((0.01, -0.165, 0.268), (0.372, 0.452, 0.012), BRASS, GOLD, bevel=0)
+    a.box((0.195, -0.165, 0.255), (0.012, 0.045, 0.055), BRASS, GOLD, bevel=0.003)
+    record_player(a.at((0.0, -0.165, 0.315)), PINK)
+    record_box(a.at((0.02, 0.44, 0.135), -6), r)
+    lava(a, (0.02, -0.66, 0.995), "#FF7A3A", 1.45, GOLD)
+    toy_bus(a.at((0.01, -0.235, 0.995), 72))
+    flowerpot(i, a.p((0.03, 0.235, 0.995)), 0.27, 3, [WHITE, PINK, WHITE, YELLOW], SKY, YELLOW, 0.075, 7, (0.35, 0, 0))
+    peace_stand(i, a.p((0.05, 0.475, 0.995)), 0.115, 78, YELLOW)
+    lava(a, (0.0, 0.69, 0.995), "#50D8C8", 1.20)
+    for q, (x, z, t) in enumerate(((-0.085, 0.080, [RUST, ORANGE, YELLOW, WHITE, TEAL]), (0.085, 0.080, [PURPLE, PINK, WHITE, SKY, PURPLE]), (0.0, 0.222, [TEAL, WHITE, YELLOW, PINK, RUST]))):
+        cloth_roll(i, a.p((x, -0.72 + 0.03 * q, 1.795 + z)), (0, 1, 0), 0.080, 0.74, t)
+    mushroom(i, a.p((0.02, 0.30, 1.795)), 0.21, glow="#FFA850")
+    mushroom(i, a.p((0.05, 0.56, 1.795)), 0.14, glow="#FF7A90")
+    bamboo(i, a.p((0.235, -0.83, 1.755)), a.p((0.235, 0.83, 1.755)), 0.013, seg=5)
+    macrame(i, a.p((0.238, -0.80, 1.750)), a.p((0.238, 0.80, 1.750)), 0.20, 15)
     i.solid(a.p((0, 0, 0.92)), (0.46, 1.70, 1.84))
     # kitchen along the starboard wall
     a = At(i, (-4.25, -2.13, Z), 0)
@@ -493,20 +778,27 @@ def cabin(i):
     k = a.at((0.18, 0.04, 0.885))
     k.lathe([(0.04, 0.0), (0.12, 0.03), (0.17, 0.10), (0.155, 0.10), (0.10, 0.04), (0, 0.035)], (0, 0, 0), VARNISH, OAK, 14)          # bowl of mushrooms
     for q in range(6):
-        mushroom(i, k.p((0.08 * math.cos(q * 1.1), 0.08 * math.sin(q * 1.1), 0.05)), 0.07, [RUST, ORANGE, PINK][q % 3])
+        mushroom(i, k.p((0.08 * math.cos(q * 1.1), 0.08 * math.sin(q * 1.1), 0.05)), 0.07, [RUST, ORANGE, PINK][q % 3], seg=8)
     for q in range(4):
         a.lathe([(0.032, 0), (0.036, 0.08), (0.030, 0.08), (0, 0.02)], (0.48 + 0.07 * (q % 2), -0.05 + 0.09 * (q // 2), 0.885), PAINT, RAINBOW[q + 1], 9)
     a.box((0, -0.12, 1.98), (1.50, 0.20, 0.035), DECK, OAK, bevel=0.006)
     x = -0.68
     q = 0
     while x < 0.7:
-        jar(a, (x, -0.11, 2.0), r.uniform(0.038, 0.05), r.uniform(0.11, 0.17), RAINBOW[(q * 3) % 7] if q % 2 else shade(LEAF, 1.1), [GOLD, CHROME, WHITE][q % 3])
-        x += 0.125
+        t = [RAINBOW[(q * 2 + m * (1 + q % 2)) % 7] if (q + m) % 4 else WHITE for m in range(5)]
+        sand_jar(a, (x, -0.11, 1.9975), r.uniform(0.045, 0.056), r.uniform(0.13, 0.19), t, OAK, q, False)
+        x += 0.148
         q += 1
-    for q in range(5):                                           # dried bunches under the shelf
-        p = a.p((-0.56 + 0.28 * q, -0.06, 1.95))
-        for m in range(5):
-            leaf(i, p, (0.4 * math.cos(m * 1.3), 0.4 * math.sin(m * 1.3), -1), 0.17, 0.05, shade([LEAF, PURPLE, lin("#A89A4A", 1.2)][q % 3], r.uniform(0.7, 1.1)), 0.1, 2)
+    # dyed cloth with a peace sign on the wall, strings of beads at the shelf
+    bamboo(i, a.p((-0.53, -0.150, 1.915)), a.p((0.53, -0.150, 1.915)), 0.013, seg=6)
+    nu, nv = 16, 12
+    rows = [[a.p((lerp(-0.47, 0.47, u / nu), -0.158 + 0.012 * (v / nv) ** 2, 1.915 - 0.60 * v / nv - 0.02 * math.sin(math.pi * u / nu) * v / nv)) for u in range(nu + 1)] for v in range(nv + 1)]
+    i.sheet_of(rows, FABRIC, W1, n=(0, 1, 0), tints=lambda v, u: tiedye(2 * u / nu - 1, 1.28 * v / nv - 0.64, 1.5))
+    fringe(i, rows[-1][0], rows[-1][-1], 9, 0.075, [WHITE, YELLOW, PINK], 0.0)
+    peace(a.at((0, -0.146, 1.61)), 0.185, 0.013, FABRIC, WHITE)
+    for s in (-1, 1):
+        for q in range(3):
+            beads(i, a.p((s * (0.575 + 0.055 * q), -0.035, 1.963)), (0.34, 0.25, 0.17)[q], q + 1, gap=0.048)
     i.solid(a.p((0, 0.0, 0.44)), (1.68, 0.52, 0.88))
     # low table from a cable drum, water pipe with hoses, beanbags round it
     t = V((-3.45, 1.35, Z))
@@ -548,13 +840,12 @@ def cabin(i):
     paper_lamp(i, (-3.65, 0.15, c0 - 0.12), 0.15, "#FFB860", 0.06)
     paper_lamp(i, (-5.05, -0.35, c0 - 0.12), 0.13, "#FF8A70", 0.08)
     paper_lamp(i, (-2.60, 0.85, c0 - 0.12), 0.12, "#FFD890", 0.10)
-    a = At(i, (-6.62, 1.05, Z + 2.08), -90)                      # dream catcher over the bed
-    a.ring((0, 0.03, 0), 0.20, 0.014, FABRIC, WHITE, 18, 5, axis="y")
-    for q in range(9):
-        w, w2 = TAU * q / 9, TAU * (q + 4) / 9
-        a.pipe([(0.2 * math.cos(w), 0.03, 0.2 * math.sin(w)), (0.2 * math.cos(w2), 0.03, 0.2 * math.sin(w2))], 0.003, FABRIC, WHITE, 3)
-    for q in (-0.12, 0, 0.12):
-        leaf(i, a.p((q, 0.04, -0.20 - 0.03 * (q == 0))), a.R @ V((0, 0.05, -1)), 0.24, 0.05, [PINK, YELLOW, TEAL][int(q * 10) % 3], 0.05, 2)
+    catcher(i, (-6.57, 1.05, Z + 2.06), 0.20, -90, RUST, (PINK, YELLOW, TEAL))                    # dream catcher over the bed
+    # curtain of beads in the door, short where one walks through
+    bamboo(i, (-2.01, -0.93, 2.985), (-2.01, 0.33, 2.985), 0.016, seg=6)
+    for q in range(21):
+        y = lerp(-0.90, 0.30, q / 20)
+        beads(i, (-2.01, y, 2.975), 0.15 + 1.45 * abs(q / 10 - 1) ** 4.5, q)
     for x, y, z, yaw, w, h_, t, kind in ((-1.96, 1.28, Z + 1.55, 90, 0.62, 0.84, PURPLE, 0), (-6.63, -0.02, Z + 1.35, -90, 0.40, 0.56, YELLOW, 1), (-1.96, 2.02, Z + 1.60, 90, 0.44, 0.60, ORANGE, 2)):
         a = At(i, (x, y, z), yaw)
         a.box((0, 0.006, 0), (w, 0.008, h_), FABRIC, t, bevel=0)
@@ -582,11 +873,12 @@ def shop(i):
     r = random.Random(12)
     a = At(i, (4.475, 0, Z), 180)
     top = 0.970
-    q = 0
-    for y in (-1.02, -0.88, -0.74):
-        for x in (-0.16, -0.02):
-            jar(a, (x, y, top), 0.058, 0.17 + 0.03 * (q % 2), [LEAF, lin("#7A5A9A", 1.2), lin("#C9A83A", 1.2), LIME][q % 4], [GOLD, WHITE, RUST][q % 3])
-            q += 1
+    for q, (x, y, h_) in enumerate(((-0.17, -0.86, 0.20), (-0.02, -0.89, 0.17), (-0.18, -0.71, 0.17), (-0.03, -0.735, 0.19))):
+        sand_jar(a, (x, y, top), 0.060, h_, [[PINK, WHITE, PURPLE, SKY, WHITE, TEAL], [YELLOW, ORANGE, RUST, PINK, WHITE], [SKY, WHITE, TEAL, YELLOW, ORANGE], [RUST, YELLOW, WHITE, PINK, PURPLE, SKY]][q], OAK, q)
+    b = a.at((-0.10, -1.055, top))                                 # flowers in a painted jug
+    b.lathe([(0, 0), (0.050, 0), (0.068, 0.045), (0.062, 0.095), (0.040, 0.135), (0.050, 0.165), (0.042, 0.165), (0, 0.13)], (0, 0, 0), PAINT, SKY, 12)
+    b.lathe([(0.0675, 0.035), (0.0700, 0.045), (0.0665, 0.072), (0.0645, 0.075)], (0, 0, 0), PAINT, WHITE, 12)
+    blooms(i, b.p((0, 0, 0.14)), 0.25, 8, [WHITE, PINK, YELLOW, WHITE, ORANGE], 8, 0.115, 0.050, (-0.45, 0, 0))
     s = a.at((0.02, -0.32, top), 0)                                # scales
     s.lathe([(0.09, 0), (0.09, 0.02), (0.02, 0.035), (0.014, 0.30), (0, 0.33)], (0, 0, 0), BRASS, GOLD, 10)
     s.pipe([(0, -0.17, 0.27), (0, 0, 0.30), (0, 0.17, 0.31)], 0.009, BRASS, GOLD, 6)
@@ -594,8 +886,9 @@ def shop(i):
         for w in range(3):
             s.pipe([(0, y, z), (0.07 * math.cos(w * 2.1), y + 0.07 * math.sin(w * 2.1), z - 0.17)], 0.002, BRASS, GOLD, 3)
         s.lathe([(0, -0.19), (0.05, -0.185), (0.08, -0.165), (0.075, -0.165), (0, -0.18)], (0, y, z), BRASS, GOLD, 12)
-    for w in range(4):
-        s.ball((0.02 * math.cos(w * 1.6), -0.17 + 0.02 * math.sin(w * 1.6), 0.115), 0.022, FABRIC, shade(LEAF, 0.8 + 0.15 * w), 6)
+    for w, t in enumerate((PINK, PURPLE, SKY)):                    # crystals weigh as much as a flower
+        s.lathe([(0.013, 0.0), (0.016, 0.012), (0.014, 0.040 + 0.010 * w), (0, 0.058 + 0.012 * w)], (0.026 * math.cos(w * 2.1), -0.17 + 0.026 * math.sin(w * 2.1), 0.092), VARNISH, t, 6, rot=(0.25 * math.sin(w * 2.1), -0.25 * math.cos(w * 2.1), 0))
+    bloom(i, s.p((0, 0.17, 0.142)), (-0.5, 0, 1), 0.058, WHITE)
     c = a.at((0.12, 0.22, top), 0)                                 # tray of cakes
     c.box((0, 0, 0.012), (0.34, 0.46, 0.022), VARNISH, DARKW, bevel=0.005)
     for x in range(3):
@@ -621,10 +914,16 @@ def shop(i):
     k.text("MENÜ", 0.17, (0, 0.33, 0.016), PAINT, YELLOW, right=(1, 0, 0), up=(0, 1, 0), thick=0.004)
     for q, (tx, t) in enumerate((("ÇAY", WHITE), ("KEK", PINK), ("ÇİÇEK", LIME), ("HUZUR: BEDAVA", SKY))):
         k.text(tx, 0.105 if q < 3 else 0.072, (0, 0.14 - 0.155 * q, 0.016), PAINT, t, right=(1, 0, 0), up=(0, 1, 0), thick=0.002)
-    # behind the trader: shelf of crates with plants, lamp
+    # behind the trader: a peace sign wound with flowers and a pot of flowers on crates
     for y in (-0.95, 0.95):
         i.crate((5.85, y, Z), (0.50, 0.44, 0.38), shade([PINK, SKY][y > 0], 0.9), 0.1 * y)
-        herb(i, (5.85, y, Z + 0.39), 0.62, int(y * 10) + 20, LEAF if y < 0 else lin("#7A5A9A", 1.2), YELLOW, 0.12)
+    b = peace_stand(i, (5.85, 0.95, Z + 0.385), 0.27, 80, WHITE, YELLOW)
+    for q in range(11):
+        w = TAU * (q + 0.5) / 11 - math.pi / 2
+        for s in (-1, 1) if q % 3 == 1 else (1,):
+            bloom(i, b.p((0.27 * math.cos(w), 0.022 * s, 0.27 * math.sin(w))), b.R @ V((0.25 * math.cos(w), s, 0.25 * math.sin(w))), 0.062 if q % 2 else 0.080, [PINK, YELLOW, ORANGE, SKY][q % 4], RUST if q % 4 == 1 else YELLOW, 7)
+        leaf(i, b.p((0.27 * math.cos(w), 0, 0.27 * math.sin(w))), b.R @ V((math.cos(w) - 0.8 * math.sin(w), 0.3, math.sin(w) + 0.8 * math.cos(w))), 0.11, 0.05, shade(LEAF, 0.8 + 0.05 * q), 0.3, 2)
+    flowerpot(i, (5.85, -0.95, Z + 0.385), 0.46, 21, [PINK, WHITE, YELLOW, ORANGE, PURPLE], TEAL, YELLOW, 0.135, 11, (-0.5, 0, 0))
     beanbag(i, (6.05, 0.0, Z), 0.36, PINK, 0, ORANGE)
     # open deck: carpet, beanbags, drum table, tea
     a = At(i, (0.05, -1.35, Z + 0.012), 0)
@@ -643,10 +942,14 @@ def shop(i):
     t.pipe([(0.08, 0.03, 0.06), (0.13, 0.03, 0.09), (0.15, 0.03, 0.13)], 0.013, PAINT, SKY, 6)
     for q in ((-0.16, 0.12), (-0.12, -0.14), (0.16, -0.12)):
         t.lathe([(0.024, 0), (0.034, 0.05), (0.028, 0.05), (0, 0.03)], (*q, 0), PAINT, [YELLOW, PINK, ORANGE][int(q[0] * 10) % 3], 8)
-    # under the stairs: crates and a jungle
+    # under the stairs: crates, a basket of dyed cloth, a palm
     i.crate((-1.32, 1.95, Z), (0.62, 0.62, 0.55), YELLOW, 0.05)
     i.crate((-1.36, 1.98, Z + 0.56), (0.50, 0.50, 0.42), TEAL, 0.35)
-    herb(i, (-1.36, 1.98, Z + 0.99), 0.55, 40, LEAF, PINK, 0.13)
+    b = V((-1.36, 1.98, Z + 0.985))
+    i.lathe([(0, 0.0), (0.135, 0.0)] + [(0.150 + 0.004 * q + (0.010 if q % 2 else 0.0), 0.012 + 0.022 * q) for q in range(10)] + [(0.200, 0.222), (0.188, 0.236), (0.172, 0.222), (0.165, 0.10), (0, 0.10)], b, FABRIC, W1, 12, tints=lambda j: shade(BAM, 0.72 if j % 2 else 1.0))
+    for q, (w, L, t) in enumerate(((0.4, 0.44, [RUST, ORANGE, YELLOW, ORANGE, RUST]), (1.9, 0.52, [TEAL, SKY, WHITE, PURPLE, PINK]), (3.3, 0.40, [YELLOW, WHITE, PINK, WHITE, YELLOW]), (4.8, 0.48, [PURPLE, PINK, ORANGE, YELLOW, TEAL]))):
+        e = V((math.cos(w), math.sin(w), 0))
+        cloth_roll(i, b + e * 0.062 + V((0, 0, 0.05)), e * 0.20 + V((0, 0, 1)), 0.050, L, t)
     palm(i, (-0.55, 2.10, Z), 0.75, 9, 0.60, 0.13, RUST, LEAF, 0.19, seed=6)
     i.solid((-1.0, 1.98, Z + 0.5), (1.35, 0.70, 1.0))
     guitar(At(i, (-1.78, 0.72, Z + 0.02), rot=Matrix.Rotation(math.radians(-90), 3, "Z") @ Matrix.Rotation(0.14, 3, "X")), TEAL)
@@ -675,13 +978,26 @@ def terrace(i):
     for q in range(10):
         w0 = TAU * q / 10
         a.flat([(0.30 * math.cos(w0 - 0.2), 0.30 * math.sin(w0 - 0.2), 0.009), (0.84 * math.cos(w0), 0.84 * math.sin(w0), 0.009), (0.30 * math.cos(w0 + 0.2), 0.30 * math.sin(w0 + 0.2), 0.009)], FABRIC, TEAL if q % 2 else LIME)
-    # jungle along the port rail and the stern
+    # palms along the port rail; between them a tub of paper windmills and a big pot of flowers
     for q, (x, y, h, kind) in enumerate(((-6.45, 1.55, 0.7, 0), (-5.85, 1.95, 0.6, 1), (-5.25, 2.02, 0.8, 0), (-3.95, 2.12, 0.6, 1), (-3.35, 2.18, 0.75, 0))):
-        if kind:
-            herb(i, (x, y, UP), 0.72, q, LEAF, RAINBOW[q], 0.16)
+        if q == 1:
+            i.lathe([(0, 0), (0.135, 0), (0.165, 0.27), (0.178, 0.28), (0.178, 0.30), (0.150, 0.30), (0.145, 0.24), (0, 0.24)], (x, y, UP), PAINT, YELLOW, 14)
+            for z in (0.07, 0.20):
+                i.lathe([(0.143 + 0.11 * (z - 0.07), z - 0.012), (0.149 + 0.11 * (z - 0.07), z), (0.146 + 0.11 * (z - 0.07), z + 0.012)], (x, y, UP), BRASS, GOLD, 14)
+            for m, (dx, dy, z, rr, t1, t2) in enumerate(((-0.09, 0.02, 0.80, 0.155, PINK, WHITE), (0.10, 0.04, 1.02, 0.170, ORANGE, SKY), (0.03, -0.09, 0.62, 0.135, PURPLE, YELLOW))):
+                t = V((x + dx * 1.5, y + dy, UP + z))
+                i.pipe([(x + dx * 0.6, y + dy * 0.6, UP + 0.24), t], 0.009, VARNISH, BAM, 5)
+                pinwheel(i, t + V((0.02, -0.03, 0)), (0.35 + 0.25 * m, -1, 0.15), rr, t1, t2)
+            for m in range(7):                                   # pebbles hold the sticks
+                nub(i, (x + 0.085 * math.cos(m * 0.9), y + 0.085 * math.sin(m * 0.9), UP + 0.245), 0.046, FABRIC, [WHITE, SKY, PINK][m % 3], 6, 0.7)
+        elif kind:
+            flowerpot(i, (x, y, UP), 0.52, 40 + q, [ORANGE, WHITE, PINK, YELLOW, PURPLE], PURPLE, YELLOW, 0.165, 11, (0, -0.3, 0))
         else:
             palm(i, (x, y, UP), h, 10, 0.58, 0.13, RAINBOW[(q + 2) % 7], shade(LEAF, r.uniform(0.8, 1.2)), 0.18, seed=q)
         i.solid((x, y, UP + 0.4), (0.38, 0.38, 0.8))
+    # dream catcher and wind chime at the stern beam of the pergola
+    catcher(i, (-6.55, 0.15, UP + 1.86), 0.27, 90, PURPLE, (ORANGE, SKY, PINK))
+    chimes(i, (-6.55, 1.10, UP + 2.06))
     # sun flowers in a tub by the front rail
     c = V((-2.20, -2.18, UP))
     i.barrel(c, 0.24, 0.42, PINK, GOLD, slot=PAINT)

@@ -94,8 +94,10 @@ def _():
 def _():
     cloth(960,540,1180,640,.0,0xb09a66,.35,.08,.06); f=lambda *q:stitch(*q,.12,step=20,ln=12); f(400,250,1520,250); f(400,830,1520,830); f(396,252,396,830); f(1524,252,1524,830)
     cloth(960,704,1080,220,.10,0x7a2a24,.12,.03,.03)
-    for i in range(5): stitch(426+i*267,612,426+i*267,796,.18,0xb08a5a) # G-238: four cells
+    for x in (426,1494): stitch(x,612,x,796,.18,0xb08a5a)
     shoot('Bag',1220,690,1.5)
+@job('Seam')
+def _(): stitch(960,448,960,632,.02,0xb08a5a); shoot('Seam',24,206,2) # G-305: between two slots of the bag; the code puts as many as it has slots
 @job('Pocket')
 def _():
     cloth(*C,232,130,.02,0x9a8450,.14,.05,.05); f=lambda *q:stitch(*q,.16); f(858,488,1062,488); f(858,492,858,598); f(1062,492,1062,598); shoot('Pocket',256,154,2)

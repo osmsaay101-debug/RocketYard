@@ -181,8 +181,8 @@ namespace RYUpgrade
 			Add(TEXT("Aldığı Mısır"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Hay"), Lv); });
 			Add(TEXT("Aldığı Balık"), TEXT(""), TEXT(" tane"), [](int32 Lv) { return FTools::GetBasketHolds(TEXT("Fish"), Lv); });
 			break;
-		case FTools::Bag: // G-238: how many of one thing fit into each of its four pockets
-			Add(TEXT("Göz Başına"), TEXT(""), TEXT(" parça"), [](int32 Lv) { return FTools::GetBagDepth(Lv); });
+		case FTools::Bag: // G-305: a slot for every piece
+			Add(TEXT("Aldığı Kaçak"), TEXT(""), TEXT(" parça"), &FTools::GetBagSlots);
 			break;
 		default: // the headlamp: what its beam does with these levels
 			Add(TEXT("Işık Menzili"), TEXT(""), TEXT(" m"), [](int32 Lv) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Lv - 1) * FTools::FlashlightRangePerLevel) / 100.f); });

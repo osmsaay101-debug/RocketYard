@@ -512,7 +512,9 @@ void UWBP_MainHUDBase::RefreshNightBoatLine()
 	FString Line;
 	if (LastNightBoatName.IsEmpty())
 	{
-		Line = bNight ? TEXT("İSKELEDE: tekne yok") : TEXT("GECE TEKNESİ: gece belli olur");
+		const AGS_IslandState* Island = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+		const bool bNobody = Island && Island->CurrentDay < FRYEconomyRow::Get().FirstBoatNight; // G-287
+		Line = bNight ? TEXT("İSKELEDE: tekne yok") : bNobody ? TEXT("GECE TEKNESİ: bu gece yok") : TEXT("GECE TEKNESİ: gece belli olur");
 	}
 	else
 	{

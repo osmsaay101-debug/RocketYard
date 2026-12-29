@@ -45,6 +45,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 PrisonerNumber = 0;
 
+	/** G-286: which of the dorm's eight cells is his (1..8); 0: a save from before, the server gives him one */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 CellNumber = 0;
+
 	/** G-50: which body (row Prisoner_<n+1> of DT_CharacterLooks); -1: a save from before, the server picks one */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 LookIndex = -1;
@@ -145,10 +149,6 @@ struct ROCKETYARD_API FQuotaPenaltyRow : public FTableRowBase
 	/** This many missed days in a row loses the game (0 = never) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
 	int32 LoseStreak = 5;
-
-	/** Everyone in the solitary cell at once loses the game, from this many players (0 = never) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
-	int32 AllInSolitaryLoseMinPlayers = 2;
 };
 
 /** G-219: a rocket part that hangs in its place and is not fitted yet (RYFit::FGame::Keep) */
