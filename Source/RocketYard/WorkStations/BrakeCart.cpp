@@ -1621,7 +1621,8 @@ ACaveHopper::EUse ACaveHopper::UseFor(const ACH_Prisoner* Who, const FVector& Hi
 bool ACaveHopper::WantsUseKey(const ACH_Prisoner* Who, const FVector& HitWorld) const
 {
 	const EUse Use = UseFor(Who, HitWorld);
-	return Use == EUse::FillIn || Use == EUse::Steal;
+	// G-293: whoever leans on the cart needs [E] for the brake first; with the brake set he can lift the box off
+	return Use == EUse::FillIn || Use == EUse::Steal || (Use == EUse::Lift && (Spot.Kind != EHopperPlace::OnCart || Cart->IsBrakeSetByHand()));
 }
 
 ERYHandGesture ACaveHopper::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
@@ -1647,7 +1648,7 @@ ERYUse ACaveHopper::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit)
 	}
 	switch (UseFor(Cast<ACH_Prisoner>(Who), Hit.ImpactPoint))
 	{
-	case EUse::Lift: return ERYUse::Hold;
+	case EUse::Lift: return ERYUse::Take;
 	case EUse::Ride: return ERYUse::Ride;
 	default:         return ERYUse::Use;
 	}
@@ -1674,7 +1675,7 @@ FText ACaveHopper::GetInteractPrompt_Implementation() const
 	}
 	switch (UseFor(Me, Hit.ImpactPoint))
 	{
-	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, Spot.Kind == EHopperPlace::OnCart ? TEXT("HAZNEYİ SÖK") : TEXT("HAZNEYİ KALDIR"));
+	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Take, Spot.Kind == EHopperPlace::OnCart ? TEXT("HAZNEYİ SÖK") : TEXT("HAZNEYİ KALDIR"));
 	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("GANİMETİ HAZNEYE AT"));
 	case EUse::Steal:  return RYUseKeys::Line(ERYUse::Use, TEXT("HAZNEDEN ÇAL"));
 	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("VAGONA BİN"));
@@ -1886,13 +1887,13 @@ FText ACaveHopper::CarryPrompt() const
 {
 	if (LoadNow() > 0 && ADailyCave::IsAtQuotaStand(Spot.Carrier))
 	{
-		return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ KOTAYA BOŞALT"));
+		return RYUseKeys::Line(ERYUse::Take, TEXT("HAZNEYİ KOTAYA BOŞALT"));
 	}
 	switch (NextPlace())
 	{
-	case EHopperPlace::OnTuktuk: return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ TUKTUKA YÜKLE"));
-	case EHopperPlace::OnCart:   return RYUseKeys::Line(ERYUse::Hold, TEXT("HAZNEYİ VAGONA TAK"));
-	default:                     return RYUseKeys::Line(ERYUse::Hold, TuktukAtHand() ? TEXT("HAZNEYİ YERE BIRAK   (TUKTUKTA YÜK VAR)") : TEXT("HAZNEYİ YERE BIRAK"));
+	case EHopperPlace::OnTuktuk: return RYUseKeys::Line(ERYUse::Take, TEXT("HAZNEYİ TUKTUKA YÜKLE"));
+	case EHopperPlace::OnCart:   return RYUseKeys::Line(ERYUse::Take, TEXT("HAZNEYİ VAGONA TAK"));
+	default:                     return RYUseKeys::Line(ERYUse::Take, TuktukAtHand() ? TEXT("HAZNEYİ YERE BIRAK   (TUKTUKTA YÜK VAR)") : TEXT("HAZNEYİ YERE BIRAK"));
 	}
 }
 

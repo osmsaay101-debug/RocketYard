@@ -405,8 +405,8 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		{
 			SetStatus(INVTEXT("Parlayan damarı bul"), ERYTactileHudTone::Neutral);
 		}
-		AddControl(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), true);
-		AddControl(INVTEXT("Mouse"), INVTEXT("Parlayan damara nişan al"), false);
+		AddControl(RYMouse::Left(), INVTEXT("Kazmayla vur"), true);
+		AddControl(RYMouse::Move(), INVTEXT("Parlayan damara nişan al"), false);
 		return true;
 	}
 

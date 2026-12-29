@@ -539,8 +539,8 @@ bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	const RYLockPick::FLogic* Lock = Tactile ? static_cast<const RYLockPick::FLogic*>(Tactile->GetLocalTask()) : nullptr;
 	Out.bThin = true;
 	// (the mouse moves the pick: that is seen at once)
-	Out.Controls.Emplace(INVTEXT("RMB"), INVTEXT("Gerilim (basılı tut)"), Lock && !Lock->bTension);
-	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Pimi kaldır (basılı tut)"), Lock && Lock->bTension && !Lock->bHold);
+	Out.Controls.Emplace(RYMouse::Right(), INVTEXT("Gerilim (basılı tut)"), Lock && !Lock->bTension);
+	Out.Controls.Emplace(RYMouse::Left(), INVTEXT("Pimi kaldır (basılı tut)"), Lock && Lock->bTension && !Lock->bHold);
 	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"));
 	if (!Lock)
 	{

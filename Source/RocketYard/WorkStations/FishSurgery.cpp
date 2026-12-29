@@ -466,7 +466,7 @@ bool AFishSurgery::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 	Out.bThin = true;
 	if (!Rules || !Rules->bOpen)
 	{
-		Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Karnını çizgi boyunca yavaşça kes (basılı tut)"), Rules && !Rules->bCutting);
+		Out.Controls.Emplace(RYMouse::Left(), INVTEXT("Karnını çizgi boyunca yavaşça kes (basılı tut)"), Rules && !Rules->bCutting);
 		Out.Controls.Emplace(INVTEXT("E"), Rules && Rules->bBegun ? INVTEXT("Bırak") : INVTEXT("Vazgeç"));
 		if (Rules && Rules->Slips > 0 && !Rules->bCutting)
 		{
@@ -475,7 +475,7 @@ bool AFishSurgery::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState
 		}
 		return true;
 	}
-	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Organı tut, kenara it ya da dışarı at"), Rules->Held < 0);
+	Out.Controls.Emplace(RYMouse::Left(), INVTEXT("Organı tut, kenara it ya da dışarı at"), Rules->Held < 0);
 	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"));
 	const int32 Taken = Rules->NumTaken();
 	if (Rules->Outcome != 0)

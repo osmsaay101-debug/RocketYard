@@ -78,11 +78,11 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 
 	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f, HAlign_Center);
 
-	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yeşilde vur  |  [ESC] Çıkış"), 13, RYStyle::TextDim);
+	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[BOŞLUK] veya [SOL TIK] ile yeşilde vur  |  [ESC] Çıkış"), 13, RYStyle::TextDim);
 	Txt_Feedback->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Feedback, 6.f);
 
-	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR!  [SPACE / TIKLA]"), RYStyle::GoodFill);
+	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR!  [BOŞLUK] / [SOL TIK]"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ActionHit, 6.f);
 }
 

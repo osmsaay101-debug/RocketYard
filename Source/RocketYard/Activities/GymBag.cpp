@@ -382,7 +382,7 @@ AGymBag* AGymBag::InFrontOf(const ACH_Prisoner* Prisoner, FHitResult& OutHit)
 FText AGymBag::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
 	FHitResult Hit;
-	return InFrontOf(Prisoner, Hit) ? FText::FromString(TEXT("[Sol Tık] Yumruk At")) : FText::GetEmpty();
+	return InFrontOf(Prisoner, Hit) ? FText::FromString(TEXT("[SOL TIK] Yumruk At")) : FText::GetEmpty();
 }
 
 bool AGymBag::HandleClick(ACH_Prisoner* Prisoner)

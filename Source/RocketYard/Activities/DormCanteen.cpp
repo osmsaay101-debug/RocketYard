@@ -519,7 +519,7 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	{
 		const bool bFirst = Pocket->GetPacks().Num() == 0;
 		Pocket->ServerAdd(Ids[Product], Row->Uses);
-		CanteenLocal::Tell(Prisoner, bFirst ? FString(TEXT("Paket cebinde. [7] ile bir tane çıkar, sol tık ile yak."))
+		CanteenLocal::Tell(Prisoner, bFirst ? FString(TEXT("Paket cebinde. [7] ile bir tane çıkar, [SOL TIK] ile yak."))
 			: FString::Printf(TEXT("Paket cebinde: %d sigaran var."), Pocket->CountInPocket()), ENotifySeverity::Success);
 	}
 	else
@@ -741,7 +741,7 @@ FText ADormCanteen::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	const FString Name = Row->DisplayName.ToString();
 	return FText::FromString(Row->Kind == ECanteenKind::Paper ? Name + TEXT(": biten rulonun yerine tak")
-		: FString::Printf(TEXT("[Sol Tık] %s İç (%d/%d)"), *Name, static_cast<int32>(Mine->UsesLeft), Row->Uses));
+		: FString::Printf(TEXT("[SOL TIK] %s İç (%d/%d)"), *Name, static_cast<int32>(Mine->UsesLeft), Row->Uses));
 }
 
 FText ADormCanteen::GetInteractPrompt_Implementation() const

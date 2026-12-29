@@ -7,8 +7,10 @@
 /**
  * G-94: which key does what to a thing. This is the only place that decides it: the key bindings, the server's check, the
  * prompts and the key list of the settings all ask here.
- *   E: takes a thing into the hand and puts it down again; doors, buttons, sellers, stations.
- *   F: gets on a vehicle, a cart or a seat and off again; opens and shuts the tuktuk's tailgate ([E] loads there); takes hold of a basket or a cart's box and lets go of it.
+ *   E: takes a thing into the hand, whatever it is (a log, a basket, a cart's box), and puts it where it belongs; doors, buttons, sellers, stations.
+ *   F: sits down or gets on, and gets up or off again, whatever it is (a game table, a bed, a cart); pushes and rights a vehicle; the tuktuk's
+ *      tailgate ([E] loads there).
+ * G-293: docs/TUSLAR.md has the whole table; nothing may take, sit or leave with another key than these.
  * G-246: these are meanings, the player may have put them on other keys (RYKeys).
  * With nothing to get on or to hold in front of him, F is the shove.
  *   Q (G-103): lets go of what is in his hands, whatever it is: it lies on the ground before him.

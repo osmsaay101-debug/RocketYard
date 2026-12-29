@@ -307,11 +307,11 @@ void ASportsScoreboard::Debug_Match(ERYMatchPhase Phase, const TArray<APlayerSta
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// [F]
+// [E]
 
 FText ASportsScoreboard::GetInteractPrompt_Implementation() const
 {
-	return RYUseKeys::Line(ERYUse::Hold, IsRunning() ? TEXT("Maçı Gör") : TEXT("Maç Başlat"));
+	return RYUseKeys::Line(ERYUse::Use, IsRunning() ? TEXT("Maçı Gör") : TEXT("Maç Başlat"));
 }
 
 void ASportsScoreboard::Interact_Implementation(AController* Interactor)

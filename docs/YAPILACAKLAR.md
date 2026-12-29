@@ -1049,50 +1049,50 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Anlatma ve tuşlar
 
-- [ ] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/`, `Core/RYKeys.cpp`, `Core/RY_SaveGame.h`
   - **Sorun:** (2026-12-29, ekip) Oyun ne yapılacağını söylemiyor: roket, kota, gece çıkışı ve sandalye anlatılmıyor.
   - **Yapılacak:** Oyuna ilk başlayan, yaptığı işe göre sağ üstte kısa yönlendirme görür (yürüme, iş, kota teslimi, kaçak eşya, gece çıkışı, Kara Borsa, roket, sandalye). İsteyen Caps Lock ile kapatıp geçer. Tuş ayarlardan değişebilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her adım, o iş yapılınca kendiliğinden geçiyor.
-    - [ ] Caps Lock kapatıyor; kapatan oyuncuya bir daha çıkmıyor.
-    - [ ] İki oyuncuda her biri kendi adımını görüyor.
+    - [x] Derleme geçiyor.
+    - [x] Her adım, o iş yapılınca kendiliğinden geçiyor.
+    - [x] Caps Lock kapatıyor; kapatan oyuncuya bir daha çıkmıyor.
+    - [x] İki oyuncuda her biri kendi adımını görüyor.
 
-- [ ] **G-292** Kara Borsa'da her eşyanın ne işe yaradığı yazsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-292** Kara Borsa'da her eşyanın ne işe yaradığı yazsın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `DT_BlackMarket`, `UI/WBP_TradeWindow*`
   - **Sorun:** (2026-12-29, ekip) Pencerede yalnız ad ve fiyat var; sandalyenin roket için olduğu ancak alınca yazıyor.
   - **Yapılacak:** Seçilen eşyanın altında tek cümlelik bilgi durur. Metin tablodan gelir.
   - **Bitti sayılır:**
-    - [ ] Bütün eşyaların ve roket parçalarının kısa açıklaması var, yazılar kesilmiyor.
-    - [ ] Yazılan her şey eşyanın gerçekten yaptığı iş.
-    - [ ] Derleme geçiyor.
+    - [x] Bütün eşyaların ve roket parçalarının kısa açıklaması var, yazılar kesilmiyor.
+    - [x] Yazılan her şey eşyanın gerçekten yaptığı iş.
+    - [x] Derleme geçiyor.
 
-- [ ] **G-293** Aynı etkileşim aynı tuşla yapılsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-293** Aynı etkileşim aynı tuşla yapılsın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Core/RYKeys.cpp`, `UI/RYKeyPlaces.cpp`, `Activities/`, `Tactile/`
   - **Sorun:** (2026-12-29, ekip) Kütük [E], sepet [F]; poster [E], okey masası [F]. Fare tuşları bir yerde "Sol Tık", bir yerde "LMB".
   - **Yapılacak:** Bütün etkileşimler bir tabloya dökülür: almak, bırakmak, oturmak, binmek, kullanmak, masadan kalkmak için birer tuş seçilir ve her yerde o kullanılır. Yazılar tek biçim ve Türkçe olur.
   - **Bitti sayılır:**
-    - [ ] Tablo yazıldı, aynı işi yapan iki farklı tuş kalmadı.
-    - [ ] Ekranda "LMB", "RMB", "Mouse" yazısı yok.
-    - [ ] Tuş ayarlardan değişince yazılar da değişiyor.
-    - [ ] Derleme geçiyor.
+    - [x] Tablo yazıldı, aynı işi yapan iki farklı tuş kalmadı.
+    - [x] Ekranda "LMB", "RMB", "Mouse" yazısı yok.
+    - [x] Tuş ayarlardan değişince yazılar da değişiyor.
+    - [x] Derleme geçiyor.
 
-- [ ] **G-294** Kesilen yazılar düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-294** Kesilen yazılar düzelsin — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/`
   - **Sorun:** (2026-12-29, ekip) Alarm yazısının sonu kesik ("GEÇİŞ KİLİTLENDİ, GARDİYAN.."), sonuç tablosunda oyuncu adları kesiliyor.
   - **Yapılacak:** Alarm yazısı sığacak biçimde düzenlenir, sonuç tablosunda ad sütunu genişler.
   - **Bitti sayılır:**
-    - [ ] Alarm yazısının tamamı okunuyor.
-    - [ ] Uzun Steam adları sonuç tablosunda okunuyor.
+    - [x] Alarm yazısının tamamı okunuyor.
+    - [x] Uzun Steam adları sonuç tablosunda okunuyor.
 
-- [ ] **G-306** "Ana menüye dön" düğmesi "Kaydet ve menüye dön" olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-306** "Ana menüye dön" düğmesi "Kaydet ve menüye dön" olsun — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainHUD_Pause.cpp`
   - **Sorun:** (2026-12-29, kullanıcı) Düğme ev sahibinde zaten kaydediyor, ama üstünde yazmıyor; oyuncu ilerlemesi gidecek sanıyor.
   - **Yapılacak:** Duraklatma menüsündeki düğmenin yazısı "KAYDET VE MENÜYE DÖN" olur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, yazı düğmeye sığıyor.
-    - [ ] Düğmeye basıp "Kayıtlı Oyunlar"dan dönünce kalınan yer duruyor.
+    - [x] Derleme geçiyor, yazı düğmeye sığıyor.
+    - [x] Düğmeye basıp "Kayıtlı Oyunlar"dan dönünce kalınan yer duruyor.
 
 ##### Karakterler ve ışık
 
