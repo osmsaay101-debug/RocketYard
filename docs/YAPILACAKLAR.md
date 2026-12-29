@@ -1035,6 +1035,16 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Derleme geçiyor.
     - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
 
+- [ ] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `DT_ToolUpgrades`, `UI/` (çanta), `Core/RY_PersistTypes.h`
+  - **Sorun:** (2026-12-29, kullanıcı) Çanta hep 4 gözlü; geliştirince göz sayısı değil, bir göze sığan aynı eşya artıyor (1, 2, 3, 5). X-Ray çantası yer eklemiyor.
+  - **Yapılacak:** Çanta 3 gözle başlar, her göz bir parça alır. Tezgâhta geliştirdikçe göz artar, son seviyede 7 olur. X-Ray Korumalı Çanta bir göz daha ekler: tam gelişmiş çantayla 8. Sayılar tablodan okunur. Eski kayıtta fazla eşya varsa silinmez, yalnız yenisi girmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çanta 3 parçayla başlıyor, son seviyede 7, X-Ray çantasıyla 8 parça alıyor.
+    - [ ] Çanta penceresi 3'ten 8'e kadar her sayıda düzgün görünüyor.
+    - [ ] Eski kayıt açılınca eşya kaybolmuyor; misafir oyuncuda da aynı.
+
 ##### Anlatma ve tuşlar
 
 - [ ] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın
@@ -1073,6 +1083,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Bitti sayılır:**
     - [ ] Alarm yazısının tamamı okunuyor.
     - [ ] Uzun Steam adları sonuç tablosunda okunuyor.
+
+- [ ] **G-306** "Ana menüye dön" düğmesi "Kaydet ve menüye dön" olsun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainHUD_Pause.cpp`
+  - **Sorun:** (2026-12-29, kullanıcı) Düğme ev sahibinde zaten kaydediyor, ama üstünde yazmıyor; oyuncu ilerlemesi gidecek sanıyor.
+  - **Yapılacak:** Duraklatma menüsündeki düğmenin yazısı "KAYDET VE MENÜYE DÖN" olur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, yazı düğmeye sığıyor.
+    - [ ] Düğmeye basıp "Kayıtlı Oyunlar"dan dönünce kalınan yer duruyor.
 
 ##### Karakterler ve ışık
 
