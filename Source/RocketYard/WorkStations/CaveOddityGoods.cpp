@@ -941,20 +941,20 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 		return FText::FromString(FString::Printf(TEXT("%s   SEPET (%d/%d)"), What, Basket->GetInside(), Basket->GetBasketMost()));
 	}
 	case EGoal::Rack:
-		return RYUseKeys::Line(ERYUse::Hold, TEXT("BOŞ SEPETİ YERİNE KOY"));
+		return RYUseKeys::Line(ERYUse::Take, TEXT("BOŞ SEPETİ YERİNE KOY"));
 	case EGoal::QuotaBox:
 		return FText::FromString(IsBasket() && GetInside() == 0 ? FString(TEXT("[E] GÜNLÜK KOTAYI TESLİM ET")) : FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
 	case EGoal::Bed:
 	{
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
+		return RYUseKeys::Line(ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
 	}
 	case EGoal::Scale:
-		return CastChecked<AFishScale>(Goal)->GetPiece() ? INVTEXT("TARTI DOLU: ÖNCE ÜSTÜNDEKİNİ AL") : RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("TARTIYA KOY: ") + Name);
+		return CastChecked<AFishScale>(Goal)->GetPiece() ? INVTEXT("TARTI DOLU: ÖNCE ÜSTÜNDEKİNİ AL") : RYUseKeys::Line(ERYUse::Take, TEXT("TARTIYA KOY: ") + Name);
 	case EGoal::Grinder:
 		return CastChecked<ABaitGrinder>(Goal)->PromptFor(Goods, Name);
 	default:
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, FitsBack() && !OnBackOf(Holder) ? TEXT("   [SOL TIK] BALIĞI KES   [SAĞ TIK] SIRTINA AS")
+		return RYUseKeys::Line(ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s%s"), *Name, FitsBack() && !OnBackOf(Holder) ? TEXT("   [SOL TIK] BALIĞI KES   [SAĞ TIK] SIRTINA AS")
 			: IsWholeFish() ? TEXT("   [SOL TIK] BALIĞI KES")
 			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GÖTÜR") : TEXT(""), Info.BasketFor == FishId && GetInside() > 0 ? TEXT("   [SOL TIK] BİR BALIK ÇIKAR") : TEXT("")));
 	}

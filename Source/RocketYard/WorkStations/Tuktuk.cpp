@@ -334,9 +334,9 @@ ATuktuk* ATuktuk::GateInFront(const ACH_Prisoner* Who)
 	{
 		return nullptr;
 	}
-	// One hand is enough for the latch, so a log on the arm is no hindrance; the corn basket needs the same key itself
+	// One hand is enough for the latch, so a log or a basket on the arm is no hindrance
 	const ACaveOddity* Held = ACaveOddity::CarriedBy(Who);
-	if (Held ? Held->IsBasket() : Who->GetCarriedActor() != nullptr)
+	if (!Held && Who->GetCarriedActor())
 	{
 		return nullptr;
 	}
@@ -450,7 +450,7 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 	{
 		Wish = FVector2D::ZeroVector;
 		WishAt = -100.0;
-		Tell(Who, FString::Printf(TEXT("W gaz, S fren ve geri, A / D direksiyon. %s korna, %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
+		Tell(Who, FString::Printf(TEXT("[W] gaz, [S] fren ve geri, [A] ve [D] direksiyon. %s korna, %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
 	}
 }
 

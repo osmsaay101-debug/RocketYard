@@ -35,6 +35,7 @@
 #include "Activities/GymBag.h"
 #include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
+#include "Activities/ArmWrestleTable.h"
 #include "TimerManager.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
@@ -71,6 +72,15 @@ UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
 	CurlAnim = GymClips[2];
 }
 
+namespace
+{
+	/** A game at which one sits: the key that sat him down gets him up again */
+	bool SitsAtGame(const AActor* Station)
+	{
+		return Station && (Station->IsA<ASeatedGameTable>() || Station->IsA<AArmWrestleTable>());
+	}
+}
+
 ACH_Prisoner* UCOMP_PrisonerInteraction::Prisoner() const
 {
 	return static_cast<ACH_Prisoner*>(GetOwner());
@@ -92,7 +102,7 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
 	{
-		if (!Tactile->LocalUseKey(true)) // G-205
+		if (!Tactile->LocalUseKey(true) && !SitsAtGame(Tactile->GetActiveStation())) // G-205; G-293: from a stool he gets up with [F]
 		{
 			Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		}
@@ -165,7 +175,7 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 	ACH_Prisoner* P = Prisoner();
 	if (Cast<ACaveHopper>(P->GetCarriedActor()))
 	{
-		OutUse = ERYUse::Hold;
+		OutUse = ERYUse::Take;
 		return true;
 	}
 	if (ARocketChair::CarriedBy(P) || ARocketCargo::CarriedBy(P))
@@ -414,7 +424,7 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 		return;
 	}
 	URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
-	if (Tactile && Cast<ASeatedGameTable>(Tactile->GetActiveStation()))
+	if (Tactile && SitsAtGame(Tactile->GetActiveStation()))
 	{
 		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again
 		return;
@@ -422,6 +432,11 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 	if (!(Tactile && Tactile->GetActiveStation()) && ACaveOddity::CarriedBy(Prisoner()) && ATuktuk::GateInFront(Prisoner()))
 	{
 		Server_TuktukGate(); // G-102
+		return;
+	}
+	if (!(Tactile && Tactile->GetActiveStation()) && !IsWindowOpen() && ACaveOddity::SeatInReach(Prisoner()))
+	{
+		Server_UseOddity(0.f); // G-293: the golden toilet; [E] lifts it
 		return;
 	}
 	ERYUse Use;
@@ -577,10 +592,10 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		if (BallChargeStart >= 0.0)
 		{
-			return FText::FromString(TEXT("[Sol Tık] Bırak ve At"));
+			return FText::FromString(TEXT("[SOL TIK] Bırak ve At"));
 		}
 		const FString Mate = Prisoner()->GetSports()->GetChosenName();
-		FString Line = Held->BallType == ESportsBallType::Basketball ? TEXT("[Sol Tık] Basılı Tut: Şut   -   [Sağ Tık] Sektir   -   ") : TEXT("[Sol Tık] Basılı Tut: At   -   ");
+		FString Line = Held->BallType == ESportsBallType::Basketball ? TEXT("[SOL TIK] Basılı Tut: Şut   -   [SAĞ TIK] Sektir   -   ") : TEXT("[SOL TIK] Basılı Tut: At   -   ");
 		Line += RYUseKeys::Tag(ERYUse::Take) + (Mate.IsEmpty() ? FString(TEXT(" Bırak")) : TEXT(" Pas: ") + Mate);
 		return FText::FromString(Line);
 	}
@@ -588,14 +603,14 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		if (KickChargeStart >= 0.0 && GetBallCharge() > 0.f)
 		{
-			return FText::FromString(TEXT("[Sol Tık] Bırak ve Vur"));
+			return FText::FromString(TEXT("[SOL TIK] Bırak ve Vur"));
 		}
 		if (!MayKick(Ball))
 		{
 			return RYUseKeys::Line(ERYUse::Take, TEXT("Topu Al"));
 		}
 		const FString Mate = Prisoner()->GetSports()->GetChosenName(); // G-188
-		const FString Feet = TEXT("[Sol Tık] Şut   -   [Sağ Tık] ") + (Mate.IsEmpty() ? FString(TEXT("Topu Sür")) : TEXT("Pas: ") + Mate);
+		const FString Feet = TEXT("[SOL TIK] Şut   -   [SAĞ TIK] ") + (Mate.IsEmpty() ? FString(TEXT("Topu Sür")) : TEXT("Pas: ") + Mate);
 		return ASportsScoreboard::MayPlay(Prisoner(), Ball, true) ? RYUseKeys::Line(ERYUse::Take, *(TEXT("Topu Al   -   ") + Feet)) : FText::FromString(Feet);
 	}
 	return FText::GetEmpty();
@@ -676,8 +691,8 @@ FText UCOMP_PrisonerInteraction::GetGymPrompt() const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(GetGymCharge() > 0.f ? TEXT("[Sol Tık] Bırak ve At")
-		: Weight->IsDumbbell() ? TEXT("[Sol Tık] Dambıl Kaldır   -   Basılı Tut: At") : TEXT("[Sol Tık] Basılı Tut: At"));
+	return FText::FromString(GetGymCharge() > 0.f ? TEXT("[SOL TIK] Bırak ve At")
+		: Weight->IsDumbbell() ? TEXT("[SOL TIK] Dambıl Kaldır   -   Basılı Tut: At") : TEXT("[SOL TIK] Basılı Tut: At"));
 }
 
 void UCOMP_PrisonerInteraction::Server_GymPunch_Implementation(bool bLeft)
@@ -749,7 +764,7 @@ bool UCOMP_PrisonerInteraction::HandleOddityPress()
 {
 	OddityChargeStart = -1.0;
 	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
-	const bool bSeat = !Held && (ACaveOddity::SatOn(Prisoner()) || ACaveOddity::SeatInReach(Prisoner()));
+	const bool bSeat = !Held && ACaveOddity::SatOn(Prisoner());
 	if (!Held && !bSeat)
 	{
 		return ACaveOddity::HelpedBy(Prisoner()) != nullptr; // both hands are busy

@@ -1,4 +1,5 @@
 #include "UI/WBP_MainHUDBase.h"
+#include "UI/WBP_Guide.h"
 #include "Core/RYKeys.h"
 #include "UI/WBP_MainHUDInternal.h"
 #include "TimerManager.h"
@@ -85,6 +86,14 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	BuildLayout_Notifications(Canvas);      // WBP_MainHUD_Notifications.cpp
 	BuildLayout_PauseAndSettings(Canvas);   // WBP_MainHUD_Pause.cpp
 	BuildLayout_UpgradeWindow(Canvas);      // WBP_MainHUD_Upgrade.cpp
+	Guide = WidgetTree->ConstructWidget<UWBP_Guide>(UWBP_Guide::StaticClass(), TEXT("HudGuide")); // G-291
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Guide))
+	{
+		S->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+		S->SetAlignment(FVector2D(1.0, 0.0));
+		S->SetPosition(FVector2D(-19.0, 27.0)); // as far from its corner as the money is
+		S->SetAutoSize(true);
+	}
 	BuildLayout_Feedback(Canvas);           // WBP_MainHUD_Feedback.cpp (drawn under the rest by z-order)
 }
 

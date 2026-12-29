@@ -91,8 +91,6 @@ public:
 	static const FName AlarmClockId;
 	static const FName FeltSolesId;
 	static const FName PassId;
-	/** G-240: what the new things are good for, on a line of its own; empty = everybody knows */
-	static FString GetUseLine(FName ItemId);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);

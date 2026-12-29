@@ -1,4 +1,5 @@
 #include "Activities/ArmWrestleTable.h"
+#include "Core/RYUseKeys.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Animation/RYRagdoll.h"
@@ -1105,12 +1106,12 @@ FText AArmWrestleTable::GetInteractPrompt_Implementation() const
 	switch (State)
 	{
 	case EArmWrestleState::Waiting:
-		return FText::FromString(FString::Printf(TEXT("[E] Rakip Ol - Bilek Güreşi ($%d)"), Stake));
+		return RYUseKeys::Line(ERYUse::Ride, FString::Printf(TEXT("Rakip Ol - Bilek Güreşi ($%d)"), Stake));
 	case EArmWrestleState::Fight:
 	case EArmWrestleState::Over:
 		return FText::FromString(TEXT("Bilek Güreşi Sürüyor"));
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] Bilek Güreşi - Tabureye Otur ($%d)"), Stake));
+		return RYUseKeys::Line(ERYUse::Ride, FString::Printf(TEXT("Bilek Güreşi - Tabureye Otur ($%d)"), Stake));
 	}
 }
 
@@ -1132,7 +1133,7 @@ bool AArmWrestleTable::IsSurging(const ACH_Prisoner* Prisoner) const
 
 FText AArmWrestleTable::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tık] Bastır  |  [Sağ Tık] Diren  |  [E] Kalk"));
+	return FText::FromString(TEXT("[SOL TIK] Bastır  |  [SAĞ TIK] Diren  |  [F] Kalk"));
 }
 
 void AArmWrestleTable::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
@@ -1394,7 +1395,7 @@ bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 		Out.Subtitle = INVTEXT("Rakip bekleniyor");
 		Out.Status = FText::FromString(Bet + TEXT(" bahis, maç başlayınca alınır"));
 		Out.StatusTone = ERYTactileHudTone::Neutral;
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Kalk"), true));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("F"), INVTEXT("Kalk"), true));
 		return true;
 	}
 
@@ -1416,9 +1417,9 @@ bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 		{
 			Out.Progress = FMath::Clamp(SecondsLeft / FMath::Max(MatchNumbers.RematchSeconds, 0.1f), 0.f, 1.f);
 			Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d sn"), FMath::CeilToInt(SecondsLeft)));
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(FString::Printf(TEXT("Rövanş (%s)"), *Bet)), !bIAsked));
+			Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), FText::FromString(FString::Printf(TEXT("Rövanş (%s)"), *Bet)), !bIAsked));
 		}
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Kalk")));
+		Out.Controls.Add(FRYTactileHudControl(INVTEXT("F"), INVTEXT("Kalk")));
 		return true;
 	}
 
@@ -1493,9 +1494,9 @@ bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 		Say(Mine > 0.f ? INVTEXT("Az kaldı, bastır!") : INVTEXT("Dayan!"), Mine > 0.f ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
 	}
 
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Bastır"), !bCounting && !bCramped && !bMySpent && !bOppSurge));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Diren (basılı tut)"), bOppSurge));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), bCounting ? INVTEXT("Kalk") : INVTEXT("Kalk (bahis gider)")));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), INVTEXT("Bastır"), !bCounting && !bCramped && !bMySpent && !bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Right(), INVTEXT("Diren (basılı tut)"), bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(INVTEXT("F"), bCounting ? INVTEXT("Kalk") : INVTEXT("Kalk (bahis gider)")));
 	return true;
 }
 

@@ -698,6 +698,8 @@ protected:
 	bool bEyesLeant = false;
 	void HandleToggleInventory();
 	void HandleTogglePauseMenu();
+	/** G-291: the first steps on the screen, away or back */
+	void HandleGuideKey();
 
 	float MouseSensitivity = 1.0f;
 	bool bInvertMouseY = false;

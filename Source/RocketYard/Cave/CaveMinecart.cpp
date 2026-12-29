@@ -132,7 +132,7 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 
 FText ACaveMinecart::GetInteractPrompt_Implementation() const
 {
-	return RYUseKeys::Line(ERYUse::Hold, FString::Printf(TEXT("Maden Arabasini It (%d/%d Cevher | %%%d)"), StoredOreCount, MaxOreCapacity, FMath::RoundToInt(TrackProgress * 100.f)));
+	return RYUseKeys::Line(ERYUse::Hold, FString::Printf(TEXT("Maden Arabasını İt (%d/%d Cevher | %%%d)"), StoredOreCount, MaxOreCapacity, FMath::RoundToInt(TrackProgress * 100.f)));
 }
 
 void ACaveMinecart::OnRep_TrackProgress()

@@ -270,6 +270,8 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	Txt_HazardStamp = RYScrap::Text(WidgetTree, TEXT("Txt_HazardStamp"), 21, RYScrap::Pen);
 	Txt_HazardStamp->SetText(FText::FromString(TEXT("GİRİLMEZ")));
 	Txt_HazardStamp->SetJustification(ETextJustify::Center);
+	Txt_HazardStamp->SetAutoWrapText(false);
+	Txt_HazardStamp->SetWrapTextAt(620.f);
 	UOverlay* HazardStamp = WrapInPanel(TEXT("HazardStamp"), Txt_HazardStamp, FMargin(30.f, 9.f, 32.f, 13.f));
 	if (UImage* Bg = Cast<UImage>(HazardStamp->GetChildAt(0)))
 	{

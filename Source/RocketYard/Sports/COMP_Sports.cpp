@@ -198,12 +198,12 @@ FText UCOMP_Sports::GetPrompt() const
 	if (Board && Board->GetSport() == ERYSport::Basketball && Board->GetMatch().Phase == ERYMatchPhase::Playing && Board->GetRow().TravelRange > 0.f
 		&& Held->GetCarriedWay() > 0.55f * Board->GetRow().TravelRange && WhichFlight() == 0)
 	{
-		return FText::FromString(TEXT("[Sağ Tık] Topu Sektir! Yoksa hatalı yürüme")); // G-188
+		return FText::FromString(TEXT("[SAĞ TIK] Topu Sektir! Yoksa hatalı yürüme")); // G-188
 	}
 	switch (WhichFlight())
 	{
-	case 2:  return FText::FromString(TEXT("[Sol Tık] Smaç Bas"));
-	case 1:  return FText::FromString(TEXT("[Sol Tık] Turnike   -   Depar At: Smaç"));
+	case 2:  return FText::FromString(TEXT("[SOL TIK] Smaç Bas"));
+	case 1:  return FText::FromString(TEXT("[SOL TIK] Turnike   -   Depar At: Smaç"));
 	default: return FText::GetEmpty();
 	}
 }

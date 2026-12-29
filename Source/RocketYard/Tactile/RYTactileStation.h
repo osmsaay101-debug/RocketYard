@@ -107,7 +107,16 @@ enum class ERYTactileHudTone : uint8
 	Bad
 };
 
-/** One control under the crosshair: a key cap ("LMB", "RMB", "E", "ESC", "W/S", "Mouse") and what it does */
+/** G-293: the mouse as every panel writes it; in sentences it is "[SOL TIK]" */
+namespace RYMouse
+{
+	inline FText Left() { return INVTEXT("SOL TIK"); }
+	inline FText Right() { return INVTEXT("SAĞ TIK"); }
+	inline FText Move() { return INVTEXT("FARE"); }
+	inline FText Wheel() { return INVTEXT("TEKERLEK"); }
+}
+
+/** One control under the crosshair: a key cap ("E", "ESC", "W/S", or one of RYMouse) and what it does */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYTactileHudControl
 {

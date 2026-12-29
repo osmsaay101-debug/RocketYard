@@ -103,9 +103,9 @@ const TArray<RYKeys::FAction>& RYKeys::Actions()
 		{ TEXT("Crouch"), EKeys::LeftControl, TEXT("CTRL"), TEXT("Eğil, sessiz yürü"), EGroup::Move },
 		{ TEXT("Camera"), EKeys::C, TEXT("C"), TEXT("Kamerayı değiştir"), EGroup::Move },
 
-		{ TEXT("Use"), EKeys::E, TEXT("E"), TEXT("Al, kullan"), EGroup::Use },
-		{ TEXT("Ride"), EKeys::F, TEXT("F"), TEXT("Bin, tut, it"), EGroup::Use },
-		{ TEXT("Drop"), EKeys::Q, TEXT("Q"), TEXT("Elindekini bırak"), EGroup::Use },
+		{ TEXT("Use"), EKeys::E, TEXT("E"), TEXT("Al, bırak, kullan"), EGroup::Use },
+		{ TEXT("Ride"), EKeys::F, TEXT("F"), TEXT("Otur, bin, kalk, it"), EGroup::Use },
+		{ TEXT("Drop"), EKeys::Q, TEXT("Q"), TEXT("Elindekini yere bırak"), EGroup::Use },
 		{ TEXT("Untie"), EKeys::G, TEXT("G"), TEXT("Roket koltuğunu çöz"), EGroup::Use },
 		{ TEXT("Ash"), EKeys::R, TEXT("R"), TEXT("Küllük, bahsi tekrarla"), EGroup::Use },
 		{ TEXT("Tea"), EKeys::X, TEXT("X"), TEXT("Çay iç, bahsi katla"), EGroup::Use },
@@ -123,6 +123,7 @@ const TArray<RYKeys::FAction>& RYKeys::Actions()
 
 		{ TEXT("Bag"), EKeys::Tab, TEXT("TAB"), TEXT("Çanta"), EGroup::Other },
 		{ TEXT("Talk"), EKeys::V, TEXT("V"), TEXT("Bas konuş"), EGroup::Other },
+		{ TEXT("Guide"), EKeys::CapsLock, TEXT("CAPS"), TEXT("Öğreticiyi kapat, aç"), EGroup::Other },
 		{ TEXT("Pause"), EKeys::P, TEXT("P"), TEXT("Duraklat"), EGroup::Other },
 	};
 	return All;
