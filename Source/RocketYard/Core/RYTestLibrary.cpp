@@ -751,7 +751,10 @@ float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
 #if !UE_BUILD_SHIPPING
 	for (TActorIterator<ASolitaryCell> It(Prisoner ? Prisoner->GetWorld() : nullptr); It; ++It)
 	{
-		return It->GetTimeLeft(Prisoner);
+		if (const float Left = It->GetTimeLeft(Prisoner); Left > 0.f)
+		{
+			return Left;
+		}
 	}
 #endif
 	return 0.f;

@@ -222,7 +222,7 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 				{
 					Pieces += FMath::Max(1, Item.Quantity);
 				}
-				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Pieces, UCOMP_PrisonerStash::MaxContrabandSlots * Stash->GetBagDepth())));
+				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Pieces, Stash->GetBagCapacity())));
 			}
 		}
 	}

@@ -1,5 +1,5 @@
-// G-107 without starting the game: which boats the real game mode picks for the night. The casino ship comes on a new island's
-// second night and never stays away for more than three nights in a row; the black market keeps its own promise (G-02).
+// G-287 without starting the game: which boats the real game mode picks for the night. None on the first one, then two different ones, never the same as
+// the night before, the black market on every second night, and it all goes on after loading.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.NightBoats; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
@@ -12,9 +12,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYNightBoatsTest, "RocketYard.NightBoats", EAu
 bool FRYNightBoatsTest::RunTest(const FString& Parameters)
 {
 	const TCHAR* const Prefix = TEXT("RYNightBoatsTest");
-	const FName Casino = AGS_IslandState::CasinoBoatId(), Market = AGS_IslandState::BlackMarketBoatId(), Club(TEXT("Dancer")), Hippie(TEXT("Stoner"));
+	const FName Casino = AGS_IslandState::CasinoBoatId(), Market = AGS_IslandState::BlackMarketBoatId(), Club(TEXT("Dancer")), Hippie(TEXT("Stoner")), Mafia(TEXT("Mafia"));
 	FRYTestIsland::Clean(Prefix);
-	int32 SavedSince = INDEX_NONE;
+	TArray<FName> SavedNight;
 	{
 		FRYTestIsland Island(Prefix, false);
 		if (!TestNotNull(TEXT("the game mode"), Island.GM) || !TestNotNull(TEXT("the island state"), Island.State))
@@ -22,61 +22,76 @@ bool FRYNightBoatsTest::RunTest(const FString& Parameters)
 			return false;
 		}
 
-		// many new islands, their first five nights each
-		int32 FirstWithMarket = 0, SecondWithCasino = 0;
-		constexpr int32 Islands = 200;
+		// many new islands, their first twenty nights each
+		constexpr int32 Islands = 200, Nights = 20;
+		int32 First = 0, NotTwo = 0, Again = 0, WrongMarket = 0, Clash = 0, Missing = 0;
+		TMap<FName, int32> Came;
+		FString Example;
 		for (int32 i = 0; i < Islands; ++i)
 		{
-			const AGS_IslandState* Fresh = GetDefault<AGS_IslandState>();
-			Island.State->NightsSinceBlackMarket = Fresh->NightsSinceBlackMarket;
-			Island.State->NightsSinceCasino = Fresh->NightsSinceCasino;
-			Island.GM->SelectNightBoat();
-			FirstWithMarket += Island.State->IsBoatTonight(Market) ? 1 : 0;
-			Island.GM->SelectNightBoat();
-			SecondWithCasino += Island.State->IsBoatTonight(Casino) ? 1 : 0;
+			Island.State->CurrentDay = 1;
+			const TArray<FName> All = Island.GM->Debug_SimulateNightBoats(Nights);
+			TSet<FName> Seen;
+			for (int32 Night = 1; Night <= Nights; ++Night)
+			{
+				const FName A = All[2 * Night - 2], B = All[2 * Night - 1];
+				if (Night == 1)
+				{
+					First += A.IsNone() && B.IsNone() ? 0 : 1;
+					continue;
+				}
+				const auto Is = [A, B](FName Id) { return A == Id || B == Id; };
+				NotTwo += A.IsNone() || B.IsNone() || A == B ? 1 : 0;
+				Again += Is(All[2 * Night - 4]) && !All[2 * Night - 4].IsNone() ? 1 : 0;
+				Again += Is(All[2 * Night - 3]) && !All[2 * Night - 3].IsNone() ? 1 : 0;
+				WrongMarket += Is(Market) != (Night % 2 == 0) ? 1 : 0;
+				Clash += Is(Casino) && (Is(Market) || Is(Club)) ? 1 : 0;
+				Came.FindOrAdd(A)++;
+				Came.FindOrAdd(B)++;
+				Seen.Add(A);
+				Seen.Add(B);
+				Example += i == 0 ? FString::Printf(TEXT("%d: %s + %s, "), Night, *A.ToString(), *B.ToString()) : FString();
+			}
+			for (const FName Id : { Casino, Market, Club, Hippie, Mafia })
+			{
+				Missing += Seen.Contains(Id) ? 0 : 1;
+			}
 		}
-		TestEqual(TEXT("the first night always has the black market"), FirstWithMarket, Islands);
-		TestEqual(TEXT("the second night always has the casino ship"), SecondWithCasino, Islands);
-
-		// one long game
-		constexpr int32 Nights = 6000;
-		int32 WithCasino = 0, WithClub = 0, Gap = 0, WorstGap = 0, MarketGap = 0, WorstMarketGap = 0, NotTwo = 0, Clash = 0, WithHippie = 0, NamedHippi = 0;
-		for (int32 i = 0; i < Nights; ++i)
-		{
-			Island.GM->SelectNightBoat();
-			const TArray<FName>& Ids = Island.State->ActiveNightBoatIds;
-			const bool bCasino = Ids.Contains(Casino), bMarket = Ids.Contains(Market), bClub = Ids.Contains(Club);
-			NotTwo += Ids.Num() == 2 && Ids[0] != Ids[1] ? 0 : 1;
-			Clash += bCasino && (bMarket || bClub) ? 1 : 0;
-			WithCasino += bCasino ? 1 : 0;
-			WithClub += bClub ? 1 : 0;
-			WithHippie += Ids.Contains(Hippie) ? 1 : 0;
-			NamedHippi += Island.State->ActiveNightBoatName.ToString().Contains(TEXT("Hippi Teknesi")) ? 1 : 0;
-			Gap = bCasino ? 0 : Gap + 1;
-			WorstGap = FMath::Max(WorstGap, Gap);
-			MarketGap = bMarket ? 0 : MarketGap + 1;
-			WorstMarketGap = FMath::Max(WorstMarketGap, MarketGap);
-		}
-		AddInfo(FString::Printf(TEXT("casino on %.1f%% of nights, at most %d nights without; club on %.1f%%"),
-			100.f * WithCasino / Nights, WorstGap, 100.f * WithClub / Nights));
-		TestEqual(TEXT("two different boats every night"), NotTwo, 0);
+		AddInfo(FString::Printf(TEXT("one island: %s"), *Example));
+		AddInfo(FString::Printf(TEXT("of 19 nights: casino %.1f, club %.1f, hippie %.1f, mafia %.1f"), 1.f * Came.FindRef(Casino) / Islands, 1.f * Came.FindRef(Club) / Islands,
+			1.f * Came.FindRef(Hippie) / Islands, 1.f * Came.FindRef(Mafia) / Islands));
+		TestEqual(TEXT("nobody on the first night"), First, 0);
+		TestEqual(TEXT("two different boats on every other night"), NotTwo, 0);
+		TestEqual(TEXT("no boat two nights in a row"), Again, 0);
+		TestEqual(TEXT("the black market on every second night"), WrongMarket, 0);
 		TestEqual(TEXT("the casino never comes with the black market or the club"), Clash, 0);
-		TestTrue(TEXT("never more than three nights in a row without the casino"), WorstGap <= Island.GM->MaxNightsWithoutCasino + 1);
-		TestTrue(TEXT("never two nights in a row without the black market"), WorstMarketGap <= Island.GM->MaxNightsWithoutBlackMarket);
-		TestTrue(TEXT("the casino still comes only on some nights"), WithCasino > Nights / 4 && WithCasino < Nights / 2);
-		TestTrue(TEXT("the club still comes"), WithClub > Nights * 15 / 100);
+		TestEqual(TEXT("in twenty nights every boat comes"), Missing, 0);
 
-		TestTrue(TEXT("G-108: the hippie's boat comes, and by its new name"), WithHippie > 0 && NamedHippi == WithHippie);
-
-		Island.State->NightsSinceCasino = SavedSince = 1;
-		Island.State->NightsSinceBlackMarket = 0;
+		// the real nights, and what the players read
+		Island.State->CurrentDay = 1;
+		Island.GM->SelectNightBoat();
+		TestTrue(TEXT("the first night has no name either"), Island.State->ActiveNightBoatIds.Num() == 0 && Island.State->ActiveNightBoatName.IsEmpty());
+		for (int32 Night = 2; Night <= 5; ++Night)
+		{
+			Island.State->CurrentDay = Night;
+			Island.GM->SelectNightBoat();
+			TestTrue(TEXT("G-108: the hippie comes by his new name"), Island.State->IsBoatTonight(Hippie) == Island.State->ActiveNightBoatName.ToString().Contains(TEXT("Hippi Teknesi")));
+		}
+		SavedNight = Island.State->ActiveNightBoatIds;
+		Island.State->CurrentDay = 6;
 		TestTrue(TEXT("the island is saved"), Island.GM->SaveIslandNow());
 	}
+	for (int32 Try = 0; Try < 5; ++Try)
 	{
 		FRYTestIsland Again(Prefix, true);
-		TestEqual(TEXT("the count goes on after loading"), Again.State ? Again.State->NightsSinceCasino : INDEX_NONE, SavedSince);
+		if (TestNotNull(TEXT("the loaded island"), Again.State))
+		{
+			TestEqual(TEXT("the sixth day"), Again.State->CurrentDay, 6);
+			Again.GM->SelectNightBoat();
+			TestTrue(TEXT("the black market on the sixth night"), Again.State->IsBoatTonight(Market));
+			TestFalse(TEXT("nobody from the night before the save"), Again.State->ActiveNightBoatIds.ContainsByPredicate([&SavedNight](FName Id) { return SavedNight.Contains(Id); }));
+		}
 	}
-	TestTrue(TEXT("a save from before this comes back with the casino's turn"), GetDefault<URY_SaveGame>()->NightsSinceCasino >= GetDefault<AGM_PrisonIsland>()->MaxNightsWithoutCasino);
 	FRYTestIsland::Clean(Prefix);
 	return true;
 }

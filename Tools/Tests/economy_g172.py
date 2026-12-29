@@ -1,6 +1,7 @@
 # G-172: what a normal player earns, what the escape costs and how long that takes. Plain Python, no Unreal.
 #   python Tools/Tests/economy_g172.py                 the tables of this work tree
 #   python Tools/Tests/economy_g172.py --data DIR      other CSVs (without DT_Economy.csv: the rules from before G-172)
+#   python Tools/Tests/economy_g172.py --set DaySeconds=1200 PartsPerNight=4   tries other numbers of DT_Economy
 #   python Tools/Tests/economy_g172.py --check         also ends with code 1 when a goal is missed
 # The numbers of the game come from Content/Data/*.csv. The seconds per action (TIMES) are ESTIMATES made from the code (swing, stamina,
 # walking pace, distances), not measured with players: compare team sizes and jobs with them, do not read them as a promise.
@@ -35,6 +36,7 @@ TIMES = {
     "stone": 9.0,        # one stone of the quota
     "assembly": 80.0,    # fit one rocket part; one after the other, there is one bench
     "launch": 240.0,     # chairs in, everybody seated, count down
+    "rounds": 2.0,       # so often a day he brings a full bag over the bridge
     "crossing": 150.0,   # morning: from the cell to the silo
 }
 # G-227: stones with a find in one day's mine by players, the mean of 48 mines (test RocketYard.MinePlan prints it): silver, gold, diamond, emerald
@@ -70,19 +72,21 @@ CAVE, CAVE_DAYS, CAVE_TEAM, ODD = table("DT_DailyCave")["Default"], table("DT_Ca
 DAY_SCALE = table("DT_QuotaDayScaling")["Default"]
 ECO = table("DT_Economy").get("Default")
 OLD = ECO is None
+if "--set" in ARGS and not OLD:
+    ECO.update(a.split("=", 1) for a in ARGS[ARGS.index("--set") + 1:] if "=" in a)
 if OLD:  # what stood in the code before G-172
     ECO = dict(DaySeconds=720, EveningSeconds=60, NightSeconds=420, PriceStep=1, QuotaGoodPay=0, QuotaNightPay=150, StagesFirstNight=0, StagesMoreEachNight=0,
                WeedPlants=42, WeedRegrowSeconds=85, WeedPurpleShare=0.30, WeedGoldShare=0.15, CaveStoneCoins=12,
                TeamFactors="(%s)" % ",".join(str(0.5 if n == 1 else 0.35 + 0.15 * n) for n in TEAMS))
 # G-204: 1 + 0.65 x (prisoners - 1); a table from before has one number for each size
 FACTOR = {n: 1 + float(ECO["MorePerPrisoner"]) * (n - 1) for n in TEAMS} if "MorePerPrisoner" in ECO else dict(zip(TEAMS, numbers(ECO["TeamFactors"])))
+QUOTA_FACTOR = dict(zip(TEAMS, numbers(DAY_SCALE["TeamFactors"])))  # G-289
 TOP = len(UPGRADES)  # the best level of a tool: 4 since G-203
 DAY, EVENING, NIGHT = (float(ECO[k]) for k in ("DaySeconds", "EveningSeconds", "NightSeconds"))
 CYCLE = DAY + EVENING + NIGHT
 TRADERS = {k: float(r["SpawnWeight"]) for k, r in table("DT_NightBoats").items() if float(r["SpawnWeight"]) > 0}
 with open(os.path.join(ROOT, "Source", "RocketYard", "Core", "GM_PrisonIsland.h"), encoding="utf-8-sig") as header:
     WEIGHTS = dict(re.findall(r"float (\w+SpawnWeight) = ([\d.]+)f;", header.read()))
-MARKET_WEIGHT = 25.0 if OLD else float(WEIGHTS["BlackMarketSpawnWeight"])
 CASINO_WEIGHT = float(WEIGHTS["CasinoSpawnWeight"])
 
 
@@ -208,7 +212,7 @@ def quota(n, day, level):
     days = numbers(DAY_SCALE["FirstDays"])
     more = days[day - 1] if day <= len(days) else min(float(DAY_SCALE["MaxMultiplier"]), days[-1] + (day - len(days)) * float(DAY_SCALE["LaterDayStep"]))
     tools = 1 + max(0, level + 1 - int(DAY_SCALE["ToolsFromLevel"])) * float(DAY_SCALE["ToolLevelStep"])
-    return {r["ResourceId"]: max(1, half_up(float(r["BaseTargetAmount"]) * FACTOR[n] * more * tools)) for r in QUOTAS.values()}
+    return {r["ResourceId"]: max(1, half_up(float(r["BaseTargetAmount"]) * QUOTA_FACTOR[n] * more * tools)) for r in QUOTAS.values()}
 
 
 @once
@@ -236,32 +240,40 @@ def wishes():
 
 
 # ---------------------------------------------------------------------------------------------------------------------- one game
-def boats(rng, no_market, no_casino):
-    """AGM_PrisonIsland::PickNightBoats"""
-    pool, got = dict(TRADERS), []
-    market = no_market >= 1
-    if not market:
-        pool["Market"] = MARKET_WEIGHT
-    casino = not market and no_casino >= 2
-    if casino:
-        got.append("Casino")
-        pool.pop("Market", None); pool.pop("Dancer", None)
-    elif not market:
-        pool["Casino"] = CASINO_WEIGHT
-    while len(got) + (1 if market else 0) < 2:
-        pick = rng.choices(list(pool), list(pool.values()))[0]
+def boats(rng, day, last):
+    """AGM_PrisonIsland::PickNightBoats (G-287). last: the night each boat came last"""
+    first, every = int(ECO["FirstBoatNight"]), int(ECO["MarketEveryNights"])
+    if day < first:
+        return []
+    market = (day - first) % every == 0
+    pool = dict(TRADERS) if market else dict(TRADERS, Casino=CASINO_WEIGHT)
+    got = ["Market"] if market else []
+    while len(got) < 2:
+        fresh = {k: w for k, w in pool.items() if last.get(k, 0) != day - 1 or day == 1} or pool
+        weight = [w * (day - last.get(k, 0)) ** 2 for k, w in fresh.items()]
+        pick = rng.choices(list(fresh), weight)[0]
         got.append(pick)
         pool.pop(pick)
-        for a, b in (("Casino", "Market"), ("Casino", "Dancer")):
-            if pick == a: pool.pop(b, None)
-            if pick == b: pool.pop(a, None)
-    return got + (["Market"] if market else [])
+        if pick == "Casino": pool.pop("Dancer", None)
+        if pick == "Dancer": pool.pop("Casino", None)
+    for k in got: last[k] = day
+    return got
+
+
+def carried(finds, n, slots, buyers):
+    """G-305: a bag takes few pieces: the dearest go over the bridge, in so many rounds a day"""
+    room, out = n * slots * TIMES["rounds"], {}
+    for k in sorted(finds, key=lambda k: -price(k, buyers)):
+        out[k] = min(finds[k], room)
+        room -= out[k]
+    return out
 
 
 def play(n, rng, skill=1.0):
     parts, owned, vault, fitted = rocket(n), 0, 0.0, 0
     pocket, wish, tools = 0.0, list(wishes()), 0
-    no_market, no_casino = 1, 1000
+    bag, bag_price = 1, [float(UPGRADES[k]["Price"]) for k in sorted(UPGRADES)]
+    came, kept = {}, {}
     log = []
     for day in range(1, 40):
         level = 1 + (tools + 1) // 2  # two tools, one after the other
@@ -297,14 +309,18 @@ def play(n, rng, skill=1.0):
         add(found, (left / 2 + need["Fish"] * filled * TIMES["side_finds"]) / seconds)
         # evening and night
         pay = 4 * float(ECO["QuotaGoodPay"]) * filled + (float(ECO["QuotaNightPay"]) if filled >= 1 else 0)
-        tonight = boats(rng, no_market, no_casino)
-        no_market = 0 if "Market" in tonight else no_market + 1
-        no_casino = 0 if "Casino" in tonight else no_casino + 1
+        tonight = boats(rng, day, came)
         buyers = tuple(b for b in tonight if b in TRADERS)
+        slots = int(upgrade(bag, "BagSlots"))
+        for k, v in carried(finds, n, slots, tuple(TRADERS)).items(): kept[k] = kept.get(k, 0) + v  # they lie in his cell until a boat comes
+        finds, kept = (kept, {}) if buyers else ({}, kept)
         sold = sum(v * price(k, buyers) for k, v in finds.items()) * HAGGLE * (1 - LOST)
         own = POCKET.get(n, 0.35)
         vault += coins + sold * (1 - own)
         pocket += pay + sold * own / n - 25 - (CASINO_NIGHT if "Casino" in tonight else 0)
+        while bag < TOP and day > 1 and pocket >= bag_price[bag]:
+            pocket -= bag_price[bag]
+            bag += 1
         while wish and pocket >= wish[0][1]:
             kind, cost = wish.pop(0)
             pocket -= cost
@@ -315,7 +331,8 @@ def play(n, rng, skill=1.0):
         if "Market" in tonight:
             stages = owned // 3 + 1 if OLD else int(float(ECO["StagesFirstNight"])) + (day - 1) * int(float(ECO["StagesMoreEachNight"]))
             seat = float(SHOP["RocketChair"]["CoinPrice"])
-            while owned < min(len(parts), 3 * stages) and vault >= parts[owned] + (n * seat if owned == len(parts) - 1 else 0):
+            top = min(len(parts), 3 * stages, owned + int(ECO["PartsPerNight"]))
+            while owned < top and vault >= parts[owned] + (n * seat if owned == len(parts) - 1 else 0):
                 vault -= parts[owned]
                 owned += 1
         log.append(dict(day=day, team=n, level=level, quota=filled, quota_part=spent / team, dug=dug, coins=coins, sold=sold, pay=pay * n, vault=vault, owned=owned, boats=tonight))
@@ -381,10 +398,10 @@ def main():
         chairs = n * float(SHOP["RocketChair"]["CoinPrice"])
         print("  %d players: x%.2f  stages %s = %5.0f + chairs %4.0f = %5.0f, %5.0f each" % (n, 1.0 if OLD else FACTOR[n], "+".join("%.0f" % sum(cost[i:i + 3]) for i in range(0, 12, 3)), sum(cost), chairs, sum(cost) + chairs, (sum(cost) + chairs) / n))
 
-    print("\nQuota of day 1, 2, 3, 4 and the part of the team's work it takes")
+    print("\nQuota of day 1, 2, 3, 5 and the part of the team's work it takes")
     for n in SHOWN:
         bits = []
-        for d in (1, 2, 3, 4):
+        for d in (1, 2, 3, 5):
             q = quota(n, d, min(3, 1 + d // 2))
             bits.append("%s %2.0f%%" % ("/".join(str(v) for v in q.values()), 100 * sum(quota_seconds(n, d, min(3, 1 + d // 2)).values()) / (n * DAY * TIMES["busy"])))
         print("  %d players: %s" % (n, "  ".join(bits)))

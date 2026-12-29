@@ -4,6 +4,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "Core/RY_PersistTypes.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RYEconomy.h"
 #include "GS_IslandState.generated.h"
 
 class UCOMP_PreGame;
@@ -47,7 +48,7 @@ public:
 	bool IsPreGame() const;
 
 	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
-	float FrozenPhaseRemaining = 2160.f;
+	float FrozenPhaseRemaining = FRYEconomyRow::UsualDay;
 
 	/** F6-04: Client-side OnRep counter for verifying phase timer is not replicated per tick. */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|State")
@@ -63,13 +64,13 @@ public:
 	void SetPhaseTimerFrozen(bool bFreeze);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	float DayDuration = 2160.f;
+	float DayDuration = FRYEconomyRow::UsualDay;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	float EveningBridgeDuration = 60.f;
+	float EveningBridgeDuration = FRYEconomyRow::UsualEvening;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	float NightDuration = 840.f;
+	float NightDuration = FRYEconomyRow::UsualNight;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DailyQuota, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 DailyQuotaCurrent = 0;
@@ -91,16 +92,6 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_ActiveNightBoat, BlueprintReadOnly, Category = "RocketYard|State")
 	TArray<FName> ActiveNightBoatIds;
 
-	/** G-02: nights in a row the black market has not come (saved; it comes for sure once this reaches the game
-	 *  mode's MaxNightsWithoutBlackMarket). A new game starts at 1, so the first night has it. */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	int32 NightsSinceBlackMarket = 1;
-
-	/** G-107: nights in a row the casino ship has not come (server only, saved). A new game starts high, so it comes on the
-	 *  second night: the first one belongs to the black market. */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|State")
-	int32 NightsSinceCasino = 1000;
-
 	/** G-02: the black market's id in ActiveNightBoatIds */
 	static FName BlackMarketBoatId() { return FName(TEXT("BlackMarket")); }
 
@@ -120,7 +111,7 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
 	float RocketProgressPercent = 0.f;
 
-	/** G-172: the most prisoners that were here at once since the island began (saved). The rocket's prices and the quota go by it, so
+	/** G-172: the most prisoners that were here at once since the island began (saved). The rocket's prices go by it, so
 	 *  a team can not buy cheaply alone and then call its friends */
 	UPROPERTY(ReplicatedUsing = OnRep_PeakPlayers, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 PeakPlayers = 1;
