@@ -1,6 +1,6 @@
 """G-100: the sounds of the club ship, all made here with numpy (own melodies, no recordings) -> SourceArt/Audio/Club, 48 kHz 16 bit mono.
 
-MUS_Club_Dancer_Loop   32 s, 120 beats a minute, 16 bars: darbuka in maqsum, finger cymbals, riq, clarinet, kanun, strings and bass, hicaz on D
+MUS_Club_Dancer_Loop   32 s, 120 beats a minute, 16 bars: club disco in D minor: four on the floor, octave bass, guitar chops, brass, synth and strings (G-284)
 MUS_Club_Dayi_Loop     32 s, 120 beats a minute, 16 bars: davul, two zurnas that never quite agree, a tuba, claps, "hey!"
 SFX_Club_*             record scratch, drum roll, crowd, notes, coins, soda, pouring, gulps, burps, glass
 
@@ -434,77 +434,88 @@ def master(x, lufs=-16.0, ceiling=-1.5):
     return y * min(1, db(ceiling) / np.abs(y).max())
 
 
-# ---- the dancer's tune: hicaz on D (D Eb F# G A Bb/B C)
-A1 = ["A4 2 G4 1 F#4 1 G4 2 A4 2 Bb4 2 A4 2 G4 2 F#4 2", "G4 2 F#4 1 Eb4 1 F#4 2 G4 2 A4 4 - 2 A4 1 Bb4 1", "C5 2 Bb4 1 A4 1 Bb4 2 A4 2 G4 2 A4 1 G4 1 F#4 2 Eb4 2", "F#4 2 G4 1 F#4 1 Eb4 2 D4 2 D4 4 - 4"]
-A2 = ["A4 1 Bb4 1 A4 1 G4 1 F#4 2 G4 2 A4 2 Bb4 2 A4 1 G4 1 F#4 2", "G4 1 A4 1 G4 1 F#4 1 Eb4 2 F#4 2 A4 4 - 2 A4 1 B4 1", "C5 2 D5 2 C5 1 B4 1 A4 2 C5 2 Bb4 1 A4 1 G4 2 A4 2", "Bb4 1 A4 1 G4 1 F#4 1 G4 2 A4 2 D5 6 - 2"]
-B1 = ["D5 3 D5 1 D5 2 Eb5 2 D5 2 C5 2 Bb4 2 A4 2", "C5 2 Bb4 2 A4 2 G4 2 A4 6 - 2", "Bb4 3 Bb4 1 Bb4 2 C5 2 Bb4 2 A4 2 G4 2 F#4 2", "G4 2 A4 1 G4 1 F#4 2 Eb4 2 D4 6 - 2"]
-CALL = ["D4 1 Eb4 1 F#4 1 G4 1 A4 4 - 8", "F#4 1 G4 1 A4 1 Bb4 1 C5 4 - 8", "D5 1 C5 1 Bb4 1 A4 1 C5 1 Bb4 1 A4 1 G4 1 Bb4 1 A4 1 G4 1 F#4 1 A4 1 G4 1 F#4 1 Eb4 1", "D4 2 - 2 A4 2 - 2 D4 2 - 2 F#4 2 G4 2"]
-REPLY = ["- 8 A4 1 G4 1 F#4 1 G4 1 A4 4", "- 8 C5 1 Bb4 1 A4 1 Bb4 1 C5 4"]
-FILLS = [(3, "- 12 D4 1 F#4 1 G4 1 A4 1"), (7, "- 12 D5 1 C5 1 Bb4 1 A4 1"), (9, "- 8 A4 1 Bb4 1 A4 1 G4 1 F#4 1 G4 1 A4 1 Bb4 1"), (11, "- 8 D4 1 Eb4 1 F#4 1 G4 1 A4 1 G4 1 F#4 1 Eb4 1")]
-CHORDS = ["D", "D", "Cm", "D", "D", "D", "Cm", "D", "Gm", "Cm", "Gm", "D", "D", "Cm", "Gm", "D"]
-TONES = {"D": (62, 66, 69), "Cm": (60, 63, 67), "Gm": (62, 67, 70)}
-ROOT_OF = {"D": 38, "Cm": 36, "Gm": 43}
+# ---- the dancer's tune (G-284): club disco in D minor, four on the floor
+DISCO = ["Dm", "Bb", "C", "Am", "Dm", "Bb", "C", "Am", "Gm", "Bb", "C", "Dm", "Gm", "Bb", "Am", "Am"]
+VOICES = {"Dm": (62, 65, 69, 72), "Bb": (62, 65, 70, 74), "C": (60, 64, 67, 72), "Am": (60, 64, 69, 72), "Gm": (62, 67, 70, 74)}
+LOWS = {"Dm": 38, "Bb": 34, "C": 36, "Am": 33, "Gm": 31}
+HOOK = ["D5 2 - 1 D5 1 F5 2 - 1 E5 1 D5 2 C5 2 A4 2 C5 2", "D5 3 F5 1 - 2 F5 2 G5 2 F5 2 D5 4", "E5 2 - 1 E5 1 G5 2 - 1 F5 1 E5 2 D5 2 C5 2 E5 2", "A4 3 C5 1 - 2 E5 2 D5 2 C5 2 A4 4"]
+LIFT = ["G5 6 F5 2 D5 4 F5 4", "F5 6 D5 2 Bb4 4 D5 4", "E5 6 G5 2 E5 4 C5 4", "D5 8 - 4 D5 1 E5 1 F5 1 A5 1", "Bb5 6 A5 2 G5 4 F5 4", "F5 6 G5 2 F5 4 D5 4", "E5 4 C5 4 A4 4 C5 4", "E5 2 - 2 E5 2 - 2 E5 1 E5 1 G5 1 A5 1 - 4"]
+
+
+def saw(m, dur, cut, decay, cents=(0,), kmax=60, floor=.0):
+    """Harmonics of a saw behind a filter that closes: cut and floor in Hz"""
+    t = np.arange(int(dur * SR)) / SR
+    y = np.zeros(len(t))
+    edge = floor + (cut - floor) * np.exp(-t / decay)
+    for i, c in enumerate(cents):
+        f = float(hz(m)) * 2 ** (c / 1200)
+        for k in range(1, min(kmax, int(15000 / f)) + 1):
+            y += np.sin(TAU * f * k * t + i * 1.7 * k) / k / np.sqrt(1 + (f * k / edge) ** 4)
+    return y / len(cents) ** .5
 
 
 def dancer():
-    r = rng_of("dancer")
-    drum, small, keys, low, pad = Ring(), Ring(), Ring(), Ring(), Ring()
-    kit = {k: [darbuka(k, r) for _ in range(7)] for k in "DTkS"}
-    bars = ["D.TkkkT.D.kkT.kk", "D.T.k.TkD.kkT.kk", "D.TkkkT.D.kkT.kk", "D.T.k.TkD.TkSrrr",
-            "D.TkkkT.D.kkT.rk", "D.T.k.TkD.kkT.kk", "D.TkkkTkD.kkT.kk", "D.T.D.T.DkTkSkrr",
-            "DkkTkkTkD.kTkkTk", "DkkTkkTkD.kTkkTr", "DkkTkkTkD.kTkkTk", "DkkTkkTkDkrrSkrr",
-            "D.T.k.T.DkTkrkTk", "D.T.k.T.DkTkrkTk", "D.TkD.TkD.TkD.Tk", "D..kS..kD.rrTkrr"]
-    for b, text in enumerate(bars):
-        beats(drum, text, b, kit, r)
-    zils = {"o": [zil(True, r) for _ in range(5)], "c": [zil(False, r) for _ in range(5)]}
-    jingle = {"j": [riq(r) for _ in range(9)]}
-    hands = {"x": [clap(r, 4) for _ in range(6)]}
+    r = rng_of("disco")
+    kick, hats, back, low, guitar, brass, lead, strings = (Ring() for _ in range(8))
+    t = np.arange(int(.34 * SR)) / SR
+    boom = np.sin(TAU * (50 * t + 3.4 * (1 - np.exp(-t / .020)))) * np.exp(-t / .105) * ramp(len(t), 30, 900) + burst(r, .34, .010, biquad("high", 1500), biquad("low", 7000)) * .22
+    shut = [burst(r, .06, .035, biquad("high", 7500)) for _ in range(5)]
+    wide = [burst(r, .24, .20, biquad("high", 6500)) * ramp(int(.24 * SR), 10, 2500) for _ in range(4)]
+    claps = [clap(r, 6) for _ in range(6)]
+    ring = [modes([540, 800, 1620], [1, .8, .2], [.12, .12, .05], .14) for _ in range(1)]
     for b in range(16):
-        beats(small, "o.cco.cco.cco.cc" if b not in (12, 13, 15) else "o...o...o.cco.cc", b, zils, r, .34 if b < 8 else .42)
-        beats(small, "j.jjj.jjj.jjj.jj", b, jingle, r, .40)
-        if b >= 4 and b != 15:
-            beats(small, "....x.......x..." if b < 12 else "....x.......x.x.", b, hands, r, .42 if b < 8 else .55, .006)
-
-    lead = blow(line(0, A1) + line(4, A2) + line(12, CALL) + sum((line(b, [t]) for b, t in FILLS[2:]), []), clarinet, rng_of("clarinet"), scoop=35, turn=.55, breath=.05, vib=(5.3, 17))
-    strings = np.zeros(N)
-    notes = line(8, B1)
-    for v in range(6):                                                                             # six players, the lower three an octave down
-        q = rng_of("fiddle%d" % v)
-        strings += blow([(a, k, m - (12 if v > 2 else 0), s) for a, k, m, s in notes], bowed, q, glide=34, attack=46, legato=.7, vib=(5.0 + .25 * v, 15), sour=5, turn=.25 if v == 0 else 0, breath=.02, late=.004 * v, cents=(-7, 4, 8, -5, 6, -2)[v], bright=.04)
-    soft = np.zeros(N)
-    for v in range(3):                                                                             # long quiet chords under the clarinet
-        q = rng_of("pad%d" % v)
-        chord = [(b * 16, 15 if b != 15 else 10, TONES[CHORDS[b]][v] + (12 if v == 0 else 0), "") for b in range(16) if not 8 <= b < 12]
-        soft += blow(chord, bowed, q, glide=60, attack=170, vib=(4.8 + .3 * v, 12), sour=4, turn=0, breath=.02, cents=(-5, 3, 6)[v], bright=.02)
-
-    # kanun: with the clarinet an octave up, the answers alone, the fills; long notes are struck again in sixteenths
-    for notes, g in ((line(0, A1) + line(4, A2) + line(14, CALL[2:]), .50), (line(8, B1), .60), (line(12, REPLY), 1.0), (sum((line(b, [t]) for b, t in FILLS), []), .85)):
-        for at, k, m, _ in notes:
-            hits = [0] if k < 4 else list(range(0, k, 1))
-            for h in hits:
-                take = int(r.integers(3))
-                keys.put(pluck(m + 12, 1.1, take, 3, 1.0, 1.5), (at + h) * S16 + r.normal(0, .004) * SR, g * (1 if h == 0 else .42 + .10 * (h % 2 == 0)) * r.uniform(.85, 1.1))
-    # saz: short chords on the off-beats
-    for b in range(16):
-        if b == 15:
-            continue
-        for s in (2, 6, 10, 14):
-            for i, m in enumerate(TONES[CHORDS[b]]):
-                pad.put(pluck(m, .35, int(r.integers(2)), 2, .8, 1.0, .12, 4.0, damp=.085), (b * 16 + s) * S16 + (.007 * i + r.normal(0, .003)) * SR, .40 * r.uniform(.8, 1.1))
-    # bass: with the dums
-    for b in range(16):
-        c, nxt = ROOT_OF[CHORDS[b]], ROOT_OF[CHORDS[(b + 1) % 16]]
-        steps = [(0, c, .55), (6, c + 12, .28), (8, c, .50), (12, c + 7, .30), (14, nxt + (1 if nxt == 38 and b % 2 else -1 if nxt != c else 7), .24)]
-        if b == 15:
-            steps = [(0, c, .35), (4, c + 7, .35), (8, c, .35), (12, c + 4, .25), (14, c + 5, .25)]
-        for s, m, d in steps:
-            low.put(pluck(m, d + .12, 0, 1, .35, 1.6, .24, 0, 12, .35, damp=d), (b * 16 + s) * S16 + r.normal(0, .003) * SR, 1.0 if s % 8 == 0 else .75)
-
+        for q in range(4):
+            if not (b == 15 and q == 3):                                                             # one breath before it starts again
+                kick.put(boom, (b * 4 + q) * BEAT)
+            if q % 2:
+                back.put(claps[int(r.integers(6))], (b * 4 + q) * BEAT - .004 * SR, 1.0)
+        for i in range(16):
+            at = (b * 16 + i) * S16 + r.normal(0, .0015) * SR
+            if i % 4 == 2:
+                hats.put(wide[int(r.integers(4))], at, 1.0)
+            else:
+                hats.put(shut[int(r.integers(5))], at, (.55 if i % 4 == 0 else .36) * r.uniform(.85, 1.1))
+        if b >= 8:
+            for i in (3, 6, 11, 14):
+                back.put(ring[0], (b * 16 + i) * S16, .16)
+        if b in (7, 15):
+            for i, g in ((12, .5), (13, .6), (14, .75), (15, .95)):
+                back.put(claps[i % 6], (b * 16 + i) * S16, g * .7)
+        c = DISCO[b]
+        root = LOWS[c]
+        for i in range(8):                                                                           # the octaves that make it disco
+            m = root + (12 if i % 2 else 0)
+            if i == 7:
+                m = LOWS[DISCO[(b + 1) % 16]] + (12 if LOWS[DISCO[(b + 1) % 16]] < 34 else 0) + (-1 if b % 2 else 2)
+            low.put(saw(m, .235, 1500 if i % 2 else 900, .06, kmax=24, floor=220) * ramp(int(.235 * SR), 60, 1800), (b * 16 + i * 2) * S16, 1.0 if i % 2 == 0 else .82)
+        for i, g in ((0, .5), (3, .9), (4, .45), (6, 1.0), (7, .5), (10, .9), (11, .5), (13, .95), (14, .6)):      # muted chops
+            for k, m in enumerate(VOICES[c][1:]):
+                guitar.put(pluck(m + 0, .16, int(r.integers(2)), 1, 1.1, .7, .10, 3.0, damp=.045 if g < .8 else .085), (b * 16 + i) * S16 + (.003 * k + r.normal(0, .0015)) * SR, g * r.uniform(.85, 1.1))
+        if b < 8:
+            for i, d, g in (((0, .30, 1.), (6, .16, .8)) if b % 2 == 0 else ((0, .30, 1.), (10, .14, .7), (12, .14, .8), (14, .20, 1.))):
+                for m in VOICES[c]:
+                    brass.put(saw(m, d, 5200, .10, (-7, 6), 30, 500) * ramp(int(d * SR), 200, 1500), (b * 16 + i) * S16, g)
+    for at, k, m, _ in line(0, HOOK) + line(4, HOOK):
+        d = min(k * .125 + .05, .55)
+        lead.put(saw(m, d, 4200, .14, (-9, 0, 9), 26, 900) * ramp(int(d * SR), 120, 2200), at * S16)
+    for at, k, m, _ in line(8, LIFT):
+        d = k * .125 + .10
+        e = ramp(int(d * SR), .035 * SR, .10 * SR)
+        for o, g in ((0, 1.), (-12, .7)):
+            strings.put(saw(m + o, d, 5200, 9., (-11, -4, 5, 12), 30, 3000) * e, at * S16, g)
+        lead.put(saw(m, min(d, .4), 3000, .10, (-6, 6), 20, 500) * ramp(int(min(d, .4) * SR), 120, 2500), at * S16, .55)
+    for b in range(16):                                                                              # a quiet bed
+        for m in VOICES[DISCO[b]][:3]:
+            strings.put(saw(m, 2.10, 1500, 9., (-8, 8), 14, 1200) * ramp(int(2.10 * SR), .12 * SR, .16 * SR), b * 16 * S16, .20)
+    # everything but the drums dips on each kick, as in a club
+    duck = np.ones(N)
+    dip = 1 - .55 * np.exp(-np.arange(BEAT) / SR / .10) * np.clip(np.arange(BEAT) / 200, 0, 1)
+    for q in range(63):
+        duck[q * BEAT:(q + 1) * BEAT] = dip
     norm = lambda x, d: x / np.sqrt((x ** 2).mean()) * db(d)
-    keys_ = filt(keys.x, biquad("high", 260), biquad("peak", 2400, .8, 2), loop=True)
-    dry = norm(drum.x, -14.5) + norm(low.x, -17.5) + norm(small.x, -25.0)
-    wet = norm(filt(lead, biquad("high", 180), biquad("peak", 1700, .9, 2), loop=True), -17.0) + norm(keys_, -20.5) + norm(filt(strings, biquad("high", 200), biquad("low", 7500), loop=True), -22.0) + norm(filt(pad.x, biquad("high", 220), loop=True), -26.0) + norm(filt(soft, biquad("high", 250), biquad("low", 3500), loop=True), -28.0)
-    return master(room(dry, .7, .16, 11, True) + room(wet, 1.1, .30, 12, True))
+    dry = norm(kick.x, -15.5) + norm(filt(low.x, biquad("high", 45), loop=True), -17.5) * (.35 + .65 * duck) + norm(back.x, -23.0) + norm(hats.x, -29.0)
+    wet = norm(filt(guitar.x, biquad("high", 320), biquad("peak", 2600, .8, 3), loop=True), -25.0) + norm(filt(brass.x, biquad("high", 240), loop=True), -25.5) + norm(filt(lead.x, biquad("high", 300), loop=True), -22.0) + norm(filt(strings.x, biquad("high", 260), loop=True), -24.0) * duck
+    return master(room(dry, .4, .07, 11, True) + room(wet, 1.2, .22, 12, True), ceiling=-1.5)
 
 
 # ---- dayi's tune: a village wedding in A, two zurnas and a big drum

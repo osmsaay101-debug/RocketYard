@@ -23,7 +23,8 @@ step, bell, unit = D.step, D.bell, D.unit
 F = np.float32
 mix = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]
 SKIN, GOLD, GOLD_D, GOLD_L = hexc("#CB8E68"), hexc("#D9A23A"), hexc("#7A4A12"), hexc("#FFE08A")
-RUBY, RUBY_D, RUBY_L = hexc("#860B25"), hexc("#3E0413"), hexc("#A81C38")
+PLUM, PLUM_D, PLUM_L = hexc("#7A1FB8"), hexc("#2A0A48"), hexc("#D48CFF")
+SILVER, SILVER_D, BLACK, PINK = hexc("#C9CED8"), hexc("#4A4F5C"), hexc("#17151B"), hexc("#D61F8C")
 
 
 def normal_of(h):
@@ -57,7 +58,7 @@ def shape():
     me.loop_triangles.foreach_get("vertices", T), me.loop_triangles.foreach_get("loops", L), me.loop_triangles.foreach_get("material_index", m)
     uv = np.empty(len(me.loops) * 2)
     me.uv_layers[0].data.foreach_get("uv", uv)
-    return V.reshape(-1, 3), N.reshape(-1, 3), T.reshape(-1, 3), uv.reshape(-1, 2)[L].reshape(-1, 3, 2), m
+    return V.reshape(-1, 3) - (0, 0, D.SOLE), N.reshape(-1, 3), T.reshape(-1, 3), uv.reshape(-1, 2)[L].reshape(-1, 3, 2), m
 
 
 def occlusion(V, N, T, use, use_f):
@@ -200,7 +201,7 @@ def body(sh):
     img, kn = raster(S, U, np.concatenate([V, N, ao[:, None]], 1)[T[f]])
     P, Nn, O = img[kn][:, :3].astype(float), unit(img[kn][:, 3:6].astype(float)), img[kn][:, 6]
     arm = bpy.data.objects["Armature"].data.bones
-    J = {b.name: (np.array(b.head_local), np.array(b.tail_local)) for b in arm}
+    J = {b.name: (np.array(b.head_local) - (0, 0, D.SOLE), np.array(b.tail_local) - (0, 0, D.SOLE)) for b in arm}
     blush = np.zeros(len(P))
     for s in ("Left", "Right"):
         for n, r, q in (("ForeArm", .030, .16), ("Leg", .05, .14)):
@@ -240,7 +241,7 @@ def body(sh):
         if toe.any():
             q = P[toe]
             nails[toe] = np.maximum(nails[toe], 0 * q[:, 0])
-    col = mix(col, RUBY * .9, nails)
+    col = mix(col, PLUM, nails)
     ro = ro + (.18 - ro) * nails
     h += 1.6 * nails
     skin = skin * (1 - nails)
@@ -250,179 +251,107 @@ def body(sh):
 
 
 # ------------------------------------------------------------------------------------------------ the costume: drawn flat
-class Cloth:
-    """A field of the costume's sheet with its own ground, gold work and stones. X, Y in metres."""
-    def __init__(self, X, Y, px, shade=1.):
-        self.X, self.Y, self.px = X, Y, px
-        P = np.stack([X, Y, 0 * X], -1).reshape(-1, 3)
-        n = fbm(P, 9, 3, 4).reshape(X.shape)
-        w = np.sin(X * 2 * np.pi / .0011) * np.sin(Y * 2 * np.pi / .0011)
-        self.col = mix(np.broadcast_to(RUBY, X.shape + (3,)), RUBY_D, .30 * step(.55, .30, n)) * np.asarray(shade * (1 + .04 * w))[..., None]
-        self.h, self.ro, self.me = .25 * w, np.full(X.shape, .52) + .06 * (n - .5), np.zeros(X.shape)
-
-    def gold(self, d, r, high=2.2, tint=None, me=1.):
-        """Gold where the distance d stays under r: round, with darker edges."""
-        t = np.clip(1 - d / r, 0, 1)
-        m = np.clip((r - d) / self.px + .5, 0, 1)
-        dome = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1))
-        edge = np.clip(1 - (d - r) / (3.5 * self.px), 0, 1) * (d > r)
-        self.col = self.col * (1 - .45 * edge)[..., None]
-        c = mix(np.broadcast_to(GOLD_D if tint is None else tint * .35, self.X.shape + (3,)), GOLD if tint is None else tint, step(0, .55, dome))
-        c = mix(c, GOLD_L if tint is None else np.minimum(tint * 1.7 + .12, 1), .55 * step(.75, 1, dome))
-        self.col = mix(self.col, c, m)
-        self.h = self.h + (high * dome + .4) * m
-        self.ro = self.ro + ((.26 if me else .10) - self.ro) * m
-        self.me = self.me + (me - self.me) * m
-
-    def gem(self, d, r, tint=hexc("#0E8F86")):
-        self.gold(np.abs(d - r) - .0004, r * .22 + .0006, 2.0)
-        self.gold(d, r * .84, 3.5, tint, 0.)
-
-
-def cell(x, w):
-    return (x / w + .5) % 1 * w - w / 2
-
-
-def flower(X, Y, r, n=6, turn=0.):
-    """Distance-like field of a flower with n petals of length r (below 0 inside the petals)."""
-    a, q = np.arctan2(Y, X) + turn, np.hypot(X, Y)
-    return q - r * (.62 + .38 * np.cos(n * a))
-
-
-def vine(c, X, Y, wave, amp, leaf):
-    """A running tendril with leaves on both sides."""
-    ph = X / wave * 2 * np.pi
-    slope = amp * 2 * np.pi / wave
-    c.gold(np.abs(Y - amp * np.sin(ph)) / np.sqrt(1 + (slope * np.cos(ph)) ** 2), .0011, 1.4)
-    for s in (1, -1):
-        for off in (.10, .32):
-            x0 = cell(X - (.25 * s + (off - .21) * .9) * wave, wave)
-            y0 = Y - s * amp * .25
-            ang = s * (.9 if off < .2 else 2.2)
-            u, v = x0 * math.cos(ang) + y0 * math.sin(ang), -x0 * math.sin(ang) + y0 * math.cos(ang)
-            e = np.hypot((u) / leaf, v / (leaf * .40)) - 1
-            c.gold(np.maximum(e, 0) * leaf * .4 + np.minimum(e, 0) * 0 + (e < 0) * (1 + e) * leaf * .30, leaf * .36, 1.6)
-
-
 def outfit(_):
     S = 4096
-    sheet = dict(col=np.tile(RUBY_D.astype(F), (S, S, 1)), h=np.zeros((S, S), F), ro=np.full((S, S), .5, F), me=np.zeros((S, S), F), ao=np.ones((S, S), F))
+    sheet = dict(col=np.tile(PLUM_D.astype(F), (S, S, 1)), h=np.zeros((S, S), F), ro=np.full((S, S), .5, F), me=np.zeros((S, S), F), ao=np.ones((S, S), F))
 
-    def field(name, wide, high, u0=0.):
+    def field(name):
         x, y, w, h = D.SHEET[name]
         x0, x1, y0, y1 = (int(round(q * S)) for q in (x, x + w, y, y + h))
         u, v = np.meshgrid((np.arange(x1 - x0) + .5) / (x1 - x0), (np.arange(y1 - y0) + .5) / (y1 - y0))
         return (slice(y0, y1), slice(x0, x1)), u, v
 
-    def done(at, c, ao=1.):
-        sheet["col"][at], sheet["h"][at], sheet["ro"][at], sheet["me"][at], sheet["ao"][at] = np.clip(c.col, 0, 1), c.h, np.clip(c.ro, .05, 1), c.me, ao
+    def done(at, col, h, ro, me, ao=1.):
+        sheet["col"][at], sheet["h"][at], sheet["ro"][at], sheet["me"][at], sheet["ao"][at] = np.clip(col, 0, 1), h, np.clip(ro, .05, 1), me, ao
 
-    # --- skirt: 36 repeats round the hem, u = way round, v = 0 at the hem
-    at, u, v = field("skirt", 0, 0)
-    a, t = u * 2 * np.pi, 1 - v
-    fold = np.cos(18 * a + .55 * np.sin(3 * a + 1)) * .75 + .25 * np.cos(36 * a + 1)
-    deep = step(.05, .8, t)
-    c = Cloth(u * 2.10, v * .95, .95 / u.shape[0], 1 - deep * .34 * step(.25, -.9, fold))
-    c.col = mix(c.col, RUBY_L, .22 * deep * step(.35, .95, fold))
-    c.col = c.col * (1 - .18 * step(.25, 0, t))[..., None]
-    W = 2.10 / 36
-    X, Y = cell(c.X - W / 2, W), c.Y
-    for y0, r in ((.010, .0028), (.0165, .0011), (.099, .0011)):
-        c.gold(np.abs(Y - y0), r, 1.8)
-    c.gold(np.hypot(cell(c.X, W / 8), Y - .0235), .0021, 2.2)
-    c.gold(np.hypot(cell(c.X, W / 8), Y - .0925), .0021, 2.2)
-    vine(c, c.X, Y - .058, W * 2, .0165, .0105)
-    X2 = cell(c.X - W * .5, W * 2)                                                                   # rosettes in the bends
-    for s in (1, -1):
-        X2 = cell(c.X - s * W * .5, W * 2)
-        yy = Y - .058 - s * -.004
-        c.gold(np.maximum(flower(X2, yy, .0118, 8), 0) + .0001 + np.clip(np.hypot(X2, yy) / .0118, 0, 1) * .0009, .0010, 2.0)
-        c.gem(np.hypot(X2, yy), .0042)
-    arch = .099 + .030 * np.abs(np.cos(np.pi * c.X / W)) ** .7                                         # scallops above the band
-    c.gold(np.abs(Y - arch) * .75, .0010, 1.4)
-    c.gold(np.hypot(X, Y - .139), .0030, 2.4)
-    c.gold(np.hypot(X, Y - .148), .0019, 2.0)
-    c.gold(np.hypot(X, Y - .155), .0012, 1.8)
-    for row in range(9):                                                                             # scattered sequins, thinner towards the hips
-        y0 = .205 + .075 * row
-        Xr = cell(c.X - (row % 2) * W, W * 2)
-        yr = Y - y0
-        c.gold(np.maximum(flower(Xr, yr, .0062, 4, .785), 0) + np.clip(np.hypot(Xr, yr) / .0062, 0, 1) * .0006, .0008, 1.6)
-        c.gold(np.hypot(cell(c.X - (1 - row % 2) * W, W * 2), yr), .0017, 1.8)
-    done(at, c, 1 - .45 * deep * step(.1, -1, fold))
-    # --- bodice: mirrored about the front
-    at, u, v = field("bodice", 0, 0)
-    X = (((u + .5) % 1) - .5) * .86
-    c = Cloth(X, v * .155, .155 / u.shape[0] * 2)
-    Y = c.Y
-    A_ = np.abs(X)
-    for y0, r in ((.0045, .0026), (.0108, .0010), (.1505, .0026), (.1442, .0010)):
-        c.gold(np.abs(Y - y0), r, 2.4)
-    for y0 in (.0165, .1385):
-        c.gold(np.hypot(cell(X, .0066), Y - y0), .0021, 2.6)
-    g = .043                                                                                         # an even lattice of flowers all over
-    for k in (0, 1):
-        for q in range(4):
-            y0 = .035 + q * .0287
-            if q % 2 != k:
-                continue
-            Xc = cell(X - k * g / 2, g)
-            c.gold(np.maximum(flower(Xc, Y - y0, .0105, 6), 0) + np.clip(np.hypot(Xc, Y - y0) / .0105, 0, 1) * .0009, .0010, 2.0)
-            c.gem(np.hypot(Xc, Y - y0), .0034)
-            for s in (1, -1):
-                d = np.hypot(cell(X - k * g / 2 - s * g / 4, g), Y - y0)
-                c.gold(d, .0017, 2.0)
-    for s in (1, -1):                                                                                # the lattice's own lines
-        d = np.abs(((X * s * .0287 / (g / 2) + Y - .035 + .0287 / 2) / .0287 + .5) % 1 - .5) * .0287 * .8
-        c.gold(d + .02 * (step(.024, .020, Y) + step(.131, .135, Y)), .0007, 1.1)
-    c.gold(np.hypot(X, Y - .121) - .004, .0055, 2.5)
-    c.gem(np.hypot(X, Y - .121), .0070, hexc("#1FA79C"))
-    done(at, c)
-    # --- belt
-    at, u, v = field("belt", 0, 0)
-    X, Y = (((u + .5) % 1) - .5) * 1.12, v / .72 * .100
-    c = Cloth(X, Y, 1.12 / u.shape[1] * .8)
-    for y0, r in ((.004, .0028), (.0105, .0010), (.0960, .0028), (.0895, .0010)):
-        c.gold(np.abs(Y - y0), r, 2.4)
-    for y0 in (.0165, .0835):
-        c.gold(np.hypot(cell(X, .0070), Y - y0), .0023, 2.6)
-    g = 1.12 / 16
-    vine(c, X - g / 2, Y - .050, g, .017, .0085)
-    Xc = cell(X, g)
-    c.gold(np.maximum(flower(Xc, Y - .050, .0185, 8), 0) + np.clip(np.hypot(Xc, Y - .050) / .0185, 0, 1) * .0010, .0012, 2.2)
-    c.gem(np.hypot(Xc, Y - .050), .0072)
-    top = v > .74                                                                                    # the straps share this field: u along, v across
-    c2 = Cloth(u * .36, (v - .80) / .15 * .033, .36 / u.shape[1])
-    c2.gold(np.abs(np.abs(c2.Y - .0165) - .0135), .0018, 2.2)
-    c2.gold(np.hypot(cell(c2.X, .012), c2.Y - .0165), .0030, 2.4)
-    c2.gold(np.hypot(cell(c2.X - .006, .012), c2.Y - .0165), .0014, 2.0)
-    for k in ("col", "h", "ro", "me"):
-        p, q = getattr(c, k), getattr(c2, k)
-        setattr(c, k, np.where(top[..., None] if p.ndim == 3 else top, q, p))
-    done(at, c)
-    # --- metal: a fine twisted cord; coin; stone; the slip under the skirt
-    at, u, v = field("gold", 0, 0)
-    c = Cloth(u, v, 1 / 800)
-    tw = .5 + .5 * np.sin(2 * np.pi * (v * 60 + u * 2))
-    c.col, c.h, c.ro, c.me = mix(np.broadcast_to(GOLD, u.shape + (3,)), GOLD_D, .45 * step(.35, 0, tw)), 1.6 * tw, np.full(u.shape, .24), np.ones(u.shape)
-    c.col = mix(c.col, GOLD_L, .4 * step(.8, 1, tw))
-    done(at, c)
-    at, u, v = field("coin", 0, 0)
-    x, y = u - .5, v - .5
-    q = np.hypot(x, y)
-    rim, dots = bell(q, .455, .030), bell(np.hypot(((np.arctan2(y, x) / (2 * np.pi) * 28 + .5) % 1 - .5) * .085, q - .375), 0, .018)
-    fl = step(.02, -.02, flower(x, y, .27, 8)) - .8 * step(.045, .03, q) + .9 * bell(q, 0, .03)
-    hh = np.clip(rim + .8 * dots + .7 * fl, 0, 1.2)
-    c.X = u
-    c.col = mix(mix(np.broadcast_to(GOLD, u.shape + (3,)), GOLD_D, .55 * step(.45, .05, hh)), GOLD_L, .5 * step(.6, 1, hh))
-    c.h, c.ro, c.me = 5 * hh, .26 + .10 * step(.4, .1, hh), np.ones(u.shape)
-    done(at, c)
-    at, u, v = field("gem", 0, 0)
-    c.col, c.h, c.ro, c.me = np.broadcast_to(hexc("#0E8F86"), u.shape + (3,)), 0 * u, 0 * u + .1, 0 * u
-    done(at, c)
-    at, u, v = field("slip", 0, 0)
-    c.col, c.h, c.ro, c.me = np.broadcast_to(RUBY_D * .8, u.shape + (3,)), 0 * u, 0 * u + .7, 0 * u
-    done(at, c, .5)
+    def sequins(X, Y, px, d, base, dark, light, seed):
+        """Overlapping little discs in staggered rows, each tilted its own way: that is what makes them glitter. X, Y, d, px in metres."""
+        Y = Y + 1.                                                                                   # rows count up from far below
+        best = np.full(X.shape, -1.)
+        col, h = np.zeros(X.shape + (3,)), np.zeros(X.shape)
+        row0 = np.floor(Y / (d * .62))
+        for k in (2, 1, 0, -1):                                                                      # upper rows lie over the lower ones
+            row = row0 - k
+            sh = (row % 2) * .5
+            i = np.floor(X / d + sh)
+            x, y = (X / d + sh - i - .5) * d, Y - (row + .5) * d * .62
+            q = np.hypot(x, y) / (d * .56)
+            m = (q < 1) & (row > best)
+            best = np.where(m, row, best)
+            n = np.sin(i * 127.1 + row * 311.7 + seed) * 43758.5453 % 1
+            n2 = np.sin(i * 269.5 + row * 183.3 + seed) * 24634.6345 % 1
+            c = mix(np.broadcast_to(base, X.shape + (3,)), dark, .55 * step(.45, 0, n))
+            c = mix(c, light, .75 * step(.80, 1., n))
+            c = c * (1 - .5 * step(.80, 1.0, q))[..., None]
+            c = mix(c, dark, .8 * step(.16, .10, q))
+            col = np.where(m[..., None], c, col)
+            h = np.where(m, ((n - .5) * x + (n2 - .5) * y) / px * .75 + .8 * step(1, .85, q), h)
+        return col, h
+
+    def piping(col, h, ro, me, d, r, px):
+        """A round silver cord where the distance d stays under r."""
+        m = np.clip((r - d) / px + .5, 0, 1)
+        dome = np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))
+        col = mix(col, mix(np.broadcast_to(SILVER_D, col.shape), SILVER, step(0, .6, dome)), m)
+        return col, h * (1 - m) + (r / px * .6 * dome) * m, ro + (.24 - ro) * m, me + (1 - me) * m
+
+    # --- skirt: u = way round, v = 0 at the hem; a silver cord along the hem
+    at, u, v = field("skirt")
+    X, Y, px = u * 1.30, v * .40, .40 / u.shape[0]
+    col, h = sequins(X, Y, px, .0100, mix(np.broadcast_to(PLUM, X.shape + (3,)), PINK, step(.85, .05, v)), PLUM_D, PLUM_L, 1.)
+    fold = np.cos(14 * u * 2 * np.pi + .5 * np.sin(6 * u * np.pi + 1)) * step(.75, 0, v)
+    col = col * (1 - .22 * step(.2, -1, fold))[..., None]
+    ro, me = np.full(X.shape, .30), np.full(X.shape, .55)
+    for y0, r in ((.004, .0040),):
+        col, h, ro, me = piping(col, h, ro, me, np.abs(Y - y0), r, px)
+    done(at, col, h, ro, me, 1 - .3 * step(.1, -1, fold))
+    # --- halter top
+    at, u, v = field("bodice")
+    X, Y, px = u * .86, v * .185, .185 / u.shape[0]
+    col, h = sequins(X, Y, px, .0086, PLUM, PLUM_D, PLUM_L, 7.)
+    ro, me = np.full(X.shape, .30), np.full(X.shape, .55)
+    for y0, r in ((.005, .0045), (.180, .0045)):
+        col, h, ro, me = piping(col, h, ro, me, np.abs(Y - y0), r, px)
+    done(at, col, h, ro, me)
+    # --- waistband: silver leather, stitched, a row of studs; the straps share this field (u along, v across)
+    at, u, v = field("belt")
+    X, Y, px = u * .92, v / .72 * .075, .92 / u.shape[1]
+    grain = fbm(np.stack([X * 6, Y * 6, 0 * X], -1).reshape(-1, 3), 60, 3, 4).reshape(X.shape)
+    col = mix(np.broadcast_to(SILVER, X.shape + (3,)), SILVER_D, .35 * step(.6, .3, grain))
+    h, ro, me = 1.6 * grain, .34 + .10 * (grain - .5), np.full(X.shape, .85)
+    for y0 in (.020, .062):
+        m = bell(Y, y0, .0009) * (np.sin(X * 2 * np.pi / .006) > -.4)
+        col, h = mix(col, SILVER_D, .7 * m), h - 1.5 * m
+    st = np.hypot((X / .0288 + .5) % 1 * .0288 - .0144, Y - .041)
+    col, h, ro, me = piping(col, h, ro, me, st, .0062, px)
+    strap = v > .74
+    c2, h2 = sequins(u * .36, (v - .80) / .15 * .046, .36 / u.shape[1], .0086, PLUM, PLUM_D, PLUM_L, 3.)
+    r2, m2 = np.full(X.shape, .30), np.full(X.shape, .55)
+    c2, h2, r2, m2 = piping(c2, h2, r2, m2, np.abs(np.abs((v - .875) / .15 * .046) - .0205), .0028, .36 / u.shape[1])
+    done(at, np.where(strap[..., None], c2, col), np.where(strap, h2, h), np.where(strap, r2, ro), np.where(strap, m2, me))
+    # --- boots: black patent leather, a silver cord at the top, a zip inside; v = height / boot
+    at, u, v = field("boot")
+    z = v * D.BOOT
+    a = np.abs((u + .5) % 1 - .5)
+    soft = fbm(np.stack([u * 6, z * 14, 0 * u], -1).reshape(-1, 3), 1, 3, 9).reshape(u.shape)
+    crease = bell(z, .118 + .010 * np.sin(u * 2 * np.pi), .0040) + .7 * bell(z, .138 + .008 * np.sin(u * 2 * np.pi + 1), .0035)
+    col = np.broadcast_to(BLACK, u.shape + (3,)) * (1 + .3 * (soft - .5) + .4 * crease)[..., None]
+    h, ro, me = 3 * soft - 4 * crease, .20 + .10 * (soft - .5) + .1 * crease, 0 * u
+    px = .30 / u.shape[1]
+    for y0, r in ((D.BOOT - .008, .0050),):
+        col, h, ro, me = piping(col, h, ro, me, np.abs(z - y0), r, px * 1.3)
+    done(at, col, h, ro, me, 1 - .35 * step(.03, 0, z))
+    # --- sole: black rubber, a pink line round it, dark tread below
+    at, u, v = field("sole")
+    col = np.broadcast_to(BLACK * 1.2, u.shape + (3,))
+    line_ = bell(v, .62, .05)
+    done(at, mix(col, PINK, line_), 1.2 * np.sin(v * 60) * (v > .2) - 2 * line_, np.full(u.shape, .42), 0 * u)
+    # --- jewellery; shorts
+    at, u, v = field("gold")
+    done(at, mix(np.broadcast_to(SILVER, u.shape + (3,)), SILVER_D, .15 * step(.4, 0, np.sin(v * 380) * .5 + .5)), 0 * u, 0 * u + .20, 0 * u + 1)
+    at, u, v = field("slip")
+    w = np.sin(u * 900) * np.sin(v * 420)
+    done(at, np.broadcast_to(PLUM_D * 1.25, u.shape + (3,)), .3 * w, 0 * u + .55, 0 * u, .85)
     write("Outfit", sheet["col"], sheet["h"], sheet["ao"], sheet["ro"], sheet["me"])
 
 

@@ -1,6 +1,6 @@
 """
-G-273: the dancer of the club ship, new from the ground up: a tall grown woman with the proportions of a fashion model in a belly dancer's costume
-(embroidered bodice, coin belt, long pleated skirt, headband, bangles). An invented face, nobody's likeness.
+G-273: the dancer of the club ship: a tall grown woman with the proportions of a fashion model. An invented face, nobody's likeness.
+G-284: dressed as a night club's show dancer: a sequinned halter top cut like a bikini, with a V neck, a high-waisted flared mini skirt over shorts, platform boots, hoops and bracelets.
 
   blender -b --factory-startup -P Tools/Blender/build_dancer_g273.py -- [clay] [mesh] [look=<png>] [views=0,40,90,180] [at=<middle>,<height>]
     mesh   shape, weights, UVs -> Saved/G273/dancer.blend and SourceArt/Art/Characters/G50/SK_Club_Dancer.fbx         clay   the shape only, a picture in flat colours
@@ -8,7 +8,7 @@ G-273: the dancer of the club ship, new from the ground up: a tall grown woman w
 The naked shape under it (Base/Club_Dancer_Base.fbx, head and body in one, with its skin weights) comes from Unreal's MetaHuman body model with the measurements in
 Tools/UE5/make_dancer_base_g273.py. What the clothes hide is cut away. She has a skeleton of her own (SK_Club_Dancer_Skeleton): Mixamo names, clean axes, twist bones,
 twelve chains for the skirt and five for the hair, which paint_dancer_g273.py and dancer_clips_g273.py also use.
-Metres, z up, she looks to -y, her left is +x.
+Metres, z up, she looks to -y, her left is +x. Everything is built barefoot on z = 0 and lifted by SOLE, the boots' platform, at the very end.
 """
 import json
 import math
@@ -38,7 +38,9 @@ rng = np.random.default_rng(273)
 SIDES = (("Left", "l", 1), ("Right", "r", -1))
 FINGERS = ("Thumb", "Index", "Middle", "Ring", "Pinky")
 NSK, NHAIR, SEG = 12, 5, 4
-SKZ = (.985, .76, .53, .30, .075)                                                                   # joints of a skirt chain
+SOLE = .038                                                                                         # the platform under her feet
+TOP, HEM = 1.078, .738                                                                              # of the skirt
+SKZ = (.985, .925, .865, .805, .745)                                                                   # joints of a skirt chain
 HAIRA = (180, 142, -142, 62, -62)                                                                   # degrees round the head, 0 = front, + = her left
 
 
@@ -359,20 +361,41 @@ def rad(a, z):
     return (g[i, j] * (1 - fa) + g[i, j1] * fa) * (1 - fu) + (g[i + 1, j] * (1 - fa) + g[i + 1, j1] * fa) * fu
 
 
+def taut(a, z):
+    """rad() spanned like cloth: the convex outline."""
+    if "h" not in _G:
+        rad(0., 1.)
+        n = _G["g"].shape[1]
+        c = 2 * np.pi * np.arange(n) / n
+        D_ = c[:, None] - c[None]                                                                    # outline = what the furthest tangents leave: support function and back
+        out = []
+        for g in _G["g"]:
+            sup = (g[None] * np.cos(D_)).max(1)
+            q = np.where(np.cos(D_) > .05, sup[None] / np.maximum(np.cos(D_), .05), 9).min(1)
+            out.append(q)
+        _G["h"] = np.array(out)
+    keep = _G["g"]
+    _G["g"] = _G["h"]
+    out = rad(a, z)
+    _G["g"] = keep
+    return out
+
+
 def skirt_r(a, t):
-    """The skirt's radius: t 0 at the belt .. 1 at the hem, without folds."""
-    a = np.asarray(a, F)
-    hip = np.maximum(rad(a, 1.0), rad(a, .94))
-    hem = .322 - .030 * np.cos(2 * a)
-    e = np.clip(t, 0, 1) ** 1.65
-    return (hip + .006) * (1 - e) + hem * e
+    """The skirt's radius: t 0 at the waist .. 1 at the hem, without folds: close over the hips, then flared."""
+    a, t = np.broadcast_arrays(np.asarray(a, F), np.clip(np.asarray(t, F), 0, 1))
+    z = TOP + (HEM - TOP) * t
+    hip = np.maximum(taut(a, np.maximum(z, .94)), taut(a, .94) * step(1.04, .97, z)) + .009
+    hem = .232 - .012 * np.cos(2 * a)
+    e = step(.30, 1.25, t) * 1.12
+    return hip * (1 - e) + np.maximum(hem, hip) * e
 
 
-skirt_z = lambda t: 1.005 + (.060 - 1.005) * t
+skirt_z = lambda t: TOP + (HEM - TOP) * t
 
 
 def skirt_axis(a, z):
-    t = (1.005 - z) / (1.005 - .060)
+    t = (TOP - z) / (TOP - HEM)
     return np.array([0, AY(1.0) * (1 - t) - .012 * t, z]) + direc(a) * float(skirt_r(a, t))
 
 
@@ -513,7 +536,7 @@ def hair():
 
 
 # ================================================================================================ the costume; the outfit's sheet: u right, v up
-SHEET = dict(bodice=(.00, .62, .50, .38), belt=(.50, .80, .50, .20), skirt=(.00, .00, 1.0, .56), gold=(.52, .58, .20, .20), coin=(.74, .58, .20, .20), gem=(.95, .58, .04, .08), slip=(.95, .70, .04, .08))
+SHEET = dict(bodice=(.00, .62, .50, .38), belt=(.50, .80, .50, .20), skirt=(.00, .00, 1.0, .36), boot=(.00, .37, .62, .20), sole=(.64, .37, .30, .06), gold=(.52, .58, .20, .20), coin=(.74, .58, .20, .20), gem=(.95, .58, .04, .08), slip=(.64, .45, .30, .11))
 
 
 def put(uv, name):
@@ -532,17 +555,17 @@ def near_w(P, skin, kd):
 
 
 def edge_top(a):
-    """Upper edge of the bodice: a = degrees from the front. Closed high on the chest, over the shoulder blades behind."""
+    """Upper edge of the halter top. A V in front, a band across the back."""
     a = np.abs((np.degrees(a) + 180) % 360 - 180)
-    return np.interp(a, [0, 14, 34, 62, 92, 125, 180], [1.338, 1.348, 1.372, 1.372, 1.352, 1.340, 1.332])
+    return np.interp(a, [0, 12, 26, 36, 62, 92, 125, 180], [1.322, 1.348, 1.378, 1.384, 1.346, 1.290, 1.262, 1.256])
 
 
 def bodice(skin, kd):
-    """Woven round the trunk like a corset: spans the hollows. Straps go over the shoulders."""
+    """The halter top, woven round the trunk: spans the hollows. Its straps meet behind the neck."""
     ms = []
-    n, r = 96, 15
+    n, r = 96, 18
     a = np.linspace(0, 2 * np.pi, n + 1)
-    zb = 1.196 + .010 * np.cos(a) ** 2 - .012 * bell(np.degrees(a) % 360, 0, 25) - .012 * bell(np.degrees(a) % 360, 360, 25)
+    zb = np.full(n + 1, 1.194)
     t = np.linspace(0, 1, r)
     Z = zb[None] + (edge_top(a) - zb)[None] * t[:, None]
     R = np.array([rad(a, z) for z in Z])
@@ -558,19 +581,16 @@ def bodice(skin, kd):
     uv = np.concatenate([uv[:1], uv, uv[-1:]])
     ms.append(grid(P, put(uv, "bodice"), near_w(P.reshape(-1, 3), skin, kd), "Outfit", "bodice", flip=True))
     for sg in (1, -1):
+        way = spline([(sg * .072, -.130, 1.378), (sg * .070, -.080, 1.425), (sg * .064, -.030, 1.468), (sg * .056, .030, 1.490), (sg * .030, .068, 1.488), (0, .078, 1.484)], 26)
         path = []
-        front = np.array([sg * .088, 0, 1.368])
-        for s in np.linspace(0, 1, 15):                                                             # over the shoulder, on the skin
-            th = math.pi * s
-            c = np.array([sg * (.088 + .012 * math.sin(th)), .010, 1.355])
-            d = np.array([0, -math.cos(th), math.sin(th)])
-            h = BODY.ray_cast(Vector(c + d * .3), Vector(-d), .3)
-            path.append(np.array(h[0]) + np.array(h[1]) * .0045 if h[0] else c + d * .1)
+        for q in way:                                                                                # up beside the neck, on the skin
+            h = BODY.find_nearest(Vector(q))
+            path.append(np.array(h[0]) + np.array(h[1]) * .0045)
         path = spline(path, 20)
         tan = unit(np.gradient(path, axis=0))
         nor = np.array([np.array(BODY.find_nearest(Vector(p))[1]) for p in path])
         side = unit(np.cross(tan, nor)) * sg
-        w = .0165
+        w = np.interp(np.linspace(0, 1, 20), [0, .35, 1], [.0240, .0150, .0100])[:, None]
         cols = [path - side * w - nor * .004, path - side * w, path, path + side * w, path + side * w - nor * .004]
         P = np.stack(cols, 1)
         uv = np.stack(np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 20)), -1) * [.030, 1] + [.47, 0]
@@ -654,21 +674,91 @@ def skirt_w(a, z):
 
 def skirt():
     """A full skirt that stays close at the hips and opens in deep pleats."""
-    n, r = 168, 26
+    n, r = 168, 18
     a = np.linspace(0, 2 * np.pi, n + 1)
-    t = np.linspace(0, 1, r) ** .85
+    t = np.linspace(0, 1, r) ** .9
     A_, T_ = np.meshgrid(a, t)
-    pl = 18 * a
-    fold = np.cos(pl + .55 * np.sin(3 * a + 1)) * .75 + .25 * np.cos(2 * pl + 1)
-    amp = .034 * step(.05, 1.0, T_) + .003 * step(.0, .1, T_)
-    R = skirt_r(A_, T_) + fold[None] * amp + amp * .45
-    Z = skirt_z(T_) + .010 * np.cos(18 * A_) * T_ ** 4
-    P = np.stack([np.sin(A_) * R, AY(1.0) * (1 - T_) - .012 * T_ - np.cos(A_) * R, Z], -1)
+    fold = np.cos(14 * a + .5 * np.sin(3 * a + 1))
+    amp = .0165 * step(.30, 1.0, T_)
+    R = skirt_r(A_, T_) + fold[None] * amp + amp * .4
+    Z = skirt_z(T_) + .005 * np.cos(14 * A_) * T_ ** 4
+    P = np.stack([np.sin(A_) * R, AY(np.maximum(Z, .95)) * (1 - T_) + AY(1.0) * 0 - .012 * T_ - np.cos(A_) * R, Z], -1)
     P[:, -1] = P[:, 0]
     uv = put(np.stack([A_ / (2 * np.pi), 1 - T_], -1), "skirt")
     W = skirt_w(A_, Z)
-    outer = grid(P, uv, W, "Outfit", "skirt")
-    return [outer]
+    return [grid(P, uv, W, "Outfit", "skirt")]
+
+
+def hull(q):
+    """Convex outline of points in the plane, against the clock."""
+    q = sorted(set(map(tuple, np.round(q, 6))))
+    def half(ps):
+        o = []
+        for p in ps:
+            while len(o) > 1 and (o[-1][0] - o[-2][0]) * (p[1] - o[-2][1]) - (o[-1][1] - o[-2][1]) * (p[0] - o[-2][0]) <= 0:
+                o.pop()
+            o.append(p)
+        return o[:-1]
+    return np.array(half(q) + half(q[::-1]))
+
+
+def outline(V, T, z, c, n):
+    """The convex outline at height z as distances from c round the clock (0 = front, on to +x)."""
+    d = V[:, 2] - z
+    e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    e = e[(d[e[:, 0]] > 0) != (d[e[:, 1]] > 0)]
+    f = d[e[:, 0]] / (d[e[:, 0]] - d[e[:, 1]])
+    h = hull((V[e[:, 0]] + (V[e[:, 1]] - V[e[:, 0]]) * f[:, None])[:, :2])
+    out = np.zeros(n)
+    for i in range(n):
+        u = direc(2 * np.pi * i / n)[:2]
+        for p, q in zip(h, np.roll(h, -1, 0)):
+            m = np.array([u, p - q]).T
+            if abs(np.linalg.det(m)) > 1e-12:
+                k, w = np.linalg.solve(m, p - c)
+                if k > 0 and -1e-6 <= w <= 1 + 1e-6:
+                    out[i] = max(out[i], k)
+    return out
+
+
+BOOT = .415                                                                                         # its upper edge
+
+
+def boots(skin, kd, B):
+    """Knee-high boots: level outlines of foot and shin, a little wider; a thick platform sole under them."""
+    ms = []
+    n = 40
+    for Ls, s, sg in SIDES:
+        side = (skin.V[:, 0] * sg > 0) & (skin.V[:, 2] < .50)
+        T = skin.T[side[skin.T].all(1)]
+        ank, knee, ball = B[Ls + "Leg"][2], B[Ls + "Leg"][1], B[Ls + "ToeBase"][1]
+        zs = np.concatenate([[.006, .013, .021, .029, .037, .046, .056, .067, .079, .092, .107, .125], np.linspace(.148, BOOT, 13)])
+        rows, C = [], []
+        for z in zs:
+            f = np.clip((z - ank[2]) / (knee[2] - ank[2]), 0, 1)
+            c = ank[:2] + (knee[:2] - ank[:2]) * f if z > ank[2] else ank[:2] + (0, -.035 * float(step(.10, .02, z)))
+            rows.append(outline(skin.V, T, z, c, n)), C.append(c)
+        R, C = np.array(rows), np.array(C)
+        for _ in range(3):                                                                           # smooth leather: over toes, instep and ankle bones
+            R[:, :] = R * .5 + (np.roll(R, 1, 1) + np.roll(R, -1, 1)) * .25
+            R[1:-1] = np.maximum(R[1:-1], (R[:-2] + R[2:]) / 2)
+        R += np.interp(zs, [0, .05, .12, .30, BOOT], [.0065, .0065, .0070, .0080, .0105])[:, None]
+        a = np.linspace(0, 2 * np.pi, n + 1)
+        ring = lambda q, c, z: np.stack([c[0] + np.sin(a) * np.append(q, q[0]), c[1] - np.cos(a) * np.append(q, q[0]), 0 * a + z], 1)
+        P = np.stack([ring(q, c, z) for q, c, z in zip(R, C, zs)] + [ring(R[-1] - .004, C[-1], BOOT + .002), ring(R[-1] - .010, C[-1], BOOT - .012)])
+        v = np.append(zs, [BOOT, BOOT]) / BOOT
+        uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi), v[:, None]), -1)
+        ms.append(grid(P, put(uv, "boot"), near_w(P.reshape(-1, 3), skin, kd), "Outfit", "boot", flip=True))
+        q, c = R[1], C[1]
+        lev = [(.012, .000), (.012, .0060), (.004, .0075), (-SOLE + .006, .0050), (-SOLE, .0015), (-SOLE, -.030)]
+        P = np.stack([ring(q + d, c, z) for z, d in lev] + [ring(q * 0, c, -SOLE)])
+        uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi), np.array([1, .92, .85, .15, .08, .04, 0])[:, None]), -1)
+        y = P[..., 1]
+        toe = step(ball[1] + .03, ball[1] - .03, y)
+        W = np.zeros(P.shape[:2] + (len(NAMES),))
+        W[..., NAMES.index(Ls + "Foot")], W[..., NAMES.index(Ls + "ToeBase")] = 1 - toe, toe
+        ms.append(grid(P, put(uv, "sole"), W, "Outfit", "sole", flip=True))
+    return ms
 
 
 def on_trunk(a, z, lift):
@@ -686,56 +776,17 @@ def costume(body, B):
     ix = {k: i for i, k in enumerate(NAMES)}
     one = lambda n: np.eye(len(NAMES))[ix[n]]
     nw = lambda P: near_w(np.asarray(P, F).reshape(-1, 3), skin, kd)
-    ms = bodice(skin, kd) + skirt()
-    # belt
-    n = 120
+    ms = bodice(skin, kd) + skirt() + boots(skin, kd, B)
+    # waistband
+    n = 96
     a = np.linspace(0, 2 * np.pi, n + 1)
-    t = np.linspace(0, 1, 7)
-    zt = 1.040 + .006 * np.cos(2 * a)
-    Z = belt_edge(a)[None] + (zt - belt_edge(a))[None] * t[:, None]
-    lift = np.array([.0105, .0125, .012, .011, .0098, .0085, .0065])
-    R = np.stack([np.maximum(rad(a, z), skirt_r(a, np.clip((1.005 - z) / .945, 0, 1)) - .006) + l for z, l in zip(Z, lift)])
-    P = np.stack([np.sin(a) * R, AY(np.maximum(Z, .95)) - np.cos(a) * R, Z], -1)
+    zt = np.array([1.036, 1.040, 1.058, 1.076, 1.084, 1.085, 1.080])
+    lift = np.array([.004, .0125, .0135, .0130, .0115, .0070, -.004])
+    P = np.stack([on_trunk(a, np.full(n + 1, z), l) for z, l in zip(zt, lift)])
     P[:, -1] = P[:, 0]
-    inn = lambda q, d: q + np.stack([-np.sin(a) * d, np.cos(a) * d, 0 * a], 1)
-    P = np.concatenate([[inn(P[0], .014)], P, [inn(P[-1], .010)]])
-    uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi), np.concatenate([[0], t, [1]])[:, None] * .72), -1)
-    ms.append(grid(P, put(uv, "belt"), np.tile(one("Hips"), P.shape[:2] + (1,)), "Outfit", "belt", flip=True))
-    # its fringe: three rows of coins that move with the skirt
-    at, out, r, W = [], [], [], []
-    for row, (num, down, q) in enumerate(((58, .010, .0105), (58, .033, .0115), (58, .058, .0130))):
-        for i in range(num):
-            b = 2 * np.pi * (i + .5 * (row % 2)) / num
-            z = float(belt_edge(b)) - down
-            tt = np.clip((1.005 - z) / .945, 0, 1)
-            rr = float(skirt_r(b, tt)) + .034 * .85 * float(step(.05, 1, tt)) + .009 + .002 * row
-            at.append((math.sin(b) * rr, AY(1.0) - math.cos(b) * rr, z))
-            out.append(direc(b) + (0, 0, .12))
-            r.append(q)
-            w = .45 * one("Hips") + .55 * skirt_w(b, .87)
-            W.append(w)
-    ms.append(coins(at, out, r, W, "fringe"))
-    # fringe of the bodice: little coins
-    at, out = [], []
-    for i in range(52):
-        b = 2 * np.pi * (i + .5) / 52
-        z = 1.196 + .010 * math.cos(b) ** 2 - .012 * float(bell(math.degrees(b) % 360, 0, 25) + bell(math.degrees(b) % 360, 360, 25)) - .0085 - .004 * (i % 2)
-        at.append(on_trunk(b, z, .0085)), out.append(direc(b))
-    ms.append(coins(at, out, [.0078] * len(at), nw(at), "bodice coins"))
-    # headband over the hair, with a drop on the forehead
-    c = np.linspace(0, 2 * np.pi, 40, endpoint=False)
-    ring = []
-    for q in c:
-        d = direc(q)
-        zc = 1.708 + .010 * math.cos(q) - .014 * (1 - math.cos(q)) / 2
-        s = surf(np.array([0, .006, zc]), d, .25)
-        ring.append(np.array([0, .006, zc]) + d * (s + (.003 if math.cos(q) > .75 else .026 - .004 * math.cos(q))))
-    ring = np.array(ring)
-    ms.append(tube(ring, .0030, np.tile(one("Head"), (41, 1)), "headband", closed=True, sq=1.5))
-    front_ = [i for i in range(40) if math.cos(c[i]) > .55]
-    pts = [(ring[i] + direc(c[i]) * .0035 - (0, 0, .0085 + .005 * bell(math.degrees((c[i] + np.pi) % (2 * np.pi) - np.pi), 0, 18)), direc(c[i]), .0062 + .0028 * bell(math.degrees((c[i] + np.pi) % (2 * np.pi) - np.pi), 0, 9)) for i in front_]
-    ms.append(coins([p[0] for p in pts], [p[1] for p in pts], [p[2] for p in pts], [one("Head")] * len(pts), "forehead"))
-    # necklace, earrings, bangles, arm cuffs, anklets
+    uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi), np.linspace(0, 1, 7)[:, None] * .72), -1)
+    ms.append(grid(P, put(uv, "belt"), nw(P).reshape(P.shape[:2] + (-1,)), "Outfit", "belt", flip=True))
+    # a fine chain, hoops, bracelets
     nk = []
     for q in np.linspace(0, 2 * np.pi, 48, endpoint=False):
         d = direc(q)
@@ -744,16 +795,12 @@ def costume(body, B):
         h = BODY.find_nearest(Vector(p_))
         nk.append(np.array(h[0]) + np.array(h[1]) * .0024)
     ms.append(tube(nk, .0019, nw(nk + nk[:1]), "necklace", closed=True))
-    sel = [i for i in range(48) if math.cos(2 * np.pi * i / 48) > .60]
-    at = [nk[i] + direc(2 * np.pi * i / 48) * .0022 - (0, 0, .0085) for i in sel]
-    ms.append(coins(at, [direc(2 * np.pi * i / 48) + (0, 0, .35) for i in sel], [.0066 + .003 * bell(i if i < 24 else i - 48, 0, 2) for i in sel], nw(at), "necklace coins"))
     for Ls, s, sg in SIDES:
         ear = body.V[(np.abs(body.V[:, 0]) > .060) & (body.V[:, 0] * sg > 0) & (body.V[:, 2] > 1.60) & (body.V[:, 2] < 1.70)]
         lobe = ear[(ear[:, 2] < ear[:, 2].min() + .30 * np.ptp(ear[:, 2])) & (np.abs(ear[:, 0]) > np.quantile(np.abs(ear[:, 0]), .55))].mean(0) if len(ear) else np.array([sg * .070, .012, 1.625])
         k = np.linspace(0, 2 * np.pi, 20, endpoint=False)
-        c0 = lobe + (sg * .006, -.004, -.030)
-        ms.append(tube(c0 + np.stack([0 * k, np.sin(k) * .017, np.cos(k) * .021], 1), .0016, np.tile(one("Head"), (21, 1)), "earring", closed=True))
-        ms.append(coins([c0 + (0, y, -.027 - .003 * (y == 0)) for y in (-.010, 0, .010)], [(sg, -.25, 0)] * 3, [.0055, .0068, .0055], [one("Head")] * 3, "earring coins"))
+        c0 = lobe + (sg * .006, -.004, -.036)
+        ms.append(tube(c0 + np.stack([0 * k, np.sin(k) * .026, np.cos(k) * .029], 1), .0021, np.tile(one("Head"), (21, 1)), "earring", closed=True))
 
         def bangle(p, q, f, rr, wt, part, n_=22, lift_=.0022, sq=1.):
             """A ring round the limb p-q at f of the way."""
@@ -771,11 +818,8 @@ def costume(body, B):
             ps = o + (ps - o) * ((.35 * rad_ + .65 * rad_.max()) / rad_)[:, None]                    # nearly round: it is a stiff ring
             return tube(ps, rr, np.tile(wt, (n_ + 1, 1)), part, closed=True, n=6, sq=sq)
         g = lambda n_: B[Ls + n_][1]
-        for f, rr in ((.900, .0022), (.865, .0030), (.832, .0022)):
+        for f, rr in ((.895, .0045), (.850, .0032)) if s == "l" else ((.890, .0060),):
             ms.append(bangle(g("ForeArm"), g("Hand"), f, rr, one(Ls + "ForeTwist2"), "bangle"))
-        for f in (.50, .56):
-            ms.append(bangle(g("Arm"), g("ForeArm"), f, .0030, one(Ls + "Arm"), "arm cuff", sq=1.6))
-        ms.append(bangle(g("Leg"), g("Foot"), .915, .0020, one(Ls + "Leg"), "anklet"))
     return ms
 
 
@@ -887,10 +931,19 @@ def build():
     for i, n in enumerate(NAMES):
         if any(k in n for k in ("Arm", "Hand", "Fore")):
             arms_ += skin.W[:, i]
-    f = np.maximum(np.maximum(skin.V[:, 2] - (edge_top(a) - .012), 1.212 - skin.V[:, 2]), (arms_ - .55) * .1)   # bodice
+    f = np.maximum(np.maximum(skin.V[:, 2] - (edge_top(a) - .012), 1.210 - skin.V[:, 2]), (arms_ - .55) * .1)   # bodice
     skin = skin.clip(f)
     arms_ = sum(skin.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))
-    skin = skin.clip(np.maximum(np.maximum(skin.V[:, 2] - 1.022, .98 - skin.V[:, 2]), (arms_ - .5) * .1))        # behind the belt; the legs stay as a dark slip
+    SHORT = .782                                                                                     # legs of the shorts end here, well inside the skirt
+    shorts = skin.clip(np.minimum(np.minimum(1.045 - skin.V[:, 2], skin.V[:, 2] - SHORT), .175 - np.abs(skin.V[:, 0]) + .10 * (skin.V[:, 2] < .92)))
+    shorts = shorts.keep(sum(shorts.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))[shorts.T].max(1) < .3)
+    arms_ = sum(skin.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))
+    skin = skin.clip(np.maximum(np.maximum(skin.V[:, 2] - 1.055, np.minimum(SHORT + .012 - skin.V[:, 2], skin.V[:, 2] - BOOT + .025)), (arms_ - .5) * .1))        # under skirt, shorts and boots
+    shorts = decimate(shorts, .30)
+    shorts.V = shorts.V + shorts.normals() * .0045
+    shorts.mat[:] = MATS.index("Outfit")
+    shorts.U = put(np.stack([(shorts.V[shorts.T][:, :, 0] * 2.4 + .5), (shorts.V[shorts.T][:, :, 2] - SHORT) / .30], -1), "slip")
+    shorts.part = "shorts"
     n_ = skin.normals()
     # keep the lips' and lids' fine rows, thin out the skull under the hair and the slip
     z = skin.V[:, 2]
@@ -909,13 +962,10 @@ def build():
     hd = decimate(hd, .62, np.clip(kf * 1.6, 0, 1))
     print("[G273] corners in the face: %d of %d kept" % (near(hd), was), flush=True)
     bd = decimate(bd, .26)
-    legs = sum(bd.W[:, NAMES.index(q + n)] for q in ("Left", "Right") for n in ("UpLeg", "UpLegTwist", "Leg"))
-    bd = bd.keep(~((legs > .3) & (bd.V[:, 2] < .985) & (bd.V[:, 2] > .40) | (bd.V[:, 2] < .985) & (bd.V[:, 2] > .40) & (np.abs(bd.V[:, 0]) < .20))[bd.T].any(1))      # never seen under the skirt
-    slip = (bd.V[bd.T][:, :, 2].max(1) < 1.0) & (bd.V[bd.T][:, :, 2].min(1) > .30) & (np.abs(bd.V[bd.T][:, :, 0]).max(1) < .26) & (sum(bd.W[:, NAMES.index(q + n)] for q in ("Left", "Right") for n in ("UpLeg", "UpLegTwist", "Leg", "Foot"))[bd.T].min(1) > .3)
-    bd.mat[slip] = MATS.index("Outfit")
-    bd.U[slip] = put(np.stack([(bd.V[bd.T[slip]][:, :, 0] * 9) % 1 * .8 + .1, np.clip((bd.V[bd.T[slip]][:, :, 2] - .3) / .7, 0, 1)], -1), "slip")
-    parts = [hd, bd, eyes, lashes] + costume(body, B) + hair()
+    parts = [hd, bd, eyes, lashes, shorts] + costume(body, B) + hair()
     full = join(parts)
+    full.V[:, 2] += SOLE
+    B = {k: (p, h + (0, 0, SOLE), t + (0, 0, SOLE)) for k, (p, h, t) in B.items()}
     arm = armature(B)
     ob = to_object("SK_Club_Dancer", full, arm)
     print("[G273] %d triangles: head %d body %d eyes %d lashes %d, rest %s" % (len(ob.data.polygons), len(hd.T), len(bd.T), len(eyes.T), len(lashes.T),
@@ -934,7 +984,7 @@ def export(ob, arm, path):
 def clay(out, views, mid, height):
     sc = bpy.context.scene
     ob = bpy.data.objects["SK_Club_Dancer"]
-    col = dict(Head=(.72, .46, .33, 1), Body=(.72, .46, .33, 1), Outfit=(.05, .30, .32, 1), Hair=(.10, .045, .03, 1), Eyes=(.05, .03, .02, 1))
+    col = dict(Head=(.72, .46, .33, 1), Body=(.72, .46, .33, 1), Outfit=(.12, .22, .62, 1), Hair=(.10, .045, .03, 1), Eyes=(.05, .03, .02, 1))
     for k, v in col.items():
         bpy.data.materials["MI_Club_Dancer_" + k].diffuse_color = v
     st = height * float(OPT.get("gap", .62))

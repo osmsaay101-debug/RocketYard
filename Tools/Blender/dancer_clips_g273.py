@@ -1,5 +1,5 @@
 """
-G-273: the dancer's five clips on her own skeleton: Dance (16 s, 120 beats a minute), Bored, Walk (110 cm/s), Thanks, Huff.
+G-273, all five made anew for G-284 (club disco): the dancer's clips on her own skeleton: Dance (16 s, 120 beats a minute), Bored, Walk (110 cm/s), Thanks, Huff.
 
   blender -b --factory-startup -P Tools/Blender/dancer_clips_g273.py -- [Dance Bored Walk Thanks Huff] [sheet=<folder>] [views=0,90]
     without sheet=: SourceArt/Art/Characters/G50/Anim_Club_Dancer_<clip>.fbx         with it: a sheet of pictures per clip, nothing exported
@@ -118,29 +118,36 @@ def pulses(n, at, w=2.2, unit_=BEAT, loop=True):
 
 # hands, left side, in the chest's rest space: wrist, elbow hint, fingers, palm, curls (thumb, index, middle, ring, little finger)
 SOFT = (8, -4, 12, 8, -4)
+FIST = (22, 34, 36, 36, 36)
 HAND = dict(
-    over=((.150, -.115, 1.835), (1, .15, .25), (-.72, -.12, .68), (-.55, -.35, -.75), SOFT),
-    side=((.610, -.075, 1.440), (.1, .45, -1), (1, -.15, .22), (.05, -.50, -.85), SOFT),
-    high=((.430, -.110, 1.790), (.8, .4, -.5), (.45, -.10, .88), (-.45, -.85, .15), SOFT),
-    front=((.330, -.330, 1.420), (1, .1, -.55), (-.55, -.60, .58), (-.75, .25, -.6), SOFT),
-    low=((.470, -.140, 1.130), (.5, .6, -.7), (.80, -.35, -.10), (-.05, -.45, -.9), SOFT),
     hip=((.262, .010, 1.105), (1, .65, 0), (-.18, -.80, -.55), (-.95, .10, -.10), (10, 8, 12, 14, 16)),
     down=((.315, -.030, .960), (.6, .8, 0), (.25, -.25, -1), (-1, -.15, -.1), (6, 4, 12, 16, 16)),
-    clap=((.024, -.290, 1.350), (1, .1, -.8), (0, -.62, .78), (-1, 0, 0), (0, 0, 0, 0, 0)),
-    ready=((.135, -.285, 1.340), (1, .1, -.8), (-.10, -.65, .75), (-1, -.05, 0), (2, 0, 4, 4, 2)),
-    heart=((.118, -.158, 1.345), (1, .2, -.6), (-.93, .02, .30), (-.02, 1, .12), (4, 2, 4, 6, 6)),
-    fold_top=((-.030, -.205, 1.165), (.9, -.1, -.7), (-1, .30, .06), (.15, .95, -.25), (6, 8, 10, 12, 12)),
-    fold_low=((.030, -.215, 1.120), (.9, -.1, -.7), (-1, .34, .10), (.15, .95, .1), (6, 10, 12, 14, 14)),
-    nails=((.110, -.330, 1.440), (1, .1, -.6), (-.30, -.15, .94), (.12, .97, .2), (10, 24, 28, 30, 30)),
-    yawn=((.090, -.225, 1.505), (1, -.05, -.8), (-.55, .12, .80), (-.12, 1, .10), (6, 6, 8, 10, 12)),
+    sky=((.440, -.170, 1.840), (.9, .3, -.6), (.52, -.12, .85), (-.62, -.76, .28), (24, 0, 36, 38, 38)),             # the disco point, up and out
+    across=((-.130, -.330, 1.130), (.9, -.2, -.6), (-.62, -.35, -.70), (-.72, .10, .60), (24, 0, 36, 38, 38)),      # and down over the other hip
+    roll=((.070, -.300, 1.270), (1, .1, -.7), (-1, -.12, .02), (0, 1, .05), FIST),
+    clap=((.024, -.170, 1.830), (1, .2, .1), (0, -.20, 1), (-1, 0, 0), (0, 0, 0, 0, 0)),
+    apart=((.250, -.130, 1.770), (1, .3, 0), (.10, -.15, 1), (-1, -.30, 0), (0, 0, 2, 4, 4)),
+    air=((.250, -.110, 1.830), (1, .3, 0), (.12, -.10, 1), (-.10, -1, .05), (0, 0, 0, 2, 4)),
+    pump_up=((.250, -.300, 1.390), (.8, .2, -1), (-.15, -.25, .95), (-.55, .80, .15), FIST),
+    pump_low=((.300, -.060, 1.120), (.6, 1, 0), (-.10, -.95, -.10), (-.98, .05, 0), FIST),
+    front=((.300, -.330, 1.330), (1, .1, -.55), (-.35, -.80, .45), (-.80, .25, -.5), (4, 2, 6, 8, 8)),
+    spin=((.330, -.100, 1.800), (1, .3, 0), (.20, -.05, 1), (-1, -.20, .1), (4, 0, 6, 8, 8)),
     wave=((.370, -.170, 1.640), (.9, .3, -.9), (.10, -.10, 1), (-.10, -1, .05), (0, 0, 0, 2, 4)),
-    offer=((.500, -.210, 1.260), (.4, .6, -1), (.80, -.55, .10), (-.10, -.25, 1), SOFT),
-    fling=((.430, -.170, 1.640), (.9, .35, -.8), (.35, -.10, 1), (-.25, -1, .25), (0, 0, 2, 4, 4)),
+    offer=((.500, -.210, 1.260), (.4, .6, -1), (.80, -.55, .10), (-.10, -.25, 1), (8, 0, 8, 10, 8)),
+    belly=((.020, -.250, 1.170), (.9, -.1, -.7), (-1, .20, .06), (.10, .95, -.20), (6, 6, 8, 10, 10)),
+    watch=((.040, -.330, 1.330), (1, -.1, -.5), (-1, -.10, .05), (-.05, -.35, -.95), (8, 14, 18, 20, 20)),
     shrug=((.430, -.210, 1.260), (.5, .8, -.8), (.85, -.50, .15), (-.10, -.05, 1), (4, 2, 10, 14, 14)),
+    enough=((.300, -.380, 1.400), (1, .1, -.8), (.15, -.45, .90), (-.05, -.90, -.42), (0, 0, 0, 0, 0)),
 )
-hand = lambda name, **k: np.concatenate([np.array(k.get(p, v), float) for p, v in zip(("w", "e", "f", "p", "g"), HAND[name])])
 
-BALL, HEEL, PIV = np.array([0, -.139, .012]), np.array([0, .046, .0]), np.array([0, -.02, 0])
+
+def hand(name, **k):
+    v = np.concatenate([np.array(k.get(p, v), float) for p, v in zip(("w", "e", "f", "p", "g"), HAND[name])])
+    v[2] += D.SOLE                                                                                   # written down barefoot
+    return v
+
+
+BALL, HEEL, PIV = np.array([0, -.139, .0]), np.array([0, .046, .0]), np.array([0, -.02, 0])
 
 
 def ankle(f, s):
@@ -303,7 +310,7 @@ def swing(poses, loop):
             for side, _ in SIDES:
                 a, b, c = at(side + "UpLeg")[1], at(side + "Leg")[1], at(side + "Foot")[1]
                 Rf = at(side + "Foot")[0]
-                caps += [(a, b, .072, .066), (b, c, .070, .052), (c, c + Rf @ (H[side + "ToeBase"] - H[side + "Foot"]), .050, .035)]
+                caps += [(a, b, .066, .112), (b, c, .070, .052), (c, c + Rf @ (H[side + "ToeBase"] - H[side + "Foot"]), .050, .035)]
             level = np.array([0, 0, 0.])
             S_ = np.array([X[c[0]] for c in sk])                                                     # (12, 5, 3)
             O_ = np.array([old[c[0]] for c in sk])
@@ -311,7 +318,7 @@ def swing(poses, loop):
             want = ph + (Z - H["Hips"]) @ Rh.T
             v = (S_ - O_) * .985
             O2 = S_.copy()
-            S_ = S_ + v + np.array([0, 0, -5.0]) * dt * dt + (want - S_) * np.array([0, .050, .022, .013, .010])[None, :, None]
+            S_ = S_ + v + np.array([0, 0, -5.0]) * dt * dt + (want - S_) * np.array([0, .080, .060, .045, .036])[None, :, None]
             S_[:, 0] = want[:, 0]
             seg = np.linalg.norm(np.diff(Z, axis=1), axis=2)
             hoop = np.linalg.norm(Z - np.roll(Z, 1, 0), axis=2)
@@ -467,7 +474,7 @@ blinks = lambda n, at, loop=True: 60 * pulses(n, at, 1.5, 1, loop)[:, None]
 
 
 def dance():
-    """8 bars: hip accents | the same to the other side | snake arms | turn | claps with the heel | slow figure of eight, arms overhead | turn back | a wide flourish."""
+    """8 bars of disco: side steps with the point to the sky (2) | arm rolls, down and up | a spin | claps overhead | hands in the air with the crowd | a spin back | a march with pumping arms."""
     n = 480
     m = Moves(n)
     b = np.arange(n + 1) / BEAT
@@ -475,113 +482,112 @@ def dance():
     th1, L4, R4 = turning(12, 1, 0)
     th2, L7, R7 = turning(24, -1, 360)
     F0 = 360
-    NAR = .045                                                                                       # feet closer than at rest
-    Lk, Rk = [(.02, .45, -NAR, 0, 0, .02, 0)], [(.5, .95, NAR, -.045, 0, .02, 30)]                    # right foot on its ball: that hip is free
-    Rk += [(3.5, 4., NAR, 0, 0, .025, 0)]
-    Lk += [(4.05, 4.5, -NAR, -.045, 0, .025, 30), (7.5, 8., -NAR, 0, 0, .025, 0)]
+    # feet: lands on the beat. Side steps with a touch; the pitch is the free foot's heel in the air
+    Lk = [(.45, 1, .200, 0, 6, .045, 0), (3.5, 4, .030, -.030, 0, .035, 26), (4.45, 5, .200, 0, 6, .045, 0), (7.5, 8, 0, 0, 0, .035, 0)]
+    Rk = [(1.5, 2, .170, -.030, 0, .035, 26), (2.45, 3, -.030, 0, -6, .045, 0), (5.5, 6, .170, -.030, 0, .035, 26), (6.45, 7, 0, 0, 0, .045, 0)]
+    for k in range(4):                                                                               # heels under the arm rolls
+        (Lk if k % 2 else Rk).extend([(8.05 + k, 8.45 + k, 0, 0, 0, .010, 26), (8.55 + k, 8.95 + k, 0, 0, 0, .010, 0)])
     Lk, Rk = Lk + L4, Rk + R4
-    Rk += [(16.05, 16.55, .015, -.200, F0 - 8, .045, -20), (17.10, 17.60, 0, 0, F0, .04, 0)]
-    Lk += [(18.05, 18.55, -.015, -.200, F0 + 8, .045, -20), (19.10, 19.60, 0, 0, F0, .04, 0)]
+    Lk += [(16.05, 16.5, .110, 0, F0 + 8, .05, 0)]
+    Rk += [(16.55, 17, -.110, 0, F0 - 8, .05, 0)]
+    for k in range(3):                                                                               # knees up between the claps
+        (Lk if k % 2 else Rk).append((17.1 + k, 17.9 + k, .110 if k % 2 else -.110, 0, F0 + (8 if k % 2 else -8), .120, 0))
+    for k in range(3):
+        (Rk if k % 2 else Lk).extend([(20.1 + k, 20.5 + k, -.110 if k % 2 else .110, 0, F0 + (-8 if k % 2 else 8), .012, 28), (20.55 + k, 20.95 + k, -.110 if k % 2 else .110, 0, F0 + (-8 if k % 2 else 8), .010, 0)])
+    Lk += [(23.05, 23.45, 0, 0, F0, .045, 0)]
+    Rk += [(23.50, 23.95, 0, 0, F0, .045, 0)]
     Lk, Rk = Lk + L7, Rk + R7
-    Lk += [(28.05, 28.60, .120, -.080, 14, .035, 0), (30.55, 31.0, 0, 0, 0, .035, 0)]
-    Rk += [(29.45, 29.95, -.120, -.080, -14, .035, 0), (31.1, 31.6, 0, 0, 0, .03, 0)]
+    for k in range(4):
+        (Rk if k % 2 else Lk).append((28.08 + k * .95, 28.92 + k * .95, 0, 0, 0, .190, 0))
     m.L, m.R = steps(sorted(Lk), n), steps(sorted(Rk), n)
     m.turn[:, 0] = [th1(t) if t < 20 else th2(t) for t in b]
-    bounce = np.cos(TAU * b)
-    A1, A2, A3, A4, A5, A6, A7, A8 = w(.0, 4), w(4, 8), w(8, 12), w(12, 16), w(16, 20), w(20, 24), w(24, 28), w(28, 32)
-    # hips: one lifts on every beat, then the other; the ribs stay quiet over them
-    acc = .5 + .5 * np.cos(TAU * b)
-    acc = acc ** 1.6
-    m.pel[:, 2] += (9 * acc - 3) * A1 - (9 * acc - 3) * A2
-    m.pel[:, 1] += 7 * (acc - .4) * A1 - 7 * (acc - .4) * A2
-    m.hips[:, 0] += .018 * A1 * (acc - .4) - .018 * A2 * (acc - .4)
-    sw = np.sin(TAU * b / 4)
-    m.chest[:, 2] += -2.5 * A1 + 2.5 * A2
-    m.head[:, 2] += 5 * A1 - 5 * A2
-    m.head[:, 1] += -12 * A1 + 12 * A2
-    m.hips[:, 2] += -.004 * bounce * (A5 + .4 * A3)
-    # snake arms: a wave through one arm while the other sinks, the ribs glide
-    m.slide[:, 0] += 5.5 * np.sin(TAU * (b - 8) / 4) * A3
-    m.head[:, 1] += 16 * np.sin(TAU * (b - 8) / 4) * A3
-    m.pel[:, 2] += -2 * np.sin(TAU * (b - 8) / 4) * A3
-    # turns: looks ahead of the turn
-    m.head[:, 1] += 14 * A4 - 14 * A7
-    m.head[:, 0] += -3 * (A4 + A7)
-    m.chest[:, 0] += -4 * (A4 + A7)
-    # claps
-    m.chest[:, 1] += (8 * np.sin(TAU * (b - 16) / 4)) * A5
-    m.head[:, 2] += 6 * np.sin(TAU * (b - 16) / 4) * A5
-    m.chest[:, 0] += 2 * A5
-    # figure of eight: the hips draw it flat, slowly
-    e = TAU * (b - 20) / 2
-    m.hips[:, 0] += .032 * np.sin(e) * A6
-    m.hips[:, 1] += .012 * np.sin(2 * e) * A6
-    m.pel[:, 1] += 10 * np.cos(e) * A6
-    m.pel[:, 2] += 3.5 * np.sin(e) * A6
-    m.head[:, 2] += -4 * np.sin(e / 2) * A6
-    # the end: opens to one side, to the other, bows a little
-    fl = keyed([(28, (0, 0, 0)), (28.8, (3, 16, 5)), (29.4, (2, 14, 4)), (30.2, (4, -16, -5)), (30.8, (3, -14, -4)), (31.7, (0, 0, 0))], n)
-    m.chest += fl
-    m.head += fl * [1.0, 1.1, .8]
-    m.pel += fl * [0, .4, -.5]
-    m.chest[:, 0] += -2.5 + .6 * bounce
+    A1, A3, A4, A5, A6, A7, A8 = w(0, 8), w(8, 12), w(12, 16), w(16, 20), w(20, 24), w(24, 28), w(28, 32)
+    down = .5 + .5 * np.cos(TAU * b)                                                                 # sinks into the knees on every beat
+    m.hips[:, 2] += -.022 * (down - .1) * (1 - .6 * (A4 + A7))
+    m.chest[:, 0] += 3 + 3.5 * down * (1 - .7 * (A4 + A7))
+    m.head[:, 0] += -2 + 5 * (.5 + .5 * np.cos(TAU * (b - .12))) * (1 - .7 * (A4 + A7))
+    # the body turns after the pointing arm
+    side = np.sin(TAU * (b - .1) / 4) * A1
+    m.chest[:, 1] += 14 * side
+    m.chest[:, 2] += -5 * side * np.cos(TAU * b / 2)
+    m.head[:, 1] += 20 * side
+    m.pel[:, 1] += 5 * side
+    m.shrug[:, 0] += 5 * down * A1
+    # rolls: down over two beats, up again
+    dip = keyed([(8, 0.), (10, 1.), (10.4, 1.), (12, 0.)], n)[:, 0]
+    m.hips[:, 2] += -.085 * dip
+    m.chest[:, 0] += 13 * dip
+    m.head[:, 0] += 2 * dip
+    m.chest[:, 1] += 10 * np.sin(TAU * (b - 8) / 4) * A3
+    m.head[:, 1] += 14 * np.sin(TAU * (b - 8) / 4) * A3
+    m.head[:, 1] += 16 * A4 - 16 * A7                                                                # looks ahead of the spin
+    m.chest[:, 0] += -5 * (A4 + A7)
+    m.chest[:, 2] += 6 * np.sin(TAU * (b - 16) / 2) * A5
+    m.head[:, 2] += 7 * np.sin(TAU * (b - 16) / 2) * A5
+    # hands in the air: the whole body leans from side to side
+    lean = np.sin(TAU * (b - 20) / 2) * A6
+    m.hips[:, 0] += .045 * lean
+    m.chest[:, 2] += 9 * lean
+    m.head[:, 2] += 12 * lean
+    m.head[:, 0] += -4 * A6
+    # march: shoulders against the knees
+    q = np.cos(TAU * (b - 28.5) / 1.9) * A8
+    m.chest[:, 1] += 13 * q
+    m.pel[:, 1] += -5 * q
+    m.head[:, 1] += 4 * q
     # arms
-    ov, sd, hi, lo, fr, hp = (hand(k) for k in ("over", "side", "high", "low", "front", "hip"))
-    cl, rd, off = hand("clap"), hand("ready"), hand("offer")
-    LK = [(0, sd), (3.4, sd), (4.6, ov), (7.2, ov), (8.4, sd), (12, sd), (13, hi), (14.6, hi), (15.8, rd)]
-    RK = [(0, ov), (3.4, ov), (4.6, sd), (7.2, sd), (8.4, sd), (12, sd), (13, sd), (14.6, sd), (15.8, rd)]
-    for t in (17, 18, 19, 19.5):
-        LK += [(t - .22, rd), (t, cl), (t + .10, cl), (t + .25, rd)] if t != 19.5 else [(t, cl), (t + .10, cl), (t + .3, rd)]
-        RK += [(t - .22, rd), (t, cl), (t + .10, cl), (t + .25, rd)] if t != 19.5 else [(t, cl), (t + .10, cl), (t + .3, rd)]
-    LK += [(20.8, hand("over", w=(.165, -.100, 1.830))), (23.6, hand("over", w=(.165, -.100, 1.830))), (24.8, sd), (27.2, sd), (28.0, fr), (28.8, off), (29.4, off), (30.2, fr), (30.8, fr), (32, sd)]
-    RK += [(20.8, hand("over", w=(.165, -.100, 1.830))), (23.6, hand("over", w=(.165, -.100, 1.830))), (24.8, hi), (27.2, hi), (28.0, fr), (28.8, fr), (29.4, fr), (30.2, off), (30.8, off), (32, ov)]
+    hp, sky, ac, fr, rl, cl, ap, air, up, lo, sp = (hand(k) for k in ("hip", "sky", "across", "front", "roll", "clap", "apart", "air", "pump_up", "pump_low", "spin"))
+    LK, RK = [(0, hp), (.35, hp), (1, sky), (1.2, sky), (2, ac), (2.15, ac), (2.9, hp), (4.35, hp), (5, sky), (5.2, sky), (6, ac), (6.15, ac), (6.9, hp), (7.3, hp), (7.85, fr), (8.4, rl), (11.8, rl)], \
+             [(0, hp), (2.35, hp), (3, sky), (3.2, sky), (4, ac), (4.15, ac), (4.9, hp), (6.35, hp), (7, sky), (7.15, sky), (7.75, fr), (8.4, rl), (11.8, rl)]
+    LK += [(12.7, sp), (15.4, sp), (16.2, ap)]
+    RK += [(12.6, hp), (15.2, hp), (16.2, ap)]
+    for t in (17, 18, 19, 20):
+        for K in (LK, RK):
+            K += [(t - .28, ap), (t, cl), (t + .10, cl), (t + .42, ap)]
+    LK += [(20.8, air), (23.4, air), (24.4, hp), (27.2, hp), (27.9, up)]
+    RK += [(20.8, air), (23.4, air), (24.5, sp), (27.0, sp), (27.9, lo)]
+    for k in range(4):
+        t = 28.5 + k * .95
+        LK.append((t, lo if k % 2 == 0 else up)), RK.append((t, up if k % 2 == 0 else lo))
+    LK += [(32, hp)]
+    RK += [(32, hp)]
     m.HL, m.HR = keyed(LK, n), keyed(RK, n)
-    for h, s in ((m.HL, 1), (m.HR, -1)):
-        ph = TAU * (b - 8) / 4 + (0 if s > 0 else math.pi)
-        h[:, 2] += .150 * A3 * np.sin(ph)
-        h[:, 0] -= .050 * A3 * np.abs(np.sin(ph))
-        h[:, 5] += 1.6 * A3 * np.cos(ph - .5)
-        h[:, 8] += -.75 * A3 * np.cos(ph - .9)
-        for k in range(4):
-            h[:, 13 + k] += (10 + 2 * k) * A3 * np.cos(ph - 1.5 - .2 * k)
-        turnw = A1 + A2 + .7 * A6                                                                     # wrists circle, one round a bar
-        q = TAU * b / 4 + (0 if s > 0 else 1.6)
-        h[:, 6] += .32 * turnw * np.cos(q)
-        h[:, 7] += .32 * turnw * np.sin(q)
-        h[:, 8] += .18 * (A4 + A7) * np.sin(TAU * b / 2 + s)
-        h[:, 2] += .012 * bounce * (A1 + A2)
-        for k in range(4):
-            h[:, 13 + k] += 5 * turnw * np.sin(q - .5 * k)
-    m.lid[:] = blinks(n, [52, 121, 190, 236, 300, 352, 431, 455])
-    m.lid[:, 0] += 8 * (A6 + .6 * A3)
-    return m.settle()
+    ph = TAU * (b - 8) * 1.0                                                                         # one roll a beat
+    for h, o in ((m.HL, 0.), (m.HR, math.pi)):
+        h[:, 1] += .080 * np.cos(ph + o) * A3
+        h[:, 2] += .080 * np.sin(ph + o) * A3
+        h[:, 0] += .16 * lean * (1 if o == 0 else -1)                                                # both arms sway the same way
+        h[:, 6] += .30 * lean * (1 if o == 0 else -1)
+        h[:, 2] += -.012 * down * (A5 + A6)
+    m.lid[:] = blinks(n, [40, 104, 171, 236, 300, 352, 431, 460])
+    return m.settle(soft=3.6, arms=1.7, bend=-.004)
 
 
 def bored():
-    """4 s: arms folded and a tapping foot, a look at her nails, a yawn behind the hand."""
+    """4 s: a hand on the hip and a tapping foot, a look round the empty house, a look at the wrist, a big sigh, "so what?" with an open hand."""
     n = 120
     m = Moves(n)
     t = np.arange(n + 1) / n
     k = lambda keys: keyed([(a * 30, v) for a, v in keys], n, 1)
-    top, low, nails, yawn, hip = (hand(q) for q in ("fold_top", "fold_low", "nails", "yawn", "hip"))
-    pre = hand("ready", w=(.20, -.30, 1.25))
-    m.HL = k([(0, top), (.7, top), (.95, pre), (1.25, nails), (2.05, nails), (2.35, pre), (2.7, hip), (3.3, hip), (3.6, pre), (3.95, top), (4, top)])
-    m.HR = k([(0, low), (.7, low), (.95, pre), (1.3, hip), (2.1, hip), (2.6, yawn), (3.2, yawn), (3.5, pre), (3.9, low), (4, low)])
-    m.head = k([(0, (0, -16, -5)), (.7, (0, -16, -5)), (1.2, (14, 8, 5)), (2.0, (15, 10, 6)), (2.6, (-6, 0, 0)), (2.9, (-9, 2, -3)), (3.2, (-6, 0, 0)), (3.7, (0, -16, -5)), (4, (0, -16, -5))])
-    m.chest = k([(0, (0, 0, 0)), (.8, (0, 0, 0)), (1.2, (3, 0, 0)), (2.0, (3, 0, 0)), (2.6, (-4, 0, 0)), (2.9, (-6, 0, 0)), (3.4, (2, 0, 0)), (4, (0, 0, 0))])
-    m.shrug = k([(0, 0.), (2.2, 0.), (2.8, 7.), (3.3, -2.), (3.8, 0.), (4, 0.)])
-    m.pel[:] = [0, 4, 5]
-    m.hips = np.tile([.028, .0, 0.], (n + 1, 1)) + np.stack([0 * t, 0 * t, -.004 + .003 * np.sin(TAU * t * 2)], 1)
-    m.R[:] = [.010, -.070, 0, -16, 0]
-    tap = pulses(n, [.0, .5, 1., 1.5, 2., 3., 3.5], 2.6, 30)
-    m.R[:, 4] = -13 * (1 - tap) * np.interp(t * 4, [0, 1.95, 2.3, 2.75, 3.0, 4], [1, 1, .3, .3, 1, 1])
-    m.L[:] = [-.030, .010, 0, 6, 0]
-    m.lid[:] = blinks(n, [14, 66]) + k([(0, 10.), (1.1, 10.), (1.4, 16.), (2.1, 14.), (2.7, 52.), (3.1, 52.), (3.4, 10.), (4, 10.)])
-    return m.settle(follow=.35)
+    hip, low, watch, shr = (hand(q) for q in ("hip", "down", "watch", "shrug"))
+    m.HL = np.tile(hip, (n + 1, 1))
+    pre, open_ = hand("front", w=(.250, -.280, 1.150), f=(-.40, -.80, -.30), p=(-.60, .20, -.78)), hand("front", w=(.260, -.330, 1.310), f=(.10, -1, .15), p=(-1, -.05, .10))
+    m.HR = k([(0, low), (.7, low), (1.1, pre), (1.5, watch), (2.05, watch), (2.35, open_), (2.8, shr), (3.2, shr), (3.55, hand("front", w=(.36, -.20, 1.12), f=(.30, -.85, -.30), p=(-1, -.25, .15))), (3.95, low), (4, low)])
+    m.head = k([(0, (2, 20, 4)), (.25, (2, 26, 5)), (.9, (2, -24, -4)), (1.5, (20, -8, 3)), (2.1, (20, -8, 3)), (2.6, (-9, 6, 8)), (3.2, (-6, 10, 9)), (4, (2, 20, 4))])
+    m.chest = k([(0, (1, 3, 2)), (1.5, (4, 0, 2)), (2.1, (4, 0, 2)), (2.5, (-4, 0, 2)), (3.1, (7, 0, 2)), (4, (1, 3, 2))])
+    m.shrug = k([(0, 0.), (2.1, 0.), (2.55, 9.), (3.05, -3.), (3.8, 0.), (4, 0.)])
+    m.pel[:] = [0, 3, -4]
+    m.hips = np.tile([-.025, 0, 0.], (n + 1, 1)) + np.stack([0 * t, 0 * t, -.004 + .003 * np.sin(TAU * t * 2)], 1)
+    m.L[:] = [.030, -.080, 0, 18, 0]
+    tap = pulses(n, [0., .5, 1., 1.5, 2., 2.5, 3., 3.5], 2.6, 30)
+    m.L[:, 4] = -12 * (1 - tap)
+    m.R[:] = [.020, .010, 0, -6, 0]
+    m.lid[:] = blinks(n, [28, 74]) + k([(0, 8.), (1.2, 8.), (1.5, 20.), (2.1, 20.), (2.5, 34.), (2.8, 10.), (4, 8.)])
+    return m.settle(follow=.35, bend=-.006)
 
 
 def walk():
-    """1 s, two steps of 55 cm: 110 cm/s. The foot on the floor runs back at exactly that speed."""
+    """1 s, two steps of 55 cm: 110 cm/s, in time with the music, arms bent and swinging. The foot on the floor runs back at exactly that speed."""
     n = 30
     m = Moves(n)
     t = np.arange(n + 1) / n
@@ -593,23 +599,21 @@ def walk():
         herm = (2 * q ** 3 - 3 * q ** 2 + 1) * y1 + (q ** 3 - 2 * q ** 2 + q) * c * .6 + (-2 * q ** 3 + 3 * q ** 2) * Y0 + (q ** 3 - q ** 2) * c * .6
         st = u < DUTY
         f[:, 1] = np.where(st, Y0 + SPEED * u, herm)
-        f[:, 0] = -s * .085                                                                          # one foot before the other, as on a catwalk
-        f[:, 2] = np.where(st, 0, .045 * np.sin(math.pi * np.clip(q, 0, 1)) ** 1.2)
-        f[:, 3] = s * 5
-        f[:, 4] = np.interp(u, [0, .07, .27, .40, DUTY, .64, .80, .93, 1], [-14, 0, 0, 12, 42, 34, 4, -12, -14])
+        f[:, 0] = -s * .050
+        f[:, 2] = np.where(st, 0, .085 * np.sin(math.pi * np.clip(q, 0, 1)) ** 1.2)
+        f[:, 3] = s * 6
+        f[:, 4] = np.interp(u, [0, .07, .27, .40, DUTY, .64, .80, .93, 1], [-12, 0, 0, 10, 36, 30, 6, -10, -12])
     a = TAU * t
-    m.pel[:, 1] = -8 * np.cos(a - .15)
-    m.pel[:, 2] = 4.5 * np.sin(a)
-    m.chest[:, 1], m.chest[:, 2] = 6 * np.cos(a - .30), -1.5 * np.sin(a)
-    m.chest[:, 0], m.head[:, 0] = -3 + .8 * np.cos(2 * a), -1 - .8 * np.cos(2 * a - .6)
-    m.hips[:, 0] = .014 * np.sin(a)
-    dn = hand("down", w=(.292, -.030, .955), e=(.35, 1, 0))
+    m.pel[:, 1] = -6 * np.cos(a - .15)
+    m.pel[:, 2] = 2.5 * np.sin(a)
+    m.chest[:, 1], m.chest[:, 2] = 10 * np.cos(a - .30), -2 * np.sin(a)
+    m.chest[:, 0], m.head[:, 0] = 1 + 2 * np.cos(2 * a), -2 + 2.5 * np.cos(2 * a - .6)
+    m.head[:, 2] = 3 * np.sin(a)
+    m.hips[:, 0], m.hips[:, 2] = .012 * np.sin(a), -.010 - .012 * np.cos(2 * a - .4)
+    fwd, back = hand("pump_up", w=(.270, -.260, 1.230), f=(-.20, -.85, .45), g=(12, 18, 20, 22, 22)), hand("pump_low", w=(.320, .060, 1.090), f=(-.05, -.75, -.60), g=(12, 18, 20, 22, 22))
     for h, s in ((m.HL, 1), (m.HR, -1)):
-        h[:] = dn
-        g = -s * np.cos(a - .25)
-        h[:, 1] -= .125 * g
-        h[:, 2] += .030 * np.clip(g, 0, 1) ** 1.5 + .010 * np.clip(-g, 0, 1)
-        h[:, 7] -= .35 * (-s * np.cos(a - .85))
+        g = (.5 - .5 * s * np.cos(a - .25))[:, None]                                                 # against the leg of its side
+        h[:] = back + (fwd - back) * g
     return m.settle(follow=0., arms=.8, bend=-.012)
 
 
@@ -625,43 +629,40 @@ def join(m, w=9):
 
 
 def thanks():
-    """2 s: the hand on the heart, a curtsy, a friendly wave."""
+    """2 s: a bow with one arm across and the other out, then up and a wave with a tilted head."""
     n = 60
     m = Moves(n, False)
     k = lambda keys: keyed(keys, n, 1)
-    sd, ov, fr = hand("side"), hand("over"), hand("front")
-    m.HR = k([(0, ov), (6, fr), (12, hand("heart")), (30, hand("heart")), (34, hand("ready", w=(.240, -.260, 1.480), f=(.05, -.25, 1), p=(-1, .1, 0))), (39, hand("wave")), (51, hand("wave")), (60, ov)])
-    m.HL = k([(0, sd), (12, hand("offer")), (32, hand("offer")), (42, hand("hip")), (50, hand("hip")), (60, sd)])
+    hp, fr = hand("hip"), hand("front")
+    m.HR = k([(0, hp), (6, fr), (13, hand("belly")), (27, hand("belly")), (34, fr), (40, hand("wave")), (51, hand("wave")), (60, hp)])
+    m.HL = k([(0, hp), (13, hand("offer", w=(.520, -.060, 1.300))), (27, hand("offer", w=(.520, -.060, 1.300))), (41, hp), (60, hp)])
     f = np.arange(n + 1)
-    wv = np.sin(TAU * (f - 38) / 7.0) * np.interp(f, [37, 41, 49, 53], [0, 1, 1, 0])
+    wv = np.sin(TAU * (f - 38) / 7.0) * np.interp(f, [38, 42, 49, 53], [0, 1, 1, 0])
     m.HR[:, 6] += .50 * wv
     m.HR[:, 0] += .025 * wv
-    bow = k([(0, 0.), (9, .05), (20, 1.), (25, 1.), (35, 0.)])[:, 0]
-    m.pel[:, 0], m.chest[:, 0], m.head[:, 0] = 9 * bow, 24 * bow, 32 * bow
-    m.hips[:, 1], m.hips[:, 2] = .035 * bow, -.055 * bow
-    m.head[:, 2] = k([(0, 0.), (34, 0.), (42, 7.), (50, 5.), (60, 0.)])[:, 0]
-    m.head[:, 1] = k([(0, 0.), (34, 0.), (42, -8.), (50, -6.), (60, 0.)])[:, 0]
-    m.R = steps([(2, 10, .060, .150, -12, .030, 24), (36, 45, 0, 0, 0, .030, 0)], n, 1)
-    m.lid[:] = blinks(n, [18, 47], False)
+    bow = k([(0, 0.), (7, -.12), (19, 1.), (25, 1.), (36, 0.)])[:, 0]
+    m.pel[:, 0], m.chest[:, 0], m.head[:, 0] = 16 * bow, 40 * bow, 48 * bow
+    m.hips[:, 1], m.hips[:, 2] = .060 * bow, -.030 * bow
+    m.head[:, 2] = k([(0, 0.), (34, 0.), (42, 8.), (50, 6.), (60, 0.)])[:, 0]
+    m.L = steps([(3, 12, .020, -.130, 6, .040, -14), (32, 42, 0, 0, 0, .030, 0)], n, 1)
+    m.lid[:] = blinks(n, [16, 47], False)
     return join(m.settle(arms=1.4))
 
 
 def huff():
-    """1.6 s: throws up the hands, an offended shrug, the nose in the air."""
+    """1.6 s: stamps her foot, shakes her head, a flat hand: "enough!"."""
     n = 48
     m = Moves(n, False)
     k = lambda keys: keyed(keys, n, 1)
-    drop = hand("low", w=(.42, -.10, 1.06))
-    mid, mid2 = hand("low", w=(.42, -.17, 1.14), p=(-.35, -1, .05)), hand("shrug", w=(.45, -.20, 1.38), p=(-.35, -1, .05))
-    m.HL = k([(0, hand("side")), (6, hand("fling")), (12, hand("fling")), (18, drop), (22, mid), (26, hand("shrug")), (33, hand("shrug")), (39, mid2), (48, hand("side"))])
-    m.HR = k([(0, hand("over")), (7, hand("fling")), (12, hand("fling")), (18, drop), (22, mid), (26, hand("shrug")), (33, hand("shrug")), (39, mid2), (48, hand("over"))])
-    m.shrug = k([(0, 0.), (8, 5.), (13, 4.), (19, -3.), (25, 12.), (33, 10.), (39, 0.), (48, 0.)])
-    m.head = k([(0, (0, 0, 0)), (4, (5, 0, 0)), (9, (-9, 0, 4)), (18, (5, 4, 0)), (26, (-9, 38, -6)), (36, (-10, 42, -7)), (48, (0, 0, 0))])
-    m.chest = k([(0, (0, 0, 0)), (4, (4, 0, 0)), (9, (-8, 0, 0)), (18, (7, 0, 0)), (26, (-3, 10, 0)), (36, (-4, 11, 0)), (48, (0, 0, 0))])
-    m.pel = k([(0, (0, 0, 0)), (24, (0, 4, 4)), (36, (0, 4, 4)), (48, (0, 0, 0))])
-    m.L = steps([(12, 19, -.030, -.040, 6, .065, 0), (38, 45, 0, 0, 0, .030, 0)], n, 1)
-    m.hips[:, 2] = k([(0, 0.), (4, -.015), (9, .0), (18, -.025), (25, -.004), (48, 0.)])[:, 0]
-    m.lid[:] = k([(0, 0.), (10, 0.), (24, 0.), (27, 60.), (38, 60.), (42, 0.), (48, 0.)])
+    hp, fr = hand("hip"), hand("front")
+    m.HL = np.tile(hp, (n + 1, 1))
+    m.HR = k([(0, hp), (12, hp), (19, fr), (25, hand("enough")), (34, hand("enough")), (41, fr), (48, hp)])
+    m.shrug = k([(0, 0.), (6, 9.), (11, -3.), (18, 0.), (48, 0.)])
+    m.head = k([(0, (0, 0, 0)), (5, (-8, 0, 0)), (11, (9, 0, 0)), (16, (3, 24, 0)), (21, (3, -24, 0)), (26, (2, 20, 0)), (31, (-6, 30, -6)), (38, (-8, 34, -7)), (48, (0, 0, 0))])
+    m.chest = k([(0, (0, 0, 0)), (5, (-5, 0, 0)), (11, (10, 0, 0)), (18, (4, 0, 0)), (26, (2, 14, 0)), (35, (0, 14, 0)), (48, (0, 0, 0))])
+    m.R = steps([(2, 11, 0, 0, -4, .150, 0), (38, 46, 0, 0, 0, .020, 0)], n, 1)
+    m.hips[:, 2] = k([(0, 0.), (6, .0), (11, -.030), (18, -.006), (48, 0.)])[:, 0]
+    m.lid[:] = k([(0, 0.), (12, 0.), (15, 60.), (22, 60.), (26, 0.), (48, 0.)])
     return join(m.settle(arms=1.0))
 
 
@@ -705,7 +706,7 @@ def sheet(name, poses, out, views, frames):
     """The clip as a row of pictures per view."""
     sc = bpy.context.scene
     ob = bpy.data.objects["SK_Club_Dancer"]
-    col = dict(Head=(.80, .52, .38, 1), Body=(.80, .52, .38, 1), Outfit=(.45, .03, .08, 1), Hair=(.13, .05, .03, 1), Eyes=(.05, .03, .02, 1))
+    col = dict(Head=(.80, .52, .38, 1), Body=(.80, .52, .38, 1), Outfit=(.40, .08, .60, 1), Hair=(.13, .05, .03, 1), Eyes=(.05, .03, .02, 1))
     for k, v in col.items():
         bpy.data.materials["MI_Club_Dancer_" + k].diffuse_color = v
     made = []
