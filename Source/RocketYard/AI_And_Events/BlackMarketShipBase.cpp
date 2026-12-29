@@ -117,8 +117,11 @@ void ABlackMarketShipBase::BeginPlay()
 		FDockNpc::Dress(SmugglerMesh, *Fit);
 		InteractBox->SetRelativeLocation(Fit->BoxCenter);
 		InteractBox->SetBoxExtent(Fit->BoxExtent);
-		StallLight->SetRelativeLocation(FVector(55.f, 0.f, 185.f));
+		// G-296: a soft one beside the ship's own lamps, not a white face
+		StallLight->SetRelativeLocation(FVector(95.f, -35.f, 215.f));
 		StallLight->SetAttenuationRadius(320.f);
+		StallLight->SetIntensity(130.f);
+		StallLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
 		StallMesh->SetVisibility(false);
 		StallMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}

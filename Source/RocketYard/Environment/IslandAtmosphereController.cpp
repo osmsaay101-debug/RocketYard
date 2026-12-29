@@ -450,6 +450,9 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		{
 			DLC->SetIntensity(CurrentState.SunIntensity);
 			DLC->SetLightColor(CurrentState.SunColor);
+			// G-297: sun and moon would otherwise compete for forward shading, fog and water (an on-screen warning in the evening). The engine
+			// makes 0 of everything below 0, so the brighter one gets 1 and the other 0
+			DLC->SetForwardShadingPriority(CurrentState.MoonIntensity > CurrentState.SunIntensity ? 0 : 1);
 		}
 	}
 
@@ -458,11 +461,12 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		MoonLight->SetActorRotation(CurrentState.MoonRot);
 		if (UDirectionalLightComponent* MLC = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
 		{
-			// Sun and moon would otherwise compete for forward shading, fog and water (an on-screen warning at night)
-			const int32 MoonPriority = CurrentState.MoonIntensity > CurrentState.SunIntensity ? 1 : -1;
-			if (MLC->ForwardShadingPriority != MoonPriority)
+			MLC->SetForwardShadingPriority(CurrentState.MoonIntensity > CurrentState.SunIntensity ? 1 : 0);
+			if (bMoonOnSea != CurrentState.bShowMoon)
 			{
-				MLC->SetForwardShadingPriority(MoonPriority);
+				// Its streak on the sea without a moon above it looks like a second sun (G-297). Only at the change: ARocketFlightView has its own values
+				bMoonOnSea = CurrentState.bShowMoon;
+				MLC->SetSpecularScale(bMoonOnSea ? 1.f : 0.f);
 			}
 			MLC->SetVisibility(CurrentState.MoonIntensity > 0.05f);
 			MLC->SetIntensity(CurrentState.MoonIntensity);
@@ -501,10 +505,18 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 
 	if (NightStarDome)
 	{
-		NightStarDome->SetActorHiddenInGame(!CurrentState.bShowStars);
-		if (NightStarDome->GetStaticMeshComponent())
+		// G-297: they come out and go in softly, and they stand round the eye (they moved past him when he walked)
+		StarLight = bInstant ? (CurrentState.bShowStars ? 1.0f : 0.0f) : FMath::FInterpConstantTo(StarLight, CurrentState.bShowStars ? 1.0f : 0.0f, DeltaTime, 0.25f);
+		NightStarDome->SetActorHiddenInGame(StarLight <= 0.0f);
+		if (UStaticMeshComponent* Stars = NightStarDome->GetStaticMeshComponent())
 		{
-			NightStarDome->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowStars);
+			Stars->SetVisibility(StarLight > 0.0f);
+			Stars->SetCustomPrimitiveDataFloat(0, StarLight);
+			Stars->SetCustomPrimitiveDataFloat(1, 0.0f);
+			if (StarLight > 0.0f && Stars->Mobility == EComponentMobility::Movable)
+			{
+				NightStarDome->SetActorLocation(Anchor);
+			}
 		}
 	}
 

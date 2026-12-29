@@ -10,6 +10,8 @@ class ACH_Prisoner;
 class AIslandAtmosphereController;
 class APlayerController;
 class ARocketSiteBase;
+class ULightComponent;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USkyAtmosphereComponent;
 class UStaticMesh;
@@ -74,13 +76,21 @@ public:
 	bool HasView() const { return bHasView; }
 
 protected:
-	/** More sea for who sees it from high above: the island's own ends after 2 km */
+	/** More sea for who sees it from high above: the island's own ends after 2 km. G-297: it bends down like the earth, and the air glows along its rim */
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> SeaPlane;
+	TObjectPtr<UStaticMesh> SeaMesh;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SeaMaterial;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HazeMesh;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> HazeMaterial;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> FarSea;
+	TObjectPtr<UStaticMeshComponent> FarSea;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Haze;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> HazeLooks;
 
 private:
 	enum class EPart : uint8 { Unknown, Flies, Watches };
@@ -96,6 +106,9 @@ private:
 	bool FindPlaceBehind(const ACH_Prisoner* Me, FVector& Out) const;
 	FVector FindPlaceAtCrater(const FVector& Near) const;
 	void FindSky();
+	UStaticMeshComponent* AddSkyPart(UStaticMesh* Mesh, UMaterialInterface* Material, const FVector& At, double Scale);
+	/** The round white spot of the sun or the moon on the sea looks like a second sun from up there (G-297): 0 takes it away, 1 puts it back */
+	void SetGlint(float Share);
 	void PutBack();
 
 	TWeakObjectPtr<ARocketSiteBase> Site;
@@ -119,6 +132,9 @@ private:
 	FLinearColor SkyBefore = FLinearColor::White;
 	FTransform DomeBefore;
 	FVector SunScale = FVector::OneVector, MoonScale = FVector::OneVector;
+	TArray<TPair<TWeakObjectPtr<ULightComponent>, float>> Glints;
+	float Glint = 1.f;
+	double SeaHeight = 0.0;
 	bool bSkyFound = false;
 	bool bDomeMoved = false;
 };
