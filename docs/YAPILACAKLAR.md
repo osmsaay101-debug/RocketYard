@@ -974,14 +974,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Dans müziğin temposuna oturuyor; müzik başa sararken kesilmiyor.
     - [ ] Kullanıcı görünüşü, dansı ve müziği onayladı.
 
-- [ ] **G-285** Oyun, Steam'deki coop oyuncularının gözüyle baştan sona oynansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-285-oyuncu-gozu
+- [x] **G-285** Oyun, Steam'deki coop oyuncularının gözüyle baştan sona oynansın — ✅ 2026-12-29 · Kişi 3 · d3edf598 · PR #242
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `docs/test/g285/`
   - **Sorun:** (2026-12-29, kullanıcı) Benzer coop oyunların yorumlarından bir oyuncu karakteri çıkarılsın; bu karakter oyunu baştan sona oynayıp beğenmediklerini ve eksik bulduklarını not alsın.
   - **Yapılacak:** Yorumlar okunur, karakter yazılır, oyun onun gözüyle oynanır, notlar ve puan yazılır. Oyunda hiçbir şey değiştirilmez.
   - **Bitti sayılır:**
-    - [ ] Karakter ve dayandığı yorumlar yazıldı.
-    - [ ] Oyun menüden roketle kaçışa kadar oynandı; komutla geçilen yerler açıkça yazıldı.
-    - [ ] Eleştiriler önem sırasıyla, resimleriyle not edildi.
+    - [x] Karakter ve dayandığı yorumlar yazıldı.
+    - [x] Oyun menüden roketle kaçışa kadar oynandı; komutla geçilen yerler açıkça yazıldı.
+    - [x] Eleştiriler önem sırasıyla, resimleriyle not edildi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
