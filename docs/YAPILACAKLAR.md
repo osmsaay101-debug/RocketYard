@@ -1169,6 +1169,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Pakette, rafta ve ekranda gerçek marka adı kalmadı.
     - [x] Yeni adların her biri arandı, aynı adda marka bulunmadı.
 
+- [ ] **G-307** Koğuş radyosunun müziği değişsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-307-radyo-muzigi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `SFX_DormRadio_Track`, `Tools/UE5/import_dorm_radio_assets.py`
+  - **Sorun:** (2026-12-29, kullanıcı) Radyoda bir şarkıcının kaydı çalıyor, telif sorunu çıkarır.
+  - **Yapılacak:** Kullanıcının verdiği yeni parça radyoya konur, başa sararken takılmaz, sesi eskisi kadar olur.
+  - **Bitti sayılır:**
+    - [ ] Oyundaki dosya yeni parça; döngü ölçü başında, ses seviyesi eskisiyle aynı.
+    - [ ] Kullanıcı oyunda dinleyip beğendi.
+    - [ ] Yayından önce parçanın ticari kullanım hakkı belli (Suno'dan üyeyken indirilmiş dosya).
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun
