@@ -1179,6 +1179,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Yayından önce parçanın ticari kullanım hakkı belli (Suno'dan üyeyken indirilmiş dosya).
   - ⚠️ Kısmen: parça oyunda; kullanıcının dinlemesi ve üyeyken indirilmiş dosya bekleniyor (şimdiki, ekran kaydından alınmış).
 
+- [ ] **G-308** Futbolda top sürme kalksın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-308-top-surme-kalksin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Props/SportsBall`, `Sports/COMP_Sports`, `Player/COMP_PrisonerInteraction.cpp`
+  - **Sorun:** (2026-12-29, kullanıcı) "futbolda top sürme kalksın". Top koşanın ayağına yapışıyor, sağ tık da topu öne sürüyor (G-188).
+  - **Yapılacak:** Top ayağa yapışmaz. Sağ tık yalnız takım arkadaşına pas verir, yanında kimse yoksa bir şey yapmaz. Topa yürüyünce eskisi gibi yuvarlanır.
+  - **Bitti sayılır:**
+    - [ ] Ayağa yapışma ve sağ tıkla sürme kodda ve ekrandaki yazıda yok.
+    - [ ] Derleme geçiyor.
+    - [ ] Kullanıcı oyunda denedi.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun
