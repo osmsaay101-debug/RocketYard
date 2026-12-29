@@ -22,6 +22,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Misc/ConfigCacheIni.h"
+#include "UI/WBP_Guide.h"
+#include "UI/WBP_MainHUDBase.h"
 #include "GameFramework/PlayerController.h"
 
 void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -119,6 +121,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
+		PlayerInputComponent->BindKey(EKeys::CapsLock, IE_Pressed, this, &ACH_Prisoner::HandleGuideKey); // G-291
 		// G-53: a tied rocket chair
 		PlayerInputComponent->BindKey(RYUseKeys::UntieKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleUntieKey);
 		// G-103: lets go of what is in the hands
@@ -411,6 +414,15 @@ void ACH_Prisoner::HandleToggleInventory()
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
 	{
 		PC->ToggleInventoryUI();
+	}
+}
+
+void ACH_Prisoner::HandleGuideKey()
+{
+	const APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController());
+	if (UWBP_Guide* Guide = PC && PC->GetActiveHUD() ? PC->GetActiveHUD()->GetGuide() : nullptr)
+	{
+		Guide->Toggle();
 	}
 }
 

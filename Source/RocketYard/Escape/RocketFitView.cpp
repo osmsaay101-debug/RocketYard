@@ -1035,9 +1035,9 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		const bool bFits = bL && FMath::Abs(static_cast<const RYFit::FSpring&>(Game).Rod) <= RYFit::FSpring::Fit;
 		OutStatus = bFits ? TEXT("Tuttu, çak!") : TEXT("Delikleri üst üste getir");
 		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Tut"), !bL);
-		Key(TEXT("Mouse"), TEXT("Yukarı it"), bL && !bFits);
-		Key(TEXT("RMB"), TEXT("Çak"), bFits);
+		Key(TEXT("SOL TIK"), TEXT("Tut"), !bL);
+		Key(TEXT("FARE"), TEXT("Yukarı it"), bL && !bFits);
+		Key(TEXT("SAĞ TIK"), TEXT("Çak"), bFits);
 		break;
 	}
 	case 2:
@@ -1051,8 +1051,8 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		}
 		OutStatus = bLeftOut ? TEXT("Boşluk kaldı, kapat") : TEXT("Dikişi boydan boya çek");
 		Out.StatusTone = bLeftOut ? ERYTactileHudTone::Warn : Out.StatusTone;
-		Key(TEXT("LMB"), TEXT("Kaynak yap"), !G.bArc);
-		Key(TEXT("Mouse"), TEXT("Çizgiyi izle"), G.bArc);
+		Key(TEXT("SOL TIK"), TEXT("Kaynak yap"), !G.bArc);
+		Key(TEXT("FARE"), TEXT("Çizgiyi izle"), G.bArc);
 		break;
 	}
 	case 3:
@@ -1063,21 +1063,21 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 			const bool bFits = bL && FMath::Abs(G.End) <= RYFit::FSill::Fit * 1.3;
 			OutStatus = bFits ? TEXT("Kabarcık ortada, bekle") : TEXT("Kabarcığı ortaya getir");
 			Good(bFits);
-			Key(TEXT("LMB"), TEXT("Kirişi tut"), !bL);
-			Key(TEXT("Mouse"), TEXT("Kaldır, indir"), bL);
+			Key(TEXT("SOL TIK"), TEXT("Kirişi tut"), !bL);
+			Key(TEXT("FARE"), TEXT("Kaldır, indir"), bL);
 			break;
 		}
 		OutStatus = TEXT("İki cıvatayı sık");
-		Key(TEXT("LMB"), TEXT("Kolu tut"), G.Held < 0);
-		Key(TEXT("Mouse"), TEXT("Saat yönünde çevir"), G.Held >= 0);
+		Key(TEXT("SOL TIK"), TEXT("Kolu tut"), G.Held < 0);
+		Key(TEXT("FARE"), TEXT("Saat yönünde çevir"), G.Held >= 0);
 		break;
 	}
 	case 4:
 	{
 		const bool bShut = Game.Done[0] >= 1;
 		OutStatus = bShut ? TEXT("Dört perçini bas") : TEXT("Sacı sağa çek, kapat");
-		Key(TEXT("LMB"), bShut ? TEXT("Perçinle") : TEXT("Tut"), bShut || !bL);
-		Key(TEXT("Mouse"), bShut ? TEXT("Sıradaki delik") : TEXT("Sağa çek"), !bShut && bL);
+		Key(TEXT("SOL TIK"), bShut ? TEXT("Perçinle") : TEXT("Tut"), bShut || !bL);
+		Key(TEXT("FARE"), bShut ? TEXT("Sıradaki delik") : TEXT("Sağa çek"), !bShut && bL);
 		break;
 	}
 	case 5:
@@ -1085,13 +1085,13 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		{
 			OutStatus = TEXT("Oturdu, kelepçeyi kapat!");
 			Good(true);
-			Key(TEXT("RMB"), TEXT("Kilitle"), true);
+			Key(TEXT("SAĞ TIK"), TEXT("Kilitle"), true);
 			break;
 		}
 		OutStatus = TEXT("Koniyi tam üstüne indir");
-		Key(TEXT("Mouse"), TEXT("Salınımı karşıla"), !bL);
-		Key(TEXT("LMB"), TEXT("İndir"), bL);
-		Key(TEXT("RMB"), TEXT("Kaldır"));
+		Key(TEXT("FARE"), TEXT("Salınımı karşıla"), !bL);
+		Key(TEXT("SOL TIK"), TEXT("İndir"), bL);
+		Key(TEXT("SAĞ TIK"), TEXT("Kaldır"));
 		break;
 	case 6:
 	{
@@ -1099,16 +1099,16 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		const bool bFits = G.Held >= 0 && FMath::Abs(G.Angle[G.Held]) <= RYFit::FPorthole::Fit;
 		OutStatus = bFits ? TEXT("Dişler yuvada, it!") : TEXT("Dişleri yuvaya çevir");
 		Good(bFits);
-		Key(TEXT("LMB"), TEXT("Camı tut"), G.Held < 0);
-		Key(TEXT("Mouse"), TEXT("Çevir"), G.Held >= 0 && !bFits);
-		Key(TEXT("RMB"), TEXT("İçeri it"), bFits);
+		Key(TEXT("SOL TIK"), TEXT("Camı tut"), G.Held < 0);
+		Key(TEXT("FARE"), TEXT("Çevir"), G.Held >= 0 && !bFits);
+		Key(TEXT("SAĞ TIK"), TEXT("İçeri it"), bFits);
 		break;
 	}
 	case 7:
 		OutStatus = TEXT("Vanadan motora yol yap");
-		Key(TEXT("LMB"), TEXT("Çevir"));
-		Key(TEXT("RMB"), TEXT("Ters çevir"));
-		Key(TEXT("LMB"), TEXT("Soldaki vana: aç"));
+		Key(TEXT("SOL TIK"), TEXT("Çevir"));
+		Key(TEXT("SAĞ TIK"), TEXT("Ters çevir"));
+		Key(TEXT("SOL TIK"), TEXT("Soldaki vana: aç"));
 		break;
 	case 8:
 	{
@@ -1119,8 +1119,8 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 			bOpen |= G.Done[I] < 1 && G.Done[I] >= RYFit::FLeak::Found;
 		}
 		OutStatus = bOpen ? TEXT("Kaçak bulundu, bantla!") : TEXT("Köpükle, kaçağı bul");
-		Key(TEXT("LMB"), TEXT("Köpük sür"), !bOpen);
-		Key(TEXT("RMB"), TEXT("Tut, yukarı aşağı sar"), bOpen);
+		Key(TEXT("SOL TIK"), TEXT("Köpük sür"), !bOpen);
+		Key(TEXT("SAĞ TIK"), TEXT("Tut, yukarı aşağı sar"), bOpen);
 		break;
 	}
 	case 9:
@@ -1129,20 +1129,20 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		if (G.Done[0] < 1)
 		{
 			OutStatus = TEXT("Tankı sallayıp yatağa aşır");
-			Key(TEXT("LMB"), TEXT("İt"), !bL);
-			Key(TEXT("Mouse"), TEXT("Sallandığı yöne it"), bL);
+			Key(TEXT("SOL TIK"), TEXT("İt"), !bL);
+			Key(TEXT("FARE"), TEXT("Sallandığı yöne it"), bL);
 		}
 		else if (G.Done[1] < 1)
 		{
 			OutStatus = TEXT("Yerinde, kayışı kapat!");
 			Good(true);
-			Key(TEXT("LMB"), TEXT("Kilitle"), true);
+			Key(TEXT("SOL TIK"), TEXT("Kilitle"), true);
 		}
 		else
 		{
 			OutStatus = TEXT("Yakıt hortumunu tak");
-			Key(TEXT("LMB"), TEXT("Hortumu tut"), !G.bHose);
-			Key(TEXT("Mouse"), TEXT("Tanka götür"), G.bHose);
+			Key(TEXT("SOL TIK"), TEXT("Hortumu tut"), !G.bHose);
+			Key(TEXT("FARE"), TEXT("Tanka götür"), G.bHose);
 		}
 		break;
 	}
@@ -1152,8 +1152,8 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		const bool bLeans = G.Lean > RYFit::FJacks::Creaks;
 		OutStatus = bLeans ? TEXT("Yatıyor, öbürüne geç!") : TEXT("Üçünü eşit kaldır");
 		Out.StatusTone = bLeans ? ERYTactileHudTone::Warn : Out.StatusTone;
-		Key(TEXT("LMB"), TEXT("Kolu tut"), G.Held < 0);
-		Key(TEXT("Mouse"), TEXT("Saat yönünde çevir"), G.Held >= 0);
+		Key(TEXT("SOL TIK"), TEXT("Kolu tut"), G.Held < 0);
+		Key(TEXT("FARE"), TEXT("Saat yönünde çevir"), G.Held >= 0);
 		break;
 	}
 	case 11:
@@ -1164,22 +1164,22 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 			const bool bOver = FVector2D(G.ChipX, G.ChipY - RYFit::FTune::SocketY).Size() <= RYFit::FTune::ChipFit;
 			OutStatus = bOver ? TEXT("Tam üstünde, bastır!") : TEXT("Çipi yuvaya hizala");
 			Good(bOver);
-			Key(TEXT("Mouse"), TEXT("Hizala"), !bOver);
-			Key(TEXT("LMB"), TEXT("Bastır"), bOver);
+			Key(TEXT("FARE"), TEXT("Hizala"), !bOver);
+			Key(TEXT("SOL TIK"), TEXT("Bastır"), bOver);
 		}
 		else if (!G.IsSoldered())
 		{
 			OutStatus = TEXT("Dört köşeyi lehimle");
-			Key(TEXT("Mouse"), TEXT("Bacağa götür"), !bL && G.PadAt() < 0);
-			Key(TEXT("LMB"), TEXT("Basılı tut: lehimle"), bL || G.PadAt() >= 0);
+			Key(TEXT("FARE"), TEXT("Bacağa götür"), !bL && G.PadAt() < 0);
+			Key(TEXT("SOL TIK"), TEXT("Basılı tut: lehimle"), bL || G.PadAt() >= 0);
 		}
 		else
 		{
 			const bool bFits = G.Matches(1.0);
 			OutStatus = bFits ? TEXT("Tuttu, bekle") : TEXT("Yeşil dalgayı turuncuya oturt");
 			Good(bFits);
-			Key(TEXT("LMB"), TEXT("Düğmeyi tut"), G.Held < 0);
-			Key(TEXT("Mouse"), TEXT("Çevir"), G.Held >= 0 && !bFits);
+			Key(TEXT("SOL TIK"), TEXT("Düğmeyi tut"), G.Held < 0);
+			Key(TEXT("FARE"), TEXT("Çevir"), G.Held >= 0 && !bFits);
 		}
 		break;
 	}
@@ -1189,13 +1189,13 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 		if (!G.IsPlugged())
 		{
 			OutStatus = TEXT("Kabloyu kendi rengine tak");
-			Key(TEXT("LMB"), TEXT("Fişi tut"), G.Held < 0);
-			Key(TEXT("Mouse"), TEXT("Kutba götür"), G.Held >= 0);
+			Key(TEXT("SOL TIK"), TEXT("Fişi tut"), G.Held < 0);
+			Key(TEXT("FARE"), TEXT("Kutba götür"), G.Held >= 0);
 		}
 		else if (!G.bOn)
 		{
 			OutStatus = TEXT("Şalteri kaldır");
-			Key(TEXT("LMB"), TEXT("Şalter"), true);
+			Key(TEXT("SOL TIK"), TEXT("Şalter"), true);
 		}
 		else
 		{
@@ -1204,7 +1204,7 @@ void ARocketFitView::GameHud(const RYFit::FGame& Game, FRYTactileHudState& Out, 
 			OutStatus = bHigh ? TEXT("Fazla basınç, bırak!") : bGreen ? TEXT("Yeşilde, böyle tut") : TEXT("İbreyi yeşile getir");
 			Good(bGreen);
 			Out.StatusTone = bHigh ? ERYTactileHudTone::Warn : Out.StatusTone;
-			Key(TEXT("LMB"), TEXT("Basınç ver"), !bHigh);
+			Key(TEXT("SOL TIK"), TEXT("Basınç ver"), !bHigh);
 		}
 		break;
 	}

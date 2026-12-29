@@ -20,8 +20,8 @@ namespace
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
 		{ EAdminGameMode::Normal,    TEXT("NORMAL"),   TEXT("Normal oyun kuralları.") },
-		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Uçarsın, stamina / oksijen azalmaz. [SPACE] yüksel, [CTRL] alçal, [SHIFT] hızlan.") },
-		{ EAdminGameMode::Spectator, TEXT("İZLEYİCİ"), TEXT("Duvarlardan geçersin, kimse seni göremez, eşya kullanamazsın. [SPACE] yüksel, [CTRL] alçal.") },
+		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Uçarsın, stamina / oksijen azalmaz. [BOŞLUK] yüksel, [CTRL] alçal, [SHIFT] hızlan.") },
+		{ EAdminGameMode::Spectator, TEXT("İZLEYİCİ"), TEXT("Duvarlardan geçersin, kimse seni göremez, eşya kullanamazsın. [BOŞLUK] yüksel, [CTRL] alçal.") },
 	};
 
 	struct FCheatRow { EAdminCheat Cheat; const TCHAR* Label; };

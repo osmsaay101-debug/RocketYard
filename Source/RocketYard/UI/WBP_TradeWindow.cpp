@@ -13,6 +13,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYKeys.h"
 #include "Core/RYTrade.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -213,6 +214,7 @@ TArray<UWBP_TradeWindow::FGoods> UWBP_TradeWindow::ListGoods() const
 				G.Item.DisplayName = Row.DisplayName;
 				G.Price = Row.CoinPrice;
 				G.bFromVault = Row.bRequiresSharedVault;
+				G.Info = Row.Info;
 				G.bTaken = Market->IsSoldOut(Row.ItemId) || ABlackMarketShipBase::IsAlreadyOwned(GetStash(), Row.ItemId);
 			}
 		}
@@ -334,6 +336,7 @@ void UWBP_TradeWindow::Choose(FName ItemId)
 		return;
 	}
 	Texts.Set(bSelling ? Txt_SellName : Txt_BuyName, G->Item.DisplayName.ToString());
+	Texts.Set(Txt_BuyInfo, RYKeys::InText(G->Info.ToString()));
 	if (bSelling)
 	{
 		RefreshWhoPays(*G);
@@ -512,7 +515,7 @@ void UWBP_TradeWindow::RefreshOffer()
 		Texts.Set(Txt_BuyPrice, FString::Printf(TEXT("$%d"), G->Price));
 		Texts.Set(Txt_BuyNote, G->bTaken ? (Chosen == ABlackMarketShipBase::RocketChairId ? FString(TEXT("Rokette yer kalmadı (8/8)")) : FString(TEXT("Alındı")))
 			: bShort ? FString::Printf(TEXT("%s $%d eksik"), G->bFromVault ? TEXT("Kasada") : TEXT("Cebinde"), Missing)
-			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir")) + ABlackMarketShipBase::GetUseLine(Chosen));
+			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir")));
 		Txt_BuyNote->SetColorAndOpacity(bShort ? RYStyle::Bad : RYStyle::TextDim);
 		const ABlackMarketShipBase* Market = GetMarket();
 		const FString WhyNot = Market && !G->bTaken ? Market->GetLockReason(Stash, Chosen).ToString() : FString(); // G-239

@@ -1034,7 +1034,7 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 		return FText::GetEmpty();
 	}
 	const FString Use = RYUseKeys::Tag(ERYUse::Use), Ride = RYUseKeys::Tag(ERYUse::Ride);
-	const FString More = Mine ? FString(TEXT("   -   [Sol Tık] İç")) : bSeated ? TEXT("   -   ") + Ride + TEXT(" Kalk") : FString();
+	const FString More = Mine ? FString(TEXT("   -   [SOL TIK] İç")) : bSeated ? TEXT("   -   ") + Ride + TEXT(" Kalk") : FString();
 	const int32 Coins = Prisoner->GetStashComponent()->PersonalBlackMarketCoins;
 	const FLook Look = Stage->IsOpen() ? Stage->FindLook(Prisoner) : FLook();
 	switch (Look.What)
@@ -1077,7 +1077,7 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 	}
 	if (const FRYClubDrinkRow* Drink = Mine ? Stage->DrinkRow(Mine->Kind) : nullptr)
 	{
-		return FText::FromString(FString::Printf(TEXT("[Sol Tık] %s İç (%d/%d)   -   %s"), *Drink->DisplayName.ToString(), Mine->SipsLeft, Drink->Sips,
+		return FText::FromString(FString::Printf(TEXT("[SOL TIK] %s İç (%d/%d)   -   %s"), *Drink->DisplayName.ToString(), Mine->SipsLeft, Drink->Sips,
 			bSeated ? *(Ride + TEXT(" Kalk")) : *(Use + TEXT(" Bırak"))));
 	}
 	return bSeated ? FText::FromString(Ride + TEXT(" Kalk")) : FText::GetEmpty();

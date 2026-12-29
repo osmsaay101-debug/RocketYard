@@ -12,6 +12,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -33,7 +34,7 @@ namespace
 		float Width;
 	};
 	const FEndColumn EndColumns[] = {
-		{ TEXT("MAHKÛM"), 300.f }, { TEXT("DURUM"), 110.f },
+		{ TEXT("MAHKÛM"), 430.f }, { TEXT("DURUM"), 110.f },
 		{ TEXT("BALIK"), 84.f }, { TEXT("MISIR"), 84.f }, { TEXT("ODUN"), 84.f }, { TEXT("TAŞ"), 84.f },
 		{ TEXT("KAÇAK MAL"), 118.f }, { TEXT("MÜCEVHER"), 118.f }, { TEXT("KAZANÇ"), 118.f }, { TEXT("KUMAR"), 118.f },
 		{ TEXT("HÜCRE"), 84.f }, { TEXT("ROKET"), 84.f } };
@@ -44,7 +45,7 @@ namespace
 
 	constexpr int32 EndRows = 8; // the most players there can be
 	constexpr int32 TextsPerRow = UE_ARRAY_COUNT(EndColumns) + 1;
-	constexpr float EndWindowWidth = 1482.f;
+	constexpr float EndWindowWidth = 1612.f;
 	constexpr float EndRowHeight = 54.f;
 
 	USizeBox* AddEndCell(UWidgetTree* Tree, UHorizontalBox* Row, FName Name, float Width, UWidget* Content)
@@ -159,9 +160,16 @@ void UWBP_MatchEndBase::AddTable(UVerticalBox* Main)
 		UTextBlock* Title = FRocketYardUIBuilder::MakeHeading(WidgetTree, Named(TEXT("Title")), TEXT(""), 13, RYStyle::Warn);
 		for (UTextBlock* Text : { Name, Title })
 		{
-			Text->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis); // a Steam name can be long
-			Text->SetClipping(EWidgetClipping::ClipToBounds);
-			Who->AddChildToVerticalBox(Text);
+			// G-294: a Steam name can be long; what the column cannot hold gets smaller, never cut
+			Text->SetAutoWrapText(false);
+			UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), Named(Text == Name ? TEXT("NameFit") : TEXT("TitleFit")));
+			Fit->SetStretch(EStretch::ScaleToFit);
+			Fit->SetStretchDirection(EStretchDirection::DownOnly);
+			if (UScaleBoxSlot* S = Cast<UScaleBoxSlot>(Fit->AddChild(Text)))
+			{
+				S->SetHorizontalAlignment(HAlign_Left);
+			}
+			Who->AddChildToVerticalBox(Fit);
 			RowTexts.Add(Text);
 		}
 		AddEndCell(WidgetTree, Cells, Named(TEXT("Who_Size")), EndColumns[0].Width, Who);

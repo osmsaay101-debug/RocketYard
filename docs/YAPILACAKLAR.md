@@ -1047,50 +1047,50 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Anlatma ve tuşlar
 
-- [ ] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/`, `Core/RYKeys.cpp`, `Core/RY_SaveGame.h`
   - **Sorun:** (2026-12-29, ekip) Oyun ne yapılacağını söylemiyor: roket, kota, gece çıkışı ve sandalye anlatılmıyor.
   - **Yapılacak:** Oyuna ilk başlayan, yaptığı işe göre sağ üstte kısa yönlendirme görür (yürüme, iş, kota teslimi, kaçak eşya, gece çıkışı, Kara Borsa, roket, sandalye). İsteyen Caps Lock ile kapatıp geçer. Tuş ayarlardan değişebilir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her adım, o iş yapılınca kendiliğinden geçiyor.
-    - [ ] Caps Lock kapatıyor; kapatan oyuncuya bir daha çıkmıyor.
-    - [ ] İki oyuncuda her biri kendi adımını görüyor.
+    - [x] Derleme geçiyor.
+    - [x] Her adım, o iş yapılınca kendiliğinden geçiyor.
+    - [x] Caps Lock kapatıyor; kapatan oyuncuya bir daha çıkmıyor.
+    - [x] İki oyuncuda her biri kendi adımını görüyor.
 
-- [ ] **G-292** Kara Borsa'da her eşyanın ne işe yaradığı yazsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-292** Kara Borsa'da her eşyanın ne işe yaradığı yazsın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `DT_BlackMarket`, `UI/WBP_TradeWindow*`
   - **Sorun:** (2026-12-29, ekip) Pencerede yalnız ad ve fiyat var; sandalyenin roket için olduğu ancak alınca yazıyor.
   - **Yapılacak:** Seçilen eşyanın altında tek cümlelik bilgi durur. Metin tablodan gelir.
   - **Bitti sayılır:**
-    - [ ] Bütün eşyaların ve roket parçalarının kısa açıklaması var, yazılar kesilmiyor.
-    - [ ] Yazılan her şey eşyanın gerçekten yaptığı iş.
-    - [ ] Derleme geçiyor.
+    - [x] Bütün eşyaların ve roket parçalarının kısa açıklaması var, yazılar kesilmiyor.
+    - [x] Yazılan her şey eşyanın gerçekten yaptığı iş.
+    - [x] Derleme geçiyor.
 
-- [ ] **G-293** Aynı etkileşim aynı tuşla yapılsın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-293** Aynı etkileşim aynı tuşla yapılsın — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Core/RYKeys.cpp`, `UI/RYKeyPlaces.cpp`, `Activities/`, `Tactile/`
   - **Sorun:** (2026-12-29, ekip) Kütük [E], sepet [F]; poster [E], okey masası [F]. Fare tuşları bir yerde "Sol Tık", bir yerde "LMB".
   - **Yapılacak:** Bütün etkileşimler bir tabloya dökülür: almak, bırakmak, oturmak, binmek, kullanmak, masadan kalkmak için birer tuş seçilir ve her yerde o kullanılır. Yazılar tek biçim ve Türkçe olur.
   - **Bitti sayılır:**
-    - [ ] Tablo yazıldı, aynı işi yapan iki farklı tuş kalmadı.
-    - [ ] Ekranda "LMB", "RMB", "Mouse" yazısı yok.
-    - [ ] Tuş ayarlardan değişince yazılar da değişiyor.
-    - [ ] Derleme geçiyor.
+    - [x] Tablo yazıldı, aynı işi yapan iki farklı tuş kalmadı.
+    - [x] Ekranda "LMB", "RMB", "Mouse" yazısı yok.
+    - [x] Tuş ayarlardan değişince yazılar da değişiyor.
+    - [x] Derleme geçiyor.
 
-- [ ] **G-294** Kesilen yazılar düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-294** Kesilen yazılar düzelsin — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/`
   - **Sorun:** (2026-12-29, ekip) Alarm yazısının sonu kesik ("GEÇİŞ KİLİTLENDİ, GARDİYAN.."), sonuç tablosunda oyuncu adları kesiliyor.
   - **Yapılacak:** Alarm yazısı sığacak biçimde düzenlenir, sonuç tablosunda ad sütunu genişler.
   - **Bitti sayılır:**
-    - [ ] Alarm yazısının tamamı okunuyor.
-    - [ ] Uzun Steam adları sonuç tablosunda okunuyor.
+    - [x] Alarm yazısının tamamı okunuyor.
+    - [x] Uzun Steam adları sonuç tablosunda okunuyor.
 
-- [ ] **G-306** "Ana menüye dön" düğmesi "Kaydet ve menüye dön" olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-291-anlatma-tuslar
+- [x] **G-306** "Ana menüye dön" düğmesi "Kaydet ve menüye dön" olsun — ✅ 2026-12-29 · Kişi 3 · b18067d8 · PR #243
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_MainHUD_Pause.cpp`
   - **Sorun:** (2026-12-29, kullanıcı) Düğme ev sahibinde zaten kaydediyor, ama üstünde yazmıyor; oyuncu ilerlemesi gidecek sanıyor.
   - **Yapılacak:** Duraklatma menüsündeki düğmenin yazısı "KAYDET VE MENÜYE DÖN" olur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor, yazı düğmeye sığıyor.
-    - [ ] Düğmeye basıp "Kayıtlı Oyunlar"dan dönünce kalınan yer duruyor.
+    - [x] Derleme geçiyor, yazı düğmeye sığıyor.
+    - [x] Düğmeye basıp "Kayıtlı Oyunlar"dan dönünce kalınan yer duruyor.
 
 ##### Karakterler ve ışık
 
@@ -1123,7 +1123,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 ##### Yerler ve eşyalar
 
-- [ ] **G-298** Mısır kulübesinin içi aydınlansın
+- [ ] **G-298** Mısır kulübesinin içi aydınlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main` (betikle), `Tools/Blender/build_workzones_g35_farm.py`
   - **Sorun:** (2026-12-29, ekip) Mısır kulübesinin içi çok karanlık.
   - **Yapılacak:** İçeriye uygun bir ışık konur.
@@ -1131,7 +1131,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Gündüz ve akşam resminde içerideki eşyalar seçiliyor.
     - [ ] Çizim süresi belirgin artmadı.
 
-- [ ] **G-299** Hippi teknesinde otların yerine hippi süsleri
+- [ ] **G-299** Hippi teknesinde otların yerine hippi süsleri — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_stoner_g50.py`
   - **Sorun:** (2026-12-29, ekip) Teknenin içinde otlar duruyor.
   - **Yapılacak:** Otlar kalkar, yerlerine hippi sembolleri gelir (barış işareti, çiçekler, batik kumaş gibi).
@@ -1139,28 +1139,28 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Teknede ot kalmadı, yerleri boş durmuyor.
     - [ ] Yeni süsler ayrıntılı ve öteki eşyalarla aynı tarzda.
 
-- [ ] **G-300** Havada kalan eşyalar: soba borusu, balık kulübesindeki toplar, hücre koridoru
+- [ ] **G-300** Havada kalan eşyalar: soba borusu, balık kulübesindeki toplar, hücre koridoru — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_props_g267.py`, `Tools/Blender/build_workzones_g35_fish.py`, `Map_Island_Main` (betikle)
   - **Sorun:** (2026-12-29, ekip) Mancave'de (gizli atölye) sobanın borusu duvara girmiyor, havada bitiyor. Balık kulübesinde teknenin üstündeki toplar havada. Hücre koridorunda havada halter gibi gri bir şey var.
   - **Yapılacak:** Boru duvara bağlanır, toplar yerine oturur, koridordaki nesne bulunup düzeltilir ya da kaldırılır.
   - **Bitti sayılır:**
     - [ ] Üç yerin yakın resminde havada duran bir şey yok.
 
-- [ ] **G-301** Hücre kapısı ayrıntılansın
+- [ ] **G-301** Hücre kapısı ayrıntılansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** tek kişilik hücrenin kapı modeli
   - **Sorun:** (2026-12-29, ekip) Kapı düz gri, üstünde boş bir sarı plaka var.
   - **Yapılacak:** Kapı yanındaki odalarla aynı kaliteye getirilir, boş plaka kalkar. Kapının nerede kullanılacağı G-286'ya bağlı, ondan sonra yapılır.
   - **Bitti sayılır:**
     - [ ] Yakın resimde kapı yandaki odaların kapısıyla aynı kalitede, boş plaka yok.
 
-- [ ] **G-302** Helikopterin bıraktığı yükün dokusu düzelsin
+- [ ] **G-302** Helikopterin bıraktığı yükün dokusu düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_rocket_delivery_g216.py`
   - **Sorun:** (2026-12-29, ekip) Yükün örtüsünde simsiyah bir kare var.
   - **Yapılacak:** Örtünün dokusu onarılır.
   - **Bitti sayılır:**
     - [ ] Yükün dört yanından resimde siyah kare ya da bozuk doku yok.
 
-- [ ] **G-303** Kantindeki sigaralar uydurma marka taşısın
+- [ ] **G-303** Kantindeki sigaralar uydurma marka taşısın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-298-yerler-esyalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_canteen_g115.py`, `build_dorm_canteen_g125.py`, `build_smoking_g126.py`, kantin adları
   - **Sorun:** (2026-12-29, ekip) "Samsun" ve "Maltepe" gerçek marka adı.
   - **Yapılacak:** Dünyada hiçbir yerde olmayan, tercihen Türkçe parodi adlar konur. Adlar internetten aranarak kontrol edilir. Paketin resmi de gerçek pakete benzemez.

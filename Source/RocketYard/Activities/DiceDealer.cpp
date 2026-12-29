@@ -877,8 +877,8 @@ bool ADiceDealer::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		Out.Status = bCanPay ? INVTEXT("Fişini seç, zarları salla") : INVTEXT("Paran yetmiyor");
 		Out.StatusTone = bCanPay ? ERYTactileHudTone::Neutral : ERYTactileHudTone::Bad;
 	}
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Basılı tut: salla, bırak: at"), !bRolls && bCanPay));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Fiş: $%d"), Stake))));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), INVTEXT("Basılı tut: salla, bırak: at"), !bRolls && bCanPay));
+	Out.Controls.Add(FRYTactileHudControl(RYMouse::Right(), FText::FromString(FString::Printf(TEXT("Fiş: $%d"), Stake))));
 	Out.Controls.Add(FRYTactileHudControl(INVTEXT("E"), INVTEXT("Bırak")));
 	return true;
 }

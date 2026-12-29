@@ -654,7 +654,7 @@ void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
 	Who.PickupFloppingFish(this);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [Sol Tık] ile iki kez tokatla.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [SOL TIK] ile iki kez tokatla.")));
 	}
 }
 
@@ -830,7 +830,7 @@ FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
 {
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
-		return FText::FromString(FString::Printf(TEXT("[Sol Tık] Balığı tokatla (%d/2)"), 2 - SlapsRemaining));
+		return FText::FromString(FString::Printf(TEXT("[SOL TIK] Balığı tokatla (%d/2)"), 2 - SlapsRemaining));
 	}
 	if (IsLivingFish())
 	{

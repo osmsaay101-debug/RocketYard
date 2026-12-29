@@ -327,9 +327,9 @@ bool ARouletteTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 		Out.Subtitle = FText::FromString(Line);
 
 		const FText Chip = FText::FromString(Law.Chips.IsValidIndex(ChipChoice) ? Money(Law.Chips[ChipChoice]) : FString());
-		Out.Controls.Add(Pointed == OnWheel ? FRYTactileHudControl(INVTEXT("LMB"), INVTEXT("Hazırım"), Shown.Phase == ERoulettePhase::Bets && !bReady)
-			: FRYTactileHudControl(INVTEXT("LMB"), FText::Format(INVTEXT("{0} koy"), Chip), bField));
-		Out.Controls.Add(Here ? FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Geri al"), true) : FRYTactileHudControl(INVTEXT("Tekerlek"), INVTEXT("Fiş seç")));
+		Out.Controls.Add(Pointed == OnWheel ? FRYTactileHudControl(RYMouse::Left(), INVTEXT("Hazırım"), Shown.Phase == ERoulettePhase::Bets && !bReady)
+			: FRYTactileHudControl(RYMouse::Left(), FText::Format(INVTEXT("{0} koy"), Chip), bField));
+		Out.Controls.Add(Here ? FRYTactileHudControl(RYMouse::Right(), INVTEXT("Geri al"), true) : FRYTactileHudControl(RYMouse::Wheel(), INVTEXT("Fiş seç")));
 		if (Staked > 0)
 		{
 			Out.Controls.Add(FRYTactileHudControl(INVTEXT("X"), INVTEXT("2 katı")));
@@ -341,7 +341,7 @@ bool ARouletteTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSta
 		}
 		if (Shown.Phase == ERoulettePhase::Bets && !bReady)
 		{
-			Out.Controls.Add(FRYTactileHudControl(INVTEXT("SPACE"), INVTEXT("Hazırım")));
+			Out.Controls.Add(FRYTactileHudControl(INVTEXT("BOŞLUK"), INVTEXT("Hazırım")));
 		}
 		break;
 	}

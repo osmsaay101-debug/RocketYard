@@ -1,13 +1,13 @@
-Name,PartId,DisplayName,Number,CoinCost
-Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,100
-Part02_Tail,RocketTail,"Kuyruk sacları",2,120
-Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,135
-Part04_Hull,RocketHull,"Gövde sacları",4,185
-Part05_Nose,RocketNose,"Burun",5,220
-Part06_Door,RocketDoor,"Kapı ve lombozlar",6,255
-Part07_Pipes,RocketPipes,"Yakıt hatları",7,270
-Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,305
-Part09_Tanks,RocketTanks,"Yan tanklar",9,340
-Part10_Engine,RocketEngine,"Ana motor",10,375
-Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,405
-Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,475
+Name,PartId,DisplayName,Number,CoinCost,Info
+Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,100,"Roketi ayakta tutar. Pimleri çekiçle çakılır."
+Part02_Tail,RocketTail,"Kuyruk sacları",2,120,"Kuyruğu kapatır. Dikişi kaynakla çekilir."
+Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,135,"Kapının altındaki eşik. Teraziye alınır, cıvatayla sıkılır."
+Part04_Hull,RocketHull,"Gövde sacları",4,185,"Gövdeyi kapatır. Sacları perçinlenir."
+Part05_Nose,RocketNose,"Burun",5,220,"Roketin ucu. Vinçle indirilir, kelepçeyle kilitlenir."
+Part06_Door,RocketDoor,"Kapı ve lombozlar",6,255,"İçeriyi kapatır. Lombozlar çevrilerek yuvasına oturtulur."
+Part07_Pipes,RocketPipes,"Yakıt hatları",7,270,"Yakıtı motora götürür. Borular doğru yöne çevrilir."
+Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,305,"İçerinin havasını tutar. Kaçaklar bulunup bantlanır."
+Part09_Tanks,RocketTanks,"Yan tanklar",9,340,"Yakıtın durduğu yan tanklar. Yuvarlanıp yerine oturtulur."
+Part10_Engine,RocketEngine,"Ana motor",10,375,"Roketi kaldıran motor. Üç krikoyla eşit kaldırılır."
+Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,405,"Roketin beyni. Ekran ayarlanır, çip lehimlenir."
+Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,475,"Roketi ateşler. Kablolar bağlanır, alev denenir."

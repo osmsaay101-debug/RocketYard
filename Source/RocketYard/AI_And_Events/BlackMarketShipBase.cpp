@@ -274,6 +274,7 @@ TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const
 			Offer.Category = EItemCategory::RocketPart;
 			Offer.CoinPrice = URocketYardScalingLibrary::GetTeamPrice(this, Part->CoinCost); // G-172: a goal of the whole team
 			Offer.bRequiresSharedVault = true;
+			Offer.Info = Part->Info;
 		}
 	}
 	if (BlackMarketTable)
@@ -310,14 +311,6 @@ bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FNam
 		|| (ItemId == FishingNetId && Stash->bHasFishingNet)
 		|| (ItemId == FeltSolesId && Stash->bHasFeltSoles)
 		|| (ItemId == PassId && Stash->bHasPass));
-}
-
-FString ABlackMarketShipBase::GetUseLine(FName ItemId)
-{
-	return ItemId == SmokeBombId ? TEXT("\nEline al, fırlat: duman seni saklar")
-		: ItemId == AlarmClockId ? TEXT("\nKur, bırak: çalınca gardiyan oraya gider")
-		: ItemId == FeltSolesId ? TEXT("\nAdımların daha az duyulur")
-		: ItemId == PassId ? TEXT("\nGece yakalanınca bir kez bırakırlar") : TEXT("");
 }
 
 FText ABlackMarketShipBase::GetLockReason(const UCOMP_PrisonerStash* Stash, FName ItemId) const
