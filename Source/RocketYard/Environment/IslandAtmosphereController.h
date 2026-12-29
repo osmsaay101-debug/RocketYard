@@ -61,7 +61,7 @@ public:
 	float SearchlightSweepSpeed = 0.48f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
-	float SearchlightNightIntensity = 14000.0f;
+	float SearchlightNightIntensity = 9000.0f;
 
 	/** G-279: how wide the disc of the sun is in the sky, in degrees (the real one: 0.54) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Celestial")

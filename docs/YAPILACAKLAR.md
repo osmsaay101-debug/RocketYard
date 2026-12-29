@@ -886,57 +886,57 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
     - [x] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
 
-- [ ] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/`, `docs/test/g275/`
   - **Sorun:** (2026-12-29, kullanıcı) "oyundaki hitbox ve texture hatalarını deneyerek raporla".
   - **Yapılacak:** İki adayı, koğuşu, köprüyü ve binaları oyun içinde ölçerek ve resim çekerek tara. Gemiler G-272'de, maden ve roket iskelesi G-261…G-270'te.
   - **Bitti sayılır:**
-    - [ ] İçinden geçilen parçalar ve görünmez engeller ölçüldü.
-    - [ ] Doku ve malzeme hataları tarandı.
-    - [ ] Rapor `docs/test/g275/RAPOR.md` dosyasında, her hatanın yeri yazılı.
+    - [x] İçinden geçilen parçalar ve görünmez engeller ölçüldü.
+    - [x] Doku ve malzeme hataları tarandı.
+    - [x] Rapor `docs/test/g275/RAPOR.md` dosyasında, her hatanın yeri yazılı.
 
-- [ ] **G-276** Rapordaki hitbox hataları düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-276** Rapordaki hitbox hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** ilgili modeller, `Tools/UE5/`
   - **Sorun:** G-275 raporundaki çarpışma hataları.
   - **Yapılacak:** Çarpışma şekilleri görünen modele uydurulur.
   - **Bitti sayılır:**
-    - [ ] Raporda düzeltilecek denen her hitbox hatası düzeldi, tarama yeniden çalıştırıldı.
-    - [ ] Oyuncunun yürüdüğü yollar açık kaldı.
+    - [x] Raporda düzeltilecek denen her hitbox hatası düzeldi, tarama yeniden çalıştırıldı.
+    - [x] Oyuncunun yürüdüğü yollar açık kaldı.
 
-- [ ] **G-277** Rapordaki doku hataları düzelsin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-277** Rapordaki doku hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** ilgili malzemeler ve dokular
   - **Sorun:** G-275 raporundaki doku hataları.
   - **Yapılacak:** Hatalı dokular ve malzemeler düzeltilir, görünüm değişmez.
   - **Bitti sayılır:**
-    - [ ] Raporda düzeltilecek denen her doku hatası düzeldi.
-    - [ ] Oyunun içinden önce ve sonra resimleri alındı.
+    - [x] Raporda düzeltilecek denen her doku hatası düzeldi.
+    - [x] Oyunun içinden önce ve sonra resimleri alındı.
 
-- [ ] **G-278** Gölgeler düzgün görünsün — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-278** Gölgeler düzgün görünsün — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Config/DefaultEngine.ini`, `IslandAtmosphereController.*`
   - **Sorun:** (2026-12-29, kullanıcı) "oyunun gölgelendirme mekaniğini düzelt".
   - **Yapılacak:** Gölgelerin titremesi, kopması, kenar kalitesi ve uzakta kaybolması ölçülüp düzeltilir.
   - **Bitti sayılır:**
-    - [ ] Yakındaki ve uzaktaki gölgeler oyun resimlerinde düzgün.
-    - [ ] Gün dönerken gölge zıplamıyor.
-    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+    - [x] Yakındaki ve uzaktaki gölgeler oyun resimlerinde düzgün.
+    - [x] Gün dönerken gölge zıplamıyor.
+    - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
-- [ ] **G-279** Işıklandırma düzenlensin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-279** Işıklandırma düzenlensin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `IslandAtmosphereController.*`, haritadaki lambalar
   - **Sorun:** (2026-12-29, kullanıcı) "ışıklandırmaları düzenle".
   - **Yapılacak:** Gündüz, akşam, gece ve iç mekânlarda patlayan, zifirî kalan ya da rengi tutmayan yerler ayarlanır. Bilerek karanlık olan yerler (maden, koğuşun arkası) karanlık kalır.
   - **Bitti sayılır:**
-    - [ ] Gündüz, akşam ve gece resimlerinde yol ve yüzler seçiliyor, parlak yer patlamıyor.
-    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+    - [x] Gündüz, akşam ve gece resimlerinde yol ve yüzler seçiliyor, parlak yer patlamıyor.
+    - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
-- [ ] **G-280** Karakter hareketleri düzgün olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-275-hata-golge-isik
+- [x] **G-280** Karakter hareketleri düzgün olsun — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/`, `Animation/`
   - **Sorun:** (2026-12-29, kullanıcı) "karakter hareketlerini düzenle".
   - **Yapılacak:** Yürüme, koşma, zıplama, eğilme, dönme ve yüzme hem hissiyat hem animasyon olarak düzeltilir: ayak kayması, ani başlama ve durma, geçiş atlamaları.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yürürken ve koşarken ayaklar kaymıyor.
-    - [ ] Başlama, durma, dönme ve inişte atlama yok.
-    - [ ] İki oyuncuda da düzgün görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Yürürken ve koşarken ayaklar kaymıyor.
+    - [x] Başlama, durma, dönme ve inişte atlama yok.
+    - [x] İki oyuncuda da düzgün görünüyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
