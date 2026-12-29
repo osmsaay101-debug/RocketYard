@@ -21,8 +21,8 @@ float r = length(q), a = saturate(1.0 - r), air = saturate(Dir.z * 5.0);
 float cross_ = Kind.x, bright = Kind.y;
 // a hard small core and a soft shine round it; the big ones have the thin rays
 float core = exp(-r * r * lerp(16.0, 150.0, cross_)) * lerp(1.0, 2.2, cross_);
-float shine = a * a * a * lerp(0.10, 0.20, cross_);
-float rays = cross_ * a * (exp(-abs(q.x) * 70.0) + exp(-abs(q.y) * 70.0)) * 0.55 * a;
+float shine = a * a * a * lerp(0.12, 0.30, cross_);
+float rays = cross_ * a * (exp(-abs(q.x) * 70.0) + exp(-abs(q.y) * 70.0)) * 0.9 * a;
 float t = T * (1.3 + 2.1 * frac(When * 7.13)) + When * 40.0;
 float deep = lerp(0.10, 0.42, 1.0 - saturate(Dir.z * 1.6)) * (1.0 - Space);                 // the low ones twinkle more, in space none does
 float beat = 1.0 - deep * (0.5 + 0.5 * sin(t) * sin(t * 1.73 + 1.0));

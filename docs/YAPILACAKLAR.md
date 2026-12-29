@@ -1108,18 +1108,18 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-29, ekip) Hippi, Kara Borsa ve dansöz gemisinde satıcının yüzü bembeyaz. Kafa lambası yakındaki duvarda aynı şeyi yapıyor.
   - **Yapılacak:** Tezgâh ışıkları ve kafa lambasının yakın mesafedeki parlaklığı ayarlanır.
   - **Bitti sayılır:**
-    - [ ] Her satıcının yüzü tezgâhın önünden seçiliyor.
-    - [ ] Duvarın dibinde kaya dokusu görünüyor, uzağı da hâlâ aydınlatıyor.
+    - [x] Her satıcının yüzü tezgâhın önünden seçiliyor.
+    - [x] Duvarın dibinde kaya dokusu görünüyor, uzağı da hâlâ aydınlatıyor.
 
 - [ ] **G-297** Gökyüzü: ayrıntılı yıldızlar, tek güneş, düzgün deniz kenarı — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-296-isik-gokyuzu
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/IslandAtmosphereController.*`, `Escape/RocketFlightView.cpp`
   - **Sorun:** (2026-12-29, ekip) Yıldızlar düz beyaz kare. Gökte iki güneş var, alttaki fazla. Akşam "Multiple directional lights…" uyarısı çıkıyor. Uzaya çıkarken denizin kenarı düz çizgi.
   - **Yapılacak:** Yıldızlar parıltılı ve farklı boyda olur. Alttaki güneş kalkar, tepedeki kalır. Güneş ve ay ışığının önceliği ayrılır, uyarı kalkar. Kaçış sahnesinde ufuk yumuşar.
   - **Bitti sayılır:**
-    - [ ] Gece ve kaçış resimlerinde yıldızlar kare değil.
-    - [ ] Günün hiçbir saatinde iki güneş görünmüyor.
-    - [ ] Akşam uyarısı çıkmıyor, gölgeler ve ışık geçişi bozulmadı.
-    - [ ] Kaçışta denizin kenarı düz çizgi gibi durmuyor.
+    - [x] Gece ve kaçış resimlerinde yıldızlar kare değil.
+    - [x] Günün hiçbir saatinde iki güneş görünmüyor.
+    - [x] Akşam uyarısı çıkmıyor, gölgeler ve ışık geçişi bozulmadı.
+    - [x] Kaçışta denizin kenarı düz çizgi gibi durmuyor.
 
 ##### Yerler ve eşyalar
 

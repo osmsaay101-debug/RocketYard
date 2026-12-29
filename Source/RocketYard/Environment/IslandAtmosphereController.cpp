@@ -462,6 +462,12 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		if (UDirectionalLightComponent* MLC = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
 		{
 			MLC->SetForwardShadingPriority(CurrentState.MoonIntensity > CurrentState.SunIntensity ? 1 : 0);
+			if (bMoonOnSea != CurrentState.bShowMoon)
+			{
+				// Its streak on the sea without a moon above it looks like a second sun (G-297). Only at the change: ARocketFlightView has its own values
+				bMoonOnSea = CurrentState.bShowMoon;
+				MLC->SetSpecularScale(bMoonOnSea ? 1.f : 0.f);
+			}
 			MLC->SetVisibility(CurrentState.MoonIntensity > 0.05f);
 			MLC->SetIntensity(CurrentState.MoonIntensity);
 			MLC->SetLightColor(CurrentState.MoonColor);

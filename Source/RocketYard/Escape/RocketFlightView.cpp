@@ -59,11 +59,12 @@ namespace
 	constexpr double StarDistance = 3.0e7, DiscDistance = 2.0e7;
 	// ---- G-297: the sea as Tools/Blender/build_sky_g297.py makes it: flat round the island, from SeaFlat on it falls like a ball of the radius SeaBend
 	constexpr double SeaMeshScale = 1.0, SeaFlat = 225000.0, SeaBend = 4.0e7;
+	constexpr double FogFrom = 40000.0, FogUntil = 230000.0;
 	constexpr double HazeDistance = 2.9e7, HazeMeshRadius = 100.0;
 	/** Between these heights the sun's spot on the sea goes away */
 	constexpr double GlintFrom = 5000.0, GlintUntil = 32000.0;
 	/** The air along the rim of the earth, by day and by night */
-	const FLinearColor HazeDay(0.55f, 1.15f, 2.1f), HazeNight(0.05f, 0.11f, 0.24f);
+	const FLinearColor HazeDay(0.33f, 0.72f, 1.4f), HazeNight(0.05f, 0.11f, 0.24f);
 }
 
 // ---------------------------------------------------------------------------------------------------------- the trembling
@@ -434,7 +435,9 @@ void ARocketFlightView::TickSky(const FRYFlightState& Flight)
 	}
 	if (Of->HeightFog && Of->HeightFog->GetComponent())
 	{
-		Of->HeightFog->GetComponent()->SetFogDensity(Of->HeightFog->GetComponent()->FogDensity * Left);
+		// Gone before he looks up at the rim: fog of the engine ends in a straight line at the level of the eye
+		const float Clear = 1.f - FMath::SmoothStep(static_cast<float>(FogFrom), static_cast<float>(FogUntil), static_cast<float>(Flight.Height));
+		Of->HeightFog->GetComponent()->SetFogDensity(Of->HeightFog->GetComponent()->FogDensity * FMath::Min(Left, Clear));
 	}
 
 	const FVector Eye = GetActorLocation();

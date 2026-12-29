@@ -158,6 +158,8 @@ private:
 	bool bStateInitialized = false;
 	/** 0 no stars .. 1 all of them */
 	float StarLight = 0.0f;
+
+	bool bMoonOnSea = true;
 	float SweepClock = 0.0f;
 	float FastForwardClock = 0.0f;
 };
