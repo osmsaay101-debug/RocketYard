@@ -588,7 +588,7 @@ def shapes(key):
                 c[:, 0] += s * .014 * np.sin(t * 17 + o) * np.asarray(step(.4, .7, t), float)
                 c[:, 1] += .012 * np.cos(t * 17 + o) * np.asarray(step(.4, .7, t), float)
                 lows.append(tube("fringe", c, np.interp(t, [0, .2, .7, 1], [.010, .026, .024, .003]), hair_m, .50, 20, (s * .5, -1, .3), .11, hcol, 15, 6))
-    piece("locks", "Hair", heavy(locks), low_tubes(lows), "hair", 1., .003, .009)
+    piece("locks", "Hair", heavy(locks), low_tubes(lows), "hair", 1., .006, .024)
     if L["arms"] != "veil":                                                                          # a flower beside her face
         SG = -SD
         c = np.array([SG * .168, -.088, 1.462])
@@ -1025,6 +1025,16 @@ def put_together(arm):
             W[np.arange(len(V)), [IX[w[1][k]] for k in d]] = 1
         elif w == "skin":
             W = skin_w(V)
+            under = next(q["low"] for q in PIECES if q["name"] == "top")                             # what the top covers stays with the ribs, however high the arm goes
+            Q = np.empty(len(under.data.vertices) * 3)
+            under.data.vertices.foreach_get("co", Q)
+            Q = FIN[under["space"]](Q.reshape(-1, 3))
+            kd = KDTree(len(Q))
+            for k, v in enumerate(Q):
+                kd.insert(v, k)
+            kd.balance()
+            pin = np.asarray(step(.052, .022, np.array([kd.find(v)[2] for v in V])), float)[:, None]
+            W = W * (1 - pin) + trunk_w(V) * pin
             skin = (V, W)
             kd = KDTree(len(V))
             for k, v in enumerate(V):
@@ -1080,6 +1090,27 @@ def put_together(arm):
         g = ob.vertex_groups.new(name=n)
         for v in np.nonzero(W[:, i])[0]:
             g.add([int(v)], float(W[v, i]), "REPLACE")
+    # the engine turns the normals she stands with; the folded lid takes those of the shut eye, or it is black in every blink
+    def normals(P):
+        n = np.zeros_like(P)
+        f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+        for k in range(3):
+            np.add.at(n, T[:, k], f)
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+    N, shut, back = normals(V), V.copy(), np.repeat(np.eye(3)[None], len(V), 0)
+    c, d = math.cos(math.radians(55)), math.sin(math.radians(55))
+    R = np.array([[1, 0, 0], [0, c, -d], [0, d, c]])
+    for n in ("LeftLid", "RightLid"):
+        w = W[:, IX[n]][:, None]
+        o = np.asarray(BONES[n][1], float)
+        shut += w * ((V - o) @ R.T + o - V)
+        back += w[:, :, None] * (R - np.eye(3))
+    lid = W[:, IX["LeftLid"]] + W[:, IX["RightLid"]] > .01
+    N[lid] = np.einsum("nij,nj->ni", np.linalg.inv(back[lid]), normals(shut)[lid])
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    me.normals_split_custom_set_from_vertices(N.tolist())
+    print("[G284] %d corners take the normals of the shut eye" % lid.sum())
     ob.parent = arm
     ob.modifiers.new("Armature", "ARMATURE").object = arm
     return ob
@@ -1262,6 +1293,8 @@ def bake():
         c = np.clip(full("BC"), 0, 1)
         c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
         rm, ao = full("RM"), np.clip(full("AO")[:, :, :1], 0, 1)
+        if n == "Head":                                                                              # the lid is baked folded up; its fold must not stay black when it shuts
+            ao = np.maximum(ao, .80)
         base = os.path.join(G50, "Textures", "T_Club_Dancer_%s_" % n)
         K.save_png(c, base + "BC.png")
         K.save_png(np.concatenate([.25 + .75 * ao, rm[:, :, 1:3]], 2), base + "ORM.png")

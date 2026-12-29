@@ -970,7 +970,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-29, kullanıcı) Dans ve animasyonlar kötü. Gerçekçi model oyunun çizgisinden çıkıyor: "Bize oyunun içinden ... bir dansöz karakteri lazım", "meyhane kostümü değil dansöz kostümü", "gerçek dansöz gibi dans etsin".
   - **Yapılacak:** Onaylanan taslaktan (mor) oyun modeli kurulur: pullu üst, altın püsküllü kemer, yırtmaçlı uzun etek, altın topuklular, kızıl bukleler. Beş hareket silinip baştan yapılır; dans 120 vuruşluk maksum ritmine göbek dansı olur. Darbukalı oryantal müzik geri gelir.
   - **Bitti sayılır:**
-    - [ ] Motor resminde kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
+    - [x] Motor resminde kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
     - [ ] Dans müziğin temposuna oturuyor; müzik başa sararken kesilmiyor.
     - [ ] Kullanıcı görünüşü, dansı ve müziği onayladı.
 

@@ -44,6 +44,10 @@ if want("face"):
     a = person(ME, S.V(0, 0, 0), "Walk", .1)
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     for i, e in enumerate((S.V(20, 210, 165), S.V(150, 150, 165))):
-        c.look(e, S.V(0, 0, 158), 17, [a])
+        c.look(e, S.V(0, 0, 146), 20, [a])
         c.shoot("dancer_face%d" % i, 10)
+    b = person(ME, S.V(400, 0, 0), "Thanks", .25)                                                    # the eyes shut, in the middle of the bow
+    unreal.AutomationLibrary.finish_loading_before_screenshot()
+    c.look(S.V(400, 210, 130), S.V(400, 20, 130), 22, [b])
+    c.shoot("dancer_blink", 10)
 S.log("zz")
