@@ -194,6 +194,8 @@ enum class ERYAnimOverlay : uint8
 struct FRYAnimInputs
 {
 	FVector LocalVelocity = FVector::ZeroVector; // actor space
+	/** G-280: where the body looks in the world, in degrees; standing feet stay behind when it turns */
+	float BodyYaw = 0.f;
 	bool bInAir = false;
 	/** F4-07: swimming */
 	bool bSwimming = false;

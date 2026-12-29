@@ -334,6 +334,24 @@ private:
 	float HipYaw = 0.f;
 	bool bBackward = false;
 
+	// G-280: the feet stay where they are while a standing body turns, and step after it; the body leans with its weight; knees give on landing
+	float LastBodyYaw = 0.f;
+	bool bBodyYawKnown = false;
+	float StandYaw = 0.f;
+	float TurnRate = 0.f;
+	float StillTime = 0.f;
+	bool bSteppingRound = false;
+	float TurnStep = 0.f;
+	FVector2D LastVelocity = FVector2D::ZeroVector;
+	float LeanForward = 0.f;
+	float LeanSide = 0.f;
+	float FallSpeed = 0.f;
+	bool bWasInAir = false;
+	float LandDip = 0.f;
+	float LandDipSpeed = 0.f;
+	void UpdateWeight(float DeltaTime);
+	void ApplyLean(FPoseContext& Out) const;
+
 	float OverlayWeights[RYAnim::NumOverlays] = {};
 	float OverlayTime = 0.f;
 
@@ -920,6 +938,14 @@ void FAnimNode_RYCharacter::UpdateLocomotion(float DeltaTime)
 		Cycle = (1.f - WB) * A.Length + WB * B.Length;
 	}
 
+	// G-280: small steps on the spot while the feet turn after the body
+	if (TurnStep > 0.01f)
+	{
+		const float Step = 0.4f * TurnStep * IdleWeight;
+		IdleWeight -= Step;
+		MoveWeights[0] += Step;
+	}
+
 	if (IdleWeight >= 0.999f)
 	{
 		return;
@@ -929,7 +955,7 @@ void FAnimNode_RYCharacter::UpdateLocomotion(float DeltaTime)
 	Phase += (bBackward ? -1.f : 1.f) * DeltaTime / FMath::Max(0.05f, Cycle);
 
 	// Touch-downs in this frame (left at phase 0, right at RightPlantRel)
-	if (IdleWeight < 0.7f && LayerWeight(ERYAnimState::Locomotion) > 0.5f && CrouchWeight < 0.5f)
+	if (IdleWeight < 0.7f && V > 30.f && LayerWeight(ERYAnimState::Locomotion) > 0.5f && CrouchWeight < 0.5f)
 	{
 		const float Marks[2] = { 0.f, Config.RightPlantRel };
 		for (int32 M = 0; M < 2; ++M)
@@ -941,6 +967,95 @@ void FAnimNode_RYCharacter::UpdateLocomotion(float DeltaTime)
 		}
 	}
 	Phase -= FMath::FloorToFloat(Phase);
+}
+
+void FAnimNode_RYCharacter::UpdateWeight(float DeltaTime)
+{
+	const FRYAnimInputs& In = Proxy->Inputs;
+	if (DeltaTime <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	const FVector2D Velocity(In.LocalVelocity.X, In.LocalVelocity.Y);
+	float Turned = bBodyYawKnown ? FMath::FindDeltaAngleDegrees(LastBodyYaw, In.BodyYaw) : 0.f;
+	if (FMath::Abs(Turned) > 90.f)
+	{
+		Turned = 0.f; // put somewhere else, not turned
+	}
+	LastBodyYaw = In.BodyYaw;
+	bBodyYawKnown = true;
+	TurnRate = FMath::FInterpTo(TurnRate, Turned / DeltaTime, DeltaTime, 10.f);
+
+	// Feet of a standing body
+	const bool bStands = Current == ERYAnimState::Locomotion && Speed < 15.f && !In.bInAir;
+	if (bStands)
+	{
+		StandYaw = FMath::Clamp(StandYaw - Turned, -70.f, 70.f);
+		StillTime = FMath::Abs(Turned) / DeltaTime > 12.f ? 0.f : StillTime + DeltaTime;
+		if (FMath::Abs(StandYaw) > 50.f || (StillTime > 0.35f && FMath::Abs(StandYaw) > 14.f))
+		{
+			bSteppingRound = true;
+		}
+		if (bSteppingRound)
+		{
+			StandYaw = FMath::FInterpConstantTo(StandYaw, 0.f, DeltaTime, 170.f + FMath::Abs(TurnRate));
+			bSteppingRound = FMath::Abs(StandYaw) > 2.f;
+		}
+	}
+	else
+	{
+		bSteppingRound = false;
+		StillTime = 0.f;
+		StandYaw = FMath::FInterpTo(StandYaw, 0.f, DeltaTime, 10.f);
+	}
+	TurnStep = FMath::FInterpConstantTo(TurnStep, bSteppingRound ? 1.f : 0.f, DeltaTime, 6.f);
+
+	// Weight: forward when he sets off, back when he brakes, into the bend when he runs round one
+	float WantForward = 0.f;
+	float WantSide = 0.f;
+	if (!In.bInAir && Current == ERYAnimState::Locomotion)
+	{
+		const FVector2D Accel = (Velocity - LastVelocity) / DeltaTime;
+		WantForward = FMath::Clamp(static_cast<float>(Accel.X) * 0.006f, -7.f, 8.f) + FMath::Clamp((static_cast<float>(Velocity.X) - 420.f) * 0.018f, 0.f, 4.f);
+		const float MaxSide = FMath::Clamp(Speed * 0.0125f, 0.f, 8.f); // a walker hardly leans
+		WantSide = FMath::Clamp(static_cast<float>(Velocity.X) * FMath::DegreesToRadians(TurnRate) * 0.009f + static_cast<float>(Accel.Y) * 0.004f, -MaxSide, MaxSide);
+	}
+	LastVelocity = Velocity;
+	LeanForward = FMath::FInterpTo(LeanForward, WantForward, DeltaTime, 7.f);
+	LeanSide = FMath::FInterpTo(LeanSide, WantSide, DeltaTime, 6.f);
+
+	// Knees give when he comes down, then push him up again (a damped spring)
+	if (In.bInAir)
+	{
+		FallSpeed = FMath::Max(0.f, -static_cast<float>(In.LocalVelocity.Z));
+	}
+	else if (bWasInAir && FallSpeed > 150.f)
+	{
+		LandDipSpeed -= FMath::Min(FallSpeed * 0.28f, 190.f);
+	}
+	bWasInAir = In.bInAir;
+	float Left = FMath::Min(DeltaTime, 0.1f);
+	while (Left > 0.f)
+	{
+		const float Dt = FMath::Min(Left, 1.f / 120.f);
+		Left -= Dt;
+		LandDipSpeed += (-190.f * LandDip - 22.f * LandDipSpeed) * Dt;
+		LandDip = FMath::Clamp(LandDip + LandDipSpeed * Dt, -10.f, 1.5f);
+	}
+}
+
+void FAnimNode_RYCharacter::ApplyLean(FPoseContext& Out) const
+{
+	const float W = LayerWeight(ERYAnimState::Locomotion);
+	if (W < 0.01f || SpineIndices.Num() == 0 || !PelvisIndex.IsValid() || (FMath::Abs(LeanForward) < 0.2f && FMath::Abs(LeanSide) < 0.2f))
+	{
+		return;
+	}
+	const FVector Right = Proxy->Inputs.AimAxis.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Forward = FVector::CrossProduct(Right, FVector::UpVector);
+	const FQuat Side(Forward, FMath::DegreesToRadians(-0.5f * LeanSide * W));
+	TurnBone(Out.Pose, PelvisIndex, Side);
+	TurnBone(Out.Pose, SpineIndices[0], Side * FQuat(Right, FMath::DegreesToRadians(LeanForward * W)));
 }
 
 void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Context)
@@ -1009,6 +1124,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	}
 	HipYaw = FMath::FInterpTo(HipYaw, TargetYaw, DeltaTime, 8.f);
 
+	UpdateWeight(DeltaTime);
 	UpdateLocomotion(DeltaTime);
 	UpdateCrouch(DeltaTime);
 	UpdatePush(DeltaTime);
@@ -1059,6 +1175,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		RYAnim::StateName(Current), StateTime, Speed, *Weights, Phase, bBackward ? 1 : 0, HipYaw,
 		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num(),
 		FootIKWeight, FootOffset[0], FootOffset[1], PelvisOffset);
+	Proxy->Debug += FString::Printf(TEXT(" Stand=%.1f/%.2f Lean=%.1f/%.1f Dip=%.1f"), StandYaw, TurnStep, LeanForward, LeanSide, LandDip);
 	Proxy->Debug += FString::Printf(TEXT(" Aim=%.1f/%.2f Crouch=%.2f/%.2f"), AimPitch, AimWeight, CrouchWeight, CrouchMoveAlpha);
 }
 
@@ -1204,7 +1321,7 @@ void FAnimNode_RYCharacter::EvaluateLayer(const FLayer& Layer, FPoseContext& Out
 
 void FAnimNode_RYCharacter::ApplyHipYaw(FPoseContext& Out) const
 {
-	const float Yaw = HipYaw * LayerWeight(ERYAnimState::Locomotion) * (1.f - IdleWeight);
+	const float Yaw = (HipYaw * (1.f - IdleWeight) + StandYaw) * LayerWeight(ERYAnimState::Locomotion);
 	if (FMath::Abs(Yaw) < 0.5f || !PelvisIndex.IsValid())
 	{
 		return;
@@ -1307,7 +1424,7 @@ void FAnimNode_RYCharacter::UpdateFootIK(float DeltaTime)
 		FootTilt[F] = FQuat::Slerp(FootTilt[F], Tilt, FMath::Clamp(DeltaTime * 12.f, 0.f, 1.f));
 	}
 	// The pelvis only goes down, to let the lower foot reach its ground
-	PelvisOffset = FMath::FInterpTo(PelvisOffset, Lowest - Push.Drop * LayerWeight(ERYAnimState::Push), DeltaTime, 10.f);
+	PelvisOffset = FMath::FInterpTo(PelvisOffset, Lowest + LandDip - Push.Drop * LayerWeight(ERYAnimState::Push), DeltaTime, LandDip < -0.5f ? 25.f : 10.f);
 }
 
 void FAnimNode_RYCharacter::ApplyFootIK(FPoseContext& Out) const
@@ -2178,6 +2295,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyUpperBodySlot(Output);
 	ApplyArmSpread(Output); // before everything that puts a hand somewhere
 	ApplyAim(Output);
+	ApplyLean(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
 	KeepArmsOffBody(Output); // the last of what the clips do; from here on the hands go to real things
@@ -2407,6 +2525,7 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	{
 		Inputs.BodyShape = Avatar->GetBodyShape();
 	}
+	Inputs.BodyYaw = GetSkelMeshComponent() ? GetSkelMeshComponent()->GetComponentRotation().Yaw : 0.f;
 	ShowOnFace(Inputs, DeltaSeconds);
 	TraceFeet(Inputs);
 	if (const APawn* Pawn = TryGetPawnOwner())

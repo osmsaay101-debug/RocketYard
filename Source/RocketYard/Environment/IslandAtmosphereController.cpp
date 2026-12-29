@@ -17,7 +17,9 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -176,6 +178,33 @@ void AIslandAtmosphereController::BeginPlay()
 {
 	Super::BeginPlay();
 	CacheLevelActors();
+	for (ADirectionalLight* Light : { SunLight.Get(), MoonLight.Get() })
+	{
+		if (UDirectionalLightComponent* Beam = Light ? Cast<UDirectionalLightComponent>(Light->GetLightComponent()) : nullptr)
+		{
+			// G-279: one sun and one moon: the sun is the disc of the sky itself (it reddens in the evening, the white ball beside it is gone), the moon is its mesh
+			if (Light == MoonLight.Get())
+			{
+				Beam->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
+			}
+			else
+			{
+				Beam->SetLightSourceAngle(SunSize);
+			}
+			// G-278: 2048 pixels per slice: fine ones around the player, no line on the ground where one slice hands over to the next
+			Beam->SetDynamicShadowDistanceMovableLight(ShadowDistance);
+			Beam->SetDynamicShadowCascades(4);
+			Beam->SetCascadeDistributionExponent(ShadowSliceGrowth);
+			Beam->SetCascadeTransitionFraction(0.25f);
+			Beam->SetShadowDistanceFadeoutFraction(0.2f);
+			// Grass, stones and feet have no shadow of their own in the slices: a short one is found in the picture itself
+			Beam->ContactShadowLength = ContactShadow;
+			Beam->ContactShadowLengthInWS = true;
+			Beam->ContactShadowCastingIntensity = 0.6f;
+			Beam->ContactShadowNonCastingIntensity = 0.6f;
+			Beam->MarkRenderStateDirty();
+		}
+	}
 	bStateInitialized = false;
 
 	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
@@ -252,8 +281,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.78f, 0.56f);
 		T.MoonRot = FRotator(16.f, 70.f, 0.f);
 		T.MoonIntensity = 0.0f;
-		T.SkyIntensity = 1.35f; // G-187: shade is dim, not black
-		T.CaveSkyScale = 0.55f;
+		T.SkyIntensity = 1.95f; // G-187, G-279: shade is dim, not black
+		T.CaveSkyScale = 0.38f;
 		T.SkyTint = FLinearColor(0.88f, 0.86f, 0.98f);
 		T.FogDensity = 0.010f;
 		T.FogColor = FLinearColor(0.72f, 0.68f, 0.76f);
@@ -270,9 +299,9 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.42f, 0.16f);
 		T.MoonRot = FRotator(-14.f, 165.f, 0.f);
 		T.MoonIntensity = 0.25f;
-		T.SkyIntensity = 0.90f;
-		T.CaveSkyScale = 0.55f;
-		T.SkyTint = FLinearColor(0.88f, 0.50f, 0.46f);
+		T.SkyIntensity = 2.20f;
+		T.CaveSkyScale = 0.22f;
+		T.SkyTint = FLinearColor(0.90f, 0.62f, 0.58f);
 		T.FogDensity = 0.0115f;
 		T.FogColor = FLinearColor(0.68f, 0.34f, 0.26f);
 		T.NightLightAlpha = 0.88f;
@@ -290,9 +319,9 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.MoonRot = FRotator(-44.f, 130.f, 0.f);
 		T.MoonIntensity = 1.55f;
 		T.MoonColor = FLinearColor(0.48f, 0.68f, 1.0f);
-		T.SkyIntensity = 0.50f; // G-187: moonlit shade can be read, the night stays blue
+		T.SkyIntensity = 0.95f; // G-187: moonlit shade can be read, the night stays blue
 		T.SkyTint = FLinearColor(0.22f, 0.31f, 0.50f);
-		T.CaveSkyScale = 0.30f;
+		T.CaveSkyScale = 0.16f;
 		T.FogDensity = 0.0135f;
 		T.FogColor = FLinearColor(0.03f, 0.06f, 0.14f);
 		T.NightLightAlpha = 1.0f;
@@ -309,8 +338,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.SunColor = FLinearColor(1.0f, 0.96f, 0.88f);
 		T.MoonRot = FRotator(20.f, 125.f, 0.f);
 		T.MoonIntensity = 0.0f;
-		T.SkyIntensity = 1.25f;
-		T.CaveSkyScale = 0.80f;
+		T.SkyIntensity = 1.90f;
+		T.CaveSkyScale = 0.53f;
 		T.SkyTint = FLinearColor(0.88f, 0.95f, 1.0f);
 		T.FogDensity = 0.007f;
 		T.FogColor = FLinearColor(0.44f, 0.68f, 0.90f);
@@ -385,10 +414,22 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 	}
 	else
 	{
-		CurrentState.SunRot          = FMath::RInterpTo(CurrentState.SunRot, Target.SunRot, DeltaTime, TransitionSpeed);
+		// G-278: a light that comes or goes stays where it is and only changes its brightness; turning meanwhile, it swept every shadow across the island
+		const auto Turn = [&](FRotator& Now, const FRotator& To, float Bright, float BrightTo)
+		{
+			if (Bright < 0.03f)
+			{
+				Now = To; // nobody sees it jump
+			}
+			else if (BrightTo > 0.0f)
+			{
+				Now = FMath::RInterpTo(Now, To, DeltaTime, TransitionSpeed);
+			}
+		};
+		Turn(CurrentState.SunRot, Target.SunRot, CurrentState.SunIntensity, Target.SunIntensity);
+		Turn(CurrentState.MoonRot, Target.MoonRot, CurrentState.MoonIntensity, Target.MoonIntensity);
 		CurrentState.SunIntensity    = FMath::Lerp(CurrentState.SunIntensity, Target.SunIntensity, Alpha);
 		CurrentState.SunColor        = FMath::Lerp(CurrentState.SunColor, Target.SunColor, Alpha);
-		CurrentState.MoonRot         = FMath::RInterpTo(CurrentState.MoonRot, Target.MoonRot, DeltaTime, TransitionSpeed);
 		CurrentState.MoonIntensity   = FMath::Lerp(CurrentState.MoonIntensity, Target.MoonIntensity, Alpha);
 		CurrentState.MoonColor       = FMath::Lerp(CurrentState.MoonColor, Target.MoonColor, Alpha);
 		CurrentState.SkyIntensity    = FMath::Lerp(CurrentState.SkyIntensity, Target.SkyIntensity, Alpha);
@@ -430,15 +471,20 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 	}
 
 	// Position visible glowing Sun & Moon discs in the sky along the exact light direction!
-	const FVector Anchor(0.0f, -4000.0f, 500.0f);
+	// G-279: seen from the eye, else they stand beside the light and its glitter on the sea (there were two suns)
+	FVector Anchor(0.0f, -4000.0f, 500.0f);
+	if (const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr; PC && PC->IsLocalController() && PC->PlayerCameraManager)
+	{
+		Anchor = PC->PlayerCameraManager->GetCameraLocation();
+	}
 	if (CelestialSun)
 	{
 		const FVector SunDir = -CurrentState.SunRot.Vector();
 		CelestialSun->SetActorLocation(Anchor + SunDir * CelestialOrbitDistance);
-		CelestialSun->SetActorHiddenInGame(!CurrentState.bShowSun);
+		CelestialSun->SetActorHiddenInGame(true);
 		if (CelestialSun->GetStaticMeshComponent())
 		{
-			CelestialSun->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowSun);
+			CelestialSun->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowSun); // still there for a preview in the editor
 		}
 	}
 

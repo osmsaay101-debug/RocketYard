@@ -105,6 +105,8 @@ void ASeatedGameTable::CreateTable(const TCHAR* Cloth)
 		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
 		Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); // G-276: an empty stool is walked around; OnRep_Sitters opens a taken one
+		Box->CanCharacterStepUpOn = ECB_No;
 		Box->SetCanEverAffectNavigation(false);
 		StoolBoxes.Add(Box);
 	}
@@ -696,6 +698,10 @@ int32 ASeatedGameTable::AddToCount(int32 Seat, int32 Points)
 void ASeatedGameTable::OnRep_Sitters()
 {
 	WakeUp(); // the stools move
+	for (int32 i = 0; i < StoolBoxes.Num(); ++i)
+	{
+		StoolBoxes[i]->SetCollisionResponseToChannel(ECC_Pawn, i < NumSeats && Sitters[i] ? ECR_Ignore : ECR_Block);
+	}
 }
 
 void ASeatedGameTable::WakeUp()

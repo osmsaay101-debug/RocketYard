@@ -111,7 +111,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	ChestLamp->SetRelativeRotation(FRotator(-9.f, 0.f, 0.f));
 	ChestLamp->SetLightColor(FLinearColor(1.f, 0.90f, 0.70f));
 	ChestLamp->SetIntensityUnits(ELightUnits::Lumens);
-	ChestLamp->SetIntensity(9000.f);
+	ChestLamp->SetIntensity(3200.f);
 	ChestLamp->SetAttenuationRadius(1500.f);
 	ChestLamp->SetInnerConeAngle(14.f);
 	ChestLamp->SetOuterConeAngle(32.f);

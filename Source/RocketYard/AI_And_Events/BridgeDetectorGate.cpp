@@ -39,7 +39,7 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 	BeaconLight->SetupAttachment(RootComponent);
 	BeaconLight->SetRelativeLocation(FVector(0.f, 0.f, 135.f));
 	BeaconLight->SetIntensityUnits(ELightUnits::Lumens);
-	BeaconLight->SetIntensity(3200.f);
+	BeaconLight->SetIntensity(1000.f);
 	BeaconLight->SetAttenuationRadius(520.f);
 	BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
 	BeaconLight->SetCastShadows(false);
@@ -120,25 +120,25 @@ void ABridgeDetectorGate::Tick(float DeltaSeconds)
 		{
 			const float Pulse = 0.5f + 0.5f * FMath::Sin(BeaconFeedbackTimer * 18.f);
 			BeaconLight->SetLightColor(FLinearColor(1.0f, 0.12f, 0.10f));
-			BeaconLight->SetIntensity(3500.f + Pulse * 8500.f);
+			BeaconLight->SetIntensity(1800.f + Pulse * 4200.f);
 		}
 		else
 		{
 			BeaconLight->SetLightColor(FLinearColor(0.18f, 0.96f, 0.36f));
-			BeaconLight->SetIntensity(6800.f);
+			BeaconLight->SetIntensity(2800.f);
 		}
 
 		if (BeaconFeedbackTimer <= 0.f)
 		{
 			bBeaconAlarmActive = false;
 			BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
-			BeaconLight->SetIntensity(3200.f);
+			BeaconLight->SetIntensity(1000.f);
 		}
 	}
 	else
 	{
 		BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
-		BeaconLight->SetIntensity(3200.f);
+		BeaconLight->SetIntensity(1000.f);
 	}
 }
 
