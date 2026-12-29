@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/TuktukShape.h"
 #include "WorkStations/TuktukStow.h"
@@ -20,7 +21,8 @@ int32 ATuktuk::CountLoad() const
 
 float ATuktuk::LoadShare() const
 {
-	return FMath::Clamp(static_cast<float>(CountLoad()) / FMath::Max(1, Settings().Capacity), 0.f, 1.f);
+	const ACaveHopper* Hopper = ACaveHopper::OnBedOf(this); // G-265
+	return FMath::Clamp(Hopper ? 0.25f + 0.75f * Hopper->FillPart() : static_cast<float>(CountLoad()) / FMath::Max(1, Settings().Capacity), 0.f, 1.f);
 }
 
 bool ATuktuk::IsBedAt(const FVector& Point) const
@@ -30,7 +32,7 @@ bool ATuktuk::IsBedAt(const FVector& Point) const
 
 bool ATuktuk::HasRoom() const
 {
-	return CountLoad() < Settings().Capacity;
+	return !ACaveHopper::OnBedOf(this) && CountLoad() < Settings().Capacity; // G-265: the box of the mine cart fills the bed
 }
 
 namespace
@@ -66,6 +68,10 @@ namespace
 
 bool ATuktuk::FindRoom(const ACaveOddity* Piece, const FVector* Aim, FTransform& OutOnBed) const
 {
+	if (ACaveHopper::OnBedOf(this))
+	{
+		return false;
+	}
 	TArray<FLying> Lying;
 	LyingOn(this, Piece, Lying);
 	TuktukStow::FLoad Load;

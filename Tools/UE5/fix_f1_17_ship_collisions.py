@@ -217,7 +217,6 @@ simple_props = [
     "/Game/Art/Props/Gameplay/SM_CashWad",
     "/Game/Art/Props/Gameplay/SM_TradeCrate",
     "/Game/Art/Props/Gameplay/SM_QuotaBin",
-    "/Game/Art/Props/Gameplay/SM_RocketConsole",
     "/Game/Art/Props/Gameplay/SM_WashedBarrel",
     "/Game/Art/Props/Gameplay/SM_ArmWrestleTable",
     "/Game/Art/Props/Gameplay/SM_SolitaryDoor",

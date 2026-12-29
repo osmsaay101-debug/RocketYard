@@ -214,7 +214,7 @@ public:
 	static constexpr float StationZ = 800.f;
 	static constexpr float StationHeight = 430.f;
 	/** Foot of the post with the call lever, on both floors */
-	static inline const FVector CallPost = FVector(212.0, 205.0, 0.0);
+	static inline const FVector CallPost = FVector(212.0, 380.0, 0.0); // G-264: beside the cage, which is 6 m wide now
 	/** Height of a dug tunnel; the ceiling layer over it is black */
 	static constexpr float DigHeight = 252.f;
 	/** G-66: round the elevator and for the first metres of the track everything is black rock; the soil begins here */

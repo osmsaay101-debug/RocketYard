@@ -464,7 +464,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("%s kırıldı! Yere x%d cevher düştü ([E] ile topla, Taş Ocağında erit!)"), *OreDisplayName.ToString(), LastDropQuantity)
+			TEXT("%s kırıldı! Yere x%d cevher düştü ([E] ile topla!)"), *OreDisplayName.ToString(), LastDropQuantity)
 			+ (bCoop && !bIsContrabandOre ? URYWorkCoopSubsystem::CoopSuffix(1, CoopPartner) : FString())), ENotifySeverity::Success);
 	}
 }

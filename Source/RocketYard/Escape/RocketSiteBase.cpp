@@ -6,7 +6,6 @@
 #include "Escape/RocketFlightView.h"
 #include "Escape/RocketLaunchButton.h"
 #include "Escape/RocketPrelaunchFX.h"
-#include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -23,6 +22,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -40,8 +40,8 @@ namespace
 	/** G-217: where the pallet lands (rocket space): beside the scaffold, under the open sky of the crater */
 	const FVector DropPlace(-690.f, 0.f, -65.f);
 
-	/** G-216: the console itself, from the actor on: the ring of the scaffold is where it stood */
-	const FVector ConsoleSide(60.f, 330.f, 0.f);
+	/** G-216: the panel itself, from the actor on: the ring of the scaffold is where it stood */
+	const FVector ConsoleSide(80.f, 330.f, 0.f);
 
 	// The rocket as seen from the actor: behind it on the pad, its door towards it
 	const FVector RocketOffset(-440.f, 0.f, 65.f);
@@ -232,27 +232,7 @@ ARocketSiteBase::ARocketSiteBase()
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 
-	ConsoleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ConsoleMesh"));
-	ConsoleMesh->SetupAttachment(Root);
-	ConsoleMesh->SetRelativeLocation(ConsoleSide); // G-216: beside the door, outside the scaffold
-	ConsoleMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConsoleFinder(TEXT("/Game/Art/Props/Gameplay/SM_RocketConsole.SM_RocketConsole"));
-	if (ConsoleFinder.Succeeded())
-	{
-		ConsoleMesh->SetStaticMesh(ConsoleFinder.Object);
-	}
-
-	ConsoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ConsoleLight"));
-	ConsoleLight->SetupAttachment(Root);
-	ConsoleLight->SetRelativeLocation(ConsoleSide + FVector(70.f, 0.f, 210.f));
-	ConsoleLight->SetIntensityUnits(ELightUnits::Lumens);
-	ConsoleLight->SetIntensity(700.f);
-	ConsoleLight->SetAttenuationRadius(700.f);
-	ConsoleLight->SetLightColor(FLinearColor(0.55f, 0.85f, 1.f));
-	ConsoleLight->SetCastShadows(false);
-
-	FDockNpc::CreateInteractBox(this, Root, ConsoleSide + FVector(-5.f, 0.f, 75.f), FVector(42.f, 92.f, 75.f));
-
+	BuildPanel();
 	BuildRocket();
 	BuildScaffold();
 }
@@ -468,6 +448,10 @@ void ARocketSiteBase::ShowParts()
 	{
 		Show(PartDetails[i], HasPart(i + 1), HasPumps(i + 1));
 	}
+	for (int32 i = 0; i < PanelPartLamps.Num(); ++i)
+	{
+		Show(PanelPartLamps[i], HasPart(i + 1), false); // G-269
+	}
 	Show(DoorLeaf, HasPart(6), true);
 	Show(HelmGlow, HasPart(11), false);
 	Show(Igniter, HasPart(12), true);
@@ -564,6 +548,12 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
 		SwitchPrelaunch(bLaunchCountdownActive && !bHasLaunched); // G-173
+		PanelChairsIn -= DeltaSeconds;
+		if (PanelChairsIn <= 0.f)
+		{
+			PanelChairsIn = 0.5f;
+			ShowPanelChairs(); // G-269
+		}
 	}
 
 	if (!HasAuthority())
@@ -594,37 +584,103 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------- the console
+// ---------------------------------------------------------------------------------------------------------- the panel
 
-void ARocketSiteBase::Interact_Implementation(AController* Interactor)
+void ARocketSiteBase::BuildPanel()
 {
-	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
-	if (!PC || bHasLaunched)
+	auto Model = [](const TCHAR* Name)
 	{
-		return;
-	}
+		return ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Rocket/Panel/%s.%s"), Name, Name)).Object;
+	};
+	auto Glow = [](const TCHAR* Name)
+	{
+		return ConstructorHelpers::FObjectFinder<UMaterialInterface>(*FString::Printf(TEXT("/Game/Art/Rocket/Panel/Materials/%s.%s"), Name, Name)).Object;
+	};
 
-	// Who: a stunned or seated prisoner uses nothing here
-	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()); Prisoner && (Prisoner->IsTased() || Prisoner->IsSeated()))
+	ConsoleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ConsoleMesh"));
+	ConsoleMesh->SetupAttachment(RootComponent);
+	ConsoleMesh->SetRelativeLocation(ConsoleSide); // G-216: beside the door, outside the scaffold
+	ConsoleMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	ConsoleMesh->SetStaticMesh(Model(TEXT("SM_RocketPanel")));
+
+	// It stands where its own lamp hangs on a bent pipe
+	ConsoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ConsoleLight"));
+	ConsoleLight->SetupAttachment(RootComponent);
+	ConsoleLight->SetRelativeLocation(ConsoleSide + FVector(40.f, -16.f, 188.f));
+	ConsoleLight->SetIntensityUnits(ELightUnits::Lumens);
+	ConsoleLight->SetIntensity(90.f);
+	ConsoleLight->SetAttenuationRadius(500.f);
+	ConsoleLight->SetSourceRadius(8.f);
+	ConsoleLight->SetLightColor(FLinearColor(1.f, 0.88f, 0.72f));
+	ConsoleLight->SetCastShadows(false);
+	ConsoleLight->MaxDrawDistance = 3500.f;
+	ConsoleLight->MaxDistanceFadeRange = 600.f;
+
+	// Where the lamps sit and which way they look: printed by Tools/Blender/build_rocket_panel_g269.py
+	static const FVector Parts[PartCount] = {
+		FVector(-17.21, 15.00, 124.37),
+		FVector(-18.45, 0.00, 135.50),
+		FVector(-19.56, 0.00, 144.63),
+		FVector(-20.61, 4.80, 153.37),
+		FVector(-23.84, 0.00, 180.18),
+		FVector(-20.61, -4.80, 153.37),
+		FVector(-22.58, -4.80, 169.75),
+		FVector(-22.58, 4.80, 169.75),
+		FVector(-20.11, 15.20, 148.39),
+		FVector(-17.21, 0.00, 124.37),
+		FVector(-21.59, 0.00, 161.51),
+		FVector(-20.11, -15.20, 148.39),
+	};
+	static const FVector Chairs[MaxSeats] = {
+		FVector(-16.45, 15.00, 109.25),
+		FVector(-16.45, 10.00, 109.25),
+		FVector(-16.45, 5.00, 109.25),
+		FVector(-16.45, 0.00, 109.25),
+		FVector(-16.45, -5.00, 109.25),
+		FVector(-16.45, -10.00, 109.25),
+		FVector(-16.45, -15.00, 109.25),
+		FVector(-16.45, -20.00, 109.25),
+	};
+	const FRotator Facing = FRotationMatrix::MakeFromZ(FVector(0.9928, 0.0, 0.1197)).Rotator();
+	UStaticMesh* Lens = Model(TEXT("SM_RocketPanel_Lens"));
+	auto Lamp = [&](const FString& Name, const FVector& At, const FVector& Size, UMaterialInterface* Light)
 	{
-		return;
+		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(*Name);
+		C->SetupAttachment(ConsoleMesh);
+		C->SetRelativeLocationAndRotation(At, Facing);
+		C->SetRelativeScale3D(Size);
+		C->SetStaticMesh(Lens);
+		C->SetMaterial(0, Light);
+		C->SetCollisionProfileName(TEXT("NoCollision"));
+		C->SetCanEverAffectNavigation(false);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCastShadow(false);
+		C->SetCullDistance(3000.f);
+		C->SetVisibility(false);
+		return C;
+	};
+	UMaterialInterface* Green = Glow(TEXT("MI_RocketPanel_Green"));
+	UMaterialInterface* Amber = Glow(TEXT("MI_RocketPanel_Amber"));
+	for (int32 i = 0; i < PartCount; ++i)
+	{
+		PanelPartLamps.Add(Lamp(FString::Printf(TEXT("PanelPart_%02d"), i + 1), Parts[i], FVector::OneVector, Green));
 	}
-	// The rocket panel: how far it is, what is missing, how many chairs it has
-	PC->Client_OpenRocketAssemblyUI(this);
+	for (int32 i = 0; i < MaxSeats; ++i)
+	{
+		PanelChairLamps.Add(Lamp(FString::Printf(TEXT("PanelChair_%d"), i + 1), Chairs[i], FVector(0.88, 0.88, 1.05), Amber));
+	}
 }
 
-bool ARocketSiteBase::IsConsole(const UPrimitiveComponent* Part) const
+void ARocketSiteBase::ShowPanelChairs()
 {
-	return Part && (Part == ConsoleMesh || Part->GetFName() == FName(TEXT("InteractBox"))); // the touch box round it, FDockNpc::CreateInteractBox
-}
-
-FText ARocketSiteBase::GetInteractPrompt_Implementation() const
-{
-	if (IsFinished())
+	const int32 Tied = CountChairs(true);
+	for (int32 i = 0; i < PanelChairLamps.Num(); ++i)
 	{
-		return FText::FromString(TEXT("[E] Roket Paneli"));
+		if (PanelChairLamps[i])
+		{
+			PanelChairLamps[i]->SetVisibility(i < Tied);
+		}
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] Roket Paneli (%d/%d)"), PartsBuilt, PartCount));
 }
 
 // ---------------------------------------------------------------------------------------------------------- server: parts

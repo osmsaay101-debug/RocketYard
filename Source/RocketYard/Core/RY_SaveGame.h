@@ -12,7 +12,7 @@ class ROCKETYARD_API URY_SaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 4;
+	static constexpr int32 CurrentVersion = 5;
 
 	/** Stays 1 here: values equal to the class default are not written, so a file without a version is version 1.
 	 *  WriteSave puts CurrentVersion in */
@@ -112,6 +112,10 @@ public:
 	/** G-79: what lay on the bed of the tuktuk; only saves from before G-89 have it */
 	UPROPERTY()
 	TArray<FInventoryItemData> TuktukLoad;
+
+	/** G-268: the blows the stones before the hidden workshop still take (ACaveRubbleBlocker::GetBlowsLeft); empty: nobody has touched them, one 0 alone: all are gone */
+	UPROPERTY()
+	TArray<uint8> TunnelStones;
 
 	/** After loading: turns an older version into this one */
 	void Upgrade();

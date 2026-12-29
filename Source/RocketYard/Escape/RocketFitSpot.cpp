@@ -374,7 +374,10 @@ FText ARocketFitSpot::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] Tak: %s"), *Label));
 	}
-	return FText::FromString(FString::Printf(TEXT("%s buraya takılacak"), *Label));
+	// G-269: where it is, before he asks: the panel beside the rocket used to say it
+	return FText::FromString(Site->HasPartReady(Part) ? FString::Printf(TEXT("%s: mağaradaki yükten getir"), *Label)
+		: Site->IsPartOrdered(Part) ? FString::Printf(TEXT("%s: helikopterle gelecek"), *Label)
+		: FString::Printf(TEXT("%s: Kara Borsa'dan sipariş et ($%d)"), *Label, ARocketSiteBase::GetPartPrice(this, Part)));
 }
 
 bool ARocketFitSpot::ShowsHere() const

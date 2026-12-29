@@ -1,0 +1,32 @@
+{
+ "slot": "Hair",
+ "name": "Hair_Dayi",
+ "title": "Yandan Taranmış",
+ "colours": [
+  "#8C8378"
+ ],
+ "npc": true,
+ "hide_hair": false,
+ "tris": 8398,
+ "shapes": [
+  "Bulk",
+  "Fat",
+  "HeadSize",
+  "HeadWide",
+  "Jaw",
+  "Thin",
+  "UnderHat"
+ ],
+ "box": [
+  [
+   -0.23399999737739563,
+   -0.1420000046491623,
+   1.2359999418258667
+  ],
+  [
+   0.23199999332427979,
+   0.2709999978542328,
+   1.684999942779541
+  ]
+ ]
+}

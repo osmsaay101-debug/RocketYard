@@ -17,8 +17,7 @@ ART = [
     (unreal.ArmWrestleTable, {"stake_mesh": CYL}),
     (unreal.MineOreNode, {"vein_spot_mesh": SPHERE}),
     (unreal.ChoppableTree, {"notch_mesh": CUBE}),
-    (unreal.SmeltingBellows, {"bellows_body_mesh": CUBE}),
-    (unreal.SmeltingFurnace, {"molten_ingot_mesh": CUBE, "ember_glow_mesh": SPHERE}),
+    (unreal.SmeltingFurnace, {"ember_glow_mesh": SPHERE}),
 ]
 S = {"saved": [], "spawned": []}
 

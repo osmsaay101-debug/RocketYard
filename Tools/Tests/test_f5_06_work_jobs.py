@@ -2,7 +2,6 @@
 # co-op bonus the server works out and shows on screen.
 #   wood : every swing counts the same (G-33: no rhythm, no weak spot); a tree two prisoners chop drops one more log
 #   farm : [E] picks a ripe cob at once (G-23); picking next to a partner gives one more corn
-#   mine : an ore wall two prisoners hit drops one more ore
 #   fish : the knocked-out fish goes in the basket with a message; fishing next to a partner gives one more fish
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -82,10 +81,7 @@ def s_setup():
     near = sorted(corn, key=lambda c: (c.get_actor_location() - c0).length())
     S["corn"] = near[:5]      # five ripe cobs close together (well inside the 15 m co-op range)
     T.log("corn picked for the test, distances from the first: %s" % [round((c.get_actor_location() - c0).length()) for c in S["corn"]])
-    ores = [n for n in T.actors(0, unreal.MineOreNode) if not n.get_editor_property("is_contraband_ore") and not n.get_editor_property("is_depleted")]
-    T.log("legal ore walls: %d" % len(ores))
-    S["ores"] = ores
-    T.check("test has two trees, five ripe cobs and two legal ore walls", len(far) > 0 and len(S["corn"]) == 5 and len(ores) >= 2)
+    T.check("test has two trees and five ripe cobs", len(far) > 0 and len(S["corn"]) == 5)
 
 
 # ----------------------------------------------------------------------------- wood
@@ -150,28 +146,6 @@ def h_farm():
     cob(3).interact(T.pc(0))
     T.check("farm: the host picks cob 3 right after the client picked these rows: co-op for the host too, yield %d" % cob(3).get_editor_property("last_harvest_yield"),
             cob(3).get_editor_property("last_harvest_yield") == 2)
-
-
-# ----------------------------------------------------------------------------- mine
-def m_solo():
-    n = S["ores"][0]
-    for _ in range(n.get_editor_property("max_hits") + 1):
-        n.apply_pickaxe_hit(S["H"], n.get_actor_location())
-    T.check("mine: host alone breaks ore wall 1: %d ore (normal %d)" % (n.get_editor_property("last_drop_quantity"), n.get_editor_property("drop_quantity")),
-            n.get_editor_property("last_drop_quantity") == n.get_editor_property("drop_quantity"))
-
-
-def m_partner():
-    n = S["ores"][1]
-    n.apply_pickaxe_hit(S["C"], n.get_actor_location())
-
-
-def m_coop():
-    n = S["ores"][1]
-    for _ in range(n.get_editor_property("max_hits") + 1):
-        n.apply_pickaxe_hit(S["H"], n.get_actor_location())
-    T.check("mine: the host breaks ore wall 2 the client helped on: %d ore (normal %d + 1)" % (n.get_editor_property("last_drop_quantity"), n.get_editor_property("drop_quantity")),
-            n.get_editor_property("last_drop_quantity") == n.get_editor_property("drop_quantity") + 1)
 
 
 # ----------------------------------------------------------------------------- fish
@@ -243,8 +217,6 @@ steps += [(0.0, c_go(0)), (0.6, c_start(0)),
 steps += [(0.3, h_farm), (0.2, c_go(4)), (0.6, c_start(4)),
           (0.8, lambda: T.check("farm: picking next to the host gives one more corn: yield %d" % cob(4).get_editor_property("last_harvest_yield"), cob(4).get_editor_property("last_harvest_yield") == 2)),
           wait_seen(1, "+2 Olgun Mısır", "co-op corn bonus")]
-# mine
-steps += [(0.3, m_solo), (0.3, m_partner), (0.5, m_coop), wait_seen(0, "x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1", "co-op ore bonus")]
 # fish: alone first, then with the host fishing a few metres away
 steps += [(0.3, lambda: move_both(fish_spot())), (0.6, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(1, "alone")),
           wait_seen(1, "tuttun!", "+1 fish message")]

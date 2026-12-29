@@ -93,6 +93,19 @@ bool FRYSavesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("version 1: the first six are on"), Old->RocketPartsMask, 63);
 	TestEqual(TEXT("version 1: the tanks are three parts now"), Old->RocketPartsOwned.Num(), 3);
 
+	// G-268: the way to the rocket is open in an older save in which it was begun, and closed in every other
+	TestTrue(TEXT("version 1: the rocket was begun, no stones before it"), Old->TunnelStones.Num() == 1 && Old->TunnelStones[0] == 0);
+	Old = Island(5);
+	Old->SaveVersion = 4;
+	Old->Upgrade();
+	TestEqual(TEXT("version 4 without a rocket: the stones lie there"), Old->TunnelStones.Num(), 0);
+	Old = Island(5);
+	Old->SaveVersion = 5;
+	Old->RocketPartsBuilt = 1;
+	Old->TunnelStones = { 3, 0, 1 };
+	Old->Upgrade();
+	TestTrue(TEXT("a save of today keeps its stones"), Old->TunnelStones == TArray<uint8>({ 3, 0, 1 }));
+
 	Clean();
 	TestEqual(TEXT("cleaned up"), Saves->GetSaves().Num(), 0);
 	return true;

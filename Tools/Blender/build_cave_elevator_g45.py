@@ -1,13 +1,12 @@
 """
-Lift and stations of the daily cave (G-45): wide lift cage with a track in its floor, its control lever, the upper platform, the stand that
-empties the hopper of the mine cart and the tipping cradle on it.
+Lift and stations of the daily cave (G-45): wide lift cage with a track in its floor, its control lever, the upper platform.
 
 No new textures: the parts wear the baked sets of the mine, the old cage and the roadside (see build_cave_props_g43.py for how).
 Every mesh has three models of its own (LOD 0, 1, 2), because the reducer eats rods, mesh frames and springs.
 The sizes and origins are a contract with the C++ code (cart 190 long stands with its middle at x = 0 of the cage, rail top as SM_CaveRail_Short lying at z 1).
 
 Axes: metres, Z up; Unreal gets (x, -y, z).
-  blender --background --factory-startup --python Tools/Blender/build_cave_elevator_g45.py -- [cage lever deck chute cradle] [show] [lods]
+  blender --background --factory-startup --python Tools/Blender/build_cave_elevator_g45.py -- [cage lever deck] [show] [lods]
   ... -- scene      pictures of the finished FBX files together
 """
 import os
@@ -250,28 +249,32 @@ def channel(p, lo, hi, out, sw=C_RUST, t=0.013):
     p.box(wl, wh, sw, skip="z- z+")
 
 
+# G-264: the cage is twice as wide (3.0 -> 6.0 m), the track stays in its middle: everything at the sides stands so much farther out
+D = 1.50
+
+
 def cage_floor(p):
     L0, far = p.lod == 0, p.lod == 2
     p.seed("under")
     for i, (x0, x1) in enumerate(((-1.60, -0.40), (-0.40, 0.40), (0.40, 1.66))):   # seen from below when the cage is up
-        p.one([(x0, -1.40, 0.030), (x0, 1.40, 0.030), (x1, 1.40, 0.030), (x1, -1.40, 0.030)], [C_TIN[i]])
+        p.one([(x0, -1.40 - D, 0.030), (x0, 1.40 + D, 0.030), (x1, 1.40 + D, 0.030), (x1, -1.40 - D, 0.030)], [C_TIN[i]])
     if not far:
-        p.one([(-1.60, -1.40, 0.052), (1.66, -1.40, 0.052), (1.66, 1.40, 0.052), (-1.60, 1.40, 0.052)], C_DEEP)
+        p.one([(-1.60, -1.40 - D, 0.052), (1.66, -1.40 - D, 0.052), (1.66, 1.40 + D, 0.052), (-1.60, 1.40 + D, 0.052)], C_DEEP)
         for x in (-1.2, -0.4, 0.4, 1.2):
             p.seed("joist", x)
-            p.box((x - 0.04, -1.37, 0.0), (x + 0.04, 1.37, 0.030), C_RUST, skip="z+")
+            p.box((x - 0.04, -1.37 - D, 0.0), (x + 0.04, 1.37 + D, 0.030), C_RUST, skip="z+")
     for sy in (1, -1):
         p.seed("stringer", sy)
         p.box((-1.56, sy * 0.52 - 0.080, 0.045), (1.70, sy * 0.52 + 0.080, 0.119), C_STEEL, skip="z-", dens=110)
         if far:
-            a, b = sorted((sy * 0.60, sy * 1.36))
+            a, b = sorted((sy * 0.60, sy * (1.36 + D)))
             p.one([(-1.57, a, 0.08), (1.59, a, 0.08), (1.59, b, 0.08), (-1.57, b, 0.08)], C_TREAD)
             continue
         for i in range(3):
-            for j in range(2):
+            for j in range(6):
                 p.seed("tread", sy, i, j)
-                x0, y0 = -1.568 + i * 1.052, 0.606 + j * 0.380
-                a, b = sorted((sy * y0, sy * (y0 + 0.374)))
+                x0, y0 = -1.568 + i * 1.052, 0.606 + j * 0.3757
+                a, b = sorted((sy * y0, sy * (y0 + 0.370)))
                 z = 0.080 - (0.0015 if (i + j) % 2 else 0.0)
                 p.box((x0, a, 0.055), (x0 + 1.046, b, z), C_TREAD, skip="z-", dens=165)
                 for x in (x0 + 0.045, x0 + 1.0):
@@ -292,9 +295,9 @@ def cage_floor(p):
     # edge at the open side, sloping down a little
     p.seed("nose")
     prof = [(1.700, 0.0), (1.700, 0.052), (1.690, 0.058), (1.588, 0.081), (1.588, 0.0)]
-    p.loft([[(x, y, z) for x, z in prof] for y in (1.356, -1.356)], C_STEEL, skip=(3,), dens=100)
+    p.loft([[(x, y, z) for x, z in prof] for y in (1.356 + D, -1.356 - D)], C_STEEL, skip=(3,), dens=100)
     if L0:
-        for y in (-1.2, -0.75, -0.28, 0.28, 0.75, 1.2):
+        for y in (-2.7, -2.2, -1.7, -1.2, -0.75, -0.28, 0.28, 0.75, 1.2, 1.7, 2.2, 2.7):
             p.bolt((1.635, y, 0.070), (0.22, 0, 1), 0.016, C_BRIGHT, high=0.35)
     # track
     if far:
@@ -350,7 +353,7 @@ def buffer_stop(p):
 def cage_walls(p):
     L0, far = p.lod == 0, p.lod == 2
     Z = [0.160 + 0.1772 * i for i in range(6)]
-    walls = [("y", sy, 1.410, 1.575, (-0.79, 0.0, 0.79)) for sy in (1, -1)] + [("x", -1, 1.605, 1.365, (-0.69, 0.0, 0.69))]
+    walls = [("y", sy, 1.410 + D, 1.575, (-0.79, 0.0, 0.79)) for sy in (1, -1)] + [("x", -1, 1.605, 1.365 + D, (-2.07, -1.38, -0.69, 0.0, 0.69, 1.38, 2.07))]
     for ax, s, at, half, ups in walls:
         a = 1 if ax == "y" else 0
 
@@ -392,19 +395,19 @@ def cage_walls(p):
     if not far:
         for sy, x0, x1 in ((1, -1.32, 0.42), (-1, -1.32, 0.42)):                    # hand rails, the front third stays free for the controls
             p.seed("hand", sy)
-            y = sy * 1.300
-            p.tube([(x0, sy * 1.384, 1.05), (x0, y, 1.068), (x0 + 0.05, y, 1.070), (x1 - 0.05, y, 1.070), (x1, y, 1.068), (x1, sy * 1.384, 1.05)], 0.018, C_BRIGHT, segs=7 if L0 else 5, caps=(False, False), dens=110)
+            y = sy * (1.300 + D)
+            p.tube([(x0, sy * (1.384 + D), 1.05), (x0, y, 1.068), (x0 + 0.05, y, 1.070), (x1 - 0.05, y, 1.070), (x1, y, 1.068), (x1, sy * (1.384 + D), 1.05)], 0.018, C_BRIGHT, segs=7 if L0 else 5, caps=(False, False), dens=110)
             for x in (x0, x1) if L0 else ():
-                p.lathe([(0.036, 0.0), (0.036, 0.010)], (x, sy * 1.386, 1.05), (0, -sy, 0), C_STEEL, 8)
+                p.lathe([(0.036, 0.0), (0.036, 0.010)], (x, sy * (1.386 + D), 1.05), (0, -sy, 0), C_STEEL, 8)
         for first, d in ((144, 1), (174, -1)):                                      # the old patches of tin on the outside
             for i in range(first, first + (5 if L0 else 1)):
-                p.put(take(OLD, CAGE, i), T((d * -0.325, d * 0.2955, 0.03)))
+                p.put(take(OLD, CAGE, i), T((d * -0.325, d * (0.2955 + D), 0.03)))
     # plate for the control box on the right hand side (Unreal +Y)
     p.seed("panel")
-    p.box((0.842, -1.392, 1.10), (1.545, -1.381, 1.76), [C(56, 244, 172, 400)], c=0.0 if far else 0.003, dens=165)
+    p.box((0.842, -1.392 - D, 1.10), (1.545, -1.381 - D, 1.76), [C(56, 244, 172, 400)], c=0.0 if far else 0.003, dens=165)
     for x in (0.875, 1.512):
         for z in (1.135, 1.43, 1.725):
-            p.bolt((x, -1.381, z), (0, 1, 0), 0.016, C_BRIGHT)
+            p.bolt((x, -1.381 - D, z), (0, 1, 0), 0.016, C_BRIGHT)
 
 
 def cage(lod=0):
@@ -412,10 +415,10 @@ def cage(lod=0):
     L0, far = lod == 0, lod == 2
     # corners: angle iron, painted plates and bolts of the old cage
     for sx, sy, first in ((1, 1, 1), (1, -1, 20), (-1, 1, 39), (-1, -1, 58)):
-        m = T((sx * DX, sy * DY, 0))
+        m = T((sx * DX, sy * (DY + D), 0))
         if far:
             p.seed("post", sx, sy)
-            p.box((sx * WX - 0.055, sy * WY - 0.055, 0), (sx * WX + 0.055, sy * WY + 0.055, 2.90), C_RUST, skip="z- z+")
+            p.box((sx * WX - 0.055, sy * (WY + D) - 0.055, 0), (sx * WX + 0.055, sy * (WY + D) + 0.055, 2.90), C_RUST, skip="z- z+")
         else:
             for i in range(3):
                 p.put(take(OLD, CAGE, first + i), m, lambda v: Vector((v.x, v.y, (v.z - 0.10) * 2.90 / 2.42)))
@@ -430,33 +433,33 @@ def cage(lod=0):
     # frames
     for sy in (1, -1):
         o = "y+" if sy > 0 else "y-"
-        a, b = sorted((sy * (WY - 0.045), sy * (WY + 0.042)))
+        a, b = sorted((sy * (WY + D - 0.045), sy * (WY + D + 0.042)))
         for z0, z1 in ((0.0, 0.156), (2.72, 2.885)):
             p.seed("frame", sy, z0)
             channel(p, (-WX + 0.035, a, z0), (WX - 0.035, b, z1), o)
     for z0, z1 in ((0.0, 0.156), (2.72, 2.885)):
         p.seed("back", z0)
-        channel(p, (-WX - 0.042, -WY + 0.035, z0), (-WX + 0.045, WY - 0.035, z1), "x-")
+        channel(p, (-WX - 0.042, -WY - D + 0.035, z0), (-WX + 0.045, WY + D - 0.035, z1), "x-")
     p.seed("front")
-    channel(p, (WX - 0.050, -WY + 0.035, 2.72), (WX + 0.030, WY - 0.035, 2.885), "x+")
+    channel(p, (WX - 0.050, -WY - D + 0.035, 2.72), (WX + 0.030, WY + D - 0.035, 2.885), "x+")
     cage_floor(p)
     buffer_stop(p)
     cage_walls(p)
     # roof
     for x in (-1.2, -0.4, 0.4, 1.2) if not far else ():
         p.seed("roofbar", x)
-        p.box((x - 0.025, -1.40, 2.835), (x + 0.025, 1.40, 2.886), C_RUST, c=0.004 if L0 else 0, skip="y- y+")
+        p.box((x - 0.025, -1.40 - D, 2.835), (x + 0.025, 1.40 + D, 2.886), C_RUST, c=0.004 if L0 else 0, skip="y- y+")
     for i in range(3):
         p.seed("roof", i)
         x0 = -1.665 + 1.095 * i
         z = 2.900 + 0.006 * (i % 2)
         if far:
-            q = [(x0, -1.46, z), (x0 + 1.14, -1.46, z), (x0 + 1.14, 1.46, z), (x0, 1.46, z)]
+            q = [(x0, -1.46 - D, z), (x0 + 1.14, -1.46 - D, z), (x0 + 1.14, 1.46 + D, z), (x0, 1.46 + D, z)]
             p.one(q, [C_TIN[i]])
             p.one(q[::-1], [C_TIN[i]])
         else:
-            corrugated(p, x0, x0 + 1.14, -1.46, 1.46, z, [C_TIN[i]], 11 if L0 else 6)
-        for y in (-1.38, -0.46, 0.46, 1.38) if L0 else ():
+            corrugated(p, x0, x0 + 1.14, -1.46 - D, 1.46 + D, z, [C_TIN[i]], 11 if L0 else 6)
+        for y in (-2.88, -1.96, -0.98, 0.0, 0.98, 1.96, 2.88) if L0 else ():
             for x in (x0 + 0.13, x0 + 0.96):
                 p.bolt((x, y, z + 0.009), (0, 0, 1), 0.014, C_BRIGHT)
     # sign over the entrance, stripes on the posts
@@ -470,10 +473,10 @@ def cage(lod=0):
         if far:
             p.seed("posthaz", s)
             for z in (0.12, 1.17):
-                p.box((WX + 0.056, s * WY - 0.042, z), (WX + 0.066, s * WY + 0.042, z + 1.045), C_HAZ, skip="x- z- z+ y- y+")
+                p.box((WX + 0.056, s * (WY + D) - 0.042, z), (WX + 0.066, s * (WY + D) + 0.042, z + 1.045), C_HAZ, skip="x- z- z+ y- y+")
             continue
         for dz in (-0.345, 0.715):
-            n(i, T((DX, s * DY, dz)))
+            n(i, T((DX, s * (DY + D), dz)))
     # lamp under the roof
     ml = T((-0.40, 0, 2.900)) @ S(0.8, 0.8, 0.8) @ T((0.35, 0, -2.415))
     for i in range(208 if L0 else 210, 218 if lod < 2 else 210):
@@ -481,18 +484,19 @@ def cage(lod=0):
     p.put(take(OLD, GLOW, 243), ml)
     if not far:
         p.seed("wire")
-        p.tube([(-0.40, -0.03, 2.826), (-0.40, -1.33, 2.826), (-0.34, -1.372, 2.826), (1.14, -1.372, 2.826), (1.19, -1.372, 2.78), (1.19, -1.374, 1.75)], 0.011, C_STEEL, segs=5 if L0 else 3, caps=(False, False), dens=110)
+        p.tube([(-0.40, -0.03, 2.826), (-0.40, -1.33 - D, 2.826), (-0.34, -1.372 - D, 2.826), (1.14, -1.372 - D, 2.826), (1.19, -1.372 - D, 2.78), (1.19, -1.374 - D, 1.75)], 0.011, C_STEEL, segs=5 if L0 else 3, caps=(False, False), dens=110)
         for x, z in ((1.19, 2.2), (1.19, 1.95)) if L0 else ():
-            p.box((x - 0.030, -1.384, z), (x + 0.030, -1.358, z + 0.022), C_BRIGHT)
-    # bridle
-    eye = Vector((0, 0, 3.57))
+            p.box((x - 0.030, -1.384 - D, z), (x + 0.030, -1.358 - D, z + 0.022), C_BRIGHT)
+    # bridle: four slings from the eyes on the roof's corners to the ring the rope holds (ADailyCave::ShowRope ends the rope there)
+    UP = 0.43
+    eye = Vector((0, 0, 3.57 + UP))
     for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
-        m = T((sx * 0.40, sy * 0.25, 0.285))
+        m = T((sx * 0.40, sy * (0.25 + D), 0.285))
         if lod < 2:
             for k in (224, 225):
                 p.put(take(OLD, CAGE, k + 4 * i), m)
         p.seed("rope", i)
-        c = Vector((sx * 1.50, sy * 1.35, 2.966))
+        c = Vector((sx * 1.50, sy * (1.35 + D), 2.966))
         d = (eye - c).normalized()
         a, b = c + d * 0.05, eye - d * 0.055
         p.tube([a, b], 0.0145, C_STEEL, segs=(6, 4, 3)[lod], caps=(False, False), dens=150)
@@ -501,11 +505,21 @@ def cage(lod=0):
                 p.tube([q, q + d * 0.02, q + d * 0.17, q + d * 0.20], 0.024, C_BRIGHT, segs=6 if L0 else 4, dens=150)
     if far:
         p.seed("hook")
-        p.tube([(-0.065, 0, 3.66), (-0.060, 0, 3.765), (0.060, 0, 3.765), (0.065, 0, 3.66)], 0.020, C_STEEL, segs=3)
+        p.tube([(-0.065, 0, 3.66 + UP), (-0.060, 0, 3.765 + UP), (0.060, 0, 3.765 + UP), (0.065, 0, 3.66 + UP)], 0.020, C_STEEL, segs=3)
     for i in (240, 241, 242) if lod < 2 else (240,):
-        p.put(take(OLD, CAGE, i), T((0, 0, 0.2085)))
-    p.out((13500, 6000, 1300)[lod], (("front", (1.0, -0.9, 0.30), (0, 0, 1.75), 2.9), ("back", (-1.0, 0.8, 0.5), (0, 0, 1.75), 2.9), ("in", (1.0, 0.12, 0.10), (0, 0, 1.4), 1.9),
-                                      ("floor", (0.75, 0.25, 0.75), (0.1, 0, 0.2), 1.6), ("under", (0.6, -0.5, -0.8), (0, 0, 0.6), 2.6), ("side", (-0.35, 1.0, 0.12), (0.3, 0, 0.5), 0.9), ("up", (0.4, 0.1, -0.5), (-0.3, 0, 2.6), 1.6)))
+        p.put(take(OLD, CAGE, i), T((0, 0, 0.2085 + UP)))
+    # socket on the end of the hoisting rope: two cheeks and a bolt through the ring, the rope ends inside it at z 4.45
+    p.seed("socket")
+    p.tube([(0, 0, 4.270), (0, 0, 4.560)], 0.074, C_STEEL, segs=(10, 6, 4)[lod], dens=150, r1=0.054)
+    for s in (1, -1):
+        p.box((-0.034, s * 0.043 - 0.011, 4.085), (0.034, s * 0.043 + 0.011, 4.300), C_STEEL, dens=150)
+        if L0:
+            p.bolt((0, s * 0.054, 4.140), (0, s, 0), 0.022, C_BRIGHT, high=0.7)
+    if not far:
+        p.tube([(0, -0.052, 4.140), (0, 0.052, 4.140)], 0.016, C_BRIGHT, segs=6, dens=150)
+    p.out((17500, 7600, 1600)[lod], (("front", (1.0, -0.9, 0.30), (0, 0, 1.75), 2.9), ("back", (-1.0, 0.8, 0.5), (0, 0, 1.75), 2.9), ("in", (1.0, 0.12, 0.10), (0, 0, 1.4), 1.9),
+                                      ("floor", (0.75, 0.25, 0.75), (0.1, 0, 0.2), 1.6), ("under", (0.6, -0.5, -0.8), (0, 0, 0.6), 2.6), ("side", (-0.35, 1.0, 0.12), (0.3, 0, 0.5), 0.9), ("up", (0.4, 0.1, -0.5), (-0.3, 0, 2.6), 1.6), ("bridle", (0.8, -0.9, 0.35), (0, 0, 3.5), 1.9),
+                                      ("ring", (0.8, -0.9, 0.2), (0, 0, 4.0), 0.3), ("eye", (0.9, 0.8, 0.5), (1.5, 1.35 + D, 3.0), 0.3)))
 
 
 # -- 2: its lever -----------------------------------------------------------------------------------------------------
@@ -659,40 +673,6 @@ def deck(lod=0):
             p.bolt((x, sy * (Y - 0.146), 0.14), (0, -sy, 0), 0.012, RUST)
     p.seed("sill")
     p.box((X1 - 0.10, -1.42, -0.14), (X1, 1.42, 0.074), LONG, skip="z-")
-    # guard rails left and right of the entrance to the cage
-    xr = X0 + 0.215
-    for sy in (1, -1):
-        ys = [1.450, 2.303, 3.155]
-        for k, y in enumerate(ys):
-            p.seed("post", sy, k)
-            y *= sy
-            h = 1.17 if k != 1 else 1.13
-            if L0:
-                p.timber((xr, y, 0.06), (xr, y, h), 0.105, 0.105, PALE, n=2, rough=0.004, c=0.012, up=(0, 1, 0))
-            else:
-                p.box((xr - 0.052, y - 0.052, 0.07), (xr + 0.052, y + 0.052, h), PALE, skip="z-")
-            if not far:                                                            # shoe
-                p.box((xr - 0.062, y - 0.062, 0.07), (xr + 0.062, y + 0.062, 0.215), IRON, skip="z-", dens=200)
-                p.box((xr - 0.095, y - 0.095, 0.07), (xr + 0.095, y + 0.095, 0.094), IRON, skip="z-", dens=200)
-            for s in (1, -1):
-                p.bolt((xr + s * 0.062, y, 0.165), (s, 0, 0), 0.013, RUST)
-                for t in (s,):
-                    p.bolt((xr + s * 0.078, y + t * 0.078, 0.094), (0, 0, 1), 0.011, RUST)
-        for z, r in ((1.075, 0.024), (0.67, 0.020)):
-            p.seed("pipe", sy, z)
-            p.tube([(xr, sy * (ys[0] - 0.075), z), (xr, sy * ys[1], z), (xr, sy * (ys[2] + 0.075), z)], r, RUST[:1], segs=(8, 5, 3)[lod], dens=140)
-            for y in ys if L0 else ():
-                for s in (1, -1):
-                    p.lathe([(r + 0.013, 0.0), (r + 0.013, 0.012)], (xr, sy * y + s * 0.0525, z), (0, s, 0), IRON, 6)
-        p.seed("toe", sy)
-        a, b = sorted((sy * (ys[0] + 0.06), sy * (ys[2] - 0.06)))
-        p.box((xr - 0.018, a, 0.095), (xr + 0.018, b, 0.29), PALE, c=0.006 if L0 else 0.0, skip="z- y- y+")
-        # striped tin round the post at the entrance
-        if not far:
-            y = sy * ys[0]
-            for (ox, oy), (ux, uy) in (((-1, -1), (1, 0)), ((1, -1), (0, 1)), ((1, 1), (-1, 0)), ((-1, 1), (0, -1))):
-                e = 0.0565
-                p.hazard((xr + ox * e, y + oy * e, 0.76), (0, 0, 0.27), (ux * 2 * e, uy * 2 * e, 0), bars=2, back=True)
     # patches of sheet iron on the worn places
     for k, (x, y, a, sx, sy, sw) in enumerate(((3.05, -0.55, 0.05, 0.62, 0.40, P_GREY), (4.62, 1.75, -0.09, 0.50, 0.66, P_DEEP), (5.35, -2.05, 0.30, 0.46, 0.36, P_GREY), (2.55, 2.15, -0.04, 0.38, 0.30, P_DEEP))):
         if far:
@@ -705,242 +685,6 @@ def deck(lod=0):
                 q = (i * (sx / 2 - 0.035), j * (sy / 2 - 0.035)) if sy > sx else (j * (sx / 2 - 0.035), i * (sy / 2 - 0.035))
                 p.bolt(m @ Vector((q[0], q[1], ZT + 0.0075)), (0, 0, 1), 0.011, P_STEEL, high=0.4)
     p.out((4300, 1700, 420)[lod], (("cage", (-1.0, -0.55, 0.55), (3.9, 0, 0.2), 3.6), ("land", (1.0, 0.6, 0.6), (4.0, 0, 0.2), 3.6), ("near", (-0.7, 0.8, 0.6), (2.2, 2.0, 0.5), 1.3), ("toe", (-0.7, 0.8, 0.6), (1.9, 2.0, 0.1), 0.30), ("foot", (0.7, -0.8, 0.6), (2.0, 1.5, 0.1), 0.40), ("top", (-0.35, 0.1, 1.0), (3.0, -0.4, 0.1), 1.5)))
-
-
-# -- 4: the stand that empties the hopper -----------------------------------------------------------------------------
-AXIS = (-0.62, 0.0, 0.62)
-
-
-def chute(lod=0):
-    p = Kit("SM_CaveChute", lod, 31)
-    L0, far = lod == 0, lod == 2
-
-    def beam(tag, a, b, w, h, sw, up=(0, 0, 1), n=3, skip=()):
-        p.seed(tag)
-        if L0:
-            p.timber(a, b, w, h, sw, n=n, rough=0.005, c=0.014, up=up)
-        else:
-            p.bar(a, b, w, h, sw, up=up, skip=skip)
-    XB = -1.60                                                                     # the posts behind
-    for sy in (1, -1):
-        beam(("sill", sy), (XB - 0.10, sy * 0.72, 0.065), (0.65, sy * 0.72, 0.065), 0.15, 0.13, LONG, n=5, skip=(0,))
-        beam(("top", sy), (-0.74, sy * 0.72, 0.485), (0.63, sy * 0.72, 0.485), 0.125, 0.115, PALE, n=4)
-        for x in (-0.60, 0.56):
-            beam(("leg", sy, x), (x, sy * 0.72, 0.12), (x, sy * 0.72, 0.435), 0.12, 0.12, PALE, up=(0, 1, 0), n=2)
-        beam(("brace", sy), (-0.50, sy * 0.72, 0.14), (0.05, sy * 0.72, 0.43), 0.055, 0.080, LONG, n=2) if not far else None
-        beam(("mast", sy), (XB, sy * 0.72, 0.12), (XB, sy * 0.72, 1.60), 0.115, 0.115, PALE, up=(0, 1, 0), n=4)
-        if not far:                                                                # iron corners with bolts
-            for x in (-0.60, 0.56):
-                y0 = sy * 0.787
-                for z0, z1 in ((0.05, 0.22), (0.36, 0.53)):
-                    p.seed("iron", sy, x, z0)
-                    a, b = sorted((sy * 0.779, sy * 0.795))
-                    p.box((x - 0.055, a, z0), (x + 0.055, b, z1), IRON, skip="y" + ("-" if sy > 0 else "+"), dens=220)
-                    for z in (z0 + 0.035, z1 - 0.035):
-                        p.bolt((x, y0 + sy * 0.008, z), (0, sy, 0), 0.015, RUST)
-            p.seed("strut", sy)
-            p.bar((XB + 0.02, sy * 0.675, 1.02), (-0.72, sy * 0.675, 0.46), 0.012, 0.055, IRON, up=(0, 0, 1))           # flat iron from the mast to the frame
-            for q in ((XB + 0.02, 0.985 + 0.02), (-0.745, 0.485)):
-                p.bolt((q[0], sy * 0.669, q[1]), (0, -sy, 0), 0.014, RUST)
-            p.seed("shoe", sy)                                                     # masts: iron shoes below, knees below the head
-            p.box((XB - 0.066, sy * 0.72 - 0.066, 0.12), (XB + 0.066, sy * 0.72 + 0.066, 0.30), IRON, skip="z-", dens=200)
-            for z in (0.165, 0.255):
-                for nx, ny in ((1, 0), (0, sy)):
-                    p.bolt((XB + nx * 0.066, sy * 0.72 + ny * 0.066, z), (nx, ny, 0), 0.015, RUST, segs=6)
-            for z in (1.56, 1.635):
-                p.bolt((XB + 0.066, sy * 0.72, z), (1, 0, 0), 0.016, RUST, segs=6)
-        # bearing of the cradle
-        x, _, z = AXIS
-        p.seed("bearing", sy)
-        a, b = sorted((sy * 0.665, sy * 0.775))
-        p.box((x - 0.105, a, 0.538), (x + 0.105, b, 0.566), IRON, skip="z-", dens=220)
-        if not far:
-            prof = [(x - 0.070, 0.566), (x + 0.070, 0.566), (x + 0.056, 0.635), (x + 0.032, 0.668), (x - 0.032, 0.668), (x - 0.056, 0.635)]
-            p.loft([[(u, a + 0.018, v) for u, v in prof[::-1]], [(u, b - 0.018, v) for u, v in prof[::-1]]], IRON, dens=220)
-            for s in (1, -1):
-                p.bolt((x + s * 0.086, sy * 0.72, 0.566), (0, 0, 1), 0.015, RUST, segs=6, high=0.9)
-        p.tube([(x, sy * 0.565, z), (x, sy * (0.848 if sy > 0 else 0.80), z)], 0.023, STEEL if L0 else RUST, segs=(8, 6, 4)[lod], caps=(True, True))
-    beam("front", (0.56, -0.655, 0.475), (0.56, 0.655, 0.475), 0.13, 0.125, PALE, n=4)
-    beam("rear", (-0.60, -0.655, 0.455), (-0.60, 0.655, 0.455), 0.12, 0.12, PALE, n=3)
-    beam("floor", (0.56, -0.645, 0.075), (0.56, 0.645, 0.075), 0.12, 0.11, LONG, n=3)
-    if not far:
-        for y in (-0.40, 0.40):                                                    # rubber the cradle comes down on
-            p.seed("pad", y)
-            p.box((0.505, y - 0.07, 0.536), (0.615, y + 0.07, 0.549), BLACK, skip="z-")
-    for i in range(2):                                                             # stripes on the front
-        p.seed("stripe", i)
-        y0 = -0.62 + 0.62 * i
-        x = 0.6345 if not far else 0.632
-        p.hazard((x, y0, 0.435), (0, 0.616, 0), (0, 0, 0.085), bars=4)
-        for q in ((x, y0 + 0.05, 0.435), (x, y0 + 0.566, 0.52)) if L0 else ():
-            p.bolt((x, q[1], 0.4775), (1, 0, 0), 0.011, P_STEEL)
-    # hand wheel on the shaft (Unreal -Y side)
-    x, _, z = AXIS
-    wy, wr, n = 0.832, 0.185, (22, 10, 6)[lod]
-    p.seed("wheel")
-    if not far:
-        p.ring([(x + wr * math.cos(2 * PI * k / n), wy, z + wr * math.sin(2 * PI * k / n)) for k in range(n)], 0.0125, [Swatch(TIM, *RED[0].box, dens=140)], segs=5 if L0 else 3)
-        p.lathe([(0.040, -0.024), (0.040, 0.024), (0.030, 0.032)], (x, wy, z), (0, 1, 0), RED, 8, caps=(True, True))
-        for k in range(4):
-            a = k * PI / 2 + 0.5
-            d = Vector((math.cos(a), 0, math.sin(a)))
-            p.bar(Vector((x, wy, z)) + d * 0.030, Vector((x, wy, z)) + d * (wr - 0.004), 0.013, 0.026, RED, up=(0, 1, 0), caps=(False, False), w1=0.011, h1=0.018)
-        p.tube([(x + wr * math.cos(1.3), wy, z + wr * math.sin(1.3)), (x + wr * math.cos(1.3), wy + 0.017, z + wr * math.sin(1.3))], 0.010, STEEL, segs=6)
-    # funnel: back higher than the front, walls with thickness
-    lean = 0.301                                                                   # the sides are flat: y grows by this much with the height
-    ys = lambda z: 0.36 + lean * (z - 0.05)
-    rim = [(-0.705, ys(0.5), 0.500), (-1.525, ys(0.98), 0.980), (-1.525, -ys(0.98), 0.980), (-0.705, -ys(0.5), 0.500)]
-    low = [(-0.930, 0.360, 0.050), (-1.360, 0.360, 0.050), (-1.360, -0.360, 0.050), (-0.930, -0.360, 0.050)]
-    c = Vector((-1.12, 0, 0))
-    inn = lambda q, t: [Vector((v[0] + (t if v[0] < c.x else -t), v[1] - math.copysign(t, v[1]), v[2])) for v in q]
-    t = 0.014
-    p.seed("fun")
-    for k in range(4):
-        j = (k + 1) % 4
-        p.one([low[k], low[j], rim[j], rim[k]], P_GREY, 170)
-    p.seed("fin")
-    for k in range(4):
-        j = (k + 1) % 4
-        a, b = inn(low, t), inn(rim, t)
-        p.one([a[j], a[k], b[k], b[j]], P_DEEP, 190)
-    o, i_ = rim, inn(rim, t)
-    if not far:
-        for k in range(4):                                                         # rolled rim
-            j = (k + 1) % 4
-            p.seed("rim", k)
-            a, b = (Vector(o[k]) + i_[k]) / 2, (Vector(o[j]) + i_[j]) / 2
-            e = (b - a).normalized() * 0.014
-            p.bar(a - e, b + e, 0.040, 0.030, RUST, up=(0, 0, 1), dens=170)
-        for sy in (1, -1):                                                         # ribs on the sides
-            for f in (0.30, 0.72):
-                a, b = Vector(low[0]).lerp(Vector(low[1]), f), Vector(rim[0]).lerp(Vector(rim[1]), f)
-                a.y, b.y = a.y * sy, b.y * sy
-                nrm = Vector((0, sy, -lean)).normalized()
-                p.seed("rib", sy, f)
-                p.bar(a + nrm * 0.010, a.lerp(b, 0.955) + nrm * 0.010, 0.045, 0.022, IRON, up=nrm, dens=200)
-                for h in (0.25, 0.55, 0.85):
-                    p.bolt(a.lerp(b, h) + nrm * 0.021, nrm, 0.012, RUST)
-        for y in (-0.30, 0.30):
-            a, b = Vector((-1.360, y * 0.55, 0.05)), Vector((-1.525, y, 0.98))
-            p.seed("ribb", y)
-            p.bar(a + Vector((-0.010, 0, 0)), b + Vector((-0.010, 0, -0.02)), 0.045, 0.022, IRON, up=(-1, 0, 0), dens=200)
-        p.seed("patch")                                                            # worn plate where the ore falls
-        q0, q1 = inn(low, t), inn(rim, t)
-        w = [Vector(q0[1]).lerp(Vector(q1[1]), 0.30), Vector(q0[2]).lerp(Vector(q1[2]), 0.30), Vector(q0[2]).lerp(Vector(q1[2]), 0.86), Vector(q0[1]).lerp(Vector(q1[1]), 0.86)]
-        m = sum(w, Vector()) / 4
-        w = [m + (v - m) * 0.88 + Vector((0.006, 0, 0)) for v in w]
-        p.one([w[1], w[0], w[3], w[2]], STEEL, 160)
-        for v in w:
-            p.bolt(m + (v - m) * 0.92 + Vector((0.001, 0, 0)), (1, 0, 0.15), 0.013, RUST)
-    # collar on the ground, darkness in it
-    p.seed("collar")
-    for lo, hi in (((-1.47, -0.47, 0.0), (-1.36, 0.47, 0.10)), ((-0.93, -0.47, 0.0), (-0.82, 0.47, 0.10)), ((-1.36, 0.36, 0.0), (-0.93, 0.47, 0.10)), ((-1.36, -0.47, 0.0), (-0.93, -0.36, 0.10))):
-        p.box(lo, hi, IRON, skip="z-", dens=170)
-    p.one([(-1.36, -0.36, 0.056), (-0.93, -0.36, 0.056), (-0.93, 0.36, 0.056), (-1.36, 0.36, 0.056)], [Swatch(PROP, *BLACK[0].box, dens=90)])
-    # sign between the masts
-    p.seed("sign")
-    xs = XB + 0.066
-    p.box((xs - 0.004, -0.70, 1.205), (xs + 0.012, 0.70, 1.515), GREEN, c=0.0 if far else 0.003, skip="", dens=150)
-    for q in (-1, 1) if not far else ():                                           # frame of the plate
-        p.box((xs + 0.010, -0.705, 1.360 + q * 0.150 - 0.010), (xs + 0.019, 0.705, 1.360 + q * 0.150 + 0.010), RUST, skip="x-", dens=150)
-        p.box((xs + 0.010, q * 0.695 - 0.010, 1.21), (xs + 0.019, q * 0.695 + 0.010, 1.51), RUST, skip="x- z- z+", dens=150)
-        for z in (1.25, 1.47):
-            p.bolt((xs + 0.012, q * 0.655, z), (1, 0, 0), 0.014, P_STEEL)
-    p.text("KASA", (xs + 0.0145 + 0.002 * lod, 0, 1.360), 0.165, 1.18, CREAM, res=(5, 3, 1)[lod])
-    # dial on top
-    beam("head", (XB, -0.80, 1.635), (XB, 0.80, 1.635), 0.13, 0.10, PALE, n=4)
-    dc, dr, seg = Vector((XB + 0.075, 0, 1.880)), 0.205, (24, 14, 8)[lod]
-    p.seed("dial")
-    p.lathe([(dr - 0.03, -0.135), (dr, -0.115), (dr, 0.004), (dr - 0.022, 0.006), (dr - 0.024, -0.010)] if not far else [(dr, -0.115), (dr, 0.002)], dc, (1, 0, 0), IRON, seg, caps=(True, False), dens=200)
-    fr = dr if far else dr - 0.023
-    pts = [dc + Vector((0.002 if far else -0.0095, fr * math.cos(2 * PI * k / seg), fr * math.sin(2 * PI * k / seg))) for k in range(seg)]
-    p.one(pts, CREAM, 165)
-    xf = dc.x - 0.0085 + (0.0035 * lod if not far else 0.0145)
-    if not far:
-        for k in range(13 if L0 else 5):                                           # marks from 0 to 12
-            a = math.radians(225 - 270 * k / (12 if L0 else 4))
-            e, s = Vector((0, math.cos(a), math.sin(a))), Vector((0, math.sin(a), -math.cos(a)))
-            big = k % 3 == 0 or not L0
-            r0, r1, h = (0.128 if big else 0.145), 0.168, (0.0055 if big else 0.003)
-            q = Vector((xf, dc.y, dc.z))
-            p.one([q + e * r0 + s * h, q + e * r1 + s * h, q + e * r1 - s * h, q + e * r0 - s * h], BLACK, 200)
-        a = math.radians(225 - 270 * 0.22)
-        e, s = Vector((0, math.cos(a), math.sin(a))), Vector((0, math.sin(a), -math.cos(a)))
-        q = Vector((xf + 0.004, dc.y, dc.z))
-        p.one([q - e * 0.045 + s * 0.011, q + e * 0.150, q - e * 0.045 - s * 0.011], P_RED, 300)
-        p.lathe([(0.018, 0.0), (0.016, 0.010)], (xf, dc.y, dc.z), (1, 0, 0), IRON, 8)
-        p.seed("neck")
-        p.box((XB - 0.045, -0.055, 1.67), (XB + 0.045, 0.055, 1.71), IRON, skip="z-", dens=200)
-        p.tube([(XB - 0.02, 0, 1.60), (XB - 0.02, 0, 1.00), (XB + 0.045, 0, 0.93)], 0.014, STEEL, segs=6 if L0 else 4)              # pull rod to the funnel
-    p.out((4700, 2100, 560)[lod], (("front", (1.0, -0.8, 0.45), (-0.5, 0, 0.95), 1.45), ("back", (-1.0, -0.8, 0.45), (-0.5, 0, 0.95), 1.45), ("wheel", (0.6, 1.0, 0.7), (-0.6, 0, 0.7), 1.2), ("sign", (1, 0.0, 0.1), (-1.5, 0, 1.55), 0.85)))
-
-
-def cradle(lod=0):
-    p = Kit("SM_CaveChute_Cradle", lod, 37)
-    L0, far = lod == 0, lod == 2
-    n = 7
-    if far:
-        p.seed("bed")
-        for i in range(2):
-            p.box((0.02 + 0.60 * i, -0.47, -0.04), (0.62 + 0.60 * i, 0.47, 0.0), PALE, skip="x- x+ y- y+", dens=200)
-    else:
-        for i in range(n):                                                         # boards of the bed
-            p.seed("board", i)
-            x = 0.022 + i * 0.172
-            p.box((x, -0.485, -0.036), (x + 0.167, 0.485, -0.004 - p.u(0.0, 0.002)), PALE if i % 3 else LONG, c=0.006 if L0 else 0, skip="" if L0 else "y- y+")
-            for y in (-0.40, 0.40):
-                p.bolt((x + 0.083, y, -0.0045), (0, 0, 1), 0.011, IRON, segs=5, high=0.35)
-        for y in (-0.21, 0.21):                                                    # bare iron strips the hopper slides on
-            p.seed("strip", y)
-            p.box((0.02, y - 0.026, -0.006), (1.226, y + 0.026, 0.0), STEEL, skip="z-", dens=230)
-            for x in (0.09, 0.44, 0.79, 1.14):
-                p.bolt((x, y, 0.0), (0, 0, 1), 0.009, IRON, high=0.2)
-    for sy in (1, -1):
-        y = sy * 0.40
-        p.seed("beam", sy)
-        if L0:                                                                     # channel below
-            a, b = sorted((sy * 0.36, sy * 0.44))
-            p.box((0.02, a, -0.068), (1.225, b, -0.058), IRON, dens=170)
-            p.box((0.02, sorted((sy * 0.36, sy * 0.372))[0], -0.058), (1.225, sorted((sy * 0.36, sy * 0.372))[1], -0.036), IRON, skip="z+ z-", dens=170)
-        else:
-            p.box((0.02, y - 0.04, -0.068), (1.225, y + 0.04, -0.036), IRON, skip="z+", dens=170)
-        # cheeks: angle iron, its upper edge flares out so that the hopper finds its place
-        p.seed("cheek", sy)
-        prof = [(0.500, -0.066), (0.514, -0.066), (0.514, 0.050), (0.560, 0.098), (0.550, 0.108), (0.500, 0.058)]
-        q = [[(x, sy * u, v) for u, v in prof] for x in (0.0, 1.235)]
-        q = q if sy > 0 else [r[::-1] for r in q]
-        p.loft(q, IRON[:1], dens=165) if not far else p.box((0.0, min(sy * 0.50, sy * 0.545), -0.066), (1.235, max(sy * 0.50, sy * 0.545), 0.10), IRON[:1], dens=165)
-        for x in (0.20, 0.42, 0.90, 1.04, 1.19):
-            p.bolt((x, sy * 0.514, -0.030), (0, sy, 0), 0.014, RUST, segs=6, high=0.6)
-        for x in (0.30, 0.96) if not far else ():                                  # gussets that keep the flare from bending
-            g = [(sy * 0.514, -0.010), (sy * 0.514, 0.050), (sy * 0.555, 0.093), (sy * 0.553, 0.080)]
-            g = [[(x + dx, u, v) for u, v in g] for dx in (-0.004, 0.004)]
-            p.loft(g if sy < 0 else [r[::-1] for r in g], IRON, dens=200)
-        if not far:                                                                # hinge eyes round the shaft
-            p.seed("eye", sy)
-            pts = [(-0.040, -0.012), (-0.026, -0.036), (0.05, -0.062), (0.14, -0.062), (0.14, 0.0), (0.05, 0.026), (0.022, 0.042), (-0.022, 0.042), (-0.040, 0.020)]
-            a, b = sorted((sy * 0.515, sy * 0.545))
-            if not L0:
-                pts = [(-0.036, -0.030), (0.14, -0.062), (0.14, 0.0), (0.0, 0.042)]
-            p.loft([[(u, b, v) for u, v in pts][::-1], [(u, a, v) for u, v in pts][::-1]][::-1], IRON, dens=220)
-            p.lathe([(0.036, 0.0), (0.036, 0.014), (0.030, 0.018)] if L0 else [(0.036, 0.0), (0.036, 0.014)], (0, sy * 0.545, 0), (0, sy, 0), RUST, 10 if L0 else 6)
-            # hooks that hold the hopper when it tips
-            y = sy * 0.26
-            p.box((0.0, y - 0.045, -0.036), (0.016, y + 0.045, 0.062), IRON, dens=220)
-            p.box((0.0, y - 0.045, 0.062), (0.034, y + 0.045, 0.074), IRON, dens=220)
-            # clamps: a red hand lever each side
-            x = 0.62
-            p.box((x - 0.050, min(sy * 0.514, sy * 0.545), 0.010), (x + 0.050, max(sy * 0.514, sy * 0.545), 0.036), IRON, dens=220)
-            p.bar((x + 0.02, sy * 0.540, 0.028), (x + 0.20, sy * 0.548, 0.052), 0.016, 0.024, P_RED, w1=0.012, h1=0.018)
-    for x in (0.10, 1.13):
-        p.seed("cross", x)
-        p.box((x - 0.035, -0.50, -0.066), (x + 0.035, 0.50, -0.038), IRON, skip="z+ y- y+", dens=170) if x > 0.5 or not far else None
-    if not far:                                                                    # bar to lift it by
-        p.seed("grip")
-        p.box((1.225, -0.50, -0.066), (1.237, 0.50, -0.002), IRON, dens=170)
-        for y in (-0.22, 0.22):
-            p.bolt((1.2365, y * 1.75, -0.034), (1, 0, 0), 0.0045, RUST, high=0.5)
-    p.out((1700, 760, 180)[lod], (("top", (1.0, -0.9, 0.7), (0.6, 0, 0), 0.82), ("under", (-0.9, 0.8, -0.6), (0.6, 0, 0), 0.82), ("hinge", (-0.7, -1.0, 0.45), (0.15, -0.4, 0), 0.35)))
 
 
 # -- pictures of everything together ----------------------------------------------------------------------------------
@@ -959,28 +703,13 @@ def scene():
     load("SM_CaveStation_Deck")
     load("SM_Cave_Minecart", U(0, 0, 14))
     load("SM_CaveRail_Short", U(245, 0, 1))
-    load("SM_CaveCage_Lever", U(119.4, 138.1, 143) @ R(PI / 2))
-    far = T((0, 9, 0))
-    load("SM_CaveChute", far)
-    load("SM_CaveChute_Cradle", far @ T(AXIS))
-    tip = T((0, 13, 0))
-    load("SM_CaveChute", tip)
-    load("SM_CaveChute_Cradle", tip @ T(AXIS) @ R(-PI / 3, "Y"))
-    bpy.ops.mesh.primitive_cube_add(size=1)                                        # stands for the hopper
-    ob = bpy.context.object
-    for v in ob.data.vertices:
-        top = v.co.z > 0
-        v.co = ((0.79 if top else 0.60) * (1 if v.co.x > 0 else -1), (0.52 if top else 0.35) * (1 if v.co.y > 0 else -1), 0.58 if top else 0.0)
-    ob.matrix_world = tip @ T(AXIS) @ R(-PI / 3, "Y") @ T((0.62, 0, 0))
+    load("SM_CaveCage_Lever", U(119.4, 288.1, 143) @ R(PI / 2))
     sh = lambda n, c, r, d: kit.shoot("scene_" + n, ([q - r for q in c], [q + r for q in c]), d)
     sh("cage", (0, 0, 1.5), 1.7, (1.0, -0.75, 0.25))
     sh("rider", (0.6, -0.6, 1.35), 0.55, (-0.6, 1.0, 0.25))
     sh("station", (1.8, 0, 0.9), 2.6, (1.0, 0.8, 0.6))
-    sh("chute", (-0.3, 11, 0.8), 1.7, (1.0, -0.55, 0.35))
-    sh("tipped", (-0.4, 13, 0.9), 1.0, (0.35, -1.0, 0.2))
 
-
-BUILD = dict(cage=cage, lever=lever, deck=deck, chute=chute, cradle=cradle)
+BUILD = dict(cage=cage, lever=lever, deck=deck)
 
 if __name__ == "__main__":
     a_ = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

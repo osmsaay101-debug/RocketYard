@@ -7,7 +7,9 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/DailyCave.h"
 #include "WorkStations/SeaCatch.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/PointLightComponent.h"
@@ -153,6 +155,33 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 		}
 	}
 
+	// G-265: the box of the mine cart, on a tuktuk that stands here or on the ground beside the stand. TipOut empties it at once, so it counts once
+	bool bSold = false;
+	if (ADailyCave* Cave = ADailyCave::Get(GetWorld()))
+	{
+		ACaveHopper* Hopper = Cave->GetHopper();
+		const ATuktuk* Under = Hopper ? Hopper->GetTuktuk() : nullptr;
+		if (Hopper && (Under ? Under->IsOnWheels() && FMath::Abs(Under->GetSpeed()) <= 60.f && FVector::Dist2D(GetActorLocation(), Under->GetActorLocation()) <= TuktukReach
+			: Hopper->Where() == EHopperPlace::OnFloor && FVector::Dist(GetActorLocation(), Hopper->GetActorLocation()) < 400.0))
+		{
+			bSold = true;
+			Cave->TipOut(Hopper, Prisoner, GetActorLocation()); // says itself what came out
+		}
+	}
+
+	// G-265: the big finds of the mine that came on the tuktuk are sold
+	for (int32 i = Brought.Num() - 1; i >= 0; --i)
+	{
+		ACaveOddity* Piece = Brought[i];
+		ADailyCave* Cave = ADailyCave::Get(GetWorld());
+		if (Cave && !Piece->IsGoodsPiece() && !Piece->IsLoot() && !Piece->IsJunk() && !Piece->IsShop() && Cast<ATuktuk>(Piece->GetAttachParentActor()))
+		{
+			Brought.RemoveAt(i);
+			Cave->SellOddity(Piece, Prisoner);
+			bSold = true;
+		}
+	}
+
 	// G-80: only what the quota still asks for is taken; the rest stays where it is and counts tomorrow
 	int32 TotalDelivered = 0;
 	int32 Rest = 0;
@@ -174,6 +203,10 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	else if (Rest > 0)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bugünün kotası bunları artık istemiyor. ") + Left), ENotifySeverity::Info);
+	}
+	else if (bSold)
+	{
+		return;
 	}
 	else if (Brought.ContainsByPredicate([](const ACaveOddity* Piece)
 	{

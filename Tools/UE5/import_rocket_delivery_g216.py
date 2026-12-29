@@ -7,10 +7,13 @@ the cleaned silo floor to /Game/Art/RocketSilo and the rocket's floor without a 
   meshes     no textures and materials
   check      sizes, triangles, LODs, slots, collision
 
-No collision on any of them but SM_RocketScrap_Floor2, which keeps the hull of SM_RocketScrap_Floor.
+No collision on any of them but SM_RocketScrap_Floor2, which keeps the hull of SM_RocketScrap_Floor, and G-270 the scaffold and its planks:
+a capsule along every bar and a box along every side of the stairs (RocketScaffold_bars.json, written by the Blender script). What one walks on
+are boxes of RocketScaffold.cpp.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_rocket_delivery_g216.py"
 """
+import json
 import os
 import sys
 
@@ -111,6 +114,32 @@ def mesh_in(sm, src, folder, n, lods, mats, hulls=0):
     save(mesh)
 
 
+def bars_in(n):
+    """G-270: the collision lies where the bars lie, and nowhere else"""
+    with open(SRC + "RocketScaffold_bars.json") as f:
+        bars = json.load(f)[n]
+    ML, V = unreal.MathLibrary, lambda v: unreal.Vector(*v)
+    round_, flat = [], []
+    for bar in bars["round"]:
+        a, b, e = V(bar["a"]), V(bar["b"]), unreal.KSphylElem()
+        way = b - a
+        for k, v in (("center", (a + b) * 0.5), ("rotation", ML.make_rot_from_z(way)), ("radius", bar["r"]), ("length", max(0.1, way.length() - 2 * bar["r"]))):
+            e.set_editor_property(k, v)
+        round_.append(e)
+    for bar in bars["flat"]:
+        e = unreal.KBoxElem()
+        for k, v in (("center", V(bar["at"])), ("rotation", ML.make_rot_from_xz(V(bar["x"]), V(bar["z"]))), ("x", 2 * bar["half"][0]), ("y", 2 * bar["half"][1]), ("z", 2 * bar["half"][2])):
+            e.set_editor_property(k, v)
+        flat.append(e)
+    mesh = unreal.load_asset(DEST + "/" + n)
+    body = mesh.get_editor_property("body_setup")
+    agg = unreal.KAggregateGeom()
+    agg.set_editor_property("sphyl_elems", round_)
+    agg.set_editor_property("box_elems", flat)
+    body.set_editor_property("agg_geom", agg)
+    save(mesh)
+
+
 def do_import(word, textures):
     sm = editor()
     if word == "floors":
@@ -124,6 +153,8 @@ def do_import(word, textures):
         material(short, size, orm)
     for n, lods in meshes.items():
         mesh_in(sm, SRC, DEST, n, lods, lambda s: unreal.load_asset(GLOW if s.endswith("LampGlow") else DEST + "/Materials/MI_" + short))
+        if word == "scaffold":
+            bars_in(n)
 
 
 def check(word):

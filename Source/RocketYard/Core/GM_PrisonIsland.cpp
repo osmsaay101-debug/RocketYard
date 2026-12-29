@@ -2,6 +2,7 @@
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h" // G-105
+#include "Cave/CaveRubbleBlocker.h" // G-268
 #include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/COMP_PreGame.h"
@@ -436,6 +437,11 @@ bool AGM_PrisonIsland::SaveIslandNow()
 		Save->Players.Add(Rec);
 	}
 	ACaveOddity::SaveGoods(GetWorld(), Save->Goods);
+	for (TActorIterator<ACaveRubbleBlocker> It(GetWorld()); It; ++It)
+	{
+		Save->TunnelStones = It->GetBlowsLeft(); // G-268
+		break;
+	}
 	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
 	if (const ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr)
 	{
@@ -476,6 +482,10 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 		It->SetLoad(PendingLoad->TuktukLoad);
 	}
 	ACaveOddity::LoadGoods(GetWorld(), PendingLoad->Goods);
+	for (TActorIterator<ACaveRubbleBlocker> It(GetWorld()); It; ++It)
+	{
+		It->LoadBlowsLeft(PendingLoad->TunnelStones); // G-268
+	}
 	if (ADailyCave* Cave = ADailyCave::Get(GetWorld()))
 	{
 		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds, PendingLoad->CartFindWear);
@@ -640,7 +650,8 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	}
 	ATuktuk::SpawnParked(World); // G-79
 	AToolStand::SpawnAll(World); // G-150: before a save gives them back what they had
-	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105
+	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105, G-267
+	SpawnAt<ACaveRubbleBlocker>(World, ACaveRubbleBlocker::Spot, ACaveRubbleBlocker::SpotYaw); // G-268: before a save takes stones away
 	SpawnWashedBarrel();
 }
 

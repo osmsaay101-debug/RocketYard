@@ -147,12 +147,12 @@ namespace QuotaSurplus
 
 		void GiveToBox() const { IInteractableInterface::Execute_Interact(Box, PC); }
 
-		/** The tub on the scale; returns the coins */
+		/** The tub is emptied at the stand; returns the coins */
 		int32 Weigh() const
 		{
 			const int32 Before = State->SharedVaultCoins;
-			Cave->TipOut(Cave->GetHopper(), Prisoner);
-			Wait(1.5f);
+			Cave->TipOut(Cave->GetHopper(), Prisoner, Box->GetActorLocation());
+			Wait(0.2f);
 			return State->SharedVaultCoins - Before;
 		}
 
@@ -298,7 +298,7 @@ bool FRYQuotaSurplusTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// G-105: tools get better only beside the bench, which is no longer in the cave
+// G-105: tools get better only beside the bench
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYToolBenchTest, "RocketYard.ToolBench", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FRYToolBenchTest::RunTest(const FString& Parameters)
@@ -319,11 +319,11 @@ bool FRYToolBenchTest::RunTest(const FString& Parameters)
 		return Tools->GetToolLevel(0) - Before;
 	};
 	const FTransform Place = Bench->GetActorTransform();
-	TestEqual(TEXT("nothing in the cave, where the bench stood"), BuyAt(Day.Cave->GetActorTransform().TransformPosition(FVector(-190.f, 270.f, 95.f))), 0);
+	TestEqual(TEXT("nothing in the cave, where the bench once stood"), BuyAt(Day.Cave->GetActorTransform().TransformPosition(FVector(-190.f, 270.f, 95.f))), 0);
 	TestEqual(TEXT("nothing ten metres before the bench"), BuyAt(Place.TransformPosition(FVector(1000.f, 0.f, 100.f))), 0);
 	TestEqual(TEXT("nothing four and a half metres before it"), BuyAt(Place.TransformPosition(FVector(450.f, 0.f, 100.f))), 0);
 	TestEqual(TEXT("one step beside it"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 1);
-	TestEqual(TEXT("and one from the grass before the planks"), BuyAt(Place.TransformPosition(FVector(180.f, 0.f, 95.f))), 1);
+	TestEqual(TEXT("and one from two steps before it"), BuyAt(Place.TransformPosition(FVector(180.f, 0.f, 95.f))), 1);
 
 	// G-203: three upgrades and no more
 	TestEqual(TEXT("the third"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 1);
