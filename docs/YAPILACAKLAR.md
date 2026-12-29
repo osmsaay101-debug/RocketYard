@@ -886,7 +886,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Motor resminde diğer karakterlerin yanında aynı elden çıkmış gibi duruyor.
     - [x] Dört hareketi (dans, selam, teşekkür, yürüme) düzgün oynuyor.
 
-- [x] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-275** Hitbox ve doku hataları oyunda taransın, raporlansın — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/UE5/`, `docs/test/g275/`
   - **Sorun:** (2026-12-29, kullanıcı) "oyundaki hitbox ve texture hatalarını deneyerek raporla".
   - **Yapılacak:** İki adayı, koğuşu, köprüyü ve binaları oyun içinde ölçerek ve resim çekerek tara. Gemiler G-272'de, maden ve roket iskelesi G-261…G-270'te.
@@ -895,7 +895,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Doku ve malzeme hataları tarandı.
     - [x] Rapor `docs/test/g275/RAPOR.md` dosyasında, her hatanın yeri yazılı.
 
-- [x] **G-276** Rapordaki hitbox hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-276** Rapordaki hitbox hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** ilgili modeller, `Tools/UE5/`
   - **Sorun:** G-275 raporundaki çarpışma hataları.
   - **Yapılacak:** Çarpışma şekilleri görünen modele uydurulur.
@@ -903,7 +903,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Raporda düzeltilecek denen her hitbox hatası düzeldi, tarama yeniden çalıştırıldı.
     - [x] Oyuncunun yürüdüğü yollar açık kaldı.
 
-- [x] **G-277** Rapordaki doku hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-277** Rapordaki doku hataları düzelsin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** ilgili malzemeler ve dokular
   - **Sorun:** G-275 raporundaki doku hataları.
   - **Yapılacak:** Hatalı dokular ve malzemeler düzeltilir, görünüm değişmez.
@@ -911,7 +911,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Raporda düzeltilecek denen her doku hatası düzeldi.
     - [x] Oyunun içinden önce ve sonra resimleri alındı.
 
-- [x] **G-278** Gölgeler düzgün görünsün — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-278** Gölgeler düzgün görünsün — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Config/DefaultEngine.ini`, `IslandAtmosphereController.*`
   - **Sorun:** (2026-12-29, kullanıcı) "oyunun gölgelendirme mekaniğini düzelt".
   - **Yapılacak:** Gölgelerin titremesi, kopması, kenar kalitesi ve uzakta kaybolması ölçülüp düzeltilir.
@@ -920,7 +920,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Gün dönerken gölge zıplamıyor.
     - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
-- [x] **G-279** Işıklandırma düzenlensin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-279** Işıklandırma düzenlensin — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `IslandAtmosphereController.*`, haritadaki lambalar
   - **Sorun:** (2026-12-29, kullanıcı) "ışıklandırmaları düzenle".
   - **Yapılacak:** Gündüz, akşam, gece ve iç mekânlarda patlayan, zifirî kalan ya da rengi tutmayan yerler ayarlanır. Bilerek karanlık olan yerler (maden, koğuşun arkası) karanlık kalır.
@@ -928,7 +928,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Gündüz, akşam ve gece resimlerinde yol ve yüzler seçiliyor, parlak yer patlamıyor.
     - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
-- [x] **G-280** Karakter hareketleri düzgün olsun — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #NNN
+- [x] **G-280** Karakter hareketleri düzgün olsun — ✅ 2026-12-29 · Kişi 3 · dc646270 · PR #240
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/`, `Animation/`
   - **Sorun:** (2026-12-29, kullanıcı) "karakter hareketlerini düzenle".
   - **Yapılacak:** Yürüme, koşma, zıplama, eğilme, dönme ve yüzme hem hissiyat hem animasyon olarak düzeltilir: ayak kayması, ani başlama ve durma, geçiş atlamaları.
