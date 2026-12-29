@@ -7,6 +7,8 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
+#include "Core/PS_Prisoner.h"
+#include "Core/RYMatchStats.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
@@ -195,6 +197,10 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 		}
 	}
 
+	if (APS_Prisoner* Player = TotalDelivered > 0 ? RYStats::PlayerOf(Prisoner) : nullptr)
+	{
+		Player->Stats.Delivered += TotalDelivered; // G-291
+	}
 	const FString Left = FString::Printf(TEXT("Fazla %d adet yarının kotasına kalıyor."), Rest);
 	if (TotalDelivered > 0)
 	{

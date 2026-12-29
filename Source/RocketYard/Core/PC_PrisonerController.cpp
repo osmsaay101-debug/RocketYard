@@ -325,11 +325,11 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 	{
 		Client_ShowStatusMessage(FText::FromString(ItemId == ABlackMarketShipBase::RocketChairId ? TEXT("Sandalye alındı! Roketin yanında duruyor, içeri taşıyıp bağla.")
 			: ARocketSiteBase::GetPartNumber(ItemId) > 0 ? TEXT("Sipariş verildi! Yarın gece helikopterle yanardağın içine bırakılacak.")
-			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak süpürgesi alındı! [5] ile eline al, madende sol tıkı basılı tut.")
-			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alındı! [6] ile eline al, ağacın yanında sol tıkı basılı tut.")
-			: ItemId == ABlackMarketShipBase::FishingNetId ? TEXT("Balık ağı alındı! [8] ile eline al, deniz kenarında sol tıkı basılı tut ve bırak. Balık girince basılı tutup çek.")
+			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak süpürgesi alındı! [5] ile eline al, madende [SOL TIK] basılı tut.")
+			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alındı! [6] ile eline al, ağacın yanında [SOL TIK] basılı tut.")
+			: ItemId == ABlackMarketShipBase::FishingNetId ? TEXT("Balık ağı alındı! [8] ile eline al, deniz kenarında [SOL TIK] basılı tut ve bırak. Balık girince basılı tutup çek.")
 			: ItemId == ABlackMarketShipBase::SmokeBombId ? TEXT("Duman bombası çantanda! Eline al ve fırlat: düştüğü yerde gardiyanlar kimseyi göremez.")
-			: ItemId == ABlackMarketShipBase::AlarmClockId ? TEXT("Çalar saat çantanda! Eline al, sol tıkla kur ve bir yere bırak: çalınca gardiyanlar oraya koşar.")
+			: ItemId == ABlackMarketShipBase::AlarmClockId ? TEXT("Çalar saat çantanda! Eline al, [SOL TIK] ile kur ve bir yere bırak: çalınca gardiyanlar oraya koşar.")
 			: ItemId == ABlackMarketShipBase::FeltSolesId ? TEXT("Keçe tabanlar ayakkabının altında! Gardiyanlar adımlarını ancak çok yakından duyar.")
 			: ItemId == ABlackMarketShipBase::PassId ? TEXT("Geçiş kâğıdı cebinde! Gece seni gören ilk gardiyan onu okur ve bir süre peşine düşmez.")
 			: TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);

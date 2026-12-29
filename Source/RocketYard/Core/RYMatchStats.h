@@ -46,6 +46,8 @@ struct ROCKETYARD_API FRYMatchStats
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Stats") int32 Gambled = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Stats") int32 Caught = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Stats") int32 RocketParts = 0;
+	/** G-291: what he brought to the quota box, in quota points */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Stats") int32 Delivered = 0;
 	/** He sat in the rocket when it left */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Stats") bool bEscaped = false;
 

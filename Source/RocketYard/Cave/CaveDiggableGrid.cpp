@@ -324,7 +324,7 @@ void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak için SOL TIK ile elindeki kazmayı duvara vur!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak için [SOL TIK] ile elindeki kazmayı duvara vur!")));
 	}
 }
 

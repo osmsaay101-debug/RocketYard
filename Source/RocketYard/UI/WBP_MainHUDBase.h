@@ -125,6 +125,10 @@ public:
 	/** G-152, pictures in the editor: the page with made-up levels and money, the bench drawn for a screen of this size */
 	void ShowUpgradeForPicture(int32 ToolIdx, const TArray<int32>& Levels, const TArray<int32>& NotOwned, int32 Money, const FIntPoint& Pixels);
 
+	/** G-291: the card at the top right for who plays for the first time */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	class UWBP_Guide* GetGuide() const { return Guide; }
+
 	/** Inventory, pause or upgrade bench is open (F2-04: counts as the one open window) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsAnyPanelOpen() const { return bIsInventoryOpen || bIsPauseOpen || bIsUpgradeOpen; }
@@ -765,6 +769,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconSafe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_Guide> Guide;
 
 	bool CachedFlashlightOn = false;
 	bool CachedSoilVacuum = false;

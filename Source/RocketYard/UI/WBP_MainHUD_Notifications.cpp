@@ -115,12 +115,7 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Said, ENotifySeverity Sever
 
 	if (Severity == ENotifySeverity::Danger && HazardStampRoot && Txt_HazardStamp)
 	{
-		FString Stamp = RYScrap::Upper(Message.ToString());
-		if (Stamp.Len() > 42)
-		{
-			Stamp = Stamp.Left(40) + TEXT("..");
-		}
-		Txt_HazardStamp->SetText(FText::FromString(Stamp));
+		Txt_HazardStamp->SetText(FText::FromString(RYScrap::Upper(Message.ToString()))); // G-294: all of it, a long one on several lines
 		HazardStampRoot->SetVisibility(ESlateVisibility::HitTestInvisible);
 		HazardTimeRemaining = FMath::Max(2.2f, Duration);
 	}

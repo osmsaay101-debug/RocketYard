@@ -35,7 +35,7 @@ struct FRYKeyPart
 
 namespace RYKeyMarks
 {
-	/** "[E] Topu Al   -   [Sol Tık] Basılı Tut: Şut" as its two keys */
+	/** "[E] Topu Al   -   [SOL TIK] Basılı Tut: Şut" as its two keys */
 	ROCKETYARD_API TArray<FRYKeyPart> Read(const FString& Line);
 	/** G-220: the one place on what this look hits where its key stands: IInteractableInterface::GetKeyPlace, else its middle */
 	ROCKETYARD_API FVector PlaceOn(const FHitResult& Hit);

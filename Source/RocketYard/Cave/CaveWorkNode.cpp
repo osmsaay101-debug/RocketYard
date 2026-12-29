@@ -145,7 +145,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 		// G-25: no dig to start here; only the pickaxe's own blows count (ApplyPickaxeHit)
 		if (UCOMP_PrisonerTools* Tools = InteractorPawn->FindComponentByClass<UCOMP_PrisonerTools>(); !Tools || Tools->RequireTool(UCOMP_PrisonerTools::Pick)) // G-150
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elması çıkarmak için kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elması çıkarmak için kazma gerekli! [1] KAZMA, [SOL TIK] ile vur.")), ENotifySeverity::Info);
 		}
 		return;
 	}
@@ -600,7 +600,7 @@ void ACaveWorkNode::SyncDigState(bool bForce)
 
 FText ACaveWorkNode::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tık] Kazmayla parlayan çatlağa vur, sönmeden!   [E] Bırak"));
+	return FText::FromString(TEXT("[SOL TIK] Kazmayla parlayan çatlağa vur, sönmeden!   [E] Bırak"));
 }
 
 bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
@@ -678,8 +678,8 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	{
 		SetStatus(INVTEXT("Parlayan çatlağa vur"), ERYTactileHudTone::Neutral);
 	}
-	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), !bWaiting);
-	Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Çatlağa nişan al"), false);
+	Out.Controls.Emplace(RYMouse::Left(), INVTEXT("Kazmayla vur"), !bWaiting);
+	Out.Controls.Emplace(RYMouse::Move(), INVTEXT("Çatlağa nişan al"), false);
 	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Bırak"), false);
 	return true;
 }

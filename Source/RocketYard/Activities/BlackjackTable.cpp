@@ -887,16 +887,16 @@ bool ABlackjackTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 	if (bBetting)
 	{
 		const bool bTake = !Values.IsValidIndex(ChipChoice);
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), FText::FromString(bTake ? FString(TEXT("Bahsini geri al")) : FString::Printf(TEXT("%s koy"), *ChipText(Values, ChipChoice))), Place.Bet == 0));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), FText::FromString(FString::Printf(TEXT("Fiş: %s"), *ChipText(Values, ChipChoice)))));
+		Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), FText::FromString(bTake ? FString(TEXT("Bahsini geri al")) : FString::Printf(TEXT("%s koy"), *ChipText(Values, ChipChoice))), Place.Bet == 0));
+		Out.Controls.Add(FRYTactileHudControl(RYMouse::Right(), FText::FromString(FString::Printf(TEXT("Fiş: %s"), *ChipText(Values, ChipChoice)))));
 	}
 	else if (bMyTurn)
 	{
 		// G-153: the same question as in TactileLocalInput: a click on his chips never draws a card, also when he cannot pay the double
 		const bool bPair = Place.Cards.Num() == 2, bCanPay = CoinsOf(Local) >= Place.Bet;
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("LMB"), !bPair || !bOnStake ? INVTEXT("Kart çek") : bCanPay ? FText::FromString(FString::Printf(TEXT("Katla (+$%d)"), Place.Bet))
+		Out.Controls.Add(FRYTactileHudControl(RYMouse::Left(), !bPair || !bOnStake ? INVTEXT("Kart çek") : bCanPay ? FText::FromString(FString::Printf(TEXT("Katla (+$%d)"), Place.Bet))
 			: INVTEXT("Katlamaya paran yetmiyor"), !bPair || !bOnStake || bCanPay));
-		Out.Controls.Add(FRYTactileHudControl(INVTEXT("RMB"), INVTEXT("Kal"), true));
+		Out.Controls.Add(FRYTactileHudControl(RYMouse::Right(), INVTEXT("Kal"), true));
 		if (bPair && bCanPay && !bOnStake)
 		{
 			Out.Controls.Add(FRYTactileHudControl(INVTEXT("Fişine bak"), INVTEXT("Katla")));

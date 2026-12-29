@@ -1,4 +1,5 @@
 #include "Activities/SeatedGameTable.h"
+#include "Core/RYKeys.h"
 
 #include "Activities/TableTea.h"
 #include "Animation/RYRagdoll.h"
@@ -961,7 +962,7 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 	{
 		Out.StatusTail = FText::GetEmpty(); // the clock and the points stand on the card
 		TArray<FString> Lines;
-		for (const FString& Part : { Out.Subtitle.ToString(), RulesText(), FString(TEXT("Tab basılı: tepeden bak\nSağ Tık basılı + Fare: etrafa bak\nT: kamerayı sıfırla")) })
+		for (const FString& Part : { Out.Subtitle.ToString(), RulesText(), RYKeys::InText(TEXT("[TAB] basılı: tepeden bak\n[SAĞ TIK] basılı + fare: etrafa bak\n[T] kamerayı sıfırla")) })
 		{
 			if (!Part.IsEmpty())
 			{
@@ -979,7 +980,7 @@ void ASeatedGameTable::TrimHud(FRYTactileHudState& Out) const
 	Out.Progress = -1.f;
 	Out.Meters.Reset();
 	Out.TallyDone = Out.TallyOf = 0;
-	Out.Info = ViewTurn.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("Tab"), INVTEXT("Tepeden bak, H: kurallar")) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
+	Out.Info = ViewTurn.IsNearlyZero(0.5) ? FRYTactileHudControl(INVTEXT("TAB"), FText::FromString(TEXT("Tepeden bak   ") + RYKeys::InText(TEXT("[H] kurallar")))) : FRYTactileHudControl(INVTEXT("T"), INVTEXT("Kamerayı sıfırla"));
 }
 
 FString ASeatedGameTable::SitterName(const ACH_Prisoner* Prisoner)

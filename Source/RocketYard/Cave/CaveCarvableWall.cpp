@@ -484,7 +484,7 @@ void ACaveCarvableWall::Interact_Implementation(AController* Interactor)
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("SOL TIK ile elindeki kazmayla bu toprağı oy! İçinden gömülü eşyalar çıkacak.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("[SOL TIK] ile elindeki kazmayla bu toprağı oy! İçinden gömülü eşyalar çıkacak.")));
 		}
 	}
 }
