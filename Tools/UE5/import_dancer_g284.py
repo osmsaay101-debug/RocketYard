@@ -1,8 +1,8 @@
 """
-G-273: the club's new dancer. SourceArt/Art/Characters/G50 -> /Game/Art/Characters/G50, on a skeleton of her own.
+G-284: the club's belly dancer. SourceArt/Art/Characters/G50 -> /Game/Art/Characters/G50, on a skeleton of her own.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dancer_g273.py [tex] [body] [clips]"
-Without words all three. Safe to run again. Every line starts with VV [G273]; a problem says FAILED.
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dancer_g284.py [tex] [body] [clips]"
+Without words all three. Safe to run again. Every line starts with VV [G284]; a problem says FAILED.
 """
 import os
 import sys
@@ -13,12 +13,12 @@ EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 SRC, D = unreal.SystemLibrary.get_project_directory() + "SourceArt/Art/Characters/G50/", "/Game/Art/Characters/G50"
 SHEETS = ("Head", "Body", "Outfit", "Hair", "Eyes")
-CLIPS = {"Dance": 16.0, "Bored": 4.0, "Walk": 1.0, "Thanks": 2.0, "Huff": 1.6}
+CLIPS = {"Dance": 16.0, "Bored": 4.0, "Walk": 1.5, "Thanks": 2.0, "Huff": 1.6}
 OLD = ["MI_Club_Dancer"] + ["Textures/T_Club_Dancer_" + k for k in ("BC", "N", "ORM")]
 
 
 def say(m):
-    unreal.log_warning("VV [G273] " + m)
+    unreal.log_warning("VV [G284] " + m)
 
 
 def task(filename, name, dest=D, options=None):

@@ -1,6 +1,6 @@
-"""G-273: the club's dancer in the engine: beside others, her face, and a sheet per clip. Nothing is saved but pictures.
+"""G-284: the club's dancer in the engine: beside others, her face, and a sheet per clip. Nothing is saved but pictures.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_dancer_g273.py out=C:/... [only=group,face,dance,...]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_dancer_g284.py out=C:/... [only=group,face,dance,...]"
 """
 import os
 import sys
