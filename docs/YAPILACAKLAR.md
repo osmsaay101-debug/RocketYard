@@ -1027,14 +1027,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
     - [x] Derleme geçiyor.
 
-- [ ] **G-290** Gardiyanın düşmesi çok zor olsun — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-286-kurallar-denge
+- [x] **G-290** Gardiyanın düşmesi çok zor olsun — ✅ 2026-12-29 · Kişi 3 · b6cd0f68 · PR #248
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.cpp`, `DT_GuardRules`
   - **Sorun:** (2026-12-29, ekip) Kovalayan gardiyan çok sık tökezliyor: her kovalamada ilk seferinde kesin düşüyor, sonra birkaç saniyede bir %45 ihtimalle yine düşüyor.
   - **Yapılacak:** Kendiliğinden düşme çok ender olur; ihtimal ve aralık tablodan okunur. Oyuncunun kurduğu tuzakların etkisi ayrıca gözden geçirilir.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
-  - ⚠️ Kısmen: kovalama başına düşme ihtimali hesapla en çok %2 (tablodan); oyunda on kovalama sayılmadı.
+    - [x] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
+  - **Karar:** (2026-12-29, kullanıcı) Kendiliğinden düşme tamamen kalktı; 15 tam kovalamada hiç düşmedi. Oyuncunun yaptıkları yine düşürür.
 
 - [x] **G-305** Çanta 3 parçayla başlasın, sonuna kadar geliştirince 7, X-Ray çantasıyla 8 parça alsın — ✅ 2026-12-29 · Kişi 3 · adb9bd9a · PR #244
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `DT_ToolUpgrades`, `UI/` (çanta), `Core/RY_PersistTypes.h`

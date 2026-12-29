@@ -303,7 +303,6 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 		return;
 	}
 
-	const bool bWasAlreadyAlerted = bIsAlerted;
 	if (FriskTarget.IsValid())
 	{
 		EndFrisk();
@@ -315,11 +314,6 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 	ChaseTarget = Offender;
 	ChaseGiveUpTimer = 22.f;
 	WaypointPauseTimer = 0.f;
-	if (!bWasAlreadyAlerted)
-	{
-		bHasTrippedThisChase = false;
-		NextTripCheckTimer = FGuardRulesRow::Get().TripEvery.X;
-	}
 	RefreshTaserVisuals();
 }
 
@@ -1145,22 +1139,6 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		WaypointPauseTimer = TaseStunDuration;
 		StopChase();
 		return;
-	}
-
-	// G-290: very seldom he falls over his own feet
-	NextTripCheckTimer -= DeltaSeconds;
-	if (NextTripCheckTimer <= 0.f && Dist2D > TaseRange + 40.f)
-	{
-		const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-		NextTripCheckTimer = FMath::FRandRange(Rules.TripEvery.X, FMath::Max(Rules.TripEvery.X, Rules.TripEvery.Y));
-		if (!bHasTrippedThisChase && FMath::FRand() < Rules.TripChance)
-		{
-			bHasTrippedThisChase = true;
-			GetCharacterMovement()->StopMovementImmediately();
-			Multicast_PlayTripAndFall();
-			Tell(Target, TEXT("Gardiyan ayağına takılıp düştü! Şimdi kaç!"), ENotifySeverity::Success);
-			return;
-		}
 	}
 
 	WalkTo(Target->GetActorLocation(), ChaseMoveSpeed, TaseRange * 0.6f, DeltaSeconds);
