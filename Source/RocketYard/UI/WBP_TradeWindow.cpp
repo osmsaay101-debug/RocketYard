@@ -515,7 +515,7 @@ void UWBP_TradeWindow::RefreshOffer()
 		Texts.Set(Txt_BuyPrice, FString::Printf(TEXT("$%d"), G->Price));
 		Texts.Set(Txt_BuyNote, G->bTaken ? (Chosen == ABlackMarketShipBase::RocketChairId ? FString(TEXT("Rokette yer kalmadı (8/8)")) : FString(TEXT("Alındı")))
 			: bShort ? FString::Printf(TEXT("%s $%d eksik"), G->bFromVault ? TEXT("Kasada") : TEXT("Cebinde"), Missing)
-			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir"));
+			: FString(G->bFromVault ? TEXT("Kasadan ödenir") : TEXT("Cebinden ödenir")));
 		Txt_BuyNote->SetColorAndOpacity(bShort ? RYStyle::Bad : RYStyle::TextDim);
 		const ABlackMarketShipBase* Market = GetMarket();
 		const FString WhyNot = Market && !G->bTaken ? Market->GetLockReason(Stash, Chosen).ToString() : FString(); // G-239
