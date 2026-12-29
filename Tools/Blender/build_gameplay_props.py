@@ -1,6 +1,7 @@
 """Build the small interactive props used by the trade, quota, solitary, rocket and mini-game actors.
 
 Material slots carry the name of an existing Unreal material, which Tools/UE5/import_gameplay_update.py assigns.
+The solitary cell's door is made by build_solitary_door_g301.py.
 Units are metres, origin on the ground, front side facing +X (Unreal forward).
 
 Run: blender -b -P Tools/Blender/build_gameplay_props.py [-- --preview <folder>]
@@ -151,27 +152,6 @@ def cash_wad():
     p.finish()
 
 
-def solitary_door():
-    p = Prop("SM_SolitaryDoor")  # hinge at the origin, leaf along +Y
-    w, h = 1.36, 2.20
-    for y in (.035, w - .035):
-        p.box(DARK, (0, y, h / 2), (.07, .07, h))
-    for z in (.05, 1.02, h - .04):
-        p.box(DARK, (0, w / 2, z), (.06, w, .08))
-    for i in range(1, 9):
-        p.cyl(STEEL, (0, i * w / 9, h / 2), .018, h - .08, n=10)
-    p.box(DARK, (0, w - .16, 1.02), (.12, .26, .34), bevel=.012)
-    p.box(BRASS, (.065, w - .16, 1.06), (.02, .13, .16), bevel=.01)
-    p.box(BRASS, (-.065, w - .16, 1.06), (.02, .13, .16), bevel=.01)
-    p.cyl(DARK, (.078, w - .16, 1.08), .016, .01, (0, 90, 0))
-    p.cyl(DARK, (-.078, w - .16, 1.08), .016, .01, (0, 90, 0))
-    p.box(YELLOW, (.035, w / 2, 1.70), (.02, .62, .26))
-    p.box(YELLOW, (-.035, w / 2, 1.70), (.02, .62, .26))
-    for y in (-.2, 0, .2):
-        p.box(DARK, (.047, w / 2 + y, 1.70), (.01, .07, .27), (24, 0, 0), bevel=0)
-    p.finish()
-
-
 def washed_barrel():
     p = Prop("SM_WashedBarrel")
     n, h = 16, .80
@@ -221,5 +201,5 @@ def arm_table():
     p.finish()
 
 
-for fn in (trade_crate, quota_bin, cash_wad, solitary_door, washed_barrel, arm_table):
+for fn in (trade_crate, quota_bin, cash_wad, washed_barrel, arm_table):
     fn()

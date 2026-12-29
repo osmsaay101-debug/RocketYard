@@ -355,8 +355,11 @@ def Shack(tex):
         z = 2.275 - 1.75 * k * (0.85 + 0.15 * math.sin(6 * u + 1) * (1 if v > 0.5 else -0.6))
         return 2.4 + (v - 0.5) * 2 * (0.05 + 0.12 * k) + k * 0.045 * math.sin(u * 24 + 3 * v), -1.18 + (1.16 - 0.15 * k) * u + 0.07 * k, z
     a.shell(hung, 20, 8, 0.006, "net_red")
-    for j in range(6):
-        a.sphere(0.045, (2.52 if j % 2 else 2.28, -1.02 + 0.18 * j, 0.55 + 0.03 * (j % 3)), "float_w", (1, 1.3, 1), u=7, v=5)
+    for v in (0.0, 1.0):                                                           # G-300: a rope along each lower edge, the floats are threaded on it
+        a.tube([hung(0.02 + 0.96 * k / 12, v) for k in range(13)], 0.009, "rope", segs=4)
+        for u in (0.10, 0.30, 0.52, 0.72, 0.92) if v else (0.06, 0.24, 0.44, 0.64, 0.84):
+            x, y, z = hung(u, v)
+            a.sphere(0.045, (x, y, z - 0.012), "float_w", (1, 1.3, 1), u=9, v=6)
     a.finish(tex=tex, cam=(1.0, -0.8, 0.35))
     look("Fish_Shack_front", (5.2, 0.9, 1.7), (0, 0, 1.5), 26)
     look("Fish_Shack_back", (-5.5, 4.2, 1.8), (-1.2, 0.5, 1.4), 28)
@@ -488,8 +491,13 @@ def Scrap(tex):
             z = 0.455 + 0.10 * math.sin(PI * min(1, w * 1.25)) - (0.62 * max(0.0, w - 0.62)) / 0.4 * 0.42 + 0.02 * math.sin(15 * u + 3 * v)
             return 1.02 + 0.62 * (u - 0.5) * (1 + 0.25 * v) + 0.03 * math.sin(6 * v), y, z
         a.shell(net, 14, 10, 0.007, "net")
-        for j, (x, y, z) in enumerate(((0.86, -0.54, 0.60), (1.05, -0.62, 0.36), (1.22, -0.55, 0.57), (0.95, -0.17, 0.53), (1.18, -0.24, 0.55))):
-            a.sphere(0.055, (x, y, z), ("float_o", "float_w")[j % 2], (1.25, 1, 1), u=9, v=6)
+        def on_net(u, v, up):                                                      # a point above the net, square to it, on the side one sees
+            p, q, r = (Vector(net(*c)) for c in ((u, v), (u + 0.01, v), (u, v + 0.01)))
+            n = (q - p).cross(r - p).normalized()
+            return p + n * (up if n.z - n.y > 0 else -up)
+        a.tube([on_net(0.93, 0.04 + 0.92 * k / 14, 0.016) for k in range(15)], 0.009, "rope_old", segs=5)      # G-300: the floats sit on the net's rope and lie on the net
+        for j, v in enumerate((0.10, 0.27, 0.62, 0.78, 0.93)):
+            a.sphere(0.052, on_net(0.93, v, 0.046), ("float_o", "float_w")[j % 2], (1, 1, 1), u=10, v=7)
         for k in range(4):                                                         # a coil of rope in the bottom
             r = 0.15 - 0.018 * k
             a.tube([(1.62 + r * math.cos(g), 0.02 + r * math.sin(g), 0.115 + 0.022 * k + 0.004 * math.sin(3 * g)) for g in [2 * PI * j / 14 for j in range(14)]], 0.013, "rope_old", segs=5, closed=True)

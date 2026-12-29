@@ -1202,10 +1202,12 @@ def pallet(a):
         for x in (-0.74, 0.0, 0.74):
             for s in (-1, 1):
                 a.stud((x + a.u(-0.01, 0.01), y + s * 0.045, 0.161), (0, 0, 1), 0.010)
+    a.density = 0.6                                                                # hidden under the boards: the picture's room goes to the cloths
     for x in (-0.74, 0.0, 0.74):
         a.box((0.115, 1.68, 0.090), (x, 0, 0.070), "wood_dark", bevel=0.006)
     for y in (-0.76, 0.0, 0.76):
         a.box((1.68, 0.12, 0.025), (0, y, 0.0125), "wood_dark", bevel=0)
+    a.density = 1.0
     for sx in (-1, 1):
         for sy in (-1, 1):
             c = Vector((sx * 0.735, sy * 0.735, 0.163))                              # an iron plate, a ring in it, a sling that lies there
@@ -1229,7 +1231,23 @@ def pallet(a):
             a.stud((x, y, 0.166), (0, 0, 1), 0.010)
 
 
+def cloth(a, fn, us, vs, mat, hole=None, outward=None):
+    """Part.sheet with its front to the outside. All cloths here run round the load with u and from the top to the rim with v, and du x dv
+    of that is the INSIDE: the bake then takes the occlusion there, and a patch 16 mm over the cloth came out pitch black (G-302)."""
+    n = len(a.bm.faces)
+    a.sheet(fn, us[::-1], vs, mat, hole=hole)
+    a.bm.faces.ensure_lookup_table()
+    bad = 0
+    for f in a.bm.faces[n:]:
+        f.normal_update()
+        c = a.frame.inverted() @ f.calc_center_median()
+        bad += f.normal.dot(outward(c)) < -0.2
+    if bad > 0.15 * (len(a.bm.faces) - n):
+        raise RuntimeError("%s: %d of %d faces of a cloth look inside" % (mat, bad, len(a.bm.faces) - n))
+
+
 NET = [(0.045, 1.185), (0.16, 1.150), (0.38, 1.125), (0.64, 1.095), (0.84, 1.030), (0.935, 0.900), (0.945, 0.66), (0.935, 0.42), (0.955, 0.20), (0.985, 0.060), (1.035, 0.004)]
+NETS, SLANT = 14, 0.40                                                             # ropes each way, how far round they run
 
 
 def net(a):
@@ -1247,28 +1265,82 @@ def net(a):
         z += (0.06 * noise.noise((c * q * 2.2, s * q * 2.2, 7)) if 0.1 < v < 0.5 else 0)
         n = Vector((c * min(1, z < 1.0), s * min(1, z < 1.0), 0.25 if z < 1.0 else 1.0)).normalized()
         return Vector((r * c, r * s, max(0.0, z))) + n * lift
-    us, vs = [k / 40 for k in range(41)], [k / 20 for k in range(21)]
-    which = {}
-    for k in range(40):                                                            # three cloths sewn together
-        for j in range(20):
-            which[(k, j)] = "dv_greencloth" if 6 <= k < 17 else "dv_blue" if 26 <= k < 32 and j > 6 else "dv_canvas"
-    a.density = 0.8
+
+    def skin(u, v, lift=0.0):
+        """The cloth itself: it swells between the ropes, is drawn in under them and hangs in folds at the foot"""
+        x = SLANT * max(0.0, v) ** 0.8
+        p, q = (abs(math.sin(PI * NETS * (u + k * x))) for k in (-1, 1))
+        t = u * TAU
+        fold = noise.noise((math.cos(t) * 9, math.sin(t) * 9, v * 2.5 + 4))
+        k = min(1.0, max(0.0, (v - 0.08) / 0.12)) * min(1.0, (1.0 - v) / 0.06)
+        return base(u, v, lift + k * (0.030 * (p * q) ** 0.6 - 0.014 - 0.022 * abs(fold) * (0.35 + 0.9 * v)))
+    out = lambda c: Vector((c.x, c.y, 2.5 * max(0.0, c.z - 0.85)))
+    U, W = 84, 26
+    us, vs = [k / U for k in range(U + 1)], [k / W for k in range(W + 1)]
+    SEAMS = (6 / 40, 17 / 40, 26 / 40, 32 / 40)
+    LOW = 7 / 20                                                                   # the blue cloth begins here
+
+    def which(u, v):                                                               # three cloths sewn together
+        return "dv_greencloth" if SEAMS[0] <= u < SEAMS[1] else "dv_blue" if SEAMS[2] <= u < SEAMS[3] and v > LOW else "dv_canvas"
+    us, vs = sorted(set(us) | set(SEAMS)), sorted(set(vs) | {LOW})
+    a.density = 1.5
     for m in ("dv_canvas", "dv_greencloth", "dv_blue"):
-        a.sheet(base, us, vs, m, hole=lambda u, v: which[(int(u * 40), int(v * 20))] != m)
+        cloth(a, skin, us, vs, m, hole=lambda u, v: which(u, v) != m, outward=out)
     for u0, u1, v0, v1, m in ((0.03, 0.10, 0.56, 0.74, "dv_greencloth"), (0.52, 0.60, 0.66, 0.86, "cloth_red"), (0.22, 0.29, 0.60, 0.76, "dv_canvas"), (0.86, 0.95, 0.24, 0.40, "dv_blue")):
-        a.sheet(lambda u, v: base(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, 0.016), [k / 6 for k in range(7)], [k / 6 for k in range(7)], m)
+        rag = lambda u, v: (u0 + (u1 - u0) * (u + 0.05 * noise.noise((v * 4, u0 * 50, 1))), v0 + (v1 - v0) * (v + 0.05 * noise.noise((u * 4, u0 * 50, 5))))
+        a.density = 1.5
+        cloth(a, lambda u, v: skin(*rag(u, v), 0.007 - 0.006 * (max(abs(u - 0.5), abs(v - 0.5)) > 0.49)), [k / 8 for k in range(9)], [k / 8 for k in range(9)], m, outward=out)
+        a.density = 0.35
+        for i in range(5):                                                         # sewn on by hand
+            t = (i + 0.5) / 5
+            for (x0, y0), (x1, y1) in (((t, 0.10), (t + 0.03, -0.07)), ((t, 0.90), (t - 0.03, 1.07)), ((0.10, t), (-0.07, t + 0.03)), ((0.90, t), (1.07, t - 0.03))):
+                a.tube([skin(*rag(x0, y0), 0.010), skin(*rag(x1, y1), 0.006)], 0.0042, "dv_rope", segs=3)
+    for u0, m in zip(SEAMS, ("dv_greencloth", "dv_canvas", "dv_blue", "dv_canvas")):   # a hem over every join, and its stitches
+        top = LOW if u0 in SEAMS[2:] else 0.10
+        rows = [top + (0.985 - top) * k / 16 for k in range(17)]
+        a.density = 1.2
+        cloth(a, lambda u, v: skin(u0 + (u - 0.5) * 0.013, v, (0.001, 0.009, 0.009, 0.001)[round(u * 3)]), [0, 1 / 3, 2 / 3, 1], rows, m, outward=out)
+        a.density = 0.35
+        for i in range(12):
+            v = top + 0.03 + (0.94 - top) * i / 12
+            a.tube([skin(u0 - 0.0065, v, 0.006), skin(u0, v + 0.008, 0.0125), skin(u0 + 0.0065, v + 0.016, 0.006)], 0.0042, "dv_rope", segs=3)
+    a.density = 1.2
+    cloth(a, lambda u, v: skin(SEAMS[2] + (SEAMS[3] - SEAMS[2]) * u, LOW + (v - 0.5) * 0.030, (0.001, 0.009, 0.009, 0.001)[round(v * 3)]), [k / 10 for k in range(11)], [0, 1 / 3, 2 / 3, 1], "dv_blue", outward=out)
     a.density = 0.35
-    n = 14
     for s in (-1, 1):                                                              # the net's two ways, crossing on the cloth
-        for k in range(n):
-            a.tube([base((k / n + s * (0.40 * v ** 0.8)) % 1.0, v, 0.022 if s > 0 else 0.027) for v in [0.10 + 0.87 * i / 13 for i in range(14)]], 0.0135, "dv_rope", segs=4)
+        for k in range(NETS):
+            a.tube([base((k / NETS + s * (SLANT * v ** 0.8)) % 1.0, v, 0.016 if s > 0 else 0.024) for v in [0.10 + 0.87 * i / 13 for i in range(14)]], 0.0135, "dv_rope", segs=5)
     a.tube([base(k / 32, 0.965, 0.018) for k in range(32)], 0.019, "dv_rope", segs=5, closed=True)
     a.density = 1.0
     a.lathe([(0.05, 1.135), (0.085, 1.150), (0.060, 1.168), (0.080, 1.185), (0.045, 1.196)], (0, 0, 0), "dv_rope", segs=12)
     a.density = 0.35
     for k in range(4):                                                             # two thick ropes over all of it, from corner to corner
-        a.tube([base(k / 4 + 0.117 + 0.006 * math.sin(9 * v), v, 0.036) for v in [0.08 + 0.89 * q / 12 for q in range(13)]], 0.021, "dv_rope", segs=5)
+        a.tube([base(k / 4 + 0.117 + 0.006 * math.sin(9 * v), v, 0.036) for v in [0.08 + 0.89 * q / 12 for q in range(13)]], 0.021, "dv_rope", segs=6)
     a.density = 1.0
+
+
+def weathered(mat, pale, dirt):
+    """Cloth that lay in sun and rain: bleached fields, stains with an edge, fine creases in its relief"""
+    noise_ = lambda n, pos, k, scale, detail=5.0: n("ShaderNodeTexNoise", {"Vector": n("ShaderNodeVectorMath", {0: pos, 1: k}, operation="MULTIPLY"), "Scale": scale, "Detail": detail, "Roughness": 0.6})
+    span = lambda n, v, lo, hi, top: n("ShaderNodeMapRange", {"Value": v, "From Min": lo, "From Max": hi, "To Max": top})
+    overlay(mat, pale, lambda n, pos: span(n, noise_(n, pos, (1, 1, 1), 2.6), 0.48, 0.66, 0.55))
+    overlay(mat, dirt, lambda n, pos: span(n, noise_(n, pos, (1.0, 1.0, 0.55), 4.2, 9.0), 0.585, 0.612, 0.42))
+    nt = kit._material(mat).node_tree
+    b = next(x for x in nt.nodes if x.type == "BUMP")
+    geo = next(x for x in nt.nodes if x.type == "NEW_GEOMETRY")
+
+    def n(t, ins, **props):
+        x = nt.nodes.new(t)
+        for k, v in props.items():
+            setattr(x, k, v)
+        for k, v in ins.items():
+            nt.links.new(v, x.inputs[k]) if hasattr(v, "is_output") else setattr(x.inputs[k], "default_value", v)
+        return x.outputs[0]
+    h = b.inputs["Height"].links[0].from_socket
+    for k, scale, deep in (((1.0, 1.0, 0.45), 5.0, 2.6), ((0.7, 0.7, 1.0), 11.0, 1.3)):    # ridged noise: long creases, short ones across
+        r = n("ShaderNodeMath", {0: n("ShaderNodeMath", {0: noise_(n, geo.outputs["Position"], k, scale, 2.0), 1: 0.5}, operation="SUBTRACT")}, operation="ABSOLUTE")
+        h = n("ShaderNodeMath", {0: h, 1: n("ShaderNodeMapRange", {"Value": r, "From Min": 0.0, "From Max": 0.09, "To Min": deep, "To Max": 0.0})}, operation="ADD")
+    nt.links.new(h, b.inputs["Height"])
 
 
 def chute_pt(u, v):
@@ -1288,12 +1360,12 @@ def chute(a):
     us, vs = [k / 4 for k in range(5)], [0, 0.12, 0.27, 0.43, 0.59, 0.74, 0.87, 1.0]
     for i, m in enumerate(GORES):
         a.begin("gore%d" % i)
-        a.sheet(chute_pt, us, vs, m)
+        cloth(a, chute_pt, us, vs, m, outward=lambda c: c - Vector((0, 0, 2.44)))
         a.tube([chute_pt(0, v) + Vector((0, 0, 0.006)) for v in vs], 0.016, "dv_rope", segs=4)
         a.tube([chute_pt(u, 1) for u in us], 0.013, "dv_rope", segs=4)
         if i in (0, 2, 3):                                                         # mended
             c, m2 = ((0.55, 0.55), "dv_blue") if i == 0 else ((0.45, 0.78), "dv_greencloth") if i == 2 else ((0.5, 0.40), "cloth_red")
-            a.sheet(lambda u, v: (lambda q: q + (q - Vector((0, 0, 2.44))).normalized() * 0.020)(chute_pt(c[0] + (u - 0.5) * 0.42, c[1] + (v - 0.5) * 0.19)), [k / 4 for k in range(5)], [k / 4 for k in range(5)], m2)
+            cloth(a, lambda u, v: (lambda q: q + (q - Vector((0, 0, 2.44))).normalized() * 0.008)(chute_pt(c[0] + (u - 0.5) * 0.42, c[1] + (v - 0.5) * 0.19)), [k / 4 for k in range(5)], [k / 4 for k in range(5)], m2, outward=lambda c: c - Vector((0, 0, 2.44)))
     a.begin("line")
     a.density = 0.4
     p = chute_pt(0, 1)
@@ -1323,7 +1395,7 @@ def chute_down(a):
     us, vs = [k / N for k in range(N + 1)], [0.03, 0.12, 0.22, 0.32, 0.42, 0.52, 0.62, 0.72, 0.81, 0.90, 1.0]
     a.density = 0.6
     for i, m in enumerate(sorted(set(GORES))):
-        a.sheet(fn, us, vs, m, hole=lambda u, v: GORES[int(u * 12) % 6] != m)
+        cloth(a, fn, us, vs, m, hole=lambda u, v: GORES[int(u * 12) % 6] != m, outward=lambda c: UP)
     a.density = 0.4
     for k in range(12):
         a.tube([fn(k / 12, v) + UP * 0.008 for v in vs[:-1]] + [fn(k / 12, 0.97) + UP * 0.012], 0.013, "dv_rope", segs=4)
@@ -1357,6 +1429,8 @@ def drop():
         a.density = 1.0
         fn(a)
     ticking("dv_mattress", "#3F5C7C", 0.075)
+    for m, pale, dirt in (("dv_canvas", "#B9AB86", "#54462F"), ("dv_greencloth", "#7F8B62", "#33351F"), ("dv_blue", "#7D98A8", "#2F3A40"), ("cloth_red", "#B9654F", "#4F2A22")):
+        weathered(m, pale, dirt)
     a.bake(int(2048 * Q), 24 if Q == 1 else 6)
     see(a)
     I = Matrix.Identity(4)
@@ -1370,6 +1444,14 @@ def drop():
     obs["ChuteDown"].location = (-0.3, 2.4, 0)
     obs["Net"].location, obs["Flare"].location = (0, -2.2, 0), (1.1, 0.0, 0.0)
     picture("drop_ground", [obs["Pallet"], obs["Net"], obs["ChuteDown"], obs["Flare"]], (5.2, 0.8, 1.9), (0, 0.1, 0.3), 55, (1300, 800))
+    if "near" in ARG:                                                              # the load from its four sides, the chutes from above
+        obs["Net"].location = (0, 0, 0.16)
+        for k in range(4):
+            t = k * PI / 2 + 0.35
+            picture("drop_side%d" % (k + 1), [obs["Pallet"], obs["Net"]], (3.1 * math.cos(t), 3.1 * math.sin(t), 1.5), (0, 0, 0.68), 42, (900, 800))
+        obs["ChuteDown"].location = (0, 0, 0)
+        picture("drop_down", [obs["ChuteDown"]], (2.6, 1.2, 2.2), (0, 0, 0.1), 50, (900, 700))
+        picture("drop_chute", [obs["Chute"]], (3.6, 1.6, 6.9), (0, 0, 4.3), 50, (900, 700))
     obs["Flare"].location = (0, 0, 0)
     picture("drop_flare", [obs["Flare"]], (0.22, 0.20, 0.17), (0, 0, 0.01), 50, (700, 500))
 
