@@ -1103,7 +1103,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Danslar yeni bedende bozulmuyor.
     - [ ] Kullanıcı görünüşü onayladı.
 
-- [ ] **G-296** Satıcıların yüzü ışıktan patlamasın, kafa lambası yakın duvarı bembeyaz yapmasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-296-isik-gokyuzu
+- [x] **G-296** Satıcıların yüzü ışıktan patlamasın, kafa lambası yakın duvarı bembeyaz yapmasın — ✅ 2026-12-29 · Kişi 3 · 0afeed3e · PR #246
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** gemilerdeki lambalar, `Player/` (kafa lambası)
   - **Sorun:** (2026-12-29, ekip) Hippi, Kara Borsa ve dansöz gemisinde satıcının yüzü bembeyaz. Kafa lambası yakındaki duvarda aynı şeyi yapıyor.
   - **Yapılacak:** Tezgâh ışıkları ve kafa lambasının yakın mesafedeki parlaklığı ayarlanır.
@@ -1111,7 +1111,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Her satıcının yüzü tezgâhın önünden seçiliyor.
     - [x] Duvarın dibinde kaya dokusu görünüyor, uzağı da hâlâ aydınlatıyor.
 
-- [ ] **G-297** Gökyüzü: ayrıntılı yıldızlar, tek güneş, düzgün deniz kenarı — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-296-isik-gokyuzu
+- [x] **G-297** Gökyüzü: ayrıntılı yıldızlar, tek güneş, düzgün deniz kenarı — ✅ 2026-12-29 · Kişi 3 · 0afeed3e · PR #246
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/IslandAtmosphereController.*`, `Escape/RocketFlightView.cpp`
   - **Sorun:** (2026-12-29, ekip) Yıldızlar düz beyaz kare. Gökte iki güneş var, alttaki fazla. Akşam "Multiple directional lights…" uyarısı çıkıyor. Uzaya çıkarken denizin kenarı düz çizgi.
   - **Yapılacak:** Yıldızlar parıltılı ve farklı boyda olur. Alttaki güneş kalkar, tepedeki kalır. Güneş ve ay ışığının önceliği ayrılır, uyarı kalkar. Kaçış sahnesinde ufuk yumuşar.
