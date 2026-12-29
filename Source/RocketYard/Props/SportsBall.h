@@ -62,8 +62,7 @@ public:
 	void GetThrow(const ACH_Prisoner* Thrower, float Charge, FVector& OutFrom, FVector& OutVelocity) const;
 	FVector GetKick(const ACH_Prisoner* Kicker, float Charge) const;
 
-	/** Server: to this team-mate, before him when he runs; out of the hands to his chest, with the foot along the ground or (bHigh) over the others.
-	 *  To null: a touch forward */
+	/** Server: to this team-mate, before him when he runs; out of the hands to his chest, with the foot along the ground or (bHigh) over the others */
 	void PassTo(ACH_Prisoner* From, ACH_Prisoner* To, bool bHigh);
 	/** Server: who gave the pass out of which this one plays, as long as nobody else has touched it */
 	ACH_Prisoner* GetAssist(const ACH_Prisoner* Scorer) const;
@@ -133,10 +132,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float SoftShotSpeed = 1250.f;
 
-	/** G-188: a touch forward when there is nobody to pass to */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
-	float TouchSpeed = 780.f;
-
 	/** G-188: so fast a rolling pass still is when it gets there, and how fast one out of the hands flies (cm/s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float PassArrival = 480.f;
@@ -146,10 +141,6 @@ public:
 	/** G-188: whoever a pass out of the hands is meant for catches it this near (cm) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float CatchRange = 125.f;
-
-	/** G-188: how firmly a football stays at the feet of who runs with it (1/s) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
-	float CloseControl = 8.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball|Play")
 	float MinThrowSpeed = 280.f;
@@ -216,10 +207,8 @@ private:
 	/** A ball that has grown since it was placed starts on the ground, not in it */
 	void RiseFromGround();
 	bool CanKeepHolding(const ACH_Prisoner* Holder) const;
-	/** Bodies push, carry along and stop the ball */
+	/** Bodies push, roll and stop the ball */
 	void TouchBodies();
-	/** G-188: the football goes along at the feet of whoever runs with it */
-	void KeepAtFeet(float DeltaSeconds);
 	/** G-188: a pass on its way: bends a little to whom it is meant for; one out of the hands ends in his */
 	void TickPass(float DeltaSeconds);
 	bool CanCatch(const ACH_Prisoner* Who) const;
@@ -276,8 +265,7 @@ private:
 	bool TickLob(float DeltaSeconds);
 	double NextSoundTime = 0.0;
 
-	/** G-188, server: whose feet it is at; a pass, who gave it and when */
-	TWeakObjectPtr<ACH_Prisoner> Dribbler;
+	/** G-188, server: a pass, who gave it, whom it is for and when */
 	TWeakObjectPtr<ACH_Prisoner> PassFrom;
 	TWeakObjectPtr<ACH_Prisoner> PassFor;
 	double PassAt = -100.0;

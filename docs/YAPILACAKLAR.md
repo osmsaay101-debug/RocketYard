@@ -1184,9 +1184,10 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-29, kullanıcı) "futbolda top sürme kalksın". Top koşanın ayağına yapışıyor, sağ tık da topu öne sürüyor (G-188).
   - **Yapılacak:** Top ayağa yapışmaz. Sağ tık yalnız takım arkadaşına pas verir, yanında kimse yoksa bir şey yapmaz. Topa yürüyünce eskisi gibi yuvarlanır.
   - **Bitti sayılır:**
-    - [ ] Ayağa yapışma ve sağ tıkla sürme kodda ve ekrandaki yazıda yok.
-    - [ ] Derleme geçiyor.
+    - [x] Ayağa yapışma ve sağ tıkla sürme kodda ve ekrandaki yazıda yok.
+    - [x] Derleme geçiyor.
     - [ ] Kullanıcı oyunda denedi.
+  - ⚠️ Kısmen: main'de; oyunda denenmedi, kullanıcının denemesi bekleniyor.
 
 ##### Bunlar bitince hatırlatılacak
 
