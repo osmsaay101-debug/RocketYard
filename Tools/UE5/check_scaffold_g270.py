@@ -165,7 +165,7 @@ def check_way():
             ring.append((r * math.cos(last) - 100 * math.sin(last), r * math.sin(last) + 100 * math.cos(last)))
             z, stops = walk(ring, decks[d])
             check("round deck %d, %d cm from the middle" % (d, r), not stops and abs(z - decks[d]) < 6, "feet at %.0f %s" % (z, stops))
-        z, stops = walk([(505, -140), (400, -140)], decks[d])
+        z, stops = walk([(505, -140), (395, -100)], decks[d])
         check("from the landing onto deck %d" % d, not stops and abs(z - decks[d]) < 6, str(stops))
     for d, angle, reach in ((1, 90.0, 235.0), (2, 45.0, 272.0), (3, 0.0, 200.0)):
         out = [(q * math.cos(math.radians(angle)), q * math.sin(math.radians(angle))) for q in (395.0, reach)]

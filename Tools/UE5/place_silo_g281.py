@@ -20,13 +20,13 @@ V, R = unreal.Vector, unreal.Rotator
 WARM, NIGHT = unreal.LinearColor(1.0, 0.62, 0.30), unreal.LinearColor(0.50, 0.66, 1.0)
 # label: place, candelas, reach (cm), colour. None throws shadows
 LIGHTS = {
-    # the four lantern posts round the pad, which only glowed until now
-    "G281_PostLight_1": ((-2252, 9548, 290), 16.0, 1300.0, WARM),
-    "G281_PostLight_2": ((-1348, 9548, 290), 16.0, 1300.0, WARM),
-    "G281_PostLight_3": ((-2252, 10452, 290), 16.0, 1300.0, WARM),
-    "G281_PostLight_4": ((-1348, 10452, 290), 16.0, 1300.0, WARM),
+    # before the four lantern posts round the pad, which only glowed until now; not at the glass, the post itself would burn out
+    "G281_PostLight_1": ((-2110, 9690, 330), 14.0, 1500.0, WARM),
+    "G281_PostLight_2": ((-1490, 9690, 330), 14.0, 1500.0, WARM),
+    "G281_PostLight_3": ((-2110, 10310, 330), 14.0, 1500.0, WARM),
+    "G281_PostLight_4": ((-1490, 10310, 330), 14.0, 1500.0, WARM),
     # what falls in from the crater: the walls above the lanterns
-    "G281_Crater_1": ((-1800, 10000, 1500), 60.0, 2600.0, NIGHT),
+    "G281_Crater_1": ((-1800, 10000, 1500), 190.0, 3000.0, NIGHT),
 }
 OLD = {"RocketSilo_Light_CavernL": 500.0}                                           # lumens; it stood among the planks and burnt them out
 

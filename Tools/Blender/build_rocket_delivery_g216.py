@@ -505,8 +505,9 @@ def scaffold(look=True):
             it.append(run(pick(("railA", "tubeA")), m + UP * (z - 0.17), m + UP * (z + high)))
 
     for lv, z in enumerate(DECKS):
-        for g in (-22.5, 22.5 + 45 * BAYS[lv][-1]):                                # across both ends of the deck
-            a, b = polar(IN / math.cos(PI / 8), g, 0), polar(OUTER / math.cos(PI / 8), g, 0)
+        for g, side in ((-22.5, -1), (22.5 + 45 * BAYS[lv][-1], 1)):                # across both ends of the deck, on the posts' far side: one turns in from the stairs there
+            off = polar(0.08, g + 90 * side, 0)
+            a, b = polar(IN / math.cos(PI / 8), g, 0) + off, polar(OUTER / math.cos(PI / 8), g, 0) + off
             it.append(run("tubeB", a + UP * (z - 0.175), b + UP * (z - 0.175)))
             rail(a, b, z, stand=False)
         for k in BAYS[lv]:
@@ -561,7 +562,7 @@ def scaffold(look=True):
     for z in HALF:
         rail((4.62, 1.95), (6.55, 1.95), z, stand=False)
         rail((6.55, 0.85), (6.55, 1.95), z, stand=False)
-        rail((4.60, 0.88), (4.60, 1.90), z)
+        rail((4.57, 0.88), (4.57, 1.90), z)
     for z in DECKS:
         rail((4.62, -1.95), (6.55, -1.95), z, stand=False)
         rail((6.55, -1.95), (6.55, -0.85), z, stand=False)
