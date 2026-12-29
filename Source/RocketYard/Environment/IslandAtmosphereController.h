@@ -103,6 +103,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Refs")
 	TObjectPtr<AStaticMeshActor> NightStarDome;
 
+	/** G-309: a film scene has a sky of its own, at once and for as long as it wants; AutoRuntime gives the sky back to the clock, at once too */
+	void SetSceneSky(EIslandAtmospherePreset Preset);
+
 	/** 0 no stars in the sky .. 1 all of them */
 	float GetStarLight() const { return StarLight; }
 
@@ -128,6 +131,9 @@ private:
 		bool bShowMoon = false;
 		bool bShowStars = false;
 	};
+
+	EIslandAtmospherePreset SceneSky = EIslandAtmospherePreset::AutoRuntime;
+	bool bSkyJumps = false;
 
 	void CacheLevelActors();
 	FAtmosphereTarget ComputeTargetForState(EDayPhase Phase, float TimeRemaining) const;

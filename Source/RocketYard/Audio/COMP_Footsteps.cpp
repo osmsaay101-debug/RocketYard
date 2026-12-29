@@ -229,6 +229,14 @@ FName UCOMP_Footsteps::ResolveSurface(const FHitResult& Hit, FString* OutDescrip
 	return FootstepSet->DefaultSurface;
 }
 
+void UCOMP_Footsteps::PlayStep(const FVector& At, float Speed)
+{
+	if (FootstepSet && GetWorld() && GetWorld()->GetNetMode() != NM_DedicatedServer)
+	{
+		PlaySurfaceStep(At, FMath::GetMappedRangeValueClamped(FVector2D(150.f, FootstepSet->RunSpeed), FVector2D(FootstepSet->WalkVolume, FootstepSet->RunVolume), Speed), 1.f);
+	}
+}
+
 void UCOMP_Footsteps::HandleFootPlant(bool bLeftFoot)
 {
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());

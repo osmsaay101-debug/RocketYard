@@ -30,8 +30,9 @@ namespace
 	const TCHAR* const GuideSection = TEXT("/Script/RocketYard.Guide");
 
 	/** The first one that is not done and fits the moment is on the card */
-	enum EGuideStep : int32 { Walk, Evening, Hide, Night, Market, Quota, Work, Rocket, Chair, NumGuideSteps };
+	enum EGuideStep : int32 { Letter, Lock, Walk, Evening, Hide, Night, Market, Quota, Work, Rocket, Chair, NumGuideSteps };
 	const struct { const TCHAR* Id; const TCHAR* Title; } GuideSteps[NumGuideSteps] = {
+		{ TEXT("Letter"), TEXT("MEKTUP") }, { TEXT("Lock"), TEXT("KİLİT") },
 		{ TEXT("Walk"), TEXT("YÜRÜ") }, { TEXT("Evening"), TEXT("AKŞAM") }, { TEXT("Hide"), TEXT("KAÇAK EŞYA") }, { TEXT("Night"), TEXT("GECE") },
 		{ TEXT("Market"), TEXT("KARA BORSA") }, { TEXT("Quota"), TEXT("KOTA") }, { TEXT("Work"), TEXT("İŞ") }, { TEXT("Rocket"), TEXT("ROKET") },
 		{ TEXT("Chair"), TEXT("SANDALYE") } };
@@ -167,6 +168,8 @@ FString UWBP_Guide::WordsOf(int32 Step) const
 	const AGS_IslandState* Island = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
 	switch (Step)
 	{
+	case Letter: return TEXT("Yatağının üstünde bir mektup var. Ona bakıp [E] ile oku.");
+	case Lock: return TEXT("Artık kilit açmayı biliyorsun. Hücre kapısındaki kilide bak, [E] ile aç.");
 	case Walk: return TEXT("[W] [A] [S] [D] ile yürü, [SHIFT] ile koş.");
 	case Evening: return TEXT("Gündüz bitti. Kapı kapanmadan köprüden koğuş adasına geç.");
 	case Hide: return TEXT("Çantanda kaçak eşya var, [TAB] ile bak. Akşam köprüdeki X-Ray'den geçir, gece tekneye sat.");
@@ -190,8 +193,11 @@ bool UWBP_Guide::Fits(int32 Step, const ACH_Prisoner* Me) const
 	}
 	const bool bDay = Island->CurrentPhase == EDayPhase::Day, bNight = Island->CurrentPhase == EDayPhase::Night;
 	const APS_Prisoner* Mine = Me->GetPlayerState<APS_Prisoner>();
+	const bool bInCell = Me->GetStashComponent() && Me->GetStashComponent()->bIsInSolitaryCell;
 	switch (Step)
 	{
+	case Letter: return bInCell && Mine && !Mine->bKnowsLocks;
+	case Lock: return bInCell && Mine && Mine->bKnowsLocks;
 	case Walk: return true;
 	case Evening: return Island->CurrentPhase == EDayPhase::EveningBridgeCheck;
 	case Hide: return Me->GetStashComponent() && Me->GetStashComponent()->HasContraband();
@@ -221,6 +227,8 @@ bool UWBP_Guide::IsDone(int32 Step, const ACH_Prisoner* Me, const APC_PrisonerCo
 	const bool bAtDorm = AGM_PrisonIsland::IsOnDormIsland(Me->GetActorLocation());
 	switch (Step)
 	{
+	case Letter: return Mine->bKnowsLocks;
+	case Lock: return Mine->bKnowsLocks && Me->GetStashComponent() && !Me->GetStashComponent()->bIsInSolitaryCell;
 	case Evening: return bAtDorm && Island->CurrentPhase == EDayPhase::EveningBridgeCheck;
 	case Hide: return Did.Goods + Did.Gems > 0 || (bAtDorm && Island->CurrentPhase == EDayPhase::Night && Fits(Hide, Me));
 	case Night: return Island->CurrentPhase == EDayPhase::Night && AGM_PrisonIsland::IsOnDormPier(Me->GetActorLocation());

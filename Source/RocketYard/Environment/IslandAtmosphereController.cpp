@@ -252,7 +252,11 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 		return;
 	}
 
-	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
+	if (SceneSky != EIslandAtmospherePreset::AutoRuntime)
+	{
+		Target = ComputeTargetForPreset(SceneSky);
+	}
+	else if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
 	{
 		Target = ComputeTargetForPreset(PreviewPreset);
 	}
@@ -265,8 +269,15 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 		Target = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Noon);
 	}
 
-	ApplyAtmosphere(Target, DeltaTime, !bStateInitialized);
+	ApplyAtmosphere(Target, DeltaTime, !bStateInitialized || bSkyJumps);
+	bSkyJumps = false;
 	UpdateSearchlights(DeltaTime, CurrentState.NightLightAlpha);
+}
+
+void AIslandAtmosphereController::SetSceneSky(EIslandAtmospherePreset Preset)
+{
+	bSkyJumps |= SceneSky != Preset;
+	SceneSky = Preset;
 }
 
 AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::ComputeTargetForPreset(EIslandAtmospherePreset Preset) const

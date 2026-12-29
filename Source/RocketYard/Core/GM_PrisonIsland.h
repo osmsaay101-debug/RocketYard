@@ -134,6 +134,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void SendToSolitary(ACH_Prisoner* Prisoner);
 
+	/** G-309, server: the number of his own cell, 0: there is none */
+	int32 FindCellNumber(const ACH_Prisoner* Prisoner);
+	/** G-310, server: he has just come off the ship and is shut into his cell; no punishment, but the lock is his first job */
+	void LockInNewcomer(ACH_Prisoner* Prisoner);
+
 	/** Free spot in the dorm corridor where a fainted prisoner wakes up */
 	FVector GetDormWakeLocation() const;
 

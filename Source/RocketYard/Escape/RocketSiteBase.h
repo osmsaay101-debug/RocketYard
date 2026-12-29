@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/RocketYardTypes.h"
+#include "Escape/RocketEnding.h"
 #include "Escape/RocketFlight.h"
 #include "Tactile/RYTactileFX.h"
 #include "RocketSiteBase.generated.h"
@@ -148,7 +149,12 @@ public:
 	float GetFlightHeight() const { return static_cast<float>(Flight.Height); }
 	/** It is out of sight */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	bool IsFlightOver() const { return FlightSeconds >= FRocketFlightRow::Get().Total(); }
+	bool IsFlightOver() const { return FlightSeconds >= RYEnding::Total(Ending, FRocketFlightRow::Get()); }
+	/** G-312: how it ends, known from the ignition on */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	ERYRocketEnding GetEnding() const { return Ending; }
+	/** What flies, in pieces that hold together: a part with the small things on it, the frame, the floor */
+	TArray<TArray<UStaticMeshComponent*>> GetPieces() const;
 	const FRYFlightState& GetFlight() const { return Flight; }
 
 	/** On the rocket's floor or in the air right above it */
@@ -320,6 +326,11 @@ protected:
 	/** The server's clock (AGameStateBase::GetServerWorldTimeSeconds) when the motors were lit; below 0: not yet */
 	UPROPERTY(Replicated)
 	double LaunchedAt = -1.0;
+	/** G-312: the server decides at the ignition: is everybody in it? */
+	UPROPERTY(Replicated)
+	ERYRocketEnding Ending = ERYRocketEnding::None;
+	ERYRocketEnding FindEnding() const;
+	bool bEndingShown = false;
 	/** This machine's own: it runs on smoothly and is drawn towards the server's */
 	double FlightSeconds = -1.0;
 	FRYFlightState Flight;

@@ -5,6 +5,8 @@
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
+#include "Intro/CellLetter.h"
 #include "Core/RYMatchStats.h"
 #include "Core/DormLayout.h"
 #include "Engine/World.h"
@@ -28,6 +30,7 @@ namespace
 	constexpr float DoorWidth = 136.f;
 	const FVector OutsideFromHinge(135.f, -68.f, 92.f);  // G-153: in front of the doorway
 	constexpr float SentenceSeconds = 60.f;
+	constexpr float WelcomeSeconds = 180.f; // G-309: a new one reads the letter first
 	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
 	const FVector LockSpot(-21.f, -110.f, 108.f); // the keyway's face on the inside of the door; farther out the post of the fixed bars hides it
@@ -185,6 +188,7 @@ void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ASolitaryCell, LastPicker);
 	DOREPLIFETIME_CONDITION(ASolitaryCell, Number, COND_InitialOnly);
 	DOREPLIFETIME(ASolitaryCell, bLocked);
+	DOREPLIFETIME(ASolitaryCell, bWelcome);
 	DOREPLIFETIME(ASolitaryCell, SecondsLeft);
 	DOREPLIFETIME(ASolitaryCell, Sitting);
 	DOREPLIFETIME(ASolitaryCell, PinClicks);
@@ -243,7 +247,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	}
 	if (NumSitting == 0)
 	{
-		OpenDoor(TEXT("Cezan bitti, kapı açıldı."));
+		OpenDoor(bWelcome ? TEXT("Gardiyan kapıyı açtı. Haydi işe!") : TEXT("Cezan bitti, kapı açıldı."));
 		return;
 	}
 	// G-153: everybody has his own time: whoever is due goes, the door stays shut for the others
@@ -301,12 +305,30 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const int32 Confiscated = Stash->ConfiscateContraband();
 	RYStats::Add(Prisoner, ERYStat::Caught); // G-173
+	bWelcome = false;
 	PutInside(Prisoner, SentenceSeconds);
 
 	const int32 Seconds = FMath::CeilToInt(SentenceSeconds);
 	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
 		? FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara), %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Number, Confiscated, Seconds)
 		: FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara). Kilidi kurcala ya da %d sn bekle."), Number, Seconds), ENotifySeverity::Danger);
+}
+
+void ASolitaryCell::WelcomeIn(ACH_Prisoner* Prisoner)
+{
+	if (!HasAuthority() || !IsValid(Prisoner) || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->bIsInSolitaryCell)
+	{
+		return;
+	}
+	bWelcome = true;
+	PutInside(Prisoner, WelcomeSeconds);
+	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), TEXT("Burası senin hücren. Yatağın üstünde bir mektup var."), ENotifySeverity::Info);
+}
+
+bool ASolitaryCell::KnowsLocks(const ACH_Prisoner* Prisoner)
+{
+	const APS_Prisoner* PS = Prisoner ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	return !PS || PS->bKnowsLocks || !ACellLetter::LockWantsSkill();
 }
 
 float ASolitaryCell::GetSentence()
@@ -348,6 +370,7 @@ void ASolitaryCell::PutInside(ACH_Prisoner* Prisoner, float Seconds)
 void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* Opener)
 {
 	bLocked = false;
+	bWelcome = false;
 	SecondsLeft = 0;
 	UpdateDoorInteraction();
 	// G-04: in the same frame: no more lock input once the door is open
@@ -404,6 +427,12 @@ void ASolitaryCell::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
+	if (!KnowsLocks(Prisoner))
+	{
+		Tell(Player, TEXT("Kilit nasıl açılır bilmiyorsun. Önce yatağın üstündeki mektubu oku."), ENotifySeverity::Warning);
+		return;
+	}
+
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
 	if (Tactile && Tactile->GetActiveStation() != this) // already picking: a second [E] must not start over
 	{
@@ -416,6 +445,10 @@ FText ASolitaryCell::GetInteractPrompt_Implementation() const
 	// G-04: only the prisoner inside sees the lock; for everybody else the door is just a door
 	const APlayerController* Local = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const int32 Index = FindInmate(Local ? Cast<ACH_Prisoner>(Local->GetPawn()) : nullptr);
+	if (bLocked && Index != INDEX_NONE && ACellLetter::LockWantsSkill() && !KnowsLocks(Sitting[Index].Who))
+	{
+		return INVTEXT("[E] Kilit");
+	}
 	return bLocked && Index != INDEX_NONE && Sitting[Index].Seconds > 0 && IsLocalPlayerInside()
 		? FText::FromString(FString::Printf(TEXT("[E] Hücre Kilidini Kurcala (%d sn)"), Sitting[Index].Seconds))
 		: FText::GetEmpty();
@@ -554,7 +587,7 @@ bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	Out.Status = FText::FromString(Lock->Outcome == 2 ? FString(TEXT("Maymuncuk kırıldı!"))
 		: bNear ? FString(TEXT("Titriyor, şimdi bırak!"))
 		: Lock->bLock ? FString::Printf(TEXT("Zorladın! %d/%d"), Lock->Miss, RYLockPick::MaxMiss)
-		: FString::Printf(TEXT("Cezan: %d sn"), Index != INDEX_NONE ? Sitting[Index].Seconds : 0));
+		: FString::Printf(TEXT("%s: %d sn"), bWelcome ? TEXT("Kapı açılır") : TEXT("Cezan"), Index != INDEX_NONE ? Sitting[Index].Seconds : 0));
 	return true;
 }
 

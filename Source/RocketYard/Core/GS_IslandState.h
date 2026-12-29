@@ -7,6 +7,7 @@
 #include "Core/RYEconomy.h"
 #include "GS_IslandState.generated.h"
 
+class UCOMP_Intro;
 class UCOMP_PreGame;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIslandPhaseChanged, EDayPhase, NewPhase);
@@ -42,6 +43,10 @@ public:
 	/** G-170: the preparation before the first day, in which the players say that they are ready */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|State")
 	TObjectPtr<UCOMP_PreGame> PreGame;
+
+	/** G-309: the arrival by ship, between the preparation and the first day */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|State")
+	TObjectPtr<UCOMP_Intro> Intro;
 
 	/** G-170: the first day has not begun: the clock, the bridge and the quota wait */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|State")

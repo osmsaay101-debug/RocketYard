@@ -47,6 +47,9 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> StepAttenuation;
 
+	/** G-309: a step of somebody without a character's movement (a figure in a film scene) */
+	void PlayStep(const FVector& At, float Speed);
+
 	/** The ground under a point: one of FootstepSet's surface names */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Footsteps")
 	FName GetSurfaceAt(const FVector& WorldLocation) const;

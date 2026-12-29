@@ -5,6 +5,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/RocketYardTypes.h"
 #include "UI/RYWindow.h"
+#include "Intro/CellLetter.h"
 #include "PC_PrisonerController_K2.generated.h"
 
 class ACaveWorkNode;
@@ -165,6 +166,14 @@ public:
 	/** The player says for himself that he is ready, or not any more */
 	UFUNCTION(Server, Reliable, Category = "RocketYard|PreGame")
 	void Server_SetReady(bool bReady);
+
+	/** G-310: the letter he has just picked up, before his eyes. bLearnt: it has taught him to pick locks */
+	UFUNCTION(Client, Reliable)
+	void Client_OpenLetter(ERYLetter Letter, bool bLearnt);
+
+	/** G-309: he has seen enough of the arrival; it ends when everybody says so */
+	UFUNCTION(Server, Reliable, Category = "RocketYard|PreGame")
+	void Server_SkipIntro();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ToggleInventoryUI();

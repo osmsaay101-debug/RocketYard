@@ -8,6 +8,7 @@ void APS_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(APS_Prisoner, PrisonerNumber);
+	DOREPLIFETIME(APS_Prisoner, bKnowsLocks);
 	DOREPLIFETIME(APS_Prisoner, Stats); // G-173. Not in CopyProperties: the next match begins at 0; a rejoin gets them in AGM_PrisonIsland::AttachRecord
 }
 
@@ -34,6 +35,7 @@ void APS_Prisoner::SetPendingRecord(const FRYPrisonerRecord& InRecord)
 	PrisonerNumber = InRecord.PrisonerNumber;
 	LookIndex = InRecord.LookIndex;
 	CellNumber = InRecord.CellNumber;
+	bKnowsLocks |= InRecord.bKnowsLocks;
 }
 
 FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash) const
@@ -45,6 +47,7 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 	Out.PrisonerNumber = PrisonerNumber;
 	Out.LookIndex = LookIndex;
 	Out.CellNumber = CellNumber;
+	Out.bKnowsLocks = bKnowsLocks;
 	Out.Stats = Stats; // G-173
 	if (LiveStash && !bRecordPending)
 	{
@@ -114,6 +117,7 @@ void APS_Prisoner::CopyProperties(APlayerState* PlayerState)
 		Target->PrisonerNumber = PrisonerNumber;
 		Target->LookIndex = LookIndex;
 		Target->CellNumber = CellNumber;
+		Target->bKnowsLocks = bKnowsLocks;
 		Target->Avatar = Avatar;
 		Target->JoinSlot = JoinSlot;
 	}
@@ -129,6 +133,7 @@ void APS_Prisoner::OverrideWith(APlayerState* PlayerState)
 		PrisonerNumber = Source->PrisonerNumber;
 		LookIndex = Source->LookIndex;
 		CellNumber = Source->CellNumber;
+		bKnowsLocks = Source->bKnowsLocks;
 		Avatar = Source->Avatar;
 		JoinSlot = Source->JoinSlot;
 	}

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/RocketYardTypes.h"
+#include "Environment/RYSmokeQuads.h"
 #include "RocketLaunchFXController.generated.h"
 
 class ARocketSiteBase;
@@ -103,24 +104,9 @@ private:
 	/** What the sun or the moon and the sky give to a thing of this machine's picture now */
 	FLinearColor FindDaylight();
 
-	/** One soft quad, facing the eye */
-	struct FPuff
-	{
-		FVector At = FVector::ZeroVector;
-		/** It is longer along this way (world) */
-		FVector Along = FVector::ZeroVector;
-		double Size = 0.0;
-		double Long = 1.0;
-		double Far = 0.0;
-		float Roll = 0.f;
-		float Opacity = 0.f;
-		float Look = 0.f;
-		float Age = 0.f;
-		FLinearColor Colour = FLinearColor::Black;
-	};
+	using FPuff = FRYPuff;
 	TArray<FPuff> Puffs;
-	TArray<FTransform> Places;
-	TArray<float> Data;
+	FRYPuffStore Store;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> SmokeQuads;

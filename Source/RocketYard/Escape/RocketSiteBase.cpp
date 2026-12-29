@@ -3,6 +3,7 @@
 #include "Escape/RocketChair.h"
 #include "Escape/RocketDelivery.h"
 #include "Escape/RocketFitSpot.h"
+#include "Escape/RocketEndingScene.h"
 #include "Escape/RocketFlightView.h"
 #include "Escape/RocketLaunchButton.h"
 #include "Escape/RocketPrelaunchFX.h"
@@ -424,6 +425,7 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, bLaunchCountdownActive);
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
+	DOREPLIFETIME(ARocketSiteBase, Ending);
 	DOREPLIFETIME(ARocketSiteBase, LaunchedAt);
 	DOREPLIFETIME(ARocketSiteBase, TaskLook);
 }
@@ -1229,6 +1231,49 @@ FVector ARocketSiteBase::GetOutsideSpot() const
 	return GetActorLocation() + GetActorForwardVector() * 170.f + FVector(0.f, 0.f, 95.f);
 }
 
+static TAutoConsoleVariable<int32> CVarEnding(
+	TEXT("ry.Ending"),
+	-1,
+	TEXT("How the rocket's flight ends. -1 = everybody is in it: on the moon, else it blows up; 0 = it is lost in the sky; 1 = moon; 2 = blows up. Read by the server at the ignition."),
+	ECVF_Default);
+
+ERYRocketEnding ARocketSiteBase::FindEnding() const
+{
+	if (const int32 Mode = CVarEnding.GetValueOnGameThread(); Mode >= 0)
+	{
+		return static_cast<ERYRocketEnding>(FMath::Min(Mode, 2));
+	}
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It->Get();
+		if (PC && Cast<ACH_Prisoner>(PC->GetPawn()) && !SeatedPrisoners.Contains(PC->PlayerState))
+		{
+			return ERYRocketEnding::Explosion; // somebody was left behind
+		}
+	}
+	return ERYRocketEnding::Moon;
+}
+
+TArray<TArray<UStaticMeshComponent*>> ARocketSiteBase::GetPieces() const
+{
+	TArray<TArray<UStaticMeshComponent*>> Out;
+	for (int32 i = 0; i < PartMeshes.Num(); ++i)
+	{
+		TArray<UStaticMeshComponent*>& Piece = Out.AddDefaulted_GetRef();
+		Piece.Add(PartMeshes[i]);
+		if (PartDetails.IsValidIndex(i))
+		{
+			Piece.Add(PartDetails[i]);
+		}
+	}
+	for (UStaticMeshComponent* Bones : SkeletonMeshes)
+	{
+		Out.Add({ Bones });
+	}
+	Out.Add({ DoorLeaf });
+	return Out;
+}
+
 void ARocketSiteBase::ExecuteRocketLaunch()
 {
 	if (!HasAuthority() || bHasLaunched || !GetWorld())
@@ -1255,6 +1300,7 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 	}
 
 	// G-173: from here on every machine flies it by this time
+	Ending = FindEnding();
 	const AGameStateBase* State = GetWorld()->GetGameState();
 	LaunchedAt = State ? State->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
 	if (AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>())
@@ -1265,14 +1311,14 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 	{
 		if (APS_Prisoner* Passenger = Cast<APS_Prisoner>(PS))
 		{
-			Passenger->Stats.bEscaped = true; // also for one who loses the connection on the way and comes back
+			Passenger->Stats.bEscaped = Ending != ERYRocketEnding::Explosion; // also for one who loses the connection on the way and comes back
 			Passenger->ForceNetUpdate();
 		}
 	}
 	ForceNetUpdate();
 
 	const FRocketFlightRow& Set = FRocketFlightRow::Get();
-	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, Set.Total() + Set.ResultDelay, false);
+	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, RYEnding::Total(Ending, Set) + Set.ResultDelay, false);
 }
 
 void ARocketSiteBase::BeginFlight()
@@ -1318,19 +1364,27 @@ void ARocketSiteBase::TickFlight(float DeltaSeconds)
 	if (bBegins)
 	{
 		BeginFlight();
-		if (URYTactileFX::ShowsCosmetics(this) && FlightSeconds < Set.Total())
+		if (URYTactileFX::ShowsCosmetics(this) && FlightSeconds < FMath::Min<double>(Set.Total(), RYEnding::SceneFrom(Ending, Set)))
 		{
 			ARocketFlightView::Begin(this);
 		}
 	}
+	if (!bEndingShown && FlightSeconds >= RYEnding::SceneFrom(Ending, Set))
+	{
+		bEndingShown = true;
+		if (URYTactileFX::ShowsCosmetics(this) && !IsFlightOver())
+		{
+			ARocketEndingScene::Begin(this);
+		}
+	}
 
-	Flight = RYFlight::At(FlightSeconds, Set);
+	Flight = RYEnding::At(Ending, FlightSeconds, Set);
 	const FTransform Pad = PadRoot->GetComponentTransform();
 	RocketRoot->SetWorldLocationAndRotation(Pad.TransformPosition(Flight.Place), Pad.GetRotation() * Flight.Tilt, false, nullptr, ETeleportType::TeleportPhysics);
 
-	if (!bRocketGone && FlightSeconds >= Set.Total())
+	if (!bRocketGone && Ending != ERYRocketEnding::Moon && IsFlightOver())
 	{
-		// Out of sight. Only who sits in it still sees it
+		// Out of sight, or in pieces. Only who sits in it still sees it
 		bRocketGone = true;
 		const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
 		if (!Viewer || !ARocketChair::SatOn(Cast<ACH_Prisoner>(Viewer->GetPawn())))
@@ -1361,9 +1415,12 @@ void ARocketSiteBase::ShowMatchResults()
 			PS->ForceNetUpdate(); // the table shows the last numbers
 		}
 		const bool bEscaped = PS && PS->Stats.bEscaped;
-		const FText Reason = bEscaped
-			? FText::FromString(TEXT("Rokete bindin ve adadan kaçtın!"))
-			: FText::FromString(TEXT("Sandalyen yoktu ya da yetişemedin: adada mahsur kaldın!"));
+		const bool bSat = PS && SeatedPrisoners.Contains(PS);
+		const FText Reason = Ending == ERYRocketEnding::Moon && bEscaped ? INVTEXT("Hep birlikte adadan kaçtınız! Ama aya çakıldınız.")
+			: Ending == ERYRocketEnding::Explosion && bSat ? INVTEXT("Birini geride bıraktınız, roket infilak etti!")
+			: Ending == ERYRocketEnding::Explosion ? INVTEXT("Seni bırakıp gittiler, roket infilak etti!")
+			: bEscaped ? INVTEXT("Rokete bindin ve adadan kaçtın!")
+			: INVTEXT("Sandalyen yoktu ya da yetişemedin: adada mahsur kaldın!");
 		PC->Client_OnMatchEnded(bEscaped, Reason);
 	}
 	// G-173: whoever joins now is told too, as soon as he has a body

@@ -6,6 +6,8 @@
 #include "WorkStations/ToolStand.h" // G-150
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/COMP_PreGame.h"
+#include "Intro/CellLetter.h"
+#include "Intro/COMP_Intro.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
@@ -662,6 +664,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ASolitaryCell::SpawnAll(World, SolitaryCells); // G-286: a door for every cell
+	ACellLetter::SpawnAll(World, SolitaryCells); // G-310, G-311: the letter on every bed, the note in the hidden workshop
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
 	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
@@ -947,6 +950,20 @@ FVector AGM_PrisonIsland::GetDormWakeLocation() const
 	return RYDormLayout::Dorm().TransformPosition(FVector(12150.f, -17500.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f));
 }
 
+int32 AGM_PrisonIsland::FindCellNumber(const ACH_Prisoner* Prisoner)
+{
+	const ASolitaryCell* Cell = GetCellOf(Prisoner);
+	return Cell ? Cell->GetNumber() : 0;
+}
+
+void AGM_PrisonIsland::LockInNewcomer(ACH_Prisoner* Prisoner)
+{
+	if (ASolitaryCell* Cell = GetCellOf(Prisoner))
+	{
+		Cell->WelcomeIn(Prisoner);
+	}
+}
+
 void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)
 {
 	if (ASolitaryCell* Cell = GetCellOf(Prisoner))
@@ -1099,6 +1116,11 @@ void AGM_PrisonIsland::AdvancePhase()
 	}
 	if (IslandState->IsPreGame())
 	{
+		if (IslandState->Intro->IsPlaying())
+		{
+			IslandState->Intro->Finish(); // G-309
+			return;
+		}
 		IslandState->PreGame->StartGame(); // G-170: what comes after the preparation is the first day
 		return;
 	}
