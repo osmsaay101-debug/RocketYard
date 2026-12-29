@@ -193,8 +193,8 @@ void UWBP_AdminPanel::NativeConstruct()
 					PC->Server_AdminAction(Act);
 				}
 			});
-			if (i == 4 && !Txt_TimeFreeze) Txt_TimeFreeze = Lbl;
-			if (i == 0 && Lbl) Lbl->SetText(FText::FromString(TEXT("STAMINA DOLDUR"))); // a saved panel still says health
+			if (Act == EAdminAction::ToggleTimeFreeze && !Txt_TimeFreeze) Txt_TimeFreeze = Lbl; // G-313: by action, a removed button shifts the numbers
+			if (Act == EAdminAction::RefillVitals && Lbl) Lbl->SetText(FText::FromString(TEXT("STAMINA DOLDUR"))); // a saved panel still says health
 		}
 		BindBtn(Btn_Close, [this]() { ClosePanel(); });
 		RefreshState();
