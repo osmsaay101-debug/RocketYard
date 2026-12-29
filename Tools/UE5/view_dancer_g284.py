@@ -33,6 +33,9 @@ only = S.opt["only"].split(",") if S.opt.get("only") else None
 want = lambda n: not only or n in only
 if want("group"):
     S.line("dancer_group", [("Prisoner_3", "Idle", .1), (ME, "Dance", 0.), ("Club_Dayi", S.G50 + "/Anim_Club_Dayi_Dance", .02), ("Prisoner_2", "Idle", .1)], w=1600, step=150.)
+if want("traders"):                                                                                  # G-295: from the same game as those who sell
+    tr = lambda n: ("Trader_" + n, "%s/Anim_Trader_%s_Idle" % (S.G50, n), .3)
+    S.line("dancer_traders", [tr("BlackMarket"), tr("Mafia"), (ME, "Walk", .0), tr("Club"), tr("Canteen")], w=1600, step=140.)
 if want("one"):
     S.line("dancer_front", [(ME, "Dance", .0)], w=900)
     S.line("dancer_back", [(ME, "Dance", .0)], w=900, eye=(-250, -900, 170))

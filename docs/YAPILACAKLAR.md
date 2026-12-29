@@ -1100,8 +1100,8 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-29, ekip) "dansöz çok iyi olmuş ama bizim karakter tiplemesine uymuyor". Yüzü ve bedeni gerçekçi, ötekiler karikatür.
   - **Yapılacak:** Yüz, oranlar ve boyama öteki karakterlerin tarzına getirilir, güzelliği korunur. G-284 (kıyafet, dans, müzik) bitince üstüne yapılır; modellemeden önce erken resim gösterilir.
   - **Bitti sayılır:**
-    - [ ] Satıcılarla yan yana motor resminde aynı oyundan görünüyor.
-    - [ ] Danslar yeni bedende bozulmuyor.
+    - [x] Satıcılarla yan yana motor resminde aynı oyundan görünüyor.
+    - [x] Danslar yeni bedende bozulmuyor.
     - [ ] Kullanıcı görünüşü onayladı.
 
 - [x] **G-296** Satıcıların yüzü ışıktan patlamasın, kafa lambası yakın duvarı bembeyaz yapmasın — ✅ 2026-12-29 · Kişi 3 · 0afeed3e · PR #246
