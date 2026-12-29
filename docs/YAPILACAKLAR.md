@@ -965,10 +965,10 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Menüde roket açıkça görünüyor, siyah boşluk yok, yazılar okunuyor.
     - [x] Görüntü başa dönerken sıçramıyor.
 
-- [ ] **G-284** Dansöz oyunun kendi tarzında yeniden yapılsın: dansöz kostümü, gerçek göbek dansı ve oryantal müzik — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
+- [ ] **G-284** Dansöz oyunun kendi tarzında yeniden yapılsın: dansöz kostümü, akıcı göbek dansı ve gece kulübü müziği — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, `MUS_Club_Dancer_Loop`, `Tools/Blender/*dancer*g284.py`, `Tools/UE5/*dancer*g284.py`
   - **Sorun:** (2026-12-29, kullanıcı) Dans ve animasyonlar kötü. Gerçekçi model oyunun çizgisinden çıkıyor: "Bize oyunun içinden ... bir dansöz karakteri lazım", "meyhane kostümü değil dansöz kostümü", "gerçek dansöz gibi dans etsin".
-  - **Yapılacak:** Onaylanan taslaktan (mor) oyun modeli kurulur: pullu üst, altın püsküllü kemer, yırtmaçlı uzun etek, altın topuklular, kızıl bukleler. Beş hareket silinip baştan yapılır; dans 120 vuruşluk maksum ritmine göbek dansı olur. Darbukalı oryantal müzik geri gelir.
+  - **Yapılacak:** Onaylanan taslaktan (mor) oyun modeli kurulur: pullu üst, altın püsküllü kemer, yırtmaçlı uzun etek, altın topuklular, kızıl bukleler. Beş hareket silinip baştan yapılır; dans 120 vuruşluk kulüp ritmine akıcı bir göbek dansı olur. Müzik gece kulübü müziği olur (kullanıcı: "türkücü" gibi olmasın). Etek kumaş hesabıyla dalgalanır, tek parça gibi sallanmaz.
   - **Bitti sayılır:**
     - [x] Motor resminde kıyafet düzgün; beş harekette beden kıyafetten çıkmıyor.
     - [ ] Dans müziğin temposuna oturuyor; müzik başa sararken kesilmiyor.
