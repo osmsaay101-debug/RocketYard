@@ -983,5 +983,183 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Oyun menüden roketle kaçışa kadar oynandı; komutla geçilen yerler açıkça yazıldı.
     - [x] Eleştiriler önem sırasıyla, resimleriyle not edildi.
 
+#### Oyuncu notlarından çıkan işler (2026-12-29)
+
+> Kaynak: `docs/test/g285/OYUNCU_NOTLARI.md` ve ekibin kendi listesi. Sahipleri yok, sırayla alınabilir.
+
+##### Kurallar ve denge
+
+- [ ] **G-286** Hücreye düşmek oyunu bitirmesin, herkes kendi hücresine kapatılsın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`CheckAllInSolitary`), `Core/RY_PersistTypes.h`, `Activities/SolitaryCell.*`
+  - **Sorun:** (2026-12-29, ekip) İki kişiden itibaren herkes aynı anda hücredeyse oyun kaybediliyor ve kayıt siliniyor. Yakalanan herkes 8. odadaki tek hücreye atılıyor.
+  - **Yapılacak:** Hücreye düşmekle kaybetme kalkar, kayıt silinmez. Yakalanan oyuncu 8. odaya değil, kendi odasına kapatılır; kapı ve kilit oyunu orada çalışır. Oda ile oyuncu eşleşmesi yoksa eklenir, sekiz oyuncuya yeter.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] İki oyuncu aynı anda hücredeyken oyun sürüyor, kayıt duruyor.
+    - [ ] Her oyuncu kendi odasında kapalı kalıyor, süre bitince ya da kilidi açınca çıkıyor.
+    - [ ] Sonradan katılan ve kayıttan dönen oyuncunun da kendi odası var.
+
+- [ ] **G-287** İlk gece gemi gelmesin, sonra her gece farklı iki gemi gelsin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp` (`PickNightBoats`), `DT_NightBoats`
+  - **Sorun:** (2026-12-29, ekip) Gemiler ilk geceden geliyor, hangi gece kimin geleceği belli değil. Kara Borsa gelmeyince roket parçası ve sandalye alınamıyor.
+  - **Yapılacak:** 1. gece iskele boş kalır. 2. geceden başlayarak her gece birbirinden farklı iki gemi gelir, aynı ikili üst üste gelmez. Kara Borsa iki gecede bir kesin gelir (2., 4., 6. gece).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 1. gece hiç gemi yok.
+    - [ ] 20 gecelik denemede her gece iki farklı gemi var, Kara Borsa hiç aksamıyor, öteki gemilerin hepsi geliyor.
+    - [ ] Kayıttan dönünce sıra bozulmuyor.
+
+- [ ] **G-288** Gün süresi kısalsın, bir günün döngüsü hesaplansın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Core/GM_PrisonIsland.h`, `Core/GS_IslandState.h`, `Core/RYEconomy.h`
+  - **Sorun:** (2026-12-29, ekip) Bir gün 51 dakika sürüyor: gündüz 36, köprü kontrolü 1, gece 14 dakika. Süreler üç ayrı dosyada yazılı.
+  - **Yapılacak:** Yol, iş, kota ve gece süreleri hesaplanır, yeni gündüz ve gece süresi önerilir. Onaydan sonra uygulanır; süreler tek yerden okunur. Kota (G-289) ve kazanç yeni süreye göre ayarlanır.
+  - **Bitti sayılır:**
+    - [ ] Hesap yazıldı, yeni süreleri kullanıcı onayladı.
+    - [ ] Derleme geçiyor, süreler tek yerden okunuyor.
+    - [ ] Işık, gemi, gardiyan ve sayaç yeni sürelere uyuyor.
+
+- [ ] **G-289** Kota oynayan kişi sayısına göre ayarlansın
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Core/RYEconomy.h`, `DT_DailyQuotas`, `DT_QuotaDayScaling`
+  - **Sorun:** (2026-12-29, ekip) Tek kişiye 1. gün 20 odun, 10 taş, 16 mısır, 7 balık düşüyor, yetişmiyor. Her ek kişi kotayı %65 artırıyor; kota beşinci güne kadar iki katına çıkıyor.
+  - **Yapılacak:** 1'den 8'e kadar her kişi sayısı için bir günde yapılabilecek iş hesaplanır, kota ona göre ayarlanır. Tek kişi de rahatça bitirebilir. Gün süresi (G-288) belli olunca yapılır.
+  - **Bitti sayılır:**
+    - [ ] 1–8 kişi için kota tablosu yazıldı ve gün süresine sığıyor.
+    - [ ] Oyuncu gün içinde katılınca ya da çıkınca kota doğru değişiyor.
+    - [ ] Derleme geçiyor.
+
+- [ ] **G-290** Gardiyanın düşmesi çok zor olsun
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.cpp`, `DT_GuardRules`
+  - **Sorun:** (2026-12-29, ekip) Kovalayan gardiyan çok sık tökezliyor: her kovalamada ilk seferinde kesin düşüyor, sonra birkaç saniyede bir %45 ihtimalle yine düşüyor.
+  - **Yapılacak:** Kendiliğinden düşme çok ender olur; ihtimal ve aralık tablodan okunur. Oyuncunun kurduğu tuzakların etkisi ayrıca gözden geçirilir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] On kovalamada gardiyan en çok bir kez kendiliğinden düşüyor.
+
+##### Anlatma ve tuşlar
+
+- [ ] **G-291** İlk oyunda sağ üstte öğretici, Caps Lock ile kapansın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `UI/`, `Core/RYKeys.cpp`, `Core/RY_SaveGame.h`
+  - **Sorun:** (2026-12-29, ekip) Oyun ne yapılacağını söylemiyor: roket, kota, gece çıkışı ve sandalye anlatılmıyor.
+  - **Yapılacak:** Oyuna ilk başlayan, yaptığı işe göre sağ üstte kısa yönlendirme görür (yürüme, iş, kota teslimi, kaçak eşya, gece çıkışı, Kara Borsa, roket, sandalye). İsteyen Caps Lock ile kapatıp geçer. Tuş ayarlardan değişebilir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her adım, o iş yapılınca kendiliğinden geçiyor.
+    - [ ] Caps Lock kapatıyor; kapatan oyuncuya bir daha çıkmıyor.
+    - [ ] İki oyuncuda her biri kendi adımını görüyor.
+
+- [ ] **G-292** Kara Borsa'da her eşyanın ne işe yaradığı yazsın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `DT_BlackMarket`, `UI/WBP_TradeWindow*`
+  - **Sorun:** (2026-12-29, ekip) Pencerede yalnız ad ve fiyat var; sandalyenin roket için olduğu ancak alınca yazıyor.
+  - **Yapılacak:** Seçilen eşyanın altında tek cümlelik bilgi durur. Metin tablodan gelir.
+  - **Bitti sayılır:**
+    - [ ] Bütün eşyaların ve roket parçalarının kısa açıklaması var, yazılar kesilmiyor.
+    - [ ] Yazılan her şey eşyanın gerçekten yaptığı iş.
+    - [ ] Derleme geçiyor.
+
+- [ ] **G-293** Aynı etkileşim aynı tuşla yapılsın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Core/RYKeys.cpp`, `UI/RYKeyPlaces.cpp`, `Activities/`, `Tactile/`
+  - **Sorun:** (2026-12-29, ekip) Kütük [E], sepet [F]; poster [E], okey masası [F]. Fare tuşları bir yerde "Sol Tık", bir yerde "LMB".
+  - **Yapılacak:** Bütün etkileşimler bir tabloya dökülür: almak, bırakmak, oturmak, binmek, kullanmak, masadan kalkmak için birer tuş seçilir ve her yerde o kullanılır. Yazılar tek biçim ve Türkçe olur.
+  - **Bitti sayılır:**
+    - [ ] Tablo yazıldı, aynı işi yapan iki farklı tuş kalmadı.
+    - [ ] Ekranda "LMB", "RMB", "Mouse" yazısı yok.
+    - [ ] Tuş ayarlardan değişince yazılar da değişiyor.
+    - [ ] Derleme geçiyor.
+
+- [ ] **G-294** Kesilen yazılar düzelsin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/`
+  - **Sorun:** (2026-12-29, ekip) Alarm yazısının sonu kesik ("GEÇİŞ KİLİTLENDİ, GARDİYAN.."), sonuç tablosunda oyuncu adları kesiliyor.
+  - **Yapılacak:** Alarm yazısı sığacak biçimde düzenlenir, sonuç tablosunda ad sütunu genişler.
+  - **Bitti sayılır:**
+    - [ ] Alarm yazısının tamamı okunuyor.
+    - [ ] Uzun Steam adları sonuç tablosunda okunuyor.
+
+##### Karakterler ve ışık
+
+- [ ] **G-295** Dansöz bizim karakter tarzımıza uysun, güzel kalsın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Tools/Blender/*dancer*g273.py`
+  - **Sorun:** (2026-12-29, ekip) "dansöz çok iyi olmuş ama bizim karakter tiplemesine uymuyor". Yüzü ve bedeni gerçekçi, ötekiler karikatür.
+  - **Yapılacak:** Yüz, oranlar ve boyama öteki karakterlerin tarzına getirilir, güzelliği korunur. G-284 (kıyafet, dans, müzik) bitince üstüne yapılır; modellemeden önce erken resim gösterilir.
+  - **Bitti sayılır:**
+    - [ ] Satıcılarla yan yana motor resminde aynı oyundan görünüyor.
+    - [ ] Danslar yeni bedende bozulmuyor.
+    - [ ] Kullanıcı görünüşü onayladı.
+
+- [ ] **G-296** Satıcıların yüzü ışıktan patlamasın, kafa lambası yakın duvarı bembeyaz yapmasın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** gemilerdeki lambalar, `Player/` (kafa lambası)
+  - **Sorun:** (2026-12-29, ekip) Hippi, Kara Borsa ve dansöz gemisinde satıcının yüzü bembeyaz. Kafa lambası yakındaki duvarda aynı şeyi yapıyor.
+  - **Yapılacak:** Tezgâh ışıkları ve kafa lambasının yakın mesafedeki parlaklığı ayarlanır.
+  - **Bitti sayılır:**
+    - [ ] Her satıcının yüzü tezgâhın önünden seçiliyor.
+    - [ ] Duvarın dibinde kaya dokusu görünüyor, uzağı da hâlâ aydınlatıyor.
+
+- [ ] **G-297** Gökyüzü: ayrıntılı yıldızlar, tek güneş, düzgün deniz kenarı
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/IslandAtmosphereController.*`, `Escape/RocketFlightView.cpp`
+  - **Sorun:** (2026-12-29, ekip) Yıldızlar düz beyaz kare. Gökte iki güneş var, alttaki fazla. Akşam "Multiple directional lights…" uyarısı çıkıyor. Uzaya çıkarken denizin kenarı düz çizgi.
+  - **Yapılacak:** Yıldızlar parıltılı ve farklı boyda olur. Alttaki güneş kalkar, tepedeki kalır. Güneş ve ay ışığının önceliği ayrılır, uyarı kalkar. Kaçış sahnesinde ufuk yumuşar.
+  - **Bitti sayılır:**
+    - [ ] Gece ve kaçış resimlerinde yıldızlar kare değil.
+    - [ ] Günün hiçbir saatinde iki güneş görünmüyor.
+    - [ ] Akşam uyarısı çıkmıyor, gölgeler ve ışık geçişi bozulmadı.
+    - [ ] Kaçışta denizin kenarı düz çizgi gibi durmuyor.
+
+##### Yerler ve eşyalar
+
+- [ ] **G-298** Mısır kulübesinin içi aydınlansın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main` (betikle), `Tools/Blender/build_workzones_g35_farm.py`
+  - **Sorun:** (2026-12-29, ekip) Mısır kulübesinin içi çok karanlık.
+  - **Yapılacak:** İçeriye uygun bir ışık konur.
+  - **Bitti sayılır:**
+    - [ ] Gündüz ve akşam resminde içerideki eşyalar seçiliyor.
+    - [ ] Çizim süresi belirgin artmadı.
+
+- [ ] **G-299** Hippi teknesinde otların yerine hippi süsleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_stoner_g50.py`
+  - **Sorun:** (2026-12-29, ekip) Teknenin içinde otlar duruyor.
+  - **Yapılacak:** Otlar kalkar, yerlerine hippi sembolleri gelir (barış işareti, çiçekler, batik kumaş gibi).
+  - **Bitti sayılır:**
+    - [ ] Teknede ot kalmadı, yerleri boş durmuyor.
+    - [ ] Yeni süsler ayrıntılı ve öteki eşyalarla aynı tarzda.
+
+- [ ] **G-300** Havada kalan eşyalar: soba borusu, balık kulübesindeki toplar, hücre koridoru
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_props_g267.py`, `Tools/Blender/build_workzones_g35_fish.py`, `Map_Island_Main` (betikle)
+  - **Sorun:** (2026-12-29, ekip) Mancave'de (gizli atölye) sobanın borusu duvara girmiyor, havada bitiyor. Balık kulübesinde teknenin üstündeki toplar havada. Hücre koridorunda havada halter gibi gri bir şey var.
+  - **Yapılacak:** Boru duvara bağlanır, toplar yerine oturur, koridordaki nesne bulunup düzeltilir ya da kaldırılır.
+  - **Bitti sayılır:**
+    - [ ] Üç yerin yakın resminde havada duran bir şey yok.
+
+- [ ] **G-301** Hücre kapısı ayrıntılansın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** tek kişilik hücrenin kapı modeli
+  - **Sorun:** (2026-12-29, ekip) Kapı düz gri, üstünde boş bir sarı plaka var.
+  - **Yapılacak:** Kapı yanındaki odalarla aynı kaliteye getirilir, boş plaka kalkar. Kapının nerede kullanılacağı G-286'ya bağlı, ondan sonra yapılır.
+  - **Bitti sayılır:**
+    - [ ] Yakın resimde kapı yandaki odaların kapısıyla aynı kalitede, boş plaka yok.
+
+- [ ] **G-302** Helikopterin bıraktığı yükün dokusu düzelsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_rocket_delivery_g216.py`
+  - **Sorun:** (2026-12-29, ekip) Yükün örtüsünde simsiyah bir kare var.
+  - **Yapılacak:** Örtünün dokusu onarılır.
+  - **Bitti sayılır:**
+    - [ ] Yükün dört yanından resimde siyah kare ya da bozuk doku yok.
+
+- [ ] **G-303** Kantindeki sigaralar uydurma marka taşısın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_canteen_g115.py`, `build_dorm_canteen_g125.py`, `build_smoking_g126.py`, kantin adları
+  - **Sorun:** (2026-12-29, ekip) "Samsun" ve "Maltepe" gerçek marka adı.
+  - **Yapılacak:** Dünyada hiçbir yerde olmayan, tercihen Türkçe parodi adlar konur. Adlar internetten aranarak kontrol edilir. Paketin resmi de gerçek pakete benzemez.
+  - **Bitti sayılır:**
+    - [ ] Pakette, rafta ve ekranda gerçek marka adı kalmadı.
+    - [ ] Yeni adların her biri arandı, aynı adda marka bulunmadı.
+
+##### Bunlar bitince hatırlatılacak
+
+- [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/`
+  - **Sorun:** (2026-12-29, ekip) Odun ve mısır hep aynı biçimde: vur, taşı. "odun ve mısır toplama mekaniğini geliştirelim sonrasında hatırlat".
+  - **Yapılacak:** Bu bölümün öteki maddeleri bitince kullanıcıya hatırlatılır. Önce birkaç fikir sunulur, seçilen yapılır.
+  - **Bitti sayılır:**
+    - [ ] Fikirler sunuldu, kullanıcı seçti.
+    - [ ] Seçilen mekanik iki oyuncuyla denendi.
+    - [ ] Derleme geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
