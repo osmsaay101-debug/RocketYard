@@ -15,11 +15,8 @@ G = unreal.GameplayStatics
 V = unreal.Vector
 S = {}
 
-HINGE = V(12000, -16772, 446)
-DOOR_SHUT = V(12000, -16840, 556)    # the lock box with the door shut
-DOOR_OPEN = V(11932, -16772, 556)    # the lock box with the door folded back
-OUTSIDE = V(12135, -16840, 540)
-INSIDE = V(11850, -16890, 536)
+# G-286: every prisoner has a cell of his own: the places, from the hinge of the door this part of the test is about (S["cell"])
+DOOR_SHUT, DOOR_OPEN, OUTSIDE, INSIDE = V(0, -68, 110), V(0, 68, 110), V(135, -68, 94), V(-150, -18, 90)
 
 
 def spc(k):
@@ -36,7 +33,17 @@ def later(target, command, delay=0.0):
 
 def cell(k):
     found = T.actors(k, unreal.SolitaryCell)
-    return found[0] if found else None
+    if "cell" not in S:
+        return found[0] if found else None
+    return min(found, key=lambda c: (c.get_actor_location() - S["cell"]).length())
+
+
+def lock_up(k):
+    """k is caught; from now on this is about his cell: the one whose inside he stands in"""
+    unreal.RYTestLibrary.lock_up_for_test(spawn(k), 0)
+    at = spawn(k).get_actor_location()
+    S["cell"] = min(T.actors(0, unreal.SolitaryCell), key=lambda c: (c.get_actor_transform().transform_location(INSIDE) - at).length()).get_actor_location()
+    T.log("the cell of %s: %s" % (T.side(k), S["cell"]))
 
 
 def box_on(k):
@@ -75,6 +82,8 @@ def notice_texts(k):
 
 def stand(k, at, look):
     """Puts prisoner k at `at` (server, replicated) and turns its own camera towards `look`."""
+    place = cell(0).get_actor_transform()
+    at, look = place.transform_location(at), place.transform_location(look)
     spawn(k).set_actor_location(at, False, True)
     rot = unreal.MathLibrary.find_look_at_rotation(at + V(0, 0, 64), look)
     spc(k).set_control_rotation(rot)
@@ -137,7 +146,7 @@ def c_open_door_e():
 
 
 def s_lock_client():
-    later(T.gm(), "SendToSolitary %s" % spawn(1).get_path_name())
+    lock_up(1)
 
 
 def s_aim_locked():
@@ -162,7 +171,7 @@ def c_locked():
     T.log("host looks at: " + look_hit(0))
     T.check("client is in the cell", in_cell(1))
     T.check("door locked: the lock box is back (server and client)", box_on(0) and box_on(1))
-    T.check("the prisoner inside sees the lock prompt", "KILIDINI" in prompt(1).upper(), repr(prompt(1)))
+    T.check("the prisoner inside sees the lock prompt", "KILIDINI" in prompt(1).upper().replace("İ", "I"), repr(prompt(1)))
     T.check("the host outside sees no prompt", "HÜCRE" not in prompt(0).upper(), repr(prompt(0)))
     interact(0)
     interact(1)
@@ -189,7 +198,7 @@ def c_after_time_up_e():
 
 
 def s_lock_host():
-    later(T.gm(), "SendToSolitary %s" % spawn(0).get_path_name())
+    lock_up(0)
 
 
 def s_aim_host():

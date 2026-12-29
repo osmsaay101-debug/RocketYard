@@ -33,6 +33,7 @@ void APS_Prisoner::SetPendingRecord(const FRYPrisonerRecord& InRecord)
 	bRecordPending = true;
 	PrisonerNumber = InRecord.PrisonerNumber;
 	LookIndex = InRecord.LookIndex;
+	CellNumber = InRecord.CellNumber;
 }
 
 FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash) const
@@ -43,6 +44,7 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 	Out.JoinSlot = JoinSlot;
 	Out.PrisonerNumber = PrisonerNumber;
 	Out.LookIndex = LookIndex;
+	Out.CellNumber = CellNumber;
 	Out.Stats = Stats; // G-173
 	if (LiveStash && !bRecordPending)
 	{
@@ -111,6 +113,7 @@ void APS_Prisoner::CopyProperties(APlayerState* PlayerState)
 		Target->bRecordPending = bRecordPending;
 		Target->PrisonerNumber = PrisonerNumber;
 		Target->LookIndex = LookIndex;
+		Target->CellNumber = CellNumber;
 		Target->Avatar = Avatar;
 		Target->JoinSlot = JoinSlot;
 	}
@@ -125,6 +128,7 @@ void APS_Prisoner::OverrideWith(APlayerState* PlayerState)
 		bRecordPending = Source->bRecordPending;
 		PrisonerNumber = Source->PrisonerNumber;
 		LookIndex = Source->LookIndex;
+		CellNumber = Source->CellNumber;
 		Avatar = Source->Avatar;
 		JoinSlot = Source->JoinSlot;
 	}

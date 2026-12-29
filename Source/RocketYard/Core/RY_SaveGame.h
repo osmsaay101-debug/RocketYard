@@ -71,13 +71,16 @@ public:
 	UPROPERTY()
 	int32 QuotaFailStreak = 0;
 
-	/** G-02: nights in a row without the black market (older saves read 1: it comes the next night) */
+	/** G-287: the last night each boat came (older saves: empty) */
 	UPROPERTY()
-	int32 NightsSinceBlackMarket = 1;
+	TMap<FName, int32> BoatNights;
 
-	/** G-107: nights in a row without the casino ship (older saves read 1000: it comes on the next night it can) */
+	/** G-289: so many prisoners the quota was for (older saves: 0, then PeakPlayers counts), and what it was multiplied by for them (0: a morning) */
 	UPROPERTY()
-	int32 NightsSinceCasino = 1000;
+	int32 QuotaTeam = 0;
+
+	UPROPERTY()
+	float QuotaTeamFactor = 0.f;
 
 	/** G-119: what that morning's quota was multiplied by for the team's tools (old saves: 1) */
 	UPROPERTY()

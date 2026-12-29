@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Core/RocketYardTypes.h"
 #include "Core/RY_PersistTypes.h"
+#include "Core/RYEconomy.h"
 #include "GM_PrisonIsland.generated.h"
 
 class ACH_Prisoner;
@@ -28,13 +29,13 @@ public:
 
 	/** G-172: InitGame reads the three of them from DT_Economy */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float DayDuration = 2160.f;
+	float DayDuration = FRYEconomyRow::UsualDay;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float EveningBridgeDuration = 60.f;
+	float EveningBridgeDuration = FRYEconomyRow::UsualEvening;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float NightDuration = 840.f;
+	float NightDuration = FRYEconomyRow::UsualNight;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> DailyQuotasTable;
@@ -42,27 +43,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> NightBoatsTable;
 
-	/** G-02: boats that come to the dorm pier every night (traders from DT_NightBoats and the black market) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "1", ClampMax = "5"))
-	int32 BoatsPerNight = 2;
-
-	/** G-02: the black market's weight next to the DT_NightBoats SpawnWeights, on a night it is not forced */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
-	float BlackMarketSpawnWeight = 100.f;
-
 	/** G-09: the casino ship's weight next to the DT_NightBoats SpawnWeights. It never comes with the black market (one boat
 	 *  a night always buys goods) or the club (both need the same side of the pier). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
 	float CasinoSpawnWeight = 40.f;
-
-	/** G-02: at most this many nights in a row pass without the black market; the next night it is one of the boats */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
-	int32 MaxNightsWithoutBlackMarket = 1;
-
-	/** G-107: after this many nights without the casino ship it is one of the boats for sure, on the first night the black
-	 *  market does not have to come (so one night later at the latest) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
-	int32 MaxNightsWithoutCasino = 2;
 
 	/** F6-02: what a missed quota costs (row "Default", FQuotaPenaltyRow) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
@@ -122,6 +106,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void InitializeDailyQuotas();
 
+	/** G-289: so many prisoners are here now */
+	void SetQuotaTeam(int32 Prisoners);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddResourceToQuota(FName ResourceId, int32 Amount);
 
@@ -168,9 +155,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
-	/** F5-02 / G-02 test: picks the night's boats Nights times with the same roll SelectNightBoat uses, carrying the
-	 *  black-market count from night to night but changing nothing in the game. Returns BoatsPerNight BoatIds per
-	 *  night, one night after the other. */
+	/** F5-02 / G-02 test: picks the boats of Nights nights from today on with the same roll SelectNightBoat uses, but changes
+	 *  nothing in the game. Returns two BoatIds per night (None: a free berth), one night after the other. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Test")
 	TArray<FName> Debug_SimulateNightBoats(int32 Nights);
 
@@ -208,7 +194,7 @@ private:
 
 	bool bLoadedFromSave = false;
 	int32 NextJoinSlot = 0;
-	float SolitaryCheckTimer = 0.f;
+	float TeamCheckTimer = 0.f;
 
 	/** F6-02: missing amounts from the last missed day, added to the next day's targets */
 	TMap<FName, int32> CarriedDeficit;
@@ -217,20 +203,37 @@ private:
 	float QuotaToolMultiplier = 1.f;
 	float MeasureToolQuota() const;
 
+	/** G-289: so many prisoners today's quota is for, what it is multiplied by for them (DT_QuotaDayScaling, TeamFactors; whoever comes or leaves
+	 *  in the middle of a day changes only the part of it that is left), and when they were all here for the last time */
+	int32 QuotaTeam = 1;
+	float QuotaTeamFactor = 1.f;
+	double TeamFullAt = 0.0;
+	/** What the tables ask of one prisoner on the first day */
+	TMap<FName, int32> QuotaBases;
+	float GetQuotaScale() const;
+	int32 GetQuotaTarget(FName ResourceId, int32 BaseAmount) const;
+
+	/** G-287: the last night each boat came (saved) */
+	TMap<FName, int32> BoatNights;
+
 	void AttachRecord(APS_Prisoner* PS);
 
 	/** G-175: he is back before the server has given up his broken connection: that one ends now, and Out is what he had there */
 	bool TakeOverBrokenConnection(APS_Prisoner* PS, FRYPrisonerRecord& Out);
 
-	/** G-175: for so long a free prisoner who lost his connection keeps the game from being lost with everybody else in the cell (s) */
+	/** G-289: for so long the quota waits for a prisoner who has left (s) */
 	static constexpr double RejoinGrace = 120.0;
 	int32 PickFreePrisonerNumber() const;
 	void ApplyLoadedSave();
 	void ApplyEnergyCut();
-	void CheckAllInSolitary();
 
+	/** G-286: the doors of cell 1 to 8, in this order; empty on a map without the island */
 	UPROPERTY(Transient)
-	TObjectPtr<ASolitaryCell> SolitaryCell;
+	TArray<TObjectPtr<ASolitaryCell>> SolitaryCells;
+
+	/** Gives him a cell nobody else who is here has, if he has none yet (APS_Prisoner::CellNumber) */
+	void GiveCell(APS_Prisoner* PS);
+	ASolitaryCell* GetCellOf(const ACH_Prisoner* Prisoner);
 
 	/** Places the traders and mini-game spots that the map does not contain */
 	void SetupIslandActivities();
@@ -245,11 +248,10 @@ private:
 
 	float GetDurationForPhase(EDayPhase Phase) const;
 
-	/** G-02: the night's boats: BoatsPerNight different ones, weighted (DT_NightBoats SpawnWeight, the black market
-	 *  BlackMarketSpawnWeight); the black market for sure after MaxNightsWithoutBlackMarket nights without it, the casino
-	 *  ship after MaxNightsWithoutCasino.
+	/** G-287: two different boats from DT_Economy's FirstBoatNight on, none before. The black market comes on every MarketEveryNights-th of these
+	 *  nights; the others are weighted by DT_NightBoats and by how long each has been away (LastNights).
 	 *  Traders come first, the black market last. */
-	void PickNightBoats(int32 NightsSinceBlackMarket, int32 NightsSinceCasino, TArray<FName>& OutIds, TArray<FText>& OutNames);
+	void PickNightBoats(int32 Night, const TMap<FName, int32>& LastNights, TArray<FName>& OutIds, TArray<FText>& OutNames);
 	FRandomStream NightBoatRng;
 	void ApplyPhaseState(EDayPhase NewPhase);
 };

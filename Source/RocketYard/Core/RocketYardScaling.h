@@ -28,9 +28,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling", meta = (WorldContext = "WorldContextObject"))
 	static int32 GetTeamPrice(const UObject* WorldContextObject, int32 TablePrice);
 
-	/** What the daily quota is multiplied by for a team of this size (G-172: DT_Economy) */
+	/** G-289: what the daily quota is multiplied by for so many prisoners */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
-	static float GetQuotaMultiplier(int32 PlayerCount);
+	static float GetTeamQuotaMultiplier(const FQuotaDayScalingRow& Scaling, int32 Prisoners);
 
 	/** G-119: how much more the quota asks for on this day (1 = day 1) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")

@@ -1,6 +1,6 @@
 Name,ItemId,DisplayName,Category,CoinPrice,bRequiresSharedVault,NeedsBestTool,Info
 RocketChair,RocketChair,"Eski sandalye",RocketPart,150,True,-1,"Rokete bağlanan koltuk: sandalyesi olmayan kaçamaz."
-XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False,5,"İçindeki kaçak malı ne X-Ray ne de üst araması bulur."
+XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False,5,"İçindeki kaçak malı ne X-Ray ne de üst araması bulur. Bir parça fazla alır."
 OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False,-1,""
 SoilVacuum,SoilVacuum,"Toprak Süpürgesi",IllegalGear,400,False,0,"Madende toprağı çeker, kazmadan hızlı yol açarsın. Tuşu [5]."
 ChainSaw,ChainSaw,"Elektrikli Testere",IllegalGear,400,False,1,"Ağacı baltadan çok daha hızlı keser. Tuşu [6]."

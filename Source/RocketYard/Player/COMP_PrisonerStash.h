@@ -19,7 +19,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** G-77: the belt bag, contraband only (MaxContrabandSlots). Goods are pieces in the world (ACaveOddity::IsGoods) */
+	/** G-77: the belt bag, contraband only (GetBagCapacity). Goods are pieces in the world (ACaveOddity::IsGoods) */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	TArray<FInventoryItemData> SecretStash;
 
@@ -196,15 +196,14 @@ public:
 	/** G-76: it would find a place in the bag and not fall to the floor */
 	bool HasRoomFor(const FInventoryItemData& Item) const;
 
-	/** G-77: the slots of the belt bag. G-238: four, and each holds GetBagDepth() pieces of the same item */
-	static constexpr int32 MaxContrabandSlots = 4;
-	/** G-238: pieces one slot holds: the level of the bag, bought at the bench (DT_ToolUpgrades, BagDepth). Every machine */
+	/** G-305: so many pieces the belt bag holds, one in each slot: its level (DT_ToolUpgrades, BagSlots) and one more for the X-ray proof one
+	 *  (DT_Economy, XRayBagSlots). Every machine */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
-	int32 GetBagDepth() const;
+	int32 GetBagCapacity() const;
 
-	/** The slots it has right now: more than MaxContrabandSlots only while a save from before G-77 fills them (nothing new gets in) */
+	/** The slots it has right now: more than GetBagCapacity() only while an older save fills them (nothing new gets in) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
-	int32 GetBagSlots() const { return FMath::Max(MaxContrabandSlots, SecretStash.Num()); }
+	int32 GetBagSlots() const { return FMath::Max(GetBagCapacity(), SecretStash.Num()); }
 
 	const FInventoryItemData* FindItemAtSlot(int32 SlotIndex) const;
 
@@ -219,10 +218,10 @@ private:
 	/** Inside the ocean volume; air only runs out while the head is below the surface */
 	bool bInWaterVolume = false;
 
-	/** How many more pieces of this item find a place */
-	int32 RoomFor(FName ItemId) const;
+	/** How many more pieces find a place */
+	int32 GetRoom() const;
 
-	/** Onto the same item or into a free slot; bEvenWhenFull: what an older save holds is never lost */
+	/** Every piece into a free slot; bEvenWhenFull: what an older save holds is never lost */
 	void PutInBag(const FInventoryItemData& Item, bool bEvenWhenFull);
 
 	/** Every item gets a slot of its own (0 .. GetBagSlots() - 1), those that have one keep it */

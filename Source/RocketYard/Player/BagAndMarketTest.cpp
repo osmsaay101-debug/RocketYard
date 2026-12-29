@@ -22,6 +22,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_PrisonerWatch.h"
+#include "Player/ItemPickupActor.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
@@ -103,23 +104,34 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		UCOMP_PrisonerTools* Tools = P->GetToolsComponent();
 		const FName A(TEXT("Weed_Green")), B(TEXT("Weed_Purple"));
 
-		// ---- G-238: four places, one piece each; a better bag holds more in each
-		TestEqual(TEXT("four places"), Bag->GetBagSlots(), 4);
-		for (int32 i = 0; i < 4; ++i)
+		// ---- G-305: three slots, one piece each; a better bag has more, the last one seven, and the X-ray proof one makes eight of them
+		TestEqual(TEXT("three slots"), Bag->GetBagSlots(), 3);
+		for (int32 i = 0; i < 3; ++i)
 		{
-			TestTrue(TEXT("one of the four fits"), Bag->HasRoomFor(Leaf(i % 2 ? A : B, 1)));
+			TestTrue(TEXT("one of the three fits"), Bag->HasRoomFor(Leaf(i % 2 ? A : B, 1)));
 			Bag->AddContrabandItem(Leaf(i % 2 ? A : B, 1));
 		}
-		TestEqual(TEXT("four pieces in four places"), Bag->SecretStash.Num(), 4);
-		TestFalse(TEXT("no fifth of the same"), Bag->HasRoomFor(Leaf(A, 1)));
+		TestEqual(TEXT("three pieces in three slots"), Bag->SecretStash.Num(), 3);
+		TestFalse(TEXT("no fourth"), Bag->HasRoomFor(Leaf(A, 1)));
 		Bag->AddContrabandItem(Leaf(A, 1));
-		TestEqual(TEXT("it fell down"), Held(Bag, A), 2);
-		Tools->RestoreLevels({ 1, 1, 1, 1, 1 }, 2);
-		TestEqual(TEXT("two in each now"), Bag->GetBagDepth(), 2);
-		TestTrue(TEXT("a fifth fits now"), Bag->HasRoomFor(Leaf(A, 2)));
-		Bag->AddContrabandItem(Leaf(A, 2));
-		TestEqual(TEXT("and it is in there"), Held(Bag, A), 4);
-		TestFalse(TEXT("no more of them"), Bag->HasRoomFor(Leaf(A, 1)));
+		TestTrue(TEXT("it fell down"), Held(Bag, B) == 2 && Held(Bag, A) == 1);
+		for (const TPair<int32, int32>& Level : { TPair<int32, int32>(2, 4), TPair<int32, int32>(3, 5), TPair<int32, int32>(4, 7) })
+		{
+			Tools->RestoreLevels({ 1, 1, 1, 1, 1 }, Level.Key);
+			TestEqual(FString::Printf(TEXT("the slots of level %d"), Level.Key), Bag->GetBagSlots(), Level.Value);
+			Bag->AddContrabandItem(Leaf(A, 9)); // the rest falls down
+			TestEqual(TEXT("a slot for every piece"), Bag->SecretStash.Num(), Level.Value);
+			TestFalse(TEXT("then it is full"), Bag->HasRoomFor(Leaf(A, 1)));
+		}
+		Bag->bHasXRayProofBag = true;
+		TestTrue(TEXT("the X-ray proof one: eight"), Bag->GetBagSlots() == 8 && Bag->HasRoomFor(Leaf(A, 1)) && !Bag->HasRoomFor(Leaf(A, 2)));
+		Bag->bHasXRayProofBag = false;
+		Bag->Server_MoveOrSplitItem_Implementation(0, 1, 0);
+		TestEqual(TEXT("moved about nothing gets lost"), Bag->SecretStash.Num(), 7);
+		for (TActorIterator<AItemPickupActor> It(World); It; ++It)
+		{
+			It->Destroy(); // what fell down is a heap by now, as high as he is
+		}
 		FRYPrisonerRecord Old;
 		Old.SecretStash = { Leaf(A, 9), Leaf(B, 7), Leaf(TEXT("Weed_Gold"), 1), Leaf(TEXT("RawGold"), 3), Leaf(TEXT("Diamond"), 2) };
 		Tools->RestoreLevels({ 1, 1, 1, 1, 1 });
@@ -136,7 +148,7 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		Tools->Server_UpgradeTool(UCOMP_PrisonerTools::Bag);
 		TestEqual(TEXT("the next bag"), Tools->GetToolLevel(UCOMP_PrisonerTools::Bag), 2);
 		TestEqual(TEXT("paid with his money"), Bag->PersonalBlackMarketCoins, 160 - UCOMP_PrisonerTools::GetUpgradePrice(1));
-		TestEqual(TEXT("holds two in each"), Bag->GetBagDepth(), 2);
+		TestEqual(TEXT("has four slots"), Bag->GetBagSlots(), 4);
 		Tools->Server_UpgradeTool(UCOMP_PrisonerTools::Bag);
 		TestEqual(TEXT("no money, no bag"), Tools->GetToolLevel(UCOMP_PrisonerTools::Bag), 2);
 		Bench->Destroy();

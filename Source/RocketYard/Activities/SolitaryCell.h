@@ -28,7 +28,7 @@ struct FRYInmate
 	float Left = 0.f;
 };
 
-/** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
+/** G-286: the barred door of one of the eight cells of the dorm. A caught prisoner sits in his own cell until the time is up or he picks the lock. */
 UCLASS()
 class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor, public IRYTactileStation
 {
@@ -37,8 +37,16 @@ class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor, public IRYTact
 public:
 	ASolitaryCell();
 
-	/** Where the actor belongs in the map: the hinge of the cell's doorway */
-	static const FVector DoorHinge;
+	static constexpr int32 NumCells = 8;
+
+	/** Where the door of cell 1..8 belongs: the jamb it hangs on, X out of the cell */
+	static FTransform GetDoorPlace(int32 InNumber);
+
+	/** Server: puts the door of every cell into the island, in the order of their numbers */
+	static void SpawnAll(UWorld* World, TArray<TObjectPtr<ASolitaryCell>>& Out);
+
+	/** The number on the cell's sign, 1..8 */
+	int32 GetNumber() const { return Number; }
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -100,9 +108,19 @@ public:
 	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
 	int32 PickBreakSoundsPlayed = 0;
 
+	/** Test only: whoever sits here is let out now */
+	void OpenForTest() { OpenDoor(FString()); }
+
 protected:
 	/** Server. Everybody at the lock lets go at once, except Opener (the one who picked it watches it turn) */
 	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* Opener = nullptr);
+
+	/** Server: whoever does not sit here but is behind the shut door (a visitor) is put in front of it */
+	void SendVisitorsOut();
+
+	/** Cells 1 to 4 lie on the other side of the corridor: their door hangs on the other jamb */
+	bool IsMirrored() const { return Number <= 4; }
+	FVector GetInsideSpot() const;
 
 	/** G-153, server: his time is up while others still sit: he is put in front of the closed door */
 	void LetOut(int32 Index);
@@ -137,6 +155,12 @@ protected:
 	TObjectPtr<ASolitaryLockView> LockView;
 
 	bool bInteractionOn = true;
+
+	UPROPERTY(Replicated)
+	uint8 Number = NumCells;
+
+	/** Server: seconds until the next look for visitors */
+	float VisitorTimer = 0.f;
 
 	UPROPERTY(Replicated)
 	bool bLocked = false;
