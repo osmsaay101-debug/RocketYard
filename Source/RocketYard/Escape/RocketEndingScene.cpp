@@ -35,7 +35,7 @@ namespace
 	constexpr double DipSeconds = 0.35;
 	/** The sun of the space shines along this way (pad space): over the camera's shoulder, low over the place of the crash */
 	const FVector SunWay = FVector(0.60, 0.50, -0.55).GetSafeNormal();
-	constexpr double StarDistance = 3.0e7;
+	constexpr double SpaceStars = 3.0e7;
 	constexpr int32 NumStreaks = 46;
 	constexpr double BlastFall = 1300.0;
 	const FLinearColor MoonGrey(0.46f, 0.45f, 0.43f);
@@ -360,7 +360,7 @@ void ARocketEndingScene::HoldSpaceSky()
 		UStaticMeshComponent* Stars = Dome->GetStaticMeshComponent();
 		const double Radius = Stars->GetStaticMesh() ? FMath::Max(1.0, static_cast<double>(Stars->GetStaticMesh()->GetBounds().SphereRadius)) : 1.0;
 		Dome->SetActorLocation(GetActorLocation());
-		Dome->SetActorScale3D(FVector(StarDistance / Radius));
+		Dome->SetActorScale3D(FVector(SpaceStars / Radius));
 		Dome->SetActorHiddenInGame(false);
 		Stars->SetVisibility(true);
 		Stars->SetCustomPrimitiveDataFloat(0, 1.f);
@@ -577,13 +577,13 @@ void ARocketEndingScene::AddBlast(double Since)
 			static_cast<float>(0.85 * FMath::Min(1.0, Since / 0.05) * FMath::Pow(1.0 - Old, 0.9)), static_cast<float>(Old), Burning(Since, Dice.FRandRange(0.35f, 0.8f)), Dice.RandRange(0, 7), static_cast<float>(i + Since * 0.12));
 	}
 	// Every piece draws its own trail
-	constexpr double Every = 0.075, TrailUntil = 2.4, TrailLife = 2.6;
+	constexpr double Every = 0.075, TrailUntil = 2.4, SmokeLife = 2.6;
 	for (int32 p = 0; p < Pieces.Num(); ++p)
 	{
-		const int32 First = FMath::Max(1, FMath::CeilToInt32((Since - TrailLife) / Every)), Last = FMath::FloorToInt32(FMath::Min(Since, TrailUntil) / Every);
+		const int32 First = FMath::Max(1, FMath::CeilToInt32((Since - SmokeLife) / Every)), Last = FMath::FloorToInt32(FMath::Min(Since, TrailUntil) / Every);
 		for (int32 i = First; i <= Last; ++i)
 		{
-			const double Born = i * Every, Age = Since - Born, Old = Age / TrailLife;
+			const double Born = i * Every, Age = Since - Born, Old = Age / SmokeLife;
 			FRandomStream Dice(p * 1009 + i * 7919);
 			AddPuff(Pieces[p].Middle + WayOf(Pieces[p], Born) + FVector(0.0, 0.0, 60.0) * Age, FMath::Lerp(130.0, 470.0, FMath::Sqrt(Old)),
 				static_cast<float>(0.6 * FMath::Pow(1.0 - Old, 1.2) * (1.0 - Born / (TrailUntil * 1.3))), static_cast<float>(Old), Burning(Age, 0.22), Dice.RandRange(0, 7), static_cast<float>(i));
