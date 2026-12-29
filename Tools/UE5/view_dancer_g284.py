@@ -1,6 +1,6 @@
-"""G-273: the club's dancer in the engine: beside others, her face, and a sheet per clip. Nothing is saved but pictures.
+"""G-284: the club's dancer in the engine: beside others, her face, and a sheet per clip. Nothing is saved but pictures.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_dancer_g273.py out=C:/... [only=group,face,dance,...]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_dancer_g284.py out=C:/... [only=group,face,dance,...]"
 """
 import os
 import sys
@@ -33,6 +33,9 @@ only = S.opt["only"].split(",") if S.opt.get("only") else None
 want = lambda n: not only or n in only
 if want("group"):
     S.line("dancer_group", [("Prisoner_3", "Idle", .1), (ME, "Dance", 0.), ("Club_Dayi", S.G50 + "/Anim_Club_Dayi_Dance", .02), ("Prisoner_2", "Idle", .1)], w=1600, step=150.)
+if want("traders"):                                                                                  # G-295: from the same game as those who sell
+    tr = lambda n: ("Trader_" + n, "%s/Anim_Trader_%s_Idle" % (S.G50, n), .3)
+    S.line("dancer_traders", [tr("BlackMarket"), tr("Mafia"), (ME, "Walk", .0), tr("Club"), tr("Canteen")], w=1600, step=140.)
 if want("one"):
     S.line("dancer_front", [(ME, "Dance", .0)], w=900)
     S.line("dancer_back", [(ME, "Dance", .0)], w=900, eye=(-250, -900, 170))
@@ -44,6 +47,10 @@ if want("face"):
     a = person(ME, S.V(0, 0, 0), "Walk", .1)
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     for i, e in enumerate((S.V(20, 210, 165), S.V(150, 150, 165))):
-        c.look(e, S.V(0, 0, 158), 17, [a])
+        c.look(e, S.V(0, 0, 146), 20, [a])
         c.shoot("dancer_face%d" % i, 10)
+    b = person(ME, S.V(400, 0, 0), "Thanks", .25)                                                    # the eyes shut, in the middle of the bow
+    unreal.AutomationLibrary.finish_loading_before_screenshot()
+    c.look(S.V(400, 210, 130), S.V(400, 20, 130), 22, [b])
+    c.shoot("dancer_blink", 10)
 S.log("zz")

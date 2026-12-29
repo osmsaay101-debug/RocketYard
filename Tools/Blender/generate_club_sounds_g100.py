@@ -1,6 +1,6 @@
 """G-100: the sounds of the club ship, all made here with numpy (own melodies, no recordings) -> SourceArt/Audio/Club, 48 kHz 16 bit mono.
 
-MUS_Club_Dancer_Loop   32 s, 120 beats a minute, 16 bars: darbuka in maqsum, finger cymbals, riq, clarinet, kanun, strings and bass, hicaz on D
+MUS_Club_Dancer_Loop   32 s, 120 beats a minute, 16 bars: night club house in D minor: kick, rolling bass, stabs, a synth hook, two builds (G-284)
 MUS_Club_Dayi_Loop     32 s, 120 beats a minute, 16 bars: davul, two zurnas that never quite agree, a tuba, claps, "hey!"
 SFX_Club_*             record scratch, drum roll, crowd, notes, coins, soda, pouring, gulps, burps, glass
 
@@ -129,53 +129,6 @@ def burst(rng, dur, t60, *sections, attack=.0006):
 
 
 SKIN = np.array([1, 1.59, 2.14, 2.30, 2.65, 2.92, 3.50, 4.15, 5.05])
-
-
-def darbuka(kind, r):
-    v = r.normal(size=12)
-    if kind == "D":                                                                                # dum: the middle of the skin and the air in the goblet
-        f = 84 * (1 + .012 * v[0])
-        y = modes(f * np.array([1, 1.55, 2.05, 2.62, 3.4]), [1, .42, .26, .13, .08], [.50, .20, .13, .09, .07], .62, .55, .016)
-        y += modes([168 + 3 * v[1]], [.30], [.16], .62)
-        y += np.pad(burst(r, .05, .022, biquad("low", 1500), biquad("high", 120)), (0, len(y) - int(.05 * SR))) * .55
-    elif kind == "T":                                                                              # tek: the rim, bright and short with a metal ring
-        f = 372 * (1 + .015 * v[0])
-        y = modes(f * SKIN * (1 + .006 * r.normal(size=9)), np.array([.40, .75, 1, .55, .72, .60, .52, .40, .30]) * (1 + .15 * r.normal(size=9)), [.15, .13, .15, .11, .10, .085, .07, .06, .05], .30, .05, .008, r)
-        y += modes([1930 + 20 * v[1], 3120 + 30 * v[2], 4870], [.22, .16, .10], [.14, .10, .07], .30, rng=r)
-        y += np.pad(burst(r, .06, .030, biquad("high", 1900), biquad("low", 9500)), (0, len(y) - int(.06 * SR))) * .9
-        y *= .55
-    elif kind == "k":                                                                              # ka: the other hand, softer
-        f = 338 * (1 + .02 * v[0])
-        y = modes(f * SKIN[:7] * (1 + .008 * r.normal(size=7)), np.array([.5, .8, .8, .5, .5, .4, .3]) * (1 + .2 * r.normal(size=7)), [.11, .10, .10, .08, .07, .06, .05], .22, .05, .008, r)
-        y += np.pad(burst(r, .05, .022, biquad("high", 1300), biquad("low", 6500)), (0, len(y) - int(.05 * SR))) * .7
-        y *= .40
-    else:                                                                                          # slap: a pressed hand
-        f = 236 * (1 + .02 * v[0])
-        y = modes(f * SKIN[:6], [.8, 1, .7, .5, .4, .3], [.07, .06, .06, .05, .04, .04], .20, .25, .010, r)
-        y += np.pad(burst(r, .09, .055, biquad("band", 1500, .8), biquad("high", 500)), (0, len(y) - int(.09 * SR))) * 1.8
-        y *= .6
-    return y * ramp(len(y), 12, 500)
-
-
-def zil(opened, r):
-    f = np.array([2210, 3290, 4480, 5170, 6630, 7890, 9420, 11300]) * (1 + .003 * r.normal())
-    y = np.zeros(int((.9 if opened else .12) * SR))
-    t = np.arange(len(y)) / SR
-    for i, g in enumerate(f):
-        for s in (1, 1.004 + .006 * r.random()):                                                   # two plates, a little apart: they beat
-            y += (.9 / (1 + .35 * i)) * np.exp(-6.9 * t / ((.85 / (1 + .16 * i)) if opened else .055)) * np.sin(TAU * g * s * t + r.uniform(0, TAU))
-    y[:480] += burst(r, .01, .005, biquad("high", 4000)) * 2.0
-    return y * ramp(len(y), 10, 700) * .2
-
-
-def riq(r):
-    y = burst(r, .11, .07, biquad("high", 6200)) * .8
-    t = np.arange(len(y)) / SR
-    for _ in range(11):
-        s = int(r.uniform(0, .010) * SR)
-        g = np.exp(-6.9 * t / r.uniform(.04, .10)) * np.sin(TAU * r.uniform(5200, 11800) * t)
-        y[s:] += .22 * g[:len(y) - s]
-    return y * ramp(len(y), 20, 400) * .5
 
 
 def clap(r, people=3):
@@ -378,15 +331,6 @@ def blow(notes, partials, r, glide=28, attack=20, legato=.45, vib=(5.4, 16), sco
     return y + breath * w * to_audio(level ** .8)
 
 
-def clarinet(k, f):
-    odd = [1, .62, .40, .26, .17, .11, .075, .05, .034, .022]
-    if k % 2:
-        a = odd[k // 2] if k // 2 < len(odd) else .015 / (k / 20)
-    else:
-        a = [.10, .13, .12, .10, .07, .05, .035, .02, .012][min(k // 2 - 1, 8)]
-    return a * (1 + .5 * np.exp(-((f - 1500) / 500) ** 2))
-
-
 def zurna(k, f):
     body = 1.0 * np.exp(-((f - 1150) / 420) ** 2) + .85 * np.exp(-((f - 2750) / 700) ** 2) + .35 * np.exp(-((f - 4500) / 1200) ** 2)
     return (.16 + body) / k ** .35
@@ -434,77 +378,113 @@ def master(x, lufs=-16.0, ceiling=-1.5):
     return y * min(1, db(ceiling) / np.abs(y).max())
 
 
-# ---- the dancer's tune: hicaz on D (D Eb F# G A Bb/B C)
-A1 = ["A4 2 G4 1 F#4 1 G4 2 A4 2 Bb4 2 A4 2 G4 2 F#4 2", "G4 2 F#4 1 Eb4 1 F#4 2 G4 2 A4 4 - 2 A4 1 Bb4 1", "C5 2 Bb4 1 A4 1 Bb4 2 A4 2 G4 2 A4 1 G4 1 F#4 2 Eb4 2", "F#4 2 G4 1 F#4 1 Eb4 2 D4 2 D4 4 - 4"]
-A2 = ["A4 1 Bb4 1 A4 1 G4 1 F#4 2 G4 2 A4 2 Bb4 2 A4 1 G4 1 F#4 2", "G4 1 A4 1 G4 1 F#4 1 Eb4 2 F#4 2 A4 4 - 2 A4 1 B4 1", "C5 2 D5 2 C5 1 B4 1 A4 2 C5 2 Bb4 1 A4 1 G4 2 A4 2", "Bb4 1 A4 1 G4 1 F#4 1 G4 2 A4 2 D5 6 - 2"]
-B1 = ["D5 3 D5 1 D5 2 Eb5 2 D5 2 C5 2 Bb4 2 A4 2", "C5 2 Bb4 2 A4 2 G4 2 A4 6 - 2", "Bb4 3 Bb4 1 Bb4 2 C5 2 Bb4 2 A4 2 G4 2 F#4 2", "G4 2 A4 1 G4 1 F#4 2 Eb4 2 D4 6 - 2"]
-CALL = ["D4 1 Eb4 1 F#4 1 G4 1 A4 4 - 8", "F#4 1 G4 1 A4 1 Bb4 1 C5 4 - 8", "D5 1 C5 1 Bb4 1 A4 1 C5 1 Bb4 1 A4 1 G4 1 Bb4 1 A4 1 G4 1 F#4 1 A4 1 G4 1 F#4 1 Eb4 1", "D4 2 - 2 A4 2 - 2 D4 2 - 2 F#4 2 G4 2"]
-REPLY = ["- 8 A4 1 G4 1 F#4 1 G4 1 A4 4", "- 8 C5 1 Bb4 1 A4 1 Bb4 1 C5 4"]
-FILLS = [(3, "- 12 D4 1 F#4 1 G4 1 A4 1"), (7, "- 12 D5 1 C5 1 Bb4 1 A4 1"), (9, "- 8 A4 1 Bb4 1 A4 1 G4 1 F#4 1 G4 1 A4 1 Bb4 1"), (11, "- 8 D4 1 Eb4 1 F#4 1 G4 1 A4 1 G4 1 F#4 1 Eb4 1")]
-CHORDS = ["D", "D", "Cm", "D", "D", "D", "Cm", "D", "Gm", "Cm", "Gm", "D", "D", "Cm", "Gm", "D"]
-TONES = {"D": (62, 66, 69), "Cm": (60, 63, 67), "Gm": (62, 67, 70)}
-ROOT_OF = {"D": 38, "Cm": 36, "Gm": 43}
+# ---- the dancer's tune (G-284): night club house in D minor. 8 bars that open up, a build, 8 bars with everything
+HOUSE = ["Dm", "Dm", "Bb", "C", "Dm", "Dm", "Gm", "A", "Dm", "Dm", "Bb", "C", "Dm", "F", "Gm", "A"]
+STAB = {"Dm": (62, 65, 69, 72, 76), "Bb": (58, 62, 65, 69, 74), "C": (60, 64, 67, 71, 74), "Gm": (58, 62, 67, 70, 77), "A": (61, 64, 67, 69, 73), "F": (60, 65, 69, 72, 76)}
+SUB = {"Dm": 38, "Bb": 34, "C": 36, "Gm": 31, "A": 33, "F": 29}
+RIFF = ["D5 3 D5 3 F5 2 E5 3 D5 1 C5 2 D5 2", "- 2 A4 1 C5 3 D5 2 F5 3 E5 1 D5 2 C5 2", "D5 3 D5 3 F5 2 A5 3 G5 1 F5 2 D5 2", "E5 3 E5 3 G5 2 F5 3 E5 1 C5 2 E5 2",
+        "D5 3 D5 3 F5 2 E5 3 D5 1 C5 2 D5 2", "- 2 C5 1 F5 3 A5 2 C6 3 A5 1 F5 2 E5 2", "D5 3 D5 3 G5 2 Bb5 3 A5 1 G5 2 F5 2", "E5 2 - 1 E5 1 C#5 2 E5 2 A5 2 - 6"]
+
+
+def saw(m, dur, cut, decay, cents=(0,), kmax=60, floor=.0):
+    """Harmonics of a saw behind a filter that closes: cut and floor in Hz"""
+    t = np.arange(int(dur * SR)) / SR
+    y = np.zeros(len(t))
+    edge = floor + (cut - floor) * np.exp(-t / decay)
+    for i, c in enumerate(cents):
+        f = float(hz(m)) * 2 ** (c / 1200)
+        for k in range(1, min(kmax, int(15000 / f)) + 1):
+            y += np.sin(TAU * f * k * t + i * 1.7 * k) / k / np.sqrt(1 + (f * k / edge) ** 4)
+    return y / len(cents) ** .5
+
+
+def echo(x, steps, back, times=5, dark=3200):
+    """Repeats every so many sixteenths, darker each time, round the ring"""
+    y, e = x.copy(), x
+    for _ in range(times):
+        e = filt(np.roll(e, int(steps * S16)) * back, biquad("low", dark), biquad("high", 260), loop=True)
+        y = y + e
+    return y
 
 
 def dancer():
-    r = rng_of("dancer")
-    drum, small, keys, low, pad = Ring(), Ring(), Ring(), Ring(), Ring()
-    kit = {k: [darbuka(k, r) for _ in range(7)] for k in "DTkS"}
-    bars = ["D.TkkkT.D.kkT.kk", "D.T.k.TkD.kkT.kk", "D.TkkkT.D.kkT.kk", "D.T.k.TkD.TkSrrr",
-            "D.TkkkT.D.kkT.rk", "D.T.k.TkD.kkT.kk", "D.TkkkTkD.kkT.kk", "D.T.D.T.DkTkSkrr",
-            "DkkTkkTkD.kTkkTk", "DkkTkkTkD.kTkkTr", "DkkTkkTkD.kTkkTk", "DkkTkkTkDkrrSkrr",
-            "D.T.k.T.DkTkrkTk", "D.T.k.T.DkTkrkTk", "D.TkD.TkD.TkD.Tk", "D..kS..kD.rrTkrr"]
-    for b, text in enumerate(bars):
-        beats(drum, text, b, kit, r)
-    zils = {"o": [zil(True, r) for _ in range(5)], "c": [zil(False, r) for _ in range(5)]}
-    jingle = {"j": [riq(r) for _ in range(9)]}
-    hands = {"x": [clap(r, 4) for _ in range(6)]}
+    r = rng_of("house")
+    kick, hats, back, low, stab, arp, lead, pad, fx = (Ring() for _ in range(9))
+    t = np.arange(int(.42 * SR)) / SR
+    boom = np.tanh(1.9 * np.sin(TAU * (47 * t + 4.6 * (1 - np.exp(-t / .026)))) * np.exp(-t / .150)) * ramp(len(t), 24, 2400)
+    boom = boom + burst(r, .42, .012, biquad("high", 1800), biquad("low", 9000)) * .35
+    shut = [burst(r, .07, .038, biquad("high", 8200)) for _ in range(5)]
+    wide = [burst(r, .23, .21, biquad("high", 7000)) * ramp(int(.23 * SR), 10, 2600) for _ in range(4)]
+    claps = [clap(r, 7) for _ in range(6)]
+    snare_ = [burst(r, .16, .09, biquad("high", 900), biquad("low", 9000)) + modes([196, 330], [.45, .3], [.06, .04], .16) for _ in range(4)]
+    shaker = [burst(r, .05, .045, biquad("band", 6200, .9), attack=.012) for _ in range(5)]
     for b in range(16):
-        beats(small, "o.cco.cco.cco.cc" if b not in (12, 13, 15) else "o...o...o.cco.cc", b, zils, r, .34 if b < 8 else .42)
-        beats(small, "j.jjj.jjj.jjj.jj", b, jingle, r, .40)
-        if b >= 4 and b != 15:
-            beats(small, "....x.......x..." if b < 12 else "....x.......x.x.", b, hands, r, .42 if b < 8 else .55, .006)
-
-    lead = blow(line(0, A1) + line(4, A2) + line(12, CALL) + sum((line(b, [t]) for b, t in FILLS[2:]), []), clarinet, rng_of("clarinet"), scoop=35, turn=.55, breath=.05, vib=(5.3, 17))
-    strings = np.zeros(N)
-    notes = line(8, B1)
-    for v in range(6):                                                                             # six players, the lower three an octave down
-        q = rng_of("fiddle%d" % v)
-        strings += blow([(a, k, m - (12 if v > 2 else 0), s) for a, k, m, s in notes], bowed, q, glide=34, attack=46, legato=.7, vib=(5.0 + .25 * v, 15), sour=5, turn=.25 if v == 0 else 0, breath=.02, late=.004 * v, cents=(-7, 4, 8, -5, 6, -2)[v], bright=.04)
-    soft = np.zeros(N)
-    for v in range(3):                                                                             # long quiet chords under the clarinet
-        q = rng_of("pad%d" % v)
-        chord = [(b * 16, 15 if b != 15 else 10, TONES[CHORDS[b]][v] + (12 if v == 0 else 0), "") for b in range(16) if not 8 <= b < 12]
-        soft += blow(chord, bowed, q, glide=60, attack=170, vib=(4.8 + .3 * v, 12), sour=4, turn=0, breath=.02, cents=(-5, 3, 6)[v], bright=.02)
-
-    # kanun: with the clarinet an octave up, the answers alone, the fills; long notes are struck again in sixteenths
-    for notes, g in ((line(0, A1) + line(4, A2) + line(14, CALL[2:]), .50), (line(8, B1), .60), (line(12, REPLY), 1.0), (sum((line(b, [t]) for b, t in FILLS), []), .85)):
-        for at, k, m, _ in notes:
-            hits = [0] if k < 4 else list(range(0, k, 1))
-            for h in hits:
-                take = int(r.integers(3))
-                keys.put(pluck(m + 12, 1.1, take, 3, 1.0, 1.5), (at + h) * S16 + r.normal(0, .004) * SR, g * (1 if h == 0 else .42 + .10 * (h % 2 == 0)) * r.uniform(.85, 1.1))
-    # saz: short chords on the off-beats
-    for b in range(16):
-        if b == 15:
-            continue
-        for s in (2, 6, 10, 14):
-            for i, m in enumerate(TONES[CHORDS[b]]):
-                pad.put(pluck(m, .35, int(r.integers(2)), 2, .8, 1.0, .12, 4.0, damp=.085), (b * 16 + s) * S16 + (.007 * i + r.normal(0, .003)) * SR, .40 * r.uniform(.8, 1.1))
-    # bass: with the dums
-    for b in range(16):
-        c, nxt = ROOT_OF[CHORDS[b]], ROOT_OF[CHORDS[(b + 1) % 16]]
-        steps = [(0, c, .55), (6, c + 12, .28), (8, c, .50), (12, c + 7, .30), (14, nxt + (1 if nxt == 38 and b % 2 else -1 if nxt != c else 7), .24)]
-        if b == 15:
-            steps = [(0, c, .35), (4, c + 7, .35), (8, c, .35), (12, c + 4, .25), (14, c + 5, .25)]
-        for s, m, d in steps:
-            low.put(pluck(m, d + .12, 0, 1, .35, 1.6, .24, 0, 12, .35, damp=d), (b * 16 + s) * S16 + r.normal(0, .003) * SR, 1.0 if s % 8 == 0 else .75)
-
+        build = b in (7, 15)                                                                         # the last half bar before the floor drops: no kick, a roll
+        full = b >= 8
+        for q in range(4):
+            if not (build and q >= 2):
+                kick.put(boom, (b * 4 + q) * BEAT)
+            if q % 2 and not build:
+                back.put(claps[int(r.integers(6))], (b * 4 + q) * BEAT - .003 * SR)
+        for i in range(16):
+            at = (b * 16 + i) * S16
+            if i % 4 == 2:
+                hats.put(wide[int(r.integers(4))], at, 1.0)
+            elif b >= 2 or i % 2:
+                hats.put(shut[int(r.integers(5))], at, (.30 if i % 2 else .45) * r.uniform(.85, 1.1))
+            if b >= 4:
+                hats.put(shaker[int(r.integers(5))], at + (.010 * SR if i % 2 else 0), (.9 if i % 4 == 3 else .5) * r.uniform(.85, 1.1))
+        if build:
+            for i in range(16):                                                                      # eighths, then sixteenths, louder and louder
+                if i >= 8 or i % 2 == 0:
+                    back.put(snare_[i % 4], (b * 16 + i) * S16, .12 + .42 * (i / 15) ** 1.5)
+        c = HOUSE[b]
+        # bass: under the kick a hole, then it rolls
+        for i, up, d, g in ((2, 0, .20, 1.), (3, 0, .10, .7), (6, 0, .20, 1.), (7, 12, .10, .6), (10, 0, .20, 1.), (11, 0, .10, .7), (13, 12, .09, .55), (14, 0, .20, 1.)):
+            if build and i >= 8:
+                continue
+            m, n = SUB[c] + up + (12 if SUB[c] < 31 else 0), int(d * SR)
+            u = np.arange(n) / SR
+            tone = np.tanh(1.5 * (saw(m, d, 1500 if full else 900, .07, (-5, 6), 26, 240) * .7 + 1.1 * np.sin(TAU * float(hz(m)) * u)))
+            low.put(tone[:n] * ramp(n, 80, 1100), (b * 16 + i) * S16, g)
+        # stabs, three against four; the filter opens towards the build
+        open_ = 900 + 3600 * ((b % 8) / 7) ** 1.5 + 900 * full
+        for i, d, g in ((0, .22, 1.), (3, .14, .8), (6, .20, .95), (11, .13, .7), (14, .16, .8)):
+            for m in STAB[c]:
+                stab.put(saw(m, d, open_, .11, (-11, 0, 10), 30, 280) * ramp(int(d * SR), 90, 1500), (b * 16 + i) * S16, g)
+        if not full or b >= 12:                                                                      # sixteenths running over the chord
+            for i in range(16):
+                m = STAB[c][(0, 2, 4, 1, 3, 2, 4, 3)[i % 8]] + 12
+                arp.put(saw(m, .13, 700 + 4200 * (b % 8 / 7) ** 1.3, .045, (-4, 5), 18, 320) * ramp(int(.13 * SR), 60, 1400), (b * 16 + i) * S16, (1. if i % 4 == 0 else .62) * r.uniform(.9, 1.05))
+        for m in STAB[c][:4]:
+            n = int(2.12 * SR)
+            pad.put(saw(m, 2.12, 1300 if full else 800, 9., (-9, 8), 12, 700) * ramp(n, .10 * SR, .14 * SR), b * 16 * S16)
+    for at, k, m, _ in line(8, RIFF):                                                                # the hook, a wide stack of saws and one octave below
+        d = min(k * .125 + .03, .42)
+        n = int(d * SR)
+        lead.put(saw(m, d, 6200, .20, (-14, -6, 0, 7, 13), 26, 1100) * ramp(n, 100, 2600) + .55 * saw(m - 12, d, 3000, .16, (-8, 8), 26, 500) * ramp(n, 100, 2600), at * S16)
+    for b0, n_ in ((6, 2), (14, 2)):                                                                 # wind that rises into the drop, a crash on it
+        n = int(n_ * 2 * SR)
+        u = np.arange(n) / n
+        w = r.normal(size=n)
+        fx.put((filt(w, biquad("band", 1200, .8)) * (1 - u) + filt(w, biquad("band", 5200, .8)) * u) * u ** 2.2 * ramp(n, 200, 1200), b0 * 16 * S16, 1.0)
+    for b0 in (0, 8):
+        n = int(1.9 * SR)
+        fx.put(filt(r.normal(size=n), biquad("high", 4200)) * np.exp(-np.arange(n) / SR / .45) * ramp(n, 20, 4000), b0 * 16 * S16, .55)
+        u = np.arange(int(1.1 * SR)) / SR
+        fx.put(np.sin(TAU * (34 * u + 9 * (1 - np.exp(-u / .22)))) * np.exp(-u / .38) * ramp(len(u), 200, 4000), b0 * 16 * S16, .8)
+    duck = np.ones(N)                                                                                # everything but the drums breathes with the kick
+    dip = 1 - .78 * np.exp(-(np.arange(BEAT) / SR / .16) ** 1.6) * np.clip(np.arange(BEAT) / 150, 0, 1)
+    for q in range(64):
+        if q not in (30, 31, 62, 63):
+            duck[q * BEAT:(q + 1) * BEAT] = dip
     norm = lambda x, d: x / np.sqrt((x ** 2).mean()) * db(d)
-    keys_ = filt(keys.x, biquad("high", 260), biquad("peak", 2400, .8, 2), loop=True)
-    dry = norm(drum.x, -14.5) + norm(low.x, -17.5) + norm(small.x, -25.0)
-    wet = norm(filt(lead, biquad("high", 180), biquad("peak", 1700, .9, 2), loop=True), -17.0) + norm(keys_, -20.5) + norm(filt(strings, biquad("high", 200), biquad("low", 7500), loop=True), -22.0) + norm(filt(pad.x, biquad("high", 220), loop=True), -26.0) + norm(filt(soft, biquad("high", 250), biquad("low", 3500), loop=True), -28.0)
-    return master(room(dry, .7, .16, 11, True) + room(wet, 1.1, .30, 12, True))
+    dry = norm(kick.x, -13.5) + norm(filt(low.x, biquad("high", 38), loop=True), -17.0) * (.25 + .75 * duck) + norm(back.x, -22.5) + norm(hats.x, -28.0)
+    wet = norm(filt(echo(stab.x, 3, .42), biquad("high", 240), loop=True), -22.5) + norm(filt(echo(arp.x, 3, .50), biquad("high", 420), loop=True), -26.0)
+    wet = wet + norm(filt(echo(lead.x, 3, .36), biquad("high", 260), biquad("peak", 2600, .8, 2), loop=True), -21.0) + norm(filt(pad.x, biquad("high", 200), loop=True), -28.0)
+    y = room(dry, .35, .05, 11, True) + room(wet, 1.6, .26, 12, True) * duck + norm(fx.x, -29.0)
+    y = np.tanh(y * 1.25) / 1.25                                                                     # glue
+    return master(y, lufs=-15.5, ceiling=-1.2)
 
 
 # ---- dayi's tune: a village wedding in A, two zurnas and a big drum

@@ -115,7 +115,7 @@ def import_sounds():
     for n in WAVES:
         if n not in have:
             failed("%s: no file in %s" % (n, WAV_DIR))
-    names = [n for n in WAVES if n in have]
+    names = [n for n in WAVES if n in have and (n in words or not set(words) & set(WAVES))]                 # "sounds MUS_x": only that one
     tools.import_asset_tasks([task(have[n], CLUB, n) for n in names])
     music = attempt("ATT_Club_Music", lambda: attenuation("ATT_Club_Music", 500.0, 1800.0))
     close = attempt("ATT_Club_Close", lambda: attenuation("ATT_Club_Close", 200.0, 900.0))
