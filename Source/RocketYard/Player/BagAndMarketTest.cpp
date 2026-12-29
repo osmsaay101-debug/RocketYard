@@ -205,14 +205,14 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		Ship->OfferStages = 4;
 		Island.State->SharedVaultCoins = 100000;
 		int32 Bought = 0;
-		for (int32 Number = 1; Number <= 4; ++Number)
+		for (int32 Number = 1; Number <= 5; ++Number)
 		{
 			Bought += Ship->PurchaseFromBlackMarket(PC, ARocketSiteBase::GetPartAt(Number), true) ? 1 : 0;
 		}
-		TestEqual(TEXT("three parts in one night"), Bought, 3);
-		TestFalse(TEXT("he says why there is no fourth"), Ship->GetLockReason(Bag, ARocketSiteBase::GetPartAt(4)).IsEmpty());
+		TestEqual(TEXT("four parts in one night"), Bought, 4);
+		TestFalse(TEXT("he says why there is no fifth"), Ship->GetLockReason(Bag, ARocketSiteBase::GetPartAt(5)).IsEmpty());
 		Island.State->CurrentDay += 1;
-		TestTrue(TEXT("the fourth the next night"), Ship->PurchaseFromBlackMarket(PC, ARocketSiteBase::GetPartAt(4), true));
+		TestTrue(TEXT("the fifth the next night"), Ship->PurchaseFromBlackMarket(PC, ARocketSiteBase::GetPartAt(5), true));
 
 		// ---- G-240: the four new things
 		Tools->RestoreLevels({ 1, 1, 1, 1, 1 });

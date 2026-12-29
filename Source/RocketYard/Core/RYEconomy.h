@@ -12,9 +12,9 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	GENERATED_BODY()
 
 	/** The phases of a day, in seconds. The table is the one place they are changed (G-288); these stand in where it is not read yet */
-	static constexpr float UsualDay = 2160.f;
+	static constexpr float UsualDay = 1200.f;
 	static constexpr float UsualEvening = 60.f;
-	static constexpr float UsualNight = 840.f;
+	static constexpr float UsualNight = 480.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float DaySeconds = UsualDay;
@@ -54,7 +54,7 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 
 	/** G-239: so many rocket parts he sells the whole team in one night */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	int32 PartsPerNight = 3;
+	int32 PartsPerNight = 4;
 
 	/** G-287: the first night on which boats come, and the black market on every so many-th night from then on */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
@@ -72,7 +72,7 @@ struct ROCKETYARD_API FRYEconomyRow : public FTableRowBase
 	int32 WeedPlants = 8;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	float WeedRegrowSeconds = 1200.f;
+	float WeedRegrowSeconds = 660.f;
 
 	/** 0..1: this part of them is the purple and the golden kind, the rest is green */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")

@@ -9,13 +9,14 @@
 
 ---
 
-## 1. Yüksek Konsept ve Temel Döngü (51 Dakikalık Gün)
-Bir oyun günü gerçek zamanda **51 dakika** sürer (süreler `DT_Economy` tablosunda):
-- **Gündüz (`36 dk` / `2160 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
+## 1. Yüksek Konsept ve Temel Döngü (29 Dakikalık Gün)
+Bir oyun günü gerçek zamanda **29 dakika** sürer (süreler `DT_Economy` tablosunda):
+- **Gündüz (`20 dk` / `1200 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
 - **Akşam Geçişi (`1 dk` / `60 sn`, Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
-- **Gece (`14 dk` / `840 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
+- **Gece (`8 dk` / `480 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
 - *Karar (2026-12-15, K1):* gün toplam 20 dk = gündüz 12 + akşam geçişi 1 + gece 7. Akşam geçişinin 1 dakikası geceden düşüldü.
 - *Karar (2026-12-26, G-172 / G-174):* gündüz 3 katına (36 dk), gece 2 katına (14 dk) çıktı. Roketin tamamı her ekip boyutunda yaklaşık 3 saat sürer; hesap `docs/tasarim/ekonomi_g172.md` dosyasında.
+- *Karar (2026-12-29, G-288):* gündüz 20, akşam geçişi 1, gece 8 dakika; kaçakçı gecede en çok 4 roket parçası satar. Oyun hesapla yaklaşık 3 saat, kalkış 7. gün.
 - *Karar (K4):* gardiyan gemisi, ana kara tarafındaki lacivert gemidir (haritada `GuardShip`).
 
 ---
