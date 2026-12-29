@@ -135,6 +135,7 @@ void UWBP_MainHUDBase::AddBagCell()
 	// G-237: what it is called, on the lower edge of the cell
 	UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellName_%d"), i), FString(), 12, RYStyle::TextMain);
 	CellName->SetAutoWrapText(false);
+	CellName->SetJustification(ETextJustify::Center);
 	CellName->SetVisibility(ESlateVisibility::Collapsed);
 	UScaleBox* NameFit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), *FString::Printf(TEXT("SecretCellNameFit_%d"), i));
 	NameFit->SetStretch(EStretch::ScaleToFit);
@@ -551,7 +552,12 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		}
 		if (W.NameText)
 		{
-			W.NameText->SetText(!Item ? FText::GetEmpty() : Item->DisplayName.IsEmpty() ? FText::FromName(Item->ItemId) : Item->DisplayName);
+			FString Name = !Item ? FString() : Item->DisplayName.IsEmpty() ? Item->ItemId.ToString() : Item->DisplayName.ToString();
+			if (int32 Gap = INDEX_NONE; CellWidth < 140.0 && Name.FindLastChar(TEXT(' '), Gap))
+			{
+				Name[Gap] = TEXT('\n'); // in a narrow slot two lines are larger than one
+			}
+			W.NameText->SetText(FText::FromString(Name));
 			W.NameText->SetVisibility(Item ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 	}

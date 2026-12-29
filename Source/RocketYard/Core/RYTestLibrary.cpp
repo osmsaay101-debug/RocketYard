@@ -754,6 +754,13 @@ int32 URYTestLibrary::LockUpForTest(ACH_Prisoner* Prisoner, int32 Number)
 	if (GM)
 	{
 		FEditorScriptExecutionGuard Guard;
+		for (TActorIterator<ASolitaryCell> It(Prisoner->GetWorld()); Number > 0 && It; ++It)
+		{
+			if (It->GetTimeLeft(Prisoner) > 0.f)
+			{
+				It->OpenForTest();
+			}
+		}
 		PS->CellNumber = Number > 0 ? Number : PS->CellNumber;
 		GM->SendToSolitary(Prisoner);
 		return PS->CellNumber;

@@ -108,6 +108,9 @@ public:
 	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
 	int32 PickBreakSoundsPlayed = 0;
 
+	/** Test only: whoever sits here is let out now */
+	void OpenForTest() { OpenDoor(FString()); }
+
 protected:
 	/** Server. Everybody at the lock lets go at once, except Opener (the one who picked it watches it turn) */
 	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* Opener = nullptr);

@@ -22,6 +22,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_PrisonerWatch.h"
+#include "Player/ItemPickupActor.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
@@ -127,6 +128,10 @@ bool FRYBagAndMarketTest::RunTest(const FString& Parameters)
 		Bag->bHasXRayProofBag = false;
 		Bag->Server_MoveOrSplitItem_Implementation(0, 1, 0);
 		TestEqual(TEXT("moved about nothing gets lost"), Bag->SecretStash.Num(), 7);
+		for (TActorIterator<AItemPickupActor> It(World); It; ++It)
+		{
+			It->Destroy(); // what fell down is a heap by now, as high as he is
+		}
 		FRYPrisonerRecord Old;
 		Old.SecretStash = { Leaf(A, 9), Leaf(B, 7), Leaf(TEXT("Weed_Gold"), 1), Leaf(TEXT("RawGold"), 3), Leaf(TEXT("Diamond"), 2) };
 		Tools->RestoreLevels({ 1, 1, 1, 1, 1 });
