@@ -39,7 +39,7 @@ SIDES = (("Left", "l", 1), ("Right", "r", -1))
 FINGERS = ("Thumb", "Index", "Middle", "Ring", "Pinky")
 NSK, NHAIR, SEG = 12, 5, 4
 SOLE = .038                                                                                         # the platform under her feet
-TOP, HEM = 1.078, .738                                                                              # of the skirt
+TOP, HEM = 1.050, .738                                                                              # of the skirt
 SKZ = (.985, .925, .865, .805, .745)                                                                   # joints of a skirt chain
 HAIRA = (180, 142, -142, 62, -62)                                                                   # degrees round the head, 0 = front, + = her left
 
@@ -781,7 +781,7 @@ def costume(body, B):
     n = 96
     a = np.linspace(0, 2 * np.pi, n + 1)
     zt = np.array([1.036, 1.040, 1.058, 1.076, 1.084, 1.085, 1.080])
-    lift = np.array([.004, .0125, .0135, .0130, .0115, .0070, -.004])
+    lift = np.array([.004, .0145, .0155, .0145, .0120, .0070, -.004])
     P = np.stack([on_trunk(a, np.full(n + 1, z), l) for z, l in zip(zt, lift)])
     P[:, -1] = P[:, 0]
     uv = np.stack(np.broadcast_arrays(a[None] / (2 * np.pi), np.linspace(0, 1, 7)[:, None] * .72), -1)
@@ -935,12 +935,12 @@ def build():
     skin = skin.clip(f)
     arms_ = sum(skin.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))
     SHORT = .782                                                                                     # legs of the shorts end here, well inside the skirt
-    shorts = skin.clip(np.minimum(np.minimum(1.045 - skin.V[:, 2], skin.V[:, 2] - SHORT), .175 - np.abs(skin.V[:, 0]) + .10 * (skin.V[:, 2] < .92)))
+    shorts = skin.clip(np.minimum(np.minimum(.915 - skin.V[:, 2], skin.V[:, 2] - SHORT), .175 - np.abs(skin.V[:, 0]) + .10 * (skin.V[:, 2] < .92)))
     shorts = shorts.keep(sum(shorts.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))[shorts.T].max(1) < .3)
     arms_ = sum(skin.W[:, i] for i, n in enumerate(NAMES) if any(k in n for k in ("Arm", "Hand", "Fore")))
     skin = skin.clip(np.maximum(np.maximum(skin.V[:, 2] - 1.055, np.minimum(SHORT + .012 - skin.V[:, 2], skin.V[:, 2] - BOOT + .025)), (arms_ - .5) * .1))        # under skirt, shorts and boots
     shorts = decimate(shorts, .30)
-    shorts.V = shorts.V + shorts.normals() * .0045
+    shorts.V = shorts.V + shorts.normals() * (.0045 * step(.915, .860, shorts.V[:, 2]))[:, None]                # above, the skirt itself lies close
     shorts.mat[:] = MATS.index("Outfit")
     shorts.U = put(np.stack([(shorts.V[shorts.T][:, :, 0] * 2.4 + .5), (shorts.V[shorts.T][:, :, 2] - SHORT) / .30], -1), "slip")
     shorts.part = "shorts"
