@@ -1237,6 +1237,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Panelde "ROKETİ KUR" yazıyor, basınca roket tamamlanıyor.
     - [x] "ZAMANI DURDUR" basınca "ZAMANI BAŞLAT" oluyor.
 
+- [ ] **G-314** Geliş sahnesinde X-ray'in içinden geçsinler, bankın üstüne çıkmasınlar — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-314-gelis-yolu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Intro/IntroScene.cpp`
+  - **Sorun:** (2026-12-30, kullanıcı) Sahnedeki figürler X-ray'in içinden değil üstünden geçiyor, avluda da bankın üstüne çıkıp iniyor.
+  - **Yapılacak:** Yol X-ray kapısının içinden geçsin, bankın yanındaki boş yoldan gitsin. Figürler eşyanın üstüne çıkamasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] X-ray'in içinden, yerden yürüyorlar.
+    - [ ] Avluda ve öteki yerlerde hiçbir eşyanın üstüne çıkmıyor, içinden geçmiyorlar.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
