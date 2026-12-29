@@ -1,4 +1,5 @@
 // Rocket Yard - G-216: the part of ARocketSiteBase for the scaffold round the rocket: what one walks on, and the planks that fold up for the launch.
+// G-282: a service tower at the stairs' side, a bay less on every deck: the rocket's left, its back and its nose stand free.
 // G-270: what one bumps into are the bars of the models themselves: a capsule lies along each of them (Tools/UE5/import_rocket_delivery_g216.py).
 // All in rocket space (cm): z 0 = the pad's top, the cave's floor at -65, the door looks along +Y, the stairs stand at +X.
 #include "Escape/RocketSiteBase.h"
@@ -14,13 +15,15 @@ namespace RocketScaffold
 {
 	constexpr float Ground = -65.f;
 	constexpr float Decks[] = { 205.f, 440.f, 675.f };
-	constexpr float Inner = 335.f, Outer = 455.f; // from the middle to the sides of the eight-sided ring
+	constexpr float Inner = 335.f, Outer = 455.f; // from the middle to the sides of an eight-sided ring
+	/** So many sides of the ring each deck has, from the stairs (0 degrees) towards the door (90) */
+	constexpr int32 Sides[] = { 3, 2, 1 };
 	/** The stairs: two lanes, landings at both ends */
 	constexpr float LaneIn = 455.f, LaneMid = 555.f, LaneOut = 655.f, Turn = 85.f, End = 195.f;
 
 	/** The plank of each deck: its side of the ring (degrees), width and how far it reaches in */
 	struct FFlap { float Angle, Wide, Long; };
-	constexpr FFlap Flaps[] = { { 90.f, 150.f, 117.f }, { 135.f, 150.f, 110.f }, { 90.f, 130.f, 185.f } };
+	constexpr FFlap Flaps[] = { { 90.f, 150.f, 117.f }, { 45.f, 150.f, 110.f }, { 0.f, 130.f, 185.f } };
 	constexpr float FoldAngle = 98.f, FoldTime = 1.2f;
 	/** The door begins to shut so long before lift-off, the planks with it (RocketSiteBase.cpp: DoorShutTime) */
 	constexpr float FoldBefore = 1.6f;
@@ -72,9 +75,9 @@ void ARocketSiteBase::BuildScaffold()
 
 	ScaffoldMesh = Mesh(TEXT("ScaffoldMesh"), Model(TEXT("SM_RocketScaffold")));
 
-	// Four of the lanterns on it give light: the way in, the stairs, and outside where the helicopter's load lands. Cheap ones: no shadows
+	// Four of the lanterns on it give light: the way in, the stairs, beside the door and up at the nose. Cheap ones: no shadows
 	int32 Lit = 0;
-	for (const FVector& Flame : { FVector(669.0, -209.0, 129.0), FVector(669.0, 209.0, 482.0), FVector(-473.0, -196.0, 366.0), FVector(-196.0, 473.0, 734.0) })
+	for (const FVector& Flame : { FVector(669.0, -209.0, 129.0), FVector(669.0, 209.0, 482.0), FVector(-196.0, 473.0, 264.0), FVector(473.0, 196.0, 734.0) })
 	{
 		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("ScafLantern_%d"), Lit++));
 		L->SetupAttachment(PadRoot);
@@ -94,7 +97,7 @@ void ARocketSiteBase::BuildScaffold()
 	for (int32 D = 0; D < 3; ++D)
 	{
 		const float Top = Decks[D];
-		for (int32 Side = 0; Side < 8; ++Side)
+		for (int32 Side = 0; Side < Sides[D]; ++Side)
 		{
 			const double Angle = Side * 45.0;
 			const FVector Out = FRotator(0.0, Angle, 0.0).Vector();

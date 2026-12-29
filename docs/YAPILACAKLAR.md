@@ -938,32 +938,32 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Başlama, durma, dönme ve inişte atlama yok.
     - [x] İki oyuncuda da düzgün görünüyor.
 
-- [ ] **G-281** Roket mağarasının yarısı siyah görünmesin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-281-menu-iskele
+- [x] **G-281** Roket mağarasının yarısı siyah görünmesin — ✅ 2026-12-29 · Kişi 3 · fd897127 · PR #241
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main` (betikle), `Tools/UE5/`
   - **Sorun:** (2026-12-29, kullanıcı) Açılış ekranındaki roket sahnesinde arka taraf simsiyah, mağara yarım görünüyor. Silonun duvarları ışıksız, tünelin ucu da kâğıt gibi ince bitiyor.
   - **Yapılacak:** Silonun duvarları seçilecek kadar aydınlatılır, tünelin ucundaki ince kenar kapatılır.
   - **Bitti sayılır:**
-    - [ ] Roket sahnesinde kayanın devamı her yerde görünüyor, simsiyah boşluk yok.
-    - [ ] Tünelin silo tarafındaki ucunda kâğıt gibi ince kenar yok.
-    - [ ] Çizim süresi ölçüldü, belirgin artmadı.
+    - [x] Roket sahnesinde kayanın devamı her yerde görünüyor, simsiyah boşluk yok.
+    - [x] Tünelin silo tarafındaki ucunda kâğıt gibi ince kenar yok.
+    - [x] Çizim süresi ölçüldü, belirgin artmadı.
 
-- [ ] **G-282** İskele roketi kapatmasın — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-281-menu-iskele
+- [x] **G-282** İskele roketi kapatmasın — ✅ 2026-12-29 · Kişi 3 · fd897127 · PR #241
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/build_rocket_delivery_g216.py`, `Escape/RocketScaffold.cpp`, `Escape/RocketFitSpot.cpp`
   - **Sorun:** (2026-12-29, kullanıcı) İskele roketin etrafını çepeçevre sarıyor, roket görünmüyor.
   - **Yapılacak:** İskele daha açık ve hafif olacak şekilde yeniden yapılır; roketin önü açık kalır. On iki parçanın takıldığı yerlere yine ulaşılır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Girişten ve menü açısından bakınca roketin gövdesi ve burnu görünüyor.
-    - [ ] On iki parçanın her birinin yerine yürünerek ulaşılıyor.
-    - [ ] Görünen her korkuluk katı, görünmeyen engel yok.
+    - [x] Derleme geçiyor.
+    - [x] Girişten ve menü açısından bakınca roketin gövdesi ve burnu görünüyor.
+    - [x] On iki parçanın her birinin yerine yürünerek ulaşılıyor.
+    - [x] Görünen her korkuluk katı, görünmeyen engel yok.
 
-- [ ] **G-283** Açılış ekranındaki roket görüntüsü yenilensin — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-281-menu-iskele
+- [x] **G-283** Açılış ekranındaki roket görüntüsü yenilensin — ✅ 2026-12-29 · Kişi 3 · fd897127 · PR #241
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Movies/Menu_Rocket.mp4`, `Content/UI/MainMenu/T_MenuScene_Rocket`
   - **Sorun:** (2026-12-29, kullanıcı) Açılış ekranında iskele roketi kapatıyor, arka taraf siyah.
   - **Yapılacak:** G-281 ve G-282 bitince sahne oyunun içinden yeniden çekilir, roket öne çıkar.
   - **Bitti sayılır:**
-    - [ ] Menüde roket açıkça görünüyor, siyah boşluk yok, yazılar okunuyor.
-    - [ ] Görüntü başa dönerken sıçramıyor.
+    - [x] Menüde roket açıkça görünüyor, siyah boşluk yok, yazılar okunuyor.
+    - [x] Görüntü başa dönerken sıçramıyor.
 
 - [ ] **G-284** Dansöz gece kulübü dansçısı olsun: mini etek, crop üst, yeni hareketler ve müzik — 🚧 Kişi 3 · 2026-12-29 · feat/k3-g-284-kulup-dansozu
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SK_Club_Dancer`, `Anim_Club_Dancer_*`, `MUS_Club_Dancer_Loop`, `Tools/Blender/*dancer*g273.py`

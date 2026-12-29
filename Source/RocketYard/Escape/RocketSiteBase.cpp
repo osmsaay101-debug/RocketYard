@@ -314,9 +314,9 @@ void ARocketSiteBase::BuildRocket()
 	SillStep->SetCanEverAffectNavigation(false);
 	SillStep->SetGenerateOverlapEvents(false);
 
-	// Three site lamps on the cave's floor under the scaffold, clear of where parts are fitted; only the strong one throws shadows
+	// Three site lamps on the cave's floor, clear of where parts are fitted: the strong one at the open left front (G-282), it alone throws shadows
 	struct FLamp { float X, Y, Lumens, AimZ, Outer, Inner; };
-	const FLamp Lamps[] = { { 285.f, 100.f, 240.f, 420.f, 55.f, 10.f }, { -250.f, -175.f, 380.f, 760.f, 46.f, 3.f }, { 150.f, -262.f, 330.f, 760.f, 46.f, 3.f } };
+	const FLamp Lamps[] = { { -400.f, 185.f, 400.f, 580.f, 55.f, 10.f }, { -250.f, -175.f, 380.f, 760.f, 46.f, 3.f }, { 150.f, -262.f, 330.f, 760.f, 46.f, 3.f } };
 	UStaticMesh* LampModel = Asset(TEXT("SM_RocketScrap_WorkLamp"));
 	UStaticMesh* PaneModel = Asset(TEXT("SM_RocketScrap_WorkLampPane"));
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Lamps); ++i)
