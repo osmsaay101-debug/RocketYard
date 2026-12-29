@@ -10,8 +10,8 @@ L, V = unreal.RYTestLibrary, unreal.Vector
 TABLE = unreal.load_asset("/Game/Data/DT_RocketParts")
 PARTS = [str(p) for p in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(TABLE, "PartId")]
 # where one stands at each place: rocket space, angle and distance, the feet's height (RocketFitSpot.cpp, RocketScaffold.cpp)
-STAND = {1: (135, 400, -65), 2: (90, 290, -65), 3: (90, 300, 205), 4: (135, 280, 440), 5: (90, 200, 675), 6: (90, 300, 205), 7: (255, 385, 205), 8: (62, 395, 205),
-         9: (180, 385, 205), 10: (90, 280, -65), 11: (90, 130, 205), 12: (180, 385, -65)}
+STAND = {1: (135, 400, -65), 2: (90, 290, -65), 3: (90, 300, 205), 4: (45, 280, 440), 5: (0, 200, 675), 6: (90, 300, 205), 7: (345, 385, 205), 8: (62, 395, 205),
+         9: (0, 385, 205), 10: (90, 280, -65), 11: (90, 130, 205), 12: (180, 385, -65)}
 S = {"took": {}, "walk": 0, "since": time.time(), "part": 1, "phase": "take", "asked": 0.0, "from": time.time(), "shot": False, "stuck": None}
 
 
@@ -44,7 +44,7 @@ def s_setup():
 WAY = [(505, -140)]
 for low, high in ((-65, 205), (205, 440), (440, 675)):
     WAY += [(505, 140), (605, 140), (605, -140), (505, -140)]
-WAY += [(395, -140), (395, 130), (285, 290), (0, 395), (0, 260)]
+WAY += [(425, -138), (395, -100), (395, 0), (260, 0)]
 
 
 def walk():

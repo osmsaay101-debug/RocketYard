@@ -341,4 +341,5 @@ def main():
         print("[MOUTH] LOD %d: %d tris, %s .. %s, hollow %.2f..%.2f mean %.2f" % (lod, len(m.polygons), v.min(0).round(2), v.max(0).round(2), hollow.min(), hollow.max(), hollow.mean()))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -45,7 +45,7 @@ def world(p):
 
 def name_of(hit):
     c = hit.to_tuple()[10]
-    return c.get_name() if c else "?"
+    return ("%s of %s" % (c.get_name(), c.get_owner().get_actor_label()) if c.get_owner() != SITE else c.get_name()) if c else "?"
 
 
 def bars():
@@ -157,25 +157,33 @@ def check_way():
             z2, stops = walk(up[::-1], decks[d + 1])
             check("and down again", not stops and abs(z2 - z) < 6, "feet at %.0f %s" % (z2, stops))
             z = decks[d + 1]
-    for d in range(1, 4):
+    # G-282: the decks have 3, 2 and 1 sides, from the stairs towards the door
+    for d, sides in ((1, 3), (2, 2), (3, 1)):
         for r in (384.0, 395.0, 406.0):
-            ring = [(r / math.cos(math.pi / 8) * math.cos(math.radians(g + 22.5)), r / math.cos(math.pi / 8) * math.sin(math.radians(g + 22.5))) for g in range(0, 361, 45)]
+            ring = [(r, -100.0)] + [(r / math.cos(math.pi / 8) * math.cos(math.radians(45 * k + 22.5)), r / math.cos(math.pi / 8) * math.sin(math.radians(45 * k + 22.5))) for k in range(sides - 1)]
+            last = math.radians(45 * (sides - 1))
+            ring.append((r * math.cos(last) - 100 * math.sin(last), r * math.sin(last) + 100 * math.cos(last)))
             z, stops = walk(ring, decks[d])
             check("round deck %d, %d cm from the middle" % (d, r), not stops and abs(z - decks[d]) < 6, "feet at %.0f %s" % (z, stops))
-        z, stops = walk([(505, -140), (400, -140)], decks[d])
+        z, stops = walk([(505, -140), (425, -138), (395, -100)], decks[d])
         check("from the landing onto deck %d" % d, not stops and abs(z - decks[d]) < 6, str(stops))
-    for d, angle, reach in ((1, 90.0, 235.0), (2, 135.0, 272.0), (3, 90.0, 200.0)):
+    for d, angle, reach in ((1, 90.0, 235.0), (2, 45.0, 272.0), (3, 0.0, 200.0)):
         out = [(q * math.cos(math.radians(angle)), q * math.sin(math.radians(angle))) for q in (395.0, reach)]
         for side in (0.0, -15.0, 15.0):
             sx, sy = -math.sin(math.radians(angle)) * side, math.cos(math.radians(angle)) * side
             line = [(x + sx, y + sy) for x, y in out]
             z, stops = walk(line, decks[d])
             check("out on the plank of deck %d, %+d cm" % (d, side), not stops and abs(z - decks[d]) < 6, "feet at %.0f %s" % (z, stops))
+    # the places one fits from the ground, and the one inside the door (STAND in test_g216_rocket_delivery.py); the others lie on the ways above
+    for n, angle, start, reach, z in ((1, 135.0, 540.0, 400.0, -65.0), (2, 90.0, 600.0, 290.0, -65.0), (10, 90.0, 600.0, 280.0, -65.0), (12, 180.0, 600.0, 385.0, -65.0), (11, 90.0, 235.0, 130.0, 205.0)):
+        a = math.radians(angle)
+        z1, stops = walk([(start * math.cos(a), start * math.sin(a)), (reach * math.cos(a), reach * math.sin(a))], z)
+        check("to place %d" % n, not stops, "feet at %.0f %s" % (z1, stops))
     # through the rails and off the deck: he must not
     for d in range(1, 4):
         held, through = 0, []
-        for g in range(5, 360, 10):
-            if (g < 45 or g > 315):
+        for g in range(-15, 45 * (4 - d) - 25, 5):                                  # over the deck's own sides
+            if g < 25:
                 continue                                                           # the stairs stand there
             a = math.radians(g)
             z = decks[d] + HALF + 3
@@ -183,7 +191,18 @@ def check_way():
             held += 1 if what else 0
             if not what:
                 through.append(g)
-        check("nobody walks through the rail of deck %d" % d, not through, "held at %d places, open at %s" % (held, through))
+        if held or through:                                                        # the third deck has only the side at the stairs
+            check("nobody walks through the rail of deck %d" % d, not through, "held at %d places, open at %s" % (held, through))
+        # and not off the deck's two ends
+        open_ends = []
+        for g, way in ((0.0, -1.0), (45.0 * (3 - d), 1.0)):
+            a = math.radians(g)
+            for r in (375.0, 385.0, 395.0, 405.0, 415.0):
+                x, y = r * math.cos(a), r * math.sin(a)
+                what, _ = body(V(x, y, decks[d] + HALF + 3), V(x - math.sin(a) * 330 * way, y + math.cos(a) * 330 * way, decks[d] + HALF + 3))
+                if not what:
+                    open_ends.append((round(g), r))
+        check("nor off the ends of deck %d" % d, not open_ends, "open at %s" % open_ends)
 
 
 check_bars()
