@@ -11,7 +11,7 @@ V = unreal.Vector
 MAP = "/Game/Maps/Main/Map_Island_Main"
 NAME, SHED = "WorkFarm_ShedLight", "SM_Farm_Shed"
 SPOT = V(-150, 0, 228)          # in the hut's own space, below the lantern's glass
-POWER, REACH = 900.0, 620.0
+POWER, REACH = 4.5, 620.0
 
 
 def log(m):
@@ -33,7 +33,7 @@ lamp.set_actor_label(NAME)
 lamp.set_folder_path(shed.get_folder_path())
 c = lamp.point_light_component
 c.set_mobility(unreal.ComponentMobility.MOVABLE)
-for k, v in (("intensity_units", unreal.LightUnits.CANDELAS), ("light_color", unreal.Color(r=255, g=186, b=112, a=255)), ("intensity", POWER / 100.0), ("attenuation_radius", REACH),
+for k, v in (("intensity_units", unreal.LightUnits.CANDELAS), ("light_color", unreal.Color(r=255, g=186, b=112, a=255)), ("intensity", POWER), ("attenuation_radius", REACH),
              ("source_radius", 5.0), ("cast_shadows", False), ("specular_scale", 0.25), ("max_draw_distance", 4000.0), ("max_distance_fade_range", 800.0)):
     c.set_editor_property(k, v)
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
