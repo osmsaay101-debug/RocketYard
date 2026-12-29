@@ -3,13 +3,15 @@
 import os
 import unreal
 
-CONTENT_DIR = unreal.Paths.project_content_dir()
-AUDIO_DIR = os.path.join(CONTENT_DIR, "Audio", "Environment")
+AUDIO_DIR = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt", "Audio", "Dorm")   # the track of G-307
 UE_AUDIO = "/Game/Audio/Environment"
 
 
 def run():
     at = unreal.AssetToolsHelpers.get_asset_tools()
+
+    old = unreal.EditorAssetLibrary.load_asset(f"{UE_AUDIO}/SFX_DormRadio_Track")
+    keep = {k: old.get_editor_property(k) for k in ("sound_class_object", "volume", "pitch")} if old else {}
 
     # 1) Import WAV track as looping SoundWave
     wt = unreal.AssetImportTask()
@@ -24,6 +26,9 @@ def run():
     sw = unreal.EditorAssetLibrary.load_asset(f"{UE_AUDIO}/SFX_DormRadio_Track")
     if sw:
         sw.set_editor_property("looping", True)
+        for k, v in keep.items():
+            sw.set_editor_property(k, v)
+        unreal.log_warning("VV [G307] %.3f s, class %s, volume %s" % (sw.get_editor_property("duration"), keep.get("sound_class_object"), keep.get("volume")))
         unreal.EditorAssetLibrary.save_asset(sw.get_path_name(), only_if_is_dirty=False)
         unreal.log("[DORM_RADIO_WAV_OK] SFX_DormRadio_Track imported (looping=True)")
     else:

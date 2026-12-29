@@ -1174,9 +1174,10 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-29, kullanıcı) Radyoda bir şarkıcının kaydı çalıyor, telif sorunu çıkarır.
   - **Yapılacak:** Kullanıcının verdiği yeni parça radyoya konur, başa sararken takılmaz, sesi eskisi kadar olur.
   - **Bitti sayılır:**
-    - [ ] Oyundaki dosya yeni parça; döngü ölçü başında, ses seviyesi eskisiyle aynı.
+    - [x] Oyundaki dosya yeni parça; döngü ölçü başında, ses seviyesi eskisiyle aynı.
     - [ ] Kullanıcı oyunda dinleyip beğendi.
     - [ ] Yayından önce parçanın ticari kullanım hakkı belli (Suno'dan üyeyken indirilmiş dosya).
+  - ⚠️ Kısmen: parça oyunda; kullanıcının dinlemesi ve üyeyken indirilmiş dosya bekleniyor (şimdiki, ekran kaydından alınmış).
 
 ##### Bunlar bitince hatırlatılacak
 

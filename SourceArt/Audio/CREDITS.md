@@ -89,3 +89,4 @@ AMB_Volcano_MineEcho, radyo sesleri) G-07'de değiştirilmedi.
 | `Club/*.wav` | G-100: hepsi kodla sentezlendi, kendi ezgilerimiz, kayit yok — `Tools/Blender/generate_club_sounds_g100.py` |
 | `Gym/*.wav` | G-124: depodaki yumruk, tas, kilit, kapi ve adim kayitlarindan kesildi, metal cinlamalari sentezlendi — `Tools/Audio/make_gym_sounds_g124.py` |
 | `Sports/*.wav` | G-179: hepsi kodla sentezlendi, kayit yok — `Tools/Audio/make_sports_sounds_g179.py` |
+| `Dorm/SFX_DormRadio_Track.wav` | G-307: kullanicinin verdigi parca, yapay zeka ile yapilan yorum (ekran kaydindan). 9 olculuk donguye kesildi. **Yayindan once** ticari hakki belli bir indirmeyle degistirilmeli |
