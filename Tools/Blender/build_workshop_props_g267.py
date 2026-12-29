@@ -8,7 +8,7 @@ G-267: what the prisoners before us left in their hidden workshop. One texture s
   SM_Shop_Engine     an engine bell of patched tin, hung from three posts by a chain
   SM_Shop_Anvil      anvil on a stump, hammer, tongs
   SM_Shop_Scrap      pipes, tin and half a barrel
-  SM_Shop_Stove      oil drum as a stove, kettle on it, its pipe up the wall
+  SM_Shop_Stove      oil drum as a stove, kettle on it, its pipe goes into the rock
   SM_Shop_Bed        straw mat, blanket, a rolled coat
   SM_Shop_CrateTable crate with mugs, a tin and a candle stub
   SM_Shop_GasLamp    gas lantern that stands on the ground
@@ -323,7 +323,21 @@ def stove(s):
         for z in (-0.125, 0.125):
             s.box((0.030, 0.29, 0.022), (0.0, 0, z), "shop_iron", bevel=0.003)
         s.box((0.012, 0.25, 0.235), (0.118, 0.210, 0), "shop_rust", rot=(0, 0, -0.95), bevel=0.003)
-    s.tube([(-0.12, 0, 0.78), (-0.12, 0, 1.35), (-0.16, 0, 1.62), (-0.42, 0, 1.82), (-0.75, 0, 1.92)], 0.066, "shop_rust", segs=12, smooth_path=3)
+    # G-300: the pipe goes on into the rock, which begins 1.72 behind the stove's place on the map at this height; a tin collar covers the hole
+    s.tube([(-0.12, 0, 0.78), (-0.12, 0, 1.35), (-0.16, 0, 1.62), (-0.42, 0, 1.82), (-0.80, 0, 1.92), (-1.35, 0, 2.00), (-1.92, 0, 2.08)], 0.066, "shop_rust", segs=12, smooth_path=3)
+    along = R(0.139 - PI / 2, "Y")                                                 # local z runs along the last length of the pipe
+    for x, z in ((-0.86, 1.929), (-1.36, 2.001)):
+        with s.at((x, 0, z), along):
+            s.lathe([(0.066, -0.022), (0.075, -0.019), (0.075, 0.019), (0.066, 0.022)], (0, 0, 0), "shop_soot", segs=14)
+    with s.at((-1.635, 0, 2.040), along):
+        s.lathe([(0.066, -0.040), (0.082, -0.038), (0.088, 0.0), (0.150, 0.016), (0.172, 0.022), (0.180, 0.034), (0.176, 0.060), (0.170, 0.24)], (0, 0, 0), "shop_tin_warm", segs=22)
+        for k in range(6):
+            a = 0.3 + k * PI / 3
+            s.sphere(0.011, (0.140 * math.cos(a), 0.140 * math.sin(a), 0.012), "shop_iron", u=6, v=4)
+    for y in (-1, 1):                                                              # a wire on each side carries its weight
+        s.tube([(-1.11, 0.062 * y, 1.985), (-1.40, 0.16 * y, 2.24), (-1.86, 0.30 * y, 2.62)], 0.005, "shop_iron", segs=5)
+    with s.at((-1.11, 0, 1.965), along):
+        s.lathe([(0.066, -0.012), (0.072, -0.010), (0.072, 0.010), (0.066, 0.012)], (0, 0, 0), "shop_iron", segs=14)
     for z in (0.98, 1.28):
         s.lathe([(0.066, z - 0.02), (0.074, z - 0.018), (0.074, z + 0.018), (0.066, z + 0.02)], (-0.12, 0, 0), "shop_soot", segs=14)
     with s.at((0.10, 0.04, 0.792)):                                                 # kettle
