@@ -38,8 +38,8 @@ namespace
 	const FVector RowMiddle(2420.0, -11960.0, 0.0);
 	constexpr double RowGap = 92.0;
 	const FVector SpeakerAt(2150.0, -11950.0, 0.0);
-	/** The detector stands across the way along X */
-	const FVector DetectorAt(3480.0, -14400.0, 400.0);
+	/** The middle of the detector's arch; one walks through it along X */
+	const FVector DetectorAt(3490.0, -14320.0, 400.0);
 	constexpr double DetectorGap = 165.0, DetectorPace = 122.0;
 	constexpr double CorridorX = 12690.0;
 
@@ -403,11 +403,11 @@ FVector AIntroScene::Aboard(const FVector& Local) const
 	return ShipRoot->GetComponentTransform().TransformPosition(Local);
 }
 
-double AIntroScene::GroundUnder(const FVector& At, double Near) const
+double AIntroScene::GroundUnder(const FVector& At, double Near, double StepUp) const
 {
 	FHitResult Hit;
 	FCollisionObjectQueryParams Still(ECC_WorldStatic);
-	const FVector From(At.X, At.Y, Near + 90.0);
+	const FVector From(At.X, At.Y, Near + StepUp);
 	// As wide as a foot is long: a thin line falls through between the boards of the bridge
 	return GetWorld()->SweepSingleByObjectType(Hit, From, From - FVector(0.0, 0.0, 700.0), FQuat::Identity, Still, FCollisionShape::MakeBox(FVector(16.0, 16.0, 1.0)), FCollisionQueryParams(SCENE_QUERY_STAT(IntroGround), true)) ? Hit.ImpactPoint.Z : Near;
 }
@@ -482,10 +482,10 @@ void AIntroScene::BeginShot(EShot Shot)
 			Walks[i].Points = { FVector(3190.0 - i * DetectorGap, DetectorAt.Y, 0.0), FVector(4500.0, DetectorAt.Y, 0.0) };
 			Walks[i].Speed = DetectorPace;
 		}
-		Walks[Speaks].Points = { FVector(3720.0, -14265.0, 0.0) };
+		Walks[Speaks].Points = { FVector(3740.0, -14185.0, 0.0) };
 		Walks[Speaks].EndYaw = 215.f;
 		Walks[Speaks].Act = 0;
-		Walks[Helps].Points = { FVector(2560.0, -14230.0, 0.0) };
+		Walks[Helps].Points = { FVector(2560.0, -14185.0, 0.0) };
 		Walks[Helps].EndYaw = -60.f;
 		Walks[Helps].Act = 1;
 		break;
@@ -495,8 +495,8 @@ void AIntroScene::BeginShot(EShot Shot)
 	{
 		// The speaker goes first, the other one last, two abreast between them
 		const bool bBridge = Shot == EShot::Bridge;
-		const FVector From = bBridge ? FVector(6050.0, -14400.0, 0.0) : FVector(10150.0, -14780.0, 0.0);
-		const FVector To = bBridge ? FVector(8600.0, -14400.0, 0.0) : FVector(12300.0, -16050.0, 0.0);
+		const FVector From = bBridge ? FVector(6050.0, -14400.0, 0.0) : FVector(10267.0, -14582.0, 0.0);
+		const FVector To = bBridge ? FVector(8600.0, -14400.0, 0.0) : FVector(12351.0, -15964.0, 0.0); // G-314: past the bench of the yard, on the open side
 		const FVector Way = (To - From).GetSafeNormal2D(), Side(-Way.Y, Way.X, 0.0);
 		for (int32 i = 0; i < Walks.Num(); ++i)
 		{
@@ -636,7 +636,7 @@ void AIntroScene::MovePuppets(double Seconds, float DeltaSeconds, bool bJump)
 		}
 		else
 		{
-			const double Height = bOwnHeight ? At.Z : GroundUnder(At, Heights[i]);
+			const double Height = bOwnHeight ? At.Z : GroundUnder(At, Heights[i], bJump ? 90.0 : 40.0); // G-314: a stair, but no bench and no machine
 			Heights[i] = static_cast<float>(bJump || bOwnHeight ? Height : FMath::FInterpTo(static_cast<double>(Heights[i]), Height, DeltaSeconds, 14.0));
 			Puppet->Put(FVector(At.X, At.Y, Heights[i]), Yaws[i], bWalks ? Way * Walk.Speed : FVector::ZeroVector);
 		}
@@ -727,8 +727,8 @@ void AIntroScene::MoveCamera(EShot Shot, double Seconds, double Length)
 	}
 
 	case EShot::Detector:
-		Eye = FMath::Lerp(FVector(4080.0, -14350.0, 585.0), FVector(3990.0, -14330.0, 590.0), Share);
-		Target = FVector(3400.0, -14405.0, 510.0);
+		Eye = FMath::Lerp(FVector(3995.0, -14402.0, 600.0), FVector(3940.0, -14402.0, 600.0), Share);
+		Target = FVector(3400.0, -14270.0, 500.0);
 		Fov = 62.f;
 		break;
 
