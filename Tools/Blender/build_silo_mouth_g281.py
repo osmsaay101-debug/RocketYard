@@ -1,6 +1,6 @@
 """
 G-281: SM_Nature_SiloMouth, the rock round the tunnel's end in the rocket's shaft. The front of SM_Cave_SecretPassage stood there as a flat pale board with
-edges as thin as paper; this grows out of the shaft's own wall, covers it, and lines the first metre of the tunnel.
+edges as thin as paper; this grows out of the shaft's own wall, covers it, and lines the last two metres of the tunnel.
 
   blender --background --factory-startup --python Tools/Blender/build_silo_mouth_g281.py
 
@@ -19,7 +19,7 @@ NAME = "SM_Nature_SiloMouth"
 MX, FLOOR, FRONT = -18.6, 1.2, 92.35                                                # middle of the tunnel's end, its floor, where the old front stands (y)
 ARCH = [(-1.30, 0.03), (1.30, 0.03), (1.44, 1.3), (1.20, 2.40), (0.55, 2.98), (-0.50, 3.05), (-1.15, 2.45), (-1.42, 1.3)]   # build_secret_passage_g49.py
 BOX = ((-28.5, -8.0), (86.0, 95.5), (0.6, 15.0))
-LINING = 1.1                                                                        # metres into the tunnel
+LINING = 2.35                                                                       # metres into the tunnel
 LODS = (11000, 3000, 900)
 CELL = rock.CELL
 
@@ -32,6 +32,37 @@ def outside(x, z):
         n = math.hypot(xb - xa, zb - za)
         d = np.maximum(d, ((x - xa) * (zb - za) - (z - za) * (xb - xa)) / n)
     return d
+
+
+def shell(board, ground, axes):
+    """How far each point of the grid lies outside the tunnel's own rock (below zero: in the way). The tunnel is crooked, ARCH alone misses it by up to a hand"""
+    turn, ys = np.linspace(-math.pi, math.pi, 145), axes[1]
+    cx, cz = MX, FLOOR + 1.5
+    far = np.full((len(turn), len(ys)), np.nan)
+    for i, a in enumerate(turn):
+        for j, y in enumerate(ys):
+            hit = board.ray_cast(Vector((cx, min(y, FRONT - 0.12), cz)), Vector((math.cos(a), 0, math.sin(a))), 4.0)
+            if hit[0]:
+                far[i, j] = hit[3]
+    # the island's own ground hangs a little below the tunnel's ceiling, a sheet across the way at y 90.57: the lining goes under that too
+    for i, a in enumerate(turn):
+        for rho in np.arange(0.9, 2.2, 0.03) if math.sin(a) > 0.2 else ():
+            hit = ground.ray_cast(Vector((cx + rho * math.cos(a), 91.2, cz + rho * math.sin(a))), Vector((0, -1, 0)), 1.0)
+            if hit[0]:
+                far[i] = np.fmin(far[i], rho + np.maximum(0, np.abs(ys - hit[0].y) - 0.2) * 0.6)
+                break
+    x, z = np.meshgrid(axes[0], axes[2], indexing="ij")
+    a, rho = np.arctan2(z - cz, x - cx), np.hypot(x - cx, z - cz)
+    plain = outside(x, z)
+    out = np.empty((len(axes[0]), len(ys), len(axes[2])))
+    low = step(FLOOR + 0.2, FLOOR + 0.9, z)
+    for j in range(len(ys)):
+        ok = ~np.isnan(far[:, j])
+        real = rho - np.interp(a, turn[ok], far[ok, j]) if ok.sum() > 40 else plain
+        out[:, j, :] = plain * (1 - low) + real * low
+        if j % 4 == 0:
+            print("[SILO] tunnel at y %.2f: %d of %d rays, differs from ARCH by %.2f..%.2f near the wall" % (ys[j], ok.sum(), len(turn), *np.percentile((real - plain)[(abs(plain) < 0.3) & (low > 0.9)], (2, 98))))
+    return out
 
 
 def main():
@@ -63,8 +94,10 @@ def main():
     face = np.maximum(face, np.where((old > 91) & (arch > -0.3), old + 0.14, -99.0))
     X, Y, Z = np.meshgrid(*axes, indexing="ij")
     d = (Y - face[:, None, :]) * 0.85
-    flare = 0.42 * step(FRONT - 0.9, FRONT + 0.9, Y) - 0.09 + 0.07 * noise((X, Y, Z), 0.9, 41) * step(FRONT - 0.7, FRONT, Y)
-    way = flare - arch[:, None, :]
+    # it stands a hand before the tunnel's rock, runs back into it at its inner end, and opens only in front of the old board
+    deep = FRONT - LINING
+    flare = 0.60 * step(FRONT + 0.2, FRONT + 1.3, Y) - 0.17 + 0.32 * step(deep + 0.45, deep + 0.05, Y) + 0.05 * noise((X, Y, Z), 0.9, 41) * step(deep + 0.5, FRONT, Y)
+    way = flare - shell(board, shaft, axes)
     inner = way > d - 0.03
     d = np.maximum(d, way)
 
