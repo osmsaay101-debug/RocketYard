@@ -746,6 +746,22 @@ FString URYTestLibrary::RecordForTest(ACH_Prisoner* Prisoner, bool bFill)
 	return Out;
 }
 
+int32 URYTestLibrary::LockUpForTest(ACH_Prisoner* Prisoner, int32 Number)
+{
+#if !UE_BUILD_SHIPPING
+	APS_Prisoner* PS = Prisoner ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	AGM_PrisonIsland* GM = PS ? Prisoner->GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
+	if (GM)
+	{
+		FEditorScriptExecutionGuard Guard;
+		PS->CellNumber = Number > 0 ? Number : PS->CellNumber;
+		GM->SendToSolitary(Prisoner);
+		return PS->CellNumber;
+	}
+#endif
+	return 0;
+}
+
 float URYTestLibrary::GetSolitaryLeftForTest(ACH_Prisoner* Prisoner)
 {
 #if !UE_BUILD_SHIPPING
