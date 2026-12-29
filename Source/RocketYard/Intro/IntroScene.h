@@ -75,7 +75,8 @@ private:
 	void HideTheOthers(APlayerController* PC);
 	void PutBack();
 	UStaticMeshComponent* AddMesh(const TCHAR* Path, USceneComponent* Parent);
-	double GroundUnder(const FVector& At, double Near) const;
+	/** StepUp: the highest thing he sets his foot on */
+	double GroundUnder(const FVector& At, double Near, double StepUp) const;
 	FVector Aboard(const FVector& Local) const;
 	/** The ship's side is against the beach here, the gate of its rail in the middle */
 	static FTransform Berth();
