@@ -11,9 +11,9 @@ import place_dorm_west_g27 as base
 import shore_waves_g271 as shore
 
 MEL = unreal.MaterialEditingLibrary
-TILES = {"Gr": "IslandGrass", "Di": "Dirt", "Sa": "BeachSand", "We": "WetSand", "Sc": "Dirt", "Rx": "CliffRock", "Ry": "CliffRock"}
+TILES = {"Gr": "IslandGrass", "Di": "Dirt", "Sa": "BeachSand", "We": "WetSand", "Sc": "Dirt", "Rx": "Volcano", "Ry": "Volcano"}
 # mean brightness, how much brighter means higher, roughness (measured from the dorm pictures; grass made duller)
-RELIEF = {"IslandGrass": (0.2317, 0.16, 0.85), "Dirt": (0.2194, 0.40, 0.93), "BeachSand": (0.5398, 0.50, 0.90), "WetSand": (0.1563, 0.33, 0.35), "CliffRock": (0.2264, 0.26, 0.85)}
+RELIEF = {"IslandGrass": (0.2317, 0.16, 0.85), "Dirt": (0.2194, 0.40, 0.93), "BeachSand": (0.5398, 0.50, 0.90), "WetSand": (0.1563, 0.33, 0.35), "Volcano": (0.2085, 0.26, 0.85)}
 SIZE = {"TURF": 260.0, "DIRT": 240.0, "SAND": 250.0, "SCREE": 190.0, "CLIFF": 430.0}                # cm per tile
 # slot -> static switches (sand, rock, only rock)
 SLOTS = {"MI_MainIsland_Beach": (1, 0, 0), "MI_MainIsland_Grass": (0, 0, 0), "MI_MainIsland_DirtRoad": (0, 0, 0), "MI_MainIsland_CliffFoot": (1, 1, 0),
@@ -26,6 +26,9 @@ CODE = """
 #define LAYER(T,uv,gx,gy) { T##c = T##_BC.SampleGrad(SS, uv, gx, gy).rgb; \\
     T##o = float2(0.92 + clamp((dot(T##c, float3(0.35, 0.45, 0.2)) / T##_AV - 1.0) * T##_UP, -0.4, 0.08), T##_RO); [branch] if (Fine > 0.0) { \\
     T##n = UnpackNormalMap(T##_N.SampleGrad(SS, uv, gx, gy)).xy * Fine; } }
+// G-338: the same rock five times as big over it, so that the mountain has beds and breaks from far away and does not repeat near by
+#define BIG(T,uv,gx,gy,w) { bigc += w * T##_BC.SampleGrad(SS, (uv) * 0.19 + 0.37, (gx) * 0.19, (gy) * 0.19).rgb; [branch] if (Dist < 24000.0) \\
+    bign += w * UnpackNormalMap(T##_N.SampleGrad(SS, (uv) * 0.19 + 0.37, (gx) * 0.19, (gy) * 0.19)).xy; }
 #define EMPTY(T) float3 T##c = 0; float2 T##n = 0, T##o = float2(0.92, 0.88);
 """ + shore.STEPS + """float3 N0 = normalize(VN), DX = ddx(P), DY = ddy(P);
 float Fine = 1.0 - smoothstep(2000.0, 3600.0, Dist), Z = P.z;
@@ -34,19 +37,25 @@ EMPTY(Gr) EMPTY(Di) EMPTY(Sa) EMPTY(We) EMPTY(Sc) EMPTY(Rx) EMPTY(Ry)
 float3 rc = 0, rn = 0; float rr = 1, ra = 1, wetr = 0;
 [branch] if (UseRock > 0.5 && (OnlyRock > 0.5 || M.b > 0.03))
 {
-    float side = saturate((abs(N0.x) - abs(N0.y)) * 4.0 + 0.5), v = (Far.r * 620.0 - Z) / CLIFF;       // the beds rise and sink
+    float side = saturate((abs(N0.x) - abs(N0.y)) * 4.0 + 0.5), v = (Far.r * 70.0 - Z) / CLIFF;       // the beds rise and sink
     float2 bx = float2(-DX.z, -DY.z) / CLIFF;
     [branch] if (side > 0.0) LAYER(Rx, float2(P.y / CLIFF, v), float2(DX.y / CLIFF, bx.x), float2(DY.y / CLIFF, bx.y))
     [branch] if (side < 1.0) LAYER(Ry, float2(P.x / CLIFF, v), float2(DX.x / CLIFF, bx.x), float2(DY.x / CLIFF, bx.y))
+    float3 bigc = 0; float2 bign = 0;
+    [branch] if (side > 0.0) BIG(Rx, float2(P.y / CLIFF, v), float2(DX.y / CLIFF, bx.x), float2(DY.y / CLIFF, bx.y), side)
+    [branch] if (side < 1.0) BIG(Ry, float2(P.x / CLIFF, v), float2(DX.x / CLIFF, bx.x), float2(DY.x / CLIFF, bx.y), (1.0 - side))
     float2 ro = lerp(Ryo, Rxo, side);
     rc = lerp(Ryc, Rxc, side);
     rn = lerp(float3(Ryn.x, 0, -Ryn.y), float3(0, Rxn.x, -Rxn.y), side) * 1.15;
+    rn += lerp(float3(bign.x, 0, -bign.y), float3(0, bign.x, -bign.y), side) * lerp(1.25, 0.65, Fine);
+    float bigg = dot(bigc, float3(0.35, 0.45, 0.2)) / Rx_AV;
+    rc *= lerp(1.0, clamp(bigg, 0.35, 1.9), lerp(0.95, 0.55, Fine));
     k = OnlyRock > 0.5 ? 1.0 : saturate((M.b + (ro.x - 0.75) * 0.8 - 0.5) * 3.2 + 0.5);
     float grey = dot(rc, float3(0.35, 0.45, 0.2));
-    rc = lerp(rc, grey * float3(1.02, 1.0, 0.98), 0.55);
+    rc = lerp(rc, grey * float3(1.02, 1.0, 0.98), 0.45);
     float3 black = float3(0.36, 0.35, 0.36), ochre = float3(1.12, 0.78, 0.50), plain = float3(0.62, 0.59, 0.58);
     float3 tone = lerp(plain, black, R01(Band.r, 0.52, 0.66));
-    rc *= lerp(tone, ochre, 0.85 * R01(Band.g + (Near.b - 0.5) * 0.25, 0.60, 0.74));
+    rc *= lerp(tone, ochre, 0.60 * R01(Band.g + (Near.b - 0.5) * 0.25, 0.60, 0.74));
     rr = ro.y; ra = ro.x;
     float top = N0.z + (Near.g - 0.5) * 0.30;
     [branch] if (top > 0.78)
@@ -54,6 +63,7 @@ float3 rc = 0, rn = 0; float rr = 1, ra = 1, wetr = 0;
         LAYER(Sc, P.xy / SCREE, DX.xy / SCREE, DY.xy / SCREE)
         float flat_ = R01(top + (Sco.x - 0.75) * 0.35, 0.87, 0.95);
         float3 sc = dot(Scc, float3(0.35, 0.45, 0.2)) * lerp(float3(0.74, 0.70, 0.69), float3(1.12, 0.86, 0.64), R01(Far.g, 0.50, 0.75));
+        sc = lerp(sc, dot(Scc, float3(0.35, 0.45, 0.2)) * float3(0.62, 0.74, 0.34), 0.8 * R01(Near.b + (Sco.x - 0.75) * 0.6, 0.50, 0.66) * R01(Z, 250.0, 500.0));   // moss on the shelves
         rc = lerp(rc, sc, flat_); rn = lerp(rn, float3(Scn * 1.2, 0), flat_); rr = lerp(rr, Sco.y, flat_); ra = lerp(ra, Sco.x, flat_);
     }
     rc *= lerp(0.42, 1.0, R01(Hollow, 0.15, 0.70)) * lerp(1.0, 1.18, R01(Hollow, 0.82, 1.0)) * lerp(1.0, 0.72, R01(Far.r, 0.40, 0.80));
@@ -113,6 +123,28 @@ return col;
 """
 
 
+def picture(tile, t):
+    return unreal.load_asset("/Game/Art/MainIsland/Nature/Textures/T_Main_Volcano_" + t if tile == "Volcano" else "%s/T_Dorm_%s_%s" % (base.TEXS, tile, t))
+
+
+def code():
+    return "".join("#define %s_AV %.4f\n#define %s_UP %.3f\n#define %s_RO %.2f\n" % (k, RELIEF[t][0], k, RELIEF[t][1], k, RELIEF[t][2]) for k, t in TILES.items()) + "".join(
+        "#define %s %.1f\n" % q for q in SIZE.items()) + CODE
+
+
+def renew(path):
+    """The built material keeps its nodes: only the text and the rock's pictures change"""
+    m = unreal.load_asset(path)
+    c = MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR)
+    c.set_editor_property("code", code())
+    names = [str(n) for n in MEL.get_material_expression_input_names(c)]
+    for name, n in zip(names, MEL.get_inputs_for_material_expression(m, c)):
+        if name[:3] in ("Rx_", "Ry_"):
+            n.set_editor_property("texture", picture("Volcano", name[3:]))
+    MEL.recompile_material(m)
+    base.EAL.save_asset(path, only_if_is_dirty=False)
+
+
 def build(mats, texs):
     """mats: folder of the material and its instances; texs: folder of the mask"""
     keep, base.MATS = base.MATS, mats
@@ -134,7 +166,7 @@ def build(mats, texs):
 
     for short, tile in TILES.items():
         for t in ("BC", "N"):
-            n = g.node("TextureObject", -900, texture=unreal.load_asset("%s/T_Dorm_%s_%s" % (base.TEXS, tile, t)), sampler_type=getattr(
+            n = g.node("TextureObject", -900, texture=picture(tile, t), sampler_type=getattr(
                 unreal.MaterialSamplerType, "SAMPLERTYPE_" + {"BC": "COLOR", "N": "NORMAL"}[t]))
             inp.append(("%s_%s" % (short, t), n, ""))
 
@@ -161,7 +193,7 @@ def build(mats, texs):
         g.link(g.val(0.0), s, "False")
         inp.append((name, s, ""))
     inp += shore.add_inputs(g)
-    c = g.node("Custom", -100, code="".join("#define %s_AV %.4f\n#define %s_UP %.3f\n#define %s_RO %.2f\n" % (k, RELIEF[t][0], k, RELIEF[t][1], k, RELIEF[t][2]) for k, t in TILES.items()) + "".join("#define %s %.1f\n" % q for q in SIZE.items()) + CODE, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="MainTerrain")
+    c = g.node("Custom", -100, code=code(), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="MainTerrain")
     ins = []
     for name, _, _ in inp:
         i = unreal.CustomInput()

@@ -1319,22 +1319,23 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz başlanmadı.
 
-- [ ] **G-321** Su sesi yalnız kıyıda duyulsun ve her yerde kısılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-321** Su sesi yalnız kıyıda duyulsun ve her yerde kısılsın — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Environment/IslandAmbienceDirector.*`
   - **Sorun:** (2026-12-31, kullanıcı) "avluda su sesi geliyor gelmesin", "roketin olduğu yerde de su sesi geliyor, alanını düzelt", "su sesi çok fazla, her yerde kıs". Kodda deniz sesi açık havada hiç sıfıra inmiyor: `UpdateTargets` her yerde en az 0,15 veriyor, 40 m ötedeki su da sayılıyor.
   - **Yapılacak:** Alt sınır kalkar, ses gerçekten kıyıya yakınken başlar. Avluda, koğuşta ve roketin olduğu yerde sıfır olur. Kıyıdaki ve iskeledeki seviye de düşer.
   - **Bitti sayılır:**
-    - [ ] Avluda, koğuşta ve roketin yanında su sesi yok.
-    - [ ] Kıyıda ve iskelede eskisinden belirgin biçimde kısık.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Avluda, koğuşta ve roketin yanında su sesi yok.
+    - [x] Kıyıda ve iskelede eskisinden belirgin biçimde kısık.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-322** Kum adımı sesi kullanıcının gönderdiği kayda benzesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+  - ⚠️ Kısmen (PR #267): beş adım kayıttan yeniden kesildi, perde oynaması azaltıldı. Kullanıcının oyunda dinlemesi kaldı.
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/build_chosen_sounds_g318.py`, `Content/Audio/Player/Footsteps/`
   - **Sorun:** (2026-12-31, kullanıcı) "Kum adımı sesi çok kötü olmuş, attığım ses ile alakası yok". Kayıttan beş kısa parça (0,32 s) kesildi, düzeyi çok yükseltildi; oyunda ayrıca perde her adımda değişiyor. Hangisinin sesi bozduğu henüz bilinmiyor.
   - **Yapılacak:** Kayıt ve oyundaki hâli yan yana karşılaştırılır. Adımlar bütün hâliyle, doğal uzunluğunda ve temiz yerlerden yeniden kesilir; perde oynaması kumda azaltılır.
   - **Bitti sayılır:**
     - [ ] Kullanıcı kayıtla oyundaki adımı dinledi, benziyor dedi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-323** Koğuştaki bağlama çalınabilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_g47.py`
@@ -1354,39 +1355,40 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İki oyuncu sırayla oynadı, ikisi de aynı oku ve puanı gördü.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-325** Dağa rüzgâr türbini: adanın elektriği oradan gelsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-325** Dağa rüzgâr türbini: adanın elektriği oradan gelsin — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `Tools/Blender/` modeli, ada haritası (betikle), `SM_PowerPole`
   - **Sorun:** (2026-12-31, kullanıcı) "dağda bir yere rüzgâr türbini ekle, elektrik oradan gelsin, elektrik direklerine bağla kabloyu".
   - **Yapılacak:** Dağın görünen bir yerine kanatları dönen, oyunun tarzında ayrıntılı bir türbin konur. Kablo türbinden en yakın direğe iner, direkler arasındaki hat kesintisiz olur.
   - **Bitti sayılır:**
-    - [ ] Türbin dağda duruyor, kanatları dönüyor, içinden geçilmiyor.
-    - [ ] Kablo türbinden direklere havada kopmadan gidiyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Türbin dağda duruyor, kanatları dönüyor, içinden geçilmiyor.
+    - [x] Kablo türbinden direklere havada kopmadan gidiyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-326** Gözetleme kulesi ayrıntılansın, dönen ışık projektörün kendisinden çıksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-326** Gözetleme kulesi ayrıntılansın, dönen ışık projektörün kendisinden çıksın — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SM_GuardWatchtower`, `Tools/Blender/build_roadside_g36_posts.py`, `Environment/IslandAtmosphereController.*`
   - **Sorun:** (2026-12-31, kullanıcı) "modelini detaylandır, giriş kısmı falan yok; üstündeki dönen ışıkta ışık kaynaktan gelmiyor, ışık kaynağı da dönmüyor, sadece ışık hareket ediyor". Kodda yalnız ışık dönüyor, projektörün modeli kulenin sabit parçası.
   - **Yapılacak:** Kuleye merdiven, kapı, korkuluk ve iç ayrıntı eklenir. Projektör ayrı bir parça olur; ışık onun camından çıkar ve ikisi birlikte döner.
   - **Bitti sayılır:**
-    - [ ] Kulenin girişi ve ayrıntıları var.
-    - [ ] Gece ışık projektörün camından çıkıyor, projektör ışıkla birlikte dönüyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Kulenin girişi ve ayrıntıları var.
+    - [x] Gece ışık projektörün camından çıkıyor, projektör ışıkla birlikte dönüyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-327** Adadaki yön tabelası kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-327** Adadaki yön tabelası kalksın — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle), `SM_RoadSignpost`
   - **Sorun:** (2026-12-31, kullanıcı) "adadaki yön tabelasını kaldır".
   - **Yapılacak:** Yön tabelaları haritadan kaldırılır, başka yerde kullanılmıyorsa modeli de silinir.
   - **Bitti sayılır:**
-    - [ ] Adada yön tabelası yok, yerinde boşluk ya da görünmez engel kalmadı.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Adada yön tabelası yok, yerinde boşluk ya da görünmez engel kalmadı.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-328** Koğuşun betonundaki yarım sıra çizgileri kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+  - ⚠️ Kısmen (PR #267): avludaki sarı yarım sıra çizgileri (`Dorm_Yard_Markings`) kaldırıldı, avlu resminde yok. Koğuşun içindeki zemin ve duvarlar resimlenmedi; kullanıcı başka bir çizgiyi kastettiyse söylemeli.
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_surfaces_g47.py`, `Content/Art/DormIsland/`
   - **Sorun:** (2026-12-31, kullanıcı) "koğuş betonunda yarım sıra çizgileri var, kalksın". Çizgilerin hangi yüzeyde olduğuna oyunda bakılacak.
   - **Yapılacak:** Çizginin dokudan mı modelden mi geldiği bulunur, beton düz ve tek parça görünür.
   - **Bitti sayılır:**
     - [ ] Koğuşun zemininden ve duvarlarından alınan resimlerde yarım kalan çizgi yok.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-329** Hücre kapısı açılınca kaybolmasın, kızakta kayarak açılıp kapansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SolitaryCell.*`, hücre kapısı modeli
@@ -1440,13 +1442,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Müzik gemide çalıyor, uzaklaşınca kesiliyor, başa sararken takılmıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-335** İskeledeki kamp ateşi kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-335** İskeledeki kamp ateşi kalksın — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle)
   - **Sorun:** (2026-12-31, kullanıcı) "iskeledeki kamp ateşi kalksın".
   - **Yapılacak:** Ateş; modeli, ışığı, dumanı, sesi ve çarpışmasıyla birlikte kaldırılır.
   - **Bitti sayılır:**
-    - [ ] İskelede ateş, ışığı ve çıtırtısı yok.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] İskelede ateş, ışığı ve çıtırtısı yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`
@@ -1469,22 +1471,23 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-338** Dağın dokusu ve mağarada roketin olduğu bölümün duvarları ayrıntılansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+  - ⚠️ Kısmen (PR #267): dokular yenilendi, resimlere bakıldı. Hız önce ve sonra ölçülmedi.
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** dağ ve mağara malzemeleri, `Tools/Blender/`
   - **Sorun:** (2026-12-31, kullanıcı) "dağ texture detaylanacak, mağara içi de, roketin bulunduğu kısmın duvarları da".
   - **Yapılacak:** Kaya dokusu yakından da ayrıntılı olur: katman, çatlak, yosun ve ton farkı; uzaktan tekrar eden desen görünmez. Hız önce ve sonra ölçülür.
   - **Bitti sayılır:**
-    - [ ] Dağ yakından ve uzaktan, roket bölümünün duvarları içeriden resimlendi; ayrıntılı ve tekrarsız.
+    - [x] Dağ yakından ve uzaktan, roket bölümünün duvarları içeriden resimlendi; ayrıntılı ve tekrarsız.
     - [ ] Hız belirgin düşmedi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-339** Mancave kapısındaki kayalar: bozuk doku düzelsin, üstten boşluğa düşülmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
+- [x] **G-339** Mancave kapısındaki kayalar: bozuk doku düzelsin, üstten boşluğa düşülmesin — ✅ 2026-12-31 · Kişi 3 · 7a35d049 · PR #267
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_rock_g268.py`, gizli atölye haritası (betikle)
   - **Sorun:** (2026-12-31, kullanıcı) "mancave kapısının orada kayalarda texture bozuk, kapının üzerinde düz görünüyor, üstten boşluğa düşülüyor". Mancave, madendeki gizli atölye.
   - **Yapılacak:** Kapının üstündeki ve yanındaki kayalar yeniden örülür, dokusu gerilmez. Üstündeki açıklık kapanır, çarpışması tam olur.
   - **Bitti sayılır:**
-    - [ ] Kapının çevresindeki kayalarda gerilmiş ya da düz doku yok.
-    - [ ] Kapının üstünden boşluğa düşülemiyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Kapının çevresindeki kayalarda gerilmiş ya da düz doku yok.
+    - [x] Kapının üstünden boşluğa düşülemiyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-340** Tuktuk X-Ray'den geçip adaya giremesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `AI_And_Events/CheckpointWall.*`, `AI_And_Events/BridgeDetectorGate.*`
@@ -1497,24 +1500,25 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
 
 ##### Kullanıcının seçtiği iş eğlenceleri (2026-12-31)
 
-- [ ] **G-341** Mısır: köstebek koçanı alttan çeksin, onunla çekişilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+- [x] **G-341** Mısır: köstebek koçanı alttan çeksin, onunla çekişilsin — ✅ 2026-12-31 · Kişi 3 · 8fd5bbad · PR #268
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/CornPull.*`, `WorkStations/FarmCropPlot.*`, `DT_CornPull`
   - **Sorun:** (2026-12-31, kullanıcı) Mısır toplamak balık kadar eğlenceli değil. "mısırda karşı koyanı ekle".
   - **Yapılacak:** Bazı koçanlar çekilince geri çeker: alttan köstebek asılmıştır. Oyuncu kazanırsa köstebek koçanla birlikte eline gelir, tokatlanır ve o gün çaldıklarını tükürür. Kaybederse köstebek koçanı alıp kaçar. Sayılar `DT_CornPull` tablosunda, sonucu sunucu hesaplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca köstebek tokatlanıyor ve çaldıklarını veriyor.
-    - [ ] İki oyuncuda da aynı görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Çekişme kazanılıyor ve kaybediliyor; kazanınca köstebek tokatlanıyor ve çaldıklarını veriyor.
+    - [x] İki oyuncuda da aynı görünüyor.
 
-- [ ] **G-342** Odun: ağaçta arı kovanı; arılar kovalasın, kovan fırlatılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+- [x] **G-342** Odun: ağaçta arı kovanı; arılar kovalasın, kovan fırlatılsın — ✅ 2026-12-31 · Kişi 3 · 8fd5bbad · PR #268
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/CaveOddity*`, yeni kovan sınıfı ve modeli
   - **Sorun:** (2026-12-31, kullanıcı) Odun kesmek balık kadar eğlenceli değil. "odunda sürpriz ve birine kullanımı ekle".
   - **Yapılacak:** Bazı ağaçlarda kesmeden önce görülen bir arı kovanı olur. Dikkatli kesilirse sağlam düşer ve alınır; sert davranılırsa arılar çıkar, oyuncuyu kovalar, suya girince bırakır. Alınan kovan gardiyana ya da başka bir oyuncuya fırlatılır. Kimsenin canı yanmaz. Kovan satılmaz (G-211). Sayılar tabloda, sonucu sunucu hesaplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
-    - [ ] Arılar kovalıyor, suda ve süre bitince bırakıyor.
-    - [ ] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
+    - [x] Arılar kovalıyor, suda ve süre bitince bırakıyor.
+    - [x] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+  - Not: arılar şimdilik sessiz; G-345 gereği gerçek kayıt bekleniyor (`SourceArt/Audio/Environment/SFX_Bee_Swarm_Loop.wav`, `SFX_Bee_Hum.wav`, sonra `Tools/UE5/import_beehive_g342.py`).
 
 - [ ] **G-343** Hücre cezası 2 dakika 30 saniye — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Activities/SolitaryCell.cpp`

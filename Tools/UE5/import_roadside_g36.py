@@ -25,7 +25,7 @@ EAL, MEL, TSC = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 V = unreal.Vector
 
-SETS = ("BridgeDeck", "BridgeCage", "Gate", "Checkpoint", "CheckpointKit", "Props", "Posts", "Tower", "Sea")
+SETS = ("BridgeDeck", "BridgeCage", "Gate", "Checkpoint", "CheckpointKit", "Props", "Posts", "Tower", "Turbine", "Sea")
 A = "/Game/Art/"
 NEAR, MID = ((1.0, 1.0), (0.45, 0.30), (0.15, 0.10)), ((1.0, 1.0), (0.45, 0.40), (0.18, 0.16))
 NO_LOD = ((1.0, 1.0),)
@@ -45,15 +45,19 @@ MESHES = {
     "SM_QuotaBin": (A + "Props/Gameplay", NEAR, (-51, -76, -0.5, 51, 76, 200)),
     "SM_TradeCrate": (A + "Props/Gameplay", NEAR, (-49, -48.5, -0.5, 33, 48.5, 90)),
     "SM_BurnBarrel": (A + "DormIsland", NEAR, (-36, -36, 0, 36, 36, 127)),
-    "SM_GuardWatchtower": (A + "MapOverhaul", MID, (-214, -215, -5, 217, 215, 974)),
+    "SM_GuardWatchtower": (A + "MapOverhaul", MID, (-411, -476, -70, 214, 218, 1090)),
+    "SM_GuardTower_Searchlight": (A + "MapOverhaul", NEAR, None),                 # G-326
+    "SM_GuardTower_SearchlightBeam": (A + "MapOverhaul", NO_LOD, None),
+    "SM_WindTurbine": (A + "MapOverhaul", ((1.0, 1.0), (0.4, 0.30), (0.15, 0.10)), None),      # G-325
+    "SM_WindTurbine_Rotor": (A + "MapOverhaul", ((1.0, 1.0), (0.4, 0.15)), None),
     "SM_PowerPole": (A + "MapOverhaul", MID, (-23, -105, 0, 19, 105, 720)),
-    "SM_RoadSignpost": (A + "MapOverhaul", NEAR, (-67, -68, 0, 92, 89, 284.5)),
     "SM_NightGuide_LanternPost": (A + "Lighting", NEAR, (-15, -15, 0, 61, 15, 264.5)),
     "SM_SeaBuoy": (A + "DormIsland", MID, (-97, -108, -112, 97, 108, 274)),
     "SM_BuoyWireSpan": (A + "DormIsland", ((1.0, 1.0), (0.4, 0.30), (0.12, 0.12)), (-15, -501, -41, 15, 501, 151)),
     "SM_PowerWires": (DEST, NO_LOD, None),
 }
 OTHER = {"M_Dorm_LampGlow": DORM + "M_Dorm_LampGlow", "M_NightGuide_Glow": "/Game/Art/Lighting/M_NightGuide_Glow",
+         "M_Glass": DORM + "M_Dorm_YardMast_Glass", "M_Beam": MATS + "/MI_Road_TowerBeam",
          "M_Road_ChainLink": MATS + "/M_Road_ChainLink", "M_Road_Embers": MATS + "/MI_Road_Embers"}
 LABEL = "G36_PowerWires"
 
@@ -282,7 +286,7 @@ def change_map():
             a.set_actor_location(V(*PLAN["dropoff"]), False, True)
             log("%s moved from %.0f %.0f %.0f to %s" % (a.get_actor_label(), p.x, p.y, p.z, PLAN["dropoff"]))
     for k, (x, y, z, yaw) in PLAN["poles"].items():
-        a = found.get("MapV2_PowerPole_0" + k)
+        a = found.get("MapV2_PowerPole_%02d" % int(k))
         if not a:
             log("no pole %s" % k)
             continue
