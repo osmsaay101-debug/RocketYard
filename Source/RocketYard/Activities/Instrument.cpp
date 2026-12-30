@@ -1,4 +1,5 @@
 #include "Activities/Instrument.h"
+#include "Misc/PackageName.h"
 #include "Activities/DormFixture.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Camera/CameraComponent.h"
@@ -222,6 +223,10 @@ void ARYInstrument::LoadSamples(const TCHAR* Name, int32 From, int32 To)
 	for (int32 Note = (From / 3) * 3; Note <= To + 2; Note += 3)
 	{
 		const FString Asset = FString::Printf(TEXT("SFX_%s_%03d"), Name, Note);
+		if (!FPackageName::DoesPackageExist(TEXT("/Game/Audio/Instruments/") + Asset))
+		{
+			continue; // silent until a real recording is there (the game has no computed sounds, G-345)
+		}
 		if (USoundBase* Sample = InstrumentLocal::Load<USoundBase>(FString::Printf(TEXT("/Game/Audio/Instruments/%s.%s"), *Asset, *Asset)))
 		{
 			Samples.Add(Note, Sample);
