@@ -254,10 +254,13 @@ void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName
 
 void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault)
 {
-	if (!IsAtTrader(MarketShip))
+	// G-317. Who: his own controller. How far: IsAtTrader. How often: one purchase per 0.3 s.
+	const double BuyNow = GetWorld()->GetTimeSeconds();
+	if (!IsAtTrader(MarketShip) || BuyNow - LastBuyTime < 0.3)
 	{
 		return;
 	}
+	LastBuyTime = BuyNow;
 
 	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
 	{

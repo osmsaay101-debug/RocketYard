@@ -124,6 +124,8 @@ protected:
 
 	/** F5-03: last sale request time on the server, so a modified client cannot spam haggles */
 	double LastSaleTime = -1000.0;
+	/** G-317: server only; when Server_BuyBlackMarketItem last went through */
+	double LastBuyTime = -1000.0;
 
 	/** This prisoner is aboard the trader's ship and within 5 m of him (measured by the server) */
 	bool IsAtTrader(const AActor* Ship) const;

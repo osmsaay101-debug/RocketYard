@@ -264,6 +264,8 @@ private:
 	friend class UCOMP_Sports; // G-188: the right mouse button and the passes
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
+	/** G-317: server only; the earliest moment the next Server_TryInteract counts */
+	double NextInteractTime = 0.0;
 	double NextWorkTurn = 0.0;
 	double NextReachTime = 0.0;
 	/** G-55 owning client: his own hand goes to what he looks at, at once and whatever the server says */
