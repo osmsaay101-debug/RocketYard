@@ -19,7 +19,7 @@ class UPointLightComponent;
 class USoundBase;
 class UStaticMeshComponent;
 
-/** The procedural fallback sounds */
+/** The stock sounds for what has no asset of its own: recordings in /Game/Audio/Tactile (G-345) */
 UENUM(BlueprintType)
 enum class ERYProcSfx : uint8
 {
@@ -250,7 +250,7 @@ public:
 	/** A short flash of light */
 	static void Flash(const UObject* WorldContext, const FVector& Loc, const FLinearColor& Color, float Intensity, float Radius, float Duration, float Flicker = 0.f);
 
-	/** Plays Sound if given, else the procedural fallback (None = silent) */
+	/** Plays Asset if given, else the stock recording (None = silent) */
 	static void Sound(const UObject* WorldContext, USoundBase* Asset, ERYProcSfx Fallback, const FVector& Loc, float Volume = 1.f, float Pitch = 1.f);
 
 	/** The impact camera shake on Prisoner's camera, only if it is the local player */
