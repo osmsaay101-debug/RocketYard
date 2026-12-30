@@ -19,7 +19,6 @@
 #include "Core/GS_IslandState.h"
 #include "Core/RYAvatarTypes.h"
 #include "Engine/DataTable.h"
-#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -108,7 +107,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 
 	ChestLamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("ChestLamp"));
 	ChestLamp->SetupAttachment(GetCapsuleComponent());
-	ChestLamp->SetRelativeLocation(FVector(40.f, 0.f, 34.f)); // G-336: inside the capsule, or it stands behind the wall he leans on
+	ChestLamp->SetRelativeLocation(FVector(48.f, 0.f, 34.f));
 	ChestLamp->SetRelativeRotation(FRotator(-9.f, 0.f, 0.f));
 	ChestLamp->SetLightColor(FLinearColor(1.f, 0.90f, 0.70f));
 	ChestLamp->SetIntensityUnits(ELightUnits::Lumens);
@@ -116,7 +115,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	ChestLamp->SetAttenuationRadius(1500.f);
 	ChestLamp->SetInnerConeAngle(14.f);
 	ChestLamp->SetOuterConeAngle(32.f);
-	ChestLamp->SetCastShadows(false); // F7-07: three moving shadowed lamps were a large part of the night cost; ShieldLamp gives one of them shadows
+	ChestLamp->SetCastShadows(false); // F7-07: three moving shadowed lamps were a large part of the night cost
 	ChestLamp->SetVisibility(false);
 
 	// Taser in the guard's right hand, shown when alerted / chasing
@@ -314,10 +313,6 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 	Spotted.Reset();
 	ChaseTarget = Offender;
 	ChaseGiveUpTimer = 22.f;
-	ChaseSeenAt = Offender->GetActorLocation();
-	ChaseUnseen = 0.f;
-	bChaseLooks = false;
-	SuspectTimer = 0.f;
 	WaypointPauseTimer = 0.f;
 	RefreshTaserVisuals();
 }
@@ -646,7 +641,6 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	ChestLamp->SetVisibility(bShowsEarly || GetPhase() == EDayPhase::Night);
-	ShieldLamp(DeltaSeconds); // G-336
 	HoldTorch(); // G-171
 	ShowSign(); // G-179
 
@@ -741,10 +735,6 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			else if (TickTrick(DeltaSeconds))
 			{
 				// G-171: somebody keeps him busy
-			}
-			else if (SuspectTimer > 0.f)
-			{
-				TickSuspect(DeltaSeconds); // G-337
 			}
 			else if (StepLookTimer > 0.f)
 			{
@@ -1066,91 +1056,18 @@ bool AAI_GuardPatrol::WalkTo(const FVector& Goal, float Speed, float AcceptRadiu
 		NoProgressTimer += DeltaSeconds;
 	}
 
-	if (NoProgressTimer <= 0.f)
+	FVector Dir = (Goal - GetActorLocation()).GetSafeNormal2D();
+	// There is no navmesh: when something blocks the way, slide along it, first on one side and then on the other
+	const float Attempt = NoProgressTimer / 2.4f;
+	if (FMath::Frac(Attempt) > 0.4f)
 	{
-		FeelFlip = 6.f;
+		Dir = Dir.RotateAngleAxis(FMath::FloorToInt(Attempt) % 2 ? -80.f : 80.f, FVector::UpVector);
 	}
-	const FVector Dir = FeelWay((Goal - GetActorLocation()).GetSafeNormal2D(), Distance, DeltaSeconds);
 
 	GetCharacterMovement()->MaxWalkSpeed = Speed;
 	AddMovementInput(Dir, 1.f);
 	SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 7.f));
 	return false;
-}
-
-bool AAI_GuardPatrol::IsFreeAhead(const FVector& Dir, float Reach, bool bNeedsFloor) const
-{
-	const FVector Here = GetActorLocation();
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardFeel), false, this);
-	FCollisionResponseParams Solid(ECR_Block);
-	Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
-	Solid.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
-	// From just above what he steps over up to his shoulders
-	const FVector From = Here + FVector(0.0, 0.0, 14.0);
-	FHitResult Hit;
-	if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * Reach, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 60.f), Params, Solid)
-		&& !(Hit.bStartPenetrating && FVector::DotProduct(Hit.Normal, Dir) > 0.1) // out of what he leans on
-		&& Hit.ImpactNormal.Z < 0.62) // a slope he walks up
-	{
-		return false;
-	}
-	if (!bNeedsFloor)
-	{
-		return true;
-	}
-	const FVector Next = Here + Dir * FMath::Min(Reach, 130.f);
-	return GetWorld()->LineTraceTestByChannel(Next + FVector(0.0, 0.0, 40.0), Next - FVector(0.0, 0.0, 300.0), ECC_Pawn, Params, Solid);
-}
-
-FVector AAI_GuardPatrol::FeelWay(const FVector& Straight, float Distance, float DeltaSeconds)
-{
-	FeelTimer -= DeltaSeconds;
-	if (FeelTimer <= 0.f)
-	{
-		FeelTimer = 0.12f;
-		const auto Way = [&Straight](float Degrees) { return Straight.RotateAngleAxis(Degrees, FVector::UpVector); };
-		// Once he goes round something the straight way has to be free for a good bit before he takes it again
-		if (IsFreeAhead(Straight, FMath::Min(Distance, FeelSide ? 210.f : 130.f), false))
-		{
-			FeelSide = 0;
-			FeelTurn = 0.f;
-		}
-		else
-		{
-			if (FeelSide && NoProgressTimer > FeelFlip)
-			{
-				FeelSide = -FeelSide;
-				FeelFlip = NoProgressTimer + 8.f;
-			}
-			const auto Least = [&](int32 Side)
-			{
-				for (float Degrees = 20.f; Degrees <= 160.f; Degrees += 20.f)
-				{
-					if (IsFreeAhead(Way(Side * Degrees), 130.f, true))
-					{
-						return Degrees;
-					}
-				}
-				return 999.f;
-			};
-			if (!FeelSide)
-			{
-				const float Left = Least(-1), Right = Least(1);
-				// The same on both sides: where he looks already
-				const bool bLooksRight = FVector::CrossProduct(Straight, GetActorForwardVector()).Z >= 0.0;
-				FeelSide = FMath::IsNearlyEqual(Left, Right) ? (bLooksRight ? 1 : -1) : (Left < Right ? -1 : 1);
-				FeelFlip = NoProgressTimer + 6.f;
-			}
-			float Degrees = Least(FeelSide);
-			if (Degrees > 180.f)
-			{
-				FeelSide = -FeelSide;
-				Degrees = Least(FeelSide);
-			}
-			FeelTurn = Degrees > 180.f ? 0.f : FeelSide * Degrees;
-		}
-	}
-	return Straight.RotateAngleAxis(FeelTurn, FVector::UpVector);
 }
 
 void AAI_GuardPatrol::FaceTowards(const FVector& Location, float DeltaSeconds)
@@ -1169,15 +1086,6 @@ void AAI_GuardPatrol::StopChase()
 	RefreshTaserVisuals();
 }
 
-void AAI_GuardPatrol::GiveUpChase(ACH_Prisoner* Target, const TCHAR* Message)
-{
-	StopChase();
-	WaypointPauseTimer = 2.5f;
-	PauseLookBaseYaw = GetActorRotation().Yaw;
-	PauseLookElapsed = 0.f;
-	Tell(Target, Message, ENotifySeverity::Success);
-}
-
 void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 {
 	ACH_Prisoner* Target = ChaseTarget.Get();
@@ -1185,14 +1093,10 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 	const bool bNight = GetPhase() == EDayPhase::Night;
 	const float Dist2D = Target ? FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) : 0.f;
 
-	if (!Target || Target->IsTased() || Target->IsAdminSpectating() || Target->GetStashComponent()->bIsInSolitaryCell)
+	if (!Target || Target->IsTased() || Target->IsAdminSpectating() || Target->GetStashComponent()->bIsInSolitaryCell
+		|| ChaseGiveUpTimer <= 0.f || Dist2D > 2800.f)
 	{
 		StopChase();
-		return;
-	}
-	if (ChaseGiveUpTimer <= 0.f || Dist2D > 2800.f)
-	{
-		GiveUpChase(Target, TEXT("Gardiyan peşini bıraktı."));
 		return;
 	}
 	if (bNight && IsLeftAlone(Target->GetActorLocation()))
@@ -1237,96 +1141,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		return;
 	}
 
-	// G-337: he runs after what he sees. For a moment he still guesses where somebody went behind the corner; then he runs to where he saw
-	// him last, looks round there, and gives up
-	constexpr float Guesses = 1.f, Forgets = 7.f;
-	const bool bSees = ChaseUnseen < Guesses ? HasLineTo(Target) : (CanSeePrisoner(Target) || (Dist2D < 220.f && HasLineTo(Target)));
-	ChaseUnseen = bSees ? 0.f : ChaseUnseen + DeltaSeconds;
-	if (ChaseUnseen < Guesses)
-	{
-		ChaseSeenAt = Target->GetActorLocation();
-		bChaseLooks = false;
-		WalkTo(ChaseSeenAt, ChaseMoveSpeed, TaseRange * 0.6f, DeltaSeconds);
-		return;
-	}
-	if (ChaseUnseen > Forgets)
-	{
-		GiveUpChase(Target, TEXT("Gardiyan izini kaybetti."));
-		return;
-	}
-	if (!bChaseLooks)
-	{
-		if (!WalkFar(ChaseSeenAt, ChaseMoveSpeed, 90.f, DeltaSeconds) && NoProgressTimer < 2.5f)
-		{
-			ChaseUnseen = FMath::Min(ChaseUnseen, Forgets - 3.f); // the way there does not count against the look round
-			return;
-		}
-		bChaseLooks = true;
-		PauseLookBaseYaw = GetActorRotation().Yaw;
-		PauseLookElapsed = 0.f;
-	}
-	PauseLookElapsed += DeltaSeconds;
-	Act = EGuardAct::Search;
-	SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, PauseLookBaseYaw + FMath::Sin(PauseLookElapsed * 1.7f) * 75.f, 0.f), DeltaSeconds, 4.f));
-}
-
-void AAI_GuardPatrol::TickSuspect(float DeltaSeconds)
-{
-	SuspectTimer -= DeltaSeconds;
-	Act = EGuardAct::Watch;
-	SetActorRotation(FMath::RInterpTo(GetActorRotation(), (SuspectAt - GetActorLocation()).GetSafeNormal2D().Rotation(), DeltaSeconds, 4.f));
-	if (SuspectTimer > 0.f)
-	{
-		return;
-	}
-	SuspectTimer = 0.f;
-	const float* Seen = Spotted.Find(NightSuspect);
-	if (Seen && *Seen > 0.35f && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
-	{
-		GoAndCheck(SuspectAt);
-	}
-	NightSuspect.Reset();
-}
-
-void AAI_GuardPatrol::ShieldLamp(float DeltaSeconds)
-{
-	LampTimer -= DeltaSeconds;
-	if (LampTimer > 0.f || GetNetMode() == NM_DedicatedServer)
-	{
-		return;
-	}
-	LampTimer = 0.25f;
-	const APlayerController* Local = GetWorld()->GetFirstPlayerController();
-	bool bShadows = false;
-	if (Local && Local->PlayerCameraManager && ChestLamp->IsVisible())
-	{
-		const FVector Eye = Local->PlayerCameraManager->GetCameraLocation();
-		const double Mine = FVector::Dist(GetActorLocation(), Eye);
-		bShadows = Mine < LampReach + (ChestLamp->CastShadows ? 1700.f : 1400.f);
-		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It && bShadows; ++It)
-		{
-			bShadows = *It == this || !It->ChestLamp->IsVisible() || FVector::Dist(It->GetActorLocation(), Eye) >= Mine;
-		}
-	}
-	if (bShadows != static_cast<bool>(ChestLamp->CastShadows))
-	{
-		ChestLamp->SetCastShadows(bShadows);
-	}
-	float Reach = LampReach;
-	if (!bShadows && ChestLamp->IsVisible())
-	{
-		const FVector From = GetActorLocation() + FVector(0.0, 0.0, 34.0);
-		FHitResult Hit;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardLamp), false, this);
-		if (GetWorld()->LineTraceSingleByObjectType(Hit, From, From + GetActorForwardVector() * LampReach, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
-		{
-			Reach = FMath::Clamp(Hit.Distance + 40.f, 80.f, LampReach);
-		}
-	}
-	if (!FMath::IsNearlyEqual(Reach, ChestLamp->AttenuationRadius, 15.f))
-	{
-		ChestLamp->SetAttenuationRadius(Reach);
-	}
+	WalkTo(Target->GetActorLocation(), ChaseMoveSpeed, TaseRange * 0.6f, DeltaSeconds);
 }
 
 void AAI_GuardPatrol::BeginFrisk(ACH_Prisoner* Prisoner)
@@ -1739,7 +1554,7 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 	{
 		SkipWorkPlaces(); // G-171: there he comes on a visit, and only then
 	}
-	const bool bArrived = Post != EGuardPost::Bridge ? WalkFar(PatrolWaypoints[CurrentWaypointIndex], PatrolMoveSpeed, 120.f, DeltaSeconds)
+	const bool bArrived = bOnRoad ? WalkFar(PatrolWaypoints[CurrentWaypointIndex], PatrolMoveSpeed, 120.f, DeltaSeconds)
 		: WalkTo(PatrolWaypoints[CurrentWaypointIndex], PatrolMoveSpeed, 120.f, DeltaSeconds);
 	if (bArrived || NoProgressTimer > 7.f)
 	{
@@ -1808,7 +1623,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 				continue; // G-171: what he is looking at keeps him busy
 			}
 			// G-130: close-proximity sense (right behind/beside while standing — crouching stays silent!)
-			if (!bCrouched && Dist <= 220.f && AbsDZ <= 160.f && HasLineTo(Prisoner)) // G-336: not through a wall
+			if (!bCrouched && Dist <= 220.f && AbsDZ <= 160.f)
 			{
 				FaceTowards(PLoc, FMath::Max(DeltaSeconds, 0.25f) * 2.f);
 				if (Phase == EDayPhase::Night && Spot(Prisoner, 3.5f * DeltaSeconds))
@@ -1826,10 +1641,9 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 
 		if (Phase == EDayPhase::Night)
 		{
-			const double Now = GetWorld()->GetTimeSeconds();
-			if (double& Until = NightWarned.FindOrAdd(Prisoner); Now >= Until)
+			if (ShoutCooldown <= 0.f)
 			{
-				Until = Now + 10.0;
+				ShoutCooldown = 10.f;
 				Tell(Prisoner, TEXT("Fener ışığı üstünde! Saklan, yoksa yakalanırsın."), ENotifySeverity::Warning);
 			}
 			// G-130: faster spotting when the prisoner is close to the guard
@@ -1839,12 +1653,6 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 				Tell(Prisoner, TEXT("GARDİYAN SENİ GÖRDÜ! Koğuşa kaç!"), ENotifySeverity::Danger);
 				ProvokeByPrisoner(Prisoner);
 				return;
-			}
-			if (Stash->PassGoodUntil <= Now && (!NightSuspect.IsValid() || NightSuspect == Prisoner || SuspectTimer <= 0.f))
-			{
-				NightSuspect = Prisoner;
-				SuspectAt = PLoc;
-				SuspectTimer = 0.9f;
 			}
 			continue;
 		}
@@ -1873,11 +1681,6 @@ ERYSteps AAI_GuardPatrol::HearStepsOf(const ACH_Prisoner* Prisoner) const
 	const bool bFelt = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bHasFeltSoles; // G-240
 	const float Reach = FMath::Min(Rules.HeardFrom(Steps) * (bFelt ? Rules.FeltHeard : 1.f), Turn.IsAway() ? FGuardRulesRow::Get().BreakHearing : UE_BIG_NUMBER); // on his break only what is close
 	if (Steps == ERYSteps::None || FMath::Abs(Off.Z) > 260.0 || Off.SizeSquared() > FMath::Square(Reach))
-	{
-		return ERYSteps::None;
-	}
-	// G-336: not through a wall. Down in the mine the steps come round the corner, but not from as far
-	if (IsWalledOff(Prisoner) && (Post != EGuardPost::Mine || Off.SizeSquared() > FMath::Square(Reach * 0.5f)))
 	{
 		return ERYSteps::None;
 	}
@@ -2078,30 +1881,28 @@ bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
 	{
 		return false; // G-240
 	}
-	return !IsWalledOff(TargetPrisoner);
-}
-
-bool AAI_GuardPatrol::IsWalledOff(const ACH_Prisoner* TargetPrisoner) const
-{
 	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
-	const FVector At = TargetPrisoner->GetActorLocation();
-	return !HasClearLine(At + FVector(0.f, 0.f, 68.f), TargetPrisoner) && !HasClearLine(At + FVector(0.f, 0.f, 22.f), TargetPrisoner);
-}
-
-bool AAI_GuardPatrol::HasClearLine(const FVector& Point, const AActor* To) const
-{
 	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
-	// G-159: the balls round the cobs and weeds, there for the use key, are no wall
-	FCollisionQueryParams Through(SCENE_QUERY_STAT(GuardSightLoS), false, this);
-	FHitResult HitResult;
-	for (int32 Plants = 0; Plants < 24 && GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, Point, ECC_Visibility, Through); ++Plants)
+	const FVector TargetHead = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 68.f);
+	const FVector TargetChest = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 22.f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardSightLoS), false);
+	Params.AddIgnoredActor(this);
+	auto HasClearLine = [&](const FVector& Point) -> bool
 	{
-		if (!ADenseCornfieldManager::IsSeeThrough(HitResult.GetActor()))
+		// G-159: the balls round the cobs and weeds, there for the use key, are no wall
+		FCollisionQueryParams Through = Params;
+		FHitResult HitResult;
+		for (int32 Plants = 0; Plants < 24 && GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, Point, ECC_Visibility, Through); ++Plants)
 		{
-			return HitResult.GetActor() == To;
+			if (!ADenseCornfieldManager::IsSeeThrough(HitResult.GetActor()))
+			{
+				return HitResult.GetActor() == TargetPrisoner;
+			}
+			Through.AddIgnoredActor(HitResult.GetActor());
+			HitResult = FHitResult();
 		}
-		Through.AddIgnoredActor(HitResult.GetActor());
-		HitResult = FHitResult();
-	}
-	return !HitResult.bBlockingHit;
+		return !HitResult.bBlockingHit;
+	};
+
+	return HasClearLine(TargetHead) || HasClearLine(TargetChest);
 }

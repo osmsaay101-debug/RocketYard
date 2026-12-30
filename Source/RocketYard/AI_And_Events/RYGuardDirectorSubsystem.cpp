@@ -92,8 +92,7 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 				WitnessGuard = Guard;
 			}
 		}
-		else if (DistSq < BestNearbyDistSq && DistSq < FMath::Square(Guard->GetHearing()) // G-171: not when he is busy or on his break
-			&& !Guard->IsWalledOff(Prisoner)) // G-336
+		else if (DistSq < BestNearbyDistSq && DistSq < FMath::Square(Guard->GetHearing())) // G-171: not when he is busy or on his break
 		{
 			BestNearbyDistSq = DistSq;
 			NearbyGuard = Guard;
