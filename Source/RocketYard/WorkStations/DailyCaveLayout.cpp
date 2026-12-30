@@ -5,7 +5,7 @@ namespace
 	/** Half the width of a rock on the ground, by size */
 	constexpr float RockRadius[3] = { 40.f, 70.f, 125.f };
 	/** Fall of the floor behind the hall: the cart rolls down by itself */
-	constexpr float Slope = 0.068f;
+	constexpr float CaveSlope = 0.068f;
 	constexpr float SlopeFrom = 560.f;
 	/** G-227: the soil behind the far end is so deep, as long as the chunks reach (X of the last one) */
 	constexpr float DeepestBottom = 950.f;
@@ -386,7 +386,7 @@ float FDailyCaveLayout::FloorZ(const FVector2D& At) const
 	// The fall begins softly behind the hall
 	const float Fall = X <= 0.f ? 0.f : (X < 300.f ? X * X / 600.f : X - 150.f);
 	const float Out = FMath::SmoothStep(HallRadius + 20.f, HallRadius + 420.f, static_cast<float>(At.Size()));
-	return -Slope * Fall + Out * 22.f * (CaveWaves(FVector(At, 0.0) + NoiseShift, 520.f) - 0.5f);
+	return -CaveSlope * Fall + Out * 22.f * (CaveWaves(FVector(At, 0.0) + NoiseShift, 520.f) - 0.5f);
 }
 
 float FDailyCaveLayout::SoilEdge(const FVector2D& At) const
