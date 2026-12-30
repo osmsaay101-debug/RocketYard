@@ -2,6 +2,7 @@
 
 MUS_Club_Dancer_Loop   32 s, 120 beats a minute, 16 bars: night club house in D minor: kick, rolling bass, stabs, a synth hook, two builds (G-284)
 MUS_Club_Dayi_Loop     32 s, 120 beats a minute, 16 bars: davul, two zurnas that never quite agree, a tuba, claps, "hey!"
+                       since G-318 the game plays other tracks (Tools/Audio/make_club_music_g318.py), this script no longer writes these two
 SFX_Club_*             record scratch, drum roll, crowd, notes, coins, soda, pouring, gulps, burps, glass
 
 The music is written into a ring of exactly 32 s: every tail, filter and echo runs over the end into the beginning, so there is no seam.
@@ -718,7 +719,7 @@ def glass_down(r):
     return shot(crowd(int(.3 * SR), [(.004, ring(.62, 1), 1), (.004, wood(.6), 1), (.062, ring(.26, .8), 1), (.062, wood(.2), 1)]), .3, .10, .3, out=.06)
 
 
-MAKE = {"MUS_Club_Dancer_Loop": dancer, "MUS_Club_Dayi_Loop": dayi, "SFX_Club_RecordScratch": record_scratch, "SFX_Club_DrumRoll": drum_roll, "SFX_Club_Cheer": cheer, "SFX_Club_Boo": boo,
+MAKE = {"SFX_Club_RecordScratch": record_scratch, "SFX_Club_DrumRoll": drum_roll, "SFX_Club_Cheer": cheer, "SFX_Club_Boo": boo,
         **{"SFX_Club_MoneyFlick_%02d" % k: (lambda r, k=k: money(r, k)) for k in (1, 2, 3)}, "SFX_Club_CoinJingle": coins, "SFX_Club_SodaOpen": soda, "SFX_Club_Pour": pour,
         **{"SFX_Club_Gulp_%02d" % k: (lambda r, k=k: gulp(r, k)) for k in (1, 2)}, **{"SFX_Club_Burp_%02d" % k: (lambda r, k=k: burp(r, k)) for k in (1, 2)}, "SFX_Club_GlassDown": glass_down}
 

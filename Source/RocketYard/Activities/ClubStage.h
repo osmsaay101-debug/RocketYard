@@ -276,10 +276,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club")
 	FVector2D WalkSpeed = FVector2D(110.0, 85.0);
 
-	/** Length of the music loops (s) */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club")
-	float MusicSeconds = 32.f;
-
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club", meta = (ClampMin = "0", ClampMax = "2"))
 	float MusicVolume = 0.55f;
 
