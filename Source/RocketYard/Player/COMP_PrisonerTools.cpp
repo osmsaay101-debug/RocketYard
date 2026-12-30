@@ -1151,7 +1151,8 @@ void UCOMP_PrisonerTools::ClearActiveBobber(AFishingBobber* Bobber)
 
 void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 {
-	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !HasTool(EquippedToolSlot - 1) || !Prisoner()->FirstPersonCamera || !GetWorld() || Prisoner()->bIsTased)
+	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !HasTool(EquippedToolSlot - 1) || !Prisoner()->FirstPersonCamera || !GetWorld() || Prisoner()->bIsTased
+		|| Prisoner()->IsHandsUp()) // G-317
 	{
 		return;
 	}
@@ -1267,7 +1268,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 
 void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 {
-	if (Prisoner()->bIsTased)
+	if (Prisoner()->bIsTased || (NewSlot != 0 && Prisoner()->IsHandsUp())) // G-317: hands up, nothing is taken into them
 	{
 		return;
 	}

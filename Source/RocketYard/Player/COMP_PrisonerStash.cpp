@@ -9,6 +9,8 @@
 #include "Core/RYEconomy.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/UObjectIterator.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Environment/SeaWaterVolume.h"
 #include "WorkStations/CaveOddity.h"
 
@@ -557,7 +559,16 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 
 void UCOMP_PrisonerStash::Server_DepositToSharedVault_Implementation(int32 Amount)
 {
-	if (SpendPersonalCoins(Amount))
+	// G-317. Who: the owner of this bag. How far: the window that offers this only opens aboard a trader's boat, so the server
+	// asks the same of him as for buying and selling (APC_PrisonerController::IsAtTrader). How often: every call costs coins.
+	const AActor* Me = GetOwner();
+	bool bAtTrader = false;
+	for (TObjectIterator<UCOMP_BoatVoyage> It; It && Me && !bAtTrader; ++It)
+	{
+		const AActor* Ship = It->GetOwner();
+		bAtTrader = Ship && It->GetWorld() == GetWorld() && FVector::Dist(Me->GetActorLocation(), Ship->GetActorLocation()) <= 500.f && It->IsAboard(Me);
+	}
+	if (bAtTrader && SpendPersonalCoins(Amount))
 	{
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{

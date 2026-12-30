@@ -963,10 +963,14 @@ void UCOMP_PrisonerInteraction::Server_UseRocketButton_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 {
-	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased)
+	// G-317: hands up = searched by a guard, nothing may be used; and a floor under every clock below, so a changed client
+	// cannot fire the key hundreds of times a second
+	const double InteractNow = GetWorld()->GetTimeSeconds();
+	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased || Prisoner()->IsHandsUp() || InteractNow < NextInteractTime)
 	{
 		return;
 	}
+	NextInteractTime = InteractNow + 0.08;
 	// G-94. Who: only the caller's own body. How far: the server's own trace, seat and hands (FindUse), nothing from the client but
 	// the key. How often: every thing below keeps its own clock.
 	ERYUse Use;
@@ -1114,9 +1118,9 @@ void UCOMP_PrisonerInteraction::Multicast_PlayReachAnim_Implementation(ERYHandGe
 void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased || Prisoner()->IsSeated() || Now < NextShoveTime)
+	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased || Prisoner()->IsHandsUp() || Prisoner()->IsSeated() || Now < NextShoveTime)
 	{
-		return; // G-21: no shoving from a seat
+		return; // G-21: no shoving from a seat; G-317: nor with the hands up
 	}
 	NextShoveTime = Now + 0.9;
 	Multicast_PlayShoveAnim();
