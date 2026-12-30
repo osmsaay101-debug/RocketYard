@@ -15,8 +15,11 @@ void UCOMP_Stamina::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentStamina = MaxStamina;
-	bStaminaExhausted = false;
+	if (GetOwner() && GetOwner()->HasAuthority()) // G-316: a guest keeps what the server sent before BeginPlay
+	{
+		CurrentStamina = MaxStamina;
+		bStaminaExhausted = false;
+	}
 	RegenDelayTimer = 0.f;
 	SyncOwnerMirror();
 }

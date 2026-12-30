@@ -223,24 +223,6 @@ void URYTestLibrary::MoveLater(AActor* Target, FVector Location, float DelaySeco
 #endif
 }
 
-void URYTestLibrary::SendMiniGameInputLater(APC_PrisonerController* Player, APrisonMiniGameActor* Source, int32 Value)
-{
-#if !UE_BUILD_SHIPPING
-	UWorld* World = Player ? Player->GetWorld() : nullptr;
-	if (!World)
-	{
-		return;
-	}
-	RunLater(World, 0.f, [WeakPlayer = TWeakObjectPtr<APC_PrisonerController>(Player), WeakSource = TWeakObjectPtr<APrisonMiniGameActor>(Source), Value]()
-	{
-		if (APC_PrisonerController* P = WeakPlayer.Get())
-		{
-			P->Server_MiniGameInput(WeakSource.Get(), Value);
-		}
-	});
-#endif
-}
-
 void URYTestLibrary::OfferContrabandLater(APC_PrisonerController* Player, const FInventoryItemData& Item)
 {
 #if !UE_BUILD_SHIPPING

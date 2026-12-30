@@ -46,9 +46,6 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/FishingBobber.h"
-#include "WorkStations/MineElevator.h"
-#include "WorkStations/VoxelMineGrid.h"
-#include "WorkStations/TunnelMine.h"
 
 namespace RYMainHUD
 {

@@ -21,9 +21,6 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
 #include "Camera/CameraComponent.h"
-#include "Cave/CaveCarvableWall.h"
-#include "Cave/CaveDiggableGrid.h"
-#include "Cave/CaveEmbeddedFindActor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -40,17 +37,11 @@
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
-#include "WorkStations/MineElevator.h"
-#include "WorkStations/MineOreNode.h"
-#include "WorkStations/VoxelMineGrid.h"
-#include "WorkStations/TunnelMine.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h"
 #include "Cave/CaveRubbleBlocker.h" // G-268
 #include "WorkStations/ToolStand.h" // G-150
-#include "WorkStations/DailyLabyrinthMine.h" // G-42
-#include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
 #include "Tactile/RYTactileComponent.h"
@@ -365,51 +356,6 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		}
 	}
 
-	// ---- the pickaxe: the last ore node this prisoner's own blow landed on (a few seconds)
-	const AActor* Target = HudToolTarget.Get();
-	const float SinceHit = static_cast<float>(Now - HudToolHitTime);
-	if (!Target || EquippedToolSlot != 1 || SinceHit > 5.f || FVector::DistSquared(Target->GetActorLocation(), Me->GetActorLocation()) > FMath::Square(700.f))
-	{
-		return false;
-	}
-	const bool bFresh = SinceHit < 1.1f;
-
-	if (const AMineOreNode* Ore = Cast<AMineOreNode>(Target))
-	{
-		const int32 MaxHits = FMath::Max(1, Ore->MaxHits);
-		const int32 Left = FMath::Clamp(Ore->CurrentHits, 0, MaxHits);
-		const float Health = static_cast<float>(Left) / MaxHits;
-		Out.Title = INVTEXT("MADEN - CEVHER");
-		Out.Subtitle = FText::FromString(FString::Printf(TEXT("%s: parlayan damara vur"), *Ore->OreDisplayName.ToString()));
-		Out.Progress = Ore->bIsDepleted ? 1.f : 1.f - Health;
-		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d"), MaxHits - Left, MaxHits));
-		AddMeter(INVTEXT("CEVHER"), Ore->bIsDepleted ? 0.f : Health, Health <= 0.4f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, -1.f, -1.f,
-			FString::Printf(TEXT("%d vuruş"), Left));
-		if (HudToolHitKind == 1 && HudToolHitStreak > 1)
-		{
-			AddMeter(INVTEXT("SERİ"), FMath::Min(1.f, HudToolHitStreak / 5.f), ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("x%d"), HudToolHitStreak));
-		}
-		if (Ore->bIsDepleted || HudToolHitKind == 2)
-		{
-			SetStatus(INVTEXT("Parçalandı! Cevheri topla"), ERYTactileHudTone::Good);
-		}
-		else if (bFresh && HudToolHitKind == 1)
-		{
-			SetStatus(HudToolHitStreak > 1 ? INVTEXT("Güçlü vuruş! Seri!") : INVTEXT("Güçlü vuruş!"), ERYTactileHudTone::Good);
-		}
-		else if (bFresh)
-		{
-			SetStatus(INVTEXT("Sıradan vuruş - damara nişan al"), ERYTactileHudTone::Warn);
-		}
-		else
-		{
-			SetStatus(INVTEXT("Parlayan damarı bul"), ERYTactileHudTone::Neutral);
-		}
-		AddControl(RYMouse::Left(), INVTEXT("Kazmayla vur"), true);
-		AddControl(RYMouse::Move(), INVTEXT("Parlayan damara nişan al"), false);
-		return true;
-	}
-
 	// G-68: chopping a tree shows no menu
 	return false;
 }
@@ -485,7 +431,7 @@ void UCOMP_PrisonerTools::OnToolContactNotify()
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
 		// G-15: the pick bites into the shaft rock: a short hit-stop, like the ore and the cave
-		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()) || Cast<ADailyLabyrinthMine>(Hit.GetActor()) || Cast<ADailyCave>(Hit.GetActor()) || Cast<ACaveRubbleBlocker>(Hit.GetActor()))
+		if (Cast<ADailyCave>(Hit.GetActor()) || Cast<ACaveRubbleBlocker>(Hit.GetActor()))
 		{
 			URYTactileFX::HitStop(Me, 0.05f, 0.35f);
 			++LocalShaftHitStops;
@@ -962,21 +908,9 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 }
 
-bool UCOMP_PrisonerTools::IsSceneryRock(const AActor* Actor)
-{
-	return ADailyCave::IsAboveMine(Actor) && (Cast<AMineOreNode>(Actor) || Cast<ACaveWorkNode>(Actor) || Cast<ACaveCarvableWall>(Actor)
-		|| Cast<ACaveDiggableGrid>(Actor) || Cast<ACaveEmbeddedFindActor>(Actor));
-}
-
 bool UCOMP_PrisonerTools::IsRock(const AActor* Actor)
 {
-	if (IsSceneryRock(Actor))
-	{
-		return false; // G-174: nobody is told to fetch a pick for it
-	}
-	const ACaveWorkNode* Node = Cast<ACaveWorkNode>(Actor);
-	return (Node && Node->IsDiamond()) || Cast<ADailyCave>(Actor) || Cast<AVoxelMineGrid>(Actor) || Cast<ATunnelMine>(Actor) || Cast<ADailyLabyrinthMine>(Actor)
-		|| Cast<ACaveCarvableWall>(Actor) || Cast<ACaveDiggableGrid>(Actor) || Cast<AMineOreNode>(Actor) || Cast<AMineShaftRockLayer>(Actor) || Cast<ACaveRubbleBlocker>(Actor);
+	return Cast<ADailyCave>(Actor) || Cast<ACaveRubbleBlocker>(Actor);
 }
 
 void UCOMP_PrisonerTools::HintMissingTool()
@@ -994,7 +928,7 @@ void UCOMP_PrisonerTools::HintMissingTool()
 		{
 			RequireTool(Axe);
 		}
-		else if (IsRock(Hit.GetActor()) || (Cast<ACaveEmbeddedFindActor>(Hit.GetActor()) && !IsSceneryRock(Hit.GetActor())))
+		else if (IsRock(Hit.GetActor()))
 		{
 			RequireTool(Pick);
 		}
@@ -1268,11 +1202,6 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			}
 			return;
 		}
-		if (AMineCreature* Creature = Cast<AMineCreature>(PawnHit.GetActor()); Creature && !Creature->IsDead()) // G-41
-		{
-			Creature->TakeToolHit(Prisoner(), PawnHit.ImpactPoint);
-			return;
-		}
 	}
 
 	ACaveOddity::IgnoreLoot(GetWorld(), Params); // G-75: stone on the floor does not stop the pick
@@ -1307,11 +1236,6 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				Say(Text);
 			}
 		};
-		ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor);
-		if (Diamond && !Diamond->IsDiamond())
-		{
-			Diamond = nullptr;
-		}
 		if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
 		{
 			if (bPick)
@@ -1323,17 +1247,6 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				Tree->ApplyAxeHit(Prisoner(), Hit.ImpactPoint, Dir);
 			}
 		}
-		else if (IsSceneryRock(HitActor)) // G-174: only the mine below is dug
-		{
-			if (bPick)
-			{
-				Say(TEXT("Buradaki kaya kırılmaz. Maden aşağıda."));
-			}
-		}
-		else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
-		{
-			EmbeddedFind->Interact_Implementation(Prisoner()->GetController());
-		}
 		else if (!bPick)
 		{
 			if (IsRock(HitActor))
@@ -1341,45 +1254,13 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				WrongTool(Pick, TEXT("Balta kaya kırmaz! [1] KAZMA kullan."));
 			}
 		}
-		else if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
-		{
-			MineGrid->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
-		}
-		else if (ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
-		{
-			Tunnels->HandlePickaxeHit(Prisoner(), Hit.ImpactPoint);
-		}
 		else if (ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
 		{
 			DailyCave->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
 		}
-		else if (ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
-		{
-			LabMine->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.ImpactPoint);
-		}
-		else if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
-		{
-			CarveWall->HandlePickaxeCarve(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
-		}
-		else if (ACaveDiggableGrid* DigGrid = Cast<ACaveDiggableGrid>(HitActor))
-		{
-			DigGrid->HandlePickaxeHit(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
-		}
-		else if (Diamond)
-		{
-			Diamond->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint); // G-25: a find in the wall or a vein takes plain pickaxe blows
-		}
-		else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
-		{
-			OreNode->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
-		}
 		else if (ACaveRubbleBlocker* Rubble = Cast<ACaveRubbleBlocker>(HitActor)) // G-268
 		{
 			Rubble->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
-		}
-		else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
-		{
-			RockLayer->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
 		}
 	}
 }

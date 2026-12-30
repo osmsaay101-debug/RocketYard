@@ -5,6 +5,7 @@
 #include "UI/RYKit.h"
 #include "UI/WBP_SettingsPanel.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/SteamLobbySubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
 void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
@@ -335,6 +336,13 @@ void UWBP_MainHUDBase::HandlePauseReturnMenuClicked()
 		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
 		{
 			GM->SaveIslandNow();
+		}
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (USteamLobbySubsystem* Lobby = GI->GetSubsystem<USteamLobbySubsystem>())
+		{
+			Lobby->DestroyCurrentLobby(); // G-316: else the menu still says "room open" and joining is refused
 		}
 	}
 	UGameplayStatics::OpenLevel(this, FName(TEXT("Map_MainMenu")));

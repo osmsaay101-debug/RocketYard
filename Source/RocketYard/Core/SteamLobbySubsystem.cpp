@@ -202,6 +202,11 @@ void USteamLobbySubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDr
 		return;
 	}
 
+	if (World && World->GetNetMode() != NM_Client)
+	{
+		return; // G-316: a guest timing out reaches the host too; the host stays on his island
+	}
+
 	const FText Reason = FormatNetworkFailureReason(static_cast<uint8>(FailureType), ErrorString);
 	UE_LOG(LogTemp, Warning, TEXT("[SteamLobby] NetworkFailure type=%d err='%s' -> '%s'"),
 		static_cast<int32>(FailureType), *ErrorString, *Reason.ToString());
@@ -229,6 +234,11 @@ void USteamLobbySubsystem::HandleTravelFailure(UWorld* World, ETravelFailure::Ty
 	if (!GI || (World && World->GetGameInstance() != GI))
 	{
 		return;
+	}
+
+	if (World && World->GetNetMode() == NM_ListenServer)
+	{
+		return; // G-316
 	}
 
 	const FText Reason = FormatTravelFailureReason(static_cast<uint8>(FailureType), ErrorString);

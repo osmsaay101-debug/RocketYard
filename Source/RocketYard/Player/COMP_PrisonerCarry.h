@@ -42,10 +42,9 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
+	/** Server only. G-316: these two were RPCs any client could send (drop while tased or with hands up, take a thing
+	 *  through bars); every caller is the server's own code, so they are plain calls now. */
 	void Server_AttachCarriedActor(AActor* TargetActor);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
 	void Server_DropCarriedActor();
 
 	/** Server only, no RPC: the caller has checked that the prisoner may take this actor (G-31: the ball's own rules) */

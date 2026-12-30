@@ -5,7 +5,6 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/RYCameraManager.h"
 #include "Player/COMP_PrisonerStash.h"
-#include "WorkStations/WorkNodeBase.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
@@ -128,11 +127,6 @@ void APC_PrisonerController::Client_OpenTradeUI_Implementation(AActor* Ship)
 	// The window lives in the K2 controller
 }
 
-void APC_PrisonerController::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
-{
-	// The screen lives in the K2 controller
-}
-
 void APC_PrisonerController::Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite)
 {
 	// The screen lives in the K2 controller
@@ -148,37 +142,6 @@ void APC_PrisonerController::Server_ConfirmRocketLaunch_Implementation(ARocketSi
 	if (RocketSite)
 	{
 		RocketSite->ConfirmLaunch(this);
-	}
-}
-
-void APC_PrisonerController::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
-{
-	// The screen lives in the K2 controller
-}
-
-void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed)
-{
-	// The screen lives in the K2 controller
-}
-
-void APC_PrisonerController::Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source)
-{
-	// The screen lives in the K2 controller
-}
-
-void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGameActor* Source, int32 Value)
-{
-	if (!Source)
-	{
-		return;
-	}
-	if (Source->CanPlay(this))
-	{
-		Source->HandleInput(this, Value);
-	}
-	else if (Value >= 0)
-	{
-		Client_MiniGameFeedback(TEXT("Masadan uzaklaştın veya şoklandın."), false, true);
 	}
 }
 
@@ -242,31 +205,6 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 
 void APC_PrisonerController::Client_CloseContrabandChoice_Implementation(int32 OfferId)
 {
 	// The strip lives in the K2 controller
-}
-
-void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
-{
-	APawn* MyPawn = GetPawn();
-	if (!WorkNode || !MyPawn)
-	{
-		return;
-	}
-
-	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) > 450.f)
-	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasindan cok uzaklastin.")), ENotifySeverity::Warning);
-		return;
-	}
-
-	WorkNode->CompleteWorkMiniGame(this, SessionId);
-}
-
-void APC_PrisonerController::Server_CancelWorkNode_Implementation(AWorkNodeBase* WorkNode)
-{
-	if (WorkNode)
-	{
-		WorkNode->CancelWorkSession(this);
-	}
 }
 
 bool APC_PrisonerController::IsAtTrader(const AActor* Ship) const

@@ -1257,7 +1257,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Sekiz mahkumla kimse gemiden taşmıyor, gemideki eşyaların içinden geçmiyor.
     - [x] Bütün sahnede eller kelepçeli, zayıf ve şişman bedende de düzgün duruyor.
 
-- [ ] **G-316** Temel ve doku denetimi: ölü kod, kullanılmayan varlıklar, ilk haftalardan kalan dokular — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-316-temel-doku
+- [x] **G-316** Temel ve doku denetimi: ölü kod, kullanılmayan varlıklar, ilk haftalardan kalan dokular — ✅ 2026-12-30 · Kişi 3 · 2607cf8a · PR #256
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Source/RocketYard/Cave/`, `WorkStations/*Mine*`, `UI/WBP_*MiniGame*`, `Core/`, `Player/`, `Content/Art/`, `Tools/UE5/asset_audit_g316.py`
   - **Sorun:** (2026-12-30, kullanıcı) Oyunun temeli ve haritası ilk günlerde atıldı, çoğu şey sonradan yenilendi ama eskiden kalanlar duruyor. Tarama (`Tools/UE5/asset_audit_g316.py`, çalışan oyunda malzeme sayımı ve üç kod denetimi) şunu gösterdi:
     - 4429 varlığın 417'si (815 MB) hiçbir yerden kullanılmıyor.
@@ -1270,10 +1270,10 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - Oyunda görünen eski dokular oyunun bugünkü tarzında yenilenir; gereksiz büyük dokular küçültülür.
     - Denetimde doğrulanan kod hataları düzeltilir. F10 yönetici paneli herkese açık kalır (G-104 kararı).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ada ekransız açılıyor; günlükte yüklenemeyen varlık ya da derlenmeyen malzeme yok.
-    - [ ] Tarama yeniden çalışınca kullanılmayan varlık kalmıyor (bilerek bırakılanlar raporda yazılı).
-    - [ ] Yenilenen dokuların önce/sonra resimleri `docs/test/g316/` içinde.
+    - [x] Derleme geçiyor.
+    - [x] Ada ekransız açılıyor; günlükte yüklenemeyen varlık ya da derlenmeyen malzeme yok.
+    - [x] Tarama yeniden çalışınca kullanılmayan varlık kalmıyor (bilerek bırakılanlar raporda yazılı).
+    - [x] Yenilenen dokuların önce/sonra resimleri `docs/test/g316/` içinde.
 
 ##### Bunlar bitince hatırlatılacak
 

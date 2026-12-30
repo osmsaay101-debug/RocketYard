@@ -98,12 +98,6 @@ namespace RocketYardSessions
 		FVector Place = FVector::ZeroVector;
 	};
 
-	/** Active work-station mini-game session (F1-02). */
-	struct FWorkNodeSession
-	{
-		FSessionMeta Meta;
-	};
-
 	template <typename TSession>
 	class TSessionStore
 	{
