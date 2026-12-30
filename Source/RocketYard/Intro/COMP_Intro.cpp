@@ -18,6 +18,14 @@ static TAutoConsoleVariable<int32> CVarIntro(
 	TEXT("The arrival by ship before the first day. -1 = in a new game, but not when the game runs unattended (tests); 0 = never; 1 = always in a new game. Read by the server when the preparation ends."),
 	ECVF_Default);
 
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<int32> CVarIntroCrowd(
+	TEXT("ry.IntroCrowd"),
+	0,
+	TEXT("G-315, for trying the arrival alone: so many prisoners are on the ship at least (1 .. 8), thin, fat and burly ones. Read by the server when the arrival begins."),
+	ECVF_Cheat);
+#endif
+
 UCOMP_Intro::UCOMP_Intro()
 {
 	SetIsReplicatedByDefault(true);
@@ -84,6 +92,22 @@ bool UCOMP_Intro::Begin()
 	{
 		return false;
 	}
+#if !UE_BUILD_SHIPPING
+	const TArray<FName> Looks = FRYAvatarTables::PresetsOf(TEXT("Prisoner"));
+	for (int32 Cell = 1; Cell <= RYIntro::MaxPassengers && Looks.Num() > 0 && Passengers.Num() < FMath::Min(CVarIntroCrowd.GetValueOnGameThread(), RYIntro::MaxPassengers); ++Cell)
+	{
+		if (!Passengers.ContainsByPredicate([Cell](const FRYIntroPassenger& P) { return P.Cell == Cell; }))
+		{
+			const int32 i = Passengers.Num();
+			FRYIntroPassenger& P = Passengers.AddDefaulted_GetRef(); // nobody plays him
+			P.Look = FRYAvatarTables::Preset(Looks[i % Looks.Num()]);
+			P.Look.SetShape(ERYAvatarShape::Weight, i % 3 == 1 ? 1.f : i % 3 == 2 ? -1.f : 0.f);
+			P.Look.SetShape(ERYAvatarShape::Belly, i == 4 || i == 6 ? 1.f : 0.f);
+			P.Look.SetShape(ERYAvatarShape::Bulk, i % 4 == 3 ? 1.f : 0.f);
+			P.Cell = static_cast<uint8>(Cell);
+		}
+	}
+#endif
 	bPlaying = true;
 	bShut = false;
 	StartedAt = State->GetServerWorldTimeSeconds();

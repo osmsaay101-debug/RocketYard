@@ -10,6 +10,7 @@
 class UCOMP_Avatar;
 class UCOMP_Footsteps;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 
 UCLASS(Transient, NotBlueprintable)
 class ROCKETYARD_API UIntroPrisonerAnim : public UABP_Prisoner
@@ -40,6 +41,8 @@ public:
 
 	void DressAsPrisoner(const FRYAvatar& Look);
 	void DressAsGuard(int32 Which);
+	/** G-315: his hands together before him, in handcuffs */
+	void PutInCuffs();
 
 	/** Its soles stand at Feet */
 	void Put(const FVector& Feet, float Yaw, const FVector& Walks);
@@ -51,6 +54,8 @@ public:
 
 private:
 	void OnStep(bool bLeft);
+	/** The cuffs go where the wrists are now, the chain hangs between them */
+	void MoveCuffs();
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USkeletalMeshComponent> Body;
@@ -58,6 +63,12 @@ private:
 	TObjectPtr<UCOMP_Avatar> Avatar;
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCOMP_Footsteps> Footsteps;
+
+	/** Left, right */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Cuffs;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Links;
 
 	FVector Velocity = FVector::ZeroVector;
 	TWeakObjectPtr<URYCharacterAnimInstance> Bound;
