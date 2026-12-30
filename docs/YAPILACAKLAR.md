@@ -1280,9 +1280,10 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sorun:** (2026-12-30, G-316 denetimi) Değiştirilmiş bir istemci eller yukarıdayken etkileşebiliyor, itebiliyor, alet sallayıp değiştirebiliyor; `Server_TryInteract` ve `Server_BuyBlackMarketItem` istenen sıklıkta çağrılabiliyor; ortak kasaya her yerden para yatırılabiliyor.
   - **Yapılacak:** Sunucu bu dört RPC'de eller yukarıyı reddeder; etkileşim ve kara borsa alımına sunucuda bekleme süresi konur; kasaya yatırmada sunucu kendi ölçtüğü mesafeye bakar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor.
+    - [x] Ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Tek oyuncuda etkileşim, alet ve kasaya yatırma eskisi gibi çalışıyor.
+  - ⚠️ Kısmen (PR #257, kod main'de): etkileşim (radyo) ve alet seçip sallama oyunda denendi, tekneden uzakta kasaya yatırmanın reddedildiği görüldü. Tüccar teknesinin üstünde kasaya yatırma denenemedi (denemede gece teknesi gelmedi); eller yukarı engeli de bir aramada denenmedi.
 
 ##### Bunlar bitince hatırlatılacak
 
