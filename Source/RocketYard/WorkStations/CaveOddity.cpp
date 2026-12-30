@@ -560,6 +560,10 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 		{
 			VisualRest = FTransform(Info.bBall ? (Box.Min.Z < -0.3 * Box.GetSize().Z ? FVector::ZeroVector : -Mid) // a ball drawn round its origin turns round it
 			: FVector(-Mid.X, -Mid.Y, -Box.Min.Z - HalfSize().Z));
+			if (Info.Kind == ECaveOddity::Beehive)
+			{
+				VisualRest *= FTransform(Info.MeshTurn); // G-342: its branch lies between his two hands, not in his face
+			}
 		}
 	}
 	else
@@ -1703,6 +1707,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Vagona koyup yukarı çıkarın, tuktukla kota yerine götürün. Orada satılır.")); break;
 	case ECaveOddity::SeaMine:    OddLocal::Tell(Prisoner, TEXT("TİK TAK! Hemen denize fırlat!"), ENotifySeverity::Danger); break; // G-165
 	case ECaveOddity::SmokeBomb:  OddLocal::Tell(Prisoner, TEXT("Duman bombası elinde: fırlat, düştüğü yeri duman kaplasın.")); break; // G-240
+	case ECaveOddity::Beehive:    OddLocal::Tell(Prisoner, TEXT("Arı kovanı elinde: fırlat, düştüğü yerdekini arılar kovalasın.")); break; // G-342
 	case ECaveOddity::Sock:       OddLocal::Tell(Prisoner, TEXT("Kokusu üstüne siniyor... Gardiyan bile yaklaşmaz!"), ENotifySeverity::Warning); break;
 	default: break;
 	}
@@ -2336,9 +2341,9 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	{
 		return; // what lies still has no mass to ask for
 	}
-	if (Info.Kind == ECaveOddity::SmokeBomb && bThrown && HasAuthority())
+	if ((Info.Kind == ECaveOddity::SmokeBomb || Info.Kind == ECaveOddity::Beehive) && bThrown && HasAuthority())
 	{
-		bBurst = true; // G-240
+		bBurst = true; // G-240, G-342
 		return;
 	}
 	const double Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s

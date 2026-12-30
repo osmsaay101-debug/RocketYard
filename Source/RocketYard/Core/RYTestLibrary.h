@@ -70,6 +70,10 @@ class ROCKETYARD_API URYTestLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
+	/** G-342, server, next tick: he throws what he carries after he held the key for so long */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void ThrowForTest(ACH_Prisoner* Prisoner, float HoldSeconds);
+
 	/** Runs "FunctionName Arg1 Arg2 ..." on Target after DelaySeconds (0 = next tick). Object arguments are full path names. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void CallLater(UObject* Target, const FString& Command, float DelaySeconds = 0.f);

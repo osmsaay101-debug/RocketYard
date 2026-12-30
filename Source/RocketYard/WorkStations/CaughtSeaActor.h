@@ -84,14 +84,16 @@ public:
 	/** Server: the holder lets go (tased, knocked down): the fish falls at its feet and flops again.
 	 *  G-103: bOnPurpose = the drop key: anybody may take it from then on, and it lies there for StillSecondsEach before it makes
 	 *  for the sea; false = there is no dry ground, he keeps it */
-	bool DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose = false);
+	virtual bool DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose = false);
 
 	/** F4-06: for this long after it is caught, only the angler who caught it can pick it up */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float CatcherOnlySeconds = 10.f;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	bool IsLivingFish() const { return FRYSeaCatch::IsFish(CatchType); }
+	bool IsLivingFish() const { return IsMole() || FRYSeaCatch::IsFish(CatchType); }
+	/** G-341: no fish at all (ACaughtMole): held and slapped like one, but never goods, never weighed */
+	virtual bool IsMole() const { return false; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetSlapsRemaining() const { return SlapsRemaining; }
@@ -141,11 +143,21 @@ protected:
 	UFUNCTION()
 	void OnRep_CatchVisuals();
 
-private:
+	/** The box of what is held, unscaled, in the directions of the fish: head +X, back +Z. False: nothing to show yet */
+	virtual bool GetModelBox(FBox& Out) const;
+	virtual void BendTail(float Part);
+	virtual void RefreshMeshAndCollision();
 	/** Server: into his hand, wriggling */
 	void PutInHandOf(ACH_Prisoner& Who);
+	virtual FString GetGrabbedLine() const;
 	/** G-158, server: who held it is gone (he left the game): it falls down where it is and is everybody's */
-	void DropByItself();
+	virtual void DropByItself();
+	/** Server: he has it now, as goods; this one is gone */
+	virtual void GiveFishTo(ACH_Prisoner* To);
+	/** G-177, server: he has it. It is given once, whoever slaps or reaches for it in the frame it goes */
+	bool bGiven = false;
+
+private:
 	float HeldByNobody = 0.f;
 	// ---- G-181: the slaps, on every machine; nothing here decides anything
 	void StartSlap(int32 Index);
@@ -158,7 +170,6 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> LivingSkin;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BendingSkin;
-	void BendTail(float Part);
 	TWeakObjectPtr<ACH_Prisoner> BeforeHandsOf;
 	/** The slap that is shown (0, 1), and since when; long ago = none */
 	int32 SlapIndex = INDEX_NONE;
@@ -169,12 +180,6 @@ private:
 	void GiveKnockedOut();
 	/** Server: it gets away in that moment: awake again, one more slap */
 	void WakeUp();
-
-	/** Server: he has it now, as goods; this one is gone */
-	void GiveFishTo(ACH_Prisoner* To);
-	/** G-177, server: he has it. It is given once, whoever slaps or reaches for it in the frame it goes */
-	bool bGiven = false;
-	void RefreshMeshAndCollision();
 
 	FVector LaunchStartLoc = FVector::ZeroVector;
 	FVector ShoreTargetLoc = FVector::ZeroVector;

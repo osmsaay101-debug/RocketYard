@@ -1,4 +1,5 @@
 #include "WorkStations/ChoppableTree.h"
+#include "WorkStations/BeeSwarm.h"
 #include "WorkStations/TreeDebris.h"
 
 #include "Player/CH_Prisoner.h"
@@ -129,6 +130,10 @@ void AChoppableTree::BeginPlay()
 	LoadChopArt();
 	ApplyStateVisuals(StateElapsed(), false);
 	UpdateTickNeed();
+	if (HasAuthority())
+	{
+		Nest = ABeeNest::Hang(this); // G-342
+	}
 }
 
 void AChoppableTree::FitStumpToTrunk()
@@ -271,6 +276,7 @@ void AChoppableTree::ServerRegrowFinished()
 {
 	NotchHeight = 0.f; // a young tree has no notch
 	SetTreeState(ETreeState::Standing);
+	Nest = ABeeNest::Hang(this); // G-342
 }
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
@@ -300,6 +306,10 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	}
 
 	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
+	if (Nest.IsValid() && CurrentHealth > 0)
+	{
+		Nest->OnBlow(Chopper, bSpark); // G-342: the bees can come out now
+	}
 	if (CurrentHealth <= 0)
 	{
 		Fell(SwingDir);
@@ -354,6 +364,10 @@ void AChoppableTree::Fell(const FVector& Dir)
 	SweptTo = 0.f;
 	bSwept = false;
 	Struck.Reset();
+	if (Nest.IsValid())
+	{
+		Nest->OnFell(LastChopper.Get()); // G-342: whole, it comes down beside the stump
+	}
 	SetTreeState(ETreeState::Falling);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 }
@@ -878,6 +892,47 @@ bool AChoppableTree::PrepareCutMaterials()
 	return true;
 }
 
+bool AChoppableTree::FindBark(float Height, float Yaw, FVector& OutAt) const
+{
+	if (!TreeMesh || TreeState != ETreeState::Standing)
+	{
+		return false;
+	}
+	const FTrunkQuery Trunk(TreeMesh);
+	const FTransform& Xf = TreeMesh->GetComponentTransform();
+	const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector(), Side = FVector::CrossProduct(FVector::UpVector, Dir);
+	const FVector Axis = GetActorLocation() + FVector(0.0, 0.0, Height);
+	double Low = 1.e6, High = -1.e6;
+	TArray<FVector> Hits;
+	for (double Off = -60.0; Off <= 60.0; Off += 3.0)
+	{
+		FVector At;
+		const FVector O = Axis + Side * Off;
+		if (Trunk.Ray(Xf.InverseTransformPosition(O + Dir * 75.0), Xf.InverseTransformPosition(O - Dir * 60.0), At))
+		{
+			Hits.Add(Xf.TransformPosition(At));
+			Low = FMath::Min(Low, Off);
+			High = FMath::Max(High, Off);
+		}
+	}
+	if (Hits.Num() < 3 || High - Low > 75.0)
+	{
+		return false; // twigs, or leaves in front of it
+	}
+	OutAt = Hits[Hits.Num() / 2];
+	return true;
+}
+
+ABeeNest* AChoppableTree::HangNestForTest(bool bHang)
+{
+	if (Nest.IsValid())
+	{
+		Nest->Destroy();
+	}
+	Nest = bHang ? ABeeNest::Hang(this, true) : nullptr;
+	return Nest.Get();
+}
+
 bool AChoppableTree::MeasureTrunk()
 {
 	const FVector Key(NotchHeight, NotchYaw, 1.f);
@@ -1275,6 +1330,10 @@ void AChoppableTree::ApplySawCut(ACH_Prisoner* Sawyer, const FVector& ImpactPoin
 	if (!SparkAt.IsZero() && (CurrentHealth <= 0.f || IsSparkCutAway()))
 	{
 		PlaceSpark(); // an axe was here before
+	}
+	if (Nest.IsValid() && CurrentHealth > 0.f)
+	{
+		Nest->OnSaw(Sawyer, Seconds); // G-342
 	}
 	if (CurrentHealth <= 0.f)
 	{
