@@ -23,8 +23,8 @@ def T(src, take=0, most=None, pitch=1.0, of=3, least=0.0):  # one of the <of> cl
     return dict(src=src, how="take", take=take, most=most, pitch=pitch, of=of, least=least)
 
 
-def P(src, start, end, pitch=1.0, out=0.05):  # a part by its times
-    return dict(src=src, how="part", start=start, end=end, pitch=pitch, out=out)
+def P(src, start, end, pitch=1.0, out=0.05, low=0):  # a part by its times; low: takes away the hum below so many Hz
+    return dict(src=src, how="part", start=start, end=end, pitch=pitch, out=out, low=low)
 
 
 def L(src, start, seconds, fade=0.4, even=0.0):  # a loop; even: seconds over which its loudness is levelled
@@ -47,6 +47,7 @@ BOLT, LATCH = "hotel_door_metal_deadbolt_unlock_02.wav", "Closing Latches 4.wav"
 RUBBLE = ("Bluezone_BC0275_building_collapse_debris_falling_rock_rubble_0", "Bluezone_BC0271_debris_falling_rock_dust_002.wav")
 BALL = "Basketball street game - Multiple middle paced dribbles on cem"
 PUNCH = "FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wa"
+SAND = "kum adımı.mp3"
 SWISH = "SWSH_Woodstick Swish 03_JSE_TW1.wav"
 
 JOBS = {
@@ -113,6 +114,12 @@ JOBS = {
     "Gym/SFX_Gym_Creak_01": T(CHAIN, 2, 0.7), "Gym/SFX_Gym_Creak_02": T(CHAIN, 1, 0.7, 0.85),
     "Gym/SFX_Gym_Clank_01": P(PLATE, 3.1, 3.6, out=0.2), "Gym/SFX_Gym_Clank_02": P(PLATE, 3.1, 3.6, 1.08, 0.2), "Gym/SFX_Gym_Clank_03": P(PLATE, 0.0, 0.45, 1.05, 0.2),
     "Gym/SFX_Gym_Rack": P(PLATE, 0.0, 0.5, out=0.2), "Gym/SFX_Gym_Thud_01": P(PLATE, 0.0, 0.7, 0.8, 0.3), "Gym/SFX_Gym_Thud_02": P(PLATE, 3.1, 3.8, 0.78, 0.3),
+    # second round: files the user looked for and sent (the fish came as m4a and was turned into wav first)
+    **{"Player/Footsteps/SFX_Step_Sand_%02d" % (i + 1): P(SAND, a, a + 0.32, out=0.12, low=90)
+       for i, a in enumerate((143.94, 133.95, 132.12, 54.62, 126.17))},
+    "Environment/SFX_Mine_ElevatorBell": P("asansör zili.mp3", 2.29, 4.2, out=0.8, low=300),
+    "Environment/SFX_Mine_TimberHammer": P("çekiç vuruşu.mp3", 0.2, 0.68, out=0.1),
+    "Environment/SFX_Fish_Bite": P("balık vurması.wav", 2.15, 2.92, out=0.12),
     "Escape/SFX_Rocket_Explosion": P("BigExplosion02.wav", 0.0, 7.0, out=2.0),
     "Escape/SFX_Rocket_Alarm": P("Bluezone_BC0243_cockpit_alarm_006.wav", 0.0, 0.4, out=0.04),
 }
@@ -212,6 +219,10 @@ def cut(job, x):
         return fade(y, 0.001, max(0.03, job["least"] * 0.4)), len(all_takes)
     if how == "part":
         y = x[at(job["start"]):at(job["end"])]
+        if job["low"]:
+            f = np.fft.rfft(np.pad(y, ((0, RATE), (0, 0))), axis=0)
+            hz = np.fft.rfftfreq(len(y) + RATE, 1 / RATE)
+            y = np.fft.irfft(f * np.clip(hz / job["low"] - 0.5, 0, 1)[:, None], len(y) + RATE, axis=0)[:len(y)]
         k = np.where(np.abs(y).max(1) > np.abs(y).max() * 0.01)[0]
         return fade(pitched(y[max(0, k[0] - 96):k[-1] + 1], job["pitch"]), 0.001, job["out"]), 1
     if how == "loop":

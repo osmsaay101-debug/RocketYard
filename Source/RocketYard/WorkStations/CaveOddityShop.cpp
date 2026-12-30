@@ -97,7 +97,7 @@ void ACaveOddity::UpdateShop()
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, At, 0.45f, FMath::FRandRange(1.55f, 1.65f));
 		return;
 	}
-	static const TCHAR* const Path = TEXT("/Game/Audio/Mine/SFX_Mine_ElevatorBell.SFX_Mine_ElevatorBell");
+	static const TCHAR* const Path = TEXT("/Game/Audio/Environment/SFX_Mine_ElevatorBell.SFX_Mine_ElevatorBell");
 	NextBeep = Now + 0.3;
 	if (USoundBase* Bell = URYTactileFX::FindSound(Path))
 	{

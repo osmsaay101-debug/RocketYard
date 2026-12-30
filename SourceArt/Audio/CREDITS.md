@@ -8,8 +8,8 @@ işlendi (48 kHz 16-bit, -2 dBFS, baştaki sessizlik < 5 ms). Yeniden üretmek i
 kendisi tek başına yeniden dağıtılamaz ve yapay zekâ / makine öğrenmesi eğitiminde kullanılamaz. Ham kayıtlar
 repoya konmaz; yalnızca oyunda kullanılan işlenmiş dosyalar burada.
 
-Listede olmayan sesler (SFX_Mine_TimberHammer, SFX_Mine_ElevatorBell, SFX_Mole_Pop,
-SFX_Fish_Bite, SFX_Fish_Catch, SFX_Guard_EveningSiren, radyo sesleri) G-07'de değiştirilmedi.
+Listede olmayan sesler (SFX_Mole_Pop,
+SFX_Fish_Catch, SFX_Guard_EveningSiren, radyo sesleri) G-07'de değiştirilmedi.
 
 | Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* (paket yılı) |
 | :--- | :--- |
@@ -23,11 +23,6 @@ SFX_Fish_Bite, SFX_Fish_Catch, SFX_Guard_EveningSiren, radyo sesleri) G-07'de de
 | `Player/Footsteps/SFX_Step_Metal_03.wav` | Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
 | `Player/Footsteps/SFX_Step_Metal_04.wav` | Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
 | `Player/Footsteps/SFX_Step_Metal_05.wav` | Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
-| `Player/Footsteps/SFX_Step_Sand_01.wav` | S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav — *Studio 23 - Ultimate Footstep Collection* (GDC 2019) |
-| `Player/Footsteps/SFX_Step_Sand_02.wav` | S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav — *Studio 23 - Ultimate Footstep Collection* (GDC 2019) |
-| `Player/Footsteps/SFX_Step_Sand_03.wav` | S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav — *Studio 23 - Ultimate Footstep Collection* (GDC 2019) |
-| `Player/Footsteps/SFX_Step_Sand_04.wav` | S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav — *Studio 23 - Ultimate Footstep Collection* (GDC 2019) |
-| `Player/Footsteps/SFX_Step_Sand_05.wav` | S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav — *Studio 23 - Ultimate Footstep Collection* (GDC 2019) |
 | `Player/Footsteps/SFX_Step_Grass_01.wav` | Bare_Feet_Grass_RUN.R.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
 | `Player/Footsteps/SFX_Step_Grass_02.wav` | Bare_Feet_Grass_RUN.R.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
 | `Player/Footsteps/SFX_Step_Grass_03.wav` | Bare_Feet_Grass_RUN.R.wav — *Joshua Reinhardt - Ultimate Bare Feet Expansion* (GDC 2018) |
@@ -184,3 +179,18 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Gym/SFX_Gym_Thud_02.wav` | TG_Weight Metal Plate 10kg_Dropped_01.wav — *Christophe Davaille – The Gym - Sounds Of Bodybuilding* (GDC 2018) |
 | `Escape/SFX_Rocket_Explosion.wav` | BigExplosion02.wav — *Stefano Cremona - Explosions* (GDC 2020) |
 | `Escape/SFX_Rocket_Alarm.wav` | Bluezone_BC0243_cockpit_alarm_006.wav — *BlueZone - Cargo Spaceship Sound Effects* (GDC 2019) |
+
+## G-318, ikinci tur: kullanıcının bulup gönderdiği sesler
+
+⚠️ Bu dosyaların indirildiği sayfa ve lisansı henüz yazılmadı; oyun satışa çıkmadan önce tamamlanmalı.
+
+| Dosya | Gönderilen dosya |
+| :--- | :--- |
+| `Player/Footsteps/SFX_Step_Sand_01.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
+| `Player/Footsteps/SFX_Step_Sand_02.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
+| `Player/Footsteps/SFX_Step_Sand_03.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
+| `Player/Footsteps/SFX_Step_Sand_04.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
+| `Player/Footsteps/SFX_Step_Sand_05.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
+| `Environment/SFX_Mine_ElevatorBell.wav` | asansör zili.mp3 — kaynak sayfası bekleniyor |
+| `Environment/SFX_Mine_TimberHammer.wav` | çekiç vuruşu.mp3 — kaynak sayfası bekleniyor |
+| `Environment/SFX_Fish_Bite.wav` | balık vurması.m4a — kaynak sayfası bekleniyor |
