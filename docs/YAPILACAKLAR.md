@@ -1495,6 +1495,27 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Tuktuk engelde sıkışıp kalmıyor, geri çıkabiliyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
+##### Kullanıcının seçtiği iş eğlenceleri (2026-12-31)
+
+- [ ] **G-341** Mısır: köstebek koçanı alttan çeksin, onunla çekişilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/CornPull.*`, `WorkStations/FarmCropPlot.*`, `DT_CornPull`
+  - **Sorun:** (2026-12-31, kullanıcı) Mısır toplamak balık kadar eğlenceli değil. "mısırda karşı koyanı ekle".
+  - **Yapılacak:** Bazı koçanlar çekilince geri çeker: alttan köstebek asılmıştır. Oyuncu kazanırsa köstebek koçanla birlikte eline gelir, tokatlanır ve o gün çaldıklarını tükürür. Kaybederse köstebek koçanı alıp kaçar. Sayılar `DT_CornPull` tablosunda, sonucu sunucu hesaplar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca köstebek tokatlanıyor ve çaldıklarını veriyor.
+    - [ ] İki oyuncuda da aynı görünüyor.
+
+- [ ] **G-342** Odun: ağaçta arı kovanı; arılar kovalasın, kovan fırlatılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/CaveOddity*`, yeni kovan sınıfı ve modeli
+  - **Sorun:** (2026-12-31, kullanıcı) Odun kesmek balık kadar eğlenceli değil. "odunda sürpriz ve birine kullanımı ekle".
+  - **Yapılacak:** Bazı ağaçlarda kesmeden önce görülen bir arı kovanı olur. Dikkatli kesilirse sağlam düşer ve alınır; sert davranılırsa arılar çıkar, oyuncuyu kovalar, suya girince bırakır. Alınan kovan gardiyana ya da başka bir oyuncuya fırlatılır. Kimsenin canı yanmaz. Kovan satılmaz (G-211). Sayılar tabloda, sonucu sunucu hesaplar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
+    - [ ] Arılar kovalıyor, suda ve süre bitince bırakıyor.
+    - [ ] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
