@@ -1516,6 +1516,22 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Arılar kovalıyor, suda ve süre bitince bırakıyor.
     - [ ] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
 
+- [ ] **G-343** Hücre cezası 2 dakika 30 saniye — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Activities/SolitaryCell.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "hücrede bekleme süresi 2dk 30 saniye olsun". Şu an 60 saniye.
+  - **Yapılacak:** Yakalanınca verilen ceza 150 saniye olsun. Oyuna ilk gelişteki hücre beklemesi (3 dakika) ayrı, ona dokunulmaz. Süre yazıları dakika ve saniye göstersin.
+  - **Bitti sayılır:**
+    - [ ] Yakalanan mahkumun cezası 2 dakika 30 saniye, ekrandaki yazılar da öyle.
+    - [ ] Derleme geçiyor.
+
+- [ ] **G-344** X-ray'deki sigorta kutusu kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/XRayFuseBox.*`, `BridgeDetectorGate.*`, `RYGuardDirectorSubsystem.*`, `GuardRules.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "xraydeki sigorta kutusu kalksın".
+  - **Yapılacak:** Kutu oyunda görünmesin, kullanılmasın. X-ray'in elektriğini kesme numarası ve gardiyanın kutuyu yoklaması da koddan çıksın. Haritadaki oyuncu nesnesi oyun açılınca kendini siler; haritanın sahibi onu sonra siler.
+  - **Bitti sayılır:**
+    - [ ] X-ray'de kutu yok, basılacak tuş yazısı çıkmıyor.
+    - [ ] Derleme geçiyor, ada hatasız açılıyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
