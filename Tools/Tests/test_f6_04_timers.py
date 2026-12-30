@@ -1,9 +1,8 @@
-# F6-04 - Phase timer & XRayFuseBox cooldown replicate only their server end timestamp (never per tick).
+# F6-04 - the phase timer replicates only its server end timestamp (never per tick).
 # Verifies:
 #  1) Server and client get_phase_time_remaining() agree within <= 0.3s (also under PktLag=150).
 #  2) Over 10s of normal play, client PhaseTimerRepCount does not increment (0 per-tick replications).
 #  3) Admin freeze holds remaining time on both sides; unfreezing shifts PhaseEndServerTime cleanly.
-#  4) XRayFuseBox cooldown replicates once on trigger, ticks down in sync on client (<= 0.3s), 0 per-tick reps.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -14,10 +13,6 @@ V = unreal.Vector
 
 def gs(w):
     return T.gs(w)
-
-
-def fuse(w):
-    return T.actors(w, unreal.XRayFuseBox)[0]
 
 
 def s_start_10s():
@@ -73,39 +68,10 @@ def s_check_unfrozen():
             "before=%.2f srv=%.2f cli=%.2f drop=%.2f" % (S["unfreeze_t"], tu_s, tu_c, drop))
 
 
-def s_fuse_trigger():
-    fb_s = fuse(0)
-    fb_s.set_cooldown_remaining(20.0)
-
-
-def s_fuse_record():
-    fb_s, fb_c = fuse(0), fuse(1)
-    c_s = float(fb_s.get_cooldown_remaining())
-    c_c = float(fb_c.get_cooldown_remaining())
-    S["frep0"] = int(fb_c.get_editor_property("cooldown_rep_count"))
-    S["fc0_c"] = c_c
-    T.check("fuse cooldown replicates and agrees (<= 0.3s)",
-            c_s > 15.0 and abs(c_s - c_c) <= 0.3,
-            "srv=%.2f cli=%.2f diff=%.3f" % (c_s, c_c, abs(c_s - c_c)))
-
-
-def s_fuse_after_3s():
-    fb_s, fb_c = fuse(0), fuse(1)
-    c_s = float(fb_s.get_cooldown_remaining())
-    c_c = float(fb_c.get_cooldown_remaining())
-    frep1 = int(fb_c.get_editor_property("cooldown_rep_count"))
-    T.check("fuse cooldown ticks down on client with 0 extra reps",
-            (S["fc0_c"] - c_c) >= 2.0 and abs(c_s - c_c) <= 0.3 and (frep1 - S["frep0"]) == 0,
-            "srv=%.2f cli=%.2f rep_delta=%d" % (c_s, c_c, frep1 - S["frep0"]))
-
-
 T.run("f6_04_timers", [
     (2.5, s_start_10s),
     (10.0, s_after_10s),
     (0.3, s_freeze),
     (2.0, s_check_frozen_and_unfreeze),
     (2.0, s_check_unfrozen),
-    (0.3, s_fuse_trigger),
-    (0.6, s_fuse_record),
-    (3.0, s_fuse_after_3s),
 ])

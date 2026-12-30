@@ -29,11 +29,22 @@ namespace
 	constexpr float AcrossCorridor = 300.f;
 	constexpr float DoorWidth = 136.f;
 	const FVector OutsideFromHinge(135.f, -68.f, 92.f);  // G-153: in front of the doorway
-	constexpr float SentenceSeconds = 60.f;
+	constexpr float SentenceSeconds = 150.f; // G-343
 	constexpr float WelcomeSeconds = 180.f; // G-309: a new one reads the letter first
-	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
+	// G-329: the leaf hangs in front of the bars and slides along them. The numbers are those of build_solitary_door_g329.py
+	constexpr float OpenDoorSlide = 130.f;
+	constexpr float MirroredLeaf = -32.f, MirroredRail = 100.f; // cells 1 to 4: the doorway lies elsewhere from their jamb, and the rail runs on to the other side
+	const FVector LeafMiddle(7.f, -52.f, 103.f), LeafHalf(8.f, 69.f, 103.f);
+	const FVector WheelSpots[] = { FVector(7.f, -6.5f, 217.f), FVector(7.f, -97.5f, 217.f) };
+	constexpr float WheelRadius = 4.5f;
+
+	FString SayTime(int32 Seconds)
+	{
+		return Seconds < 60 ? FString::Printf(TEXT("%d sn"), Seconds) : FString::Printf(TEXT("%d dk %02d sn"), Seconds / 60, Seconds % 60);
+	}
 	constexpr float EscapedDistance = 600.f;
-	const FVector LockSpot(-21.f, -110.f, 108.f); // the keyway's face on the inside of the door; farther out the post of the fixed bars hides it
+	const FVector LockSpot(-4.8f, -93.f, 110.5f); // the keyway's face on the inside of the door; it still passes the post of the fixed bars
+	constexpr float LockViewOut = 9.2f;            // whoever picks it has it that much farther out, clear of the door
 }
 
 FTransform ASolitaryCell::GetDoorPlace(int32 InNumber)
@@ -95,8 +106,6 @@ ASolitaryCell::ASolitaryCell()
 	DoorMesh->SetupAttachment(RootComponent);
 	DoorMesh->SetRelativeLocation(FVector(0.f, -OpenDoorSlide, 0.f));
 	DoorMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	DoorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	DoorMesh->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DoorFinder(TEXT("/Game/Art/Props/Gameplay/SM_SolitaryDoor.SM_SolitaryDoor"));
 	if (DoorFinder.Succeeded())
 	{
@@ -106,11 +115,35 @@ ASolitaryCell::ASolitaryCell()
 	LockCase->SetupAttachment(DoorMesh);
 	LockCase->SetRelativeLocation(LockSpot);
 	LockCase->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	LockCase->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CaseFinder(TEXT("/Game/Art/Tactile/SM_Lock_Case.SM_Lock_Case"));
 	LockCase->SetStaticMesh(CaseFinder.Object);
 	// The look trace would pass between the bars
-	DoorInteractBox = FDockNpc::CreateInteractBox(this, DoorMesh, FVector(0.f, -68.f, 110.f), FVector(8.f, 68.f, 110.f));
+	DoorInteractBox = FDockNpc::CreateInteractBox(this, DoorMesh, LeafMiddle, LeafHalf);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RailFinder(TEXT("/Game/Art/Props/Gameplay/SM_SolitaryDoorRail.SM_SolitaryDoorRail"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> WheelFinder(TEXT("/Game/Art/Props/Gameplay/SM_SolitaryDoorWheel.SM_SolitaryDoorWheel"));
+	RailMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RailMesh"));
+	RailMesh->SetupAttachment(RootComponent);
+	RailMesh->SetStaticMesh(RailFinder.Object);
+	RailMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(WheelSpots); ++i)
+	{
+		UStaticMeshComponent* Wheel = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Wheel_%d"), i));
+		Wheel->SetupAttachment(DoorMesh);
+		Wheel->SetRelativeLocation(WheelSpots[i]);
+		Wheel->SetStaticMesh(WheelFinder.Object);
+		Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Wheels.Add(Wheel);
+	}
+	// The leaf needs a moment to roll shut; nobody slips out meanwhile
+	ShutBox = CreateDefaultSubobject<UBoxComponent>(TEXT("ShutBox"));
+	ShutBox->SetupAttachment(RootComponent);
+	ShutBox->SetBoxExtent(LeafHalf);
+	ShutBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	ShutBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	ShutBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShutBox->SetGenerateOverlapEvents(false);
+	ShutBox->SetCanEverAffectNavigation(false);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> LockUpFinder(TEXT("/Game/Audio/Environment/SC_Cell_LockUp.SC_Cell_LockUp"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> DoorOpenFinder(TEXT("/Game/Audio/Environment/SC_Cell_DoorOpen.SC_Cell_DoorOpen"));
@@ -166,6 +199,7 @@ void ASolitaryCell::OnRep_PinClicks()
 void ASolitaryCell::UpdateDoorInteraction()
 {
 	// G-04: an open door is not something to look at or use; it must not catch the look trace of whoever passes by
+	ShutBox->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	if (bInteractionOn == bLocked || !DoorInteractBox)
 	{
 		return;
@@ -194,20 +228,45 @@ void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ASolitaryCell, PinClicks);
 }
 
+void ASolitaryCell::MoveDoor(float DeltaSeconds)
+{
+	if (!bDoorPlaced) // as it is when this machine sees it for the first time
+	{
+		bDoorPlaced = true;
+		DoorSlide = bLocked ? 0.f : OpenDoorSlide;
+		RailMesh->SetRelativeLocation(FVector(0.f, IsMirrored() ? MirroredRail : 0.f, 0.f));
+		ShutBox->SetRelativeLocation(LeafMiddle + FVector(0.f, IsMirrored() ? MirroredLeaf : 0.f, 0.f));
+	}
+	else
+	{
+		const float Left = (bLocked ? 0.f : OpenDoorSlide) - DoorSlide;
+		if (Left == 0.f)
+		{
+			DoorSpeed = 0.f;
+			return;
+		}
+		if (!bLocked && LockView)
+		{
+			return; // whoever picked it sees the lock turn first
+		}
+		// It is slammed shut and rolls open: it takes a moment to get going, and slows down before the stop
+		const float Push = bLocked ? 2200.f : 240.f, Most = bLocked ? 620.f : 165.f;
+		DoorSpeed = FMath::Min3(DoorSpeed + Push * DeltaSeconds, Most, FMath::Sqrt(2.f * Push * FMath::Abs(Left)) + 6.f);
+		DoorSlide = FMath::FInterpConstantTo(DoorSlide, DoorSlide + Left, DeltaSeconds, DoorSpeed);
+	}
+	const float Side = IsMirrored() ? 1.f : -1.f;
+	DoorMesh->SetRelativeLocation(FVector(0.f, (IsMirrored() ? MirroredLeaf : 0.f) + Side * DoorSlide, 0.f));
+	for (UStaticMeshComponent* Wheel : Wheels)
+	{
+		Wheel->SetRelativeRotation(FRotator(0.f, 0.f, Side * FMath::RadiansToDegrees(DoorSlide / WheelRadius)));
+	}
+}
+
 void ASolitaryCell::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	const float TargetSlide = bLocked ? 0.f : OpenDoorSlide;
-	if (DoorSlide != TargetSlide)
-	{
-		// Shut at once so nobody slips out behind the slam; slide open slowly, for whoever picked it once the lock has turned
-		DoorSlide = bLocked ? 0.f : FMath::FInterpConstantTo(DoorSlide, TargetSlide, LockView ? 0.f : DeltaSeconds, 170.f);
-		DoorMesh->SetRelativeLocation(FVector(0.f, IsMirrored() ? DoorSlide : -DoorSlide, 0.f)); // always in front of the fixed bars
-		DoorMesh->SetVisibility(DoorSlide != OpenDoorSlide);
-		LockCase->SetVisibility(DoorSlide != OpenDoorSlide && !LockView);
-		DoorMesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-	}
+	MoveDoor(DeltaSeconds);
 	UpdateDoorInteraction();
 	UpdateDoorSounds();
 
@@ -308,10 +367,10 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	bWelcome = false;
 	PutInside(Prisoner, SentenceSeconds);
 
-	const int32 Seconds = FMath::CeilToInt(SentenceSeconds);
+	const FString Time = SayTime(FMath::CeilToInt(SentenceSeconds));
 	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
-		? FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara), %d kaçak eşyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Number, Confiscated, Seconds)
-		: FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara). Kilidi kurcala ya da %d sn bekle."), Number, Seconds), ENotifySeverity::Danger);
+		? FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara), %d kaçak eşyana el konuldu. Kilidi kurcala ya da %s bekle."), Number, Confiscated, *Time)
+		: FString::Printf(TEXT("Kendi hücrene kapatıldın (%d numara). Kilidi kurcala ya da %s bekle."), Number, *Time), ENotifySeverity::Danger);
 }
 
 void ASolitaryCell::WelcomeIn(ACH_Prisoner* Prisoner)
@@ -343,7 +402,7 @@ void ASolitaryCell::LockUpAgain(ACH_Prisoner* Prisoner, float Seconds)
 		return;
 	}
 	PutInside(Prisoner, Seconds);
-	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), FString::Printf(TEXT("Cezan kaldığı yerden sürüyor: %d sn."), FMath::CeilToInt(Seconds)), ENotifySeverity::Danger);
+	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), FString::Printf(TEXT("Cezan kaldığı yerden sürüyor: %s."), *SayTime(FMath::CeilToInt(Seconds))), ENotifySeverity::Danger);
 }
 
 float ASolitaryCell::GetTimeLeft(const ACH_Prisoner* Prisoner) const
@@ -450,7 +509,7 @@ FText ASolitaryCell::GetInteractPrompt_Implementation() const
 		return INVTEXT("[E] Kilit");
 	}
 	return bLocked && Index != INDEX_NONE && Sitting[Index].Seconds > 0 && IsLocalPlayerInside()
-		? FText::FromString(FString::Printf(TEXT("[E] Hücre Kilidini Kurcala (%d sn)"), Sitting[Index].Seconds))
+		? FText::FromString(FString::Printf(TEXT("[E] Hücre Kilidini Kurcala (%s)"), *SayTime(Sitting[Index].Seconds)))
 		: FText::GetEmpty();
 }
 
@@ -488,7 +547,7 @@ void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	Params.Owner = this;
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	LockView = GetWorld()->SpawnActor<ASolitaryLockView>(ASolitaryLockView::StaticClass(), LockCase->GetComponentTransform(), Params);
+	LockView = GetWorld()->SpawnActor<ASolitaryLockView>(ASolitaryLockView::StaticClass(), FTransform(FVector(-LockViewOut, 0.f, 0.f)) * LockCase->GetComponentTransform(), Params);
 	LockCase->SetVisibility(!LockView);
 }
 
@@ -499,7 +558,7 @@ void ASolitaryCell::TactileLocalEnd(ACH_Prisoner* Prisoner)
 		LockView->Destroy();
 	}
 	LockView = nullptr;
-	LockCase->SetVisibility(DoorMesh->IsVisible());
+	LockCase->SetVisibility(true);
 }
 
 void ASolitaryCell::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
@@ -587,7 +646,7 @@ bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	Out.Status = FText::FromString(Lock->Outcome == 2 ? FString(TEXT("Maymuncuk kırıldı!"))
 		: bNear ? FString(TEXT("Titriyor, şimdi bırak!"))
 		: Lock->bLock ? FString::Printf(TEXT("Zorladın! %d/%d"), Lock->Miss, RYLockPick::MaxMiss)
-		: FString::Printf(TEXT("%s: %d sn"), bWelcome ? TEXT("Kapı açılır") : TEXT("Cezan"), Index != INDEX_NONE ? Sitting[Index].Seconds : 0));
+		: FString::Printf(TEXT("%s: %s"), bWelcome ? TEXT("Kapı açılır") : TEXT("Cezan"), *SayTime(Index != INDEX_NONE ? Sitting[Index].Seconds : 0)));
 	return true;
 }
 
