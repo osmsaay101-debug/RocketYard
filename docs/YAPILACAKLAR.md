@@ -1315,6 +1315,186 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Koddaki bütün ses yolları var olan dosyalara gidiyor, derleme geçiyor.
     - [ ] Oyunda çalar saat çalarken zil duyuluyor.
 
+##### Kullanıcının listesi (2026-12-31)
+
+Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz başlanmadı.
+
+- [ ] **G-321** Su sesi yalnız kıyıda duyulsun ve her yerde kısılsın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Environment/IslandAmbienceDirector.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "avluda su sesi geliyor gelmesin", "roketin olduğu yerde de su sesi geliyor, alanını düzelt", "su sesi çok fazla, her yerde kıs". Kodda deniz sesi açık havada hiç sıfıra inmiyor: `UpdateTargets` her yerde en az 0,15 veriyor, 40 m ötedeki su da sayılıyor.
+  - **Yapılacak:** Alt sınır kalkar, ses gerçekten kıyıya yakınken başlar. Avluda, koğuşta ve roketin olduğu yerde sıfır olur. Kıyıdaki ve iskeledeki seviye de düşer.
+  - **Bitti sayılır:**
+    - [ ] Avluda, koğuşta ve roketin yanında su sesi yok.
+    - [ ] Kıyıda ve iskelede eskisinden belirgin biçimde kısık.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-322** Kum adımı sesi kullanıcının gönderdiği kayda benzesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/build_chosen_sounds_g318.py`, `Content/Audio/Player/Footsteps/`
+  - **Sorun:** (2026-12-31, kullanıcı) "Kum adımı sesi çok kötü olmuş, attığım ses ile alakası yok". Kayıttan beş kısa parça (0,32 s) kesildi, düzeyi çok yükseltildi; oyunda ayrıca perde her adımda değişiyor. Hangisinin sesi bozduğu henüz bilinmiyor.
+  - **Yapılacak:** Kayıt ve oyundaki hâli yan yana karşılaştırılır. Adımlar bütün hâliyle, doğal uzunluğunda ve temiz yerlerden yeniden kesilir; perde oynaması kumda azaltılır.
+  - **Bitti sayılır:**
+    - [ ] Kullanıcı kayıtla oyundaki adımı dinledi, benziyor dedi.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-323** Koğuştaki bağlama çalınabilsin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_g47.py`
+  - **Sorun:** (2026-12-31, kullanıcı) "bağlama çalınabilir olacak". Bağlama hücrede yalnız süs, hücrenin eşya modeliyle birleşik.
+  - **Yapılacak:** Bağlama ayrı bir eşya olur. [E] ile alınıp oturularak ya da ayakta çalınır; tuşlar notaları verir, tel sesi gerçekçi olur. Çalınanı yakındaki oyuncular duyar, çalan karakterin eli hareket eder. Nota isteği sunucudan geçer (sahiplik, mesafe, sıklık).
+  - **Bitti sayılır:**
+    - [ ] Bağlama alınıp çalınıyor, bırakılınca yerine dönüyor.
+    - [ ] İki oyuncuda: öteki oyuncu sesi duyuyor, hareketi görüyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-324** Koğuştaki dart oynanabilsin
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_new_g60.py`
+  - **Sorun:** (2026-12-31, kullanıcı) "koğuştaki dart oynanabilir olsun". Dart tahtası hücrede duvar süsü.
+  - **Yapılacak:** Tahtanın önünde [E] ile oyuna girilir. Nişan ve atış elle yapılır, oklar tahtada saplı kalır, puan tahtanın yanında görünür. Birkaç oyuncu sırayla oynar. Atışı ve puanı sunucu hesaplar.
+  - **Bitti sayılır:**
+    - [ ] Ok atılıyor, saplandığı yer ve puan doğru.
+    - [ ] İki oyuncu sırayla oynadı, ikisi de aynı oku ve puanı gördü.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-325** Dağa rüzgâr türbini: adanın elektriği oradan gelsin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `Tools/Blender/` modeli, ada haritası (betikle), `SM_PowerPole`
+  - **Sorun:** (2026-12-31, kullanıcı) "dağda bir yere rüzgâr türbini ekle, elektrik oradan gelsin, elektrik direklerine bağla kabloyu".
+  - **Yapılacak:** Dağın görünen bir yerine kanatları dönen, oyunun tarzında ayrıntılı bir türbin konur. Kablo türbinden en yakın direğe iner, direkler arasındaki hat kesintisiz olur.
+  - **Bitti sayılır:**
+    - [ ] Türbin dağda duruyor, kanatları dönüyor, içinden geçilmiyor.
+    - [ ] Kablo türbinden direklere havada kopmadan gidiyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-326** Gözetleme kulesi ayrıntılansın, dönen ışık projektörün kendisinden çıksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SM_GuardWatchtower`, `Tools/Blender/build_roadside_g36_posts.py`, `Environment/IslandAtmosphereController.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "modelini detaylandır, giriş kısmı falan yok; üstündeki dönen ışıkta ışık kaynaktan gelmiyor, ışık kaynağı da dönmüyor, sadece ışık hareket ediyor". Kodda yalnız ışık dönüyor, projektörün modeli kulenin sabit parçası.
+  - **Yapılacak:** Kuleye merdiven, kapı, korkuluk ve iç ayrıntı eklenir. Projektör ayrı bir parça olur; ışık onun camından çıkar ve ikisi birlikte döner.
+  - **Bitti sayılır:**
+    - [ ] Kulenin girişi ve ayrıntıları var.
+    - [ ] Gece ışık projektörün camından çıkıyor, projektör ışıkla birlikte dönüyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-327** Adadaki yön tabelası kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle), `SM_RoadSignpost`
+  - **Sorun:** (2026-12-31, kullanıcı) "adadaki yön tabelasını kaldır".
+  - **Yapılacak:** Yön tabelaları haritadan kaldırılır, başka yerde kullanılmıyorsa modeli de silinir.
+  - **Bitti sayılır:**
+    - [ ] Adada yön tabelası yok, yerinde boşluk ya da görünmez engel kalmadı.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-328** Koğuşun betonundaki yarım sıra çizgileri kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_surfaces_g47.py`, `Content/Art/DormIsland/`
+  - **Sorun:** (2026-12-31, kullanıcı) "koğuş betonunda yarım sıra çizgileri var, kalksın". Çizgilerin hangi yüzeyde olduğuna oyunda bakılacak.
+  - **Yapılacak:** Çizginin dokudan mı modelden mi geldiği bulunur, beton düz ve tek parça görünür.
+  - **Bitti sayılır:**
+    - [ ] Koğuşun zemininden ve duvarlarından alınan resimlerde yarım kalan çizgi yok.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-329** Hücre kapısı açılınca kaybolmasın, kızakta kayarak açılıp kapansın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SolitaryCell.*`, hücre kapısı modeli
+  - **Sorun:** (2026-12-31, kullanıcı) "hücre kapıları açıldıktan sonra kayboluyor; kızaklı açılır kapanır ver, kaybolmayan kapı modelle". Kapı bugün 130 cm kayıp sonra bilerek gizleniyor (`SolitaryCell.cpp`, G-62).
+  - **Yapılacak:** Üst ray, tekerlek ve alt kızakla yeni kapı modellenir. Açılınca yandaki sabit parmaklığın önünde görünür durur, kapanırken aynı yoldan geri gelir. Çarpışması da kapıyla birlikte kayar.
+  - **Bitti sayılır:**
+    - [ ] Kapı açıkken görünüyor, titreme ya da iç içe geçme yok.
+    - [ ] Açılıp kapanırken iki oyuncuda aynı görünüyor, yol kapanmıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-330** Karaborsa gemisi: dümen odası doğru yöne baksın, koltuk ve dürbün gibi eşyalar kullanılsın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_blackmarket_g50.py`, `AI_And_Events/BlackMarketShipBase.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "karaborsa gemisinin dümen odası ters tarafa bakıyor, düzenle; koltuk, dürbün gibi eşyalara etkileşim ekle".
+  - **Yapılacak:** Dümen odası geminin gidiş yönüne çevrilir, çarpışması ve tüccarın yolu ona göre düzelir. Koltuklara oturulur, dürbünle uzağa bakılır.
+  - **Bitti sayılır:**
+    - [ ] Dümen ve camlar geminin önüne bakıyor.
+    - [ ] Koltuğa oturulup kalkılıyor, dürbünden bakılıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-331** Mafya gemisi: koltuklara oturulsun, masadaki paralar kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_mafia_g50.py`, `AI_And_Events/PirateBoatBase.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "mafya gemisine de etkileşim ekle, koltuklara oturulabilsin, masa üstünde duran paralar kalksın".
+  - **Yapılacak:** Koltuklara oturma eklenir, gemideki uygun eşyalar kullanılabilir olur. Masanın üstündeki paralar modelden çıkarılır.
+  - **Bitti sayılır:**
+    - [ ] Koltuklara oturulup kalkılıyor.
+    - [ ] Masada para yok.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-332** Kumar gemisindeki koltuklara oturulsun
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `AI_And_Events/CasinoShipBase.*`, `Tools/Blender/build_ship_casino_g50.py`
+  - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisindeki koltuklar oturulabilir olsun".
+  - **Yapılacak:** Oyun masalarının dışındaki bütün koltuk ve kanepelere oturma eklenir; öteki gemilerle aynı ortak parça kullanılır.
+  - **Bitti sayılır:**
+    - [ ] Koltukların hepsine oturulup kalkılıyor, iki oyuncu aynı yere oturamıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-333** Kumar gemisindeki piyano çalınsın
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_ship_casino_g50.py`
+  - **Sorun:** (2026-12-31, kullanıcı) "piyano çalınabilir olsun, piyano sesleri gerçekçi olsun".
+  - **Yapılacak:** [E] ile piyanonun başına oturulur, tuşlar notaları çalar, basılan tuş modelde iner. Sesler gerçek piyano kaydından alınır. Yakındakiler duyar. Bağlama ile aynı çalma sistemi kullanılır (G-323).
+  - **Bitti sayılır:**
+    - [ ] Piyano çalınıyor, sesler gerçek kayıttan, kaynağı `CREDITS.md` içinde.
+    - [ ] İki oyuncuda: öteki oyuncu çalınanı duyuyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-334** Kumar gemisine müzik
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/CasinoShipBase.*`, `Content/Audio/Casino/`
+  - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisine müzik eklenecek, ben sana atarım". ⏳ Parçayı kullanıcı gönderecek.
+  - **Yapılacak:** Gelen parça döngüye kesilir, gemide mekânın içinden gelir. Piyano çalınırken kısılır.
+  - **Bitti sayılır:**
+    - [ ] Müzik gemide çalıyor, uzaklaşınca kesiliyor, başa sararken takılmıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-335** İskeledeki kamp ateşi kalksın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle)
+  - **Sorun:** (2026-12-31, kullanıcı) "iskeledeki kamp ateşi kalksın".
+  - **Yapılacak:** Ateş; modeli, ışığı, dumanı, sesi ve çarpışmasıyla birlikte kaldırılır.
+  - **Bitti sayılır:**
+    - [ ] İskelede ateş, ışığı ve çıtırtısı yok.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "gardiyan duvarın arkasına ışık tutabiliyor ve ışığı duvardan geçebiliyor". Fenerin gölgesi hız için kapatılmış (F7-07), bu yüzden ışık duvarı tanımıyor.
+  - **Yapılacak:** Işık duvarda kesilir: yalnız oyuncuya yakın gardiyanın fenerine gölge verilir ya da ışığın boyu önündeki engele göre kısalır. Gardiyan duvarın arkasındaki oyuncuya dönüp ışık tutmaz.
+  - **Bitti sayılır:**
+    - [ ] Duvarın arkasına ışık geçmiyor.
+    - [ ] Gardiyan duvarın arkasındaki oyuncuya tepki vermiyor.
+    - [ ] Gece hızı önce ve sonra ölçüldü, belirgin düşmedi.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-337** Gardiyanların rotaları ve tepkileri yenilensin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`, `GuardWays`, `GuardRules`, `RYGuardDirectorSubsystem`
+  - **Sorun:** (2026-12-31, kullanıcı) "gardiyanların rotaları ve tepkileri düzeltilecek, yenilenecek". Hangi davranışların bozuk olduğu tek tek yazılmadı.
+  - **Yapılacak:** Önce bütün rotalar ve tepkiler oyunda izlenip kısa bir liste çıkarılır: takılma, boş yere dönme, geç ya da haksız tepki. Rotalar avlu, koğuş, köprü ve ada için yeniden çizilir; görme, duyma, uyarma, kovalama ve vazgeçme adımları anlaşılır olur.
+  - **Bitti sayılır:**
+    - [ ] Bulunan sorunların listesi maddeye yazıldı, hepsi düzeldi.
+    - [ ] Gardiyan bir tam gün ve gece boyunca takılmadan dolaştı.
+    - [ ] İki oyuncuyla uyarma, kovalama ve vazgeçme denendi.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-338** Dağın dokusu ve mağarada roketin olduğu bölümün duvarları ayrıntılansın
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** dağ ve mağara malzemeleri, `Tools/Blender/`
+  - **Sorun:** (2026-12-31, kullanıcı) "dağ texture detaylanacak, mağara içi de, roketin bulunduğu kısmın duvarları da".
+  - **Yapılacak:** Kaya dokusu yakından da ayrıntılı olur: katman, çatlak, yosun ve ton farkı; uzaktan tekrar eden desen görünmez. Hız önce ve sonra ölçülür.
+  - **Bitti sayılır:**
+    - [ ] Dağ yakından ve uzaktan, roket bölümünün duvarları içeriden resimlendi; ayrıntılı ve tekrarsız.
+    - [ ] Hız belirgin düşmedi.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-339** Mancave kapısındaki kayalar: bozuk doku düzelsin, üstten boşluğa düşülmesin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_rock_g268.py`, gizli atölye haritası (betikle)
+  - **Sorun:** (2026-12-31, kullanıcı) "mancave kapısının orada kayalarda texture bozuk, kapının üzerinde düz görünüyor, üstten boşluğa düşülüyor". Mancave, madendeki gizli atölye.
+  - **Yapılacak:** Kapının üstündeki ve yanındaki kayalar yeniden örülür, dokusu gerilmez. Üstündeki açıklık kapanır, çarpışması tam olur.
+  - **Bitti sayılır:**
+    - [ ] Kapının çevresindeki kayalarda gerilmiş ya da düz doku yok.
+    - [ ] Kapının üstünden boşluğa düşülemiyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-340** Tuktuk X-Ray'den geçip adaya giremesin
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `AI_And_Events/CheckpointWall.*`, `AI_And_Events/BridgeDetectorGate.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "tuktuk xrayden adaya doğru geçemesin".
+  - **Yapılacak:** X-Ray'in geçidinde tuktuku durduran, yürüyen oyuncuyu geçiren bir engel olur (dar geçit ya da kısa babalar). Engeli sunucu da uygular. Tuktukla taşınan kota yükünün yolu bozulmaz.
+  - **Bitti sayılır:**
+    - [ ] Tuktuk iki yönden de X-Ray'den geçemiyor, yürüyen oyuncu geçiyor.
+    - [ ] Tuktuk engelde sıkışıp kalmıyor, geri çıkabiliyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
