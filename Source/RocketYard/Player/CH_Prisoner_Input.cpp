@@ -1,5 +1,6 @@
 // ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
 #include "Player/CH_Prisoner.h"
+#include "Camera/CameraComponent.h"
 #include "Activities/DormFixture.h"
 #include "Activities/SeatedGameTable.h"
 #include "WorkStations/Tuktuk.h"

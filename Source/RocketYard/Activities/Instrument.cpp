@@ -589,7 +589,7 @@ void ARYInstrument::ShowHands(float DeltaSeconds)
 		const FVector Palm = View.InverseTransformVectorNoScale(FVector::DownVector);
 		const double Mirror = Side == FRYHandRig::Left ? 1.0 : -1.0;
 		const FRotator Own(KeyHandTurn.Pitch, KeyHandTurn.Yaw * Mirror, KeyHandTurn.Roll * Mirror);
-		Hands->HoldSmall(Side, ERYHandPose::Ball2, FTransform(FRotationMatrix::MakeFromXZ(Palm, Thumb).ToQuat() * Own.Quaternion(), View.InverseTransformPositionNoScale(Hull.TransformPositionNoScale(At))), true);
+		Hands->HoldSmall(Side, ERYHandPose::Claw, FTransform(FRotationMatrix::MakeFromXZ(Palm, Thumb).ToQuat() * Own.Quaternion(), View.InverseTransformPositionNoScale(Hull.TransformPositionNoScale(At))), true);
 	}
 }
 
