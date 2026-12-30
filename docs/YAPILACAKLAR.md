@@ -1289,7 +1289,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Environment/IslandAmbienceDirector.*`
   - **Sorun:** (2026-12-30, kullanıcı) "oyundaki bütün sesleri yenilememiz lazım". 101 ses bir dinleme sayfasında hazır paketlerden seçeneklerle dinlendi; kullanıcı 55 ses için seçenek seçti, 22 ses kalsın dedi, 22 sesin seçeneklerini beğenmedi, orman rüzgârı ile gece böceklerinin kaldırılmasını istedi.
   - **Yapılacak:** Seçilen kayıtlar aynı dosya adlarıyla, eski dosyanın uzunluğuna ve ses düzeyine uyacak biçimde kesilip oyuna alınır; kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Rüzgâr ve böcek sesi oyundan kaldırılır. Beğenilmeyenler için dinleme sayfasına yeni seçenekler konur (yapay zekâ örneği yok, yalnız hazır paket).
-  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). İkinci tur: 22 sesi kullanıcı kendisi bulup gönderiyor; kum adımı, asansör zili, çekiç vuruşu, balık vurması, köstebek çıkması, akşam sireni, sigara (çakmak, çekme, üfleme), küçük kazanma, büyük ikramiye, doldurma, bozuk para, toprak süpürgesi roket çakılması ve dansöz ile dayı müzikleri (dansları parçaların temposuna uyduruldu) alındı, 7 ses bekleniyor. Gönderilenlerin kaynak sayfası `CREDITS.md` içinde eksik. Kalan bir de oyunda dinleme.
+  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). İkinci tur: 22 sesi kullanıcı kendisi bulup gönderiyor; kum adımı, asansör zili, çekiç vuruşu, balık vurması, köstebek çıkması, akşam sireni, sigara (çakmak, çekme, üfleme), küçük kazanma, büyük ikramiye, doldurma, bozuk para, toprak süpürgesi roket çakılması ve dansöz ile dayı müzikleri (dansları parçaların temposuna uyduruldu) alındı; beklenen son 7 ses G-345 ile gerçek kayıtlardan kondu. Gönderilenlerin kaynak sayfası `CREDITS.md` içinde eksik. Kalan bir de oyunda dinleme.
   - **Bitti sayılır:**
     - [x] Seçilen 55 sesin dosyaları değişti, kaynakları yazıldı.
     - [x] Orman rüzgârı ve gece böcekleri oyunda çalmıyor.
@@ -1515,6 +1515,43 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
     - [ ] Arılar kovalıyor, suda ve süre bitince bırakıyor.
     - [ ] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+
+- [ ] **G-343** Hücre cezası 2 dakika 30 saniye — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Activities/SolitaryCell.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "hücrede bekleme süresi 2dk 30 saniye olsun". Şu an 60 saniye.
+  - **Yapılacak:** Yakalanınca verilen ceza 150 saniye olsun. Oyuna ilk gelişteki hücre beklemesi (3 dakika) ayrı, ona dokunulmaz. Süre yazıları dakika ve saniye göstersin.
+  - **Bitti sayılır:**
+    - [ ] Yakalanan mahkumun cezası 2 dakika 30 saniye, ekrandaki yazılar da öyle.
+    - [ ] Derleme geçiyor.
+
+- [ ] **G-344** X-ray'deki sigorta kutusu kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
+  - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/XRayFuseBox.*`, `BridgeDetectorGate.*`, `RYGuardDirectorSubsystem.*`, `GuardRules.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "xraydeki sigorta kutusu kalksın".
+  - **Yapılacak:** Kutu oyunda görünmesin, kullanılmasın. X-ray'in elektriğini kesme numarası ve gardiyanın kutuyu yoklaması da koddan çıksın. Haritadaki oyuncu nesnesi oyun açılınca kendini siler; haritanın sahibi onu sonra siler.
+  - **Bitti sayılır:**
+    - [ ] X-ray'de kutu yok, basılacak tuş yazısı çıkmıyor.
+    - [ ] Derleme geçiyor, ada hatasız açılıyor.
+
+- [ ] **G-345** Oyunda kodla yapılmış ses kalmasın: hepsi gerçek kayıt olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-345-gercek-kayitlar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Tactile/RYTactileFX.*`, `WorkStations/CaveOddity.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "oyunda yapay zeka ile üretilen ses veya efekt olmasını istemiyorum". 28 ses dosyası kodla sentezlenmiş (birinde yalnız bir bölümü); 16 efekt de oyun çalışırken kodda hesaplanıyor (mini oyunların tık, çatlama, güm, hışırtı sesleri).
+  - **Yapılacak:** Hepsi hazır paketlerdeki gerçek kayıtlarla değişir, düzeyleri aynı kalır, kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Kodda ses hesaplayan bölümler silinir. Kullanıcının kendi hazırladığı müziklere (koğuş radyosu, dansöz, dayı) dokunulmaz.
+  - ⚠️ Kısmen: sesler oyunda. Kalan: kullanıcının oyunda dinlemesi; `balığı çıkarma.mp3` dosyasının kaynak sayfası.
+  - **Bitti sayılır:**
+    - [x] 28 dosya gerçek kayıtla değişti, kaynakları yazıldı.
+    - [x] Kodda ses hesaplayan bölüm kalmadı, 16 efekt kayıttan çalıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [ ] Kullanıcı oyunda dinledi, sesler uygun.
+
+- [ ] **G-346** Gece adaya dönmeyeni 30 saniye sonra gardiyan mutlaka yakalasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/Curfew.*`, `AI_And_Events/AI_GuardPatrol_Hunt.cpp`, `AI_And_Events/DormBridgeGate.cpp`, `Core/GM_PrisonIsland.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "adaya eğer gece girmezsek 30 saniye sonra mutlak bir şekilde ne olursa olsun gardiyan bizi yakalasın". Gece başında dışarıda kalana kimse gelmiyor.
+  - **Yapılacak:** Gece başlayınca koğuş adasında olmayan herkese 30 saniye geri sayılır, bu sürede kapı açık kalır. Süre bitince madende, denizde, teknede ya da sisin içinde de olsa gardiyan gelir ve onu hücresine götürür. Vaktinde dönüp sonra gizlice çıkan için bugünkü gece kuralları geçerlidir.
+  - **Bitti sayılır:**
+    - [ ] Süre bitince karada, denizde ve madende kalan oyuncu hücresinde.
+    - [ ] Süre içinde dönene bir şey olmuyor, kapı ardından kilitleniyor.
+    - [ ] İki oyuncuyla denendi, geri sayımı her oyuncu yalnız kendisi için görüyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
 

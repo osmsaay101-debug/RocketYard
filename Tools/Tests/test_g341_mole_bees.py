@@ -59,6 +59,7 @@ def grip(k):
     me = spawn(k)
     s = S["stalk"] = S["stalks"].pop(0 if k == 0 else 25)
     at = s.get_actor_location()
+    put(1 - k, at.x - 95, at.y + 170, at + V(-95, 0, 60))  # the other one stands by: what is over 150 m away is not sent to him
     put(k, at.x - 95, at.y, at + V(0, 0, 90))
     S["held"] = s.grip_for_test(me, 0.8)
     T.log("grip by %d: %s" % (k, S["held"]))
@@ -100,6 +101,12 @@ def c_swam():
 def c_flight():
     s = swarm()
     T.log("swarm %s, target %s, stings %s, victim at %s, hives %s" % (s and s.get_actor_location(), s and s.get_target(), s and s.get_stings(), S["victim"].get_actor_location(), [h.get_actor_location() for h in hives(0)]))
+
+
+def c_mole_there():
+    held = [m.get_attach_parent_actor() for m in T.actors(1, unreal.CaughtMole)]
+    T.log("host %s, client %s" % (spawn(0).get_actor_location(), spawn(1).get_actor_location()))
+    T.check("the client sees the mole in the host's hands", len(held) == 1, str(held))
 
 
 def c_mole_gone():
@@ -199,8 +206,9 @@ def stung():
 
 
 def s_sea():
-    vol = T.actors(0, unreal.SeaWaterVolume)
-    me = spawn(0)
+    bees = swarm()
+    me = bees.get_target() if bees and bees.get_target() else spawn(0)  # they may have gone over to the other one
+    T.log("into the sea: %s" % me.get_name())
     best = None
     for x in range(-20000, 20001, 2000):
         for y in range(-20000, 20001, 2000):
@@ -272,7 +280,7 @@ steps = [
     ("until", 6, lambda: S["stalk"].get_tug_for_test() > 0, "the mole hangs on"),
     (0.5, lambda: look_at_stalk(0, "tug_host")), (0.1, lambda: look_at_stalk(1, "tug_client")), (0.1, lambda: T.shot(0, "tug_own_view")),
     ("until", 20, won, "he pulls it out"),
-    (1.2, lambda: T.shot(0, "mole_in_hands")), (0.1, lambda: T.capture(1, spawn(0).get_actor_location() + spawn(0).get_actor_forward_vector() * 190 + V(0, 0, 50), spawn(0).get_actor_location() + V(0, 0, 40), "mole_in_hands_client")),
+    (1.2, lambda: T.shot(0, "mole_in_hands")), (0.1, c_mole_there), (0.1, lambda: T.capture(1, spawn(1).get_actor_location() + V(0, -50, 70), spawn(0).get_actor_location() + V(0, 0, 40), "mole_in_hands_client")),
     (0.6, slap), (1.6, slap), (3.0, c_mole_gone), (0.1, lambda: T.shot(0, "after_slaps")),
     (0.5, lambda: grip(1)), ("until", 6, lambda: S["stalk"].get_tug_for_test() > 0, "it hangs on at the client's cob"),
     ("until", 20, lambda: S["stalk"].get_tug_for_test() == 0, "who does nothing loses it"),

@@ -407,6 +407,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> HornSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> DrumSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> DrumHitSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> SquealSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> FlushSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> BoomSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> PlopSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundAttenuation> LoudSound;
 

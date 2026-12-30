@@ -16,7 +16,6 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "Tactile/RYTactileComponent.h"
 
 // ---------------------------------------------------------------------------------------------------------- presets
@@ -398,150 +397,28 @@ void ARYLightFlash::Tick(float DeltaSeconds)
 
 // ---------------------------------------------------------------------------------------------------------- sound
 
-namespace RYProcSfx
+namespace RYStockSfx
 {
-	constexpr int32 Rate = 22050;
-
-	static float Noise(FRandomStream& R) { return R.FRandRange(-1.f, 1.f); }
-
-	/** A one-pole low-pass state for coloured noise */
-	struct FLowPass
+	/** G-345: the recordings behind ERYProcSfx, /Game/Audio/Tactile/SFX_Tactile_<name>_<01..Num>; one of them at random */
+	USoundBase* Pick(ERYProcSfx Type)
 	{
-		float Y = 0.f;
-		float Run(float X, float K) { Y += K * (X - Y); return Y; }
-	};
-
-	static TArray<int16> Make(ERYProcSfx Type)
-	{
-		FRandomStream R(static_cast<int32>(Type) * 7919 + 13);
-		float Seconds = 0.4f;
-		switch (Type)
+		struct FStock
 		{
-		case ERYProcSfx::Ratchet: Seconds = 0.32f; break;
-		case ERYProcSfx::Click: Seconds = 0.07f; break;
-		case ERYProcSfx::Hiss: Seconds = 1.1f; break;
-		case ERYProcSfx::Arc: Seconds = 0.6f; break;
-		case ERYProcSfx::Sizzle: Seconds = 1.2f; break;
-		case ERYProcSfx::Crack: Seconds = 0.28f; break;
-		case ERYProcSfx::Thud: Seconds = 0.3f; break;
-		case ERYProcSfx::Squeak: Seconds = 0.22f; break;
-		case ERYProcSfx::Rustle: Seconds = 0.55f; break;
-		case ERYProcSfx::Splash: Seconds = 0.5f; break;
-		case ERYProcSfx::Pump: Seconds = 0.5f; break;
-		case ERYProcSfx::Strain: Seconds = 0.6f; break;
-		default: break;
-		}
-		const int32 N = FMath::RoundToInt(Seconds * Rate);
-		TArray<int16> Out;
-		Out.SetNumZeroed(N);
-		FLowPass LP, LP2;
-		float Phase = 0.f;
-		float CrackleGate = 0.f;
-		for (int32 i = 0; i < N; ++i)
+			const TCHAR* Name;
+			int32 Num;
+		};
+		static const FStock Stock[] = {
+			{ nullptr, 0 }, // None
+			{ TEXT("Ratchet"), 2 }, { TEXT("Click"), 3 }, { TEXT("Hiss"), 1 }, { TEXT("Arc"), 3 }, { TEXT("Sizzle"), 2 }, { TEXT("Crack"), 3 },
+			{ TEXT("Thud"), 3 }, { TEXT("Squeak"), 2 }, { TEXT("Rustle"), 2 }, { TEXT("Splash"), 2 }, { TEXT("Pump"), 2 }, { TEXT("Strain"), 2 } };
+		static_assert(UE_ARRAY_COUNT(Stock) == static_cast<int32>(ERYProcSfx::Strain) + 1, "every ERYProcSfx needs its recordings");
+		const FStock& Of = Stock[FMath::Clamp(static_cast<int32>(Type), 0, static_cast<int32>(UE_ARRAY_COUNT(Stock)) - 1)];
+		if (Of.Num == 0)
 		{
-			const float T = static_cast<float>(i) / Rate;
-			const float A = T / Seconds; // 0..1
-			float S = 0.f;
-			switch (Type)
-			{
-			case ERYProcSfx::Ratchet:
-			{
-				// 5 sharp clicks, each a ringing noise burst
-				const float ClickLen = Seconds / 5.f;
-				const float Local = FMath::Fmod(T, ClickLen);
-				const float Env = FMath::Exp(-Local * 160.f);
-				S = (Noise(R) * 0.6f + FMath::Sin(Local * 2.f * PI * 3100.f) * 0.5f) * Env;
-				break;
-			}
-			case ERYProcSfx::Click:
-				S = (Noise(R) * 0.5f + FMath::Sin(T * 2.f * PI * 2600.f) * 0.6f) * FMath::Exp(-T * 90.f);
-				break;
-			case ERYProcSfx::Hiss:
-			{
-				const float Env = FMath::Min(1.f, A * 8.f) * (1.f - FMath::Pow(A, 3.f));
-				const float W = Noise(R);
-				S = (W - LP.Run(W, 0.35f)) * 0.9f * Env; // high-passed noise
-				break;
-			}
-			case ERYProcSfx::Arc:
-			{
-				if (R.FRand() < 0.002f) { CrackleGate = 1.f; }
-				CrackleGate *= 0.992f;
-				const float Buzz = FMath::Sin(T * 2.f * PI * 120.f) * 0.25f + FMath::Sin(T * 2.f * PI * 240.f) * 0.12f;
-				const float W = Noise(R);
-				S = (Buzz + (W - LP.Run(W, 0.5f)) * (0.35f + CrackleGate * 0.8f)) * FMath::Min(1.f, A * 20.f) * (1.f - FMath::Pow(A, 6.f));
-				break;
-			}
-			case ERYProcSfx::Sizzle:
-			{
-				if (R.FRand() < 0.004f) { CrackleGate = 1.f; }
-				CrackleGate *= 0.985f;
-				const float W = Noise(R);
-				const float HiNoise = W - LP.Run(W, 0.25f);
-				S = (HiNoise * 0.25f + HiNoise * CrackleGate * 0.9f) * FMath::Min(1.f, A * 6.f) * (1.f - FMath::Pow(A, 4.f));
-				break;
-			}
-			case ERYProcSfx::Crack:
-			{
-				const float W = Noise(R);
-				S = W * FMath::Exp(-T * 45.f) * 0.9f + FMath::Sin(T * 2.f * PI * 70.f) * FMath::Exp(-T * 18.f) * 0.6f;
-				break;
-			}
-			case ERYProcSfx::Thud:
-				S = (FMath::Sin(T * 2.f * PI * (95.f - T * 120.f)) * 0.9f + LP.Run(Noise(R), 0.1f) * 0.5f) * FMath::Exp(-T * 16.f);
-				break;
-			case ERYProcSfx::Squeak:
-			{
-				const float F = FMath::Lerp(1700.f, 2700.f, FMath::Sin(A * PI));
-				Phase += 2.f * PI * F / Rate;
-				S = FMath::Sin(Phase) * 0.55f * FMath::Sin(A * PI) * (0.8f + 0.2f * FMath::Sin(T * 2.f * PI * 38.f));
-				break;
-			}
-			case ERYProcSfx::Rustle:
-			{
-				if (R.FRand() < 0.01f) { CrackleGate = 1.f; }
-				CrackleGate *= 0.97f;
-				const float W = Noise(R);
-				S = LP.Run(W, 0.45f) * (0.25f + CrackleGate * 0.7f) * FMath::Sin(A * PI);
-				break;
-			}
-			case ERYProcSfx::Splash:
-			{
-				const float W = Noise(R);
-				S = LP2.Run(LP.Run(W, 0.4f), 0.6f) * 1.4f * FMath::Exp(-T * 7.f) * FMath::Min(1.f, A * 30.f);
-				break;
-			}
-			case ERYProcSfx::Pump:
-			{
-				const float W = Noise(R);
-				S = LP.Run(W, 0.08f) * 2.2f * FMath::Sin(A * PI) + FMath::Sin(T * 2.f * PI * 55.f) * 0.15f * FMath::Sin(A * PI);
-				break;
-			}
-			case ERYProcSfx::Strain:
-			{
-				const float F = 140.f + 40.f * FMath::Sin(T * 2.f * PI * 3.f);
-				Phase += 2.f * PI * F / Rate;
-				const float Saw = FMath::Fmod(Phase / (2.f * PI), 1.f) * 2.f - 1.f;
-				S = LP.Run(Saw, 0.3f) * 0.5f * FMath::Sin(A * PI);
-				break;
-			}
-			default:
-				break;
-			}
-			Out[i] = static_cast<int16>(FMath::Clamp(S, -1.f, 1.f) * 26000.f);
+			return nullptr;
 		}
-		return Out;
-	}
-
-	static const TArray<int16>& Get(ERYProcSfx Type)
-	{
-		static TMap<uint8, TArray<int16>> Cache;
-		TArray<int16>* Found = Cache.Find(static_cast<uint8>(Type));
-		if (!Found)
-		{
-			Found = &Cache.Add(static_cast<uint8>(Type), Make(Type));
-		}
-		return *Found;
+		const FString Asset = FString::Printf(TEXT("SFX_Tactile_%s_%02d"), Of.Name, FMath::RandRange(1, Of.Num));
+		return URYTactileFX::FindSound(*FString::Printf(TEXT("/Game/Audio/Tactile/%s.%s"), *Asset, *Asset));
 	}
 }
 
@@ -643,34 +520,11 @@ void URYTactileFX::Sound(const UObject* WorldContext, USoundBase* Asset, ERYProc
 	if (Asset)
 	{
 		UGameplayStatics::PlaySoundAtLocation(World, Asset, Loc, Volume, Pitch, 0.f, Attenuation.Get());
-		return;
 	}
-	if (Fallback == ERYProcSfx::None)
+	else if (USoundBase* Stock = RYStockSfx::Pick(Fallback))
 	{
-		return;
+		UGameplayStatics::PlaySoundAtLocation(World, Stock, Loc, Volume, FMath::Clamp(Pitch, 0.4f, 2.5f), 0.f, Attenuation.Get());
 	}
-	const TArray<int16>& Samples = RYProcSfx::Get(Fallback);
-	if (Samples.Num() == 0)
-	{
-		return;
-	}
-	// The pitch is applied by resampling into a new buffer (procedural waves ignore the play pitch)
-	const float P = FMath::Clamp(Pitch, 0.4f, 2.5f);
-	TArray<int16> Play;
-	const int32 OutN = FMath::Max(1, FMath::RoundToInt(Samples.Num() / P));
-	Play.SetNumUninitialized(OutN);
-	for (int32 i = 0; i < OutN; ++i)
-	{
-		Play[i] = Samples[FMath::Min(Samples.Num() - 1, FMath::FloorToInt(i * P))];
-	}
-	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(GetTransientPackage());
-	Wave->SetSampleRate(RYProcSfx::Rate);
-	Wave->NumChannels = 1;
-	Wave->Duration = static_cast<float>(OutN) / RYProcSfx::Rate;
-	Wave->SoundGroup = SOUNDGROUP_Default;
-	Wave->bLooping = false;
-	Wave->QueueAudio(reinterpret_cast<const uint8*>(Play.GetData()), Play.Num() * sizeof(int16));
-	UGameplayStatics::PlaySoundAtLocation(World, Wave, Loc, Volume, 1.f, 0.f, Attenuation.Get());
 }
 
 void URYTactileFX::Kick(ACH_Prisoner* Prisoner, float Scale)
