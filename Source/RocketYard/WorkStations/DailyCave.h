@@ -476,6 +476,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> PickSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> BreakSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> BellSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<USoundBase> WinchSound;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> WinchAudio; // the winch while the cage travels
 
 	UPROPERTY(ReplicatedUsing = OnRep_State) FDailyCaveState State;
 	UFUNCTION() void OnRep_State();
@@ -706,7 +708,6 @@ private:
 	mutable TArray<const FCaveLuckRow*> LuckCache;
 	float NextRumble = 0.f;
 	float NextDust = 0.f;
-	float NextLiftSound = 0.f;
 	bool bWasLiftMoving = false;
 	float NextSeep = 0.f;
 	float SeepStart = -100.f;

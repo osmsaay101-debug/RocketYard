@@ -1,0 +1,552 @@
+{
+"Canteen/SFX_Lighter_Close": [
+1,
+-18.6,
+0.26
+],
+"Canteen/SFX_Lighter_Open": [
+1,
+-23.9,
+0.34
+],
+"Canteen/SFX_Lighter_Strike_01": [
+1,
+-25.3,
+0.95
+],
+"Canteen/SFX_Lighter_Strike_02": [
+1,
+-25.1,
+0.95
+],
+"Canteen/SFX_Shutter_Lock": [
+1,
+-23.7,
+0.42
+],
+"Canteen/SFX_Shutter_Run": [
+1,
+-20.4,
+2.0
+],
+"Canteen/SFX_Shutter_Stop": [
+1,
+-15.1,
+0.8
+],
+"Canteen/SFX_Smoke_Cough_01": [
+1,
+-19.4,
+0.78
+],
+"Canteen/SFX_Smoke_Cough_02": [
+1,
+-17.8,
+0.98
+],
+"Canteen/SFX_Smoke_Cough_03": [
+1,
+-19.2,
+1.05
+],
+"Canteen/SFX_Smoke_Flick": [
+1,
+-26.1,
+0.2
+],
+"Canteen/SFX_Smoke_Out": [
+1,
+-33.7,
+0.42
+],
+"Canteen/SFX_Smoke_Pack": [
+1,
+-26.9,
+0.68
+],
+"Cards/SFX_Card_Bury_01": [
+1,
+-17.6,
+0.41
+],
+"Cards/SFX_Card_Bury_02": [
+1,
+-18.4,
+0.41
+],
+"Cards/SFX_Card_Bury_Done": [
+1,
+-24.0,
+0.55
+],
+"Cards/SFX_Card_Deal_01": [
+1,
+-24.8,
+0.23
+],
+"Cards/SFX_Card_Deal_02": [
+1,
+-25.4,
+0.21
+],
+"Cards/SFX_Card_Play_01": [
+1,
+-25.2,
+0.12
+],
+"Cards/SFX_Card_Play_02": [
+1,
+-23.5,
+0.12
+],
+"Cards/SFX_Card_Play_03": [
+1,
+-24.6,
+0.12
+],
+"Cards/SFX_Card_Shuffle": [
+1,
+-25.2,
+1.39
+],
+"Cards/SFX_Card_Take": [
+1,
+-24.8,
+0.47
+],
+"Casino/SFX_Casino_BallDrop": [
+1,
+-21.7,
+0.11
+],
+"Casino/SFX_Casino_BallRoll": [
+1,
+-28.6,
+4.62
+],
+"Casino/SFX_Casino_Chip_01": [
+1,
+-26.7,
+0.13
+],
+"Casino/SFX_Casino_Chip_02": [
+1,
+-25.6,
+0.11
+],
+"Casino/SFX_Casino_Chip_03": [
+1,
+-25.1,
+0.11
+],
+"Casino/SFX_Casino_ChipsSweep": [
+1,
+-21.9,
+0.52
+],
+"Casino/SFX_Casino_SlotLever": [
+1,
+-24.9,
+0.9
+],
+"Casino/SFX_Casino_SlotStop": [
+1,
+-20.8,
+0.15
+],
+"Casino/SFX_Casino_SlotTick": [
+1,
+-29.1,
+0.04
+],
+"Casino/SFX_Casino_WheelTick": [
+1,
+-24.7,
+0.08
+],
+"Club/SFX_Club_Burp_01": [
+1,
+-16.1,
+0.7
+],
+"Club/SFX_Club_Burp_02": [
+1,
+-16.3,
+0.7
+],
+"Club/SFX_Club_DrumRoll": [
+1,
+-19.3,
+2.0
+],
+"Club/SFX_Club_GlassDown": [
+1,
+-21.8,
+0.3
+],
+"Club/SFX_Club_Gulp_01": [
+1,
+-12.5,
+0.6
+],
+"Club/SFX_Club_Gulp_02": [
+1,
+-13.3,
+0.6
+],
+"Club/SFX_Club_MoneyFlick_01": [
+1,
+-21.1,
+0.35
+],
+"Club/SFX_Club_MoneyFlick_02": [
+1,
+-19.7,
+0.35
+],
+"Club/SFX_Club_MoneyFlick_03": [
+1,
+-20.0,
+0.35
+],
+"Club/SFX_Club_RecordScratch": [
+1,
+-14.4,
+0.8
+],
+"Club/SFX_Club_SodaOpen": [
+1,
+-23.2,
+1.0
+],
+"Dorm/SFX_Dorm_BedCreak_01": [
+1,
+-19.2,
+0.92
+],
+"Dorm/SFX_Dorm_BedCreak_02": [
+1,
+-20.9,
+1.1
+],
+"Dorm/SFX_Dorm_Fart_01": [
+1,
+-14.9,
+0.34
+],
+"Dorm/SFX_Dorm_Fart_02": [
+1,
+-17.2,
+0.95
+],
+"Dorm/SFX_Dorm_Fart_03": [
+1,
+-15.4,
+0.52
+],
+"Dorm/SFX_Dorm_LampClick": [
+1,
+-26.2,
+0.13
+],
+"Dorm/SFX_Dorm_PaperRoll": [
+1,
+-23.6,
+3.02
+],
+"Dorm/SFX_Dorm_PaperTear": [
+1,
+-24.3,
+0.2
+],
+"Dorm/SFX_Dorm_TapRun_Loop": [
+1,
+-17.9,
+4.0
+],
+"Dorm/SFX_Dorm_TapSqueak": [
+1,
+-16.6,
+0.56
+],
+"Environment/AMB_Campfire_Crackle": [
+1,
+-29.2,
+40.0
+],
+"Environment/AMB_Ocean_Waves": [
+2,
+-21.9,
+60.0
+],
+"Environment/AMB_Volcano_MineEcho": [
+2,
+-25.3,
+60.0
+],
+"Environment/SFX_Ball_Bounce_01": [
+1,
+-15.3,
+0.3
+],
+"Environment/SFX_Ball_Bounce_02": [
+1,
+-17.3,
+0.27
+],
+"Environment/SFX_Ball_Bounce_03": [
+1,
+-14.4,
+0.3
+],
+"Environment/SFX_Cell_DoorOpen_01": [
+1,
+-22.6,
+2.66
+],
+"Environment/SFX_Cell_DoorOpen_02": [
+1,
+-18.5,
+2.78
+],
+"Environment/SFX_Cell_LockPick_01": [
+1,
+-19.9,
+0.5
+],
+"Environment/SFX_Cell_LockPick_02": [
+1,
+-16.5,
+0.5
+],
+"Environment/SFX_Cell_LockPick_03": [
+1,
+-19.9,
+0.36
+],
+"Environment/SFX_Cell_LockPick_04": [
+1,
+-20.8,
+0.33
+],
+"Environment/SFX_Detector_Caught": [
+1,
+-11.7,
+1.2
+],
+"Environment/SFX_Detector_Cloth": [
+1,
+-25.2,
+0.38
+],
+"Environment/SFX_DropHeli_Loop": [
+1,
+-10.1,
+4.0
+],
+"Environment/SFX_Guard_Taser": [
+1,
+-24.9,
+0.61
+],
+"Environment/SFX_Guard_Taser_02": [
+1,
+-23.6,
+0.61
+],
+"Environment/SFX_Guard_Taser_03": [
+1,
+-25.5,
+0.42
+],
+"Environment/SFX_Guard_Taser_04": [
+1,
+-30.9,
+1.08
+],
+"Environment/SFX_Mine_CrystalGlint": [
+1,
+-20.5,
+1.5
+],
+"Environment/SFX_Mine_GasLeak_Loop": [
+1,
+-17.3,
+3.0
+],
+"Environment/SFX_Mine_RockBreak": [
+1,
+-25.5,
+1.91
+],
+"Environment/SFX_Mine_RockBreak_02": [
+1,
+-22.4,
+0.81
+],
+"Environment/SFX_Mine_RockBreak_03": [
+1,
+-21.5,
+0.72
+],
+"Environment/SFX_Mine_RockBreak_04": [
+1,
+-15.6,
+1.58
+],
+"Environment/SFX_Mine_WinchMove": [
+1,
+-12.1,
+2.0
+],
+"Environment/SFX_Rocket_LaunchRoar": [
+1,
+-17.2,
+12.0
+],
+"Environment/SFX_Tuktuk_Horn": [
+1,
+-13.5,
+0.72
+],
+"Escape/SFX_Rocket_Alarm": [
+1,
+-10.2,
+0.15
+],
+"Escape/SFX_Rocket_Explosion": [
+1,
+-13.0,
+5.0
+],
+"Gym/SFX_Gym_Chain_01": [
+1,
+-30.7,
+0.63
+],
+"Gym/SFX_Gym_Chain_02": [
+1,
+-30.4,
+0.68
+],
+"Gym/SFX_Gym_Clank_01": [
+1,
+-21.7,
+0.46
+],
+"Gym/SFX_Gym_Clank_02": [
+1,
+-21.8,
+0.39
+],
+"Gym/SFX_Gym_Clank_03": [
+1,
+-22.7,
+0.38
+],
+"Gym/SFX_Gym_Creak_01": [
+1,
+-26.2,
+0.58
+],
+"Gym/SFX_Gym_Creak_02": [
+1,
+-26.3,
+0.64
+],
+"Gym/SFX_Gym_Punch_01": [
+1,
+-18.3,
+0.2
+],
+"Gym/SFX_Gym_Punch_02": [
+1,
+-16.9,
+0.21
+],
+"Gym/SFX_Gym_Punch_03": [
+1,
+-19.3,
+0.2
+],
+"Gym/SFX_Gym_Rack": [
+1,
+-20.2,
+0.4
+],
+"Gym/SFX_Gym_Thud_01": [
+1,
+-23.3,
+0.38
+],
+"Gym/SFX_Gym_Thud_02": [
+1,
+-23.1,
+0.42
+],
+"Okey/SFX_Okey_Win": [
+1,
+-18.3,
+0.88
+],
+"Player/Footsteps/SFX_Step_Stone_01": [
+1,
+-16.9,
+0.36
+],
+"Player/Footsteps/SFX_Step_Stone_02": [
+1,
+-17.3,
+0.36
+],
+"Player/Footsteps/SFX_Step_Stone_03": [
+1,
+-20.6,
+0.36
+],
+"Player/Footsteps/SFX_Step_Stone_04": [
+1,
+-20.2,
+0.35
+],
+"Player/Footsteps/SFX_Step_Stone_05": [
+1,
+-20.4,
+0.31
+],
+"Player/SFX_ChainSaw_Cut_Loop": [
+1,
+-20.2,
+2.4
+],
+"Player/SFX_ChainSaw_Free_Loop": [
+1,
+-20.2,
+2.0
+],
+"Player/SFX_ChainSaw_Start": [
+1,
+-20.7,
+0.45
+],
+"Player/SFX_ChainSaw_Stop": [
+1,
+-24.4,
+0.72
+],
+"Player/SFX_Player_LandHard": [
+1,
+-24.0,
+0.4
+],
+"Player/SW_Sickle_Swing_1": [
+1,
+-26.5,
+0.3
+],
+"Player/SW_Sickle_Swing_2": [
+1,
+-28.0,
+0.3
+]
+}

@@ -153,6 +153,7 @@ ADailyCave::ADailyCave()
 	PickSound = Sound(TEXT("/Game/Audio/Environment/SC_Mine_PickHit.SC_Mine_PickHit"));
 	BreakSound = Sound(TEXT("/Game/Audio/Environment/SC_Mine_RockBreak.SC_Mine_RockBreak"));
 	BellSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_ElevatorBell.SFX_Mine_ElevatorBell"));
+	WinchSound = Sound(TEXT("/Game/Audio/Environment/SFX_Mine_WinchMove.SFX_Mine_WinchMove"));
 	SettingsTable = Table(TEXT("/Game/Data/DT_DailyCave.DT_DailyCave"));
 	DaysTable = Table(TEXT("/Game/Data/DT_CaveDays.DT_CaveDays"));
 	LuckTable = Table(TEXT("/Game/Data/DT_CaveLuck.DT_CaveLuck"));
@@ -1300,10 +1301,22 @@ void ADailyCave::TickWorks(float Time)
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
 		const FVector At = CageMesh->GetComponentLocation() + FVector(0.0, 0.0, 250.0);
-		if (bMoving && Time >= NextLiftSound)
+		if (bMoving && !bWasLiftMoving && WinchSound && GetWorld()->IsGameWorld())
 		{
-			NextLiftSound = Time + 0.19f;
-			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Ratchet, At, 0.5f, FMath::FRandRange(0.38f, 0.44f));
+			if (!WinchAudio)
+			{
+				WinchAudio = NewObject<UAudioComponent>(this);
+				WinchAudio->SetupAttachment(CageMesh);
+				WinchAudio->SetRelativeLocation(FVector(0.0, 0.0, 250.0));
+				WinchAudio->bAutoActivate = false;
+				WinchAudio->SetSound(WinchSound);
+				WinchAudio->RegisterComponent();
+			}
+			WinchAudio->FadeIn(0.3f, 0.45f);
+		}
+		if (bWasLiftMoving && !bMoving && WinchAudio)
+		{
+			WinchAudio->FadeOut(0.25f, 0.f);
 		}
 		if (bWasLiftMoving && !bMoving)
 		{
