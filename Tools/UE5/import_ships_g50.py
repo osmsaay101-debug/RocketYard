@@ -4,7 +4,8 @@ G-50: the walk-in ships and DT_ShipFits.
   tex            T_ShipK_* pictures                    mat    MI_ShipK_* on M_DormB_Master, M_ShipGlass
   mesh [names]   every mesh of SourceArt/Art/Ships/G50/<Ship>.json over the old asset of that name (the map is not touched), with collision boxes and far versions
   boxes [names]  G-169: only the collision boxes of the same json, for the meshes that ship_solids_g169.py or ship_fit_g272.py changed; models and materials stay
-  table          DT_ShipFits: what is inside, lamps, the trader's place, his body and idle
+  keys           G-333: SM_Casino_PianoKeyWhite / _Black, the two keys of the casino's piano ("mesh" does it too when the casino is among its ships)
+  table          DT_ShipFits: what is inside, lamps, the trader's place, his body and idle; G-330: seats, binoculars and the piano of the ships that have them
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_ships_g50.py tex mat mesh table"
   ... -script="Tools/UE5/import_ships_g50.py mesh Mafia Club"
@@ -184,6 +185,38 @@ def do_mesh(names):
             put_boxes(sm, mesh, d, n)
             EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
             old.report(sm, mesh)
+        if d["ship"] == "Casino":
+            do_keys()
+
+
+def do_keys(_=()):
+    """G-333: the keys of the casino's piano, beside the other small parts of the casino and made like them (import_casino_games_g09.py):
+    real size, the kit's materials, no far versions, nothing to bump into."""
+    sm, dest = old.subsystem(), SHIPS + "/Casino"
+    for n in ("SM_Casino_PianoKeyWhite", "SM_Casino_PianoKeyBlack"):
+        if not os.path.exists(SRC + n + ".fbx"):
+            log("no file %s.fbx" % n)
+            continue
+        if EAL.does_asset_exist(dest + "/" + n):
+            was = unreal.load_asset(dest + "/" + n)
+            sm.remove_lods(was)
+            was.set_editor_property("static_materials", [])
+        mesh = old.mesh_task(SRC + n + ".fbx", dest, n)
+        if not mesh:
+            continue
+        for i, s in enumerate(mesh.static_materials):
+            mesh.set_material(i, slot_material(str(s.material_slot_name)))
+        for i in range(sm.get_lod_count(mesh)):
+            b = sm.get_lod_build_settings(mesh, i)
+            b.set_editor_property("use_full_precision_u_vs", True)
+            b.set_editor_property("generate_lightmap_u_vs", False)
+            sm.set_lod_build_settings(mesh, i, b)
+        sm.remove_collisions(mesh)
+        bs = mesh.get_editor_property("body_setup")
+        bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)   # simple = nothing: hands and traces go through
+        mesh.set_editor_property("body_setup", bs)
+        EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
+        old.report(sm, mesh)
 
 
 def trader_row(d):
@@ -204,8 +237,15 @@ def trader_row(d):
 
 
 def show_rows(d, v, k):
-    """G-100: the seats, the stage and the bar of a ship that has them (AClubStage)."""
-    out = dict(Seats=[dict(At=v(s["at"], k), Yaw=s["yaw"], bBarStool=s["pose"] == "Bar") for s in d.get("seats", [])])
+    """G-100: the seats, the stage and the bar of a ship that has them (AClubStage). G-330, G-333: seats of the other ships, what one looks
+    through, the piano. Places are in the mesh's own space like everything here (the json's cm divided by the ship's scale)."""
+    w = lambda p, last: dict(X=p[0] / k, Y=p[1] / k, Z=p[2] / k, W=float(last))
+    out = dict(Seats=[dict(At=v(s["at"], k), Yaw=s["yaw"], bBarStool=s["pose"] == "Bar") for s in d.get("seats", [])],
+               Scopes=[w(s["at"], s["yaw"]) for s in d.get("scopes", [])])
+    p = d.get("piano")
+    if p:
+        out.update(PianoSeat=w(p["seat"]["at"], p["seat"]["yaw"]), PianoKeysYaw=float(p["keys_yaw"]), PianoFirstNote=int(p["first_midi"]),
+                   PianoKeys=[w(q["at"], 1.0 if q["black"] else 0.0) for q in p["keys"]])
     if d.get("stage_path"):
         out.update(StagePath=[v(p, k) for p in d["stage_path"]], StageYaw=d["stage"].get("yaw", 180.0), StageRadius=d["stage"]["radius"] / k,
                    StageLights=[v(q["at"], k) for q in d.get("stage_lights", [])])
@@ -248,11 +288,12 @@ def do_table(_):
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
     EAL.save_loaded_asset(dt, only_if_is_dirty=False)
     log("DT_ShipFits %s: %s" % (ok, [(r["Name"], len(r["Parts"]), len(r["Lights"]), r["TraderLook"]) for r in rows]))
+    log("DT_ShipFits seats, scopes, piano keys: %s" % [(r["Name"], len(r["Seats"]), len(r["Scopes"]), len(r.get("PianoKeys", []))) for r in rows])
 
 
 if __name__ == "__main__":
     words = sys.argv[1:]
-    steps = {"tex": do_tex, "mat": do_mat, "mesh": do_mesh, "boxes": do_boxes, "table": do_table}
+    steps = {"tex": do_tex, "mat": do_mat, "mesh": do_mesh, "boxes": do_boxes, "keys": do_keys, "table": do_table}
     names = [w for w in words if w not in steps]
     for w in words:
         if w in steps:

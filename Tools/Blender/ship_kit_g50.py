@@ -658,6 +658,38 @@ def table(t):
     return f
 
 
+class Seats(list):
+    """G-330: where one can sit, for "seats" of <Ship>.json exactly as the club ship writes them (G-100): the point on the floor under the
+    sitter's pelvis in the hull's space of the game (cm, y to the right), yaw = the way he looks there, pose "Sofa" (the clip sits 42 cm high)
+    or "Bar" (72 cm). The height of the clip is taken from the real seat, so the body lands on the cushion."""
+    HIGH = {"Sofa": 0.42, "Bar": 0.72}
+
+    def add(self, x, y, z, yaw, surface, pose="Sofa"):
+        """(x, y): under the pelvis, z: the floor, metres in the ship's frame; yaw: degrees in this frame; surface: the real seat over z."""
+        w = -yaw % 360
+        self.append(dict(at=[round(x * 100, 1), round(-y * 100, 1) + 0.0, round((z + surface - self.HIGH[pose]) * 100, 1)], yaw=round(w if w <= 180 else w - 360, 1) + 0.0, pose=pose))
+
+    def on(self, o, turn, x, y, look, surface, pose="Sofa"):
+        """The seat of a thing that stands at o = (x, y, z), turned by `turn` degrees: (x, y) and look (degrees) in the thing's own space."""
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        self.add(o[0] + x * c - y * s, o[1] + x * s + y * c, o[2], turn + look, surface, pose)
+
+    def check(self):
+        for q, a in enumerate(self):
+            for b in self[:q]:
+                if (V(a["at"]) - V(b["at"])).length < 59.9:
+                    print("[SEAT] FAIL closer than 60 cm:", a, b)
+        print("[SEAT] %d seats: %s" % (len(self), ", ".join("%s %s %g" % (a["pose"], a["at"], a["yaw"]) for a in self)))
+        return list(self)
+
+
+def scope(x, y, z, yaw, pitch=0.0):
+    """G-330: something to look through, for "scopes" of <Ship>.json: the eye right behind the eyepiece (metres and degrees in the ship's frame)
+    -> the hull's space of the game (cm, y to the right); yaw = the way it looks, pitch > 0 = upwards."""
+    w = -yaw % 360
+    return dict(at=[round(x * 100, 1), round(-y * 100, 1) + 0.0, round(z * 100, 1)], yaw=round(w if w <= 180 else w - 360, 1) + 0.0, pitch=round(pitch, 1))
+
+
 class Ship:
     def __init__(self, name, scale=1.0):
         bpy.ops.wm.read_factory_settings(use_empty=True)

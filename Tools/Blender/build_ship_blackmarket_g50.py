@@ -8,6 +8,7 @@ Frame in metres, x forward, y left (Unreal y = -y); pier edge |y| = 6.85, pier t
   hull middle y = 1.95, half width 2.92 (y -0.97..4.87) | deck z 1.35 | drums at y -4.6 | platform x 2.95..4.65, y -5.05..-0.9, z 1.35
   container x -3.4..2.8, y 2.10..4.70, inside 2.46 high, open at x 2.8 | stairs x 0..-3.6, y 0.90..2.00 | passage y -0.75..0.85
   deck house x -7.05..-3.6, inside z 1.35..3.88, door y -0.62..0.62 | roof deck z 4.10 | wheelhouse x -6.95..-4.95, y 0.6..3.3
+  the bow is +x. G-330: the wheelhouse looks there: windows, console and wheel at its front wall (x -4.95), its door in the side wall y 0.6 (x -6.8..-5.8)
   openings in the bulwark x 3.10..4.50 on both sides
 """
 import os
@@ -23,6 +24,7 @@ PATCH = [RUST, lin("#31505E", 1.35), ASH, OLIVE, lin("#86602F", 1.3), lin("#5C3A
 WOOD, OLDW, BLK = lin("#8A6C4C", 1.25), lin("#6E6A62", 1.3), lin("#26262A", 1.3)
 G0, G1 = 3.10, 4.50
 C0, C1, CY0, CY1 = -3.4, 2.8, 2.10, 4.70                                 # container
+BINO = (2.2, 2.95, RZ, -20)                                              # the binoculars on the roof: where their tripod stands, the way they look
 
 
 def drum(k, c, L=0.88, r=0.42, tint=RUST, axis="x", seg=14):
@@ -325,13 +327,14 @@ def blackmarket():
     h.rail([(A1 + 0.14, CY0 + 0.06, RZ), (UX1, CY0 + 0.06, RZ)], 1.0, **ur)
     # wheelhouse
     B0, B1, BY0, BY1, BT = -6.90, -4.95, 0.60, 3.30, RZ + 2.40
+    WD0, WD1 = 0.85, 1.85                                               # its door: metres from the front corner along the side wall
     kw = dict(inner=(PAINT, lin("#8A9480", 1.35)), frame=(STEEL, RUST), step=0.7)
     zw = (RZ + 1.0, RZ + 1.95)
     grn = lin("#3F6B5C", 1.35)
     h.wall_panel((B0, BY1), (B1, BY1), RZ, BT, 0.07, SHEET, grn, windows=[(0.35, 1.6, *zw)], **kw)
-    h.wall_panel((B1, BY0), (B0, BY0), RZ, BT, 0.07, SHEET, grn, windows=[(0.35, 1.6, *zw)], **kw)
+    h.wall_panel((B1, BY0), (B0, BY0), RZ, BT, 0.07, SHEET, grn, doors=[(WD0, WD1, RZ + 2.17)], windows=[(0.14, 0.70, *zw)], **kw)      # G-330: the door, on the side of the stairs
     h.wall_panel((B0, BY0), (B0, BY1), RZ, BT, 0.07, SHEET, grn, windows=[(0.8, 1.9, *zw)], **kw)
-    h.wall_panel((B1, BY1), (B1, BY0), RZ, BT, 0.07, SHEET, grn, doors=[(1.38, 2.62, RZ + 2.17)], windows=[(0.12, 1.24, *zw)], **kw)
+    h.wall_panel((B1, BY1), (B1, BY0), RZ, BT, 0.07, SHEET, grn, windows=[(0.15, 1.29, *zw), (1.41, 2.55, *zw)], **kw)                 # the front: all windows
     h.box(((B0 + B1) / 2, (BY0 + BY1) / 2, BT + 0.05), (B1 - B0 + 0.5, BY1 - BY0 + 0.4, 0.10), SHEET, RUST, bevel=0.02)
     h.box((B1 + 0.06, BY0 - 0.0 - 0.52, RZ + 1.06), (0.05, 1.05, 2.06), STEEL, grn, bevel=0.02) if False else None
     # exhaust stack, mast with radar and antennas
@@ -602,7 +605,7 @@ def blackmarket():
             i.pipe([(0.55, sg * 0.28, 0), (-0.45, sg * 0.28, 0.75)], 0.018, DECK, WOOD, 5)
             i.pipe([(-0.40, sg * 0.25, 0), (0.45, sg * 0.25, 0.42)], 0.018, DECK, WOOD, 5)
         i.sheet_of([[(lerp(0.45, -0.45, t), y, lerp(0.42, 0.75, t) - 0.30 * math.sin(PI * t) + 0.05) for y in (-0.26, 0, 0.26)] for t in [q / 6 for q in range(7)]], FABRIC, RED, n=(0, 0, 1), two=True)
-    with at(i, 2.2, 2.95, RZ, -20):                                     # big binoculars on a tripod
+    with at(i, *BINO):                                                  # big binoculars on a tripod; the eyepieces are 18 cm behind its middle
         for a in (0.3, 2.4, 4.5):
             i.pipe([(0.05 * math.cos(a), 0.05 * math.sin(a), 1.1), (0.36 * math.cos(a), 0.36 * math.sin(a), 0)], 0.016, STEEL, BLK, 5)
         for sg in (-1, 1):
@@ -623,25 +626,26 @@ def blackmarket():
     for x, t, w, hh in ((-1.5, IVORY, 0.5, 0.6), (-0.8, RED, 0.45, 0.55), (-0.15, TEALR, 0.40, 0.75), (1.55, OCHRE, 0.6, 0.5)):
         i.sheet_of([[(x + w * u, 4.45 + 0.03 * math.sin(6 * u + 4 * v), LZ - 0.09 - hh * v) for u in (0, .25, .5, .75, 1)] for v in (0, .5, 1)], FABRIC, t, n=(0, 1, 0), two=True)
     # ---- wheelhouse inside
-    c = V((-6.05, 2.5, RZ))
-    i.box((-6.6, 1.95, RZ + 0.45), (0.42, 2.4, 0.9), PAINT, OLIVE, bevel=0.02)
-    i.solid((-6.6, 1.95, RZ + 0.45), (0.42, 2.4, 0.9))
-    i.box((-6.58, 1.95, RZ + 0.92), (0.50, 2.45, 0.05), VARNISH, WALNUT, bevel=0.012)
-    R = (0, PI / 2, 0)
-    i.pipe([(-6.33, 2.45 + 0.26 * math.cos(a), RZ + 0.98 + 0.26 * math.sin(a)) for a in [q * PI / 7 for q in range(14)]], 0.018, VARNISH, MAHOG, 6, closed=True)
+    # G-330: console, wheel and radar stand at the front wall (they stood at the aft one: x -> B0 + B1 - x), the helmsman looks over them to the bow
+    fx = lambda x: B0 + B1 - x
+    i.box((fx(-6.6), 1.95, RZ + 0.45), (0.42, 2.4, 0.9), PAINT, OLIVE, bevel=0.02)
+    i.solid((fx(-6.6), 1.95, RZ + 0.45), (0.42, 2.4, 0.9))
+    i.box((fx(-6.58), 1.95, RZ + 0.92), (0.50, 2.45, 0.05), VARNISH, WALNUT, bevel=0.012)
+    R = (0, -PI / 2, 0)                                                 # what is on the console looks aft, to him
+    i.pipe([(fx(-6.33), 2.45 + 0.26 * math.cos(a), RZ + 0.98 + 0.26 * math.sin(a)) for a in [q * PI / 7 for q in range(14)]], 0.018, VARNISH, MAHOG, 6, closed=True)
     for q in range(3):
         a = q * PI / 3 + 0.4
-        i.pipe([(-6.33, 2.45 - 0.33 * math.cos(a), RZ + 0.98 - 0.33 * math.sin(a)), (-6.33, 2.45 + 0.33 * math.cos(a), RZ + 0.98 + 0.33 * math.sin(a))], 0.012, VARNISH, MAHOG, 5)
-    i.pipe([(-6.5, 2.45, RZ + 0.98), (-6.3, 2.45, RZ + 0.98)], 0.03, BRASS, BRASSY, 7, caps=True)
-    i.box((-6.62, 1.5, RZ + 1.10), (0.30, 0.42, 0.32), STEEL, BLK, bevel=0.02)                                      # radar
-    i.lathe([(0, 0), (0.13, 0.001)], (-6.465, 1.5, RZ + 1.12), GLOW, shade(lin("#40FF70"), 0.10), 14, rot=R)
+        i.pipe([(fx(-6.33), 2.45 - 0.33 * math.cos(a), RZ + 0.98 - 0.33 * math.sin(a)), (fx(-6.33), 2.45 + 0.33 * math.cos(a), RZ + 0.98 + 0.33 * math.sin(a))], 0.012, VARNISH, MAHOG, 5)
+    i.pipe([(fx(-6.5), 2.45, RZ + 0.98), (fx(-6.3), 2.45, RZ + 0.98)], 0.03, BRASS, BRASSY, 7, caps=True)
+    i.box((fx(-6.62), 1.5, RZ + 1.10), (0.30, 0.42, 0.32), STEEL, BLK, bevel=0.02)                                   # radar
+    i.lathe([(0, 0), (0.13, 0.001)], (fx(-6.465), 1.5, RZ + 1.12), GLOW, shade(lin("#40FF70"), 0.10), 14, rot=R)
     for a in (0.5, 1.9):
-        i.box((-6.462, 1.5 + 0.055 * math.cos(a), RZ + 1.12 + 0.055 * math.sin(a)), (0.004, 0.11, 0.005), GLOW, lin("#40FF70"), rot=(a, 0, 0), bevel=0)
-    i.lathe([(0.13, 0), (0.15, 0.01), (0.15, 0.0)], (-6.468, 1.5, RZ + 1.12), STEEL, ASH, 14, rot=R)
+        i.box((fx(-6.462), 1.5 + 0.055 * math.cos(a), RZ + 1.12 + 0.055 * math.sin(a)), (0.004, 0.11, 0.005), GLOW, lin("#40FF70"), rot=(a, 0, 0), bevel=0)
+    i.lathe([(0.13, 0), (0.15, 0.01), (0.15, 0.0)], (fx(-6.468), 1.5, RZ + 1.12), STEEL, ASH, 14, rot=R)
     for q in range(3):
-        i.lathe([(0.05, 0), (0.05, 0.02), (0, 0.022)], (-6.375, 1.05 + q * 0.13 - 0.05, RZ + 0.70), FABRIC, IVORY, 9, rot=R)
-    i.box((-6.55, 1.0, RZ + 0.955), (0.32, 0.36, 0.012), FABRIC, STRAW, rot=(0, 0, 0.2), bevel=0)
-    stool(i, -5.95, 2.45, RZ, 0.62, OLIVE, ASH)
+        i.lathe([(0.05, 0), (0.05, 0.02), (0, 0.022)], (fx(-6.375), 1.05 + q * 0.13 - 0.05, RZ + 0.70), FABRIC, IVORY, 9, rot=R)
+    i.box((fx(-6.55), 1.0, RZ + 0.955), (0.32, 0.36, 0.012), FABRIC, STRAW, rot=(0, 0, -0.2), bevel=0)
+    stool(i, fx(-5.95), 2.45, RZ, 0.62, OLIVE, ASH)
     hanging_bulb(i, (-5.8, 1.95, BT), 0.25)
     # ================================================ night kit: bulbs from mast to bow, lanterns, flag
     L = [(m[0], m[1], BT + 1.3), (C1, CY0 + 0.1, RZ + 1.75), (cx, cy, DZ + 2.9), (7.7, YC, DZ + 1.7)]
@@ -721,16 +725,24 @@ def blackmarket():
     P = [(3.8, -6.9), (3.8, -1.2)]
     s.walk("trader", P + [(3.8, 2.2), (3.4, 3.4), (-0.9, 3.4)])
     s.walk("store", P + [(3.8, 0.6), (2.6, 0.1), (-3.2, 0.05), (-4.1, 0.10), (-4.5, 0.75), (-6.0, 1.05)])
-    s.walk("roof", P + [(3.8, 0.6), (1.3, 0.2), (0.85, 1.0), (0.6, SY), (0.0, SY), (-4.2, SY), (-4.2, 1.35), (-5.4, 1.35)])
+    wd = B1 - (WD0 + WD1) / 2                                          # middle of the wheelhouse door
+    s.walk("roof", P + [(3.8, 0.6), (1.3, 0.2), (0.85, 1.0), (0.6, SY), (0.0, SY), (-4.2, SY), (-4.2, 0.0), (wd, 0.0), (wd, 1.4)])      # round the front corner, in by the side door
     s.walk("lookout", P + [(3.8, 0.6), (1.3, 0.2), (0.85, 1.0), (0.6, SY), (0.0, SY), (-4.2, SY), (-4.2, 3.2), (1.4, 3.1)])
     s.walk("bow", P + [(4.0, 0.8), (4.0, 2.75), (5.4, 2.75), (5.6, 2.4)])
     s.walk("shut_side", [(3.8, 0.0), (3.8, 1.6), (3.9, 6.0)], must_fail=True)
-    s.extra(deck_z=135, opening=dict(x=380, side=0, width=130), decks=[135, 410], pier_minus_y="SM_Ship_BlackMarket_BoardingLeft", pier_plus_y="SM_Ship_BlackMarket_Boarding")
+    # G-330: where one can sit, and the binoculars
+    seats = Seats()
+    seats.add(fx(-5.95), 2.45, RZ, 0, 0.67, "Bar")                      # the helmsman's stool: he looks to the bow
+    seats.add(-4.75, AY1 - 1.0, f, 90, 0.51)                           # stool at the radio bench
+    seats.on((0.9, 3.75, RZ), 200, -0.10, 0, 0, 0.40)                  # deck chair of the lookout: where its cloth is 40 cm high
+    c_, s_ = math.cos(math.radians(BINO[3])), math.sin(math.radians(BINO[3]))
+    s.extra(deck_z=135, opening=dict(x=380, side=0, width=130), decks=[135, 410], pier_minus_y="SM_Ship_BlackMarket_BoardingLeft", pier_plus_y="SM_Ship_BlackMarket_Boarding",
+            seats=seats.check(), scopes=[scope(BINO[0] - 0.21 * c_, BINO[1] - 0.21 * s_, BINO[2] + 1.20, BINO[3])])
     return s
 
 
 VIEWS = [("out", (13.5, -13.5, 7.5), (0.2, 0.6, 2.4), 36), ("out2", (-13, 14, 7.0), (0, 1.0, 2.4), 36), ("shop", (3.6, 3.3, DZ + 1.62), (-2.4, 3.42, DZ + 1.05), 20), ("trader", (-0.75, 3.5, DZ + 1.62), (-2.6, 3.4, DZ + 1.1), 20),
-         ("store", (-3.75, 0.1, DZ + 1.62), (-6.6, 2.4, DZ + 0.9), 17), ("roof", (-4.7, 4.1, RZ + 1.62), (3.5, 2.4, RZ + 0.7), 20), ("fore", (4.1, -4.6, DZ + 1.62), (4.0, 3.0, DZ + 1.3), 20), ("wheel", (-5.05, 1.35, RZ + 1.62), (-6.9, 2.1, RZ + 1.05), 17),
+         ("store", (-3.75, 0.1, DZ + 1.62), (-6.6, 2.4, DZ + 0.9), 17), ("roof", (-4.7, 4.1, RZ + 1.62), (3.5, 2.4, RZ + 0.7), 20), ("fore", (4.1, -4.6, DZ + 1.62), (4.0, 3.0, DZ + 1.3), 20), ("wheel", (-6.7, 1.3, RZ + 1.62), (-4.95, 2.15, RZ + 1.05), 17), ("wheel_out", (10.5, -8.0, 9.0), (-3.5, 1.9, 4.3), 42),
          ("back", (-3.7, 3.2, DZ + 1.62), (-5.9, -0.8, DZ + 0.9), 17), ("top", (0, 1, 22), (0, 1.01, 0), 34)]
 MAN = [(TX_, 3.4, DZ) for TX_ in (-2.42,)] + [(4.3, 0.9, DZ), (-4.3, 3.6, RZ)]
 

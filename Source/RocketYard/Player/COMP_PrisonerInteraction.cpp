@@ -30,6 +30,7 @@
 #include "WorkStations/SeaShark.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
+#include "Activities/ShipSeats.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymBag.h"
@@ -187,10 +188,14 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 	{
 		return true;
 	}
-	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P) || AGymStation::SatOn(P))
+	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P) || AGymStation::SatOn(P) || AShipSeats::SatOn(P))
 	{
 		OutUse = ERYUse::Ride;
 		return true;
+	}
+	if (AShipSeats::LooksThrough(P))
+	{
+		return true; // G-330: [E] takes the eye off the binoculars again
 	}
 	FVector Start, End;
 	GetInteractionTrace(Start, End);
@@ -355,6 +360,10 @@ void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
 	else if (AGymStation* Gym = AGymStation::SatOn(Prisoner()); Gym && !Prisoner()->bIsTased)
 	{
 		Gym->StandUp(Prisoner()); // G-124
+	}
+	else if (AShipSeats* Seats = AShipSeats::SatOn(Prisoner()); Seats && !Prisoner()->bIsTased)
+	{
+		Seats->StandUp(Prisoner()); // G-330
 	}
 }
 
@@ -1033,6 +1042,17 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	if (AGymStation* Gym = AGymStation::SatOn(Prisoner()))
 	{
 		Gym->StandUp(Prisoner()); // G-124
+		return;
+	}
+
+	if (AShipSeats* Seats = AShipSeats::SatOn(Prisoner()))
+	{
+		Seats->StandUp(Prisoner()); // G-330: a chair of a ship
+		return;
+	}
+	if (AShipSeats* Glass = AShipSeats::LooksThrough(Prisoner()))
+	{
+		Glass->StopLooking(Prisoner()); // G-330: the eye comes off the binoculars, wherever he looks
 		return;
 	}
 

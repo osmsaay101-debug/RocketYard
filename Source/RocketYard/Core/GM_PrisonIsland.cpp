@@ -43,6 +43,8 @@
 #include "Engine/GameInstance.h"
 #include "TimerManager.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DartBoard.h"
+#include "Activities/Instrument.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
 #include "Sports/SportsScoreboard.h" // G-151, G-179
@@ -665,6 +667,8 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	ACellLetter::SpawnAll(World, SolitaryCells); // G-310, G-311: the letter on every bed, the note in the hidden workshop
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
+	ARYInstrument::SpawnBaglama(World); // G-323: where the cells' decoration had it
+	ADartBoard::SpawnAll(World);        // G-324
 	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
 	ASportsScoreboard::SpawnAll(World); // G-151, G-179
 	const FTransform Canteen = RYDormLayout::Place(TEXT("Canteen"), FTransform(FRotator(0.f, ADormCanteen::SpotYaw, 0.f), ADormCanteen::Spot));

@@ -218,6 +218,25 @@ struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	TArray<FVector> StageLights;
 
+	/** G-330: binoculars and telescopes one can look through (AShipSeats): the eye point, W: the way they look */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector4> Scopes;
+
+	/** G-333: the piano (ARYInstrument). Its stool: the floor below the sitting pelvis, W: the way he looks. All zero: no piano */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector4 PianoSeat = FVector4(0.0, 0.0, 0.0, 0.0);
+
+	/** G-333: the keys in rising pitch: the hinge of each, W: 1 a black one. They all lie along PianoKeysYaw (towards the player) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector4> PianoKeys;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float PianoKeysYaw = 0.f;
+
+	/** G-333: the MIDI number of the first key (60: middle C) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	int32 PianoFirstNote = 48;
+
 	/** Its ladder down to the water (the ships at the pier have their gangplanks from their own classes) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	TObjectPtr<UStaticMesh> Ladder;

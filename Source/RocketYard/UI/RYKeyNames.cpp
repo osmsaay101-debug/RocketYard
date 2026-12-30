@@ -36,6 +36,9 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/SeaShark.h"
+#include "Activities/DartBoard.h"
+#include "Activities/Instrument.h"
+#include "Activities/ShipSeats.h"
 #include "WorkStations/ToolBench.h"
 #include "WorkStations/Tuktuk.h"
 
@@ -50,6 +53,7 @@ namespace KeyNames
 	const TArray<FKind>& Kinds()
 	{
 		static const TArray<FKind> List = {
+			{ ADartBoard::StaticClass(), TEXT("Dart Tahtası") },
 			{ AOkeyTable::StaticClass(), TEXT("Okey Masası") },
 			{ APistiTable::StaticClass(), TEXT("Kart Masası") },
 			{ AArmWrestleTable::StaticClass(), TEXT("Bilek Güreşi") },
@@ -122,6 +126,14 @@ FString RYKeyMarks::NameOf(const FHitResult& Hit, const FString& Line)
 		case EDormFixture::Paper:  return TEXT("Tuvalet Kağıdı");
 		default:                   return FString();
 		}
+	}
+	if (const ARYInstrument* Instrument = Cast<ARYInstrument>(Thing))
+	{
+		return Instrument->GetKind() == ERYInstrument::Piano ? TEXT("Piyano") : TEXT("Bağlama");
+	}
+	if (const AShipSeats* Seats = Cast<AShipSeats>(Thing))
+	{
+		return IInteractableInterface::Execute_GetUseKind(Seats, nullptr, Hit) == ERYUse::Ride ? TEXT("Koltuk") : TEXT("Dürbün");
 	}
 	if (const AGymStation* Station = Cast<AGymStation>(Thing))
 	{

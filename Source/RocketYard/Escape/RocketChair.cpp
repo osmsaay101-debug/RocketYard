@@ -20,7 +20,7 @@ namespace
 	// The eight looks: a model and one of its two paints (as in Tools/UE5/view_rocket_g53.py)
 	enum { Wood, Fold, Plastic, School };
 	struct FLook { int32 Model; bool bOther; };
-	const FLook Looks[ARocketSiteBase::MaxSeats] = { { Wood, false }, { School, true }, { Plastic, false }, { Fold, false }, { School, false }, { Wood, true }, { Plastic, false }, { Fold, true } };
+	const FLook ChairLooks[ARocketSiteBase::MaxSeats] = { { Wood, false }, { School, true }, { Plastic, false }, { Fold, false }, { School, false }, { Wood, true }, { Plastic, false }, { Fold, true } };
 
 	// Before the belly of the one who carries it (from the middle of his capsule), its back to him
 	const FVector HeldAt(62.f, 0.f, -55.f);
@@ -107,7 +107,7 @@ void ARocketChair::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 
 void ARocketChair::OnRep_Look()
 {
-	const FLook& Mine = Looks[FMath::Min<int32>(Look, UE_ARRAY_COUNT(Looks) - 1)];
+	const FLook& Mine = ChairLooks[FMath::Min<int32>(Look, UE_ARRAY_COUNT(ChairLooks) - 1)];
 	Body->SetStaticMesh(Models[Mine.Model]);
 	Body->SetMaterial(0, Mine.bOther ? OtherPaint[Mine.Model].Get() : nullptr); // null = the model's own
 	if (URYTactileFX::ShowsCosmetics(this))

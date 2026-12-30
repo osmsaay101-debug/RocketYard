@@ -2,6 +2,8 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Activities/CasinoGame.h"
 #include "Activities/DiceDealer.h"
+#include "Activities/Instrument.h"
+#include "Activities/ShipSeats.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/RYLookTypes.h"
 #include "Engine/StaticMesh.h"
@@ -48,6 +50,8 @@ void ACasinoShipBase::BeginPlay()
 	if (HasAuthority() && HasShip())
 	{
 		ACasinoGame::SpawnAll(*this);
+		AShipSeats::SpawnFor(this, TEXT("Casino")); // G-332: the chairs, sofas and stools that belong to no game
+		ARYInstrument::SpawnPiano(this, TEXT("Casino")); // G-333
 	}
 	for (const AActor* Piece : Voyage->GetBoatActors())
 	{

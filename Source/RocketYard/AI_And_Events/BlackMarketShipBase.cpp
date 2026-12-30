@@ -1,4 +1,5 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
+#include "Activities/ShipSeats.h"
 #include "AI_And_Events/DockNpc.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/COMP_Trader.h"
@@ -111,6 +112,7 @@ void ABlackMarketShipBase::BeginPlay()
 	FTransform Place(FRotator(0.f, StallYaw, 0.f), StallOnDeck);
 	if (const FRYShipFitRow* Fit = Voyage->FitOut(TEXT("BlackMarket")))
 	{
+		AShipSeats::SpawnFor(this, TEXT("BlackMarket")); // G-330: its chairs and the binoculars (the server only)
 		// G-50: this actor stands where the smuggler's feet are; the counter is part of the ship
 		Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
 		SmugglerMesh->SetRelativeLocation(FVector::ZeroVector);

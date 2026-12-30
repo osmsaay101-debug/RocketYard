@@ -360,6 +360,20 @@ def wood_chair(k, c, yaw, tint=DARKW, seat=BURG, back=0.92):
     a.pipe([(-0.19, 0.19, 0.2), (0.19, 0.19, 0.2)], 0.010, VARNISH, tint, 5)
 
 
+class gone:
+    """G-331, no money on the tables: what is built inside is taken out of the model again. It is still built first, so that every random
+    number after it, and with it the look of everything else, stays exactly as it was."""
+    def __init__(self, k):
+        self.k = k
+
+    def __enter__(self):
+        self.n = len(self.k.v), len(self.k.f)
+
+    def __exit__(self, *a):
+        k, (nv, nf) = self.k, self.n
+        del k.v[nv:], k.uv[nv:], k.uv1[nv:], k.col[nv:], k.f[nf:], k.slot[nf:], k.smooth[nf:]
+
+
 def cash(a, c, yaw=0.0, n=1, tint=lin("#6FA36A", 1.2)):
     """Bundles of notes, n high."""
     b = a.at(c, yaw)
@@ -526,6 +540,7 @@ def shots(s, prefix, views, man, night=()):
 Z, CEIL, UP = 1.45, 3.87, 4.03
 GAP = (3.10, 4.60)
 POSTS = []                                                       # posts of the openings, filled by hull()
+SEATS = Seats()                                                  # G-331: where one can sit, filled by salon() and decks()
 
 
 def hull(h):
@@ -793,13 +808,14 @@ def salon(i):
         d.lathe([(0.045, 0.10), (0.045, 0.16), (0.028, 0.20), (0.036, 0.45), (0.028, 0.74), (0.045, 0.78), (0.045, 0.86)], (0.31, y, 0), VARNISH, MAHO, 10)
     top = 0.972
     banker_lamp(d, (-0.05, 0.74, top), 10)
-    c = d.at((0.08, -0.56, top), 100)                              # briefcase full of notes, open
+    c = d.at((0.08, -0.56, top), 100)                              # briefcase, open; G-331: its notes are gone
     c.box((0, 0, 0.045), (0.50, 0.34, 0.09), VARNISH, DARKW, bevel=0.01)
     c.box((0, 0.195, 0.23), (0.50, 0.05, 0.34), VARNISH, DARKW, rot=(-0.22, 0, 0), bevel=0.01)
     c.box((0, 0.165, 0.23), (0.46, 0.012, 0.30), FABRIC, BURG, rot=(-0.22, 0, 0), bevel=0)
-    for x in range(3):
-        for y in range(4):
-            cash(c, (-0.155 + 0.155 * x, -0.12 + 0.078 * y, 0.075), 0, 1 + (r.random() < 0.6))
+    with gone(i):
+        for x in range(3):
+            for y in range(4):
+                cash(c, (-0.155 + 0.155 * x, -0.12 + 0.078 * y, 0.075), 0, 1 + (r.random() < 0.6))
     d.box((-0.16, 0.30, top + 0.03), (0.16, 0.24, 0.06), VARNISH, OAK, bevel=0.008)                 # cigar box
     for q in range(5):
         d.rod([(-0.21 + 0.024 * q, 0.22, top + 0.066), (-0.21 + 0.024 * q, 0.36, top + 0.066)], 0.010, FABRIC, lin("#6B3F20", 1.2), 6)
@@ -812,8 +828,9 @@ def salon(i):
     p.rod([(0, -0.10, 0.135), (0, -0.05, 0.155), (0, 0.05, 0.155), (0, 0.10, 0.135)], 0.018, VARNISH, LACQ, 7)
     for s in (-1, 1):
         p.lathe([(0.035, 0), (0.03, 0.03), (0, 0.035)], (0, s * 0.11, 0.095), VARNISH, LACQ, 9)
-    for q in range(5):
-        cash(d, (0.22 - 0.02 * (q % 2), 0.05 + 0.09 * q - 0.0, top), 90 + r.uniform(-14, 14), 1 + q % 3)
+    with gone(i):                                                # G-331: no notes on the desk
+        for q in range(5):
+            cash(d, (0.22 - 0.02 * (q % 2), 0.05 + 0.09 * q - 0.0, top), 90 + r.uniform(-14, 14), 1 + q % 3)
     ingot(d, (0.20, -0.92, top), 90)
     ingot(d, (0.11, -0.92, top), 90)
     ingot(d, (0.155, -0.92, top + 0.042), 80)
@@ -870,8 +887,12 @@ def salon(i):
     # ---- sofa, violin case with a surprise, radio cabinet along the right wall
     n = club_chair(i, (1.38, -2.02, Z), 90, BURG, seats=2, w=0.92)
     i.solid((1.38, -2.06, Z + 0.4), (n, 0.80, 0.8))
-    v = At(i, (1.15, -1.90, Z + 0.47), 12)
+    SEATS.on((-2.62, 0.45, Z), -30, 0.08, 0, 0, 0.45)             # G-331: the armchair behind the desk, the two places of the sofa
+    for q in (-1, 1):
+        SEATS.on((1.38, -2.02, Z), 90, 0.08, q * (n - 0.36) / 4, 0, 0.45)
+    v = At(i, (0.12, -2.12, Z + 0.004), 98)                        # G-331: it lay on the sofa; now on the floor beside it, so one can sit there
     violin_case(v, open_=True)
+    i.solid((0.15, -2.12, Z + 0.2), (0.50, 0.84, 0.4))
     c = At(i, (-0.55, -2.22, Z), 90)
     c.box((0, 0, 0.42), (0.80, 0.44, 0.84), VARNISH, MAHO, bevel=0.03)
     c.box((0, 0.225, 0.52), (0.60, 0.02, 0.44), FABRIC, OAK, bevel=0)
@@ -899,19 +920,21 @@ def salon(i):
             u.box((0, 0, 0), (0.085, 0.058, 0.001), FABRIC, PAPER if q % 2 else BURG, bevel=0)
             if q % 2:
                 u.disc((0.02, 0.0, 0.0008), 0.010, 0.013, FABRIC, BURG if m % 2 else LACQ, seg=6)
-    for q, (x, y, n_, ti) in enumerate(((0.10, 0.02, 6, BURG), (0.05, -0.08, 4, LACQ), (-0.05, 0.03, 8, lin("#2A5A8A", 1.3)), (-0.09, -0.06, 3, CREAM), (0.02, 0.10, 5, GOLD), (0.26, -0.22, 7, BURG), (-0.28, 0.2, 5, LACQ))):
-        for m in range(n_):
-            t.lathe([(0.021, 0), (0.021, 0.007), (0, 0.007)], (x + r.uniform(-0.003, 0.003), y + r.uniform(-0.003, 0.003), 0.772 + 0.0075 * m), PAINT, ti, 6)
-    cash(t, (-0.02, -0.02, 0.772), 30, 2)
+    with gone(i):                                                # G-331: the stacks of chips and the notes are off the table; cards, bottle and glasses stay
+        for q, (x, y, n_, ti) in enumerate(((0.10, 0.02, 6, BURG), (0.05, -0.08, 4, LACQ), (-0.05, 0.03, 8, lin("#2A5A8A", 1.3)), (-0.09, -0.06, 3, CREAM), (0.02, 0.10, 5, GOLD), (0.26, -0.22, 7, BURG), (-0.28, 0.2, 5, LACQ))):
+            for m in range(n_):
+                t.lathe([(0.021, 0), (0.021, 0.007), (0, 0.007)], (x + r.uniform(-0.003, 0.003), y + r.uniform(-0.003, 0.003), 0.772 + 0.0075 * m), PAINT, ti, 6)
+        cash(t, (-0.02, -0.02, 0.772), 30, 2)
     i.bottle(t.p((0.30, 0.18, 0.772)), 0.27, BOTTLES[1], 0.04, label=PAPER)
     for q in ((0.22, 0.30), (-0.30, -0.15)):
         t.lathe([(0.024, 0), (0.03, 0.08), (0.027, 0.08), (0.02, 0.02), (0, 0.02)], (*q, 0.772), GLASS, (0.70, 0.48, 0.25), 8)
     for w in (75, 165, -70):
         q = math.radians(w)
         wood_chair(i, (1.42 + 0.76 * math.cos(q), 1.42 + 0.76 * math.sin(q), Z), w + 180, DARKW, BURG)
+        SEATS.on((1.42 + 0.76 * math.cos(q), 1.42 + 0.76 * math.sin(q), Z), w + 180, 0.03, 0, 0, 0.51)
     i.solid((1.42, 1.50, Z + 0.4), (1.15, 1.50, 0.8))
-    # hat left on a chair
-    u = At(i, (1.42 + 0.76 * math.cos(math.radians(165)), 1.42 + 0.76 * math.sin(math.radians(165)), Z + 0.51))
+    # hat left on the table (G-331: it lay on a chair, where one sits now)
+    u = At(i, (1.38, 1.44, Z + 0.773))
     fedora(u, LACQ, BURG)
     # ---- book case on the left wall
     k = At(i, (-1.15, 2.42, Z), 180)
@@ -1027,6 +1050,8 @@ def decks(i):
     # aft deck to port: two armchairs, table with champagne
     club_chair(i, (-7.35, 1.35, Z), -10, lin("#D8C9A2", 1.2), 0.80)
     club_chair(i, (-5.75, 1.75, Z), 190, lin("#D8C9A2", 1.2), 0.80)
+    SEATS.on((-7.35, 1.35, Z), -10, 0.08, 0, 0, 0.45)
+    SEATS.on((-5.75, 1.75, Z), 190, 0.08, 0, 0, 0.45)
     i.solid((-7.35, 1.35, Z + 0.4), (0.8, 0.8, 0.8))
     i.solid((-5.75, 1.75, Z + 0.4), (0.8, 0.8, 0.8))
     t = At(i, (-6.55, 1.62, Z))
@@ -1052,7 +1077,7 @@ def decks(i):
     i.solid((-5.35, -2.15, Z + 0.33), (0.5, 0.5, 0.66))
     lifebuoy(i, (-3.46, 0.26 - 0.02, Z + 1.62), (-1, 0, 0), 0.26, BURG) if False else None
     lifebuoy(i, (-3.46, -0.62, Z + 1.55), (-1, 0, 0), 0.30, BURG)
-    # ---- upper deck: loungers, table where money is counted
+    # ---- upper deck: loungers, table (G-331: the money that was counted on it is gone, the bag beside it stays)
     for y in (0.95, 1.95):
         a = At(i, (-2.75, y, UP), 0)
         for s in (-1, 1):
@@ -1066,11 +1091,14 @@ def decks(i):
         for q in range(3):
             a.box((-0.60 + 0.35 * q, 0, 0.386), (0.10, 0.565, 0.012), FABRIC, BURG, bevel=0)
         i.solid((-2.75, y, UP + 0.3), (1.5, 0.64, 0.6))
+        sd = 1 if y > 1.5 else -1                                # one sits across it, the feet on the deck: the outer one looks to the sea, the inner one to the deck
+        SEATS.on((-2.75, y, UP), 0, -0.22, -0.08 * sd, 90 * sd, 0.39)
     a = At(i, (-1.35, 1.50, UP))
     a.lathe([(0.20, 0), (0.20, 0.03), (0.04, 0.06), (0.035, 0.52), (0.10, 0.56)], (0, 0, 0), BRASS, GOLD, 12)
     a.lathe([(0, 0.56), (0.34, 0.56), (0.36, 0.575), (0.34, 0.59), (0, 0.59)], (0, 0, 0), VARNISH, MAHO, 20)
-    for q in range(6):
-        cash(a, (0.17 * math.cos(q * 1.05), 0.17 * math.sin(q * 1.05), 0.59), q * 50, 2 + q % 4)
+    with gone(i):                                                # G-331: nothing is counted on it any more
+        for q in range(6):
+            cash(a, (0.17 * math.cos(q * 1.05), 0.17 * math.sin(q * 1.05), 0.59), q * 50, 2 + q % 4)
     i.solid((-1.35, 1.50, UP + 0.3), (0.66, 0.66, 0.6))
     money_bag(a, (0.42, 0.42, 0), 1.0, yaw=-60)
     cowl(i, (-0.35, 1.95, UP), 0, 0.12, 0.72, LACQ)
@@ -1100,6 +1128,7 @@ def decks(i):
     st.lathe([(0.17, 0), (0.17, 0.03), (0.03, 0.05), (0.03, 0.62), (0.12, 0.64)], (0, 0, 0), BRASS, GOLD, 12)
     st.cushion((0, 0, 0.69), (0.38, 0.38, 0.11), FABRIC, BURG, seg=4)
     i.solid((0.95, 0.88, UP + 0.35), (0.4, 0.4, 0.7))
+    SEATS.add(0.95, 0.88, UP, 0, 0.745, "Bar")                    # high stool in the wheelhouse, he looks ahead
     c = At(i, (1.30, 0, UP + 2.42))
     c.lathe([(0.10, 0), (0.10, -0.03), (0.05, -0.05)], (0, 0, 0), BRASS, GOLD, 12)
     c.lathe([(0.14, -0.05), (0.13, -0.10), (0.07, -0.14), (0, -0.15)], (0, 0, 0), GLOW, lin("#FFD9A0"), 12)
@@ -1198,12 +1227,13 @@ def main():
     s.walk("upper", pier + [(2.4, -0.50), (0.2, 0.10), (-0.5, 1.30), (-2.6, 1.65), (-3.4, 1.65), (-4.4, 1.0), (-4.8, 0.0), (-7.4, -0.4), (-7.5, -1.78), (-6.9, -1.78), (-3.5, -1.78), (-2.6, -1.4), (-0.8, -1.0), (-0.3, 0.0), (0.9, 0.0)])
     s.walk("bow", pier + [(3.9, 1.2), (5.0, 1.45), (6.2, 1.15)])
     s.walk("other_side", pier + [(3.85, 2.0), (3.85, 3.6)], must_fail=True)
+    s.extra(seats=SEATS.check())
     fast = "fast" in sys.argv
     dark_glass(h)
     s.finish(8 if fast else 20)
     e = Z + 1.62
     shots(s, "mafia", [("out", (13.5, -12.5, 6.5), (0.6, 0, 2.4), 38), ("other", (-14, 11.5, 7.5), (-0.6, 0, 2.6), 38), ("side", (0, -24, 4.2), (0.2, 0, 3.2), 42), ("door", (2.1, -0.5, e), (-1.6, -0.1, Z + 1.05), 19),
-                       ("trader", (0.35, -0.40, e), (-2.0, -0.42, Z + 1.05), 22), ("corner", (-2.6, 1.9, e + 0.2), (1.6, -0.4, Z + 0.7), 19), ("upper", (-3.4, -2.2, UP + 1.75), (0.6, 0.5, UP + 0.8), 20), ("wheel", (0.35, -0.3, UP + 1.62), (2.4, 0.2, UP + 1.0), 18),
+                       ("trader", (0.35, -0.40, e), (-2.0, -0.42, Z + 1.05), 22), ("corner", (-2.6, 1.9, e + 0.2), (1.6, -0.4, Z + 0.7), 19), ("table", (-0.5, 0.1, e + 0.35), (1.5, 1.5, Z + 0.65), 20), ("upper", (-3.4, -2.2, UP + 1.75), (0.6, 0.5, UP + 0.8), 20), ("wheel", (0.35, -0.3, UP + 1.62), (2.4, 0.2, UP + 1.0), 18),
                        ("aft", (-3.7, 0.4, e + 0.1), (-7.2, -0.3, Z + 0.7), 19), ("fore", (7.4, -1.0, e + 0.2), (2.4, 0, Z + 1.1), 22), ("night", (13.0, -11.0, 5.0), (0.6, 0, 2.6), 36), ("salon_n", (2.1, 0.0, e), (-1.6, -0.3, Z + 1.05), 19)],
           [(-2.02, -0.40, Z), (3.85, 0.9, Z), (-4.6, 0.4, Z), (-0.5, -1.9, UP)], night=("night", "salon_n"))
 
