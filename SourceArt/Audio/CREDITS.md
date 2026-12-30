@@ -199,3 +199,11 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Canteen/SFX_Smoke_Draw.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
 | `Canteen/SFX_Smoke_Blow_01.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
 | `Canteen/SFX_Smoke_Blow_02.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
+| `Casino/SFX_Casino_Win.wav` | küçük kazanma.mp3 — kaynak sayfası bekleniyor |
+| `Casino/SFX_Casino_Jackpot.wav` | büyük ikramiye.mp3 — kaynak sayfası bekleniyor |
+| `Club/SFX_Club_Pour.wav` | doldurma.mp3 — kaynak sayfası bekleniyor |
+| `Club/SFX_Club_CoinJingle.wav` | bozuk para.mp3 — kaynak sayfası bekleniyor |
+| `Player/SFX_SoilVacuum_Start.wav` | toprak süpürgesi.mp3 — kaynak sayfası bekleniyor |
+| `Player/SFX_SoilVacuum_Motor_Loop.wav` | toprak süpürgesi.mp3 — kaynak sayfası bekleniyor |
+| `Player/SFX_SoilVacuum_Stop.wav` | toprak süpürgesi.mp3 — kaynak sayfası bekleniyor |
+| `Escape/SFX_Rocket_Crash.wav` | roket çakılması.mp3 — kaynak sayfası bekleniyor |

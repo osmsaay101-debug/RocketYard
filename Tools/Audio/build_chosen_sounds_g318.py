@@ -31,8 +31,8 @@ def G(src, start, end, seconds, grain=0.24):  # a longer loop out of a short eve
     return dict(src=src, how="grains", start=start, end=end, seconds=seconds, grain=grain)
 
 
-def L(src, start, seconds, fade=0.4, even=0.0):  # a loop; even: seconds over which its loudness is levelled
-    return dict(src=src, how="loop", start=start, seconds=seconds, fade=fade, even=even)
+def L(src, start, seconds, fade=0.4, even=0.0, gain=0):  # a loop; even: seconds over which its loudness is levelled
+    return dict(src=src, how="loop", start=start, seconds=seconds, fade=fade, even=even, gain=gain)
 
 
 STONE = "015_Foley_Footsteps_Asphalt_Boot_Walk_Fast_Run_Jog_Close.wav"
@@ -128,6 +128,12 @@ JOBS = {
     "Canteen/SFX_Lighter_Strike_01": P("sigara.mp3", 3.3, 3.6), "Canteen/SFX_Lighter_Strike_02": P("sigara.mp3", 1.6, 1.85),
     "Canteen/SFX_Smoke_Draw": G("sigara.mp3", 4.9, 5.7, 2.4),
     "Canteen/SFX_Smoke_Blow_01": P("sigara.mp3", 6.85, 8.75, out=0.8), "Canteen/SFX_Smoke_Blow_02": P("sigara.mp3", 6.85, 8.75, 0.93, 0.8),
+    "Casino/SFX_Casino_Win": P("küçük kazanma.mp3", 0.03, 2.3, out=1.1, gain=2), "Casino/SFX_Casino_Jackpot": P("büyük ikramiye.mp3", 0.03, 4.2, out=1.8, gain=5),
+    "Club/SFX_Club_Pour": P("doldurma.mp3", 0.0, 2.1, out=0.2), "Club/SFX_Club_CoinJingle": P("bozuk para.mp3", 0.08, 1.05, out=0.2, gain=2),
+    # the recording holds only the motor: the soil in the hose (SFX_SoilVacuum_Soil_Loop) stays the old one
+    "Player/SFX_SoilVacuum_Start": P("toprak süpürgesi.mp3", 0.08, 0.8, out=0.1, gain=-5), "Player/SFX_SoilVacuum_Motor_Loop": L("toprak süpürgesi.mp3", 3.0, 4.0, 0.4, 0.5, -5),
+    "Player/SFX_SoilVacuum_Stop": P("toprak süpürgesi.mp3", 10.2, 13.0, out=1.4, gain=-5),
+    "Escape/SFX_Rocket_Crash": P("roket çakılması.mp3", 0.04, 2.0, out=0.5, gain=-2),
     "Escape/SFX_Rocket_Explosion": P("BigExplosion02.wav", 0.0, 7.0, out=2.0),
     "Escape/SFX_Rocket_Alarm": P("Bluezone_BC0243_cockpit_alarm_006.wav", 0.0, 0.4, out=0.04),
 }
