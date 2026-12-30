@@ -65,7 +65,7 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 		Post->SetUsingAbsoluteLocation(true);
 		Post->SetUsingAbsoluteRotation(true);
 		Post->SetUsingAbsoluteScale(true);
-		Post->SetRelativeLocation(FVector(3100.f, -14305.f + (i ? 79.f : -79.f), 399.f));
+		Post->SetRelativeLocation(FVector(3100.f, -14305.f + (i ? 79.f : -79.f), 401.f));
 		Post->SetStaticMesh(PostFinder.Object);
 		Post->SetCollisionProfileName(TEXT("BlockAll"));
 		Post->CanCharacterStepUpOn = ECB_No;
