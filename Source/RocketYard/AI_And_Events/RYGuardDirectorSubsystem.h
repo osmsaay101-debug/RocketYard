@@ -24,7 +24,6 @@ enum class EContrabandPocketResult : uint8
  *  - Evaluates 3-tier guard reaction when a prisoner pockets contraband (no 2D choice popup).
  *  - Daytime: sends the road's guard from one work place to the next (G-171), each visit followed by a break somewhere else.
  *  - Night: tracks a Menace Gauge (0..100) outside the safe dorm pier and cellblock; if high for too long, pulls the guard away to avoid camping.
- *  - Tracks fuse-box sabotage count so guards inspect the fuse box more often after 2+ sabotages.
  */
 UCLASS()
 class ROCKETYARD_API URYGuardDirectorSubsystem : public UWorldSubsystem
@@ -53,14 +52,8 @@ public:
 	/** Whatever was heard there is forgotten, and nobody comes for a while */
 	void HushNoise(const FVector& Where);
 
-	/** Server: records that a player sabotaged the X-ray fuse box. */
-	static void NotifyFuseBoxSabotaged(UWorld* World);
-
 	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
 	float GetMenaceGauge() const { return MenaceGauge; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
-	int32 GetFuseSabotageCount() const { return FuseSabotageCount; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
 	EContrabandPocketResult GetLastPocketResult() const { return LastPocketResult; }
@@ -75,8 +68,6 @@ private:
 	void TickDirector();
 	void TickDayWatch(float DeltaSeconds);
 	void TickNightMenace(float DeltaSeconds);
-	void TickFuseHabit(float DeltaSeconds);
-	/** G-143: whoever is at 100 has a guard at his side */
 
 	FTimerHandle DirectorTimerHandle;
 
@@ -98,9 +89,6 @@ private:
 	float MenaceHighDuration = 0.f;
 
 	UPROPERTY(Transient)
-	int32 FuseSabotageCount = 0;
-
-	UPROPERTY(Transient)
 	EContrabandPocketResult LastPocketResult = EContrabandPocketResult::Clean;
 
 	UPROPERTY(Transient)
@@ -112,5 +100,4 @@ private:
 	float NextDayWatchTimer = 25.f;
 	/** G-171: when each area of RYGuardWays had its last visit */
 	TArray<double> LastVisits;
-	float NextFuseInspectTimer = 20.f;
 };

@@ -216,5 +216,20 @@ protected:
 	bool bDoorSoundStateKnown = false;
 	bool bDoorSoundLocked = false;
 
+	/** G-329, every machine: the leaf rolls along its rail towards where bLocked wants it; 0 = shut */
+	void MoveDoor(float DeltaSeconds);
 	float DoorSlide = 130.f;
+	float DoorSpeed = 0.f;
+	bool bDoorPlaced = false;
+
+	/** The rail over the doorway and the guide on the floor */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> RailMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
+
+	/** Stops bodies in the doorway from the moment the door is locked */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UBoxComponent> ShutBox;
 };

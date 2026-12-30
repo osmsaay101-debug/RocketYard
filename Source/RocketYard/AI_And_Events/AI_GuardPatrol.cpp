@@ -1797,7 +1797,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 		TEXT("Gardiyan: Kotanı doldur, akşam rahat edersin."),
 		TEXT("Gardiyan: Balıkların içi kontrol edilmiyor... Yani, ediliyor! İşine bak."),
 		TEXT("Gardiyan: Gece yoklama var. Yatağından kaçanı hücreye atarım."),
-		TEXT("Gardiyan: O sigorta kutusu yine atarsa ben tamir edeceğim. Of."),
+		TEXT("Gardiyan: X-ray öterse kıpırdama, üstünü ben ararım."),
 		TEXT("Gardiyan: Bilek güreşi platformunda kimin kolu daha sağlam, göreceğiz."),
 	};
 	const bool bChats = FallForTrick(EGuardTrick::Talk, Prisoner, Prisoner->GetActorLocation()); // G-171

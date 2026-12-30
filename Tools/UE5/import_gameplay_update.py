@@ -1,5 +1,5 @@
 """Import the reaction clips and gameplay props built by Tools/Blender/build_reaction_anims.py and build_gameplay_props.py.
-SM_SolitaryDoor has its own script: import_solitary_door_g301.py.
+SM_SolitaryDoor has its own script: import_solitary_door_g329.py.
 
 Run with the editor closed:
 UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_gameplay_update.py

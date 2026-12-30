@@ -18,7 +18,6 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/DormEscapePoster.h"
-#include "AI_And_Events/XRayFuseBox.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/HitResult.h"
 #include "Escape/RocketChair.h"
@@ -66,7 +65,6 @@ namespace KeyNames
 			{ ADormBridgeGate::StaticClass(), TEXT("Köprü Kapısı") },
 			{ ADormWallSheet::StaticClass(), TEXT("Sac") },
 			{ ADormEscapePoster::StaticClass(), TEXT("Poster") },
-			{ AXRayFuseBox::StaticClass(), TEXT("Sigorta Kutusu") },
 			{ ARocketChair::StaticClass(), TEXT("Sandalye") },
 			{ ARocketDelivery::StaticClass(), TEXT("Yük") },
 			{ ARocketLaunchButton::StaticClass(), TEXT("Kalkış Düğmesi") },

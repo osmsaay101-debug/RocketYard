@@ -1,15 +1,18 @@
 """
-G-301: SM_SolitaryDoor again, the barred door of a cell, made with the kit, the paint and the material of the cell block round it
-(build_dorm_cellblock_g47.py: slot DormB_Steel, colour of the paint and occlusion in the vertex colour, UV0 in metres).
+G-329: the barred door of a cell as a sliding door: it hangs on two wheels from a rail over the doorway and stands, when it is open, in front of
+the fixed bars beside it. Made with the kit, the paint and the material of the cell block round it (build_dorm_cellblock_g47.py: slot DormB_Steel,
+colour of the paint and occlusion in the vertex colour, UV0 in metres). It takes the place of the door of G-301.
 
-  SourceArt/Art/Props/Gameplay/SM_SolitaryDoor.fbx               near
-  SourceArt/Art/Props/Gameplay/SM_SolitaryDoor_LOD1..2.fbx       farther
+  SourceArt/Art/Props/Gameplay/SM_SolitaryDoor(_LOD1..2).fbx         the leaf
+  SourceArt/Art/Props/Gameplay/SM_SolitaryDoorRail(_LOD1).fbx        rail, brackets and floor guide; they never move
+  SourceArt/Art/Props/Gameplay/SM_SolitaryDoorWheel(_LOD1).fbx       one wheel, the axle in the origin along x
 
-Metres, Z up. Blender (x, y, z) -> Unreal (x, -y, z). Hinge at the origin, the leaf along +Y; -x is the inside of the cell.
-The outer size is that of the first door: x +-0.083, y 0..1.36, z 0..2.20. It slides in front of the fixed bars, nothing may stand out farther.
-On the inside ASolitaryCell hangs SM_Lock_Case at (-0.21, 1.10, 1.08); its plate ends 8 cm before the leaf's middle, on the lock's housing.
+Metres, Z up. Blender (x, y, z) -> Unreal (x, -y, z). x points out of the cell. In the places of ASolitaryCell::GetDoorPlace the fixed bars stand
+at x -0.10 (their post reaches to -0.055, the kerb under them to 0.0), the opening goes from y -0.115 to 1.13, the beam's lip is at z 2.36 and the
+number plate hangs down to z 2.26. The leaf stands at x 0.07 and covers y -0.17..1.21; it slides by 1.30 to larger y (cells 1 to 4: turned round,
+moved by 0.32, and the other way).
 
-  blender -b --factory-startup --python-exit-code 1 -P Tools/Blender/build_solitary_door_g301.py
+  blender -b --factory-startup --python-exit-code 1 -P Tools/Blender/build_solitary_door_g329.py
 """
 import math
 import os
@@ -24,10 +27,12 @@ from mathutils import noise  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 NAME = "SM_SolitaryDoor"
-NEAR = os.path.join(block.ROOT, "SourceArt", "Art", "Props", "Gameplay", NAME + ".fbx")
-FAR = os.path.join(block.ROOT, "SourceArt", "Art", "Props", "Gameplay", NAME + "_LOD%d.fbx")
-W, H, OUT = 1.36, 2.20, 0.083
-STILE, RAILS = 0.075, (0.78, 1.64)                                                 # the flat bars at the height of those of the fixed bars
+FOLDER = os.path.join(block.ROOT, "SourceArt", "Art", "Props", "Gameplay")
+W, H, OUT = 1.38, 2.02, 0.083
+AT = V((0.07, -0.17, 0.025))                                                       # where the leaf's corner stands when the door is shut
+HANGERS, AXLE, WHEEL = (0.235, 1.145), 2.170, 0.045                                # y in the leaf; height of the axles over the floor
+TRACK = (-0.19, 2.55)                                                              # y from end to end
+STILE, RAILS = 0.075, (0.755, 1.615)                                                 # the flat bars at the height of those of the fixed bars
 LOCK = (1.015, 1.345, 0.90, 1.24)                                                  # y and z of the lock's housing
 SLOT = (0.36, 0.80, 0.98, 1.16)                                                    # the opening for the plate of food
 LEAF = tuple(c * 0.92 for c in DOOR)
@@ -57,16 +62,16 @@ def door(lod):
     n = 8
     ys = [STILE + (W - 2 * STILE) * (b + 1) / (n + 1) for b in range(n)]
     for i, y in enumerate(ys):
-        zs = [0.09, 0.30, 0.55, 0.74, 0.82, 1.05, 1.32, 1.60, 1.68, 1.90, 2.11] if near else [0.09, 0.78, 1.64, 2.11] if mid else [0.09, 2.11]
+        zs = [0.09, 0.30, 0.55, 0.715, 0.795, 1.05, 1.32, 1.575, 1.655, 1.80, 1.93] if near else [0.09, 0.755, 1.615, 1.93] if mid else [0.09, 1.93]
         cut = SLOT[0] < y < SLOT[1]
-        for a, b in ((0.09, SLOT[2]), (SLOT[3], 2.11)) if cut else ((0.09, 2.11),):
+        for a, b in ((0.09, SLOT[2]), (SLOT[3], 1.93)) if cut else ((0.09, 1.93),):
             run = [a] + [z for z in zs if a + 0.02 < z < b - 0.02] + [b]
             k.pipe([(0, y + (0.0025 * math.sin(3 * z + i) if near else 0), z) for z in run], 0.0195, tint=BARS, seg=8)
         for z in RAILS if near else ():                                            # a weld round the bar, a rivet through both
             for s in (-1, 1):
                 k.pipe([(0, y, z + s * 0.030), (0, y, z + s * 0.040)], 0.027, tint=GREY, seg=8, r2=0.021)
                 k.bolt((s * 0.0325, y, z), (s, 0, 0), 0.012, GREY, 6)
-        for z, s in ((0.09, 1), (2.11, -1)) if near else ():
+        for z, s in ((0.09, 1), (1.93, -1)) if near else ():
             k.pipe([(0, y, z), (0, y, z + s * 0.012)], 0.028, tint=GREY, seg=8, r2=0.021)
     for z in RAILS:
         k.box((0, W / 2, z), (0.065, W - 2 * STILE, 0.060), STEEL, FRAME, bevel=0.005, skip="yY")
@@ -130,17 +135,75 @@ def door(lod):
             k.pipe([(0.067, 1.245, z), (0.0725, 1.245, z)], 0.019, tint=GREY, seg=10, caps=True, r2=0.016)
         for z in (1.03, 1.11):                                                     # the bolt that goes into the post, in its two guides
             k.box((0, W - 0.004, z), (0.034, 0.008, 0.030), STEEL, ZINC, bevel=0.002, skip="y")
-    # hinges: knuckles on the inside edge, straps over the leaf
-    for z in (0.52, 1.36, 1.93):
-        for s in (-1, 1):
-            k.box((s * 0.0385, 0.150, z), (0.007, 0.250, 0.052), STEEL, FRAME, bevel=0.0025)
-            for y in (0.075, 0.150, 0.240):
-                k.bolt((s * 0.042, y, z), (s, 0, 0), 0.0125, GREY, 6)
+    # what it hangs on: a strap up from the top rail on the outside, a plate behind it
+    for y in HANGERS:
+        top = AXLE - AT.z
+        k.box((0.0385, y, H - 0.075), (0.008, 0.150, 0.110), STEEL, FRAME, bevel=0.0025)
+        k.box((0.0465, y, (H - 0.120 + top + 0.030) / 2), (0.008, 0.060, top + 0.030 - H + 0.120), STEEL, GREY, bevel=0.0025)
+        for q in (-0.055, 0.055):
+            for z in (H - 0.105, H - 0.045):
+                k.bolt((0.0425, y + q, z), (1, 0, 0), 0.0105, ZINC, 6)
+        for z in (H - 0.095, H - 0.055):
+            k.bolt((0.0505, y, z), (1, 0, 0), 0.0105, ZINC, 6)
+        k.pipe([(-0.022, y, top), (0.056, y, top)], 0.0095, tint=ZINC, seg=8, caps=True)
         if mid:
-            for i, t in enumerate((GREY, ZINC, GREY)):
-                c = z - 0.044 + 0.030 * i
-                k.pipe([(-0.0560, 0.0245, c), (-0.0560, 0.0245, c + 0.0285)], 0.0235, tint=t, seg=10, caps=True)
-            k.pipe([(-0.0560, 0.0245, z + 0.046), (-0.0560, 0.0245, z + 0.058)], 0.012, tint=ZINC, seg=8, caps=True)
+            k.pipe([(0.050, y, top), (0.060, y, top)], 0.017, tint=ZINC, seg=6, caps=True)
+    # the shoes that run in the floor's guide
+    for y in (0.16, W - 0.16):
+        k.box((0, y, -0.0095), (0.012, 0.110, 0.021), STEEL, GREY, bevel=0.002)
+    return k
+
+
+def rail(lod):
+    """In the door's own place, not in the leaf's"""
+    k = block.Kit(lod)
+    k.r = random.Random(329)
+    x, (a, b) = AT.x, TRACK
+    top = AXLE - WHEEL
+    k.box((x, (a + b) / 2, top - 0.025), (0.012, b - a, 0.050), STEEL, GREY, bevel=0.003)
+    for y in (a + 0.022, b - 0.022):                                               # what stops the wheels
+        k.box((x, y, top + 0.030), (0.034, 0.030, 0.068), STEEL, FRAME, bevel=0.004)
+        k.box((x, y + (0.021 if y < 1 else -0.021), top + 0.040), (0.026, 0.012, 0.030), STEEL, DARK, bevel=0.003)
+    for y in (a + 0.075, 0.27, 1.18, 2.09, b - 0.075):                             # arms down from the beam's lip, behind the wheels
+        k.box((-0.028, y, 2.2165), (0.008, 0.050, 0.277), STEEL, FRAME, bevel=0.002)
+        k.box((-0.050, y, 2.351), (0.052, 0.090, 0.010), STEEL, FRAME, bevel=0.002)
+        k.pipe([(-0.024, y, top - 0.026), (x - 0.006, y, top - 0.026)], 0.0115, tint=ZINC, seg=8)
+        k.bolt((x + 0.006, y, top - 0.026), (1, 0, 0), 0.0125, ZINC, 6)
+        k.bolt((-0.032, y, top - 0.026), (-1, 0, 0), 0.0125, ZINC, 6)
+        for q in (-0.032, 0.032):
+            k.bolt((-0.052, y + q, 2.346), (0, 0, -1), 0.009, ZINC, 6)
+        if lod == 0:                                                               # a gusset at the knee
+            for s in (-1, 1):
+                k.poly([(-0.032, y + s * 0.004, 2.346), (-0.074, y + s * 0.004, 2.346), (-0.032, y + s * 0.004, 2.290)], STEEL, FRAME, (0, s, 0))
+            k.poly([(-0.074, y - 0.004, 2.346), (-0.074, y + 0.004, 2.346), (-0.032, y + 0.004, 2.290), (-0.032, y - 0.004, 2.290)], STEEL, FRAME, (-1, 0, -1))
+    for s in (-1, 1):                                                              # the guide on the floor: two worn bars with the groove between them
+        k.box((x + s * 0.021, (a + b) / 2, 0.000), (0.024, b - a, 0.026), STEEL, ZINC, bevel=0.004, skip="z")
+        for i in range(9 if lod == 0 else 0):
+            k.bolt((x + s * 0.021, a + 0.10 + i * (b - a - 0.20) / 8, 0.0125), (0, 0, 1), 0.006, GREY, 6)
+    k.box((x, (a + b) / 2, -0.004), (0.020, b - a, 0.012), STEEL, DARK, skip="zxX")
+    return k
+
+
+def wheel(lod):
+    """A turned wheel with a groove that sits on the rail, five holes in its web and a grease cap"""
+    k = block.Kit(lod)
+    k.r = random.Random(330)
+    seg = 24 if lod == 0 else 10
+    ring = lambda r, x: [(x, r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg)) for i in range(seg)]
+    shape = [(0.012, -0.013), (0.036, -0.013), (0.038, -0.018), (0.051, -0.018), (0.052, -0.013), (WHEEL, -0.008), (WHEEL, 0.008), (0.052, 0.013), (0.051, 0.018), (0.038, 0.018), (0.036, 0.013), (0.012, 0.013)]
+    if lod:
+        shape = [(0.004, -0.018), (0.051, -0.018), (WHEEL, 0.0), (0.051, 0.018), (0.004, 0.018)]
+    for (r0, x0), (r1, x1) in zip(shape, shape[1:]):
+        A, B, off = ring(r0, x0), ring(r1, x1), k.some()
+        for i in range(seg):
+            j, t = (i + 1) % seg, 2 * math.pi * (i + 0.5) / seg
+            n = V((-(r1 - r0), (x1 - x0) * math.cos(t), (x1 - x0) * math.sin(t)))
+            k.poly([A[i], A[j], B[j], B[i]], STEEL, ZINC if WHEEL in (r0, r1) else GREY, n, off=off)
+    for s in (-1, 1) if lod == 0 else ():
+        for i in range(5):
+            t = 2 * math.pi * i / 5
+            k.pipe([(s * 0.0128, 0.024 * math.cos(t), 0.024 * math.sin(t)), (s * 0.0133, 0.024 * math.cos(t), 0.024 * math.sin(t))], 0.0065, tint=DARK, seg=8, caps=True)
+        k.pipe([(s * 0.012, 0, 0), (s * 0.019, 0, 0)], 0.013, tint=ZINC, seg=10, caps=True, r2=0.010)
     return k
 
 
@@ -177,10 +240,11 @@ def shaded(k, rays=40, reach=0.16):
             k.col[i] = (*c[:3], max(0.12, 1 - 0.95 * hit / tot))
 
 
-def export(k, path):
+def export(k, path, name, box):
+    """box: smallest and largest corner it may reach"""
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
-    me = bpy.data.meshes.new(NAME)
+    me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in k.v], [], k.f)
     me.materials.append(bpy.data.materials.get(STEEL) or bpy.data.materials.new(STEEL))
     me.polygons.foreach_set("use_smooth", k.smooth)
@@ -190,14 +254,14 @@ def export(k, path):
     a.uv.foreach_set("vector", [q for i in li for q in k.uv[i]])
     b.uv.foreach_set("vector", [q for i in li for q in k.uv1[i]])
     co.data.foreach_set("color", [q for i in li for q in k.col[i]])
-    ob = bpy.data.objects.new(NAME, me)
+    ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
     lo, hi = ([f(v[i] for v in k.v) for i in range(3)] for f in (min, max))
-    print("[G301] LOD%d %d tris, x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f" % (k.L, k.tris(), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
-    if min(lo[0] + OUT, OUT - hi[0], lo[1], W - hi[1], lo[2], H - hi[2]) < -1e-4:
-        raise RuntimeError("the door has outgrown its size")
+    print("[G329] " + name + " LOD%d %d tris, x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f" % (k.L, k.tris(), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+    if any(lo[i] < box[0][i] - 1e-4 or hi[i] > box[1][i] + 1e-4 for i in range(3)):
+        raise RuntimeError(name + " has outgrown its size")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z", mesh_smooth_type="FACE",
                              use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=False, colors_type="LINEAR", use_triangles=True)
@@ -205,7 +269,13 @@ def export(k, path):
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    file = lambda name, lod: os.path.join(FOLDER, name + ("_LOD%d" % lod if lod else "") + ".fbx")
     for lod in (0, 1, 2):
         d = door(lod)
         shaded(d)
-        export(d, FAR % lod if lod else NEAR)
+        d.v = [p + AT for p in d.v]
+        export(d, file(NAME, lod), NAME, ((AT.x - OUT, AT.y, 0.004), (AT.x + OUT, AT.y + W, 2.225)))
+    for lod in (0, 1):
+        for name, part, box in (("Rail", rail(lod), ((-0.08, TRACK[0], -0.014), (0.11, TRACK[1], 2.357))), ("Wheel", wheel(lod), ((-0.021, -0.053, -0.053), (0.021, 0.053, 0.053)))):
+            shaded(part, reach=0.12 if name == "Rail" else 0.03)
+            export(part, file(NAME + name, lod), NAME + name, box)
