@@ -57,3 +57,63 @@ float FRYCobPull::Effort(const FCornPullRow& Rules, float Down, float Side)
 {
 	return (FMath::Max(0.f, Down) + FMath::Abs(Side) * Rules.SideShare) / FMath::Max(1.f, Rules.PullDegrees);
 }
+
+// G-341 ---------------------------------------------------------------------------------------------------------------
+
+void FRYMoleTug::Begin(const FCornPullRow& Rules, int32 Seed, float InSlack)
+{
+	*this = FRYMoleTug();
+	Dice.Initialize(Seed);
+	Rope = Rules.TugStart;
+	Slack = InSlack;
+	Beat = ERYTugBeat::Heave;
+	BeatLasts = Rules.HeaveMin;
+}
+
+void FRYMoleTug::Pull(const FCornPullRow& Rules, float Degrees)
+{
+	const float Counts = FMath::Clamp(Degrees, 0.f, Budget);
+	Budget -= Counts;
+	if (Beat != ERYTugBeat::Heave)
+	{
+		Rope += Counts / FMath::Max(1.f, Rules.TugDegrees);
+	}
+	else if (InBeat > 0.2f + Slack) // so long nobody can have seen it yet
+	{
+		Rope -= Counts / FMath::Max(1.f, Rules.TugSlipDegrees);
+	}
+}
+
+ERYTugEnd FRYMoleTug::Step(const FCornPullRow& Rules, float DeltaSeconds)
+{
+	if (Rope >= 1.f)
+	{
+		return ERYTugEnd::Won;
+	}
+	Budget = FMath::Min(Budget + Rules.TugRate * DeltaSeconds, 0.35f * Rules.TugRate); // his word comes in lumps
+	Rope -= DeltaSeconds * (Beat == ERYTugBeat::Heave ? Rules.HeaveDrift : Rules.RestDrift);
+	if (Rope <= 0.f)
+	{
+		return ERYTugEnd::Lost;
+	}
+	if ((InBeat += DeltaSeconds) >= BeatLasts)
+	{
+		InBeat = 0.f;
+		switch (Beat)
+		{
+		case ERYTugBeat::Rest:
+			Beat = ERYTugBeat::Warn;
+			BeatLasts = Rules.WarnSeconds;
+			break;
+		case ERYTugBeat::Warn:
+			Beat = ERYTugBeat::Heave;
+			BeatLasts = Dice.FRandRange(Rules.HeaveMin, Rules.HeaveMax);
+			break;
+		default:
+			Beat = ERYTugBeat::Rest;
+			BeatLasts = Dice.FRandRange(Rules.RestMin, Rules.RestMax);
+			break;
+		}
+	}
+	return ERYTugEnd::Going;
+}

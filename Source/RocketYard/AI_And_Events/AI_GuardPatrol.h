@@ -205,6 +205,10 @@ public:
 
 	/** G-165, server: giant underpants in the face: he gropes about, falls over them, and is rid of them after 5 s. False = he has a pair on already */
 	bool BlindWithUndies();
+	/** G-342, server: bees have stung him: he lets go of whatever he does and runs away from them for so long */
+	void RunFromBees(const FVector& From, float Seconds, float Speed);
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	bool IsRunningFromBees() const { return BeeTimer > 0.f; }
 	/** G-165, server: thrown off his feet (soap, a mine); whatever he was at is forgotten */
 	void Fling(const FVector& Velocity);
 
@@ -276,6 +280,9 @@ private:
 	bool bFellBlind = false;
 	/** Server, every frame while he sees nothing */
 	void TickBlind(float DeltaSeconds);
+	FVector BeesAt = FVector::ZeroVector;
+	float BeeTimer = 0.f;
+	float BeeSpeed = 0.f;
 
 	EGuardPost Post = EGuardPost::Road;
 	FVector HomeLocation = FVector::ZeroVector;

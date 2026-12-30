@@ -1279,7 +1279,7 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 	}
 	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
 	{
-		if (const ACaughtSeaActor* Held = It->GetHeldFloppingFish(); IsValid(Held) && Held->IsLivingFish())
+		if (const ACaughtSeaActor* Held = It->GetHeldFloppingFish(); IsValid(Held) && Held->IsLivingFish() && !Held->IsMole())
 		{
 			AddFish(FRYSeaCatch::FishItem(Held->GetCatchType(), Held->GetWeightKg()), It->GetActorLocation());
 		}

@@ -43,7 +43,9 @@ enum class EFarmMoleState : uint8
 	/** the last seconds: digs in place (dirt fountain, loud); it can still be caught */
 	Burrowing,
 	/** dived in: the hole closes, then the actor goes */
-	Gone
+	Gone,
+	/** G-341: hangs on to a cob from below while a prisoner pulls at it (ACornStalkHarvestActor has the tug of war) */
+	Tugging
 };
 
 UENUM(BlueprintType)
@@ -275,6 +277,19 @@ public:
 	/** Static helper to spawn a Thief Mole near a prisoner's feet (at most 2 live moles, one per prisoner). */
 	static AFarmMole* TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, float Chance);
 
+	/** G-341, server: room for one more mole, and none is after this prisoner already */
+	static bool MayCome(const UWorld* World, const ACH_Prisoner* Victim);
+	/** G-341, server: comes up beside the stalk and hangs on to its cob */
+	static AFarmMole* HoldCob(class ACornStalkHarvestActor& Cob, ACH_Prisoner& Puller);
+	/** ... it has won: off with the cob, and from now on it is a thief like any other */
+	void RunWithCob(ACH_Prisoner* Loser, const FInventoryItemData& Item);
+	/** G-341, server: one that was let out of somebody's hands sits there dizzy and digs itself in. Nothing to catch */
+	static AFarmMole* DigInAt(UWorld* World, const FVector& Ground, float Yaw);
+	/** ... this one does that where it is */
+	void ServerGoDizzy();
+	/** G-341, server: what it brought up again, to him: corn into his hands or basket, weed into his bag */
+	static void SpitOut(ACH_Prisoner& To, const TArray<FInventoryItemData>& Things);
+
 	/** G-15 (tests): the ambush path with a 100% chance; returns the mole (null if nothing to steal / 2 moles out) */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Tests")
 	static AFarmMole* Debug_ForceAmbush(ACH_Prisoner* Victim);
@@ -293,6 +308,9 @@ public:
 	/** Not gone yet */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
 	bool IsLive() const { return MoleState != EFarmMoleState::Gone; }
+
+	/** G-341: it hangs on to a cob: a friend of the puller can tickle it with [E] */
+	bool CanBeTickled() const { return MoleState == EFarmMoleState::Tugging && HeldCob; }
 
 	/** G-25: up and not caught yet: [E] works on it */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
@@ -340,6 +358,11 @@ private:
 	/** The prisoner it robbed, while they are in the game (with a player) */
 	ACH_Prisoner* GetVictimInGame() const;
 	static void Tell(const ACH_Prisoner* Prisoner, const FString& Message, ENotifySeverity Severity);
+
+	/** G-341: the stalk whose cob it holds */
+	UPROPERTY(Replicated)
+	TObjectPtr<class ACornStalkHarvestActor> HeldCob;
+	uint8 ShownBeat = 0;
 
 	TWeakObjectPtr<ACH_Prisoner> VictimPrisoner;
 	/** For each of StolenItems: taken out of the secret stash (else the basket) */
@@ -479,6 +502,23 @@ public:
 
 	const ACH_Prisoner* GetPuller() const { return Puller; }
 
+	/** G-341: a mole hangs on: what it does, and how far the cob is his (0..1) */
+	ERYTugBeat GetTug() const { return static_cast<ERYTugBeat>(Tug); }
+	float GetRope() const { return Bend / 255.f; }
+	/** G-341, server: a friend of the puller tickles the mole */
+	void ServerTickle(const ACH_Prisoner* Friend);
+	/** G-341 (tests): the next cob anybody takes hold of has a mole, or surely none */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tests")
+	static void ForceMoleForTest(bool bForce, bool bMole);
+	/** G-341 (tests): he takes hold of the cob and has already bent it so far (0..1) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tests")
+	bool GripForTest(ACH_Prisoner* Prisoner, float HowFar = 0.6f);
+	/** G-341 (tests): as if the puller's mouse had moved so many degrees */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tests")
+	void TugForTest(float Degrees) { MoleTug.Pull(FCornPullRow::Get(), Degrees); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tests")
+	int32 GetTugForTest() const { return Tug; }
+
 	/** G-159 server: the one golden cob of the field (ADenseCornfieldManager says when and where) */
 	void SetGolden(bool bNow);
 	bool IsGolden() const { return bGolden && bHasRipeCob; }
@@ -513,12 +553,23 @@ private:
 	bool bYanked = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Golden)
 	bool bGolden = false;
+	/** G-341: ERYTugBeat */
+	UPROPERTY(Replicated)
+	uint8 Tug = 0;
 
 	/** Could he take this cob right now. bTell: he is told why not */
 	bool MayPick(const ACH_Prisoner* Prisoner, bool bTell) const;
 	/** How many cobs it counts as */
 	int32 GetWorth() const;
 	void TickPull(float DeltaTime);
+	/** G-341, server: the mole hangs on, it is won, it is lost */
+	void BeginTug(ACH_Prisoner& Who);
+	void TickTug(ACH_Prisoner& Who, float DeltaTime);
+	void WinTug(ACH_Prisoner& Who);
+	void LoseTug(ACH_Prisoner* Who);
+	FInventoryItemData MakeCorn(int32 Quantity) const;
+	/** G-341, his own machine: the mouse while a mole hangs on */
+	void TickLocalTug(ACH_Prisoner& Me, APlayerController& PC, float DeltaTime);
 	/** Server: the cob stays on */
 	void Release();
 	/** Ticks only while something moves or grows: ripe stalks nobody touches do not */
@@ -538,6 +589,11 @@ private:
 	bool bGripped = false; // outlives a puller who is gone from one moment to the next
 	float BendWait = 0.f;
 	float SnapWait = 0.f;
+	FRYMoleTug MoleTug;
+	TWeakObjectPtr<AFarmMole> TugMole;
+	bool bMoleBelow = false;
+	int32 TugWord = -1; // his last count, -1 = none yet
+	double LastTickle = -10.0;
 
 	// his own machine
 	TWeakObjectPtr<ACH_Prisoner> LocalPuller;
@@ -549,10 +605,13 @@ private:
 	float LocalWait = 0.f;
 	float SendWait = 0.f;
 	uint8 SentFar = 0;
+	float TugDegrees = 0.f; // G-341: pulled since the mole hangs on; half degrees go to the server as a count that runs over
+	bool bTugShown = false;
 	bool bServerSaysSo = false; // the server has his hand on the cob too
 
 	// every machine with a screen
 	FRYSpring Lean;
+	FRYSpring Sink; // G-341: how far the mole has it in the ground
 	FQuat LeanTurn = FQuat::Identity;
 	FVector LeanTo = FVector::ForwardVector;
 	FRYSoundThrottle LeanSound;
@@ -679,6 +738,12 @@ public:
 	/** G-06 (every machine, cosmetic): the corn around Location shakes for a moment (a cob was picked) */
 	void NotifyHarvestPulse(const FVector& Location);
 
+	/** G-341, server: what the moles got away with today (their hole is under the field), and the most of it that one brings up again */
+	void NoteStolen(const FInventoryItemData& Item);
+	TArray<FInventoryItemData> TakeStolen(int32 Most);
+	/** G-341, server: when a mole may hang on to a cob again (world seconds) */
+	double NextTugAt = 0.0;
+
 	/** G-06: the cornfield of this world (there is one), or null */
 	static ADenseCornfieldManager* Find(const UWorld* World);
 
@@ -741,6 +806,9 @@ private:
 	void UpdateMoleParams(class UMaterialParameterCollectionInstance* Params);
 	void UpdateTrailMounds();
 	float TrailMoundScale(int32 Index, float Now) const;
+
+	TArray<FInventoryItemData> Hoard;
+	int32 HoardDay = 0;
 
 	bool bBuiltInstances = false;
 

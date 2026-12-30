@@ -78,7 +78,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("[SOL TIK] Balığı tokatla (%d/2)"), DoneSlaps));
+					RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(HeldFish);
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -305,7 +305,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				{
 					const ACaughtSeaActor* Alive = Me->GetHeldFloppingFish();
 					const ACaveOddity* Held = Alive ? nullptr : ACaveOddity::CarriedBy(Me);
-					Line = Alive ? FRYSeaCatch::WeightLine(ACaughtSeaActor::FishItem(Alive->CatchType, Alive->WeightKg), bHeavy)
+					Line = Alive && Alive->IsMole() ? FString() : Alive ? FRYSeaCatch::WeightLine(ACaughtSeaActor::FishItem(Alive->CatchType, Alive->WeightKg), bHeavy)
 						: Held && Held->IsWholeFish() ? FRYSeaCatch::WeightLine(Held->GetGoods(), bHeavy) : FString();
 				}
 				Txt_FishWeight->GetParent()->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
