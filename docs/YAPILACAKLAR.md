@@ -1275,6 +1275,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Tarama yeniden çalışınca kullanılmayan varlık kalmıyor (bilerek bırakılanlar raporda yazılı).
     - [x] Yenilenen dokuların önce/sonra resimleri `docs/test/g316/` içinde.
 
+- [ ] **G-317** Misafir istemcisine karşı üç koruma: eller yukarı engeli, RPC sıklık sınırı, kasa mesafesi — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-317-rpc-korumalari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/COMP_PrisonerInteraction.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerStash.cpp`, `Core/PC_PrisonerController.cpp`
+  - **Sorun:** (2026-12-30, G-316 denetimi) Değiştirilmiş bir istemci eller yukarıdayken etkileşebiliyor, itebiliyor, alet sallayıp değiştirebiliyor; `Server_TryInteract` ve `Server_BuyBlackMarketItem` istenen sıklıkta çağrılabiliyor; ortak kasaya her yerden para yatırılabiliyor.
+  - **Yapılacak:** Sunucu bu dört RPC'de eller yukarıyı reddeder; etkileşim ve kara borsa alımına sunucuda bekleme süresi konur; kasaya yatırmada sunucu kendi ölçtüğü mesafeye bakar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ada ekransız açılıyor, günlükte yeni hata yok.
+    - [ ] Tek oyuncuda etkileşim, alet ve kasaya yatırma eskisi gibi çalışıyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
