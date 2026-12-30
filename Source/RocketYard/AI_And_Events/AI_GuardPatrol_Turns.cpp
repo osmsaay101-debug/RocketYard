@@ -2,6 +2,7 @@
 // the torch and the boots of the mine's guard at the end.
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardPosts.h"
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
@@ -221,6 +222,11 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 		PickNextStand(false);
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	if (Turn.Step == EStep::Looking && !Beat.IsNone() && Turn.Left <= DeltaSeconds && IsAnotherOnBreak(this))
+	{
+		Turn.Begin(EStep::Duty, 0.f); // G-337: one break at a time; he goes on with his round
+		return;
+	}
 	bool bThere = false;
 	if (Turn.Step == EStep::Going)
 	{
@@ -251,6 +257,10 @@ void AAI_GuardPatrol::OnTurnStep()
 			PickNextStand(false); // once he has had a look at where it came from he keeps his distance, like on any visit
 		}
 		LookRound();
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			Turn.Left = static_cast<float>(FMath::FRandRange(Row->VisitSeconds.X, Row->VisitSeconds.Y));
+		}
 	}
 	else if (Turn.Step == EStep::Leaving)
 	{
@@ -258,7 +268,12 @@ void AAI_GuardPatrol::OnTurnStep()
 		{
 			DirectedTravelTimer = 0.f;
 		}
-		if (Post == EGuardPost::Road)
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			BreakSpot = Row->Break; // G-337: he stays near what he looks after
+			BreakLook = BreakSpot + (BreakSpot - TurnPlace).GetSafeNormal2D() * 1000.0;
+		}
+		else if (Post == EGuardPost::Road)
 		{
 			TArray<FVector> Spots, People;
 			for (const int32 i : RYGuardWays::Breaks())
@@ -278,9 +293,16 @@ void AAI_GuardPatrol::OnTurnStep()
 		}
 		Turn.Left = PatienceTo(BreakSpot);
 	}
-	else if (Turn.Step == EStep::Resting && FVector::Dist2D(GetActorLocation(), BreakSpot) > 600.0 && !IsWatched(BreakSpot))
+	else if (Turn.Step == EStep::Resting)
 	{
-		Reappear(BreakSpot + FVector(0.0, 0.0, 95.0)); // something was in his way; he still has to be gone
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			Turn.Left = static_cast<float>(FMath::FRandRange(Row->BreakSeconds.X, Row->BreakSeconds.Y));
+		}
+		if (FVector::Dist2D(GetActorLocation(), BreakSpot) > 600.0 && !IsWatched(BreakSpot))
+		{
+			Reappear(BreakSpot + FVector(0.0, 0.0, 95.0)); // something was in his way; he still has to be gone
+		}
 	}
 }
 
@@ -511,7 +533,8 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 		return;
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	ChestLamp->SetAttenuationRadius(Rules.TorchReach);
+	LampReach = Rules.TorchReach;
+	ChestLamp->SetAttenuationRadius(LampReach);
 	ChestLamp->SetIntensity(7500.f);
 	ChestLamp->SetVisibility(true);
 	if (FootstepsComponent && !FootstepsComponent->StepAttenuation)
@@ -563,7 +586,7 @@ void AAI_GuardPatrol::HoldTorch()
 	if (GetMesh()->WasRecentlyRendered(0.3f))
 	{
 		// In his left fist, and wherever that swings it points ahead
-		const FVector Ahead = FRotator(-9.f, GetActorRotation().Yaw, 0.f).Vector();
+		const FVector Ahead = FRotator(-9.f, GetActorRotation().Yaw + ShownHead, 0.f).Vector();
 		TorchMesh->SetWorldLocationAndRotation(GetMesh()->GetSocketLocation(TEXT("LeftHand")) - Ahead * 9.0, FRotationMatrix::MakeFromZX(Ahead, FVector::UpVector).ToQuat());
 	}
 }

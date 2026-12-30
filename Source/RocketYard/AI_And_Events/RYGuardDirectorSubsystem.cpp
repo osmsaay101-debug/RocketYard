@@ -1,5 +1,6 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardPosts.h"
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/WatchRules.h"
@@ -93,7 +94,7 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 				WitnessGuard = Guard;
 			}
 		}
-		else if (DistSq < BestNearbyDistSq && DistSq < FMath::Square(Guard->GetHearing())) // G-171: not when he is busy or on his break
+		else if (DistSq < BestNearbyDistSq && DistSq < FMath::Square(Guard->GetHearing()) && Guard->HasClearLine(Prisoner)) // G-336: walls keep it from him; G-171: not when he is busy or on his break
 		{
 			BestNearbyDistSq = DistSq;
 			NearbyGuard = Guard;
@@ -225,6 +226,11 @@ void URYGuardDirectorSubsystem::TickDirector()
 	}
 	const AGS_IslandState* GS = World->GetGameState<AGS_IslandState>();
 	const EDayPhase Phase = GS ? GS->CurrentPhase : EDayPhase::Day;
+	if (!bManned)
+	{
+		bManned = true;
+		RYGuardPosts::Man(World); // G-337: three of them on the main island
+	}
 
 	if (Phase == EDayPhase::Day)
 	{
@@ -282,10 +288,18 @@ void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
 		{
 			continue;
 		}
-		const int32 Next = RYGuardTurn::PickArea(People, Since, Closed);
+		TArray<bool> Shut = Closed;
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Guard->GetBeat())) // G-337: he goes to his own places only
+		{
+			for (int32 i = 0; i < Areas.Num(); ++i)
+			{
+				Shut[i] |= !Row->Areas.Contains(Areas[i].Name);
+			}
+		}
+		const int32 Next = RYGuardTurn::PickArea(People, Since, Shut);
 		if (Next == INDEX_NONE)
 		{
-			break;
+			continue;
 		}
 		if (Guard->GetTurn().Spent < FGuardRulesRow::Get().DutySeconds)
 		{

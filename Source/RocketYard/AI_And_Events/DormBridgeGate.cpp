@@ -1,5 +1,6 @@
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/Curfew.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/BoxComponent.h"
@@ -198,9 +199,9 @@ void ADormBridgeGate::HandlePhaseChanged(EDayPhase NewPhase)
 		bDispatchedEveningGuard = false;
 		ShutBehind(Passing);
 	}
-	else if (NewPhase == EDayPhase::Night)
+	else if (NewPhase == EDayPhase::Night && !URYCurfewSubsystem::IsAnyoneOut(GetWorld()))
 	{
-		SetGateLocked(true);
+		SetGateLocked(true); // G-345: else it stays open until their time is up
 	}
 }
 
@@ -285,7 +286,7 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 						YardGuard->DirectToLocation(GetSpot(!GS->IsQuotaComplete()), 14.f, GetActorLocation());
 					}
 				}
-				if (GS->GetPhaseTimeRemaining() <= 2.5f)
+				if (GS->GetPhaseTimeRemaining() <= 2.5f && !URYCurfewSubsystem::IsAnyoneOut(GetWorld()))
 				{
 					SetGateLocked(true);
 				}

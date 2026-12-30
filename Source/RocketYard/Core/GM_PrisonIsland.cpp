@@ -18,6 +18,7 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Activities/ArmWrestleTable.h"
 #include "Activities/DormCanteen.h"
+#include "AI_And_Events/Curfew.h"
 #include "Core/DormLayout.h"
 #include "Activities/DiceDealer.h"
 #include "Activities/SolitaryCell.h"
@@ -867,16 +868,9 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 
 void AGM_PrisonIsland::RunNightRollCall()
 {
-	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	if (URYCurfewSubsystem* Curfew = URYCurfewSubsystem::Get(GetWorld()))
 	{
-		UCOMP_PrisonerStash* Stash = It->GetStashComponent();
-		if (Stash && !It->IsAdminSpectating() && !IsOnDormIsland(It->GetActorLocation()))
-		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! Gardiyanlar seni arıyor.")), ENotifySeverity::Danger);
-			}
-		}
+		Curfew->Begin(); // G-345
 	}
 }
 

@@ -109,6 +109,7 @@ private:
 	UPROPERTY(Transient)
 	int32 MenaceRetreatCount = 0;
 
+	bool bManned = false;
 	float NextDayWatchTimer = 25.f;
 	/** G-171: when each area of RYGuardWays had its last visit */
 	TArray<double> LastVisits;

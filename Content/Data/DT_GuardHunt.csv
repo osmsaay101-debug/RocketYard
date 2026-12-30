@@ -1,0 +1,2 @@
+---,ChaseSpeed,ChaseSeconds,ChaseReach,KeepSeconds,SearchSeconds,SearchReach,ShoutSeconds,CallReach,CallMost,NoticeAt,CheckAt,CurfewSeconds,SeizeSpeed,SeizeSeconds,TurnSpeed,HuntTurnSpeed,HeadSpeed,HeadMost,LampShadowReach
+Default,430,30,2400,0.9,13,1100,0.5,4500,1,0.15,0.45,30,780,3,190,420,230,68,4000

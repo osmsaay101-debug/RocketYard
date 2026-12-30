@@ -218,6 +218,9 @@ struct FRYAnimInputs
 	float PushEffort = 0.f;
 	/** Aim pitch in degrees (+ up), used by the aim offset. */
 	float AimPitch = 0.f;
+
+	/** G-337: his face is turned this far from his body (degrees, + to his right) */
+	float HeadYaw = 0.f;
 	/** Foot IK (F3-05): ground height under each foot relative to the capsule's bottom (cm, + higher), left then right */
 	float FootGround[2] = { 0.f, 0.f };
 	/** Ground normal under each foot, in the mesh component's space */

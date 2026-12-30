@@ -100,7 +100,7 @@ public:
 	float PatrolMoveSpeed = 240.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float ChaseMoveSpeed = 410.f;
+	float ChaseMoveSpeed = 410.f; // in haste; after somebody he runs as fast as DT_GuardHunt says
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float WaypointPauseSeconds = 1.5f;
@@ -171,6 +171,31 @@ public:
 
 	EGuardPost GetPost() const { return Post; }
 
+	/** G-337, server: the part of the main island he looks after, a row of DT_GuardPosts */
+	void TakeBeat(FName NewBeat);
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	FName GetBeat() const { return Beat; }
+
+	/** G-345, server: who comes for this prisoner: the nearest one not among Taken. bAny: also one who is busy or has a post he never leaves */
+	static AAI_GuardPatrol* FindSeizer(const ACH_Prisoner* Prisoner, const TArray<AAI_GuardPatrol*>& Taken, bool bAny);
+	/** ... he runs to him, points and sends him home; nobody is stunned */
+	void DriveHome(ACH_Prisoner* Prisoner);
+	/** ... he gets him, wherever that is, and takes him to his cell */
+	void Seize(ACH_Prisoner* Prisoner);
+	/** ... taken to his cell without a guard beside him */
+	static void TakeAway(ACH_Prisoner* Prisoner);
+
+	/** G-337: nothing solid between his eyes and this prisoner. Smoke, corn and where he looks do not count */
+	bool HasClearLine(const ACH_Prisoner* Prisoner) const;
+	/** G-337, every machine: how far his head is turned from where his body stands (degrees, + to his right) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	float GetHeadYaw() const { return ShownHead; }
+	/** ... where he looks */
+	FVector GetLookDirection() const;
+	/** G-337, server: he has lost the one he was after and looks for him */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	bool IsSearching() const { return bIsAlerted && bSearchesRound; }
+
 	/** G-171, server: like ConfigureAsMineGuard. Way: from the hall into the tunnel, a place every few metres; Spot: where he has his break */
 	void GiveMineTour(const TArray<FVector>& Way, const FVector& Spot, const FVector& LookAt);
 	/** G-171, server: he goes to look round there, then he leaves again */
@@ -211,6 +236,10 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
+	/** G-337: he has seen somebody and calls the others */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Whistle();
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTripAndFall();
 
@@ -227,6 +256,9 @@ public:
 	/** Kept in memory for FGuardRulesRow::Get */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<class UDataTable> RulesTable;
+	/** ... FGuardHuntRow and FGuardBeatRow */
+	UPROPERTY()
+	TObjectPtr<class UDataTable> HuntTables[2];
 
 	UFUNCTION()
 	void OnRep_Look();
@@ -244,6 +276,9 @@ public:
 	// The taser shot is a one-shot on its upper-body slot.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
 	TObjectPtr<UAnimSequence> TaseAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Audio")
+	TObjectPtr<USoundBase> CallSound;
 
 	/** For the animation graph: 0 standing, 1 tripping, 2 getting up */
 	uint8 GetDownPhase() const { return TripPhaseTimer > 0.f ? 1 : (StandUpPhaseTimer > 0.f ? 2 : 0); }
@@ -276,6 +311,68 @@ private:
 	bool bFellBlind = false;
 	/** Server, every frame while he sees nothing */
 	void TickBlind(float DeltaSeconds);
+
+	// ---- G-337: his beat, his eyes and his head, in AI_GuardPatrol_Hunt.cpp ----
+	FName Beat;
+	EDayPhase BeatPhase = EDayPhase::Day;
+	bool bBeatFresh = true;
+	/** The points of his round for the time of day it is now */
+	void TickBeat();
+	static bool IsAnotherOnBreak(const AAI_GuardPatrol* But);
+
+	/** After somebody: where he has seen him last, how long ago, and which way he ran */
+	FVector LastSeen = FVector::ZeroVector;
+	FVector LastRan = FVector::ZeroVector;
+	float LostTimer = 0.f;
+	float ShoutTimer = 0.f;
+	/** Out of sight: he looks round where that was */
+	bool bSearchesRound = false;
+	float SearchTimer = 0.f;
+	float SearchStand = 0.f;
+	TArray<FVector> SearchSpots;
+	void BeginSearch();
+	void TickSearch(ACH_Prisoner* Target, float DeltaSeconds);
+	void GiveUp(ACH_Prisoner* Target);
+	bool KeepsInSight(const ACH_Prisoner* Target) const;
+	/** Comes along with the one who has seen him */
+	void JoinHunt(ACH_Prisoner* Target, const FVector& Where);
+	/** Straight there when nothing is in between, else over the ways he knows */
+	bool RunTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
+
+	// G-345: the one he has to take away now
+	TWeakObjectPtr<ACH_Prisoner> SeizeTarget;
+	float SeizeTimer = 0.f;
+	FVector SeizeFrom = FVector::ZeroVector;
+	bool bSeizeAway = false;
+	void TickSeize(float DeltaSeconds);
+	bool AppearBeside(const ACH_Prisoner* Prisoner);
+
+	/** Which way to walk so that nothing is in his way: Dir, or as little beside it as possible */
+	FVector FindFreeWay(const FVector& Dir, float Speed, double Distance, float DeltaSeconds);
+	bool IsWayFree(const FVector& Dir, double Far, double Distance) const;
+	float ProbeTimer = 0.f;
+	float ProbeAngle = 0.f;
+	float ProbeSide = 0.f;
+	float ProbeStraight = 0.f;
+
+	/** The head turns first, the body follows, never faster than DT_GuardHunt says */
+	void TurnBody(const FVector& Dir, float DeltaSeconds, float Ease = 1.f);
+	void TickHead(float DeltaSeconds);
+	bool bHeadBusy = false; // he looks at something this frame
+	double HeadGoal = 0.0;  // ... which is there (world yaw)
+	float HeadYaw = 0.f;
+	float HeadClock = 0.f;
+	UPROPERTY(Replicated)
+	int8 HeadTurn = 0; // steps of 3 degrees
+	float ShownHead = 0.f;
+
+	/** Every machine: the lamp goes with the head and ends at walls */
+	void TickLamp(float DeltaSeconds);
+	float LampReach = 1500.f;
+	float LampTimer = 0.f;
+
+	/** Stands still and looks there for a moment */
+	void Notice(const FVector& Where, float Seconds);
 
 	EGuardPost Post = EGuardPost::Road;
 	FVector HomeLocation = FVector::ZeroVector;

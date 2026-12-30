@@ -1,6 +1,6 @@
 """G-171: Content/Data/DT_GuardWays.csv from what Tools/UE5/probe_guard_ways_g171.py measured. Plain Python, no Unreal.
 
-  python Tools/UE5/plan_guard_ways_g171.py <ways.json> Content/Data/DT_GuardWays.csv
+  python Tools/UE5/plan_guard_ways_g171.py <ways.json> Content/Data/DT_GuardWays.csv [Content/Data/DT_GuardPosts.csv]
 
 1. For each work place: some spots around it to stand at, where a man has room. For each break: one spot.
 2. The way from every spot to every other over the squares (not close to walls), its corners become places too.
@@ -208,3 +208,47 @@ print("written", OUT)
 for n, m, r in areas:                                    # does every work place have a break far enough away?
     b = [b for b in breaks if dist(b, m) - 0 >= 3500 and places.index(b) in seen]
     print("%-13s breaks at least 35 m from its middle: %s" % (n, [pos(x) for x in b]))
+
+# G-337: who looks after what, Content/Data/DT_GuardPosts.csv (third argument). A point is (x, y): the nearest square with room for him is taken.
+# "around <work place>" = the spots of that work place, once around it. The evening's way ends where he stays until the night begins.
+if len(sys.argv) > 3:
+    SPOTS = {n: [p for p in places[:named] if dist(p, m) < r and p not in breaks] for n, m, r in areas}
+
+    def around_it(name):
+        m = next(m for n, m, r in areas if n == name)
+        far = [p for p in SPOTS[name] if dist(p, m) > 600]
+        return sorted(far, key=lambda p: math.atan2(p[1] - m[1], p[0] - m[0]))
+
+    BEATS = [
+        # name, work places, day, evening, night, break, visit, break seconds
+        ("Farm", ["Farm"], ["Farm", (-4700, -9700)], [(-7400, -12000), (-5000, -10300), (-2000, -8600), (0, -12000), (1200, -13600)],
+         ["Farm", (-3700, -8900), (-1800, -8400)], (-3700, -9900)),
+        ("Pier", ["PierShore"], ["PierShore", (-6300, -6100)], [(-9300, -6200), (-7000, -6000), (-4200, -6400)],
+         ["PierShore", (-5500, -7700), (-4200, -6400)], (-5000, -7200)),
+        ("Works", ["Logging", "MineEntrance"], ["Logging", (-1800, 300), (-1800, 1500), (-1900, 100), (-2600, -5200)], [(-1800, 900), (-1700, -3000), (-2600, -5200)],
+         ["Logging", (-1800, 300), (-1800, 2400), (-1900, 100), (-2600, -5200)], (-1900, -200)),
+    ]
+
+    def points(todo):
+        out = []
+        for p in todo:
+            for c in around_it(p) if isinstance(p, str) else [nearest(p[0], p[1], 1.0) or nearest(p[0], p[1], 0.0)]:
+                if c and c in reach_all and (not out or dist(out[-1], c) > 250):
+                    out.append(c)
+                elif c not in reach_all:
+                    print("  NOT REACHED", p, c and pos(c))
+        return out
+
+    spot = lambda c: "(X=%d,Y=%d,Z=%d)" % (*pos(c), C[c][0])
+    some = [nearest(p[0], p[1], 1.0) or nearest(p[0], p[1], 0.0) for b in BEATS for t in (*b[2:5], [b[5]]) for p in t if not isinstance(p, str)]
+    reach_all = set(way(breaks[0], [c for c in some if c])) | set(places) | {breaks[0]}
+    with open(sys.argv[3], "w", newline="\r\n", encoding="utf-8") as f:
+        f.write("---,Areas,Day,Evening,Night,Break,VisitSeconds,BreakSeconds\n")
+        for name, works, day, evening, night, rest in BEATS:
+            rows = [points(t) for t in (day, evening, night)]
+            for what, r in zip(("day", "evening", "night"), rows):
+                closed = r + r[:1] if what != "evening" else r
+                print("BEAT %-6s %-8s %2d points, %4.0f m" % (name, what, len(r), sum(dist(a, b) for a, b in zip(closed, closed[1:])) / 100))
+            f.write('%s,"(%s)",%s,"%s","(X=28,Y=42)","(X=22,Y=34)"\n' % (name, ",".join('""%s""' % w for w in works),
+                    ",".join('"(' + ",".join(spot(c) for c in r) + ')"' for r in rows), spot(points([rest])[0])))
+    print("written", sys.argv[3])
