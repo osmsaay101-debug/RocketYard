@@ -29,9 +29,10 @@ namespace
 	/** Where the ship lies: broadside, the gate of its port rail towards the sand */
 	const FVector BerthAt(3420.0, -12100.0, SeaZ);
 	constexpr float BerthYaw = 90.f;
-	/** On the ship: the gate's sill, and the bow deck's free places */
+	/** On the ship: the gate's sill, and the bow deck's free places. G-315: measured on Tools/Blender/build_ship_guard_g50.py (80 cm here are a metre there): the rail stands at Y 229 (X 500), 187 (X 640),
+	 *  157 (X 700) on both sides, the water cannon at X 532 .. 612, Y -100 .. -20 with its barrel up to X 680, the bitts at X 644 .. 692, Y 130 .. 146, the windlass from X 738 on. A man takes 65 cm sideways */
 	const FVector GateLocal(0.0, 254.0, 140.0);
-	const FVector BowPlaces[] = { { 700, -45, 236 }, { 700, 45, 236 }, { 700, -130, 236 }, { 700, 130, 236 }, { 605, -70, 236 }, { 605, 85, 236 }, { 605, -145, 236 }, { 605, 150, 236 } };
+	const FVector BowPlaces[] = { { 700, -12, 236 }, { 695, 62, 236 }, { 706, -90, 236 }, { 612, 28, 236 }, { 612, 106, 236 }, { 604, -136, 236 }, { 526, 64, 236 }, { 526, 142, 236 } };
 	/** The plank from the gate to the sand */
 	const FVector PlankFoot(2790.0, -12100.0, 104.0);
 	/** The row on the beach, and the guard before it */
@@ -233,6 +234,7 @@ void AIntroScene::SetUp()
 		if (i < NumPassengers)
 		{
 			Puppet->DressAsPrisoner(Passengers[i].Look);
+			Puppet->PutInCuffs(); // G-315: from the ship to his cell
 		}
 		else
 		{
@@ -435,7 +437,7 @@ void AIntroScene::BeginShot(EShot Shot)
 			Walks[i].EndYaw = static_cast<float>((i * 37) % 23 - 11);
 		}
 		Walks[Speaks].Points = { SpeakerAt };
-		Walks[Helps].Points = { FVector(430.0, -20.0, 236.0) }; // he stands behind them
+		Walks[Helps].Points = { FVector(442.0, -16.0, 236.0) }; // he stands behind them
 		Walks[Helps].bAboard = true;
 		Walks[Helps].Act = 0;
 		Heights[Speaks] = 230.f;
