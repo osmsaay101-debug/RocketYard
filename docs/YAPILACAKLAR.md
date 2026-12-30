@@ -1388,7 +1388,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Koğuşun zemininden ve duvarlarından alınan resimlerde yarım kalan çizgi yok.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-329** Hücre kapısı açılınca kaybolmasın, kızakta kayarak açılıp kapansın
+- [ ] **G-329** Hücre kapısı açılınca kaybolmasın, kızakta kayarak açılıp kapansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SolitaryCell.*`, hücre kapısı modeli
   - **Sorun:** (2026-12-31, kullanıcı) "hücre kapıları açıldıktan sonra kayboluyor; kızaklı açılır kapanır ver, kaybolmayan kapı modelle". Kapı bugün 130 cm kayıp sonra bilerek gizleniyor (`SolitaryCell.cpp`, G-62).
   - **Yapılacak:** Üst ray, tekerlek ve alt kızakla yeni kapı modellenir. Açılınca yandaki sabit parmaklığın önünde görünür durur, kapanırken aynı yoldan geri gelir. Çarpışması da kapıyla birlikte kayar.
@@ -1448,7 +1448,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İskelede ateş, ışığı ve çıtırtısı yok.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin
+- [ ] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "gardiyan duvarın arkasına ışık tutabiliyor ve ışığı duvardan geçebiliyor". Fenerin gölgesi hız için kapatılmış (F7-07), bu yüzden ışık duvarı tanımıyor.
   - **Yapılacak:** Işık duvarda kesilir: yalnız oyuncuya yakın gardiyanın fenerine gölge verilir ya da ışığın boyu önündeki engele göre kısalır. Gardiyan duvarın arkasındaki oyuncuya dönüp ışık tutmaz.
@@ -1458,7 +1458,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Gece hızı önce ve sonra ölçüldü, belirgin düşmedi.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-337** Gardiyanların rotaları ve tepkileri yenilensin
+- [ ] **G-337** Gardiyanların rotaları ve tepkileri yenilensin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`, `GuardWays`, `GuardRules`, `RYGuardDirectorSubsystem`
   - **Sorun:** (2026-12-31, kullanıcı) "gardiyanların rotaları ve tepkileri düzeltilecek, yenilenecek". Hangi davranışların bozuk olduğu tek tek yazılmadı.
   - **Yapılacak:** Önce bütün rotalar ve tepkiler oyunda izlenip kısa bir liste çıkarılır: takılma, boş yere dönme, geç ya da haksız tepki. Rotalar avlu, koğuş, köprü ve ada için yeniden çizilir; görme, duyma, uyarma, kovalama ve vazgeçme adımları anlaşılır olur.
@@ -1486,7 +1486,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kapının üstünden boşluğa düşülemiyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-340** Tuktuk X-Ray'den geçip adaya giremesin
+- [ ] **G-340** Tuktuk X-Ray'den geçip adaya giremesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `AI_And_Events/CheckpointWall.*`, `AI_And_Events/BridgeDetectorGate.*`
   - **Sorun:** (2026-12-31, kullanıcı) "tuktuk xrayden adaya doğru geçemesin".
   - **Yapılacak:** X-Ray'in geçidinde tuktuku durduran, yürüyen oyuncuyu geçiren bir engel olur (dar geçit ya da kısa babalar). Engeli sunucu da uygular. Tuktukla taşınan kota yükünün yolu bozulmaz.
