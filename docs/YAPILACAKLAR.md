@@ -1319,7 +1319,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
 
 Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz başlanmadı.
 
-- [ ] **G-321** Su sesi yalnız kıyıda duyulsun ve her yerde kısılsın
+- [ ] **G-321** Su sesi yalnız kıyıda duyulsun ve her yerde kısılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Environment/IslandAmbienceDirector.*`
   - **Sorun:** (2026-12-31, kullanıcı) "avluda su sesi geliyor gelmesin", "roketin olduğu yerde de su sesi geliyor, alanını düzelt", "su sesi çok fazla, her yerde kıs". Kodda deniz sesi açık havada hiç sıfıra inmiyor: `UpdateTargets` her yerde en az 0,15 veriyor, 40 m ötedeki su da sayılıyor.
   - **Yapılacak:** Alt sınır kalkar, ses gerçekten kıyıya yakınken başlar. Avluda, koğuşta ve roketin olduğu yerde sıfır olur. Kıyıdaki ve iskeledeki seviye de düşer.
@@ -1328,7 +1328,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kıyıda ve iskelede eskisinden belirgin biçimde kısık.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-322** Kum adımı sesi kullanıcının gönderdiği kayda benzesin
+- [ ] **G-322** Kum adımı sesi kullanıcının gönderdiği kayda benzesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/build_chosen_sounds_g318.py`, `Content/Audio/Player/Footsteps/`
   - **Sorun:** (2026-12-31, kullanıcı) "Kum adımı sesi çok kötü olmuş, attığım ses ile alakası yok". Kayıttan beş kısa parça (0,32 s) kesildi, düzeyi çok yükseltildi; oyunda ayrıca perde her adımda değişiyor. Hangisinin sesi bozduğu henüz bilinmiyor.
   - **Yapılacak:** Kayıt ve oyundaki hâli yan yana karşılaştırılır. Adımlar bütün hâliyle, doğal uzunluğunda ve temiz yerlerden yeniden kesilir; perde oynaması kumda azaltılır.
@@ -1354,7 +1354,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İki oyuncu sırayla oynadı, ikisi de aynı oku ve puanı gördü.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-325** Dağa rüzgâr türbini: adanın elektriği oradan gelsin
+- [ ] **G-325** Dağa rüzgâr türbini: adanın elektriği oradan gelsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `Tools/Blender/` modeli, ada haritası (betikle), `SM_PowerPole`
   - **Sorun:** (2026-12-31, kullanıcı) "dağda bir yere rüzgâr türbini ekle, elektrik oradan gelsin, elektrik direklerine bağla kabloyu".
   - **Yapılacak:** Dağın görünen bir yerine kanatları dönen, oyunun tarzında ayrıntılı bir türbin konur. Kablo türbinden en yakın direğe iner, direkler arasındaki hat kesintisiz olur.
@@ -1363,7 +1363,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kablo türbinden direklere havada kopmadan gidiyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-326** Gözetleme kulesi ayrıntılansın, dönen ışık projektörün kendisinden çıksın
+- [ ] **G-326** Gözetleme kulesi ayrıntılansın, dönen ışık projektörün kendisinden çıksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SM_GuardWatchtower`, `Tools/Blender/build_roadside_g36_posts.py`, `Environment/IslandAtmosphereController.*`
   - **Sorun:** (2026-12-31, kullanıcı) "modelini detaylandır, giriş kısmı falan yok; üstündeki dönen ışıkta ışık kaynaktan gelmiyor, ışık kaynağı da dönmüyor, sadece ışık hareket ediyor". Kodda yalnız ışık dönüyor, projektörün modeli kulenin sabit parçası.
   - **Yapılacak:** Kuleye merdiven, kapı, korkuluk ve iç ayrıntı eklenir. Projektör ayrı bir parça olur; ışık onun camından çıkar ve ikisi birlikte döner.
@@ -1372,7 +1372,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Gece ışık projektörün camından çıkıyor, projektör ışıkla birlikte dönüyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-327** Adadaki yön tabelası kalksın
+- [ ] **G-327** Adadaki yön tabelası kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle), `SM_RoadSignpost`
   - **Sorun:** (2026-12-31, kullanıcı) "adadaki yön tabelasını kaldır".
   - **Yapılacak:** Yön tabelaları haritadan kaldırılır, başka yerde kullanılmıyorsa modeli de silinir.
@@ -1380,7 +1380,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Adada yön tabelası yok, yerinde boşluk ya da görünmez engel kalmadı.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-328** Koğuşun betonundaki yarım sıra çizgileri kalksın
+- [ ] **G-328** Koğuşun betonundaki yarım sıra çizgileri kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_dorm_surfaces_g47.py`, `Content/Art/DormIsland/`
   - **Sorun:** (2026-12-31, kullanıcı) "koğuş betonunda yarım sıra çizgileri var, kalksın". Çizgilerin hangi yüzeyde olduğuna oyunda bakılacak.
   - **Yapılacak:** Çizginin dokudan mı modelden mi geldiği bulunur, beton düz ve tek parça görünür.
@@ -1440,7 +1440,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Müzik gemide çalıyor, uzaklaşınca kesiliyor, başa sararken takılmıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-335** İskeledeki kamp ateşi kalksın
+- [ ] **G-335** İskeledeki kamp ateşi kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** ada haritası (betikle)
   - **Sorun:** (2026-12-31, kullanıcı) "iskeledeki kamp ateşi kalksın".
   - **Yapılacak:** Ateş; modeli, ışığı, dumanı, sesi ve çarpışmasıyla birlikte kaldırılır.
@@ -1468,7 +1468,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İki oyuncuyla uyarma, kovalama ve vazgeçme denendi.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-338** Dağın dokusu ve mağarada roketin olduğu bölümün duvarları ayrıntılansın
+- [ ] **G-338** Dağın dokusu ve mağarada roketin olduğu bölümün duvarları ayrıntılansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** dağ ve mağara malzemeleri, `Tools/Blender/`
   - **Sorun:** (2026-12-31, kullanıcı) "dağ texture detaylanacak, mağara içi de, roketin bulunduğu kısmın duvarları da".
   - **Yapılacak:** Kaya dokusu yakından da ayrıntılı olur: katman, çatlak, yosun ve ton farkı; uzaktan tekrar eden desen görünmez. Hız önce ve sonra ölçülür.
@@ -1477,7 +1477,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Hız belirgin düşmedi.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-339** Mancave kapısındaki kayalar: bozuk doku düzelsin, üstten boşluğa düşülmesin
+- [ ] **G-339** Mancave kapısındaki kayalar: bozuk doku düzelsin, üstten boşluğa düşülmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workshop_rock_g268.py`, gizli atölye haritası (betikle)
   - **Sorun:** (2026-12-31, kullanıcı) "mancave kapısının orada kayalarda texture bozuk, kapının üzerinde düz görünüyor, üstten boşluğa düşülüyor". Mancave, madendeki gizli atölye.
   - **Yapılacak:** Kapının üstündeki ve yanındaki kayalar yeniden örülür, dokusu gerilmez. Üstündeki açıklık kapanır, çarpışması tam olur.
