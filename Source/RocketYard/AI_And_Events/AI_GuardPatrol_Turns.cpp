@@ -315,8 +315,13 @@ bool AAI_GuardPatrol::TickTurn(float DeltaSeconds)
 		if (Turn.Spent > NextStandAt)
 		{
 			NextStandAt = Turn.Spent + 3.f; // whoever he came for walks about too
-			TurnFor = PickWorst();
-			PickNextStand(false);
+			ACH_Prisoner* Worst = PickWorst();
+			if (Worst != TurnFor || !Worst || FVector::Dist2D(Worst->GetActorLocation(), TurnForAt) > 700.0) // else he would turn back and forth between two ways
+			{
+				TurnFor = Worst;
+				PickNextStand(false);
+				TurnForAt = Worst ? Worst->GetActorLocation() : FVector::ZeroVector;
+			}
 		}
 		WalkFar(TurnStand, PatrolMoveSpeed * 1.15f, 120.f, DeltaSeconds);
 		return true;
@@ -375,14 +380,34 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 				Route.Add(PatrolWaypoints[To]);
 			}
 		}
-		else if (Post == EGuardPost::Road && FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay)
+		else if (Post == EGuardPost::Road && (FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay || !CanWalkStraight(Here, Goal)))
 		{
-			RYGuardWays::FindWay(Here, Goal, Route);
+			// G-337: from the nearest place he can really get to: not the one behind the fence
+			TArray<FVector> Near;
+			for (const FVector& P : RYGuardWays::Places())
+			{
+				if (FVector::DistSquared2D(P, Here) < FMath::Square(1800.0) && FMath::Abs(P.Z + 90.0 - Here.Z) < 500.0)
+				{
+					Near.Add(P);
+				}
+			}
+			Near.Sort([&Here, &Goal](const FVector& A, const FVector& B) { return FVector::Dist2D(A, Here) + 0.5 * FVector::Dist2D(A, Goal) < FVector::Dist2D(B, Here) + 0.5 * FVector::Dist2D(B, Goal); });
+			FVector Start = Here;
+			for (int32 i = 0; i < FMath::Min(8, Near.Num()); ++i)
+			{
+				if (CanWalkStraight(Here, Near[i] + FVector(0.0, 0.0, 92.0)))
+				{
+					Start = Near[i];
+					break;
+				}
+			}
+			RYGuardWays::FindWay(Start, Goal, Route);
 		}
 	}
 	while (RouteAt < Route.Num() && FVector::Dist2D(Here, Route[RouteAt]) < 140.0)
 	{
 		++RouteAt;
+		Missed = 0;
 	}
 	if (RouteAt >= Route.Num())
 	{
@@ -391,7 +416,15 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 	WalkTo(Route[RouteAt], Speed, 100.f, DeltaSeconds);
 	if (NoProgressTimer > 6.f)
 	{
-		++RouteAt; // something stands there now: on to the next one
+		// Something stands there now: another way from where he is; if that does not help, on to the next place
+		if (++Missed % 2 == 1)
+		{
+			RouteGoal = FVector::ZeroVector;
+		}
+		else
+		{
+			++RouteAt;
+		}
 		NoProgressTimer = 0.f;
 	}
 	return FVector::Dist2D(Here, Goal) <= AcceptRadius;

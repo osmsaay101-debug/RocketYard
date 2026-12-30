@@ -1,4 +1,4 @@
-// Rocket Yard — G-345: whoever is not on the dorm's island when the night begins has 30 seconds to get there (DT_GuardHunt). Then a guard has
+// Rocket Yard — G-346: whoever is not on the dorm's island when the night begins has 30 seconds to get there (DT_GuardHunt). Then a guard has
 // him, wherever he is and whatever he does. Whoever was in and sneaks out later falls under the usual rules of the night. Server only.
 
 #pragma once

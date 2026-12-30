@@ -20,7 +20,7 @@ C = {(c[0], c[1]): (c[2], c[3], c[4]) for c in D["cells"]}      # height, open s
 # name, middle, radius of the work place, how many spots, squares of room around a spot, height above or below the middle
 AREAS = [("Farm", -6780, -11400, 2600, 7, 2, 700), ("Logging", -1500, -3000, 2600, 7, 2, 700), ("PierShore", -8700, -6900, 2300, 7, 2, 700),
          ("MineEntrance", -1800, 2400, 2600, 6, 1, 300)]     # a ramp, 5 m wide: not the slopes above it
-BREAKS = [("Crossing", -2600, -5200), ("RoadSouth", -1800, -8400), ("RoadWest", -4200, -6400), ("StationHead", -1800, 800), ("BridgeRoad", 1200, -13600), ("FarmRoad", -4400, -9600)]
+BREAKS = [("Crossing", -2600, -5200), ("RoadSouth", -1800, -8400), ("RoadWest", -4200, -6400), ("StationHead", -1900, 0), ("BridgeRoad", 1200, -13600), ("FarmRoad", -4400, -9600)]
 
 pos = lambda c: (X0 + c[0] * STEP, Y0 + c[1] * STEP)
 cell = lambda x, y: (round((x - X0) / STEP), round((y - Y0) / STEP))

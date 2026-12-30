@@ -737,7 +737,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		TickBeat(); // G-337
 		if (SeizeTarget.IsValid() || SeizeTimer > 0.f)
 		{
-			TickSeize(DeltaSeconds); // G-345
+			TickSeize(DeltaSeconds); // G-346
 		}
 		else if (bIsAlerted)
 		{
@@ -1616,7 +1616,7 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 	const FVector& Home = bNoWatch ? FreeNightSpot : HomeLocation;
 
 	// Lost after a chase (fell down somewhere, or behind a wall with no way back): reappear at the post once nobody watches
-	if (Post != EGuardPost::Mine && (GetActorLocation().Z < -100.f || (NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), Home) > 4500.f)))
+	if (Post != EGuardPost::Mine && (GetActorLocation().Z < -100.f || (Beat.IsNone() && NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), Home) > 4500.f)))
 	{
 		if (!IsWatched(Home))
 		{
@@ -1650,8 +1650,16 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 	const bool bSweeps = !Beat.IsNone() && GetPhase() == EDayPhase::EveningBridgeCheck; // one minute to send everybody home
 	const bool bArrived = bOnRoad ? WalkFar(PatrolWaypoints[CurrentWaypointIndex], PatrolMoveSpeed * (bSweeps ? 1.4f : 1.f), 120.f, DeltaSeconds)
 		: WalkTo(PatrolWaypoints[CurrentWaypointIndex], PatrolMoveSpeed, 120.f, DeltaSeconds);
+	if (Missed >= 5 && !Beat.IsNone() && !IsWatched(Home))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[G-337] %s does not get on at %s"), *GetName(), *GetActorLocation().ToCompactString());
+		Missed = 0;
+		Reappear(Home);
+		return;
+	}
 	if (bArrived || NoProgressTimer > 7.f)
 	{
+		Missed = bArrived ? 0 : Missed + 1;
 		CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
 		WaypointPauseTimer = !bArrived ? 0.f : bSweeps ? 1.f : FMath::Max(WaypointPauseSeconds, 3.f);
 		PauseLookBaseYaw = GetActorRotation().Yaw;
@@ -1702,7 +1710,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 
 		if (Phase == EDayPhase::Night && URYCurfewSubsystem::Get(GetWorld()) && URYCurfewSubsystem::Get(GetWorld())->IsLate(Prisoner))
 		{
-			continue; // G-345: he still has a few seconds to get home
+			continue; // G-346: he still has a few seconds to get home
 		}
 
 		if (Phase == EDayPhase::Night && Prisoner->GetStashComponent()->PassGoodUntil > GetWorld()->GetTimeSeconds())

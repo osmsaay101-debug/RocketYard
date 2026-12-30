@@ -870,7 +870,7 @@ void AGM_PrisonIsland::RunNightRollCall()
 {
 	if (URYCurfewSubsystem* Curfew = URYCurfewSubsystem::Get(GetWorld()))
 	{
-		Curfew->Begin(); // G-345
+		Curfew->Begin(); // G-346
 	}
 }
 

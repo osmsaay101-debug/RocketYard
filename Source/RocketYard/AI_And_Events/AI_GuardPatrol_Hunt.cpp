@@ -1,4 +1,4 @@
-// Rocket Yard — G-336, G-337, G-345: the guard's beat, how he hunts, searches and walks round things, where he looks, and his lamp.
+// Rocket Yard — G-336, G-337, G-346: the guard's beat, how he hunts, searches and walks round things, where he looks, and his lamp.
 // The numbers are in DT_GuardHunt, the beats in DT_GuardPosts. Server, but for his head and the lamp at the end.
 
 #include "AI_And_Events/AI_GuardPatrol.h"
@@ -134,7 +134,7 @@ bool AAI_GuardPatrol::KeepsInSight(const ACH_Prisoner* Target) const
 bool AAI_GuardPatrol::RunTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds)
 {
 	const bool bStraight = (bIsAlerted && LostTimer <= 0.f) || FVector::Dist2D(Goal, GetActorLocation()) < 900.0;
-	return bStraight ? WalkTo(Goal, Speed, AcceptRadius, DeltaSeconds) : WalkFar(Goal, Speed, AcceptRadius, DeltaSeconds);
+	return bStraight || (bIsAlerted && FVector::DistSquared2D(Goal, RouteGoal) > FMath::Square(150.0) && CanWalkStraight(GetActorLocation(), Goal)) ? WalkTo(Goal, Speed, AcceptRadius, DeltaSeconds) : WalkFar(Goal, Speed, AcceptRadius, DeltaSeconds);
 }
 
 void AAI_GuardPatrol::BeginSearch()
@@ -241,7 +241,7 @@ void AAI_GuardPatrol::Multicast_Whistle_Implementation()
 }
 
 // =====================================================================================================================
-// G-345: nobody stays out when the night has begun (URYCurfewSubsystem)
+// G-346: nobody stays out when the night has begun (URYCurfewSubsystem)
 // =====================================================================================================================
 
 AAI_GuardPatrol* AAI_GuardPatrol::FindSeizer(const ACH_Prisoner* Prisoner, const TArray<AAI_GuardPatrol*>& Taken, bool bAny)
@@ -338,7 +338,7 @@ void AAI_GuardPatrol::Seize(ACH_Prisoner* Prisoner)
 		bSeizeAway = AppearBeside(Prisoner);
 	}
 	Multicast_Whistle();
-	UE_LOG(LogTemp, Log, TEXT("[G-345] %s takes %s away%s"), *GetName(), *Prisoner->GetName(), bSeizeAway ? TEXT(" (was too far off)") : TEXT(""));
+	UE_LOG(LogTemp, Log, TEXT("[G-346] %s takes %s away%s"), *GetName(), *Prisoner->GetName(), bSeizeAway ? TEXT(" (was too far off)") : TEXT(""));
 }
 
 void AAI_GuardPatrol::TakeAway(ACH_Prisoner* Prisoner)
@@ -428,6 +428,33 @@ bool AAI_GuardPatrol::IsWayFree(const FVector& Dir, double Far, double Distance)
 	return true;
 }
 
+bool AAI_GuardPatrol::CanWalkStraight(const FVector& From, const FVector& To) const
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardStraight), false, this);
+	FCollisionResponseParams Solid(ECR_Block);
+	Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(38.f, 90.f - 0.5f * GuardHuntLocal::KneeHigh);
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FVector::Dist2D(From, To) / 110.0), 1, 40);
+	FVector Last = From;
+	for (int32 i = 1; i <= Steps; ++i)
+	{
+		FVector At = FMath::Lerp(From, To, static_cast<double>(i) / Steps);
+		FHitResult Floor;
+		if (!GetWorld()->LineTraceSingleByChannel(Floor, FVector(At.X, At.Y, Last.Z + 70.0), FVector(At.X, At.Y, Last.Z - 260.0), ECC_Pawn, Params, Solid) || Floor.ImpactNormal.Z < GuardHuntLocal::WalkableZ)
+		{
+			return false;
+		}
+		At.Z = Floor.ImpactPoint.Z + 92.0;
+		const FVector Up(0.0, 0.0, 0.5 * GuardHuntLocal::KneeHigh);
+		if (GetWorld()->SweepTestByChannel(Last + Up, At + Up, FQuat::Identity, ECC_Pawn, Body, Params, Solid))
+		{
+			return false;
+		}
+		Last = At;
+	}
+	return true;
+}
+
 FVector AAI_GuardPatrol::FindFreeWay(const FVector& Dir, float Speed, double Distance, float DeltaSeconds)
 {
 	ProbeTimer -= DeltaSeconds;
@@ -446,6 +473,7 @@ FVector AAI_GuardPatrol::FindFreeWay(const FVector& Dir, float Speed, double Dis
 			{
 				ProbeSide = 0.f;
 			}
+			GetCharacterMovement()->bCanWalkOffLedges = true; // he has looked: there is ground. Else he would never get down from a fence he stepped on
 		}
 		else
 		{
@@ -476,6 +504,7 @@ FVector AAI_GuardPatrol::FindFreeWay(const FVector& Dir, float Speed, double Dis
 				ProbeSide = FMath::Sign(Found);
 			}
 			ProbeAngle = Found;
+			GetCharacterMovement()->bCanWalkOffLedges = Found != 0.f;
 		}
 	}
 	return Dir.RotateAngleAxis(ProbeAngle, FVector::UpVector);

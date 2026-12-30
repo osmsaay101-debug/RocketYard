@@ -176,7 +176,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	FName GetBeat() const { return Beat; }
 
-	/** G-345, server: who comes for this prisoner: the nearest one not among Taken. bAny: also one who is busy or has a post he never leaves */
+	/** G-346, server: who comes for this prisoner: the nearest one not among Taken. bAny: also one who is busy or has a post he never leaves */
 	static AAI_GuardPatrol* FindSeizer(const ACH_Prisoner* Prisoner, const TArray<AAI_GuardPatrol*>& Taken, bool bAny);
 	/** ... he runs to him, points and sends him home; nobody is stunned */
 	void DriveHome(ACH_Prisoner* Prisoner);
@@ -339,7 +339,7 @@ private:
 	/** Straight there when nothing is in between, else over the ways he knows */
 	bool RunTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 
-	// G-345: the one he has to take away now
+	// G-346: the one he has to take away now
 	TWeakObjectPtr<ACH_Prisoner> SeizeTarget;
 	float SeizeTimer = 0.f;
 	FVector SeizeFrom = FVector::ZeroVector;
@@ -350,6 +350,12 @@ private:
 	/** Which way to walk so that nothing is in his way: Dir, or as little beside it as possible */
 	FVector FindFreeWay(const FVector& Dir, float Speed, double Distance, float DeltaSeconds);
 	bool IsWayFree(const FVector& Dir, double Far, double Distance) const;
+	/** Step by step over the ground: could he walk there in a straight line? */
+	bool CanWalkStraight(const FVector& From, const FVector& To) const;
+	/** Points of his round he did not get to, one after the other */
+	int32 Missed = 0;
+	/** Where the one he goes to was when he chose his stand */
+	FVector TurnForAt = FVector::ZeroVector;
 	float ProbeTimer = 0.f;
 	float ProbeAngle = 0.f;
 	float ProbeSide = 0.f;

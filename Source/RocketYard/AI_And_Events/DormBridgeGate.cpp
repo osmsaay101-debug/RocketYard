@@ -201,7 +201,7 @@ void ADormBridgeGate::HandlePhaseChanged(EDayPhase NewPhase)
 	}
 	else if (NewPhase == EDayPhase::Night && !URYCurfewSubsystem::IsAnyoneOut(GetWorld()))
 	{
-		SetGateLocked(true); // G-345: else it stays open until their time is up
+		SetGateLocked(true); // G-346: else it stays open until their time is up
 	}
 }
 
