@@ -8,10 +8,10 @@ class UAudioComponent;
 class USoundBase;
 
 /**
- * Local-only ambience mixer, one per machine: plays stereo beds (sea, wind, night crickets, cave, pier water)
+ * Local-only ambience mixer, one per machine: plays stereo beds (sea, cave, pier water)
  * that follow the listener instead of point emitters that pan around the head. Each frame it fades the beds
  * toward targets worked out from where the camera is (how much open water is around, inside the cave or the
- * cellblock, under water) and the time of day. The map's old sea, forest and mine emitters are silenced;
+ * cellblock, under water). The map's old sea, forest and mine emitters are silenced;
  * the burn barrel crackles stay as positioned sounds.
  */
 UCLASS(NotBlueprintable)
@@ -29,7 +29,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	enum EBed : uint8 { Sea, Wind, Crickets, Cave, Harbor, BedCount };
+	enum EBed : uint8 { Sea, Cave, Harbor, BedCount };
 
 	struct FBed
 	{
@@ -57,7 +57,6 @@ private:
 	float WaterMid = 0.f;
 	float WaterFar = 0.f;
 
-	float NightAlpha = 0.f;
 	float MuffleHz = 20000.f;
 	float AppliedMuffleHz = 20000.f;
 	float SampleTimer = 0.f;

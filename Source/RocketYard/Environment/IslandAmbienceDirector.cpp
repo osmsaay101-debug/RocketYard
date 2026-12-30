@@ -19,12 +19,12 @@ namespace
 	const float RingRadii[3] = { 700.f, 1800.f, 4000.f };
 
 	/** Peak volume of each bed, on top of the loudness the loops were mastered at. */
-	const float BedPeak[] = { 0.9f, 0.55f, 0.8f, 0.95f, 0.9f };
+	const float BedPeak[] = { 0.9f, 0.95f, 0.9f };
 
 	/** Seconds-ish to settle: beds follow the listener smoothly instead of jumping between areas. */
 	constexpr float FadeSpeed = 0.8f;
 
-	const TCHAR* const SilencedLoops[] = { TEXT("AMB_Ocean_Waves"), TEXT("AMB_Forest_Wind"), TEXT("AMB_Volcano_MineEcho") };
+	const TCHAR* const SilencedLoops[] = { TEXT("AMB_Ocean_Waves"), TEXT("AMB_Volcano_MineEcho") };
 }
 
 AIslandAmbienceDirector::AIslandAmbienceDirector()
@@ -36,13 +36,11 @@ AIslandAmbienceDirector::AIslandAmbienceDirector()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> SeaFinder(TEXT("/Game/Audio/Environment/AMB_Ocean_Waves.AMB_Ocean_Waves"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> WindFinder(TEXT("/Game/Audio/Environment/AMB_Forest_Wind.AMB_Forest_Wind"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> CricketFinder(TEXT("/Game/Audio/Environment/AMB_Night_Crickets.AMB_Night_Crickets"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> CaveFinder(TEXT("/Game/Audio/Environment/AMB_Volcano_MineEcho.AMB_Volcano_MineEcho"));
 	static ConstructorHelpers::FObjectFinder<USoundBase> HarborFinder(TEXT("/Game/Audio/Environment/AMB_Harbor_Lapping.AMB_Harbor_Lapping"));
-	BedSounds = { SeaFinder.Object, WindFinder.Object, CricketFinder.Object, CaveFinder.Object, HarborFinder.Object };
+	BedSounds = { SeaFinder.Object, CaveFinder.Object, HarborFinder.Object };
 
-	static const TCHAR* const Names[] = { TEXT("SeaBed"), TEXT("WindBed"), TEXT("CricketBed"), TEXT("CaveBed"), TEXT("HarborBed") };
+	static const TCHAR* const Names[] = { TEXT("SeaBed"), TEXT("CaveBed"), TEXT("HarborBed") };
 	for (int32 Index = 0; Index < BedCount; ++Index)
 	{
 		UAudioComponent* Audio = CreateDefaultSubobject<UAudioComponent>(Names[Index]);
@@ -155,18 +153,11 @@ void AIslandAmbienceDirector::UpdateTargets(const FVector& Listener)
 	const bool bUnderwater = USeaWaterLibrary::IsPointInWater(this, Listener + FVector(0.f, 0.f, 10.f));
 	const float AmbienceSeaLevel = USeaWaterLibrary::GetSeaLevelZ(this);
 
-	const AGS_IslandState* Island = World->GetGameState<AGS_IslandState>();
-	const EDayPhase Phase = Island ? Island->CurrentPhase : EDayPhase::Day;
-	const float NightTarget = Phase == EDayPhase::Night ? 1.f : (Phase == EDayPhase::EveningBridgeCheck ? 0.55f : 0.f);
-	NightAlpha = FMath::FInterpTo(NightAlpha, NightTarget, SampleInterval, 0.15f);
-
 	const float Outdoors = (1.f - (CaveAmount >= 1.f ? 1.f : 0.f)) * (bIndoors ? 0.35f : 1.f);
 	const float Openness = FMath::Clamp(0.25f * WaterNear + 0.35f * WaterMid + 0.4f * WaterFar, 0.f, 1.f);
 	const float HeightAboveSea = FMath::Max(0.f, Listener.Z - AmbienceSeaLevel);
 
 	Beds[Sea].Target = Outdoors * FMath::Clamp(0.15f + 1.1f * Openness, 0.f, 1.f);
-	Beds[Wind].Target = Outdoors * FMath::Clamp(0.45f + HeightAboveSea / 2500.f, 0.f, 1.f) * (0.85f + 0.3f * NightAlpha);
-	Beds[Crickets].Target = Outdoors * NightAlpha * (1.f - 0.65f * WaterMid);
 	Beds[Cave].Target = CaveAmount;
 	// Low over the water (the pier, the beach, wading): the water slapping right below you
 	const float NearWater = FMath::Clamp(1.6f * FMath::Max(WaterNear, 0.7f * WaterMid), 0.f, 1.f);
