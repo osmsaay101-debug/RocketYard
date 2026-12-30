@@ -55,6 +55,22 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 	{
 		PassSound = PassSfx.Object;
 	}
+
+	// G-340: two posts in the way into the hall. Between them are 140 cm: whoever walks fits through, the tuktuk (158) does not
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostFinder(TEXT("/Game/Art/Props/Gameplay/SM_CheckpointPost.SM_CheckpointPost"));
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UStaticMeshComponent* Post = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("TuktukPost_%d"), i));
+		Post->SetupAttachment(RootComponent);
+		Post->SetUsingAbsoluteLocation(true);
+		Post->SetUsingAbsoluteRotation(true);
+		Post->SetUsingAbsoluteScale(true);
+		Post->SetRelativeLocation(FVector(3100.f, -14305.f + (i ? 79.f : -79.f), 399.f));
+		Post->SetStaticMesh(PostFinder.Object);
+		Post->SetCollisionProfileName(TEXT("BlockAll"));
+		Post->CanCharacterStepUpOn = ECB_No;
+		Posts.Add(Post);
+	}
 }
 
 void ABridgeDetectorGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

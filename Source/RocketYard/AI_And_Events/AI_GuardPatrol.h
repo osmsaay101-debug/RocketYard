@@ -116,10 +116,13 @@ public:
 
 	/** This long in his light at night and he has seen him; near him it goes faster */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float NightSpotSeconds = 3.3f;
+	float NightSpotSeconds = 4.f;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	bool CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const;
+
+	/** G-336: something solid stands between his eyes and the whole of him. Corn and smoke are none of that */
+	bool IsWalledOff(const ACH_Prisoner* TargetPrisoner) const;
 
 	/** G-175, server: one of the guards is running after him right now */
 	static bool IsAnyoneAfter(const ACH_Prisoner* Prisoner);
@@ -417,6 +420,7 @@ private:
 	/** Neither in the cell, nor tased, nor an invisible admin, nor in a place where he is left alone */
 	bool IsFairGame(const ACH_Prisoner* Prisoner) const;
 	bool HasLineTo(const ACH_Prisoner* Prisoner) const;
+	bool HasClearLine(const FVector& Point, const AActor* To) const;
 	void BeginFrisk(ACH_Prisoner* Prisoner);
 	void EndFrisk();
 	void StopChase();
@@ -424,6 +428,38 @@ private:
 	/** Walks straight at the goal, stepping around whatever is in the way. Returns true on arrival. */
 	bool WalkTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 	void FaceTowards(const FVector& Location, float DeltaSeconds);
+
+	/** G-337: which way he walks to get to something in direction Straight: a little to the left or right of what stands there. There is
+	 *  no navmesh; he feels ahead a few times a second and keeps to the side he has chosen until the straight way is free */
+	FVector FeelWay(const FVector& Straight, float Distance, float DeltaSeconds);
+	bool IsFreeAhead(const FVector& Dir, float Reach, bool bNeedsFloor) const;
+	float FeelTimer = 0.f;
+	float FeelTurn = 0.f; // degrees off the straight way
+	int32 FeelSide = 0;   // -1 left, 1 right, 0 straight on
+	float FeelFlip = 0.f; // NoProgressTimer at which he tries the other side
+
+	/** G-337, the chase: where he saw him last, and how long ago. After ChaseForget seconds without seeing him he gives up */
+	void GiveUpChase(ACH_Prisoner* Target, const TCHAR* Message);
+	FVector ChaseSeenAt = FVector::ZeroVector;
+	float ChaseUnseen = 0.f;
+	bool bChaseLooks = false;
+
+	/** G-337, at night: somebody is in his light. He stops, turns to him and keeps the light on him while he makes him out; who gets away
+	 *  before that has him come to look where he was */
+	TWeakObjectPtr<ACH_Prisoner> NightSuspect;
+	FVector SuspectAt = FVector::ZeroVector;
+	float SuspectTimer = 0.f;
+	void TickSuspect(float DeltaSeconds);
+	/** Each player gets his own warning: until when he needs no other */
+	TMap<TWeakObjectPtr<ACH_Prisoner>, double> NightWarned;
+
+	/** G-336, every machine: no light behind the wall. The lamp of the guard next to the camera casts shadows, the others' reach is cut */
+	void ShieldLamp(float DeltaSeconds);
+	float LampReach = 1500.f;
+	float LampTimer = 0.f;
+
+	/** G-337: where he stood before this one, so that he does not walk to and fro between two places */
+	FVector LastStand = FVector::ZeroVector;
 	/** G-224: the one at the X-ray: somebody comes near it, so he stands there and looks at him */
 	bool TickArch(float DeltaSeconds);
 	void HoldPost(const FVector& Spot, const FVector& LookAt, float DeltaSeconds);

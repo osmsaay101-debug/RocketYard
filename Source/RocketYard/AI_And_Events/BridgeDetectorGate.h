@@ -47,6 +47,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> GateMesh;
 
+	/** G-340: they keep the tuktuk out, on every machine; the server drives it against them too */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Posts;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> BeaconLight;
 

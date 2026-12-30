@@ -179,11 +179,23 @@ void AAI_GuardPatrol::PickNextStand(bool bStrolls)
 			Others.Add(It->GetActorLocation());
 		}
 	}
+	if (bStrolls && !For) // G-337: on to somewhere else, not to and fro between two places next to each other
+	{
+		const TArray<FVector> Rest = Stands.FilterByPredicate([this](const FVector& P)
+		{
+			return FVector::Dist2D(P, GetActorLocation()) > 380.0 && FVector::Dist2D(P, LastStand) > 380.0;
+		});
+		if (Rest.Num() > 0)
+		{
+			Stands = Rest;
+		}
+	}
 	const double Wanted = For ? Rules.PassDistance : 0.0;
 	const int32 Now = bStrolls ? GuardTurnsLocal::NearestOf(Stands, TurnStand) : INDEX_NONE;
 	const int32 Next = RYGuardTurn::PickStand(Stands, GetActorLocation(), For ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
 	if (Next != INDEX_NONE)
 	{
+		LastStand = bStrolls ? TurnStand : LastStand;
 		TurnStand = Stands[Next];
 	}
 }
@@ -357,6 +369,10 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 		{
 			RYGuardWays::FindWay(Here, Goal, Route);
 		}
+		if (Route.Num() > 1 && FVector::Dist2D(Here, Route[1]) < FVector::Dist2D(Route[0], Route[1]))
+		{
+			RouteAt = 1; // G-337: the first point lies behind him already, he does not turn back for it
+		}
 	}
 	while (RouteAt < Route.Num() && FVector::Dist2D(Here, Route[RouteAt]) < 140.0)
 	{
@@ -511,7 +527,9 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 		return;
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	ChestLamp->SetAttenuationRadius(Rules.TorchReach);
+	LampReach = Rules.TorchReach;
+	LampTimer = 0.f;
+	ChestLamp->SetAttenuationRadius(LampReach);
 	ChestLamp->SetIntensity(7500.f);
 	ChestLamp->SetVisibility(true);
 	if (FootstepsComponent && !FootstepsComponent->StepAttenuation)
