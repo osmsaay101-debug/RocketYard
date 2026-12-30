@@ -1543,6 +1543,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, sesler uygun.
 
+- [ ] **G-346** Gece adaya dönmeyeni 30 saniye sonra gardiyan mutlaka yakalasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/Curfew.*`, `AI_And_Events/AI_GuardPatrol_Hunt.cpp`, `AI_And_Events/DormBridgeGate.cpp`, `Core/GM_PrisonIsland.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "adaya eğer gece girmezsek 30 saniye sonra mutlak bir şekilde ne olursa olsun gardiyan bizi yakalasın". Gece başında dışarıda kalana kimse gelmiyor.
+  - **Yapılacak:** Gece başlayınca koğuş adasında olmayan herkese 30 saniye geri sayılır, bu sürede kapı açık kalır. Süre bitince madende, denizde, teknede ya da sisin içinde de olsa gardiyan gelir ve onu hücresine götürür. Vaktinde dönüp sonra gizlice çıkan için bugünkü gece kuralları geçerlidir.
+  - **Bitti sayılır:**
+    - [ ] Süre bitince karada, denizde ve madende kalan oyuncu hücresinde.
+    - [ ] Süre içinde dönene bir şey olmuyor, kapı ardından kilitleniyor.
+    - [ ] İki oyuncuyla denendi, geri sayımı her oyuncu yalnız kendisi için görüyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
