@@ -37,8 +37,8 @@ namespace InstrumentLocal
 	const FVector BaglamaBox(14.0, 14.0, 56.0);
 
 	/** In the arms as the others see it, from the middle of his body: the bowl before the right hip, the neck up to the left */
-	const FVector ArmsAt(24.0, 15.0, -6.0);
-	const FVector ArmsNeck(0.10, -0.86, 0.50);
+	const FVector ArmsAt(27.0, 24.0, -30.0);
+	const FVector ArmsNeck(0.12, -0.93, 0.34);
 	const FVector PianoEye(6.0, 0.0, 128.0);
 
 	/** The keys of the keyboard and how many semitones over the lowest each one is: two rows, each with its sharps above */
@@ -584,6 +584,7 @@ void ARYInstrument::ShowHands(float DeltaSeconds)
 		const FVector ToHim = FRotator(0.f, Fit->PianoKeysYaw, 0.f).RotateVector(FVector::ForwardVector);
 		const FVector HisRight = FRotator(0.f, Fit->PianoSeat.W, 0.f).RotateVector(FVector::RightVector);
 		At.Z = KeysShown[Low].bBlack ? At.Z - 1.3 : At.Z;
+		At += HisRight * (Side == FRYHandRig::Left ? -4.0 : 4.0); // the thumbs do not go through each other
 		At += ToHim * KeyHand.X + FVector(0.0, 0.0, KeyHand.Y - 1.5 * HandDown[Side]);
 		const FVector Thumb = View.InverseTransformVectorNoScale(Hull.TransformVectorNoScale(Side == FRYHandRig::Left ? HisRight : -HisRight));
 		const FVector Palm = View.InverseTransformVectorNoScale(FVector::DownVector);

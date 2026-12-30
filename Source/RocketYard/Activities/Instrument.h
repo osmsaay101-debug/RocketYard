@@ -22,7 +22,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 struct FRYShipFitRow;
 
-UENUM(BlueprintType)
+UENUM(BlueprintType, meta = (ScriptName = "RYInstrumentKind"))
 enum class ERYInstrument : uint8
 {
 	Baglama,
