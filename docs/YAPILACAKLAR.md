@@ -1298,12 +1298,13 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Kullanıcı yeni sesleri oyunda dinledi.
 
 - [ ] **G-319** Oyunun sesleri çok yüksek: genel seviye düşsün — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-319-ses-seviyesi
+  - ⚠️ Kısmen: seviye 1,0'dan 0,3'e indi (`Tools/UE5/set_sound_level_g319.py` içindeki LEVEL). Kalan: kullanıcının oyunda dinlemesi.
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Audio/Classes/`, `Core/RYSettingsTest.cpp`
   - **Sorun:** (2026-12-30, kullanıcı) "mevcut seslerin de seviyesini oyunda azalt böyle çok fazla".
   - **Yapılacak:** Ortam, efekt, adım ve müzik ses sınıflarının ana seviyesi düşürülür; ayarlardaki sürgüler aynı kalır. Oyuncuların konuşma sesi değişmez.
   - **Bitti sayılır:**
-    - [ ] Dört ses sınıfının seviyesi düştü, ayar sürgüleri bunun üstünde çalışıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Dört ses sınıfının seviyesi düştü, ayar sürgüleri bunun üstünde çalışıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, seviye uygun.
 
 ##### Bunlar bitince hatırlatılacak

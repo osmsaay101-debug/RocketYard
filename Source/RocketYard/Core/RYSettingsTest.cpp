@@ -99,7 +99,7 @@ bool FRYSettingsSoundTest::RunTest(const FString& Parameters)
 		const float Wanted[] = { 0.25f, RYVolumes::Saved(ERYVolume::Effects), RYVolumes::Saved(ERYVolume::Steps), RYVolumes::Saved(ERYVolume::Music), 1.5f };
 		for (int32 i = 0; i < Heard.Num(); ++i)
 		{
-			TestNearlyEqual(Names[i], Heard[i], Wanted[i], 0.02f);
+			TestNearlyEqual(Names[i], Heard[i], Wanted[i] * Classes[i]->Properties.Volume, 0.02f); // G-319: the class has its own level
 		}
 		RYVolumes::Save(ERYVolume::Ambience, Before);
 		RYVolumes::HearSaved(World);
