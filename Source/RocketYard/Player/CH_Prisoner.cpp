@@ -86,7 +86,7 @@ namespace
 	const FName ChestCardBone(TEXT("Spine1"));
 
 	// Knocked-down body timing (ABP_Prisoner plays fall -> lie -> get up from these flags)
-	constexpr float FallSeconds = 0.8f;
+	constexpr float TaseFallSeconds = 0.8f;
 	constexpr float GetUpSeconds = 1.2f;
 }
 
@@ -1030,7 +1030,7 @@ void ACH_Prisoner::StartKnockdown(float DurationSeconds)
 	bGettingUp = false;
 	bHandsUp = false;
 	bFlung = false; // UCOMP_SeaJunk::Fling says so afterwards
-	TaseStunTimer = FMath::Max(FallSeconds + GetUpSeconds + 0.5f, DurationSeconds);
+	TaseStunTimer = FMath::Max(TaseFallSeconds + GetUpSeconds + 0.5f, DurationSeconds);
 
 	ToolsComponent->DestroyActiveBobber();
 	UnCrouch();
