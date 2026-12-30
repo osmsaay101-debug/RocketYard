@@ -1,5 +1,6 @@
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/CaughtMole.h"
 #include "WorkStations/CaveOddity.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_PrisonerWatch.h"
@@ -245,6 +246,7 @@ void AFarmMole::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	DOREPLIFETIME(AFarmMole, StateStartServerTime);
 	DOREPLIFETIME(AFarmMole, StateDuration);
 	DOREPLIFETIME(AFarmMole, StateSeq);
+	DOREPLIFETIME(AFarmMole, HeldCob);
 }
 
 ADenseCornfieldManager* AFarmMole::GetField() const
@@ -287,6 +289,7 @@ float AFarmMole::GetPartStrength() const
 	case EFarmMoleState::Peeking: return 0.55f;
 	case EFarmMoleState::Dazed: return 0.45f;
 	case EFarmMoleState::Burrowing: return 0.9f;
+	case EFarmMoleState::Tugging: return 0.7f;
 	case EFarmMoleState::Gone: return 0.9f * FMath::Clamp(1.f - GetStateElapsed() / FMath::Max(0.1f, DiveSeconds), 0.f, 1.f);
 	default: return 0.f;
 	}
@@ -365,7 +368,11 @@ void AFarmMole::RefreshCatchSphere()
 {
 	if (CatchSphere)
 	{
-		CatchSphere->SetCollisionEnabled(CanBeCaught() ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+		// G-341: on the cob it is a small target low down: the cob itself stays free
+		const bool bTickle = MoleState == EFarmMoleState::Tugging;
+		CatchSphere->SetSphereRadius(bTickle ? 34.f : 58.f);
+		CatchSphere->SetRelativeLocation(bTickle ? FVector(0.f, 0.f, 48.f) : FVector(14.f, 0.f, 96.f));
+		CatchSphere->SetCollisionEnabled(bTickle || CanBeCaught() ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	}
 }
 
@@ -471,25 +478,7 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 	{
 		return nullptr;
 	}
-	if (Chance <= 0.f || FMath::FRand() >= Chance)
-	{
-		return nullptr;
-	}
-
-	// At most 2 live thief moles at once (one that is diving in does not count), and one per prisoner
-	int32 ActiveMoles = 0;
-	for (TActorIterator<AFarmMole> It(World); It; ++It)
-	{
-		if (It->IsLive())
-		{
-			++ActiveMoles;
-			if (It->VictimPrisoner.Get() == Victim)
-			{
-				return nullptr;
-			}
-		}
-	}
-	if (ActiveMoles >= ADenseCornfieldManager::MaxMolePushers)
+	if (Chance <= 0.f || FMath::FRand() >= Chance || !MayCome(World, Victim))
 	{
 		return nullptr;
 	}
@@ -516,6 +505,120 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 		Mole->InitializeThiefTarget(Victim);
 	}
 	return Mole;
+}
+
+bool AFarmMole::MayCome(const UWorld* World, const ACH_Prisoner* Victim)
+{
+	// At most 2 live thief moles at once (one that is diving in does not count), and one per prisoner
+	int32 ActiveMoles = 0;
+	for (TActorIterator<AFarmMole> It(World); It; ++It)
+	{
+		if (It->IsLive())
+		{
+			++ActiveMoles;
+			if (It->VictimPrisoner.Get() == Victim)
+			{
+				return false;
+			}
+		}
+	}
+	return ActiveMoles < ADenseCornfieldManager::MaxMolePushers;
+}
+
+// ---- G-341: at the other end of the cob
+
+AFarmMole* AFarmMole::HoldCob(ACornStalkHarvestActor& Cob, ACH_Prisoner& Puller)
+{
+	UWorld* World = Cob.GetWorld();
+	const FVector Foot = Cob.GetActorLocation();
+	const FVector ToHim = (Puller.GetActorLocation() - Foot).GetSafeNormal2D(UE_SMALL_NUMBER, Cob.GetActorForwardVector());
+	// Beside the stalk and a little towards him, so that he sees it; on the side where nobody stands
+	const FVector Side = FVector::UpVector ^ ToHim;
+	const FVector Spot = Foot + ToHim * 22.f + Side * (FMath::RandBool() ? 40.f : -40.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AFarmMole* Mole = World->SpawnActor<AFarmMole>(StaticClass(), Spot, FRotator(0.f, (Foot - Spot).Rotation().Yaw, 0.f), Params);
+	if (Mole)
+	{
+		Mole->VictimPrisoner = &Puller;
+		Mole->HeldCob = &Cob;
+		Mole->EnterState(EFarmMoleState::Tugging, 60.f);
+	}
+	return Mole;
+}
+
+void AFarmMole::RunWithCob(ACH_Prisoner* Loser, const FInventoryItemData& Item)
+{
+	HeldCob = nullptr;
+	VictimPrisoner = Loser;
+	StolenItems = { Item };
+	StolenFromSecret = { false };
+	StolenItem = Item;
+	bHasStolenLoot = true;
+	CatchFromTime = GetServerNow() + AmbushSeconds;
+	FleesLeft = MaxFlees;
+	RefreshCarriedLootVisual(); // the host gets no OnRep
+	ServerSettleAt(GetActorLocation());
+	// Off with it at once
+	if (Mounds.Num() > 1)
+	{
+		MoundIndex = Mounds.Num() - 1;
+		ServerDashTo(Mounds[MoundIndex], SprintSpeed);
+	}
+	else
+	{
+		EnterPeek();
+	}
+}
+
+AFarmMole* AFarmMole::DigInAt(UWorld* World, const FVector& Ground, float Yaw)
+{
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AFarmMole* Mole = World ? World->SpawnActor<AFarmMole>(StaticClass(), Ground, FRotator(0.f, Yaw, 0.f), Params) : nullptr;
+	if (Mole)
+	{
+		Mole->SetActorLocation(Ground); // the field's own ground is only right in the field
+		Mole->ServerGoDizzy();
+	}
+	return Mole;
+}
+
+void AFarmMole::ServerGoDizzy()
+{
+	HeldCob = nullptr;
+	ServerSetCatchable(false);
+	EnterState(EFarmMoleState::Dazed, DazedSeconds);
+}
+
+void AFarmMole::SpitOut(ACH_Prisoner& To, const TArray<FInventoryItemData>& Things)
+{
+	UCOMP_PrisonerStash* Stash = To.GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+	FInventoryItemData Corn;
+	Corn.Quantity = 0;
+	for (const FInventoryItemData& Thing : Things)
+	{
+		if (IsMoleWeed(Thing))
+		{
+			Stash->AddContrabandItem(Thing);
+		}
+		else if (Corn.Quantity == 0)
+		{
+			Corn = Thing;
+		}
+		else
+		{
+			Corn.Quantity += Thing.Quantity;
+		}
+	}
+	if (Corn.Quantity > 0)
+	{
+		Stash->AddLegalItem(Corn);
+	}
 }
 
 AFarmMole* AFarmMole::Debug_ForceAmbush(ACH_Prisoner* Victim)
@@ -724,6 +827,14 @@ void AFarmMole::ServerTickMole()
 	{
 		return;
 	}
+	if (MoleState == EFarmMoleState::Tugging)
+	{
+		if (!IsValid(HeldCob) || HeldCob->GetTug() == ERYTugBeat::None)
+		{
+			ServerDive(); // nobody pulls at the other end any more
+		}
+		return;
+	}
 	if (MoleState == EFarmMoleState::Dazed)
 	{
 		if (bOver)
@@ -799,6 +910,13 @@ void AFarmMole::ServerDive()
 	ServerSetCatchable(false);
 	if (StolenItems.Num() > 0)
 	{
+		if (ADenseCornfieldManager* Field = GetField())
+		{
+			for (const FInventoryItemData& Item : StolenItems)
+			{
+				Field->NoteStolen(Item); // G-341: the next one that is slapped brings it up again
+			}
+		}
 		Tell(VictimPrisoner.Get(), FString::Printf(TEXT("Köstebek deliğine daldı! Çaldığı [%s] gitti."), *ServerLootText()), ENotifySeverity::Warning);
 	}
 	EnterState(EFarmMoleState::Gone, DiveSeconds);
@@ -809,6 +927,16 @@ void AFarmMole::ServerDive()
 
 void AFarmMole::Interact_Implementation(AController* Interactor)
 {
+	if (HasAuthority() && CanBeTickled() && Interactor)
+	{
+		// G-341. Who: anybody but the puller himself. How far: measured here. How often: the stalk's own clock
+		const ACH_Prisoner* Friend = Cast<ACH_Prisoner>(Interactor->GetPawn());
+		if (Friend && !Friend->IsTased() && FVector::Dist(Friend->GetActorLocation(), GetActorLocation()) <= CatchDistance)
+		{
+			HeldCob->ServerTickle(Friend);
+		}
+		return;
+	}
 	if (!HasAuthority() || !CanBeCaught() || !Interactor)
 	{
 		return;
@@ -862,7 +990,7 @@ void AFarmMole::Interact_Implementation(AController* Interactor)
 
 FText AFarmMole::GetInteractPrompt_Implementation() const
 {
-	return CanBeCaught() ? FText::FromString(TEXT("[E] Köstebeği yakala")) : FText::GetEmpty();
+	return CanBeCaught() ? FText::FromString(TEXT("[E] Köstebeği yakala")) : CanBeTickled() ? FText::FromString(TEXT("[E] Köstebeği gıdıkla")) : FText::GetEmpty();
 }
 
 void AFarmMole::Tick(float DeltaTime)
@@ -950,6 +1078,17 @@ void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 		URYTactileFX::Burst(this, Loc, Up, P, DigFountainNiagara);
 		break;
 	}
+	case EFarmMoleState::Tugging:
+	{
+		// G-341: the ground opens beside the stalk
+		URYTactileFX::Sound(this, PopSound, ERYProcSfx::Squeak, Loc + FVector(0.f, 0.f, 40.f), 1.1f, 0.85f);
+		FRYBurstParams Fountain = FRYBurstParams::Chips(MoleSoilColor, 12);
+		Fountain.Speed = 420.f;
+		Fountain.ConeDegrees = 35.f;
+		URYTactileFX::Burst(this, Loc, Up, Fountain, DigFountainNiagara);
+		URYTactileFX::Burst(this, Loc, Up, FRYBurstParams::Dust(MoleSoilColor, 8), DustNiagara);
+		break;
+	}
 	case EFarmMoleState::Gone:
 		URYTactileFX::Sound(this, DigSound, ERYProcSfx::Thud, Loc, 1.4f, 0.6f);
 		URYTactileFX::Burst(this, Loc, Up, FRYBurstParams::Dust(MoleSoilColor, 16), DustNiagara);
@@ -1022,6 +1161,21 @@ void AFarmMole::PoseMole(float E, float DeltaTime)
 		Mound = 1.f + 0.35f * FMath::Clamp(E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
 		Glow = 5.f + 2.f * FMath::Sin(AnimTime * 14.f);
 		LightLm = 280.f;
+		break;
+	}
+	case EFarmMoleState::Tugging:
+	{
+		// G-341: both paws on the stalk, its feet against the hill. The more the cob is his, the further it comes out of its hole
+		const ERYTugBeat Beat = HeldCob ? HeldCob->GetTug() : ERYTugBeat::Heave;
+		const float Rope = HeldCob ? HeldCob->GetRope() : 0.5f;
+		const bool bHeave = Beat == ERYTugBeat::Heave, bWarn = Beat == ERYTugBeat::Warn;
+		const float Shake = bHeave ? FMath::Sin(AnimTime * 34.f) : bWarn ? 0.5f * FMath::Sin(AnimTime * 48.f) : 0.f;
+		Lift = -4.f + 30.f * Rope + (bHeave ? -12.f : bWarn ? 6.f : 2.f * FMath::Sin(AnimTime * 9.f));
+		Lean = (bHeave ? 26.f : bWarn ? -12.f : 4.f) + 2.f * Shake;
+		Head = FRotator(bHeave ? 16.f : bWarn ? -14.f : 5.f + 6.f * FMath::Sin(AnimTime * 9.f), 5.f * Shake, 4.f * Shake);
+		Arm = FRotator(bHeave ? 30.f : 42.f, -14.f, 0.f);
+		ArmSwing = 9.f + 3.f * Shake;
+		Mound = 1.f + 0.12f * FMath::Abs(Shake);
 		break;
 	}
 	case EFarmMoleState::Gone:
@@ -1223,6 +1377,22 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 			bHasMound = true;
 		}
 	}
+	else if (MoleState == EFarmMoleState::Tugging)
+	{
+		if (const uint8 Beat = static_cast<uint8>(HeldCob ? HeldCob->GetTug() : ERYTugBeat::None); Beat != ShownBeat)
+		{
+			ShownBeat = Beat;
+			if (Beat == static_cast<uint8>(ERYTugBeat::Warn))
+			{
+				URYTactileFX::Sound(this, SqueakSound, ERYProcSfx::Squeak, SmoothLoc + FVector(0.f, 0.f, 40.f), 1.1f, 0.7f); // a deep breath
+			}
+			else if (Beat == static_cast<uint8>(ERYTugBeat::Heave))
+			{
+				URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, SmoothLoc + FVector(0.f, 0.f, 60.f), 0.9f, 0.9f);
+				URYTactileFX::Burst(this, SmoothLoc, Up, FRYBurstParams::Chips(MoleSoilColor, 7), DigFountainNiagara);
+			}
+		}
+	}
 	else if (MoleState == EFarmMoleState::Burrowing)
 	{
 		DigTimer -= DeltaTime;
@@ -1268,6 +1438,8 @@ namespace
 	constexpr float CornGoldLift = 55.f;
 	/** G-159: seconds between two words about a pull, up to the server and out to the others */
 	constexpr float CornWordEvery = 0.125f;
+	/** G-341 (tests): -1 = the table's chance, 0 = no mole hangs on, 1 = always one */
+	int32 CornMoleForTest = -1;
 
 	/** The corn basket in his hands, or null */
 	const ACaveOddity* CornBasketOf(const ACH_Prisoner* Prisoner)
@@ -1335,6 +1507,7 @@ void ACornStalkHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(ACornStalkHarvestActor, Bend);
 	DOREPLIFETIME(ACornStalkHarvestActor, bYanked);
 	DOREPLIFETIME(ACornStalkHarvestActor, bGolden);
+	DOREPLIFETIME(ACornStalkHarvestActor, Tug);
 }
 
 void ACornStalkHarvestActor::BeginPlay()
@@ -1428,6 +1601,8 @@ void ACornStalkHarvestActor::PickCob()
 	Puller = nullptr;
 	bGripped = false;
 	Bend = 0;
+	Tug = 0;
+	bMoleBelow = false;
 	SetGolden(false);
 	RefreshCobVisual();
 	ForceNetUpdate();
@@ -1495,6 +1670,14 @@ bool ACornStalkHarvestActor::Grip(ACH_Prisoner* Prisoner)
 		return false;
 	}
 	Pull.Begin(Prisoner->IsLocallyControlled() ? 0.f : 0.05f);
+	{
+		// G-341: is there a mole at the other end? The golden one is his alone
+		const ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld());
+		const bool bChance = CornMoleForTest >= 0 ? CornMoleForTest > 0
+			: Field && GetWorld()->GetTimeSeconds() >= Field->NextTugAt && FMath::FRand() < FCornPullRow::Get().MoleHolds;
+		bMoleBelow = bChance && !bGolden && AFarmMole::MayCome(GetWorld(), Prisoner);
+	}
+	Tug = 0;
 	GripLoad = Prisoner->GetCarriedActor();
 	BendWait = SnapWait = 0.f;
 	Bend = 0;
@@ -1510,6 +1693,16 @@ void ACornStalkHarvestActor::ServerPull(const ACH_Prisoner* From, uint8 HowFar)
 {
 	if (HasAuthority() && bGripped && From && From == Puller)
 	{
+		if (Tug)
+		{
+			// G-341: a count of half degrees that runs over at 256; the first word after the mole came up is still about the pull before
+			if (TugWord >= 0)
+			{
+				MoleTug.Pull(FCornPullRow::Get(), 0.5f * static_cast<uint8>(HowFar - TugWord));
+			}
+			TugWord = HowFar;
+			return;
+		}
 		Pull.Tug(HowFar / 255.f);
 	}
 }
@@ -1518,6 +1711,11 @@ void ACornStalkHarvestActor::ServerLetGo(const ACH_Prisoner* From)
 {
 	if (HasAuthority() && bGripped && From && From == Puller)
 	{
+		if (Tug)
+		{
+			LoseTug(Puller); // the mole does not let go
+			return;
+		}
 		Pull.LetGo();
 	}
 }
@@ -1527,6 +1725,8 @@ void ACornStalkHarvestActor::Release()
 	Puller = nullptr;
 	bGripped = false;
 	bYanked = false;
+	bMoleBelow = false;
+	Tug = 0;
 	Bend = 0;
 	OnRep_Puller();
 	ForceNetUpdate();
@@ -1538,10 +1738,25 @@ void ACornStalkHarvestActor::TickPull(float DeltaTime)
 	if (!IsValid(Who) || !Who->GetController() || Who->IsTased() || Who->IsGettingUp() || Who->IsSeated() || Who->GetCarriedActor() != GripLoad.Get()
 		|| FVector::Dist(Who->GetActorLocation(), GetActorLocation()) > ArmReach)
 	{
+		if (Tug)
+		{
+			LoseTug(IsValid(Who) ? Who : nullptr);
+			return;
+		}
 		Release();
 		return;
 	}
 	const FCornPullRow& Rules = FCornPullRow::Get();
+	if (Tug)
+	{
+		TickTug(*Who, DeltaTime);
+		return;
+	}
+	if (bMoleBelow && Pull.GetLean(Rules) >= Rules.MoleFrom)
+	{
+		BeginTug(*Who);
+		return;
+	}
 	const ERYCobPull How = Pull.Step(Rules, DeltaTime);
 	if (How == ERYCobPull::LetGo)
 	{
@@ -1571,6 +1786,139 @@ void ACornStalkHarvestActor::TickPull(float DeltaTime)
 	}
 }
 
+// G-341: a mole hangs on, server ---------------------------------------------------------------------------------------
+
+bool ACornStalkHarvestActor::GripForTest(ACH_Prisoner* Prisoner, float HowFar)
+{
+	const bool bHeld = Grip(Prisoner);
+	Pull.Tug(HowFar);
+	return bHeld;
+}
+
+void ACornStalkHarvestActor::ForceMoleForTest(bool bForce, bool bMole)
+{
+	CornMoleForTest = bForce ? (bMole ? 1 : 0) : -1;
+}
+
+void ACornStalkHarvestActor::BeginTug(ACH_Prisoner& Who)
+{
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	bMoleBelow = false;
+	TugMole = AFarmMole::HoldCob(*this, Who);
+	if (!TugMole.IsValid())
+	{
+		return; // it comes off like any other
+	}
+	MoleTug.Begin(Rules, FMath::Rand(), Who.IsLocallyControlled() ? 0.f : 0.12f);
+	TugWord = -1;
+	BendWait = 0.f;
+	Tug = static_cast<uint8>(MoleTug.GetBeat());
+	if (ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld()))
+	{
+		Field->NextTugAt = GetWorld()->GetTimeSeconds() + Rules.MoleWait;
+	}
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("KÖSTEBEK alttan asıldı! O asılınca dur, soluklanınca çek.")), ENotifySeverity::Warning);
+	}
+	ForceNetUpdate();
+}
+
+void ACornStalkHarvestActor::ServerTickle(const ACH_Prisoner* Friend)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!HasAuthority() || !Tug || !Friend || Friend == Puller || Now - LastTickle < 1.0)
+	{
+		return;
+	}
+	LastTickle = Now;
+	MoleTug.Shove(FCornPullRow::Get().FriendShove);
+}
+
+void ACornStalkHarvestActor::TickTug(ACH_Prisoner& Who, float DeltaTime)
+{
+	const ERYTugEnd End = MoleTug.Step(FCornPullRow::Get(), DeltaTime);
+	if (End == ERYTugEnd::Won)
+	{
+		WinTug(Who);
+		return;
+	}
+	if (End == ERYTugEnd::Lost)
+	{
+		LoseTug(&Who);
+		return;
+	}
+	Tug = static_cast<uint8>(MoleTug.GetBeat());
+	BendWait -= DeltaTime;
+	if (const uint8 Now = static_cast<uint8>(FMath::RoundToInt32(255.f * MoleTug.GetRope())); Now != Bend && BendWait <= 0.f)
+	{
+		Bend = Now;
+		BendWait = CornWordEvery;
+	}
+}
+
+FInventoryItemData ACornStalkHarvestActor::MakeCorn(int32 Quantity) const
+{
+	FInventoryItemData Corn;
+	Corn.ItemId = FName(TEXT("Hay"));
+	Corn.DisplayName = FText::FromString(TEXT("Mısır"));
+	Corn.Category = EItemCategory::LegalQuota;
+	Corn.Quantity = Quantity;
+	Corn.QuotaValue = 1;
+	return Corn;
+}
+
+void ACornStalkHarvestActor::WinTug(ACH_Prisoner& Who)
+{
+	// The cob comes with the mole on it. What it took today comes up again, at the least a cob of its own
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld());
+	TArray<FInventoryItemData> Loot = Field ? Field->TakeStolen(FMath::Max(0, Rules.SpitMost)) : TArray<FInventoryItemData>();
+	Loot.Insert(MakeCorn(1 + FMath::Max(0, Rules.SpitLeast - Loot.Num())), 0);
+	RYStats::Add(&Who, ERYStat::Corn, Loot[0].Quantity); // the rest was counted when it was picked
+	AFarmMole* Mole = TugMole.Get();
+	const FVector At = Mole ? Mole->GetActorLocation() : GetActorLocation();
+	bYanked = true; // seen and heard; no guard minds
+	PickCob();
+	if (UCOMP_Stamina* Energy = Who.GetStaminaComponent())
+	{
+		Energy->TryExert(PickEnergy);
+	}
+	if (!Who.GetCarriedActor() && !Who.GetHeldFloppingFish() && ACaughtMole::PutInHands(Who, At, Loot))
+	{
+		if (Mole)
+		{
+			Mole->Destroy();
+		}
+		return;
+	}
+	// A basket in his hands: it brings everything up where it sits
+	AFarmMole::SpitOut(Who, Loot);
+	if (Mole)
+	{
+		Mole->ServerGoDizzy();
+	}
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KÖSTEBEĞİ SÖKTÜN! Çıkardı: %s"), *ACaughtMole::TextOf(Loot))), ENotifySeverity::Success);
+	}
+}
+
+void ACornStalkHarvestActor::LoseTug(ACH_Prisoner* Who)
+{
+	AFarmMole* Mole = TugMole.Get();
+	bYanked = true;
+	PickCob();
+	if (Mole)
+	{
+		Mole->RunWithCob(Who, MakeCorn(1));
+	}
+	if (APC_PrisonerController* PC = Who ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Köstebek koçanı kaptı! Kaçmadan yakala: [E]")), ENotifySeverity::Warning);
+	}
+}
+
 void ACornStalkHarvestActor::OnRep_Puller()
 {
 	if (Puller && URYTactileFX::ShowsCosmetics(this))
@@ -1596,6 +1944,7 @@ void ACornStalkHarvestActor::LocalGrip(ACH_Prisoner* Me)
 	}
 	LocalPuller = Me;
 	LocalPull.Begin();
+	bTugShown = false;
 	ViewStart = ViewShown = PC->GetControlRotation();
 	Dragged = FVector2D::ZeroVector;
 	LocalFar = SendWait = 0.f;
@@ -1656,6 +2005,11 @@ void ACornStalkHarvestActor::TickLocalPull(float DeltaTime)
 		return;
 	}
 	const FCornPullRow& Rules = FCornPullRow::Get();
+	if (Tug)
+	{
+		TickLocalTug(*Me, *PC, DeltaTime);
+		return;
+	}
 	if (LocalFar < 1.f)
 	{
 		const FRotator Now = PC->GetControlRotation();
@@ -1684,6 +2038,47 @@ void ACornStalkHarvestActor::TickLocalPull(float DeltaTime)
 		}
 	}
 	LocalPull.Step(Rules, DeltaTime); // only for how far it leans: the server has the word
+	ShowHand();
+}
+
+void ACornStalkHarvestActor::TickLocalTug(ACH_Prisoner& Me, APlayerController& PC, float DeltaTime)
+{
+	const FCornPullRow& Rules = FCornPullRow::Get();
+	const bool bHeave = GetTug() == ERYTugBeat::Heave;
+	if (!bTugShown)
+	{
+		bTugShown = true;
+		TugDegrees = 0.f;
+		SentFar = 1; // the count begins with a word of its own
+		SendWait = 0.f;
+		URYTactileFX::CameraKick(&Me, FVector(4.f, 0.f, -2.f), FRotator(-3.f, 0.f, 0.f));
+	}
+	const FRotator Now = PC.GetControlRotation();
+	const float Up = static_cast<float>(FRotator::NormalizeAxis(Now.Pitch - ViewShown.Pitch));
+	const float Side = static_cast<float>(FRotator::NormalizeAxis(Now.Yaw - ViewShown.Yaw));
+	TugDegrees += Rules.PullDegrees * FRYCobPull::Effort(Rules, Me.GetInvertMouseY() ? Up : -Up, Side);
+	// The view gives way to the hand and to the mole, and comes back by itself: the mouse may go on for ever
+	Dragged = Dragged * FMath::Exp(-5.f * DeltaTime) + FVector2D(Up, Side);
+	const float Give = 0.25f * Rules.ViewGive / FMath::Max(1.f, Rules.PullDegrees) * 4.f;
+	const float Shake = bHeave ? 0.35f * FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 34.f) : 0.f;
+	FVector2D To(FMath::Clamp(Dragged.X * Give, -Rules.ViewGive, Rules.ViewGive) + (bHeave ? -2.5f : 0.f) + Shake, FMath::Clamp(Dragged.Y * Give, -Rules.ViewGive, Rules.ViewGive));
+	const FRotator Goal(FMath::ClampAngle(ViewStart.Pitch + To.X, -89.0, 89.0), ViewStart.Yaw + To.Y, ViewStart.Roll);
+	ViewShown = FMath::RInterpTo(ViewShown, Goal, DeltaTime, 14.f);
+	PC.SetControlRotation(ViewShown);
+	Me.FaceRotation(ViewShown, DeltaTime);
+
+	SendWait -= DeltaTime;
+	const uint8 Count = static_cast<uint8>(FMath::FloorToInt32(2.f * TugDegrees) & 255);
+	if (Count != SentFar && SendWait <= 0.f && Me.GetInteractionComponent())
+	{
+		SentFar = Count;
+		SendWait = CornWordEvery;
+		Me.GetInteractionComponent()->Server_CornPull(Count);
+		if (LocalPuller.IsExplicitlyNull())
+		{
+			return;
+		}
+	}
 	ShowHand();
 }
 
@@ -1719,7 +2114,7 @@ void ACornStalkHarvestActor::TickLean(float DeltaTime)
 		{
 			LeanTo = To;
 		}
-		const float Goal = FMath::Max(Bend / 255.f, Me ? LocalPull.GetLean(Rules) : 0.f);
+		const float Goal = Tug ? GetRope() : FMath::Max(Bend / 255.f, Me ? LocalPull.GetLean(Rules) : 0.f);
 		if (Goal - Lean.Value > 0.05f)
 		{
 			URYTactileFX::SoundThrottled(this, LeanSound, 0.3f, nullptr, Goal > 0.6f ? ERYProcSfx::Strain : ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(),
@@ -1737,6 +2132,9 @@ void ACornStalkHarvestActor::TickLean(float DeltaTime)
 			RefreshTick();
 		}
 	}
+	// G-341: the mole has it by the foot: every heave takes the whole stalk down a little, and it trembles
+	const float Down = By && Tug ? (GetTug() == ERYTugBeat::Heave ? 15.f + 2.f * FMath::Sin(static_cast<float>(GetWorld()->GetTimeSeconds()) * 34.f) : GetTug() == ERYTugBeat::Warn ? -3.f : 5.f) : 0.f;
+	Sink.Update(Down, DeltaTime, 6.f, 0.6f);
 	const FVector Axis = GetActorTransform().InverseTransformVectorNoScale(FVector::UpVector ^ LeanTo).GetSafeNormal();
 	LeanTurn = FQuat(Axis, FMath::DegreesToRadians(Lean.Value * Rules.LeanDegrees));
 	PlaceCob(0.f);
@@ -1744,9 +2142,10 @@ void ACornStalkHarvestActor::TickLean(float DeltaTime)
 
 void ACornStalkHarvestActor::PlaceCob(float Sway)
 {
-	StalkClusterMesh->SetRelativeRotation(LeanTurn);
+	const FVector Deep(0.f, 0.f, bLeaning ? -Sink.Value : 0.f);
+	StalkClusterMesh->SetRelativeLocationAndRotation(Deep, LeanTurn);
 	const FVector Hangs = CornCobHangs + FVector(0.f, 0.f, IsGolden() ? CornGoldLift : 0.f);
-	DroopingCobMesh->SetRelativeLocationAndRotation(LeanTurn.RotateVector(Hangs), LeanTurn * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Sway)));
+	DroopingCobMesh->SetRelativeLocationAndRotation(Deep + LeanTurn.RotateVector(Hangs), LeanTurn * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Sway)));
 }
 
 void ACornStalkHarvestActor::SetGolden(bool bNow)
@@ -1915,6 +2314,10 @@ FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
 {
 	if (LocalPuller.IsValid())
 	{
+		if (Tug) // G-341
+		{
+			return FText::FromString(GetTug() == ERYTugBeat::Rest ? TEXT("Çek! Köstebek soluklanıyor") : TEXT("Dur, bırakma! Köstebek asılıyor"));
+		}
 		return FText::FromString(TEXT("Kendine çek"));
 	}
 	if (!bHasRipeCob || Puller)
@@ -2637,4 +3040,35 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 			++SpawnedWeeds;
 		}
 	}
+}
+
+// G-341: what the moles got away with --------------------------------------------------------------------------------
+
+void ADenseCornfieldManager::NoteStolen(const FInventoryItemData& Item)
+{
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	const int32 Today = GS ? GS->CurrentDay : 0;
+	if (HoardDay != Today)
+	{
+		HoardDay = Today; // what was left of yesterday is eaten
+		Hoard.Reset();
+	}
+	if (Hoard.Num() < 12)
+	{
+		Hoard.Add(Item);
+	}
+}
+
+TArray<FInventoryItemData> ADenseCornfieldManager::TakeStolen(int32 Most)
+{
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	TArray<FInventoryItemData> Out;
+	if (GS && GS->CurrentDay == HoardDay)
+	{
+		while (Hoard.Num() > 0 && Out.Num() < Most)
+		{
+			Out.Add(Hoard.Pop());
+		}
+	}
+	return Out;
 }

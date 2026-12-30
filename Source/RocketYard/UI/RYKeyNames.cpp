@@ -147,7 +147,7 @@ FString RYKeyMarks::NameOf(const FHitResult& Hit, const FString& Line)
 	}
 	if (const ACaughtSeaActor* Fish = Cast<ACaughtSeaActor>(Thing))
 	{
-		return ACaughtSeaActor::FishItem(Fish->CatchType, Fish->WeightKg).DisplayName.ToString();
+		return Fish->IsMole() ? FString(TEXT("Köstebek")) : ACaughtSeaActor::FishItem(Fish->CatchType, Fish->WeightKg).DisplayName.ToString();
 	}
 	// what the line says behind its colon is more exact ("TARTIYA KOY: LEVREK")
 	for (const FRYKeyPart& Part : Read(Line))

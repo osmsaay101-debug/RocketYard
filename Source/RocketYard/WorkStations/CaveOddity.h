@@ -72,7 +72,9 @@ enum class ECaveOddity : uint8
 	/** Thrown it bursts where it comes down: ASmokeCloud */
 	SmokeBomb,
 	/** Wound up it rings after a while, and guards come to look */
-	AlarmClock
+	AlarmClock,
+	/** G-342: from a tree. Thrown it breaks where it comes down, and its bees run after whoever is there: ABeeSwarm */
+	Beehive
 };
 
 /** One absurd find (DT_CaveOddities) */

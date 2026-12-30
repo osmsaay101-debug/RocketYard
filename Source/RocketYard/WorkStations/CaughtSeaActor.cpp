@@ -243,6 +243,18 @@ void ACaughtSeaActor::RefreshMeshAndCollision()
 	}
 }
 
+bool ACaughtSeaActor::GetModelBox(FBox& Out) const
+{
+	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
+	Out = Mesh ? Mesh->GetBoundingBox() : FBox(ForceInit);
+	return Mesh != nullptr;
+}
+
+FString ACaughtSeaActor::GetGrabbedLine() const
+{
+	return TEXT("Balığı yakaladın, çırpınıyor! [SOL TIK] ile iki kez tokatla.");
+}
+
 void ACaughtSeaActor::BendTail(float Part)
 {
 	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
@@ -316,7 +328,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		// G-177: the fish it turned into can reach a guest's machine before the end of this one does: only one of the two is ever seen in the hands
 		if (const bool bSeen = !ACaveOddity::CarriedBy(HoldingPrisoner); bSeen != CatchMesh->IsVisible())
 		{
-			CatchMesh->SetVisibility(bSeen);
+			CatchMesh->SetVisibility(bSeen, true);
 		}
 		if (HoldingPrisoner && CatchMesh->IsVisible())
 		{
@@ -538,12 +550,13 @@ void ACaughtSeaActor::UpdateSlap(float DeltaTime)
 	{
 		const float Side = static_cast<float>(FRYFishSlap::Sign(FRYFishSlap::SideOf(SlapIndex)));
 		const FVector Right = HoldingPrisoner->GetActorRightVector();
-		const FVector Head = GetActorTransform().TransformPosition(CatchMesh->GetStaticMesh() ? FVector(CatchMesh->GetStaticMesh()->GetBoundingBox().Max.X * 0.6, 0.0, 0.0) : FVector::ZeroVector);
+		FBox Box(ForceInit);
+		const FVector Head = GetActorTransform().TransformPosition(GetModelBox(Box) ? FVector(Box.Max.X * 0.6, 0.0, 0.0) : FVector::ZeroVector);
 		if (SlapSound)
 		{
 			UGameplayStatics::PlaySoundAtLocation(this, SlapSound, Head, 1.0f, SlapIndex == 0 ? FMath::FRandRange(1.2f, 1.35f) : FMath::FRandRange(1.05f, 1.15f));
 		}
-		FRYBurstParams Drops = FRYBurstParams::Splash(9);
+		FRYBurstParams Drops = IsMole() ? FRYBurstParams::Chips(FLinearColor(0.30f, 0.21f, 0.13f), 7) : FRYBurstParams::Splash(9); // G-341: the soil out of its fur
 		Drops.SizeCm = 0.8f; // right before the eyes
 		Drops.Speed = 170.f;
 		URYTactileFX::Burst(this, Head, -Right * Side + FVector(0.0, 0.0, 0.5), Drops);
@@ -565,14 +578,13 @@ void ACaughtSeaActor::ShowInHands(float DeltaTime)
 	{
 		return; // on a guest's machine his hands can know of it first
 	}
-	const UStaticMesh* Mesh = CatchMesh->GetStaticMesh();
+	FBox Box(ForceInit);
 	UCOMP_PrisonerCarry* Carry = HoldingPrisoner->GetCarryComponent();
 	const bool bOnBody = Carry->IsShownOnBody();
-	if (!Mesh || CatchMesh->GetAttachParent() != HoldingPrisoner->GetToolsComponent()->GetCatchParent())
+	if (!GetModelBox(Box) || CatchMesh->GetAttachParent() != HoldingPrisoner->GetToolsComponent()->GetCatchParent())
 	{
 		return; // UCOMP_PrisonerTools hangs it there in a moment
 	}
-	const FBox Box = Mesh->GetBoundingBox();
 	const FVector Scale = GetActorScale3D(), Middle = Box.GetCenter() * Scale, Half = Box.GetExtent() * Scale;
 	// Everything here in the holder's directions: x ahead, y to the right, z up. The model: head +X, back +Z.
 	// The hands hold it at its lower third, and it turns about that place
@@ -654,7 +666,7 @@ void ACaughtSeaActor::PutInHandOf(ACH_Prisoner& Who)
 	Who.PickupFloppingFish(this);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who.GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığı yakaladın, çırpınıyor! [SOL TIK] ile iki kez tokatla.")));
+		PC->Client_ShowStatusMessage(FText::FromString(GetGrabbedLine()));
 	}
 }
 
@@ -738,7 +750,7 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balığa tokat attın! Bir kez daha vur.")));
+			PC->Client_ShowStatusMessage(FText::FromString(IsMole() ? TEXT("Köstebeğe tokat attın! Bir kez daha vur.") : TEXT("Balığa tokat attın! Bir kez daha vur.")));
 		}
 		return;
 	}

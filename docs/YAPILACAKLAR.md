@@ -1502,24 +1502,25 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
 
 ##### Kullanıcının seçtiği iş eğlenceleri (2026-12-31)
 
-- [ ] **G-341** Mısır: köstebek koçanı alttan çeksin, onunla çekişilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+- [x] **G-341** Mısır: köstebek koçanı alttan çeksin, onunla çekişilsin — ✅ 2026-12-31 · Kişi 3 · 8fd5bbad · PR #268
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `WorkStations/CornPull.*`, `WorkStations/FarmCropPlot.*`, `DT_CornPull`
   - **Sorun:** (2026-12-31, kullanıcı) Mısır toplamak balık kadar eğlenceli değil. "mısırda karşı koyanı ekle".
   - **Yapılacak:** Bazı koçanlar çekilince geri çeker: alttan köstebek asılmıştır. Oyuncu kazanırsa köstebek koçanla birlikte eline gelir, tokatlanır ve o gün çaldıklarını tükürür. Kaybederse köstebek koçanı alıp kaçar. Sayılar `DT_CornPull` tablosunda, sonucu sunucu hesaplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca köstebek tokatlanıyor ve çaldıklarını veriyor.
-    - [ ] İki oyuncuda da aynı görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Çekişme kazanılıyor ve kaybediliyor; kazanınca köstebek tokatlanıyor ve çaldıklarını veriyor.
+    - [x] İki oyuncuda da aynı görünüyor.
 
-- [ ] **G-342** Odun: ağaçta arı kovanı; arılar kovalasın, kovan fırlatılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-341-kostebek-kovan
+- [x] **G-342** Odun: ağaçta arı kovanı; arılar kovalasın, kovan fırlatılsın — ✅ 2026-12-31 · Kişi 3 · 8fd5bbad · PR #268
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/CaveOddity*`, yeni kovan sınıfı ve modeli
   - **Sorun:** (2026-12-31, kullanıcı) Odun kesmek balık kadar eğlenceli değil. "odunda sürpriz ve birine kullanımı ekle".
   - **Yapılacak:** Bazı ağaçlarda kesmeden önce görülen bir arı kovanı olur. Dikkatli kesilirse sağlam düşer ve alınır; sert davranılırsa arılar çıkar, oyuncuyu kovalar, suya girince bırakır. Alınan kovan gardiyana ya da başka bir oyuncuya fırlatılır. Kimsenin canı yanmaz. Kovan satılmaz (G-211). Sayılar tabloda, sonucu sunucu hesaplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
-    - [ ] Arılar kovalıyor, suda ve süre bitince bırakıyor.
-    - [ ] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Kovan ağaçta görünüyor; dikkatli kesince sağlam düşüyor, sert kesince arılar çıkıyor.
+    - [x] Arılar kovalıyor, suda ve süre bitince bırakıyor.
+    - [x] Fırlatılan kovan gardiyanda ve oyuncuda işe yarıyor; iki oyuncuda da aynı görünüyor.
+  - Not: arılar şimdilik sessiz; G-345 gereği gerçek kayıt bekleniyor (`SourceArt/Audio/Environment/SFX_Bee_Swarm_Loop.wav`, `SFX_Bee_Hum.wav`, sonra `Tools/UE5/import_beehive_g342.py`).
 
 - [ ] **G-343** Hücre cezası 2 dakika 30 saniye — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-329-kapi-tuktuk
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `Activities/SolitaryCell.cpp`

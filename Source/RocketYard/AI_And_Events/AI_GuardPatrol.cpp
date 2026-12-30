@@ -614,6 +614,27 @@ void AAI_GuardPatrol::TickBlind(float DeltaSeconds)
 	}
 }
 
+void AAI_GuardPatrol::RunFromBees(const FVector& From, float Seconds, float Speed)
+{
+	if (!HasAuthority() || bBlind || GetDownPhase() != 0)
+	{
+		return;
+	}
+	if (bIsAlerted)
+	{
+		StopChase();
+	}
+	if (FriskTarget.IsValid())
+	{
+		EndFrisk();
+	}
+	Spotted.Reset();
+	DirectedTravelTimer = 0.f;
+	BeesAt = From;
+	BeeTimer = Seconds;
+	BeeSpeed = Speed;
+}
+
 void AAI_GuardPatrol::Fling(const FVector& Velocity)
 {
 	if (!HasAuthority())
@@ -709,7 +730,13 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 
 		Act = EGuardAct::None;
 		PassTurn(DeltaSeconds); // G-171
-		if (bIsAlerted)
+		if (BeeTimer > 0.f)
+		{
+			BeeTimer -= DeltaSeconds; // G-342: in a zigzag, he sees nobody
+			const FVector Away = (GetActorLocation() - BeesAt).GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector());
+			WalkTo(GetActorLocation() + Away.RotateAngleAxis(40.0 * FMath::Sin(4.0 * BeeTimer), FVector::UpVector) * 400.0, BeeSpeed, 40.f, DeltaSeconds);
+		}
+		else if (bIsAlerted)
 		{
 			TickChase(DeltaSeconds);
 		}
