@@ -21,7 +21,7 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Bribe")
 	int32 BribePerPiece = 20;
 
-	/** A guard this near to the X-ray (cm) searches by hand whoever walks through while it is off, one at a time */
+	/** A guard who gets this near to the X-ray (cm) in time searches by hand whoever slipped through it, one at a time */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float HandSearchRange = 900.f;
 
@@ -29,7 +29,7 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float GateCallRange = 3500.f;
 
-	/** How long he stays there after the power is back */
+	/** How much longer than he was asked to he stays there */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float GateStaySeconds = 6.f;
 
@@ -63,21 +63,6 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	/** G-174: this long after such a pass a guard who gets there still stops him, as long as he is within HandSearchRange of the gate */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gate")
 	float GateMemory = 0.f;
-
-	/** G-174: the fuse box. How long the first pull of a day keeps the X-ray off (seconds) ... */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
-	float FuseSeconds = 6.5f;
-
-	/** ... and each further one of that day only this part of the time before */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
-	float FuseFade = 1.f;
-
-	/** Seconds until it can be pulled again, and how often a day (0 = no limit) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
-	float FuseRest = 90.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Fuse")
-	int32 FusePulls = 2;
 
 	/** How long a visit lasts (seconds, picked between the two) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Turns")
@@ -136,7 +121,4 @@ struct ROCKETYARD_API FGuardRulesRow : public FTableRowBase
 	float StepVolume = 1.6f;
 
 	static const FGuardRulesRow& Get();
-
-	/** G-174: how long the X-ray stays off when the fuse was pulled this often before on the same day */
-	float GetFuseSeconds(int32 PullsBefore) const;
 };

@@ -131,7 +131,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	void ProvokeByPrisoner(ACH_Prisoner* Offender);
 
-	/** Server: send the guard to a place (sabotaged fuse box, evening gate, a brawl) and keep them busy there for HoldSeconds */
+	/** Server: send the guard to a place (the X-ray, a brawl) and keep them busy there for HoldSeconds */
 	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds, const FVector& LookAt, EGuardAct ArrivalAct = EGuardAct::Inspect);
 
 	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look. Returns how many go */
@@ -143,10 +143,10 @@ public:
 	/** G-106, server: guard heard something suspicious (e.g., contraband pocketed nearby without LoS); walks over and frisks if still close. */
 	void InvestigateSuspiciousPrisoner(ACH_Prisoner* Target);
 
-	/** G-143, server: the X-ray has lost its power; the nearest guard with nothing better to do runs there for this long and a little more */
+	/** G-143, server: the X-ray went off and nobody is there; the nearest guard with nothing better to do runs there for this long and a little more */
 	static void CallToGate(UWorld* World, const FVector& Gate, float Seconds);
 
-	/** G-143, server: this prisoner walks through the dead X-ray. True when a guard at the gate has his hands free and stops him */
+	/** G-143, server: this prisoner slipped through the X-ray. True when a guard at the gate has his hands free and stops him */
 	static bool SearchAtGate(UWorld* World, const FVector& Gate, ACH_Prisoner* Prisoner);
 
 	/** G-205, server: who can search this prisoner at the live X-ray: near enough, by day, and with his hands free. Null: nobody */
@@ -166,7 +166,7 @@ public:
 	/** G-143: what this prisoner would have to pay him now */
 	int32 GetBribePrice(const ACH_Prisoner* Prisoner) const;
 
-	/** G-106: true if the director may send this guard to watch a work zone or inspect a fuse box. */
+	/** G-106: true if the director may send this guard to watch a work zone. */
 	bool CanAcceptDirectorWatch() const;
 
 	EGuardPost GetPost() const { return Post; }
@@ -230,6 +230,10 @@ public:
 
 	/** G-165, server: giant underpants in the face: he gropes about, falls over them, and is rid of them after 5 s. False = he has a pair on already */
 	bool BlindWithUndies();
+	/** G-342, server: bees have stung him: he lets go of whatever he does and runs away from them for so long */
+	void RunFromBees(const FVector& From, float Seconds, float Speed);
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	bool IsRunningFromBees() const { return BeeTimer > 0.f; }
 	/** G-165, server: thrown off his feet (soap, a mine); whatever he was at is forgotten */
 	void Fling(const FVector& Velocity);
 
@@ -311,6 +315,9 @@ private:
 	bool bFellBlind = false;
 	/** Server, every frame while he sees nothing */
 	void TickBlind(float DeltaSeconds);
+	FVector BeesAt = FVector::ZeroVector;
+	float BeeTimer = 0.f;
+	float BeeSpeed = 0.f;
 
 	// ---- G-337: his beat, his eyes and his head, in AI_GuardPatrol_Hunt.cpp ----
 	FName Beat;

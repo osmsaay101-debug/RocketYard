@@ -120,6 +120,12 @@ void RYGuardWays::FindWay(const FVector& From, const FVector& To, TArray<FVector
 	for (int32 i = 0; i < Num; ++i)
 	{
 		const double Off = FVector::Dist2D(K.Places[i], From);
+		if (Off < 50.0)
+		{
+			Cost.Init(Never, Num); // he stands at one of the places: along the ways from there, not across a rock to a nearer one (G-337)
+			Cost[i] = 0.0;
+			break;
+		}
 		Cost[i] = Off < GuardWaysLocal::Reach ? GuardWaysLocal::OffWay(Off) : Never;
 	}
 	for (int32 n = 0; n < Num; ++n)

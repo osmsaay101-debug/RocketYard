@@ -57,7 +57,7 @@ Ada tek yoldan kaybedilir: kota. O zaman herkesin ekranına maç sonu ekranı ge
 1. **Gardiyana Teslim Et:** Günlük kotaya katkı sağlar.
 2. **Çal / Sakla:** Eşya bel çantasına (kaçak zula; 3 gözle başlar, tezgâhta 4, 5 ve 7 olur, X-ray çantasıyla 8; her göz tek parça, G-305) girer; doluysa yere düşer. Normal eşyalar çantaya girmez, elde ya da tuktukta taşınır (2026-12-23, G-77). Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
    - *Karar (2026-12-15, K2):* şüphe ve anında el koyma kalktı (G-224, G-225). Kapıdaki gardiyan üst araması yapar: oyuncu cebindeki malı fareyle dedektörden kaçırır; ilk kaptırmada o cep, ikincide hepsi gider, elektroşok ve hücre gelir. Gardiyan yoksa yalnız alarm çalar.
-   - Kaçağı geçirmenin üç yolu var (balığın içine saklamak 2026-12-23'te kaldırıldı): **X-ray'e dayanıklı çanta**, köprüden **korkuluğun üstünden atmak** ve **sigortayı indirip** X-ray'i kapatmak (sabotaj).
+   - Kaçağı geçirmenin iki yolu var (balığın içine saklamak 2026-12-23'te, sigortayı indirmek 2026-12-31'de kaldırıldı): **X-ray'e dayanıklı çanta** ve köprüden **korkuluğun üstünden atmak**.
 
 ---
 

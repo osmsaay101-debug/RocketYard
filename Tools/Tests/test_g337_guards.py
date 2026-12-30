@@ -95,6 +95,8 @@ def s_evening():
 
 def s_night(a, b):
     def f():
+        while T.gs(0).get_editor_property("current_phase") != EP.EVENING_BRIDGE_CHECK:
+            T.gm().advance_phase() # a stay in the cell is longer than an evening
         put(host(), a() if callable(a) else a)
         put(guest(), b() if callable(b) else b)
         T.gm().advance_phase()
@@ -135,6 +137,20 @@ def s_held():
 def s_home():
     put(guest(), YARD)
     S["t2"] = now()
+
+
+def counted(k):
+    def on(x):
+        while x:
+            if T.ename(x.get_visibility()) not in T.VISIBLE:
+                return False
+            x = x.get_parent()
+        return True
+    return any("KOĞUŞ ADASINA" in str(x.get_text()) and on(x) for x in texts(k))
+
+
+def s_only_him():
+    T.check("only the one who is out is still counted down", counted(0) and not counted(1), "%s %s" % (counted(0), counted(1)))
 
 
 def s_left_alone():
@@ -186,7 +202,7 @@ steps = [
     (1.0, s_evening), (2.0, s_night(V(-10250, -6600, 40), lambda: S["deep"])), (5.0, s_counting),
     ("until", 45.0, both_held, "both in their cells"), (0.2, s_held), ("until", 70.0, lamps, "the lamps were looked at"), (0.1, s_lamps),
     (1.0, s_next_day), ("until", 170.0, lambda: not held(host()) and not held(guest()), "they are let out"),
-    (2.0, s_night(V(-6800, -11400, 700), V(-1500, -3000, 720))), (12.0, s_home), ("until", 45.0, lambda: held(host()), "the one on the farm in his cell"),
+    (2.0, s_night(V(-6800, -11400, 700), V(-1500, -3000, 720))), (12.0, s_home), (5.0, s_only_him), ("until", 45.0, lambda: held(host()), "the one on the farm in his cell"),
     (0.5, s_left_alone),
 ]
 T.run("g337_guards", steps)

@@ -815,6 +815,17 @@ void URYTestLibrary::OrderRocketPartForTest(UObject* WorldContext, FName PartId,
 #endif
 }
 
+void URYTestLibrary::ThrowForTest(ACH_Prisoner* Prisoner, float HoldSeconds)
+{
+	if (Prisoner)
+	{
+		RunLater(Prisoner->GetWorld(), 0.f, [Who = TWeakObjectPtr<ACH_Prisoner>(Prisoner), HoldSeconds]()
+		{
+			ACaveOddity::HandleThrow(Who.Get(), HoldSeconds);
+		});
+	}
+}
+
 void URYTestLibrary::LayFishForTest(ACH_Prisoner* Prisoner, FName Kind, float Kg)
 {
 #if !UE_BUILD_SHIPPING

@@ -1,11 +1,13 @@
 #include "Environment/IslandAmbienceDirector.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Components/AudioComponent.h"
+#include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Environment/SeaWaterVolume.h"
+#include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/AmbientSound.h"
@@ -19,7 +21,10 @@ namespace
 	const float RingRadii[3] = { 700.f, 1800.f, 4000.f };
 
 	/** Peak volume of each bed, on top of the loudness the loops were mastered at. */
-	const float BedPeak[] = { 0.9f, 0.95f, 0.9f };
+	const float BedPeak[] = { 0.4f, 0.95f, 0.4f };
+
+	/** Around the rocket nobody hears the sea (cm): its shaft lies so low that the rock round it was taken for water (G-321) */
+	constexpr double RocketQuiet = 3500.0;
 
 	/** Seconds-ish to settle: beds follow the listener smoothly instead of jumping between areas. */
 	constexpr float FadeSpeed = 0.8f;
@@ -153,11 +158,17 @@ void AIslandAmbienceDirector::UpdateTargets(const FVector& Listener)
 	const bool bUnderwater = USeaWaterLibrary::IsPointInWater(this, Listener + FVector(0.f, 0.f, 10.f));
 	const float AmbienceSeaLevel = USeaWaterLibrary::GetSeaLevelZ(this);
 
-	const float Outdoors = (1.f - (CaveAmount >= 1.f ? 1.f : 0.f)) * (bIndoors ? 0.35f : 1.f);
-	const float Openness = FMath::Clamp(0.25f * WaterNear + 0.35f * WaterMid + 0.4f * WaterFar, 0.f, 1.f);
+	// G-321: the sea is heard at the shore only; not in the dorm, not behind the yard's wall, not in the caves and not at the rocket
+	bool bNoSea = CaveAmount >= 1.f || bIndoors || FVector::DistSquared2D(RYDormLayout::InYard(Listener), Listener) < 1.0;
+	for (TActorIterator<ARocketSiteBase> It(World); It && !bNoSea; ++It)
+	{
+		bNoSea = FVector::DistSquared2D(It->GetActorLocation(), Listener) < FMath::Square(RocketQuiet);
+	}
+	const float Outdoors = bNoSea ? 0.f : 1.f;
+	const float Openness = 0.5f * WaterNear + 0.4f * WaterMid + 0.1f * WaterFar;
 	const float HeightAboveSea = FMath::Max(0.f, Listener.Z - AmbienceSeaLevel);
 
-	Beds[Sea].Target = Outdoors * FMath::Clamp(0.15f + 1.1f * Openness, 0.f, 1.f);
+	Beds[Sea].Target = Outdoors * FMath::SmoothStep(0.08f, 0.6f, Openness);
 	Beds[Cave].Target = CaveAmount;
 	// Low over the water (the pier, the beach, wading): the water slapping right below you
 	const float NearWater = FMath::Clamp(1.6f * FMath::Max(WaterNear, 0.7f * WaterMid), 0.f, 1.f);

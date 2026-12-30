@@ -229,12 +229,6 @@ bool FRYCheckpointWallTest::RunTest(const FString& Parameters)
 		};
 		TestTrue(TEXT("G-224: contraband that is thrown through stays where it falls until a guard fetches it"), Throw(true));
 		TestTrue(TEXT("it leaves clean things alone"), Throw(false));
-		Bridge.Gate->DisablePowerForSeconds(60.f);
-		TestTrue(TEXT("without power it sees nothing"), Throw(true));
-
-		const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-		AddInfo(FString::Printf(TEXT("the fuse: %.1f s, then %.1f s, %d times a day, every %.0f s"), Rules.GetFuseSeconds(0), Rules.GetFuseSeconds(1), Rules.FusePulls, Rules.FuseRest));
-		TestTrue(TEXT("the second pull of a day lasts shorter, but one still gets through"), Rules.GetFuseSeconds(1) < Rules.GetFuseSeconds(0) && Rules.GetFuseSeconds(1) >= 2.f);
 	}
 	FRYTestIsland::Clean(Prefix);
 	return true;

@@ -90,4 +90,54 @@ bool FRYCornPullTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// G-341: the tug of war with the mole
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYMoleTugTest, "RocketYard.MoleTug", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYMoleTugTest::RunTest(const FString& Parameters)
+{
+	const FCornPullRow Rules;
+	// InRest, InHeave: degrees a second while the mole breathes, and while it heaves
+	auto Play = [&Rules](int32 Seed, float InRest, float InHeave, float& After)
+	{
+		FRYMoleTug Tug;
+		Tug.Begin(Rules, Seed);
+		ERYTugEnd End = ERYTugEnd::Going;
+		for (After = 0.f; End == ERYTugEnd::Going && After < 60.f; After += 1.f / 60.f)
+		{
+			Tug.Pull(Rules, (Tug.GetBeat() == ERYTugBeat::Heave ? InHeave : InRest) / 60.f);
+			End = Tug.Step(Rules, 1.f / 60.f);
+		}
+		return End;
+	};
+	float Longest = 0.f, Shortest = 60.f, Idle = 60.f;
+	int32 Good = 0, Wild = 0, Slow = 0, Mad = 0;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		float After = 0.f;
+		Good += Play(Seed, 60.f, 0.f, After) == ERYTugEnd::Won;
+		Longest = FMath::Max(Longest, After);
+		Play(Seed, 5000.f, 0.f, After);
+		Shortest = FMath::Min(Shortest, After);
+		Slow += Play(Seed, 45.f, 0.f, After) == ERYTugEnd::Won;
+		Wild += Play(Seed, 45.f, 45.f, After) == ERYTugEnd::Won;
+		Mad += Play(Seed, 200.f, 200.f, After) == ERYTugEnd::Won;
+		TestTrue(TEXT("who does nothing loses"), Play(Seed, 0.f, 0.f, After) == ERYTugEnd::Lost);
+		Idle = FMath::Min(Idle, After);
+	}
+	AddInfo(FString::Printf(TEXT("good %d/40 in at most %.1f s, slow %d/40, without looking %d/40 (as fast as he can: %d/40), fastest %.1f s, idle loses after %.1f s"), Good, Longest, Slow, Wild, Mad, Shortest, Idle));
+	TestEqual(TEXT("who pulls while it breathes always wins"), Good, 40);
+	TestTrue(TEXT("... within ten seconds"), Longest < 10.f);
+	TestTrue(TEXT("a slower hand wins too"), Slow >= 36);
+	TestTrue(TEXT("pulling without looking is clearly worse"), Wild < Slow - 8);
+	TestTrue(TEXT("... however fast he pulls"), Mad < 20);
+	TestTrue(TEXT("no machine is quicker than the rate allows"), Shortest > 1.2f);
+	TestTrue(TEXT("he has time to understand it"), Idle > 4.f);
+
+	FRYMoleTug Friend;
+	Friend.Begin(Rules, 1);
+	Friend.Shove(Rules.FriendShove);
+	TestTrue(TEXT("a tickle helps"), Friend.GetRope() > Rules.TugStart + 0.2f);
+	return true;
+}
+
 #endif

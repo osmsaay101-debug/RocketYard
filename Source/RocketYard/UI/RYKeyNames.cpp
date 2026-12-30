@@ -18,7 +18,6 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/DormEscapePoster.h"
-#include "AI_And_Events/XRayFuseBox.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/HitResult.h"
 #include "Escape/RocketChair.h"
@@ -66,7 +65,6 @@ namespace KeyNames
 			{ ADormBridgeGate::StaticClass(), TEXT("Köprü Kapısı") },
 			{ ADormWallSheet::StaticClass(), TEXT("Sac") },
 			{ ADormEscapePoster::StaticClass(), TEXT("Poster") },
-			{ AXRayFuseBox::StaticClass(), TEXT("Sigorta Kutusu") },
 			{ ARocketChair::StaticClass(), TEXT("Sandalye") },
 			{ ARocketDelivery::StaticClass(), TEXT("Yük") },
 			{ ARocketLaunchButton::StaticClass(), TEXT("Kalkış Düğmesi") },
@@ -135,7 +133,7 @@ FString RYKeyMarks::NameOf(const FHitResult& Hit, const FString& Line)
 	}
 	if (const ACaughtSeaActor* Fish = Cast<ACaughtSeaActor>(Thing))
 	{
-		return ACaughtSeaActor::FishItem(Fish->CatchType, Fish->WeightKg).DisplayName.ToString();
+		return Fish->IsMole() ? FString(TEXT("Köstebek")) : ACaughtSeaActor::FishItem(Fish->CatchType, Fish->WeightKg).DisplayName.ToString();
 	}
 	// what the line says behind its colon is more exact ("TARTIYA KOY: LEVREK")
 	for (const FRYKeyPart& Part : Read(Line))

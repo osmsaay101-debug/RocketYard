@@ -39,7 +39,6 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/Package.h"
@@ -110,76 +109,6 @@ namespace OddLocal
 	{
 		const float Left = 1.f - 0.15f * Wear;
 		return FLinearColor(Color.R * Left, Color.G * Left, Color.B * Left, Color.A);
-	}
-
-	// Sounds no asset exists for, made once
-	enum class EMade : uint8 { Drum, Squeal, Flush, Boom, Num };
-	constexpr int32 Rate = 22050;
-
-	const TArray<int16>& Made(EMade Which)
-	{
-		static TArray<int16> Cache[static_cast<int32>(EMade::Num)];
-		TArray<int16>& Out = Cache[static_cast<int32>(Which)];
-		if (Out.Num() > 0)
-		{
-			return Out;
-		}
-		const float Seconds = Which == EMade::Drum ? 0.22f : (Which == EMade::Squeal ? 1.1f : (Which == EMade::Boom ? 1.6f : 3.2f));
-		Out.SetNumUninitialized(FMath::RoundToInt(Seconds * Rate));
-		FRandomStream Rand(52);
-		float Phase = 0.f, Low = 0.f, Low2 = 0.f;
-		for (int32 i = 0; i < Out.Num(); ++i)
-		{
-			const float T = static_cast<float>(i) / Rate;
-			const float Noise = Rand.FRandRange(-1.f, 1.f);
-			float S = 0.f;
-			switch (Which)
-			{
-			case EMade::Drum: // the skin and the rattling wires under it
-				Phase += 2.f * PI * (165.f + 130.f * FMath::Exp(-T * 45.f)) / Rate;
-				S = FMath::Sin(Phase) * FMath::Exp(-T * 24.f) * 0.75f + Noise * FMath::Exp(-T * 32.f) * 0.5f;
-				break;
-			case EMade::Squeal: // a microphone that hears itself: climbs, screams, is cut off
-				Phase += 2.f * PI * (1500.f + 1100.f * FMath::Min(1.f, T / 0.4f) + 45.f * FMath::Sin(T * 2.f * PI * 6.f)) / Rate;
-				S = FMath::Clamp(FMath::Sin(Phase) * 1.6f + FMath::Sin(Phase * 0.5f) * 0.3f, -1.f, 1.f) * FMath::Square(FMath::Min(1.f, T / 0.3f)) * FMath::Min(1.f, (Seconds - T) / 0.05f) * 0.5f;
-				break;
-			case EMade::Boom: // G-165: a blow in the belly, and the rubble after it
-				Low += (Noise - Low) * (0.03f + 0.5f * FMath::Exp(-T * 14.f));
-				Phase += 2.f * PI * (34.f + 75.f * FMath::Exp(-T * 9.f)) / Rate;
-				S = FMath::Clamp(FMath::Sin(Phase) * FMath::Exp(-T * 3.6f) * 1.5f + Low * 2.6f * FMath::Exp(-T * 3.f), -1.f, 1.f) * FMath::Min(1.f, (Seconds - T) / 0.2f);
-				break;
-			default: // water rushing down, then the pipe swallows the rest
-				Low += (Noise - Low) * 0.22f;
-				Low2 += (Low - Low2) * 0.35f;
-				Phase += 2.f * PI * (85.f + 45.f * FMath::Sin(T * 2.f * PI * 5.f)) / Rate;
-				S = Low2 * 2.4f * FMath::Min(1.f, T / 0.15f) * FMath::Square(FMath::Clamp((Seconds - T) / 2.2f, 0.f, 1.f))
-					+ FMath::Sin(Phase) * 0.4f * FMath::Clamp((T - 1.6f) / 0.5f, 0.f, 1.f) * FMath::Clamp((Seconds - T) / 0.5f, 0.f, 1.f) * (0.5f + 0.5f * FMath::Sin(T * 2.f * PI * 9.f));
-				break;
-			}
-			Out[i] = static_cast<int16>(FMath::Clamp(S, -1.f, 1.f) * 26000.f);
-		}
-		return Out;
-	}
-
-	void PlayMade(const UObject* Context, EMade Which, const FVector& At, float Volume, float Pitch, USoundAttenuation* Attenuation)
-	{
-		// Procedural waves ignore the play pitch: resampled, as URYTactileFX::Sound does it
-		const TArray<int16>& From = Made(Which);
-		const float P = FMath::Clamp(Pitch, 0.5f, 2.f);
-		TArray<int16> Play;
-		Play.SetNumUninitialized(FMath::Max(1, FMath::FloorToInt(From.Num() / P)));
-		for (int32 i = 0; i < Play.Num(); ++i)
-		{
-			Play[i] = From[FMath::Min(From.Num() - 1, FMath::FloorToInt(i * P))];
-		}
-		USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(GetTransientPackage());
-		Wave->SetSampleRate(Rate);
-		Wave->NumChannels = 1;
-		Wave->Duration = static_cast<float>(Play.Num()) / Rate;
-		Wave->SoundGroup = SOUNDGROUP_Default;
-		Wave->bLooping = false;
-		Wave->QueueAudio(reinterpret_cast<const uint8*>(Play.GetData()), Play.Num() * sizeof(int16));
-		UGameplayStatics::PlaySoundAtLocation(Context, Wave, At, Volume, 1.f, 0.f, Attenuation);
 	}
 
 	/** Something that can move and carry a find along: the elevator's cage, the cart's hopper */
@@ -255,6 +184,14 @@ ACaveOddity::ACaveOddity(const FObjectInitializer& ObjectInitializer)
 	HornSound = HornFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> DrumFinder(TEXT("/Game/Audio/Radio/SFX_Prop_SnareDrum.SFX_Prop_SnareDrum"));
 	DrumSound = DrumFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> DrumHitFinder(TEXT("/Game/Audio/Environment/SFX_Oddity_DrumHit.SFX_Oddity_DrumHit"));
+	DrumHitSound = DrumHitFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> SquealFinder(TEXT("/Game/Audio/Environment/SFX_Oddity_MicSqueal.SFX_Oddity_MicSqueal"));
+	SquealSound = SquealFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> FlushFinder(TEXT("/Game/Audio/Environment/SFX_Oddity_Flush.SFX_Oddity_Flush"));
+	FlushSound = FlushFinder.Object;
+	static ConstructorHelpers::FObjectFinder<USoundBase> BoomFinder(TEXT("/Game/Audio/Environment/SFX_Oddity_Boom.SFX_Oddity_Boom"));
+	BoomSound = BoomFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> PlopFinder(TEXT("/Game/Audio/Dorm/SFX_Dorm_ToiletPlop_01.SFX_Dorm_ToiletPlop_01"));
 	PlopSound = PlopFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundAttenuation> LoudFinder(TEXT("/Game/Audio/Environment/ATT_LoudEvents.ATT_LoudEvents"));
@@ -560,6 +497,10 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 		{
 			VisualRest = FTransform(Info.bBall ? (Box.Min.Z < -0.3 * Box.GetSize().Z ? FVector::ZeroVector : -Mid) // a ball drawn round its origin turns round it
 			: FVector(-Mid.X, -Mid.Y, -Box.Min.Z - HalfSize().Z));
+			if (Info.Kind == ECaveOddity::Beehive)
+			{
+				VisualRest *= FTransform(Info.MeshTurn); // G-342: its branch lies between his two hands, not in his face
+			}
 		}
 	}
 	else
@@ -928,8 +869,8 @@ void ACaveOddity::OnStep(bool bLeft)
 	{
 		return;
 	}
-	OddLocal::PlayMade(this, OddLocal::EMade::Drum, Visual->GetComponentLocation(), FMath::GetMappedRangeValueClamped(FVector2D(120.f, 600.f), FVector2D(0.55f, 1.f), Speed),
-		bLeft ? 1.f : 1.14f, LoudSound);
+	UGameplayStatics::PlaySoundAtLocation(this, DrumHitSound, Visual->GetComponentLocation(), FMath::GetMappedRangeValueClamped(FVector2D(120.f, 600.f), FVector2D(0.55f, 1.f), Speed),
+		bLeft ? 1.f : 1.14f, 0.f, LoudSound);
 	Squash.Kick(-3.f);
 }
 
@@ -1242,7 +1183,7 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 	case ECaveOddityFx::Thud:
 		switch (Info.Kind)
 		{
-		case ECaveOddity::Drum: OddLocal::PlayMade(this, OddLocal::EMade::Drum, At, 0.6f * Hard, 0.8f, LoudSound); break;
+		case ECaveOddity::Drum: UGameplayStatics::PlaySoundAtLocation(this, DrumHitSound, At, 0.6f * Hard, 0.8f, 0.f, LoudSound); break;
 		case ECaveOddity::Duck: URYTactileFX::Sound(this, nullptr, ERYProcSfx::Squeak, At, 0.35f * Hard, 1.5f); break;
 		default:                URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, At, 0.7f * Hard, FMath::GetMappedRangeValueClamped(FVector2D(2.f, 120.f), FVector2D(1.7f, 0.6f), Info.MassKg)); break;
 		}
@@ -1276,11 +1217,11 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 		Squash.Kick(-9.f * FMath::Max(0.4f, Hard));
 		break;
 	case ECaveOddityFx::Squeal:
-		OddLocal::PlayMade(this, OddLocal::EMade::Squeal, At, 0.8f, FMath::FRandRange(0.92f, 1.1f), LoudSound);
+		UGameplayStatics::PlaySoundAtLocation(this, SquealSound, At, 0.8f, FMath::FRandRange(0.92f, 1.1f), 0.f, LoudSound);
 		URYTactileFX::CameraTremor(Holder, 0.6f);
 		break;
 	case ECaveOddityFx::Flush:
-		OddLocal::PlayMade(this, OddLocal::EMade::Flush, At, 1.f, 1.f, LoudSound);
+		UGameplayStatics::PlaySoundAtLocation(this, FlushSound, At, 1.f, 1.f, 0.f, LoudSound);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, At, 0.6f, 0.7f);
 		URYTactileFX::Burst(this, At + FVector(0.0, 0.0, 10.0), FVector::UpVector, FRYBurstParams::Splash(6));
 		break;
@@ -1310,7 +1251,7 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 		break;
 	case ECaveOddityFx::Boom: // G-165
 	{
-		OddLocal::PlayMade(this, OddLocal::EMade::Boom, At, 1.5f, 1.f, LoudSound);
+		UGameplayStatics::PlaySoundAtLocation(this, BoomSound, At, 1.5f, 1.f, 0.f, LoudSound);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, At, 1.f, 0.6f);
 		URYTactileFX::Flash(this, At + FVector(0.0, 0.0, 40.0), FLinearColor(1.f, 0.55f, 0.18f), 25000.f, 1400.f, 0.35f);
 		FRYBurstParams Fire = FRYBurstParams::Sparks(26);
@@ -1326,7 +1267,7 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 	}
 	case ECaveOddityFx::Geyser: // G-165: the sea has swallowed it
 	{
-		OddLocal::PlayMade(this, OddLocal::EMade::Boom, At, 0.8f, 0.7f, LoudSound);
+		UGameplayStatics::PlaySoundAtLocation(this, BoomSound, At, 0.8f, 0.7f, 0.f, LoudSound);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Splash, At, 1.f, 0.55f);
 		FRYBurstParams Water = FRYBurstParams::Splash(30);
 		Water.Speed = 1100.f;
@@ -1703,6 +1644,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	case ECaveOddity::GoldToilet: OddLocal::Tell(Prisoner, TEXT("Altın klozet çok ağır! Vagona koyup yukarı çıkarın, tuktukla kota yerine götürün. Orada satılır.")); break;
 	case ECaveOddity::SeaMine:    OddLocal::Tell(Prisoner, TEXT("TİK TAK! Hemen denize fırlat!"), ENotifySeverity::Danger); break; // G-165
 	case ECaveOddity::SmokeBomb:  OddLocal::Tell(Prisoner, TEXT("Duman bombası elinde: fırlat, düştüğü yeri duman kaplasın.")); break; // G-240
+	case ECaveOddity::Beehive:    OddLocal::Tell(Prisoner, TEXT("Arı kovanı elinde: fırlat, düştüğü yerdekini arılar kovalasın.")); break; // G-342
 	case ECaveOddity::Sock:       OddLocal::Tell(Prisoner, TEXT("Kokusu üstüne siniyor... Gardiyan bile yaklaşmaz!"), ENotifySeverity::Warning); break;
 	default: break;
 	}
@@ -2336,9 +2278,9 @@ void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	{
 		return; // what lies still has no mass to ask for
 	}
-	if (Info.Kind == ECaveOddity::SmokeBomb && bThrown && HasAuthority())
+	if ((Info.Kind == ECaveOddity::SmokeBomb || Info.Kind == ECaveOddity::Beehive) && bThrown && HasAuthority())
 	{
-		bBurst = true; // G-240
+		bBurst = true; // G-240, G-342
 		return;
 	}
 	const double Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s

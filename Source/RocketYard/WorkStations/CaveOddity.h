@@ -72,7 +72,9 @@ enum class ECaveOddity : uint8
 	/** Thrown it bursts where it comes down: ASmokeCloud */
 	SmokeBomb,
 	/** Wound up it rings after a while, and guards come to look */
-	AlarmClock
+	AlarmClock,
+	/** G-342: from a tree. Thrown it breaks where it comes down, and its bees run after whoever is there: ABeeSwarm */
+	Beehive
 };
 
 /** One absurd find (DT_CaveOddities) */
@@ -405,6 +407,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> HornSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> DrumSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> DrumHitSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> SquealSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> FlushSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> BoomSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> PlopSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundAttenuation> LoudSound;
 

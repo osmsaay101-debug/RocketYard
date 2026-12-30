@@ -12,8 +12,6 @@ NAMES = [
     ("SM_DormBridgeGate_DoorL", True),
     ("SM_DormBridgeGate_DoorR", True),
     ("SM_DormBridgeGate_Chains", False),
-    ("SM_XRay_FuseBox", True),
-    ("SM_XRay_FuseLever", False),
     ("SM_GuardDropoffBox", True),
 ]
 
