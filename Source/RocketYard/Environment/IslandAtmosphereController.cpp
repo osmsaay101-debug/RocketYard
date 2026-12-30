@@ -129,6 +129,19 @@ void AIslandAtmosphereController::CacheLevelActors()
 		}
 	}
 
+	if (!WindRotor.IsValid())
+	{
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			if (It->ActorHasTag(FName("WindRotor")))
+			{
+				WindRotor = *It;
+				WindRotorBase = It->GetActorQuat();
+				break;
+			}
+		}
+	}
+
 	NightPointLights.Reset();
 	NightLightBaseIntensities.Reset();
 	for (TActorIterator<APointLight> It(World); It; ++It)
@@ -224,6 +237,11 @@ void AIslandAtmosphereController::BeginPlay()
 void AIslandAtmosphereController::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (AActor* Rotor = WindRotor.Get(); Rotor && GetNetMode() != NM_DedicatedServer)
+	{
+		WindRotorAngle = FMath::Fmod(WindRotorAngle + DeltaTime * WindRotorSpeed, 360.0);
+		Rotor->SetActorRotation(WindRotorBase * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(WindRotorAngle)));
+	}
 
 	FAtmosphereTarget Target;
 	if (bFastForwardTestCycle)
