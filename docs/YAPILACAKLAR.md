@@ -1532,6 +1532,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] X-ray'de kutu yok, basılacak tuş yazısı çıkmıyor.
     - [ ] Derleme geçiyor, ada hatasız açılıyor.
 
+- [ ] **G-345** Oyunda kodla yapılmış ses kalmasın: hepsi gerçek kayıt olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-345-gercek-kayitlar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Tactile/RYTactileFX.*`, `WorkStations/CaveOddity.cpp`
+  - **Sorun:** (2026-12-31, kullanıcı) "oyunda yapay zeka ile üretilen ses veya efekt olmasını istemiyorum". 27 ses dosyası kodla sentezlenmiş; 16 efekt de oyun çalışırken kodda hesaplanıyor (mini oyunların tık, çatlama, güm, hışırtı sesleri).
+  - **Yapılacak:** Hepsi hazır paketlerdeki gerçek kayıtlarla değişir, düzeyleri aynı kalır, kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Kodda ses hesaplayan bölümler silinir. Kullanıcının kendi hazırladığı müziklere (koğuş radyosu, dansöz, dayı) dokunulmaz.
+  - **Bitti sayılır:**
+    - [ ] 27 dosya gerçek kayıtla değişti, kaynakları yazıldı.
+    - [ ] Kodda ses hesaplayan bölüm kalmadı, 16 efekt kayıttan çalıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [ ] Kullanıcı oyunda dinledi, sesler uygun.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
