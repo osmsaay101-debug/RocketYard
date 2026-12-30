@@ -34,6 +34,16 @@
 -15.1,
 0.8
 ],
+"Canteen/SFX_Smoke_Blow_01": [
+1,
+-23.9,
+1.1
+],
+"Canteen/SFX_Smoke_Blow_02": [
+1,
+-24.2,
+1.1
+],
 "Canteen/SFX_Smoke_Cough_01": [
 1,
 -19.4,
@@ -48,6 +58,11 @@
 1,
 -19.2,
 1.05
+],
+"Canteen/SFX_Smoke_Draw": [
+1,
+-25.7,
+1.5
 ],
 "Canteen/SFX_Smoke_Flick": [
 1,
@@ -349,6 +364,11 @@
 -16.2,
 0.55
 ],
+"Environment/SFX_Guard_EveningSiren": [
+1,
+-10.1,
+6.0
+],
 "Environment/SFX_Guard_Taser": [
 1,
 -24.9,
@@ -413,6 +433,11 @@
 1,
 -12.1,
 2.0
+],
+"Environment/SFX_Mole_Pop": [
+1,
+-16.6,
+0.32
 ],
 "Environment/SFX_Rocket_LaunchRoar": [
 1,

@@ -8,8 +8,8 @@ işlendi (48 kHz 16-bit, -2 dBFS, baştaki sessizlik < 5 ms). Yeniden üretmek i
 kendisi tek başına yeniden dağıtılamaz ve yapay zekâ / makine öğrenmesi eğitiminde kullanılamaz. Ham kayıtlar
 repoya konmaz; yalnızca oyunda kullanılan işlenmiş dosyalar burada.
 
-Listede olmayan sesler (SFX_Mole_Pop,
-SFX_Fish_Catch, SFX_Guard_EveningSiren, radyo sesleri) G-07'de değiştirilmedi.
+Listede olmayan sesler (
+SFX_Fish_Catch, radyo sesleri) G-07'de değiştirilmedi.
 
 | Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* (paket yılı) |
 | :--- | :--- |
@@ -123,8 +123,6 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Canteen/SFX_Shutter_Stop.wav` | metal_slam_01.ogg — *rubberduck, 100 CC0 metal and wood SFX* (CC0, opengameart.org) |
 | `Canteen/SFX_Shutter_Lock.wav` | metal_close_01.ogg — *rubberduck, 100 CC0 metal and wood SFX* (CC0, opengameart.org) |
 | `Canteen/SFX_Lighter_Open.wav` | Lighter.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016) |
-| `Canteen/SFX_Lighter_Strike_01.wav` | Lighter.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016) |
-| `Canteen/SFX_Lighter_Strike_02.wav` | Lighter.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016) |
 | `Canteen/SFX_Lighter_Close.wav` | Lighter.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016) |
 | `Canteen/SFX_Smoke_Cough_01.wav` | HMNCough_Police Officer Cough Vocal Male 11.wav — *Epic Stock Media - AAA Game Character Police Officer* (GDC 2026) |
 | `Canteen/SFX_Smoke_Cough_02.wav` | HMNCough_Police Officer Cough Vocal Male 11.wav — *Epic Stock Media - AAA Game Character Police Officer* (GDC 2026) |
@@ -194,3 +192,10 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Environment/SFX_Mine_ElevatorBell.wav` | asansör zili.mp3 — kaynak sayfası bekleniyor |
 | `Environment/SFX_Mine_TimberHammer.wav` | çekiç vuruşu.mp3 — kaynak sayfası bekleniyor |
 | `Environment/SFX_Fish_Bite.wav` | balık vurması.m4a — kaynak sayfası bekleniyor |
+| `Environment/SFX_Mole_Pop.wav` | köstebek çıkması.mp3 — kaynak sayfası bekleniyor |
+| `Environment/SFX_Guard_EveningSiren.wav` | akşam sireni.mp3 — kaynak sayfası bekleniyor |
+| `Canteen/SFX_Lighter_Strike_01.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
+| `Canteen/SFX_Lighter_Strike_02.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
+| `Canteen/SFX_Smoke_Draw.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
+| `Canteen/SFX_Smoke_Blow_01.wav` | sigara.mp3 — kaynak sayfası bekleniyor |
+| `Canteen/SFX_Smoke_Blow_02.wav` | sigara.mp3 — kaynak sayfası bekleniyor |

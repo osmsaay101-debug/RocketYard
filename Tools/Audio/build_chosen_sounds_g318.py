@@ -23,8 +23,12 @@ def T(src, take=0, most=None, pitch=1.0, of=3, least=0.0):  # one of the <of> cl
     return dict(src=src, how="take", take=take, most=most, pitch=pitch, of=of, least=least)
 
 
-def P(src, start, end, pitch=1.0, out=0.05, low=0):  # a part by its times; low: takes away the hum below so many Hz
-    return dict(src=src, how="part", start=start, end=end, pitch=pitch, out=out, low=low)
+def P(src, start, end, pitch=1.0, out=0.05, low=0, gain=0):  # a part by its times; low: takes away the hum below so many Hz; gain: dB on top of the old level
+    return dict(src=src, how="part", start=start, end=end, pitch=pitch, out=out, low=low, gain=gain)
+
+
+def G(src, start, end, seconds, grain=0.24):  # a longer loop out of a short even noise: small pieces laid over each other
+    return dict(src=src, how="grains", start=start, end=end, seconds=seconds, grain=grain)
 
 
 def L(src, start, seconds, fade=0.4, even=0.0):  # a loop; even: seconds over which its loudness is levelled
@@ -85,8 +89,7 @@ JOBS = {
     "Dorm/SFX_Dorm_TapSqueak": T("Whoosh_Source_MetalSqueak_01.wav"),
     "Canteen/SFX_Shutter_Run": L("loops - rolling.ogg", 0.0, 0.9, 0.12),
     "Canteen/SFX_Shutter_Stop": T("metalwood - metal_slam_01.ogg"), "Canteen/SFX_Shutter_Lock": T("metalwood - metal_close_01.ogg"),
-    "Canteen/SFX_Lighter_Open": P(LIGHTER, 0.04, 0.38), "Canteen/SFX_Lighter_Strike_01": P(LIGHTER, 0.42, 0.88),
-    "Canteen/SFX_Lighter_Strike_02": P(LIGHTER, 0.88, 1.5), "Canteen/SFX_Lighter_Close": P(LIGHTER, 1.52, 1.92),
+    "Canteen/SFX_Lighter_Open": P(LIGHTER, 0.04, 0.38), "Canteen/SFX_Lighter_Close": P(LIGHTER, 1.52, 1.92),
     "Canteen/SFX_Smoke_Cough_01": P(COUGH, 0.0, 1.2), "Canteen/SFX_Smoke_Cough_02": P(COUGH, 0.0, 1.2, 0.93), "Canteen/SFX_Smoke_Cough_03": P(COUGH, 0.0, 1.2, 1.07),
     "Canteen/SFX_Smoke_Pack": T(C + "cards-pack-open-1.ogg"), "Canteen/SFX_Smoke_Flick": T(C + "cards-pack-open-2.ogg", 0, 0.28),
     "Canteen/SFX_Smoke_Out": T(C + "cards-pack-open-2.ogg", pitch=0.9),
@@ -120,6 +123,11 @@ JOBS = {
     "Environment/SFX_Mine_ElevatorBell": P("asansör zili.mp3", 2.29, 4.2, out=0.8, low=300),
     "Environment/SFX_Mine_TimberHammer": P("çekiç vuruşu.mp3", 0.2, 0.68, out=0.1),
     "Environment/SFX_Fish_Bite": P("balık vurması.wav", 2.15, 2.92, out=0.12),
+    "Environment/SFX_Mole_Pop": P("köstebek çıkması.mp3", 0.0, 1.0, out=0.15, gain=6),
+    "Environment/SFX_Guard_EveningSiren": P("akşam sireni.mp3", 0.0, 6.0, out=0.05, gain=-3),
+    "Canteen/SFX_Lighter_Strike_01": P("sigara.mp3", 3.3, 3.6), "Canteen/SFX_Lighter_Strike_02": P("sigara.mp3", 1.6, 1.85),
+    "Canteen/SFX_Smoke_Draw": G("sigara.mp3", 4.9, 5.7, 2.4),
+    "Canteen/SFX_Smoke_Blow_01": P("sigara.mp3", 6.85, 8.75, out=0.8), "Canteen/SFX_Smoke_Blow_02": P("sigara.mp3", 6.85, 8.75, 0.93, 0.8),
     "Escape/SFX_Rocket_Explosion": P("BigExplosion02.wav", 0.0, 7.0, out=2.0),
     "Escape/SFX_Rocket_Alarm": P("Bluezone_BC0243_cockpit_alarm_006.wav", 0.0, 0.4, out=0.04),
 }
@@ -231,6 +239,14 @@ def cut(job, x):
         if job["even"]:
             y = ride(y, job["even"])
         return loop(y, job["seconds"], job["fade"]), 1
+    if how == "grains":
+        z, n, g = ride(x[at(job["start"]):at(job["end"])], 0.2), at(job["seconds"]), at(job["grain"]) // 2 * 2
+        rng, y, w = np.random.default_rng(3), np.zeros((n, x.shape[1])), np.sin(np.pi * (np.arange(g) + 0.5) / g)[:, None]
+        steps = round(n / (g / 2))
+        for k in range(steps):  # runs round the end into the beginning
+            a = rng.integers(0, len(z) - g)
+            np.add.at(y, (int(k * n / steps) + np.arange(g)) % n, z[a:a + g] * w)
+        return y, 1
     if how == "launch":  # up until 2.2 s, steady until 8 s, gone at 12 s (RocketLaunchFXController plays the steady part again and again)
         y = ride(x[at(job["start"]):at(job["start"] + 12.0)], 0.8)
         t = np.arange(len(y)) / RATE
@@ -258,6 +274,7 @@ def main():
             w, r = sf.read(path, always_2d=True)
             old[name] = [w.shape[1], round(loudness(resample(w.astype(np.float32), r)), 1), round(len(w) / r, 2)]
         ch, want, was = old[name]
+        want += job.get("gain", 0)
         x, real = load(job["src"], folder, ch == 2)
         y, n = cut(job, x)
         y = y * 10 ** ((want - loudness(y)) / 20)
