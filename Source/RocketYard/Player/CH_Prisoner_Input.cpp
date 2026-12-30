@@ -299,7 +299,8 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
-		const FVector2D Look(LookAxisVector.X * MouseSensitivity, LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
+		const float Zoom = FirstPersonCamera ? FMath::Clamp(FirstPersonCamera->FieldOfView / 50.f, 0.1f, 1.f) : 1.f; // G-330: through the binoculars a small move is a large one
+		const FVector2D Look(LookAxisVector.X * MouseSensitivity * Zoom, LookAxisVector.Y * MouseSensitivity * Zoom * (bInvertMouseY ? -1.f : 1.f));
 		if (TactileComponent && TactileComponent->LocalTakeLook(FVector2D(Look.X, -Look.Y)))
 		{
 			return; // G-120: the mouse moves the hand at the work, not the view (the mapping's Y points down)

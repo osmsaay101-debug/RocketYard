@@ -10,7 +10,7 @@ import unreal
 EAL, TOOLS = unreal.EditorAssetLibrary, unreal.AssetToolsHelpers.get_asset_tools()
 SRC = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "SourceArt/Audio/Instruments/"
 DEST = "/Game/Audio/Instruments"
-like = unreal.load_asset("/Game/Audio/Player/SFX_Player_LandHard").get_editor_property("sound_class_object")
+like = unreal.load_asset("/Game/Audio/Classes/SC_Effects")                       # the "effects" slider and the level of the whole game (G-245, G-319)
 good = bad = 0
 for f in sorted(glob.glob(SRC + "*.wav")):
     n = os.path.splitext(os.path.basename(f))[0]

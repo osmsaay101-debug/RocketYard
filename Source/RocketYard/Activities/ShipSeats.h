@@ -108,6 +108,7 @@ private:
 
 	// ---- his own machine: the picture through the glass
 	bool bLocalLooks = false;
+	bool bEyeAway = false;
 	float FovBefore = 90.f;
 	void TickLocalLook(float DeltaSeconds);
 	double NextWatch = 0.0;

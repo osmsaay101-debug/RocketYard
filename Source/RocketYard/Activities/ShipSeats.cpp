@@ -24,6 +24,8 @@ namespace ShipSeatsLocal
 	const FVector SofaBox(36.0, 30.0, 80.0);
 	const FVector StoolBox(24.0, 24.0, 90.0);
 	const FVector ScopeBox(22.0, 22.0, 26.0);
+	/** Where the eyes are while he looks through it, from the eyepiece: at the far end of the tube, which would fill the view otherwise */
+	const FVector ScopeEye(85.0, 0.0, 24.0);
 	/** Somebody a floor above or below does not reach a seat (cm) */
 	constexpr double SameFloor = 90.0;
 	constexpr double StepHeight = 36.0;
@@ -171,18 +173,19 @@ bool AShipSeats::GoAboard()
 		return false;
 	}
 	Fit = Row;
+	const FVector Hull = Voyage->GetLeadBoatActor()->GetActorScale3D(); // the table is in the ship's own size, this actor is not scaled with it
 	ensureMsgf(Fit->Seats.Num() <= MaxSeats, TEXT("The ship %s has %d seats, only %d can be used"), *FitName.ToString(), Fit->Seats.Num(), MaxSeats);
 	for (int32 i = 0; i < GetNumSeats(); ++i)
 	{
 		const FRYShipSeat& Seat = Fit->Seats[i];
-		SeatBoxes[i]->SetRelativeLocationAndRotation(Seat.At, FRotator(0.f, Seat.Yaw, 0.f));
+		SeatBoxes[i]->SetRelativeLocationAndRotation(Seat.At * Hull, FRotator(0.f, Seat.Yaw, 0.f));
 		SeatBoxes[i]->SetBoxExtent(Seat.bBarStool ? ShipSeatsLocal::StoolBox : ShipSeatsLocal::SofaBox);
 		SeatBoxes[i]->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 	for (int32 i = 0; i < GetNumScopes(); ++i)
 	{
 		const FVector4& At = Fit->Scopes[i];
-		ScopeBoxes[i]->SetRelativeLocationAndRotation(FVector(At), FRotator(0.f, At.W, 0.f));
+		ScopeBoxes[i]->SetRelativeLocationAndRotation(FVector(At) * Hull, FRotator(0.f, At.W, 0.f));
 		ScopeBoxes[i]->SetBoxExtent(ShipSeatsLocal::ScopeBox);
 		ScopeBoxes[i]->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
@@ -487,6 +490,16 @@ void AShipSeats::TickLocalLook(float DeltaSeconds)
 	const float Target = bLooks ? ScopeFov : FovBefore;
 	const float Now = FMath::FInterpTo(Camera->FieldOfView, Target, DeltaSeconds, 9.f);
 	Camera->SetFieldOfView(Now);
+	if (const int32 Scope = bLooks ? Lookers.IndexOfByKey(Prisoner) : INDEX_NONE; Scope != INDEX_NONE)
+	{
+		Camera->SetWorldLocation(ScopeBoxes[Scope]->GetComponentTransform().TransformPositionNoScale(ShipSeatsLocal::ScopeEye));
+		bEyeAway = true;
+	}
+	else if (bEyeAway)
+	{
+		bEyeAway = false;
+		Camera->SetRelativeLocation(FVector(0.0, 0.0, 64.0)); // back into his head (ACH_Prisoner)
+	}
 	if (!bLooks && FMath::IsNearlyEqual(Now, FovBefore, 0.2f))
 	{
 		Camera->SetFieldOfView(FovBefore);
@@ -503,6 +516,10 @@ void AShipSeats::EndPlay(const EEndPlayReason::Type Reason)
 			if (UCameraComponent* Camera = ShipSeatsLocal::EyesOf(Prisoner))
 			{
 				Camera->SetFieldOfView(FovBefore);
+				if (bEyeAway)
+				{
+					Camera->SetRelativeLocation(FVector(0.0, 0.0, 64.0));
+				}
 			}
 		}
 	}

@@ -1,4 +1,5 @@
 #include "Animation/ABP_Prisoner.h"
+#include "Activities/Instrument.h"
 
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
@@ -180,6 +181,10 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	else if (bHold || Prisoner->GetCarriedActor())
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
+	}
+	else if (const ARYInstrument* Played = ARYInstrument::PlayedBy(Prisoner); Played && Played->GetKind() == ERYInstrument::Baglama) // G-323
+	{
+		Out.Overlay = ERYAnimOverlay::VacuumHold; // the right hand at the hip, the left one before him
 	}
 	else if (AClubStage::DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner)) // G-100, G-115
 	{

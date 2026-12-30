@@ -102,7 +102,32 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
 	float KeyDownDegrees = 3.5f;
 
+	/** In his own view, from the eyes: where the bowl lies, where the neck goes, where the strings look; and how far from the bowl's end the two hands lie (cm) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector ViewAt = FVector(40.0, 17.0, -31.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector ViewNeck = FVector(0.22, -0.82, 0.42);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector ViewFace = FVector(-0.45, 0.0, 0.9);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector NeckHand = FVector(0.0, 0.0, 70.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector StringHand = FVector(7.0, 0.0, 24.0);
+	/** The hands over the piano's keys, from the key that was struck last: towards him, up (cm) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector2D KeyHand = FVector2D(14.0, 4.0);
+	/** Turns the left hand over the keys in its own space (the right one is its mirror) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FRotator KeyHandTurn = FRotator(0.0, 0.0, 0.0);
+
 private:
+	/** His own hands: at the neck and the strings, over the keys */
+	void ShowHands(float DeltaSeconds);
+	/** The key each hand lies over, eased */
+	double HandKey[2] = { 7.0, 19.0 };
+	int32 HandNote[2] = { 7, 19 };
+	float HandDown[2] = { 0.f, 0.f };
+
 	UPROPERTY(ReplicatedUsing = OnRep_Kind)
 	ERYInstrument Kind = ERYInstrument::Baglama;
 

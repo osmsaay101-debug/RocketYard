@@ -120,7 +120,26 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dart", meta = (ClampMin = "0.05"))
 	float FlightSeconds = 0.24f;
 
+	/** The dart between his fingers, in his own view: its point from the eyes, which way it lies (+X goes from the point to the flights) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Dart")
+	FVector HandAt = FVector(44.0, 7.0, -10.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Dart")
+	FRotator HandTurn = FRotator(-6.0, 172.0, 45.0);
+	/** How the fingers lie on it: the turn of the hand round the dart, and how far behind the point they hold it (cm) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Dart")
+	FRotator FingerTurn = FRotator(0.0, 235.0, 0.0);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Dart")
+	float FingersBehind = 5.f;
+	/** How far the drawn arm takes it back (cm) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Dart")
+	float DrawBack = 9.f;
+
 private:
+	/** The dart and the fingers in his own view */
+	void ShowHand();
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Dart")
+	TObjectPtr<UStaticMeshComponent> InHand;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Game)
 	TArray<FRYDartPlayer> Players;
 	UPROPERTY(ReplicatedUsing = OnRep_Game)

@@ -1,6 +1,7 @@
 #include "Activities/DartBoard.h"
 #include "Activities/DartRules.h"
 #include "Activities/DormFixture.h"
+#include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -14,6 +15,9 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/RYFirstPersonHands.h"
+#include "Player/RYHandPoses.h"
+#include "Player/RYHandRig.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
 #include "TimerManager.h"
@@ -27,8 +31,6 @@ namespace DartLocal
 	/** The dorm's floor in the same space */
 	constexpr double FloorZ = 1.6;
 
-	/** The dart in his hand, from the eyes; and how far the drawn arm takes it back */
-	const FVector HandAt(36.0, 13.0, -9.0);
 	const FColor Chalk(226, 222, 208);
 	/** The material slot of the flights (M_Dorm_DartFlight), tinted for each player */
 	constexpr int32 FlightSlot = 1;
@@ -76,6 +78,9 @@ ADartBoard::ADartBoard()
 	}
 	Flying = MakeMesh(TEXT("Flying"), DartMesh);
 	Flying->SetVisibility(false);
+	InHand = MakeMesh(TEXT("InHand"), DartMesh);
+	InHand->SetVisibility(false);
+	InHand->SetCastShadow(false);
 
 	Line = MakeMesh(TEXT("Line"), CubeFinder.Succeeded() ? CubeFinder.Object : nullptr);
 	Line->SetCastShadow(false);
@@ -97,7 +102,7 @@ ADartBoard::ADartBoard()
 	Slate->SetRelativeLocation(FVector(-2.0, -34.0, 22.0));
 	Slate->SetHorizontalAlignment(EHTA_Left);
 	Slate->SetVerticalAlignment(EVRTA_TextTop);
-	Slate->SetWorldSize(6.5f);
+	Slate->SetWorldSize(5.5f);
 	Slate->SetTextRenderColor(DartLocal::Chalk);
 	Slate->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Slate->SetCastShadow(false);
@@ -402,6 +407,7 @@ void ADartBoard::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	ShowHand();
 	const double Age = GetWorld()->GetTimeSeconds() - FlyBegan;
 	const bool bFlies = Age < FlightSeconds;
 	if (bFlies)
@@ -424,6 +430,40 @@ void ADartBoard::Tick(float DeltaSeconds)
 	if (Flying->IsVisible() != bFlies)
 	{
 		Flying->SetVisibility(bFlies);
+	}
+}
+
+void ADartBoard::ShowHand()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const ACH_Prisoner* Prisoner = PC && PC->IsLocalController() ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+	const int32 Me = Prisoner && !Prisoner->IsThirdPerson() ? IndexOf(Prisoner) : INDEX_NONE;
+	UCameraComponent* Eyes = nullptr;
+	if (Me != INDEX_NONE && Me == Turn && Thrown < DartsATurn && GetWorld()->GetTimeSeconds() - FlyBegan > FlightSeconds + 0.15)
+	{
+		TInlineComponentArray<UCameraComponent*> Cameras(Prisoner);
+		UCameraComponent* const* Found = Cameras.FindByPredicate([](const UCameraComponent* C) { return C->GetFName() == TEXT("FirstPersonCamera"); });
+		Eyes = Found ? *Found : nullptr;
+	}
+	if (InHand->IsVisible() != (Eyes != nullptr))
+	{
+		InHand->SetVisibility(Eyes != nullptr);
+		if (UMaterialInstanceDynamic* Flight = Eyes && InHand->GetNumMaterials() > DartLocal::FlightSlot ? InHand->CreateDynamicMaterialInstance(DartLocal::FlightSlot) : nullptr)
+		{
+			Flight->SetVectorParameterValue(TEXT("Tint"), DartLocal::Flights[Me % MaxPlayers]);
+		}
+	}
+	if (!Eyes)
+	{
+		return;
+	}
+	const float Drawn = LocalDrawBegan >= 0.0 ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - LocalDrawBegan) / DrawSeconds, 0.f, 1.f) : 0.f;
+	const FTransform Dart(HandTurn, HandAt - FVector(DrawBack * Drawn, 0.0, 0.0));
+	InHand->SetWorldTransform(Dart * Eyes->GetComponentTransform());
+	if (URYFirstPersonHands* Hands = Prisoner->GetFirstPersonHands())
+	{
+		const FQuat Lie = FRotationMatrix::MakeFromZX(Dart.GetUnitAxis(EAxis::X), FVector::UpVector).ToQuat();
+		Hands->HoldSmall(FRYHandRig::Right, ERYHandPose::Pinch, FTransform(Lie * FingerTurn.Quaternion(), Dart.TransformPosition(FVector(FingersBehind, 0.0, 0.0))), true);
 	}
 }
 
@@ -452,7 +492,7 @@ void ADartBoard::Refresh()
 	FString Written;
 	for (int32 i = 0; i < Players.Num(); ++i)
 	{
-		Written += FString::Printf(TEXT("%s%s  %d<br>"), i == Turn ? TEXT("> ") : TEXT("   "), *Players[i].Name, Players[i].Left);
+		Written += FString::Printf(TEXT("%s%3d  %s<br>"), i == Turn ? TEXT("> ") : TEXT("   "), Players[i].Left, *Players[i].Name.Left(8)); // the corner of the cell is near
 	}
 	Slate->SetText(FText::FromString(Written));
 }
@@ -474,11 +514,6 @@ FString ADartBoard::GetScoreText() const
 void ADartBoard::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	LocalDrawBegan = -1.0;
-	if (URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr; Tactile && DartMesh)
-	{
-		const FVector Size = DartMesh->GetBounds().BoxExtent * 2.0;
-		Tactile->LocalShowHeldProp(DartMesh, nullptr, DartLocal::HandAt, FRotator(-6.f, 180.f, 45.f), Size); // the point away from him
-	}
 }
 
 void ADartBoard::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
@@ -490,20 +525,12 @@ void ADartBoard::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Acti
 	else if (Action == ERYTactileAction::Release)
 	{
 		LocalDrawBegan = -1.0;
-		if (URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr; Tactile && IndexOf(Prisoner) == Turn)
-		{
-			Tactile->LocalKickProp(0.8f);
-		}
 	}
 }
 
 void ADartBoard::TactileLocalEnd(ACH_Prisoner* Prisoner)
 {
 	LocalDrawBegan = -1.0;
-	if (URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr)
-	{
-		Tactile->LocalHideHeldProp();
-	}
 }
 
 bool ADartBoard::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
