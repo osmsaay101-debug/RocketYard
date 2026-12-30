@@ -1289,7 +1289,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Environment/IslandAmbienceDirector.*`
   - **Sorun:** (2026-12-30, kullanıcı) "oyundaki bütün sesleri yenilememiz lazım". 101 ses bir dinleme sayfasında hazır paketlerden seçeneklerle dinlendi; kullanıcı 55 ses için seçenek seçti, 22 ses kalsın dedi, 22 sesin seçeneklerini beğenmedi, orman rüzgârı ile gece böceklerinin kaldırılmasını istedi.
   - **Yapılacak:** Seçilen kayıtlar aynı dosya adlarıyla, eski dosyanın uzunluğuna ve ses düzeyine uyacak biçimde kesilip oyuna alınır; kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Rüzgâr ve böcek sesi oyundan kaldırılır. Beğenilmeyenler için dinleme sayfasına yeni seçenekler konur (yapay zekâ örneği yok, yalnız hazır paket).
-  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). İkinci tur: 22 sesi kullanıcı kendisi bulup gönderiyor; kum adımı, asansör zili, çekiç vuruşu, balık vurması, köstebek çıkması, akşam sireni, sigara (çakmak, çekme, üfleme), küçük kazanma, büyük ikramiye, doldurma, bozuk para, toprak süpürgesi roket çakılması ve dansöz ile dayı müzikleri (dansları parçaların temposuna uyduruldu) alındı, 7 ses bekleniyor. Gönderilenlerin kaynak sayfası `CREDITS.md` içinde eksik. Kalan bir de oyunda dinleme.
+  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). İkinci tur: 22 sesi kullanıcı kendisi bulup gönderiyor; kum adımı, asansör zili, çekiç vuruşu, balık vurması, köstebek çıkması, akşam sireni, sigara (çakmak, çekme, üfleme), küçük kazanma, büyük ikramiye, doldurma, bozuk para, toprak süpürgesi roket çakılması ve dansöz ile dayı müzikleri (dansları parçaların temposuna uyduruldu) alındı; beklenen son 7 ses G-345 ile gerçek kayıtlardan kondu. Gönderilenlerin kaynak sayfası `CREDITS.md` içinde eksik. Kalan bir de oyunda dinleme.
   - **Bitti sayılır:**
     - [x] Seçilen 55 sesin dosyaları değişti, kaynakları yazıldı.
     - [x] Orman rüzgârı ve gece böcekleri oyunda çalmıyor.
@@ -1534,10 +1534,10 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
 
 - [ ] **G-345** Oyunda kodla yapılmış ses kalmasın: hepsi gerçek kayıt olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-345-gercek-kayitlar
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Tactile/RYTactileFX.*`, `WorkStations/CaveOddity.cpp`
-  - **Sorun:** (2026-12-31, kullanıcı) "oyunda yapay zeka ile üretilen ses veya efekt olmasını istemiyorum". 27 ses dosyası kodla sentezlenmiş; 16 efekt de oyun çalışırken kodda hesaplanıyor (mini oyunların tık, çatlama, güm, hışırtı sesleri).
+  - **Sorun:** (2026-12-31, kullanıcı) "oyunda yapay zeka ile üretilen ses veya efekt olmasını istemiyorum". 28 ses dosyası kodla sentezlenmiş (birinde yalnız bir bölümü); 16 efekt de oyun çalışırken kodda hesaplanıyor (mini oyunların tık, çatlama, güm, hışırtı sesleri).
   - **Yapılacak:** Hepsi hazır paketlerdeki gerçek kayıtlarla değişir, düzeyleri aynı kalır, kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Kodda ses hesaplayan bölümler silinir. Kullanıcının kendi hazırladığı müziklere (koğuş radyosu, dansöz, dayı) dokunulmaz.
   - **Bitti sayılır:**
-    - [ ] 27 dosya gerçek kayıtla değişti, kaynakları yazıldı.
+    - [x] 28 dosya gerçek kayıtla değişti, kaynakları yazıldı.
     - [ ] Kodda ses hesaplayan bölüm kalmadı, 16 efekt kayıttan çalıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, sesler uygun.

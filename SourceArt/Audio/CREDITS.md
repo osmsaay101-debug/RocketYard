@@ -212,7 +212,7 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 
 ## G-345: kodla üretilen seslerin yerine gerçek kayıtlar
 
-Betiklerimizin ürettiği 27 dosyanın ve oyunun çalışırken hesapladığı 16 efektin yerine kayıt kondu. Kesen betik: `Tools/Audio/build_real_sounds_g345.py`, oyuna alan: `Tools/UE5/import_real_sounds_g345.py`. Yukarıdaki tablolarda bu dosyalar için yazan "kodla sentezlendi" notu artık geçersizdir.
+Betiklerimizin ürettiği 28 dosyanın ve oyunun çalışırken hesapladığı 16 efektin yerine kayıt kondu. Kesen betik: `Tools/Audio/build_real_sounds_g345.py`, oyuna alan: `Tools/UE5/import_real_sounds_g345.py`. Yukarıdaki tablolarda bu dosyalar için yazan "kodla sentezlendi" notu artık geçersizdir.
 
 ⚠️ `balığı çıkarma.mp3` dosyasının indirildiği sayfa ve lisansı henüz yazılmadı; oyun satışa çıkmadan önce tamamlanmalı.
 
@@ -228,6 +228,7 @@ Betiklerimizin ürettiği 27 dosyanın ve oyunun çalışırken hesapladığı 1
 | `Dorm/SFX_Dorm_ToiletPlop_01.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Dorm/SFX_Dorm_ToiletPlop_02.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org); plop_01.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Environment/SFX_Detector_Beep.wav` | BEEPMed_Thermometer_Beep11_InMotionAudio_MedicalThermometer.wav — *InMotionAudio - Medical Thermometer* (GDC 2026) |
+| `Environment/SFX_Ball_Rim_01.wav` | Basketball street game - Basketball hits backboard hoop multiple times and catching it with two hands, outdoors 01.wav — *Sound Ex Machina -  BASKETBALL GAME ULTRA* (GDC 2017) |
 | `Environment/SFX_Fish_Catch.wav` | balığı çıkarma.mp3 — kullanıcının indirdiği dosya, kaynak sayfası bekleniyor |
 | `Environment/SFX_Mine_CrystalCrack.wav` | ICEBrk_FROZEN FARMLAND Ice Crack hammer pull short_Eneas Mentzel_ _13.wav — *Eneas Mentzel - Frozen Farmlands* (GDC 2023) |
 | `Environment/SFX_Mine_CrystalPeel.wav` | Wine Glass Hit Higher Pitch.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016); ICEBrk_FROZEN FARMLAND Ice Crack hammer pull short_Eneas Mentzel_ _13.wav — *Eneas Mentzel - Frozen Farmlands* (GDC 2023) |
@@ -276,3 +277,10 @@ Betiklerimizin ürettiği 27 dosyanın ve oyunun çalışırken hesapladığı 1
 | `Environment/SFX_Oddity_MicSqueal.wav` | Feedback_Tones_High_Long_Front_ORTF.wav — *Pole Position - Feedback* (GDC 2020) |
 | `Environment/SFX_Oddity_Flush.wav` | TOILET Flush 01.wav — *SmartSoundFX - Everyday Life 01* (GDC 2023) |
 | `Environment/SFX_Oddity_Boom.wav` | Bluezone_BC0277_explosion_mortar_002_01.wav — *BluezoneCorp - Detonation - Explosion* (GDC 2023) |
+
+G-31'den kalan ve burada yazılmamış iki dosya da kayıttan kesilmiştir (`Tools/Audio/make_ball_sounds_g31.py`):
+
+| Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* |
+| :--- | :--- |
+| `Environment/SFX_Ball_Kick_01.wav` | PUNCH_PERCUSSIVE_HEAVY_06.wav, IMPACT_LOW_THUD_10.wav — *Shapeforms - Hit & Punch* (GDC 2020); FS Wood Civilian Crouch N03.wav; Impacts Soft - Short, Crack.wav |
+| `Environment/SFX_Ball_Kick_02.wav` | PUNCH_PERCUSSIVE_HEAVY_06.wav, IMPACT_LOW_THUD_10.wav — *Shapeforms - Hit & Punch* (GDC 2020); FS Wood Civilian Crouch N05.wav; Impacts Soft - Short, Crack.wav |

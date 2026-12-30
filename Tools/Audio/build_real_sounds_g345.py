@@ -64,6 +64,7 @@ JOBS = {
     "Dorm/SFX_Dorm_ToiletPlop_01": P("water - plop_02.ogg", 0.05, 0.36, 0.9, 0.08),
     "Dorm/SFX_Dorm_ToiletPlop_02": S((P("water - plop_02.ogg", 0.05, 0.36, 0.75, 0.08), 0.0, 0), (P("water - plop_01.ogg", 0, 0.3, 0.95, 0.08), 0.37, -7)),
     "Environment/SFX_Detector_Beep": P("BEEPMed_Thermometer_Beep11", 0.01, 0.09, 1.0, 0.012),
+    "Environment/SFX_Ball_Rim_01": P("Basketball street game - Basketball hits backboard hoop", 0.0, 0.5, 1.0, 0.15, low=90),
     "Environment/SFX_Fish_Catch": P("balığı çıkarma.mp3", 0.2, 1.0, 1.0, 0.25),
     "Environment/SFX_Mine_CrystalCrack": P(ICE, 0.565, 1.35, 1.0, 0.2),
     "Environment/SFX_Mine_CrystalPeel": S((P("Wine Glass Hit Higher Pitch.wav", 0.2, 0.98, 0.5, 0.3), 0.0, 0), (P(ICE, 0.565, 0.72, 1.2, 0.05), 0.0, -9)),
