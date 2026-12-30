@@ -1430,9 +1430,9 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_ship_casino_g50.py`
   - **Sorun:** (2026-12-31, kullanıcı) "piyano çalınabilir olsun, piyano sesleri gerçekçi olsun".
   - **Yapılacak:** [E] ile piyanonun başına oturulur, tuşlar notaları çalar, basılan tuş modelde iner. Sesler gerçek piyano kaydından alınır. Yakındakiler duyar. Bağlama ile aynı çalma sistemi kullanılır (G-323).
-  - ⚠️ Kısmen: piyano başına oturuluyor, tuşlar iniyor, notalar ötekine ulaşıyor. Kalan: gerçek piyano kaydı (G-345 kuralı); o gelene kadar sessiz.
+  - ⚠️ Kısmen: gerçek piyano kaydı oyunda (VSCO 2, CC0), notalar iki oyuncuda da çalışıyor. Kalan: sesin oyunda kulakla dinlenmesi.
   - **Bitti sayılır:**
-    - [ ] Piyano çalınıyor, sesler gerçek kayıttan, kaynağı `CREDITS.md` içinde.
+    - [x] Piyano çalınıyor, sesler gerçek kayıttan, kaynağı `CREDITS.md` içinde.
     - [ ] İki oyuncuda: öteki oyuncu çalınanı duyuyor.
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
