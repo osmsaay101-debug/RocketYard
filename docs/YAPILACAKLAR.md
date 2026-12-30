@@ -1285,6 +1285,17 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Tek oyuncuda etkileşim, alet ve kasaya yatırma eskisi gibi çalışıyor.
   - Not: teknede kasaya yatırmayı kullanıcı denedi (2026-12-30), çalışıyor. Eller yukarı engeli bir aramada denenmedi.
 
+- [ ] **G-318** Oyunun sesleri yenilensin: dinleme sayfasındaki seçimler oyuna — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-318-sesler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Environment/IslandAmbienceDirector.*`
+  - **Sorun:** (2026-12-30, kullanıcı) "oyundaki bütün sesleri yenilememiz lazım". 101 ses bir dinleme sayfasında hazır paketlerden seçeneklerle dinlendi; kullanıcı 55 ses için seçenek seçti, 22 ses kalsın dedi, 22 sesin seçeneklerini beğenmedi, orman rüzgârı ile gece böceklerinin kaldırılmasını istedi.
+  - **Yapılacak:** Seçilen kayıtlar aynı dosya adlarıyla, eski dosyanın uzunluğuna ve ses düzeyine uyacak biçimde kesilip oyuna alınır; kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Rüzgâr ve böcek sesi oyundan kaldırılır. Beğenilmeyenler için dinleme sayfasına yeni seçenekler konur (yapay zekâ örneği yok, yalnız hazır paket).
+  - **Bitti sayılır:**
+    - [ ] Seçilen 55 sesin dosyaları değişti, kaynakları yazıldı.
+    - [ ] Orman rüzgârı ve gece böcekleri oyunda çalmıyor.
+    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [ ] Beğenilmeyen seslere yeni seçenekler dinleme sayfasında.
+    - [ ] Kullanıcı yeni sesleri oyunda dinledi.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
