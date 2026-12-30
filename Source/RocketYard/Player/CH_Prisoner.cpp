@@ -3,6 +3,8 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
+#include "Activities/Instrument.h"
+#include "Activities/ShipSeats.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
@@ -344,10 +346,12 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
 		const ASeatedGameTable* GameTable = ASeatedGameTable::SatOn(this); // G-08, G-109
 		const bool bAtClub = AClubStage::SatOn(this) != nullptr; // G-100
-		if ((Fixture || bInTuktuk || GameTable || bAtClub) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		const bool bOnShipSeat = AShipSeats::SatOn(this) != nullptr; // G-330
+		const bool bAtPiano = ARYInstrument::SatOn(this) != nullptr; // G-333
+		if ((Fixture || bInTuktuk || GameTable || bAtClub || bOnShipSeat || bAtPiano) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : bOnShipSeat ? AShipSeats::GetSeatEye(this) : bAtPiano ? ARYInstrument::GetSeatEye() : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 		const AGymStation* Gym = AGymStation::SatOn(this); // G-124
@@ -395,7 +399,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && !AGymStation::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && !AGymStation::SatOn(this) && !AShipSeats::SatOn(this) && !ARYInstrument::SatOn(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = bGymEye = false;
 		if (FirstPersonCamera)
@@ -495,7 +499,7 @@ void ACH_Prisoner::Jump()
 		InteractionComponent->Server_LeaveTuktuk(); // G-79
 		return;
 	}
-	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this) || AGymStation::SatOn(this))
+	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this) || AGymStation::SatOn(this) || AShipSeats::SatOn(this))
 	{
 		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53, G-100, G-124
 		return;

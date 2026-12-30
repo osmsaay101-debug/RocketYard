@@ -209,3 +209,4 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Escape/SFX_Rocket_Crash.wav` | roket çakılması.mp3 — kaynak sayfası bekleniyor |
 | `Club/MUS_Club_Dancer_Loop.wav` | kullanıcının Suno ile yaptığı parça (tarayıcı kaydından), `Tools/Audio/make_club_music_g318.py` ile döngüye kesildi. **Yayından önce** ticari hakkı belli (ücretli plan) indirmeyle değiştirilmeli |
 | `Club/MUS_Club_Dayi_Loop.wav` | aynı şekilde: kullanıcının Suno parçası (tarayıcı kaydından), aynı betik, aynı not |
+| `Instruments/SFX_Baglama_*.wav`, `Instruments/SFX_Piano_*.wav` | kayıt değil, projede hesaplandı: `Tools/Audio/make_instrument_sounds_g323.py` (G-323, G-333) |

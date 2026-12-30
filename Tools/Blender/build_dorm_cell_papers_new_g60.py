@@ -219,22 +219,26 @@ def kilim():
 
 
 def dart():
+    """G-324: a standard board in true size. The tile's disc (radius 345.5 px) is 208 mm on the wall, so K px are one millimetre:
+    double ring 162-170 mm, treble ring 99-107 mm, outer bull 15.9 mm, bull 6.35 mm; 20 at the top, the numbers go round clockwise."""
+    K = 345.5 / 208.0
+    D0, D1, T0, T1, OB, BU = 162 * K, 170 * K, 99 * K, 107 * K, 15.9 * K, 6.35 * K
     o = '<circle cx="350" cy="350" r="349" fill="#1b1816"/>'
     nums = (20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5)
 
     def seg(r0, r1, k, c):
         a, b = math.radians(18 * k - 99), math.radians(18 * k - 81)
-        q = lambda r, t: "%.1f %.1f" % (350 + r * math.cos(t), 350 + r * math.sin(t))
-        return '<path d="M%s A%d %d 0 0 1 %s L%s A%d %d 0 0 0 %sZ" fill="%s" stroke="#9a958a" stroke-width="2.500"/>' % (q(r1, a), r1, r1, q(r1, b), q(r0, b), r0, r0, q(r0, a), c)
+        q = lambda r, t: "%.2f %.2f" % (350 + r * math.cos(t), 350 + r * math.sin(t))
+        return '<path d="M%s A%.2f %.2f 0 0 1 %s L%s A%.2f %.2f 0 0 0 %sZ" fill="%s" stroke="#9a958a" stroke-width="2.200"/>' % (q(r1, a), r1, r1, q(r1, b), q(r0, b), r0, r0, q(r0, a), c)
     for k, n in enumerate(nums):
         e = k % 2
-        o += seg(30, 262, k, "#d8c79c" if e else "#231f1c") + seg(150, 166, k, "#3e6a45" if e else "#a5352a") + seg(248, 266, k, "#3e6a45" if e else "#a5352a")
+        o += seg(OB, D0, k, "#d8c79c" if e else "#231f1c") + seg(T0, T1, k, "#3e6a45" if e else "#a5352a") + seg(D0, D1, k, "#3e6a45" if e else "#a5352a")
         t = math.radians(18 * k - 90)
-        o += T(round(350 + 303 * math.cos(t)), round(350 + 303 * math.sin(t) + 17), 48, str(n), "#e6dfca", "Bahnschrift")
-    o += '<circle cx="350" cy="350" r="30" fill="#3e6a45" stroke="#9a958a" stroke-width="3"/><circle cx="350" cy="350" r="13" fill="#a5352a" stroke="#9a958a" stroke-width="3"/>'
+        o += T(round(350 + 315 * math.cos(t)), round(350 + 315 * math.sin(t) + 14), 40, str(n), "#e6dfca", "Bahnschrift")
+    o += '<circle cx="350" cy="350" r="%.2f" fill="#3e6a45" stroke="#9a958a" stroke-width="2.200"/><circle cx="350" cy="350" r="%.2f" fill="#a5352a" stroke="#9a958a" stroke-width="2.200"/>' % (OB, BU)
     for i in range(70):                                                                     # old holes
-        a, r = R.uniform(0, 6.28), 250 * math.sqrt(R.random())
-        o += '<circle cx="%.0f" cy="%.0f" r="2.600" fill="#0b0908" opacity=".8"/>' % (350 + r * math.cos(a), 350 + r * math.sin(a))
+        a, r = R.uniform(0, 6.28), D1 * math.sqrt(R.random())
+        o += '<circle cx="%.0f" cy="%.0f" r="2.200" fill="#0b0908" opacity=".8"/>' % (350 + r * math.cos(a), 350 + r * math.sin(a))
     return o
 
 

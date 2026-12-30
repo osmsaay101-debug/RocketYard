@@ -1,4 +1,5 @@
 #include "AI_And_Events/PirateBoatBase.h"
+#include "Activities/ShipSeats.h"
 #include "AI_And_Events/DockNpc.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/COMP_Trader.h"
@@ -183,6 +184,10 @@ void APirateBoatBase::OnRep_BoatIndex()
 			{
 				// G-50: this actor stands where the trader's feet are; the counter is part of the ship
 				bFittedOut = true;
+				if (Fit->StagePath.Num() == 0 && (Fit->Seats.Num() > 0 || Fit->Scopes.Num() > 0))
+				{
+					AShipSeats::SpawnFor(this, FName(Spot.Fit)); // G-331: its chairs (the club ship has its own: AClubStage)
+				}
 				Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
 				CaptainMesh->SetRelativeLocation(FVector::ZeroVector);
 				FDockNpc::Dress(CaptainMesh, *Fit);
