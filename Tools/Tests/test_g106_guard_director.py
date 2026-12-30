@@ -178,20 +178,6 @@ def s_night_safe_pier_check():
     T.check("night dorm pier is safe zone (nobody runs after him)", not S["g"].get_editor_property("is_alerted"), "")
 
 
-def s_fuse_sabotage_counter():
-    fuses = list(T.actors(0, unreal.XRayFuseBox))
-    if not fuses:
-        T.check("fuse box sabotage counter check", False, "no XRayFuseBox in map")
-        return
-    f = fuses[0]
-    d = director()
-    before = int(d.get_fuse_sabotage_count())
-    S["h"].set_actor_location(f.get_actor_location() + f.get_actor_forward_vector() * 120.0 + V(0, 0, 60), False, True)
-    f.interact(T.pc(0))
-    after = int(d.get_fuse_sabotage_count())
-    T.check("fuse sabotage counter increments in director", after == before + 1, "before=%d after=%d" % (before, after))
-
-
 T.run("g106_guard_director", [
     (2.0, s_setup),
     (0.5, s_tier1_clean),
@@ -203,5 +189,4 @@ T.run("g106_guard_director", [
     (0.4, s_tier3_check),
     (0.8, s_night_safe_pier),
     (2.5, s_night_safe_pier_check),
-    (0.4, s_fuse_sabotage_counter),
 ])

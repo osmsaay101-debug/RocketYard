@@ -1,12 +1,12 @@
 """
-G-301: the cell's barred door (Tools/Blender/build_solitary_door_g301.py) over /Game/Art/Props/Gameplay/SM_SolitaryDoor, in the paint of the cell block.
-Name, place, size and the one collision box stay as they were, so ASolitaryCell needs no change. The map is never saved.
+G-329: the cell's sliding door (Tools/Blender/build_solitary_door_g329.py): SM_SolitaryDoor (the leaf, over the old one), SM_SolitaryDoorRail and
+SM_SolitaryDoorWheel in /Game/Art/Props/Gameplay, in the paint of the cell block. Only the leaf has a collision, one box. The map is never saved.
 
-  import     mesh, LODs, material, collision
+  import     meshes, LODs, material, collision
   check      size, triangles, collision
-  look out=<folder>    pictures of the real actor in Map_Island_Main, the door shut (with -AllowCommandletRendering)
+  look out=<folder>    pictures of the real actor in Map_Island_Main: two cells, shut and open (with -AllowCommandletRendering)
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_solitary_door_g301.py import check"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_solitary_door_g329.py import check"
 """
 import sys
 
@@ -15,16 +15,16 @@ import unreal
 EAL = unreal.EditorAssetLibrary
 ROOT = unreal.SystemLibrary.get_project_directory()
 FOLDER, NAME = "/Game/Art/Props/Gameplay", "SM_SolitaryDoor"
-PATH = FOLDER + "/" + NAME
-NEAR, FAR = ROOT + "SourceArt/Art/Props/Gameplay/SM_SolitaryDoor.fbx", ROOT + "SourceArt/Art/Props/Gameplay/SM_SolitaryDoor_LOD%d.fbx"
+PARTS = {NAME: 3, NAME + "Rail": 2, NAME + "Wheel": 2}                                 # and how many LODs each has
+FILE = ROOT + "SourceArt/Art/Props/Gameplay/%s.fbx"
 PAINT = "/Game/Art/DormIsland/Materials/MI_DormB_Steel"
-SCREENS = [1.0, 0.45, 0.16]
-BOX = ((0.0, -68.0, 110.0), (16.6, 136.0, 220.0))                                  # middle and size, those of the first door
+SCREENS = {3: [1.0, 0.45, 0.16], 2: [1.0, 0.3]}
+BOX = ((7.0, -52.0, 103.0), (14.0, 138.0, 204.0))                                  # middle and size
 V = unreal.Vector
 
 
 def say(m):
-    unreal.log_warning("VV [G301] " + m)
+    unreal.log_warning("VV [G329] " + m)
 
 
 def editor():
@@ -32,7 +32,7 @@ def editor():
     return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
 
 
-def do_import():
+def do_import(NAME, LODS):
     sm = editor()
     o = unreal.FbxImportUI()
     o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
@@ -40,26 +40,28 @@ def do_import():
     d.combine_meshes, d.generate_lightmap_u_vs, d.auto_generate_collision, d.remove_degenerates = True, False, False, False
     d.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
     d.vertex_color_import_option = unreal.VertexColorImportOption.REPLACE
-    old = unreal.load_asset(PATH)
-    sm.remove_lods(old)
-    old.set_editor_property("static_materials", [])
+    PATH = FOLDER + "/" + NAME
+    old = unreal.load_asset(PATH) if EAL.does_asset_exist(PATH) else None
+    if old:
+        sm.remove_lods(old)
+        old.set_editor_property("static_materials", [])
     t = unreal.AssetImportTask()
-    t.filename, t.destination_path, t.destination_name, t.options = NEAR, FOLDER, NAME, o
+    t.filename, t.destination_path, t.destination_name, t.options = FILE % NAME, FOLDER, NAME, o
     t.replace_existing = t.automated = True
     t.save = False
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])             # written over, never deleted: ASolitaryCell holds it
     mesh = unreal.load_asset(PATH)
-    for i in (1, 2):
-        if sm.import_lod(mesh, i, FAR % i) != i:
+    for i in range(1, LODS):
+        if sm.import_lod(mesh, i, FILE % ("%s_LOD%d" % (NAME, i))) != i:
             say("LOD %d FAILED" % i)
     for i in range(len(mesh.static_materials)):
         mesh.set_material(i, unreal.load_asset(PAINT))
-    for i in range(3):
+    for i in range(LODS):
         b = sm.get_lod_build_settings(mesh, i)
         for k, v in (("use_full_precision_u_vs", True), ("generate_lightmap_u_vs", False), ("recompute_normals", False), ("remove_degenerates", False)):
             b.set_editor_property(k, v)
         sm.set_lod_build_settings(mesh, i, b)
-    sm.set_lod_screen_sizes(mesh, SCREENS)
+    sm.set_lod_screen_sizes(mesh, SCREENS[LODS])
     ns = mesh.get_editor_property("nanite_settings")
     ns.set_editor_property("enabled", False)
     mesh.set_editor_property("nanite_settings", ns)
@@ -68,7 +70,7 @@ def do_import():
     for k, v in (("center", V(*BOX[0])), ("x", BOX[1][0]), ("y", BOX[1][1]), ("z", BOX[1][2])):
         e.set_editor_property(k, v)
     agg = unreal.KAggregateGeom()
-    agg.set_editor_property("box_elems", [e])
+    agg.set_editor_property("box_elems", [e] if LODS == 3 else [])
     body = mesh.get_editor_property("body_setup")
     body.set_editor_property("agg_geom", agg)
     body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_DEFAULT)

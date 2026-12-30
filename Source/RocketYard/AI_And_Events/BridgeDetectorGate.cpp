@@ -60,7 +60,6 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 void ABridgeDetectorGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ABridgeDetectorGate, bIsPowerDisabled);
 }
 
 void ABridgeDetectorGate::BeginPlay()
@@ -74,42 +73,14 @@ void ABridgeDetectorGate::BeginPlay()
 	}
 }
 
-void ABridgeDetectorGate::DisablePowerForSeconds(float Duration)
-{
-	if (!HasAuthority())
-	{
-		return;
-	}
-	bIsPowerDisabled = true;
-	PowerRestoreTimer = FMath::Max(PowerRestoreTimer, Duration);
-	AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), PowerRestoreTimer);
-}
-
 void ABridgeDetectorGate::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (HasAuthority() && bIsPowerDisabled && PowerRestoreTimer > 0.f)
-	{
-		PowerRestoreTimer -= DeltaSeconds;
-		if (PowerRestoreTimer <= 0.f)
-		{
-			bIsPowerDisabled = false;
-			PowerRestoreTimer = 0.f;
-		}
-	}
 	TickSlippedThrough(DeltaSeconds);
 
 	if (!BeaconLight)
 	{
-		return;
-	}
-
-	if (bIsPowerDisabled)
-	{
-		BeaconLight->SetLightColor(FLinearColor(0.85f, 0.42f, 0.10f));
-		const float DimFlicker = (FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 32.f) > 0.75f) ? 600.f : 0.f;
-		BeaconLight->SetIntensity(DimFlicker);
 		return;
 	}
 
@@ -180,8 +151,7 @@ void ABridgeDetectorGate::TickSlippedThrough(float DeltaSeconds)
 
 void ABridgeDetectorGate::ScanPiece(AItemPickupActor* Piece)
 {
-	// It can lie there, or fly on through, while the power is off
-	if (!Piece || !HasAuthority() || !Piece->bIsContraband || bIsPowerDisabled || Piece->IsActorBeingDestroyed())
+	if (!Piece || !HasAuthority() || !Piece->bIsContraband || Piece->IsActorBeingDestroyed())
 	{
 		return;
 	}
@@ -301,26 +271,7 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		}
 	}
 
-	// 1) Sabotaged fuse box: the X-ray is dead, but a guard at the gate searches by hand (G-143). He has two hands: while he is
-	// at one prisoner the next one slips by
-	if (bIsPowerDisabled)
-	{
-		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
-		if (AAI_GuardPatrol::SearchAtGate(GetWorld(), GetActorLocation(), Prisoner))
-		{
-			return; // he says so himself
-		}
-		if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
-		{
-			SlippedThrough.Add(Prisoner, Now + FGuardRulesRow::Get().GateMemory); // G-174
-			PC->Client_ShowStatusMessage(INVTEXT("X-Ray kapalı, arayan olmadı: kaçakla geçtin!"), ENotifySeverity::Success);
-			return;
-		}
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray kapalı, arayan yok.")), ENotifySeverity::Success);
-		return;
-	}
-
-	// 2) Powered X-ray and open contraband: a guard at the gate searches him by hand (G-205). Without one it only sounds (G-224)
+	// 1) Open contraband: a guard at the gate searches him by hand (G-205). Without one it only sounds (G-224)
 	if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
 	{
 		if (AXRaySearch* Begun = AXRaySearch::Begin(this, Prisoner))
@@ -338,7 +289,7 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		return;
 	}
 
-	// 3) Clean pass
+	// 2) Clean pass
 	PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
 	Multicast_PlayGateFeedback(false);
 	PC->Client_ShowStatusMessage(FText::FromString(

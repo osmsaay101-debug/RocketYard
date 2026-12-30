@@ -3,7 +3,6 @@
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/WatchRules.h"
-#include "AI_And_Events/XRayFuseBox.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -204,18 +203,6 @@ void URYGuardDirectorSubsystem::HushNoise(const FVector& Where)
 	}
 }
 
-void URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(UWorld* World)
-{
-	if (!World || World->GetNetMode() == NM_Client)
-	{
-		return;
-	}
-	if (URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>())
-	{
-		++Director->FuseSabotageCount;
-	}
-}
-
 void URYGuardDirectorSubsystem::TickDirector()
 {
 	UWorld* World = GetWorld();
@@ -235,11 +222,6 @@ void URYGuardDirectorSubsystem::TickDirector()
 	else if (Phase == EDayPhase::Night)
 	{
 		TickNightMenace(DirectorTickInterval);
-		TickFuseHabit(DirectorTickInterval);
-	}
-	else if (Phase == EDayPhase::EveningBridgeCheck)
-	{
-		TickFuseHabit(DirectorTickInterval);
 	}
 }
 
@@ -388,56 +370,5 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 	else
 	{
 		MenaceHighDuration = FMath::Max(0.f, MenaceHighDuration - DeltaSeconds);
-	}
-}
-
-void URYGuardDirectorSubsystem::TickFuseHabit(float DeltaSeconds)
-{
-	if (FuseSabotageCount < 2)
-	{
-		return;
-	}
-	NextFuseInspectTimer -= DeltaSeconds;
-	if (NextFuseInspectTimer > 0.f)
-	{
-		return;
-	}
-	NextFuseInspectTimer = 45.f;
-
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	AXRayFuseBox* FuseBox = nullptr;
-	for (TActorIterator<AXRayFuseBox> It(World); It; ++It)
-	{
-		FuseBox = *It;
-		break;
-	}
-	if (!FuseBox)
-	{
-		return;
-	}
-
-	AAI_GuardPatrol* NearestIdle = nullptr;
-	float BestDistSq = FMath::Square(4500.f);
-	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
-	{
-		AAI_GuardPatrol* G = *It;
-		if (IsValid(G) && G->CanAcceptDirectorWatch())
-		{
-			const float DSq = FVector::DistSquared(G->GetActorLocation(), FuseBox->GetActorLocation());
-			if (DSq < BestDistSq)
-			{
-				BestDistSq = DSq;
-				NearestIdle = G;
-			}
-		}
-	}
-	if (NearestIdle)
-	{
-		NearestIdle->DirectToLocation(FuseBox->GetActorLocation() + FuseBox->GetActorForwardVector() * 110.f, 10.f, FuseBox->GetActorLocation(), EGuardAct::Inspect);
 	}
 }
