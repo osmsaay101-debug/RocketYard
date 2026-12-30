@@ -68,7 +68,10 @@ namespace ClubLocal
 	constexpr float ThrowSeconds = 0.6f;
 	/** The least between two thank-yous, so that the dance goes on in a rain of money */
 	constexpr float ThanksEvery = 5.f;
-	constexpr float Beat = 0.5f; // the music has 120 beats a minute
+	/** The dance clips are made for 120 beats a minute; they are played slower or faster to fit the music (G-318) */
+	constexpr float ClipBeat = 0.5f;
+	/** One beat of his music (s): the dancer's has 100 beats a minute, dayı's 142.53 (Tools/Audio/make_club_music_g318.py) */
+	constexpr float BeatOf(EClubPerformer Who) { return Who == EClubPerformer::Dancer ? 60.f / 100.f : 60.f / 142.53f; }
 
 	template <typename T>
 	T* Load(const TCHAR* Path)
@@ -1198,7 +1201,7 @@ void AClubStage::UpdatePerformers(float DeltaSeconds)
 		}
 		else
 		{
-			Anim->Show(DanceClips[i], Now.Time, true, 0.35f);
+			Anim->Show(DanceClips[i], Now.Time * ClubLocal::ClipBeat / ClubLocal::BeatOf(Now.Who), true, 0.35f);
 		}
 	}
 	UpdateShow(Now, DeltaSeconds);
@@ -1240,13 +1243,14 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 		{
 			Music->SetSound(MusicLoops[Wanted]);
 			Music->SetVolumeMultiplier(MusicVolume);
-			Music->Play(FMath::Fmod(Now.Time, FMath::Max(1.f, MusicSeconds)));
+			const USoundWave* Wave = Cast<USoundWave>(MusicLoops[Wanted]); // GetDuration() of a looping sound says "endless"
+			Music->Play(FMath::Fmod(Now.Time, FMath::Max(1.f, Wave ? Wave->Duration : 0.f)));
 		}
 	}
 
 	const bool bDances = Now.Step == FClubMoment::EStep::Dancing;
 	LightMix = FMath::FInterpTo(LightMix, ClubLocal::IsDancer(Now.Who) ? 0.f : 1.f, DeltaSeconds, 3.f);
-	const float OnBeat = bDances ? 1.f - 0.35f * FMath::Fmod(Now.Time, ClubLocal::Beat) / ClubLocal::Beat : 0.3f;
+	const float OnBeat = bDances ? 1.f - 0.35f * FMath::Fmod(Now.Time, ClubLocal::BeatOf(Now.Who)) / ClubLocal::BeatOf(Now.Who) : 0.3f;
 	static const FLinearColor Colors[2][MaxStageLights] = {
 		{ FLinearColor(1.f, 0.68f, 0.7f), FLinearColor(1.f, 0.82f, 0.58f), FLinearColor(0.75f, 0.6f, 1.f) },
 		{ FLinearColor(0.7f, 1.f, 0.55f), FLinearColor(1.f, 0.72f, 0.38f), FLinearColor(0.4f, 0.85f, 1.f) } };
