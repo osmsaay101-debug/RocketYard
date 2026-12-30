@@ -1559,6 +1559,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İki oyuncuyla denendi, geri sayımı her oyuncu yalnız kendisi için görüyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-347** Türbinin kablosu kendisinden çıksın, hat ağaçların içinden geçmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-347-turbin-kablo
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_roadside_g36_posts.py`, `roadside_g36.json`, `SM_WindTurbine`, `SM_PowerWires`, `Map_Island_Main`
+  - **Sorun:** (2026-12-31, kullanıcı) "rüzgar türbininden çıkan kablolar türbinin içinde çakışan bir direkten çıkmış, olmamış; kablolar ormanda ağaçların içinden geçiyor, düzelt".
+  - **Yapılacak:** Kablolar türbinin gövdesinden düzgün bir bağlantıyla çıkar, gövdeye giren direk kalkar. Hat ağaçların arasından açık yerden geçer; gereken yerde direk yeri değişir.
+  - **Bitti sayılır:**
+    - [ ] Kablo türbinin kendisinden çıkıyor, gövdenin içine giren parça yok.
+    - [ ] Hattın hiçbir yeri ağaca, kayaya ya da binaya girmiyor.
+    - [ ] Direkler yolu kapatmıyor, ada hatasız açılıyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
@@ -1569,15 +1578,6 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Fikirler sunuldu, kullanıcı seçti.
     - [ ] Seçilen mekanik iki oyuncuyla denendi.
     - [ ] Derleme geçiyor.
-
-- [ ] **G-347** Türbinin kablosu kendisinden çıksın, hat ağaçların içinden geçmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-347-turbin-kablo
-  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_roadside_g36_posts.py`, `roadside_g36.json`, `SM_WindTurbine`, `SM_PowerWires`, `Map_Island_Main`
-  - **Sorun:** (2026-12-31, kullanıcı) "rüzgar türbininden çıkan kablolar türbinin içinde çakışan bir direkten çıkmış, olmamış; kablolar ormanda ağaçların içinden geçiyor, düzelt".
-  - **Yapılacak:** Kablolar türbinin gövdesinden düzgün bir bağlantıyla çıkar, gövdeye giren direk kalkar. Hat ağaçların arasından açık yerden geçer; gereken yerde direk yeri değişir.
-  - **Bitti sayılır:**
-    - [ ] Kablo türbinin kendisinden çıkıyor, gövdenin içine giren parça yok.
-    - [ ] Hattın hiçbir yeri ağaca, kayaya ya da binaya girmiyor.
-    - [ ] Direkler yolu kapatmıyor, ada hatasız açılıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
