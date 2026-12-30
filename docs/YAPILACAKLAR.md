@@ -1275,15 +1275,15 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Tarama yeniden çalışınca kullanılmayan varlık kalmıyor (bilerek bırakılanlar raporda yazılı).
     - [x] Yenilenen dokuların önce/sonra resimleri `docs/test/g316/` içinde.
 
-- [ ] **G-317** Misafir istemcisine karşı üç koruma: eller yukarı engeli, RPC sıklık sınırı, kasa mesafesi — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-317-rpc-korumalari
+- [x] **G-317** Misafir istemcisine karşı üç koruma: eller yukarı engeli, RPC sıklık sınırı, kasa mesafesi — ✅ 2026-12-30 · Kişi 3 · 9ca23369 · PR #257
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/COMP_PrisonerInteraction.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_PrisonerStash.cpp`, `Core/PC_PrisonerController.cpp`
   - **Sorun:** (2026-12-30, G-316 denetimi) Değiştirilmiş bir istemci eller yukarıdayken etkileşebiliyor, itebiliyor, alet sallayıp değiştirebiliyor; `Server_TryInteract` ve `Server_BuyBlackMarketItem` istenen sıklıkta çağrılabiliyor; ortak kasaya her yerden para yatırılabiliyor.
   - **Yapılacak:** Sunucu bu dört RPC'de eller yukarıyı reddeder; etkileşim ve kara borsa alımına sunucuda bekleme süresi konur; kasaya yatırmada sunucu kendi ölçtüğü mesafeye bakar.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Ada ekransız açılıyor, günlükte yeni hata yok.
-    - [ ] Tek oyuncuda etkileşim, alet ve kasaya yatırma eskisi gibi çalışıyor.
-  - ⚠️ Kısmen (PR #257, kod main'de): etkileşim (radyo) ve alet seçip sallama oyunda denendi, tekneden uzakta kasaya yatırmanın reddedildiği görüldü. Tüccar teknesinin üstünde kasaya yatırma denenemedi (denemede gece teknesi gelmedi); eller yukarı engeli de bir aramada denenmedi.
+    - [x] Tek oyuncuda etkileşim, alet ve kasaya yatırma eskisi gibi çalışıyor.
+  - Not: teknede kasaya yatırmayı kullanıcı denedi (2026-12-30), çalışıyor. Eller yukarı engeli bir aramada denenmedi.
 
 ##### Bunlar bitince hatırlatılacak
 
