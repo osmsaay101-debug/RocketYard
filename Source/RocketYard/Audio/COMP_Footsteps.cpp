@@ -111,7 +111,7 @@ const FRYFootstepSurface* UCOMP_Footsteps::PlaySurfaceStep(const FVector& Locati
 		if (USoundBase* Sound = Surface->Sounds[FMath::RandRange(0, Surface->Sounds.Num() - 1)])
 		{
 			const FVector At = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : Location;
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume * Surface->Volume * StepVolume, Pitch * StepPitch * FMath::FRandRange(0.92f, 1.08f), 0.f, StepAttenuation ? StepAttenuation : FootstepSet->Attenuation);
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume * Surface->Volume * StepVolume, Pitch * StepPitch * FMath::FRandRange(0.96f, 1.04f), 0.f, StepAttenuation ? StepAttenuation : FootstepSet->Attenuation);
 		}
 	}
 	return Surface;

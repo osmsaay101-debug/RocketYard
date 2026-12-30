@@ -1,0 +1,178 @@
+{
+"Canteen/SFX_Keeper_Mm_01": [
+-17.2,
+0.52
+],
+"Canteen/SFX_Keeper_Mm_02": [
+-17.7,
+0.7
+],
+"Canteen/SFX_Keeper_No": [
+-17.7,
+1.05
+],
+"Cards/SFX_Card_Pisti": [
+-13.9,
+0.79
+],
+"Cards/SFX_Card_Pisti_Swish": [
+-27.7,
+0.24
+],
+"Club/SFX_Club_Boo": [
+-16.4,
+1.5
+],
+"Club/SFX_Club_Cheer": [
+-15.5,
+2.0
+],
+"Dorm/SFX_Dorm_ToiletPlop_01": [
+-18.2,
+0.34
+],
+"Dorm/SFX_Dorm_ToiletPlop_02": [
+-17.3,
+0.58
+],
+"Environment/SFX_Ball_Rim_01": [
+-18.5,
+0.5
+],
+"Environment/SFX_Detector_Beep": [
+-16.7,
+0.08
+],
+"Environment/SFX_Fish_Catch": [
+-14.9,
+0.5
+],
+"Environment/SFX_Mine_CrystalCrack": [
+-18.6,
+0.8
+],
+"Environment/SFX_Mine_CrystalPeel": [
+-18.0,
+0.9
+],
+"Environment/SFX_Oddity_Boom": [
+-9.3,
+1.6
+],
+"Environment/SFX_Oddity_DrumHit": [
+-13.3,
+0.22
+],
+"Environment/SFX_Oddity_Flush": [
+-12.7,
+3.2
+],
+"Environment/SFX_Oddity_MicSqueal": [
+-10.3,
+1.1
+],
+"Environment/SFX_Tuktuk_Engine_Loop": [
+-14.7,
+2.0
+],
+"Gym/SFX_Gym_Whoosh": [
+-28.7,
+0.26
+],
+"Okey/SFX_Okey_Draw_01": [
+-29.3,
+0.23
+],
+"Okey/SFX_Okey_Draw_02": [
+-30.8,
+0.21
+],
+"Okey/SFX_Okey_Open": [
+-28.8,
+0.67
+],
+"Okey/SFX_Okey_Shuffle": [
+-24.4,
+1.6
+],
+"Okey/SFX_Okey_Tile_01": [
+-24.7,
+0.11
+],
+"Okey/SFX_Okey_Tile_02": [
+-26.2,
+0.11
+],
+"Okey/SFX_Okey_Tile_03": [
+-24.9,
+0.11
+],
+"Player/SFX_SoilVacuum_Soil_Loop": [
+-22.3,
+3.0
+],
+"Radio/SFX_Prop_RustyAirhorn": [
+-4.7,
+1.15
+],
+"Radio/SFX_Prop_SnareDrum": [
+-14.4,
+1.45
+],
+"Sports/SFX_Ref_Whistle_Long": [
+-13.6,
+1.1
+],
+"Sports/SFX_Ref_Whistle_Short": [
+-13.7,
+0.35
+],
+"Tactile/SFX_Tactile_Arc": [
+-14.7,
+0.6
+],
+"Tactile/SFX_Tactile_Click": [
+-16.6,
+0.07
+],
+"Tactile/SFX_Tactile_Crack": [
+-14.0,
+0.28
+],
+"Tactile/SFX_Tactile_Hiss": [
+-12.9,
+1.1
+],
+"Tactile/SFX_Tactile_Pump": [
+-15.6,
+0.5
+],
+"Tactile/SFX_Tactile_Ratchet": [
+-18.3,
+0.32
+],
+"Tactile/SFX_Tactile_Rustle": [
+-21.5,
+0.55
+],
+"Tactile/SFX_Tactile_Sizzle": [
+-16.3,
+1.2
+],
+"Tactile/SFX_Tactile_Splash": [
+-19.3,
+0.5
+],
+"Tactile/SFX_Tactile_Squeak": [
+-15.0,
+0.22
+],
+"Tactile/SFX_Tactile_Strain": [
+-16.0,
+0.6
+],
+"Tactile/SFX_Tactile_Thud": [
+-12.5,
+0.3
+]
+}

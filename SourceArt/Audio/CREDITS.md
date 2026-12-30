@@ -209,4 +209,78 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 | `Escape/SFX_Rocket_Crash.wav` | roket çakılması.mp3 — kaynak sayfası bekleniyor |
 | `Club/MUS_Club_Dancer_Loop.wav` | kullanıcının Suno ile yaptığı parça (tarayıcı kaydından), `Tools/Audio/make_club_music_g318.py` ile döngüye kesildi. **Yayından önce** ticari hakkı belli (ücretli plan) indirmeyle değiştirilmeli |
 | `Club/MUS_Club_Dayi_Loop.wav` | aynı şekilde: kullanıcının Suno parçası (tarayıcı kaydından), aynı betik, aynı not |
-| `Instruments/SFX_Baglama_*.wav`, `Instruments/SFX_Piano_*.wav` | kayıt değil, projede hesaplandı: `Tools/Audio/make_instrument_sounds_g323.py` (G-323, G-333) |
+
+## G-345: kodla üretilen seslerin yerine gerçek kayıtlar
+
+Betiklerimizin ürettiği 28 dosyanın ve oyunun çalışırken hesapladığı 16 efektin yerine kayıt kondu. Kesen betik: `Tools/Audio/build_real_sounds_g345.py`, oyuna alan: `Tools/UE5/import_real_sounds_g345.py`. Yukarıdaki tablolarda bu dosyalar için yazan "kodla sentezlendi" notu artık geçersizdir.
+
+⚠️ `balığı çıkarma.mp3` dosyasının indirildiği sayfa ve lisansı henüz yazılmadı; oyun satışa çıkmadan önce tamamlanmalı.
+
+| Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* |
+| :--- | :--- |
+| `Canteen/SFX_Keeper_Mm_01.wav` | EMOTE Robert, Man, Curiosity 09, Mic A.wav — *Articulated Sounds - Universal Emotes* (GDC 2018) |
+| `Canteen/SFX_Keeper_Mm_02.wav` | EMOTE Robert, Man, Curiosity 09, Mic A.wav — *Articulated Sounds - Universal Emotes* (GDC 2018) |
+| `Canteen/SFX_Keeper_No.wav` | Grunts 16.wav — *344 Audio - British Soldier Voices* (GDC 2020) |
+| `Cards/SFX_Card_Pisti.wav` | Hand-to-Hand Combat - Body Hits - Face Slap Hard 04.wav — *The Chris Alan - Hand-to-Hand Combat - Body Hits & Vocal Excursions* (GDC 2018); sfx100v2_wood_hit_02.ogg — *rubberduck, 100 CC0 SFX #2* (CC0, opengameart.org) |
+| `Cards/SFX_Card_Pisti_Swish.wav` | Whoosh_Swing_Fishing Pole_Full_Fienup_CLASSIC_001.wav — *Soundopolis - Gore Toolkit HD* (GDC 2015) |
+| `Club/SFX_Club_Boo.wav` | Crowd,Bar  Pub,Male,Boo,Aww,Friendly Disappointment.wav — *Airborne Sound - Half & Half Sound FX Pack 1* (GDC 2018) |
+| `Club/SFX_Club_Cheer.wav` | audience_cheers_13.wav — *Soundrangers - Audience Reactions* (GDC 2018) |
+| `Dorm/SFX_Dorm_ToiletPlop_01.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
+| `Dorm/SFX_Dorm_ToiletPlop_02.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org); plop_01.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
+| `Environment/SFX_Detector_Beep.wav` | BEEPMed_Thermometer_Beep11_InMotionAudio_MedicalThermometer.wav — *InMotionAudio - Medical Thermometer* (GDC 2026) |
+| `Environment/SFX_Ball_Rim_01.wav` | Basketball street game - Basketball hits backboard hoop multiple times and catching it with two hands, outdoors 01.wav — *Sound Ex Machina -  BASKETBALL GAME ULTRA* (GDC 2017) |
+| `Environment/SFX_Fish_Catch.wav` | balığı çıkarma.mp3 — kullanıcının indirdiği dosya, kaynak sayfası bekleniyor |
+| `Environment/SFX_Mine_CrystalCrack.wav` | ICEBrk_FROZEN FARMLAND Ice Crack hammer pull short_Eneas Mentzel_ _13.wav — *Eneas Mentzel - Frozen Farmlands* (GDC 2023) |
+| `Environment/SFX_Mine_CrystalPeel.wav` | Wine Glass Hit Higher Pitch.wav — *George Karagioules - The Source Collection SFX Pack* (GDC 2016); ICEBrk_FROZEN FARMLAND Ice Crack hammer pull short_Eneas Mentzel_ _13.wav — *Eneas Mentzel - Frozen Farmlands* (GDC 2023) |
+| `Environment/SFX_Tuktuk_Engine_Loop.wav` | Ape_P703V_t10_Ext_Idle_Various_Wide_AB_MKH8060.wav — *Pole Position - Piaggio Ape tm P703V 1993* (GDC 2020) |
+| `Gym/SFX_Gym_Whoosh.wav` | Whoosh_Swing_Fishing Pole_Full_Fienup_CLASSIC_001.wav — *Soundopolis - Gore Toolkit HD* (GDC 2015) |
+| `Okey/SFX_Okey_Draw_01.wav` | Chess Pieces Rolling On Chess Board 20.wav — *344 Audio - Ultimate Chess SFX* (GDC 2023); Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Okey/SFX_Okey_Draw_02.wav` | Chess Pieces Rolling On Chess Board 20.wav — *344 Audio - Ultimate Chess SFX* (GDC 2023); Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Okey/SFX_Okey_Open.wav` | Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Okey/SFX_Okey_Shuffle.wav` | Chess Pieces Rolling On Chess Board 20.wav — *344 Audio - Ultimate Chess SFX* (GDC 2023) |
+| `Okey/SFX_Okey_Tile_01.wav` | Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Okey/SFX_Okey_Tile_02.wav` | Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Okey/SFX_Okey_Tile_03.wav` | Backgammon Piece 21.wav — *George Karagioules - SFX for Board Games* (GDC 2016) |
+| `Player/SFX_SoilVacuum_Soil_Loop.wav` | VEHCnst_Bucket Pour Earth_MWSFX_EXS 07.wav — *Mechanical Wave - Excavator Sounds* (GDC 2023) |
+| `Radio/SFX_Prop_RustyAirhorn.wav` | narrowboat_t23_var_sfx_horn_various_XY_RSM191.wav — *Pole Position - Narrowboat Gardner 4LW 1960* (GDC 2019) |
+| `Radio/SFX_Prop_SnareDrum.wav` | Snare2-rollSN_v5_rr1_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE); Snare2-HitSN_v9_rr1_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE); Snare2-HitNS_v6_rr1_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE); Snare2-HitSN_v7_rr1_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE); cymbal-crashshort_v1.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE) |
+| `Sports/SFX_Ref_Whistle_Long.wav` | Referee Whistles 11 - Referee Whistle, Crowd Ambience  2.wav — *Sound Ex Machina - Basketball Game Pro* (GDC 2015) |
+| `Sports/SFX_Ref_Whistle_Short.wav` | Referee Whistles 11 - Referee Whistle, Crowd Ambience  2.wav — *Sound Ex Machina - Basketball Game Pro* (GDC 2015) |
+| `Tactile/SFX_Tactile_Ratchet_01.wav` | Ratchet1-Crank_v1_rr1_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE) |
+| `Tactile/SFX_Tactile_Ratchet_02.wav` | Ratchet1-Crank_v1_rr2_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE) |
+| `Tactile/SFX_Tactile_Click_01.wav` | switch_01.ogg — *rubberduck, 100 CC0 SFX* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Click_02.wav` | sfx100v2_switch_01.ogg — *rubberduck, 100 CC0 SFX #2* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Click_03.wav` | sfx100v2_switch_02.ogg — *rubberduck, 100 CC0 SFX #2* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Hiss_01.wav` | AIRBrst_Steam Release Short 03_JSE_SG_Mono.wav — *Justsoundeffects - Steampunk Gadgets* (GDC 2024) |
+| `Tactile/SFX_Tactile_Arc_01.wav` | Arc Weld Electrical Sparks 3.wav — *Hear and Now Sound - High Voltage Electricity - The Essential Collection* (GDC 2018) |
+| `Tactile/SFX_Tactile_Arc_02.wav` | Arc Weld Electrical Sparks 3.wav — *Hear and Now Sound - High Voltage Electricity - The Essential Collection* (GDC 2018) |
+| `Tactile/SFX_Tactile_Arc_03.wav` | Arc Weld Electrical Sparks 3.wav — *Hear and Now Sound - High Voltage Electricity - The Essential Collection* (GDC 2018) |
+| `Tactile/SFX_Tactile_Sizzle_01.wav` | Pressing Down Sizzling Burger.wav — *344 Audio - The Burger Kitchen* (GDC 2023) |
+| `Tactile/SFX_Tactile_Sizzle_02.wav` | Pressing Down Sizzling Burger.wav — *344 Audio - The Burger Kitchen* (GDC 2023) |
+| `Tactile/SFX_Tactile_Crack_01.wav` | WOODBrk_Snap09_InMotionAudio_Wood.wav — *InMotionAudio - Wood* (GDC 2024) |
+| `Tactile/SFX_Tactile_Crack_02.wav` | Impacts Soft - Short, Crack.wav — *Double Trouble Audio - Wood Impacts and Debris* (GDC 2017) |
+| `Tactile/SFX_Tactile_Crack_03.wav` | bfh1_rock_breaking_01.ogg — *rubberduck, 75 CC0 breaking / falling / hit SFX* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Thud_01.wav` | sfx100v2_wood_hit_01.ogg — *rubberduck, 100 CC0 SFX #2* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Thud_02.wav` | sfx100v2_hit_02.ogg — *rubberduck, 100 CC0 SFX #2* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Thud_03.wav` | hit_03.ogg — *rubberduck, 100 CC0 SFX* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Squeak_01.wav` | TOYS Squeaky Chicken, Noise, One Long Squeal, High 07.wav — *Articulated Sounds - Squeaky Chicken Toys Vocalizations* (GDC 2020) |
+| `Tactile/SFX_Tactile_Squeak_02.wav` | TOYS Squeaky Chicken, Noise, One Long Squeal, High 07.wav — *Articulated Sounds - Squeaky Chicken Toys Vocalizations* (GDC 2020) |
+| `Tactile/SFX_Tactile_Rustle_01.wav` | VEGELeaf_CornLeafMovements02_InMotionAudio_SoundoftheCorn.wav — *InMotionAudio - Sound of the Corn* (GDC 2024) |
+| `Tactile/SFX_Tactile_Rustle_02.wav` | VEGELeaf_CornLeafMovements02_InMotionAudio_SoundoftheCorn.wav — *InMotionAudio - Sound of the Corn* (GDC 2024) |
+| `Tactile/SFX_Tactile_Splash_01.wav` | splash_12.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Splash_02.wav` | splash_03.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
+| `Tactile/SFX_Tactile_Pump_01.wav` | MEDIEVAL, Smithy - 24 - Bellows - Fire, oven accent.wav — *Mononeshot - MEDIEVAL, Smithy* (GDC 2017) |
+| `Tactile/SFX_Tactile_Pump_02.wav` | MEDIEVAL, Smithy - 24 - Bellows - Fire, oven accent.wav — *Mononeshot - MEDIEVAL, Smithy* (GDC 2017) |
+| `Tactile/SFX_Tactile_Strain_01.wav` | Bluezone_BC0254_wood_creaking_tree_005.wav — *BlueZone - Wood Sound Effects* (GDC 2019) |
+| `Tactile/SFX_Tactile_Strain_02.wav` | Bluezone_BC0254_wood_creaking_tree_005.wav — *BlueZone - Wood Sound Effects* (GDC 2019) |
+| `Environment/SFX_Oddity_DrumHit.wav` | Snare2-HitSN_v9_rr2_Sum.wav — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE) |
+| `Environment/SFX_Oddity_MicSqueal.wav` | Feedback_Tones_High_Long_Front_ORTF.wav — *Pole Position - Feedback* (GDC 2020) |
+| `Environment/SFX_Oddity_Flush.wav` | TOILET Flush 01.wav — *SmartSoundFX - Everyday Life 01* (GDC 2023) |
+| `Environment/SFX_Oddity_Boom.wav` | Bluezone_BC0277_explosion_mortar_002_01.wav — *BluezoneCorp - Detonation - Explosion* (GDC 2023) |
+
+G-31'den kalan ve burada yazılmamış iki dosya da kayıttan kesilmiştir (`Tools/Audio/make_ball_sounds_g31.py`):
+
+| Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* |
+| :--- | :--- |
+| `Environment/SFX_Ball_Kick_01.wav` | PUNCH_PERCUSSIVE_HEAVY_06.wav, IMPACT_LOW_THUD_10.wav — *Shapeforms - Hit & Punch* (GDC 2020); FS Wood Civilian Crouch N03.wav; Impacts Soft - Short, Crack.wav |
+| `Environment/SFX_Ball_Kick_02.wav` | PUNCH_PERCUSSIVE_HEAVY_06.wav, IMPACT_LOW_THUD_10.wav — *Shapeforms - Hit & Punch* (GDC 2020); FS Wood Civilian Crouch N05.wav; Impacts Soft - Short, Crack.wav |

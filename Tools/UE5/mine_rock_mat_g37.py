@@ -37,7 +37,7 @@ float3 col = 0, off = 0; float3 orm = float3(1, 0.88, 0.5);
 #define BC_ Rk_BC
 #define N_ Rk_N
 #endif
-float rise = (Far.r - 0.4) * 90.0;                                   // the beds rise and sink
+float rise = (Far.r - 0.4) * 30.0;                                   // the beds rise and sink
 float3 o3 = 0;
 [branch] if (w.x > 0.0)
 {
@@ -253,5 +253,7 @@ def build(path):
 
 def build_all():
     for p in MATERIALS:
+        if not EAL.does_asset_exist(p):                                            # deleted since
+            continue
         build(p)
         unreal.log_warning("VV [G37] material " + p)
