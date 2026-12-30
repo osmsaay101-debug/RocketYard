@@ -11,6 +11,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
+#include "WorkStations/BeeSwarm.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/OddityLocal.h"
@@ -59,6 +60,16 @@ bool ACaveOddity::TickShop()
 		Destroy();
 		return true;
 	}
+	if (Info.Kind == ECaveOddity::Beehive) // G-342
+	{
+		if (!bBurst)
+		{
+			return false;
+		}
+		ABeeSwarm::Burst(GetWorld(), GetActorLocation(), Thrower.Get());
+		Destroy();
+		return true;
+	}
 	if (Info.Kind != ECaveOddity::AlarmClock || !bLit)
 	{
 		return false;
@@ -86,6 +97,15 @@ bool ACaveOddity::TickShop()
 void ACaveOddity::UpdateShop()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Info.Kind == ECaveOddity::Beehive && Now >= NextBeep) // G-342: they are still in there
+	{
+		NextBeep = Now + FMath::FRandRange(2.4, 4.2);
+		if (USoundBase* Hum = URYTactileFX::FindSound(TEXT("/Game/Audio/Environment/SFX_Bee_Hum.SFX_Bee_Hum")))
+		{
+			URYTactileFX::Sound(this, Hum, ERYProcSfx::None, Visual->GetComponentLocation(), 0.45f, FMath::FRandRange(0.94f, 1.06f));
+		}
+		return;
+	}
 	if (Info.Kind != ECaveOddity::AlarmClock || !bLit || BangAt <= 0.f || Now < NextBeep)
 	{
 		return;

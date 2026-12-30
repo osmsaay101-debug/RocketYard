@@ -10,7 +10,7 @@ import sys
 
 import unreal
 
-NEW = {"DT_Economy": "RYEconomyRow"}
+NEW = {"DT_Economy": "RYEconomyRow", "DT_Bees": "RYBeeRulesRow"}
 TABLES = list(NEW) + [
     "DT_BlackMarket", "DT_RocketParts", "DT_CaveOddities", "DT_ToolUpgrades", "DT_TradeGoods", "DT_WorkDrops",
 ]

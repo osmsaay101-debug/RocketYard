@@ -144,6 +144,13 @@ public:
 	bool GetSawCut(const ACH_Prisoner* Sawyer, const FVector& AimedAt, FRYSawCut& Out);
 	/** This machine's eyes: the tree trembles under the saw */
 	void ShakeFromSaw(const FVector& Into, float Strength, bool bLeaves);
+	/** G-342: the bark at this height above its foot, on the side of this yaw (world); false = no clean trunk there */
+	bool FindBark(float Height, float Yaw, FVector& OutAt) const;
+	/** G-342 (tests): hangs a beehive there now, or takes it away */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
+	class ABeeNest* HangNestForTest(bool bHang = true);
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Woodcutting")
+	class ABeeNest* GetNest() const { return Nest.Get(); }
 	/** Server: how many logs it drops if it falls now */
 	int32 CountLogs() const;
 
@@ -371,6 +378,9 @@ private:
 	float SweptTo = 0.f;
 	bool bSwept = true;
 	TArray<TWeakObjectPtr<ACH_Prisoner>> Struck;
+
+	/** G-342, server: the beehive that hangs on it */
+	TWeakObjectPtr<class ABeeNest> Nest;
 
 	bool bVisualsReady = false;
 	float HitWobbleTimer = 0.f;
