@@ -1257,6 +1257,24 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [ ] Sekiz mahkumla kimse gemiden taşmıyor, gemideki eşyaların içinden geçmiyor.
     - [ ] Bütün sahnede eller kelepçeli, zayıf ve şişman bedende de düzgün duruyor.
 
+- [ ] **G-316** Temel ve doku denetimi: ölü kod, kullanılmayan varlıklar, ilk haftalardan kalan dokular — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-316-temel-doku
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Source/RocketYard/Cave/`, `WorkStations/*Mine*`, `UI/WBP_*MiniGame*`, `Core/`, `Player/`, `Content/Art/`, `Tools/UE5/asset_audit_g316.py`
+  - **Sorun:** (2026-12-30, kullanıcı) Oyunun temeli ve haritası ilk günlerde atıldı, çoğu şey sonradan yenilendi ama eskiden kalanlar duruyor. Tarama (`Tools/UE5/asset_audit_g316.py`, çalışan oyunda malzeme sayımı ve üç kod denetimi) şunu gösterdi:
+    - 4429 varlığın 417'si (815 MB) hiçbir yerden kullanılmıyor.
+    - Eski maden ve mağara sınıfları (yaklaşık 13.000 satır) ile eski 2B iş pencereleri (yaklaşık 2.300 satır) hâlâ derleniyor ama oyunda yok; lekeli eski dokuların çoğu yalnız bu koddan geliyor.
+    - Oyunda hâlâ görünen eski dokular: zar masası, kıyıya vuran fıçı, tuvalet sandalyesi, avlu boyası, tarla ürünleri, el feneri, kontrol konsolu.
+    - Kodda küçük hatalar: taşıma RPC'leri korumasız, bayılma sunucuda uygulanmıyor, duraklatma menüsünden çıkınca oda açık kalıyor, bağlantı kopunca host menüye düşebiliyor, host gündüz dün gecenin teknelerini görüyor, kota malı oyuncu sayısı değişince kayboluyor.
+  - **Yapılacak:**
+    - Oyunda olmayan eski sınıflar, onlara bağlı RPC'ler, test haritaları, tablolar ve varlıklar silinir.
+    - Kullanılmayan varlıklar silinir; tarama betiği depoda kalır.
+    - Oyunda görünen eski dokular oyunun bugünkü tarzında yenilenir; gereksiz büyük dokular küçültülür.
+    - Denetimde doğrulanan kod hataları düzeltilir. F10 yönetici paneli herkese açık kalır (G-104 kararı).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ada ekransız açılıyor; günlükte yüklenemeyen varlık ya da derlenmeyen malzeme yok.
+    - [ ] Tarama yeniden çalışınca kullanılmayan varlık kalmıyor (bilerek bırakılanlar raporda yazılı).
+    - [ ] Yenilenen dokuların önce/sonra resimleri `docs/test/g316/` içinde.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
