@@ -15,7 +15,7 @@ import import_mine_g37 as g37  # noqa: E402
 
 ROCK = {
     "SM_Cave_WorkshopChamber": (g37.CAVE, g37.BIG, (-1235, -1740, -27, 2020, 1740, 780), "old"),
-    "SM_Cave_WorkshopWall": (g37.CAVE, g37.BIG, (-287, -450, -100, 89, 574, 560), "self"),
+    "SM_Cave_WorkshopWall": (g37.CAVE, g37.BIG, (-360, -600, -100, 89, 720, 880), "self"),
     "SM_Cave_WorkshopDoor": (g37.CAVE, g37.ONE, (-64, -183, -74, 14, 181, 339), "self"),
     "SM_Cave_PassageThroat": (g37.CAVE, g37.ONE, (-165, -169, -12, -28, 180, 337), "self"),
     "SM_Cave_RubbleFrame": (g37.CAVE, g37.BIG, (-129, -519, -162, 345, 525, 586), "self"),

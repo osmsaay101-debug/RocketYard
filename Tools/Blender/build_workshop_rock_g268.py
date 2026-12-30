@@ -219,7 +219,7 @@ def chamber():
 def wall():
     """Front to the tunnel, the pocket behind it, the face to the workshop; all of it runs into the rock of the narrow end"""
     mid = (0.0, 1.3)
-    front = rock.shell([panel(DOOR, -4.5, 4.5, -1.0, 5.6, -1)], 0.6, None)
+    front = rock.shell([panel(DOOR, -4.5, 4.5, -1.0, 7.7, -1)], 0.6, None)            # G-339: up into the tunnel's roof; it ended open at 5.6 and one fell in behind it
     seat(front, DOOR, GATE, 0.7)
     for v in front.verts:                                                          # the lantern's place
         d = math.hypot(v.co.y - LEVER[0], v.co.z - LEVER[1])
@@ -264,13 +264,23 @@ def wall():
         f.normal_update()
         if f.normal.dot(Vector(((a + b) / 2, (y0 + y1) / 2, 1.4)) - f.calc_center_median()) < 0:
             f.normal_flip()
-    rear = rock.shell([panel(DOOR + REAR, -4.5, 4.5, -1.0, 5.6, 1)], 0.6, None)
+    rear = rock.shell([panel(DOOR + REAR, -6.0, 7.2, -1.0, 8.8, 1)], 0.5, None)
     seat(rear, DOOR + REAR, GATE, 0.7)
     for v in rear.verts:                                                           # not into the pocket
         v.co.x = max(v.co.x, DOOR + REAR - 0.2)
+        away = min(1.0, max(0.0, (min((Vector((v.co.y, v.co.z)) - Vector(p)).length for p in ring(GATE, 0.2)) - 0.5) / 1.3))
+        away *= 0.0 if -1.8 < v.co.y < 1.9 and v.co.z < 2.6 else 1.0
+        q = Vector((DOOR, v.co.y, v.co.z))
+        up = max(0.0, v.co.z - 3.9)                                                # G-339: no flat board over the door: it bulges, steps out in beds and leans into the roof
+        v.co.x += away * (0.42 * max(-0.2, rock.breaks(q, 0.55, 8) + 0.35) + 0.16 * rock.breaks(q, 1.2, 9) + 0.22 * rock.ledge(q)) + 0.055 * up * up
+        side = max(0.0, -3.6 - v.co.y, v.co.y - 6.1)                               # and its ends run back into the rock beside it
+        v.co.x = max(v.co.x - 0.9 * side * side, min(v.co.x, DOOR + 0.4))
     opening(rear, GATE, None, mid)
     stones = [stone((DOOR - 0.35, 3.05, 0.35), 0.62, 41), stone((DOOR - 0.30, -3.35, 0.30), 0.50, 42), stone((DOOR + REAR + 0.3, 3.0, 0.2), 0.60, 43), stone((DOOR + REAR + 0.25, -3.25, 0.2), 0.42, 44)]
-    stones += collar(GATE, DOOR + REAR + 0.02, 0.22, 0.62, 300, thin=((-2.0, 0.6),), gaps=0.35)   # the workshop's side; the lever stands at the left
+    stones += collar(GATE, DOOR + REAR + 0.02, 0.22, 0.62, 300, thin=((-2.0, 0.6),), gaps=0.35)
+    stones += [stone((DOOR + REAR + x, y, z), size, 340 + i) for i, (x, y, z, size) in enumerate((
+        (0.25, -2.3, 4.7, 0.62), (0.42, 0.5, 5.0, 0.72), (0.35, 2.4, 4.4, 0.55), (0.60, -0.9, 6.0, 0.80), (0.70, 1.9, 6.1, 0.70), (0.45, 3.6, 5.4, 0.66), (0.40, -3.2, 5.9, 0.60)))]
+    # the workshop's side; the lever stands at the left
     parts = [front, near, far, box, rear] + stones
     shade(parts + [slab], ())
     return out("SM_Cave_WorkshopWall", [turned(p, DOOR) for p in parts]), out("SM_Cave_WorkshopDoor", [turned(slab, DOOR)])

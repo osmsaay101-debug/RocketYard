@@ -63,6 +63,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
 	float SearchlightNightIntensity = 9000.0f;
 
+	/** Degrees per second of the wind turbine */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Wind")
+	float WindRotorSpeed = 62.0f;
+
 	/** G-279: how wide the disc of the sun is in the sky, in degrees (the real one: 0.54) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Celestial")
 	float SunSize = 1.5f;
@@ -145,6 +149,11 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASpotLight>> WatchtowerSpotLights;
 	TArray<FRotator> SearchlightBaseRots;
+
+	/** G-325: the wheel of the wind turbine (actor tag "WindRotor"), turns round its own X */
+	TWeakObjectPtr<AActor> WindRotor;
+	FQuat WindRotorBase = FQuat::Identity;
+	double WindRotorAngle = 0.0;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<APointLight>> NightPointLights;
