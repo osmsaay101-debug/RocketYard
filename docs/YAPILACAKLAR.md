@@ -1289,7 +1289,7 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Environment/IslandAmbienceDirector.*`
   - **Sorun:** (2026-12-30, kullanıcı) "oyundaki bütün sesleri yenilememiz lazım". 101 ses bir dinleme sayfasında hazır paketlerden seçeneklerle dinlendi; kullanıcı 55 ses için seçenek seçti, 22 ses kalsın dedi, 22 sesin seçeneklerini beğenmedi, orman rüzgârı ile gece böceklerinin kaldırılmasını istedi.
   - **Yapılacak:** Seçilen kayıtlar aynı dosya adlarıyla, eski dosyanın uzunluğuna ve ses düzeyine uyacak biçimde kesilip oyuna alınır; kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Rüzgâr ve böcek sesi oyundan kaldırılır. Beğenilmeyenler için dinleme sayfasına yeni seçenekler konur (yapay zekâ örneği yok, yalnız hazır paket).
-  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). Kalan: beğenilmeyen 22 ses için ikinci turun cevapları ve oyunda dinleme.
+  - ⚠️ Kısmen: sesler oyuna alındı (maden asansörü artık yürürken seçilen vinç sesini çalıyor; eskiden yapay bir tıkırtı vardı). İkinci tur: 22 sesi kullanıcı kendisi bulup gönderiyor; kum adımı, asansör zili, çekiç vuruşu ve balık vurması alındı, 18 ses bekleniyor. Gönderilenlerin kaynak sayfası `CREDITS.md` içinde eksik. Kalan bir de oyunda dinleme.
   - **Bitti sayılır:**
     - [x] Seçilen 55 sesin dosyaları değişti, kaynakları yazıldı.
     - [x] Orman rüzgârı ve gece böcekleri oyunda çalmıyor.
@@ -1306,6 +1306,14 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] Dört ses sınıfının seviyesi düştü, ayar sürgüleri bunun üstünde çalışıyor.
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, seviye uygun.
+
+- [ ] **G-320** Çalar saatin zili duyulmuyor — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-318-sesler-2
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/CaveOddityShop.cpp`
+  - **Sorun:** (2026-12-30, G-318 sırasında bulundu) Çalar saat zili, olmayan `/Game/Audio/Mine/` klasöründe arıyordu; saat çalarken ses çıkmıyordu.
+  - **Yapılacak:** Yol, zilin gerçek yerine (`/Game/Audio/Environment/`) çevrilir.
+  - **Bitti sayılır:**
+    - [x] Koddaki bütün ses yolları var olan dosyalara gidiyor, derleme geçiyor.
+    - [ ] Oyunda çalar saat çalarken zil duyuluyor.
 
 ##### Bunlar bitince hatırlatılacak
 

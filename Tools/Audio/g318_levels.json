@@ -344,6 +344,11 @@
 -10.1,
 4.0
 ],
+"Environment/SFX_Fish_Bite": [
+1,
+-16.2,
+0.55
+],
 "Environment/SFX_Guard_Taser": [
 1,
 -24.9,
@@ -369,6 +374,11 @@
 -20.5,
 1.5
 ],
+"Environment/SFX_Mine_ElevatorBell": [
+1,
+-13.8,
+1.1
+],
 "Environment/SFX_Mine_GasLeak_Loop": [
 1,
 -17.3,
@@ -393,6 +403,11 @@
 1,
 -15.6,
 1.58
+],
+"Environment/SFX_Mine_TimberHammer": [
+1,
+-13.7,
+0.45
 ],
 "Environment/SFX_Mine_WinchMove": [
 1,
@@ -488,6 +503,31 @@
 1,
 -18.3,
 0.88
+],
+"Player/Footsteps/SFX_Step_Sand_01": [
+1,
+-16.6,
+0.33
+],
+"Player/Footsteps/SFX_Step_Sand_02": [
+1,
+-18.2,
+0.28
+],
+"Player/Footsteps/SFX_Step_Sand_03": [
+1,
+-18.9,
+0.36
+],
+"Player/Footsteps/SFX_Step_Sand_04": [
+1,
+-19.5,
+0.31
+],
+"Player/Footsteps/SFX_Step_Sand_05": [
+1,
+-19.3,
+0.34
 ],
 "Player/Footsteps/SFX_Step_Stone_01": [
 1,
