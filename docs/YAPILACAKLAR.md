@@ -1336,7 +1336,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kullanıcı kayıtla oyundaki adımı dinledi, benziyor dedi.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-323** Koğuştaki bağlama çalınabilsin
+- [ ] **G-323** Koğuştaki bağlama çalınabilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_g47.py`
   - **Sorun:** (2026-12-31, kullanıcı) "bağlama çalınabilir olacak". Bağlama hücrede yalnız süs, hücrenin eşya modeliyle birleşik.
   - **Yapılacak:** Bağlama ayrı bir eşya olur. [E] ile alınıp oturularak ya da ayakta çalınır; tuşlar notaları verir, tel sesi gerçekçi olur. Çalınanı yakındaki oyuncular duyar, çalan karakterin eli hareket eder. Nota isteği sunucudan geçer (sahiplik, mesafe, sıklık).
@@ -1345,7 +1345,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] İki oyuncuda: öteki oyuncu sesi duyuyor, hareketi görüyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-324** Koğuştaki dart oynanabilsin
+- [ ] **G-324** Koğuştaki dart oynanabilsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_new_g60.py`
   - **Sorun:** (2026-12-31, kullanıcı) "koğuştaki dart oynanabilir olsun". Dart tahtası hücrede duvar süsü.
   - **Yapılacak:** Tahtanın önünde [E] ile oyuna girilir. Nişan ve atış elle yapılır, oklar tahtada saplı kalır, puan tahtanın yanında görünür. Birkaç oyuncu sırayla oynar. Atışı ve puanı sunucu hesaplar.
@@ -1397,7 +1397,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Açılıp kapanırken iki oyuncuda aynı görünüyor, yol kapanmıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-330** Karaborsa gemisi: dümen odası doğru yöne baksın, koltuk ve dürbün gibi eşyalar kullanılsın
+- [ ] **G-330** Karaborsa gemisi: dümen odası doğru yöne baksın, koltuk ve dürbün gibi eşyalar kullanılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_blackmarket_g50.py`, `AI_And_Events/BlackMarketShipBase.*`
   - **Sorun:** (2026-12-31, kullanıcı) "karaborsa gemisinin dümen odası ters tarafa bakıyor, düzenle; koltuk, dürbün gibi eşyalara etkileşim ekle".
   - **Yapılacak:** Dümen odası geminin gidiş yönüne çevrilir, çarpışması ve tüccarın yolu ona göre düzelir. Koltuklara oturulur, dürbünle uzağa bakılır.
@@ -1406,7 +1406,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Koltuğa oturulup kalkılıyor, dürbünden bakılıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-331** Mafya gemisi: koltuklara oturulsun, masadaki paralar kalksın
+- [ ] **G-331** Mafya gemisi: koltuklara oturulsun, masadaki paralar kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_ship_mafia_g50.py`, `AI_And_Events/PirateBoatBase.*`
   - **Sorun:** (2026-12-31, kullanıcı) "mafya gemisine de etkileşim ekle, koltuklara oturulabilsin, masa üstünde duran paralar kalksın".
   - **Yapılacak:** Koltuklara oturma eklenir, gemideki uygun eşyalar kullanılabilir olur. Masanın üstündeki paralar modelden çıkarılır.
@@ -1415,7 +1415,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Masada para yok.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-332** Kumar gemisindeki koltuklara oturulsun
+- [ ] **G-332** Kumar gemisindeki koltuklara oturulsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `AI_And_Events/CasinoShipBase.*`, `Tools/Blender/build_ship_casino_g50.py`
   - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisindeki koltuklar oturulabilir olsun".
   - **Yapılacak:** Oyun masalarının dışındaki bütün koltuk ve kanepelere oturma eklenir; öteki gemilerle aynı ortak parça kullanılır.
@@ -1423,7 +1423,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Koltukların hepsine oturulup kalkılıyor, iki oyuncu aynı yere oturamıyor.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-333** Kumar gemisindeki piyano çalınsın
+- [ ] **G-333** Kumar gemisindeki piyano çalınsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-330-gemiler-calgilar
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_ship_casino_g50.py`
   - **Sorun:** (2026-12-31, kullanıcı) "piyano çalınabilir olsun, piyano sesleri gerçekçi olsun".
   - **Yapılacak:** [E] ile piyanonun başına oturulur, tuşlar notaları çalar, basılan tuş modelde iner. Sesler gerçek piyano kaydından alınır. Yakındakiler duyar. Bağlama ile aynı çalma sistemi kullanılır (G-323).
