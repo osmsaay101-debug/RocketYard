@@ -14,8 +14,6 @@
 #include "Player/CH_Prisoner.h"
 #include "UObject/UObjectIterator.h"
 #include "WorkStations/DailyCave.h"
-#include "WorkStations/DailyLabyrinthMine.h"
-#include "WorkStations/TunnelMine.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogIslandSafety, Log, All);
 
@@ -304,8 +302,7 @@ FIslandPlace URYIslandSafety::Look(const FVector& At) const
 	{
 		const UWorld* World = GetWorld();
 		const ADailyCave* Daily = ADailyCave::Get(World);
-		Place.bInDailyMine = (Daily && Daily->IsInCave(At, false)) || IslandLocal::IsAround(ATunnelMine::Get(World), At)
-			|| IslandLocal::IsAround(ADailyLabyrinthMine::Get(World), At);
+		Place.bInDailyMine = Daily && Daily->IsInCave(At, false);
 		Place.bInRoom = Rooms.ContainsByPredicate([&At](const TWeakObjectPtr<UPrimitiveComponent>& Room) { return Room.IsValid() && Room->Bounds.GetBox().IsInside(At); });
 		for (TActorIterator<ACaveEntrancePortalActor> It(World); It && !Place.bInPortalMine; ++It)
 		{

@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "",
-	"Description": "Rocket Yard - 1-10 Co-op Prison Island Contraband & Rocket Escape",
+	"Description": "Rocket Yard - 1-8 Co-op Prison Island Contraband & Rocket Escape",
 	"Modules": [
 		{
 			"Name": "RocketYard",

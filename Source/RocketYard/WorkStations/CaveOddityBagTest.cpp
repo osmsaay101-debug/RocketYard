@@ -24,7 +24,7 @@
 #include "Player/ItemPickupActor.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
-#include "WorkStations/MineOreNode.h"
+#include "Engine/StaticMeshActor.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYFindBagTest, "RocketYard.FindBag", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -162,9 +162,9 @@ bool FRYFindBagTest::RunTest(const FString& Parameters)
 	}
 
 	// ---- 4. Rocks: only below is mined
-	AMineOreNode* Above = Put<AMineOreNode>(World, CaveAt + FVector(-2780.0, 0.0, 660.0)); // where those of the crystal room stand
-	AMineOreNode* Station = Put<AMineOreNode>(World, CaveAt + FVector(300.0, 0.0, 660.0));
-	AMineOreNode* Below = Put<AMineOreNode>(World, CaveAt + FVector(2000.0, 0.0, 60.0));
+	AActor* Above = Put<AStaticMeshActor>(World, CaveAt + FVector(-2780.0, 0.0, 660.0)); // where those of the crystal room stand
+	AActor* Station = Put<AStaticMeshActor>(World, CaveAt + FVector(300.0, 0.0, 660.0));
+	AActor* Below = Put<AStaticMeshActor>(World, CaveAt + FVector(2000.0, 0.0, 60.0));
 	TestTrue(TEXT("on the way to the rocket: scenery"), ADailyCave::IsAboveMine(Above) && ADailyCave::IsAboveMine(Station));
 	TestFalse(TEXT("below: rock"), ADailyCave::IsAboveMine(Below));
 	TestFalse(TEXT("the mine itself"), ADailyCave::IsAboveMine(Cave));

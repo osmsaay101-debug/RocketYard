@@ -75,7 +75,6 @@ namespace KeyNames
 			{ ACaveHopper::StaticClass(), TEXT("Hazne") },
 			{ ABrakeCart::StaticClass(), TEXT("Vagon") },
 			{ ATuktuk::StaticClass(), TEXT("Tuktuk") },
-			{ AFallenLogPickup::StaticClass(), TEXT("Kütük") },
 			{ ADormRadioActor::StaticClass(), TEXT("Radyo") },
 			{ AFishBasketRack::StaticClass(), TEXT("Balık Sepeti") },
 			{ AFarmBasketRack::StaticClass(), TEXT("Mısır Sepeti") },

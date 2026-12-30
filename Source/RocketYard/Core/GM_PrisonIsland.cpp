@@ -1,10 +1,8 @@
 #include "Core/GM_PrisonIsland.h"
-#include "WorkStations/TunnelMine.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/ToolBench.h" // G-105
 #include "Cave/CaveRubbleBlocker.h" // G-268
 #include "WorkStations/ToolStand.h" // G-150
-#include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/COMP_PreGame.h"
 #include "Intro/CellLetter.h"
 #include "Intro/COMP_Intro.h"
@@ -905,11 +903,7 @@ bool AGM_PrisonIsland::IsOnDormPier(const FVector& Location)
 
 bool AGM_PrisonIsland::IsNearFishingPier(const UWorld* World, const FVector& Location)
 {
-	// Only enforce the pier boundary on the main island map (skip standalone mine/cave trial maps).
-	if (World && (ATunnelMine::Get(World) || ADailyLabyrinthMine::Get(World)))
-	{
-		return true;
-	}
+	// Only enforce the pier boundary on the main island map (skip the standalone cave trial map).
 	if (const ADailyCave* Cave = World ? ADailyCave::Get(World) : nullptr; Cave && Cave->bElevatorSkipsDay)
 	{
 		return true;
@@ -932,20 +926,10 @@ bool AGM_PrisonIsland::IsNearFishingPier(const UWorld* World, const FVector& Loc
 
 FVector AGM_PrisonIsland::GetDormWakeLocation() const
 {
-	// G-41: the trial map of the tunnel mine has no dorm island
-	if (const ATunnelMine* Trial = ATunnelMine::Get(GetWorld()))
-	{
-		return Trial->GetHallWakeLocation();
-	}
-	// G-43: nor has the trial map of the daily cave
+	// G-43: the trial map of the daily cave has no dorm island
 	if (const ADailyCave* Cave = ADailyCave::Get(GetWorld()); Cave && Cave->bElevatorSkipsDay)
 	{
 		return Cave->GetHallWakeLocation();
-	}
-	// G-42: the daily labyrinth mine trial map has no dorm island
-	if (const ADailyLabyrinthMine* Lab = ADailyLabyrinthMine::Get(GetWorld()))
-	{
-		return Lab->GetHallWakeLocation();
 	}
 	return RYDormLayout::Dorm().TransformPosition(FVector(12150.f, -17500.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f));
 }
@@ -1077,6 +1061,10 @@ void AGM_PrisonIsland::ApplyPlayerCountScaling()
 			TeamFullAt = Now;
 			SetQuotaTeam(Prisoners);
 		}
+		else if (IslandState->IsPreGame())
+		{
+			TeamFullAt = Now; // G-316: the team of a loaded island is still gathering; the wait does not start before the day does
+		}
 		else if (Prisoners > 0 && Now - TeamFullAt >= RejoinGrace)
 		{
 			SetQuotaTeam(Prisoners);
@@ -1153,6 +1141,7 @@ void AGM_PrisonIsland::StartNewDay()
 	IslandState->ActiveNightBoatId = NAME_None;
 	IslandState->ActiveNightBoatName = FText::GetEmpty();
 	IslandState->ActiveNightBoatIds.Reset();
+	IslandState->OnNightBoatChanged.Broadcast(NAME_None, FText::GetEmpty()); // G-316: the host has no OnRep; his HUD kept last night's boats all day
 	IslandState->NightBoatPayMultiplier = 1.f;
 	QuotaToolMultiplier = MeasureToolQuota();
 	InitializeDailyQuotas();

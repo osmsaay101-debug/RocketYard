@@ -25,17 +25,13 @@
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CornBasketCobs.h"
 #include "WorkStations/DailyCave.h"
-#include "WorkStations/DailyLabyrinthMine.h"
 #include "WorkStations/FarmBasketRack.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishBasketFish.h"
 #include "WorkStations/FishScale.h"
 #include "WorkStations/FishSurgery.h"
-#include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/Tuktuk.h"
-#include "WorkStations/TunnelMine.h"
-#include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/OddityLocal.h"
 #include "Environment/SeaWaterVolume.h"
 
@@ -906,20 +902,7 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	{
 		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
 	}
-	static const FName Wood(TEXT("Wood")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
-	bool bTakes = false;
-	if (const AVoxelMineGrid* Grid = Cast<AVoxelMineGrid>(At); Grid && (Item.ItemId == Wood || Item.ItemId == Fat || Item.ItemId == Metal))
-	{
-		bTakes = Grid->IsGhostSupportComponent(Hit.GetComponent());
-	}
-	if (At && Item.ItemId == Wood)
-	{
-		const ATunnelMine* Tunnels = Cast<ATunnelMine>(At);
-		const ADailyLabyrinthMine* Maze = Cast<ADailyLabyrinthMine>(At);
-		bTakes |= At->IsA<AMineShaftFloorModule>() || (Tunnels && !Tunnels->GetDynamicInteractPrompt(Hit.GetComponent()).IsEmpty())
-			|| (Maze && !Maze->GetDynamicInteractPrompt(Hit.GetComponent()).IsEmpty());
-	}
-	return bTakes ? EGoal::Station : EGoal::None;
+	return EGoal::None;
 }
 
 FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const

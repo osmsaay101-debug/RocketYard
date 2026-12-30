@@ -121,11 +121,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressPrimaryUseLater(ACH_Prisoner* Prisoner, bool bPressed);
 
-	/** Next tick, outside the script guard: sends a mini game input the way the mini game screen does
-	 *  (Server_MiniGameInput). From a client's own controller it goes over the network. */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
-	static void SendMiniGameInputLater(APC_PrisonerController* Player, APrisonMiniGameActor* Source, int32 Value);
-
 	/** F5-06: presses the right mouse button for this locally controlled prisoner on the next tick (tool input path) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressSecondaryUseLater(ACH_Prisoner* Prisoner);

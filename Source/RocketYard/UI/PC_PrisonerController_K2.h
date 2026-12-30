@@ -8,11 +8,8 @@
 #include "Intro/CellLetter.h"
 #include "PC_PrisonerController_K2.generated.h"
 
-class ACaveWorkNode;
 class ARocketSiteBase;
-class AWorkNodeBase;
 class UWBP_AdminPanel;
-class UWBP_ChoicePromptBase;
 class UWBP_FindChoice;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
@@ -20,11 +17,8 @@ class UWBP_MatchEndBase;
 class UWBP_NameTags;
 class UWBP_PreGame;
 class UWBP_PreGameHint;
-class UWBP_PrisonMiniGame;
-class UWBP_RocketAssemblyBase;
 class UWBP_TactileHud;
 class UWBP_TradeWindow;
-class UWBP_WorkMiniGameBase;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API APC_PrisonerController_K2 : public APC_PrisonerController
@@ -32,8 +26,6 @@ class ROCKETYARD_API APC_PrisonerController_K2 : public APC_PrisonerController
 	GENERATED_BODY()
 
 public:
-	/** Server: pays out (or fails) a finished cave dig the server judged; G-15 calls it from the vein itself */
-	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MainMenuBase> MainMenuClass;
@@ -42,29 +34,13 @@ public:
 	TSubclassOf<UWBP_MainHUDBase> MainHUDClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_ChoicePromptBase> ChoicePromptClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_WorkMiniGameBase> WorkMiniGameClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_RocketAssemblyBase> RocketAssemblyClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MatchEndBase> MatchEndClass;
-
-	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
 
 	virtual void Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem) override;
 	virtual void Client_CloseContrabandChoice_Implementation(int32 OfferId) override;
 	virtual void Client_OpenTradeUI_Implementation(AActor* Ship) override;
-	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenPickBench_Implementation() override;
-	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
-	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed) override;
-	virtual void Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source) override;
 	virtual void Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity) override;
 	virtual void Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
@@ -120,21 +96,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenLobbyOnly();
 
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	UWBP_WorkMiniGameBase* OpenWorkMiniGame(EWorkJobType JobType);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 SessionId = 0);
-
 	/** G-98: the black market ship or a night boat */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenTrade(AActor* Ship);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenRocketAssembly(ARocketSiteBase* RocketSite);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenMatchEndScreen(bool bEscaped, const FText& Reason);
@@ -212,16 +176,10 @@ public:
 	void K2_TestChoice();
 
 	UFUNCTION(Exec)
-	void K2_TestWork();
-
-	UFUNCTION(Exec)
 	void K2_TestBoat();
 
 	UFUNCTION(Exec)
 	void K2_TestMarket();
-
-	UFUNCTION(Exec)
-	void K2_TestRocket();
 
 	UFUNCTION(Exec)
 	void K2_TestMatchEnd();
@@ -259,9 +217,6 @@ protected:
 	double NextAdminRequestTime = 0.0;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UWBP_PrisonMiniGame> MiniGame;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UWBP_TradeWindow> TradeWindow;
 
 private:
@@ -290,8 +245,5 @@ private:
 	bool QueueWindowIfBusy(TFunction<void()>&& Open);
 	void CloseWindowEntry(UUserWidget* Window, ERYWindowCloseReason Reason);
 	void PruneWindows();
-	void OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt);
 
-private:
-	/** Server: pays out (or punishes) a finished cave dig */
 };

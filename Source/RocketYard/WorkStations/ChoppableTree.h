@@ -25,62 +25,6 @@ enum class ETreeState : uint8
 	Regrowing
 };
 
-/** Physical fallen log spawned when a tree crashes down — auto-collects on touch OR [E] interact! */
-UCLASS(Blueprintable)
-class ROCKETYARD_API AFallenLogPickup : public AActor, public IInteractableInterface
-{
-	GENERATED_BODY()
-
-public:
-	AFallenLogPickup();
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	TObjectPtr<UStaticMeshComponent> LogMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	TObjectPtr<USphereComponent> PickupSphere;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	int32 WoodAmount = 1;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	float LifeSpanSeconds = 120.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	float BlinkLeadSeconds = 10.f;
-
-	/** G-03: anyone may take a log, but walking over it only picks it up this long after it appeared, so the one
-	 *  standing where the logs land does not swallow them all in the frame they fall ([E] works at once) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	float TouchPickupDelaySeconds = 0.45f;
-
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaTime) override;
-	virtual void Interact_Implementation(AController* Interactor) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-
-	/** G-15: when the server lets the log go (server clock), so every machine blinks it at the same time */
-	UPROPERTY(Replicated)
-	float ExpireServerTime = 0.f;
-	virtual FText GetInteractPrompt_Implementation() const override;
-
-private:
-	UFUNCTION()
-	void OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-
-	/** Server: the touch delay is over; whoever already stands on the log gets it (the nearest) */
-	void EnableTouchPickup();
-	/** The last seconds of its life: the log starts blinking (Tick runs only from here on) */
-	void StartBlinking();
-
-	void CollectByPrisoner(ACH_Prisoner* Prisoner);
-	bool bCollected = false;
-	bool bBlinkVisible = true;
-	bool bTouchPickupOn = false;
-	FTimerHandle TouchTimer;
-	FTimerHandle BlinkTimer;
-};
-
 /** G-84: a saw in a trunk, in the world: what every machine lays the shown saw by */
 struct FRYSawCut
 {

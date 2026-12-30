@@ -56,7 +56,7 @@ namespace
 	};
 	constexpr int32 SpeechActs[] = { 0, 1, 0, 1, 3, 1 }; // UABP_Guard::Acts: 0 watch, 1 point, 3 inspect
 
-	double Ease(double Share) { return FMath::SmoothStep(0.0, 1.0, Share); }
+	double IntroEase(double Share) { return FMath::SmoothStep(0.0, 1.0, Share); }
 }
 
 // ---------------------------------------------------------------------------------------------------------- the plan
@@ -672,14 +672,14 @@ void AIntroScene::MoveCamera(EShot Shot, double Seconds, double Length)
 		break;
 
 	case EShot::Deck: // over their shoulders, the island before them
-		Eye = Aboard(FMath::Lerp(FVector(330.0, 70.0, 500.0), FVector(395.0, 25.0, 465.0), Ease(Share)));
+		Eye = Aboard(FMath::Lerp(FVector(330.0, 70.0, 500.0), FVector(395.0, 25.0, 465.0), IntroEase(Share)));
 		Target = Aboard(FVector(1500.0, 10.0, 330.0));
 		Fov = 68.f;
 		break;
 
 	case EShot::Landing:
-		Eye = FMath::Lerp(FVector(2330.0, -12780.0, 330.0), FVector(2240.0, -12480.0, 350.0), Ease(Share));
-		Target = FMath::Lerp(FVector(3080.0, -12080.0, 250.0), FVector(2640.0, -11960.0, 230.0), Ease(Share));
+		Eye = FMath::Lerp(FVector(2330.0, -12780.0, 330.0), FVector(2240.0, -12480.0, 350.0), IntroEase(Share));
+		Target = FMath::Lerp(FVector(3080.0, -12080.0, 250.0), FVector(2640.0, -11960.0, 230.0), IntroEase(Share));
 		Fov = 62.f;
 		break;
 
@@ -708,8 +708,8 @@ void AIntroScene::MoveCamera(EShot Shot, double Seconds, double Length)
 			Fov = 42.f;
 			break;
 		case 3: // along their faces
-			Eye = Row + FVector(-205.0, FMath::Lerp(-Half, Half, Ease(Of)) - 60.0, 22.0);
-			Target = Row + FVector(0.0, FMath::Lerp(-Half, Half, Ease(Of)) * 0.9, 8.0);
+			Eye = Row + FVector(-205.0, FMath::Lerp(-Half, Half, IntroEase(Of)) - 60.0, 22.0);
+			Target = Row + FVector(0.0, FMath::Lerp(-Half, Half, IntroEase(Of)) * 0.9, 8.0);
 			Fov = 52.f;
 			break;
 		case 4:
@@ -742,13 +742,13 @@ void AIntroScene::MoveCamera(EShot Shot, double Seconds, double Length)
 	}
 
 	case EShot::Yard: // up over the wall of trees: the whole yard
-		Eye = FMath::Lerp(FVector(9650.0, -14480.0, 640.0), FVector(9750.0, -14050.0, 1330.0), Ease(Share));
-		Target = FMath::Lerp(FVector(11500.0, -15600.0, 520.0), FVector(12300.0, -15900.0, 430.0), Ease(Share));
+		Eye = FMath::Lerp(FVector(9650.0, -14480.0, 640.0), FVector(9750.0, -14050.0, 1330.0), IntroEase(Share));
+		Target = FMath::Lerp(FVector(11500.0, -15600.0, 520.0), FVector(12300.0, -15900.0, 430.0), IntroEase(Share));
 		Fov = 72.f;
 		break;
 
 	default: // down the corridor
-		Eye = FMath::Lerp(FVector(CorridorX, -16210.0, 655.0), FVector(CorridorX, -16560.0, 640.0), Ease(Share));
+		Eye = FMath::Lerp(FVector(CorridorX, -16210.0, 655.0), FVector(CorridorX, -16560.0, 640.0), IntroEase(Share));
 		Target = FVector(CorridorX, -17900.0, 525.0);
 		Fov = 74.f;
 		break;

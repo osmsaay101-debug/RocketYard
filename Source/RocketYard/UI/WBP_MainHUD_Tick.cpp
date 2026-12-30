@@ -17,7 +17,6 @@
 #include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
-#include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_Smoking.h"
@@ -217,60 +216,15 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						{
 							if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass()))
 							{
-								const AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor);
-								const AMineElevator* Elevator = Cast<AMineElevator>(HitActor);
-								if (Elevator)
-								{
-									RawPrompt = Elevator->GetDynamicInteractPrompt(Hit.GetComponent());
-									bShowPrompt = !RawPrompt.IsEmpty();
-								}
-								else if (const ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
-								{
-									RawPrompt = Tunnels->GetDynamicInteractPrompt(Hit.GetComponent());
-									bShowPrompt = !RawPrompt.IsEmpty();
-								}
-								else if (const ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
+								if (const ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
 								{
 									RawPrompt = DailyCave->GetDynamicInteractPrompt(Hit.GetComponent());
-									bShowPrompt = !RawPrompt.IsEmpty();
 								}
-								else if (const ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
-								{
-									RawPrompt = LabMine->GetDynamicInteractPrompt(Hit.GetComponent());
-									bShowPrompt = !RawPrompt.IsEmpty();
-								}
-								else if (!MineGrid)
+								else
 								{
 									RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
-									bShowPrompt = !RawPrompt.IsEmpty();
 								}
-								else if (MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
-								{
-									RawPrompt = RYUseKeys::Line(ERYUse::Use, TEXT("İSKELET KUR"));
-									bShowPrompt = true;
-
-									int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
-									if (MineGrid->GetClosestGhostCellProgress(CamLoc, WoodDone, MetalDone, TallowDone))
-									{
-										bShowMatRow = true;
-										if (Txt_InteractWood)
-										{
-											HudTexts.Set(Txt_InteractWood, FString::Printf(TEXT("%d/8"), WoodDone));
-											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? RYStyle::Good : RYStyle::Bad));
-										}
-										if (Txt_InteractMetal)
-										{
-											HudTexts.Set(Txt_InteractMetal, FString::Printf(TEXT("%d/4"), MetalDone));
-											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? RYStyle::Good : RYStyle::Bad));
-										}
-										if (Txt_InteractTallow)
-										{
-											HudTexts.Set(Txt_InteractTallow, FString::Printf(TEXT("%d/1"), TallowDone));
-											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? RYStyle::Good : RYStyle::Bad));
-										}
-										MatProgress = static_cast<float>(WoodDone + MetalDone + TallowDone) / 13.f;
-									}
-								}
+								bShowPrompt = !RawPrompt.IsEmpty();
 								bOnThing = bShowPrompt;
 								if (bOnThing)
 								{

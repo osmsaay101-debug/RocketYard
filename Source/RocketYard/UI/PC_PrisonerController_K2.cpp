@@ -3,10 +3,6 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Blueprint/UserWidget.h"
 #include "Activities/PrisonMiniGameActor.h"
-#include "Cave/CaveEmbeddedFindActor.h"
-#include "Cave/CaveMinecart.h"
-#include "Cave/CaveNoiseManager.h"
-#include "Cave/CaveWorkNode.h"
 #include "Core/COMP_PreGame.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
@@ -22,20 +18,15 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
-#include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_FindChoice.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
 #include "UI/WBP_NameTags.h"
 #include "UI/WBP_PreGame.h"
-#include "UI/WBP_PrisonMiniGame.h"
-#include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_TactileHud.h"
 #include "UI/WBP_TradeWindow.h"
-#include "UI/WBP_WorkMiniGameBase.h"
-#include "WorkStations/WorkNodeBase.h"
 
 void APC_PrisonerController_K2::BeginPlay()
 {
@@ -216,72 +207,6 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	}
 }
 
-void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
-{
-	OpenWorkMiniGameForNode(WorkNode, SessionId);
-}
-
-void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses)
-{
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	const bool bSuccess = Hits >= CaveNode->WeakSpotRequiredHits && Misses < CaveNode->WeakSpotMaxMisses;
-
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	const double Elapsed = Now - CaveNode->GetMineSessionStartTime();
-	if (bSuccess && Elapsed < static_cast<double>(CaveNode->MinMineDuration))
-	{
-		CaveNode->CancelMiningSession(this);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Çok hızlı! Mağara kazısı normal süresinde tamamlanmalı.")), ENotifySeverity::Warning);
-		return;
-	}
-
-	const int32 ClampedMisses = FMath::Clamp(Misses, 0, 10);
-	if (CaveNode->LinkedNoiseManager && ClampedMisses > 0)
-	{
-		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(ClampedMisses) * 15.f, this);
-	}
-
-	if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(CaveNode))
-	{
-		EmbeddedFind->HandleExtractionComplete(this, bSuccess, ClampedMisses);
-		return;
-	}
-
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-
-	if (!bSuccess)
-	{
-		CaveNode->FinishMiningSession(this, false);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kazı başarısız oldu! Mağarada gürültü çıktı.")), ENotifySeverity::Warning);
-		return;
-	}
-
-	CaveNode->FinishMiningSession(this, true);
-
-	if (Stash)
-	{
-		Stash->AddLegalItem(CaveNode->NormalDrop);
-	}
-	if (CaveNode->LinkedMinecart)
-	{
-		const int32 OreGain = (ClampedMisses == 0) ? 3 : 2;
-		CaveNode->LinkedMinecart->AddOre(OreGain);
-	}
-
-	const float ContrabandChance = (ClampedMisses == 0) ? 0.35f : 0.25f;
-	if (CaveNode->ContrabandDrops.Num() > 0 && FMath::FRand() <= ContrabandChance)
-	{
-		OfferContrabandFind(CaveNode->ContrabandDrops[0], CaveNode);
-	}
-	else
-	{
-		const FString BonusText = (ClampedMisses == 0)
-			? TEXT("Temiz vuruş! (+Taş & +3 Cevher Arabaya)")
-			: TEXT("Kaya kırıldı! (+Taş & +2 Cevher Arabaya)");
-		Client_ShowStatusMessage(FText::FromString(BonusText), ENotifySeverity::Success);
-	}
-}
-
 void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	Super::Client_OpenContrabandChoiceUI_Implementation(OfferId, FoundItem);
@@ -333,11 +258,6 @@ void APC_PrisonerController_K2::Client_OpenTradeUI_Implementation(AActor* Ship)
 	OpenTrade(Ship);
 }
 
-void APC_PrisonerController_K2::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
-{
-	OpenRocketAssembly(RocketSite);
-}
-
 void APC_PrisonerController_K2::Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite)
 {
 	if (!IsLocalController() || !RocketSite || IsWindowOpen())
@@ -370,55 +290,6 @@ void APC_PrisonerController_K2::Client_OpenPickBench_Implementation()
 	if (IsLocalController() && ActiveHUD && !IsWindowOpen())
 	{
 		ActiveHUD->OpenPickBench();
-	}
-}
-
-void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
-{
-	if (!IsLocalController() || !Source)
-	{
-		return;
-	}
-	if (MiniGame && MiniGame->IsInViewport())
-	{
-		MiniGame->CloseMiniGame();
-	}
-	if (QueueWindowIfBusy([this, WeakSource = TWeakObjectPtr<APrisonMiniGameActor>(Source)]()
-		{
-			if (WeakSource.IsValid())
-			{
-				Client_OpenMiniGame_Implementation(WeakSource.Get());
-			}
-		}))
-	{
-		return;
-	}
-
-	MiniGame = CreateWidget<UWBP_PrisonMiniGame>(this, UWBP_PrisonMiniGame::StaticClass());
-	if (MiniGame)
-	{
-		MiniGame->StartMiniGame(Source);
-		OpenWindow(MiniGame, 20);
-	}
-}
-
-void APC_PrisonerController_K2::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed)
-{
-	if (MiniGame && MiniGame->IsInViewport())
-	{
-		MiniGame->ShowFeedback(Message, bGood, bClose, bRoundPlayed);
-	}
-	else
-	{
-		ShowHUDToast(FText::FromString(Message), bGood ? ENotifySeverity::Success : ENotifySeverity::Warning);
-	}
-}
-
-void APC_PrisonerController_K2::Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source)
-{
-	if (MiniGame && MiniGame->IsInViewport() && (!Source || MiniGame->GetSource() == Source))
-	{
-		MiniGame->CloseMiniGame();
 	}
 }
 
@@ -503,88 +374,6 @@ void APC_PrisonerController_K2::OpenLobbyOnly()
 	}
 }
 
-void APC_PrisonerController_K2::OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem)
-{
-	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
-}
-
-void APC_PrisonerController_K2::OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt)
-{
-	if (!IsLocalController() || !ChoicePromptClass)
-	{
-		return;
-	}
-	if (QueueWindowIfBusy([this, OfferId, FoundItem, ArrivedAt]() { OpenChoicePromptAt(OfferId, FoundItem, ArrivedAt); }))
-	{
-		return;
-	}
-	// The server gives an offer 30 s, then hands the item to the guard itself; close a little before that.
-	// A prompt that waited in the queue only gets the time that is left.
-	const double Waited = GetWorld() ? GetWorld()->GetTimeSeconds() - ArrivedAt : 0.0;
-	const float TimeLeft = 29.5f - static_cast<float>(Waited);
-	if (TimeLeft < 1.f)
-	{
-		return;
-	}
-
-	if (UWBP_ChoicePromptBase* Prompt = CreateWidget<UWBP_ChoicePromptBase>(this, ChoicePromptClass))
-	{
-		// UI only: E and F answer the prompt and no longer also reach the world behind it
-		if (OpenWindow(Prompt, 20, false, TimeLeft))
-		{
-			Prompt->InitWithOffer(OfferId, FoundItem);
-		}
-	}
-}
-
-UWBP_WorkMiniGameBase* APC_PrisonerController_K2::OpenWorkMiniGame(EWorkJobType JobType)
-{
-	if (!IsLocalController() || !WorkMiniGameClass)
-	{
-		return nullptr;
-	}
-
-	if (IsWindowOpen())
-	{
-		return nullptr;
-	}
-	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
-	{
-		if (OpenWindow(Work, 20))
-		{
-			Work->StartWorkMiniGame(JobType, 3, 1.1f);
-			return Work;
-		}
-	}
-	return nullptr;
-}
-
-void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 SessionId)
-{
-	if (!IsLocalController() || !WorkMiniGameClass)
-	{
-		return;
-	}
-	if (QueueWindowIfBusy([this, WeakNode = TWeakObjectPtr<AWorkNodeBase>(WorkNode), SessionId]()
-		{
-			if (WeakNode.IsValid())
-			{
-				OpenWorkMiniGameForNode(WeakNode.Get(), SessionId);
-			}
-		}))
-	{
-		return;
-	}
-
-	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
-	{
-		if (OpenWindow(Work, 20))
-		{
-			Work->StartWorkMiniGameForNode(WorkNode, SessionId, 3, 1.1f);
-		}
-	}
-}
-
 void APC_PrisonerController_K2::OpenTrade(AActor* Ship)
 {
 	if (!IsLocalController() || !Ship)
@@ -600,32 +389,6 @@ void APC_PrisonerController_K2::OpenTrade(AActor* Ship)
 	{
 		TradeWindow->Ship = Ship;
 		OpenWindow(TradeWindow, 15);
-	}
-}
-
-void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
-{
-	if (!IsLocalController() || !RocketAssemblyClass)
-	{
-		return;
-	}
-	if (QueueWindowIfBusy([this, WeakSite = TWeakObjectPtr<ARocketSiteBase>(RocketSite)]()
-		{
-			if (WeakSite.IsValid())
-			{
-				OpenRocketAssembly(WeakSite.Get());
-			}
-		}))
-	{
-		return;
-	}
-
-	if (UWBP_RocketAssemblyBase* AssemblyUI = CreateWidget<UWBP_RocketAssemblyBase>(this, RocketAssemblyClass))
-	{
-		if (OpenWindow(AssemblyUI, 20))
-		{
-			AssemblyUI->InitWithRocketSite(RocketSite);
-		}
 	}
 }
 
@@ -742,18 +505,6 @@ void APC_PrisonerController_K2::K2_TestChoice()
 	{
 		OfferContrabandChoice(TestItem, nullptr); // G-174: the strip of the felled tree
 	}
-	else
-	{
-		OpenChoicePrompt(0, TestItem);
-	}
-#endif
-}
-
-void APC_PrisonerController_K2::K2_TestWork()
-{
-#if !UE_BUILD_SHIPPING
-	if (!IsHostAdmin()) { return; }
-	OpenWorkMiniGame(EWorkJobType::Mining);
 #endif
 }
 
@@ -770,14 +521,6 @@ void APC_PrisonerController_K2::K2_TestMarket()
 #if !UE_BUILD_SHIPPING
 	if (!IsHostAdmin()) { return; }
 	OpenTrade(UGameplayStatics::GetActorOfClass(this, ABlackMarketShipBase::StaticClass()));
-#endif
-}
-
-void APC_PrisonerController_K2::K2_TestRocket()
-{
-#if !UE_BUILD_SHIPPING
-	if (!IsHostAdmin()) { return; }
-	OpenRocketAssembly(nullptr);
 #endif
 }
 

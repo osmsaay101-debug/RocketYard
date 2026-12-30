@@ -13,7 +13,6 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Animation/RYCharacterAnimInstance.h"
-#include "Cave/CaveAbsurdPropActor.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -52,8 +51,12 @@ void UCOMP_PrisonerCarry::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerCarry, CarriedActor);
 }
 
-void UCOMP_PrisonerCarry::Server_AttachCarriedActor_Implementation(AActor* TargetActor)
+void UCOMP_PrisonerCarry::Server_AttachCarriedActor(AActor* TargetActor)
 {
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
 	// F1-08: Server-authoritative validation: class whitelist, distance <= 250cm, and not already carried
 	if (!TargetActor || TargetActor == Prisoner() || CarriedActor || !Prisoner()->CarryAttachPoint)
 	{
@@ -67,8 +70,6 @@ void UCOMP_PrisonerCarry::Server_AttachCarriedActor_Implementation(AActor* Targe
 
 	const bool bAllowedCarryable =
 		TargetActor->IsA<AItemPickupActor>()
-		|| TargetActor->IsA<AHarvestBundlePickup>()
-		|| TargetActor->IsA<ACaveAbsurdPropActor>()
 		|| TargetActor->IsA<ACaughtSeaActor>()
 		|| TargetActor->ActorHasTag(FName(TEXT("Carryable")));
 	if (!bAllowedCarryable)
@@ -142,8 +143,12 @@ void UCOMP_PrisonerCarry::OnRep_CarriedActor(AActor* PreviousCarried)
 	RefreshCarryPoint();
 }
 
-void UCOMP_PrisonerCarry::Server_DropCarriedActor_Implementation()
+void UCOMP_PrisonerCarry::Server_DropCarriedActor()
 {
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
 	if (!CarriedActor)
 	{
 		return;
@@ -430,7 +435,7 @@ void UCOMP_PrisonerCarry::DropThing()
 		return;
 	}
 	// Anything else that is tagged as carryable: out of the hands, then its underside onto the ground
-	Server_DropCarriedActor_Implementation();
+	Server_DropCarriedActor();
 	FVector Ground;
 	if (FindGroundBefore(*P, DropDistance, Thing, Ground))
 	{
@@ -463,7 +468,7 @@ void UCOMP_PrisonerCarry::EmptyHands()
 	ACaveOddity::DropFromBack(P); // G-198
 	if (AActor* Kept = CarriedActor)
 	{
-		Server_DropCarriedActor_Implementation(); // its own rule wanted something he cannot do now
+		Server_DropCarriedActor(); // its own rule wanted something he cannot do now
 		Kept->ForceNetUpdate();
 	}
 }

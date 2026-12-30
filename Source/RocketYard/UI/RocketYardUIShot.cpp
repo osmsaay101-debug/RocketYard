@@ -27,13 +27,10 @@
 #include "UI/TradeGoodsStage.h"
 #include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_CharacterEditor.h"
-#include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_ConnectionError.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
-#include "UI/WBP_PrisonMiniGame.h"
-#include "UI/WBP_RocketAssemblyBase.h"
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_SettingsPanel.h"
@@ -44,7 +41,6 @@
 #include "UI/WBP_SportsMatch.h"
 #include "UI/WBP_TactileHud.h"
 #include "UI/WBP_TradeWindow.h"
-#include "UI/WBP_WorkMiniGameBase.h"
 
 static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height, float Scale = 1.f)
 {
@@ -434,12 +430,8 @@ int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FS
 		{ TEXT("WBP_MainHUD.png"),                    TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"),                               UWBP_MainHUDBase::StaticClass() },
 		{ TEXT("WBP_MainMenu.png"),                   TEXT("/Game/UI/WBP_MainMenu.WBP_MainMenu_C"),                             UWBP_MainMenuBase::StaticClass() },
 		{ TEXT("WBP_AdminPanel.png"),                 TEXT("/Game/UI/WBP_AdminPanel.WBP_AdminPanel_C"),                         UWBP_AdminPanel::StaticClass() },
-		{ TEXT("WBP_RocketAssembly.png"),             TEXT("/Game/UI/WBP_RocketAssembly.WBP_RocketAssembly_C"),                 UWBP_RocketAssemblyBase::StaticClass() },
 		{ TEXT("WBP_RocketLaunchConfirm.png"),        nullptr,                                                                  UWBP_RocketLaunchConfirm::StaticClass() },
 		{ TEXT("WBP_MatchEnd.png"),                   TEXT("/Game/UI/WBP_MatchEnd.WBP_MatchEnd_C"),                             UWBP_MatchEndBase::StaticClass() },
-		{ TEXT("WBP_ChoicePrompt.png"),               TEXT("/Game/UI/WBP_ChoicePrompt.WBP_ChoicePrompt_C"),                     UWBP_ChoicePromptBase::StaticClass() },
-		{ TEXT("WBP_WorkMiniGame.png"),               TEXT("/Game/UI/WBP_WorkMiniGame.WBP_WorkMiniGame_C"),                     UWBP_WorkMiniGameBase::StaticClass() },
-		{ TEXT("WBP_PrisonMiniGame.png"),             nullptr,                                                                  UWBP_PrisonMiniGame::StaticClass() },
 		{ TEXT("WBP_ConnectionError.png"),            nullptr,                                                                  UWBP_ConnectionError::StaticClass() },
 		{ TEXT("WBP_SettingsPanel.png"),              nullptr,                                                                  UWBP_SettingsPanel::StaticClass() },
 	};

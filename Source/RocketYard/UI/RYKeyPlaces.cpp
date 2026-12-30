@@ -36,15 +36,11 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
-#include "WorkStations/DailyLabyrinthMine.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishScale.h"
-#include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/ToolBench.h"
-#include "WorkStations/TunnelMine.h"
 #include "WorkStations/Tuktuk.h"
-#include "WorkStations/VoxelMineGrid.h"
 
 namespace KeyPlaces
 {
@@ -241,24 +237,6 @@ bool ACaveHopper::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
 // ---- the caves and the mine: many parts in one actor
 
 bool ADailyCave::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OfHit(Hit, OutPlace); }
-bool ADailyLabyrinthMine::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OfHit(Hit, OutPlace); }
-bool ATunnelMine::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OfHit(Hit, OutPlace); }
-bool AMineElevator::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OfHit(Hit, OutPlace); }
-bool AMineShaftFloorModule::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(InteractBox, OutPlace); }
-
-bool AVoxelMineGrid::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
-{
-	// the whole frame of a cell is one thing: the cell that would be built
-	const int32 Cell = FindClosestUnsupportedCell(Hit.TraceStart, 400.f);
-	if (Cell == INDEX_NONE)
-	{
-		return KeyPlaces::OfHit(Hit, OutPlace);
-	}
-	int32 Slice, X, Y;
-	IndexToCoords(Cell, Slice, X, Y);
-	OutPlace = GetActorTransform().TransformPosition(CellLocalCenter(Slice, X, Y));
-	return true;
-}
 
 // ---- what he carries, put where he looks
 

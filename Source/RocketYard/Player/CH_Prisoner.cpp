@@ -26,10 +26,6 @@
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Player/ItemPickupActor.h"
-#include "Cave/CaveAbsurdPropActor.h"
-#include "Cave/CaveCarvableWall.h"
-#include "Cave/CaveDiggableGrid.h"
-#include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
 #include "EngineUtils.h"
@@ -49,9 +45,6 @@
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
-#include "WorkStations/MineElevator.h"
-#include "WorkStations/MineOreNode.h"
-#include "WorkStations/VoxelMineGrid.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -957,6 +950,13 @@ void ACH_Prisoner::SetMoveSpeed(bool bSprinting)
 {
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
+		if (bIsTased)
+		{
+			// G-316: letting go of Shift, tiring or an admin switch must not give the legs back during a stun
+			MoveComp->MaxWalkSpeed = 0.f;
+			MoveComp->MaxFlySpeed = 0.f;
+			return;
+		}
 		const float Multiplier = (HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f) * (StaminaComponent && StaminaComponent->IsBoosted() ? StaminaComponent->BoostSpeedScale : 1.f);
 		MoveComp->MaxWalkSpeed = (bSprinting ? SprintSpeed : WalkSpeed) * Multiplier;
 		MoveComp->MaxFlySpeed = (bSprinting ? 2400.f : 1000.f) * Multiplier;
@@ -1050,7 +1050,7 @@ void ACH_Prisoner::FinishKnockdown()
 	bIsTased = false;
 	bGettingUp = false;
 	RestoreMovementMode();
-	SetMoveSpeed(false);
+	SetMoveSpeed(StaminaComponent && StaminaComponent->WantsToSprint() && !StaminaComponent->IsExhausted()); // G-316: Shift held through the stun
 
 	const bool bArrested = bArrestPending;
 	bArrestPending = false;
@@ -1320,7 +1320,7 @@ void ACH_Prisoner::OnRep_IsTased()
 		else
 		{
 			RestoreMovementMode();
-			SetMoveSpeed(false);
+			SetMoveSpeed(StaminaComponent && StaminaComponent->WantsToSprint() && !StaminaComponent->IsExhausted());
 		}
 	}
 }

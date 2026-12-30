@@ -67,53 +67,6 @@ struct FFarmAvoidZone
 	float Radius = 300.f;
 };
 
-/** Physical pickup dropped when harvesting corn or recovering stolen loot from a killed Thief Mole. */
-UCLASS(Blueprintable)
-class ROCKETYARD_API AHarvestBundlePickup : public AActor, public IInteractableInterface
-{
-	GENERATED_BODY()
-
-public:
-	AHarvestBundlePickup();
-
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<UStaticMeshComponent> BundleMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<USphereComponent> PickupSphere;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	int32 HayAmount = 1;
-
-	/** If true, this pickup restores an exact stolen item dropped by a killed Thief Mole. */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
-	bool bUseCustomDroppedItem = false;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
-	FInventoryItemData CustomDroppedItem;
-
-	void ConfigureCustomItem(const FInventoryItemData& InItem);
-
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaTime) override;
-	virtual void Interact_Implementation(AController* Interactor) override;
-	virtual FText GetInteractPrompt_Implementation() const override;
-
-	void LaunchPopVelocity(const FVector& InVel);
-
-private:
-	UFUNCTION()
-	void OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
-
-	void CollectByPrisoner(ACH_Prisoner* Prisoner);
-	bool bCollected = false;
-	FVector PopVel = FVector::ZeroVector;
-	float GroundZ = 0.f;
-	bool bIsPopping = false;
-};
-
 /**
  * Thief Farm Mole: bursts out at your feet with up to 3 of your harvested things and dares you. G-25: no screen and no
  * skill, one [E] on it gives everything back to the prisoner it robbed, whoever catches it. It shows off the loot, changes
@@ -655,84 +608,6 @@ private:
 
 	/** G-06: the strain whose model is on WeedMesh (255 = none yet) */
 	uint8 AppliedStrain = 255;
-};
-
-/**
- * Farm crop plot. G-15: scenery only - always in its ready look; no tilling, no [E] watering, no tick.
- * The farm's work is picking corn (ACornStalkHarvestActor) and weed. The old properties stay so old
- * data and Blueprints still load; Interact does nothing.
- */
-UCLASS(Blueprintable)
-class ROCKETYARD_API AFarmCropPlot : public AActor, public IInteractableInterface
-{
-	GENERATED_BODY()
-
-public:
-	AFarmCropPlot();
-
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaTime) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-	virtual void Interact_Implementation(AController* Interactor) override;
-	virtual FText GetInteractPrompt_Implementation() const override;
-	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::None; }
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<USceneComponent> PlotRoot;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<UBoxComponent> HitBox;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<UStaticMeshComponent> SoilMoundMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<UStaticMeshComponent> CropMesh;
-
-	UPROPERTY(ReplicatedUsing = OnRep_PlotState, BlueprintReadOnly, Category = "RocketYard|Farming")
-	EFarmPlotState PlotState = EFarmPlotState::ReadyToHarvest;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	int32 HitsToHarvest = 3;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
-	int32 RemainingHits = 3;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float GrowthDurationSeconds = 48.f;
-
-	/** F4-13: Unwatered crops grow slower by this multiplier (e.g. 1.8x = ~86s instead of 48s). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float UnwateredGrowthMultiplier = 1.8f;
-
-	/** F4-13: Ready crops that are not harvested within this window rot back to bare soil. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float RotAfterReadySeconds = 120.f;
-
-	UPROPERTY(ReplicatedUsing = OnRep_PlotState, BlueprintReadOnly, Category = "RocketYard|Farming")
-	bool bIsWatered = false;
-
-	UPROPERTY(ReplicatedUsing = OnRep_PlotState, BlueprintReadOnly, Category = "RocketYard|Farming")
-	float GrowthStartServerTime = 0.f;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
-	float ReadyStartServerTime = 0.f;
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
-	float GetCurrentGrowthAlpha() const;
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
-	float GetEffectiveGrowthDuration() const;
-
-private:
-	UFUNCTION()
-	void OnRep_PlotState();
-
-	void RefreshVisualState();
-	float GetServerNow() const;
-
-	float WobbleTimer = 0.f;
-	FVector SavedCropScale = FVector::OneVector;
 };
 
 /**

@@ -64,7 +64,7 @@ bool ARYTreeDebris::FindGround(const UWorld* World, const FVector& At, float Up,
 		const AActor* Owner = Hit.GetActor();
 		// the sea box covers the whole island: only what a prisoner can stand on is ground
 		if (!Comp || Hit.bStartPenetrating || Comp->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block
-			|| Cast<AChoppableTree>(Owner) || Cast<AFallenLogPickup>(Owner) || Cast<APawn>(Owner))
+			|| Cast<AChoppableTree>(Owner) || Cast<APawn>(Owner))
 		{
 			continue;
 		}

@@ -10,7 +10,6 @@
 
 class ACH_Prisoner;
 class APlayerState;
-class AWorkNodeBase;
 class ABlackMarketShipBase;
 class ARocketSiteBase;
 class APrisonMiniGameActor;
@@ -47,9 +46,6 @@ public:
 	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
 	void Client_OpenTradeUI(AActor* Ship);
 
-	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
-	void Client_OpenRocketAssemblyUI(ARocketSiteBase* RocketSite);
-
 	/** G-14: [E] on the cabin console: "are you sure?" before the launch */
 	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
 	void Client_OpenRocketLaunchConfirm(ARocketSiteBase* RocketSite);
@@ -57,23 +53,6 @@ public:
 	/** G-72: [E] on the tool bench opens the upgrade screen at the pick */
 	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
 	void Client_OpenPickBench();
-
-	/** Opens the mini-game screen that belongs to Source */
-	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
-	void Client_OpenMiniGame(APrisonMiniGameActor* Source);
-
-	/** Outcome for an open mini-game screen. bRoundPlayed: a round was really played (dice rolled),
-	 *  false for a rejection (no money, cooldown, closed) */
-	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
-	void Client_MiniGameFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed = false);
-
-	/** G-04: closes the screen of Source at once (no closing pause, no more input), e.g. the cell door opened by itself */
-	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
-	void Client_CloseMiniGame(APrisonMiniGameActor* Source);
-
-	/** Player input of a mini-game; what Value means is up to Source */
-	UFUNCTION(Server, Reliable, Category = "RocketYard|MiniGame")
-	void Server_MiniGameInput(APrisonMiniGameActor* Source, int32 Value);
 
 	/** G-161: the look made in the main menu. Looks only. Who: the owner of this controller, for himself. How far: no matter, nothing in the world is touched.
 	 *  How often: once a second; the client sends it once, when it comes in. The server takes only parts and colours a player may have (FRYAvatarTables::Clean) */
@@ -105,12 +84,6 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SubmitContrabandChoice(int32 OfferId, bool bHandOverToGuard);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
-	void Server_CompleteWorkNode(AWorkNodeBase* WorkNode, int32 SessionId);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
-	void Server_CancelWorkNode(AWorkNodeBase* WorkNode);
 
 	/** G-98: Quantity pieces for Asked each. Only what he wants: the server knows the price and rolls the dice (UCOMP_Trader) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")

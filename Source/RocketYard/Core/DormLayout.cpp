@@ -9,7 +9,12 @@ namespace
 		static TWeakObjectPtr<const UDataTable> Kept;
 		if (!Kept.IsValid())
 		{
-			Kept = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_DormLayout.DT_DormLayout"));
+			UDataTable* Loaded = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_DormLayout.DT_DormLayout"));
+			if (Loaded)
+			{
+				Loaded->AddToRoot(); // G-316: without it every garbage collection meant a new blocking load
+			}
+			Kept = Loaded;
 		}
 		const UDataTable* Table = Kept.Get();
 		return Table && Table->GetRowStruct() == FRYDormPlaceRow::StaticStruct() ? Table->FindRow<FRYDormPlaceRow>(Row, TEXT("DormLayout"), false) : nullptr;
