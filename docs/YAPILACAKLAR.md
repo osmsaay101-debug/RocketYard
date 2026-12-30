@@ -1246,16 +1246,16 @@ G-227…G-235, kullanıcının verdiği "Nihai Master Prompt"tan çıkarıldı. 
     - [x] X-ray'in içinden, yerden yürüyorlar.
     - [x] Avluda ve öteki yerlerde hiçbir eşyanın üstüne çıkmıyor, içinden geçmiyorlar.
 
-- [ ] **G-315** Geliş sahnesinde mahkumlar gemiye sığsın, koğuşa kadar kelepçeli yürüsünler — 🚧 Kişi 3 · 2026-12-30 · feat/k3-g-315-gemi-kelepce
+- [x] **G-315** Geliş sahnesinde mahkumlar gemiye sığsın, koğuşa kadar kelepçeli yürüsünler — ✅ 2026-12-30 · Kişi 3 · cefc873f · PR #255
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Intro/IntroScene.cpp`, `Intro/IntroPuppet.*`, `Content/Art/Props/Handcuffs/`
   - **Sorun:** (2026-12-30, kullanıcı) Gemideki kişi sayısı artınca modeller geminin dışına taşıyor. Mahkumlar gemiden elleri serbest iniyor.
   - **Yapılacak:**
     - Ön güvertedeki yerler geminin gerçek ölçülerine göre yeniden dizilir: küpeşteye, su topuna ve ırgata değmeden sekiz kişi.
     - Mahkumların elleri önde kelepçeli olur; gemide, iskelede, konuşmada, X-ray'de, köprüde, avluda ve hücrelerine girene kadar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Sekiz mahkumla kimse gemiden taşmıyor, gemideki eşyaların içinden geçmiyor.
-    - [ ] Bütün sahnede eller kelepçeli, zayıf ve şişman bedende de düzgün duruyor.
+    - [x] Derleme geçiyor.
+    - [x] Sekiz mahkumla kimse gemiden taşmıyor, gemideki eşyaların içinden geçmiyor.
+    - [x] Bütün sahnede eller kelepçeli, zayıf ve şişman bedende de düzgün duruyor.
 
 ##### Bunlar bitince hatırlatılacak
 
