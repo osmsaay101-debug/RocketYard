@@ -59,8 +59,15 @@ bool URYCurfewSubsystem::IsAnyoneOut(const UWorld* World)
 	return false;
 }
 
+bool URYCurfewSubsystem::IsLate(const ACH_Prisoner* Prisoner) const
+{
+	const double* Until = Back.Find(Prisoner);
+	return (SecondsLeft > 0.f && Late.Contains(Prisoner)) || (Until && *Until > GetWorld()->GetTimeSeconds() && !IsOut(Prisoner));
+}
+
 void URYCurfewSubsystem::Begin()
 {
+	Back.Reset();
 	Late.Reset();
 	SecondsLeft = FMath::Max(1.f, FGuardHuntRow::Get().CurfewSeconds);
 	LastSecond = 0;
@@ -103,6 +110,7 @@ void URYCurfewSubsystem::Tick(float DeltaSeconds)
 			AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>();
 			if (Who.IsValid() && GM && !Who->GetStashComponent()->bIsInSolitaryCell)
 			{
+				UE_LOG(LogTemp, Log, TEXT("[G-346] %s was still not in his cell, at %s"), *Who->GetName(), *Who->GetActorLocation().ToCompactString());
 				Who->LeaveSeat(); // whatever kept him there
 				GM->SendToSolitary(Who.Get());
 			}
@@ -131,7 +139,7 @@ void URYCurfewSubsystem::Tick(float DeltaSeconds)
 			Late.AddUnique(*It);
 		}
 	}
-	Late.RemoveAll([](const TWeakObjectPtr<ACH_Prisoner>& Who)
+	Late.RemoveAll([this](const TWeakObjectPtr<ACH_Prisoner>& Who)
 	{
 		if (IsOut(Who.Get()))
 		{
@@ -139,7 +147,8 @@ void URYCurfewSubsystem::Tick(float DeltaSeconds)
 		}
 		if (Who.IsValid() && !Who->GetStashComponent()->bIsInSolitaryCell)
 		{
-			CurfewLocal::Tell(Who.Get(), TEXT("Yetiştin! Koğuş adasındasın."), ENotifySeverity::Success);
+			CurfewLocal::Tell(Who.Get(), TEXT("Yetiştin! Şimdi koğuşuna gir."), ENotifySeverity::Success);
+			Back.Add(Who.Get(), GetWorld()->GetTimeSeconds() + FGuardHuntRow::Get().WalkHomeSeconds);
 		}
 		return true;
 	});

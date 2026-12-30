@@ -76,6 +76,8 @@ struct ROCKETYARD_API FGuardHuntRow : public FTableRowBase
 	/** ... the guard comes at this speed (cm/s) and needs this long at the most (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Curfew") float SeizeSpeed = 780.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Curfew") float SeizeSeconds = 3.f;
+	/** ... whoever came back in time may walk to his cell for this long: the yard's guard leaves him alone */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Curfew") float WalkHomeSeconds = 25.f;
 
 	/** How fast his body turns, calm and while he hunts, and his head (degrees a second); how far the head turns to each side */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Body") float TurnSpeed = 190.f;

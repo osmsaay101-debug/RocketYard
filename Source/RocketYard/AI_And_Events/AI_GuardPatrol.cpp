@@ -1195,7 +1195,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 	{
 		LostTimer += DeltaSeconds;
 	}
-	if (LostTimer < Hunt.KeepSeconds)
+	if (LostTimer <= 0.f || (LostTimer < Hunt.KeepSeconds && FVector::Dist(LastSeen, Target->GetActorLocation()) < 400.0)) // not where he was carried off to
 	{
 		LastSeen = Target->GetActorLocation();
 		LastRan = Target->GetVelocity().GetSafeNormal2D();

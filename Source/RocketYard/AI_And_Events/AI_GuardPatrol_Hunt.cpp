@@ -598,8 +598,8 @@ void AAI_GuardPatrol::TickLamp(float DeltaSeconds)
 	{
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardLamp), false, this);
 		const FVector From = ChestLamp->GetComponentLocation();
-		TArray<double, TInlineAllocator<3>> Free;
-		for (const double Side : { -13.0, 0.0, 13.0 })
+		TArray<double, TInlineAllocator<5>> Free;
+		for (const double Side : { -14.0, -6.0, 0.0, 6.0, 14.0 })
 		{
 			const FVector To = From + FRotator(0.f, GetActorRotation().Yaw + ShownHead + Side, 0.f).Vector() * LampReach;
 			FHitResult Hit;
@@ -607,10 +607,11 @@ void AAI_GuardPatrol::TickLamp(float DeltaSeconds)
 			Free.Add(bWall ? Hit.Distance + 90.0 : static_cast<double>(LampReach));
 		}
 		Free.Sort();
-		Reach = static_cast<float>(Free[1]);
+		Reach = FMath::Clamp(static_cast<float>(Free[1]), 120.f, LampReach); // one ray alone: a post, the light goes past it
 	}
-	if (FMath::Abs(ChestLamp->AttenuationRadius - Reach) > 40.f)
+	Reach = FMath::Min(Reach, ChestLamp->AttenuationRadius + 220.f); // short at once, long again little by little
+	if (FMath::Abs(ChestLamp->AttenuationRadius - Reach) > 30.f)
 	{
-		ChestLamp->SetAttenuationRadius(FMath::Clamp(Reach, 120.f, LampReach));
+		ChestLamp->SetAttenuationRadius(Reach);
 	}
 }

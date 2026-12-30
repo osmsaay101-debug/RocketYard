@@ -27,8 +27,8 @@ public:
 	/** Somebody still belongs in: the bridge gate stays open for him */
 	static bool IsAnyoneOut(const UWorld* World);
 
-	/** His time is running: nobody chases him yet, they send him home */
-	bool IsLate(const ACH_Prisoner* Prisoner) const { return SecondsLeft > 0.f && Late.Contains(Prisoner); }
+	/** His time is running, or he has just come back and is on the way to his cell: nobody chases him, they send him home */
+	bool IsLate(const ACH_Prisoner* Prisoner) const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Curfew")
 	float GetSecondsLeft() const { return Late.Num() > 0 ? SecondsLeft : 0.f; }
@@ -44,6 +44,8 @@ private:
 	float SecondsLeft = 0.f;
 	int32 LastSecond = 0;
 	float SendTimer = 0.f;
+	/** Who came back in time, and until when he may walk to his cell */
+	TMap<TWeakObjectPtr<const ACH_Prisoner>, double> Back;
 	/** The ones whose time was up, until they sit in their cells */
 	TArray<TWeakObjectPtr<ACH_Prisoner>> Taken;
 	float TakenTimer = 0.f;

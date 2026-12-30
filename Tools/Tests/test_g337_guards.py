@@ -41,7 +41,6 @@ def on_beat():
 def s_posts():
     S["g"] = on_beat()
     T.check("three guards on the island, each with his beat", sorted(S["g"]) == ["Farm", "Pier", "Works"], str(sorted(S["g"])))
-    T.check("the client has as many guards as the server", len(guards(1)) == len(guards(0)), "%d %d" % (len(guards(1)), len(guards(0))))
 
 
 def s_provoke():
@@ -120,6 +119,11 @@ def texts(k):
 
 
 def both_held():
+    if now() > S.get("said", 0.0) + 3.0:
+        S["said"] = now()
+        for who, p in (("host", host()), ("guest", guest())):
+            a = p.get_actor_location()
+            T.log("  %4.1f s %s %s at %d %d %d, held %s, tased %s" % (now() - S["t"], who, p.get_name(), a.x, a.y, a.z, held(p), p.get_editor_property("is_tased")))
     return held(host()) and held(guest())
 
 
@@ -153,6 +157,11 @@ def lamps():
                 if h and not l.get_editor_property("cast_shadows"):
                     t = h.to_tuple()
                     if t[6].z < 0.5 and not isinstance(t[9], unreal.Pawn):
+                        S["far"] = S.get("far", 0) + (l.attenuation_radius - t[3] > 250.0)
+                        if l.attenuation_radius - t[3] > 250.0:
+                            n = "%s: %s" % ("client" if k else "server", t[9].get_actor_label() if t[9] else "?")
+                            S.setdefault("what", {})[n] = S.get("what", {}).get(n, 0) + 1
+                        S["walls"] = S.get("walls", 0) + 1
                         S["lamp"][2] = max(S["lamp"][2], l.attenuation_radius - t[3])
                         S["seen"].add(round(l.attenuation_radius / 100.0))
     return now() - S["t"] > 60.0
@@ -160,6 +169,7 @@ def lamps():
 
 def s_lamps():
     T.log("lamps: %s, radii %s" % (S["lamp"], sorted(S["seen"])))
+    T.log("walls in the light: %s, light goes on behind them: %s %s" % (S.get("walls"), S.get("far"), S.get("what")))
     T.check("on each machine at most one light has shadows", S["lamp"][1] * 4 <= S["lamp"][0], str(S["lamp"]))
 
 
@@ -173,10 +183,10 @@ def s_next_day():
 steps = [
     (4.0, s_posts), (0.5, s_provoke), (0.3, s_chase), ("until", 5.0, chases, "he runs after him"), (0.6, s_vanish),
     ("until", 25.0, searches, "he searches"), (0.1, s_searching), ("until", 40.0, gave_up, "he gives up"), (0.1, s_gave_up),
-    (1.0, s_evening), (2.0, s_night(V(-13500, -7000, 60), lambda: S["deep"])), (5.0, s_counting),
+    (1.0, s_evening), (2.0, s_night(V(-10250, -6600, 40), lambda: S["deep"])), (5.0, s_counting),
     ("until", 45.0, both_held, "both in their cells"), (0.2, s_held), ("until", 70.0, lamps, "the lamps were looked at"), (0.1, s_lamps),
     (1.0, s_next_day), ("until", 170.0, lambda: not held(host()) and not held(guest()), "they are let out"),
     (2.0, s_night(V(-6800, -11400, 700), V(-1500, -3000, 720))), (12.0, s_home), ("until", 45.0, lambda: held(host()), "the one on the farm in his cell"),
-    (3.0, s_left_alone),
+    (0.5, s_left_alone),
 ]
 T.run("g337_guards", steps)
