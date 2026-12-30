@@ -1536,10 +1536,11 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `SourceArt/Audio/`, `Content/Audio/`, `Tools/Audio/`, `Tactile/RYTactileFX.*`, `WorkStations/CaveOddity.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "oyunda yapay zeka ile üretilen ses veya efekt olmasını istemiyorum". 28 ses dosyası kodla sentezlenmiş (birinde yalnız bir bölümü); 16 efekt de oyun çalışırken kodda hesaplanıyor (mini oyunların tık, çatlama, güm, hışırtı sesleri).
   - **Yapılacak:** Hepsi hazır paketlerdeki gerçek kayıtlarla değişir, düzeyleri aynı kalır, kaynakları `SourceArt/Audio/CREDITS.md` içine yazılır. Kodda ses hesaplayan bölümler silinir. Kullanıcının kendi hazırladığı müziklere (koğuş radyosu, dansöz, dayı) dokunulmaz.
+  - ⚠️ Kısmen: sesler oyunda. Kalan: kullanıcının oyunda dinlemesi; `balığı çıkarma.mp3` dosyasının kaynak sayfası.
   - **Bitti sayılır:**
     - [x] 28 dosya gerçek kayıtla değişti, kaynakları yazıldı.
-    - [ ] Kodda ses hesaplayan bölüm kalmadı, 16 efekt kayıttan çalıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Kodda ses hesaplayan bölüm kalmadı, 16 efekt kayıttan çalıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, sesler uygun.
 
 ##### Bunlar bitince hatırlatılacak
