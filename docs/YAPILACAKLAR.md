@@ -1642,13 +1642,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
     - [x] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
 
-- [ ] **G-355** Kumar gemisindeki kurpiyerler yenilensin, elleri düzgün olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-355-kurpiyer
+- [x] **G-355** Kumar gemisindeki kurpiyerler yenilensin, elleri düzgün olsun — ✅ 2026-12-31 · Kişi 3 · PR #280
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/avatar_*`, `Content/Art/Characters/`, `AI_And_Events/DockNpc.*`
   - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisinde kurpiyerlerin elleri yamuk yumuk ve kurpiyer modeli de kötü eskiden kalmış yenile elleri de çarpık olmasın".
   - **Yapılacak:** Kurpiyerin yüzü, saçı ve kıyafeti öteki karakterlerin yeni kalitesinde yeniden yapılır. Eller masada doğal durur, parmaklar birbirine ve kartlara girmez; bütün masalarda aynı.
   - **Bitti sayılır:**
-    - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 - [x] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — ✅ 2026-12-31 · Kişi 3 · 2e6e1db1 · PR #277
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/Instrument.*`
