@@ -173,7 +173,7 @@ void UWBP_SavedGames::BuildLayout()
 			S->SetVerticalAlignment(VAlign_Center);
 		}
 		USizeBox* DeleteSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT("DeleteSize")));
-		DeleteSize->SetWidthOverride(150.f); // wide enough for the question
+		DeleteSize->SetWidthOverride(172.f); // wide enough for the question
 		DeleteSize->SetHeightOverride(44.f);
 		UButton* Delete = B::MakeFlatButton(WidgetTree, Named(TEXT("Delete")), TEXT("SİL"), 16, RYStyle::BadFill);
 		DeleteSize->AddChild(Delete);
