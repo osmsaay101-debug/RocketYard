@@ -13,6 +13,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Environment/SeaWaterVolume.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -36,6 +37,9 @@ namespace InstrumentLocal
 	/** The box the look hits, in the bağlama's own space (its neck is +Z) */
 	const FVector BaglamaBoxAt(0.0, 0.0, 52.0);
 	const FVector BaglamaBox(14.0, 14.0, 56.0);
+
+	/** G-358: its measures (cm along the neck from the bowl's end): the bowl touches the ground here and is so deep, the head there and so deep; its middle */
+	constexpr double BowlAlong = 17.0, BowlDeep = 10.6, HeadAlong = 107.0, HeadDeep = 3.4, MiddleAlong = 60.0;
 
 	const FVector PianoEye(6.0, 0.0, 128.0);
 
@@ -160,6 +164,7 @@ void ARYInstrument::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ARYInstrument, Ship);
 	DOREPLIFETIME(ARYInstrument, FitName);
 	DOREPLIFETIME(ARYInstrument, Player);
+	DOREPLIFETIME(ARYInstrument, Resting);
 }
 
 void ARYInstrument::SpawnBaglama(UWorld* World)
@@ -212,6 +217,12 @@ ARYInstrument* ARYInstrument::PlayedBy(const ACH_Prisoner* Prisoner)
 	return Tactile ? Cast<ARYInstrument>(Tactile->GetActiveStation()) : nullptr;
 }
 
+bool ARYInstrument::InArms(const ACH_Prisoner* Prisoner)
+{
+	const ARYInstrument* Played = PlayedBy(Prisoner);
+	return Played && Played->Kind == ERYInstrument::Baglama;
+}
+
 FVector ARYInstrument::GetSeatEye()
 {
 	return InstrumentLocal::PianoEye;
@@ -220,7 +231,9 @@ FVector ARYInstrument::GetSeatEye()
 void ARYInstrument::BeginPlay()
 {
 	Super::BeginPlay();
+	Home = GetActorTransform();
 	Dress();
+	OnRep_Resting(); // who joins later finds it where it lies
 }
 
 void ARYInstrument::OnRep_Kind()
@@ -356,7 +369,7 @@ void ARYInstrument::Interact_Implementation(AController* Interactor)
 		InstrumentLocal::Tell(Prisoner, Kind == ERYInstrument::Piano ? TEXT("Piyanoda başkası var.") : TEXT("Bağlama başkasında."));
 		return;
 	}
-	if (Prisoner->IsSeated() || Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish() || Tactile->GetActiveStation())
+	if (Prisoner->IsSeated() || Prisoner->IsGettingUp() || Prisoner->GetCharacterMovement()->IsSwimming() || Prisoner->GetCarriedActor() || Prisoner->GetHeldFloppingFish() || Tactile->GetActiveStation())
 	{
 		return;
 	}
@@ -377,6 +390,7 @@ void ARYInstrument::Interact_Implementation(AController* Interactor)
 		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0);
 	}
 	Player = Prisoner;
+	bStood = false;
 	if (!Tactile->ServerBeginSession(this))
 	{
 		Free(Prisoner);
@@ -423,7 +437,167 @@ void ARYInstrument::Free(ACH_Prisoner* Prisoner)
 void ARYInstrument::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
 {
 	ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
-	Free(Prisoner ? Prisoner : Player.Get()); // no body any more: he left the game with it in his arms
+	Prisoner = Prisoner ? Prisoner : Player.Get(); // no body any more: he left the game with it in his arms
+	if (Player == Prisoner)
+	{
+		PutDown(Prisoner, Reason == ERYTactileEndReason::Cancelled);
+	}
+	Free(Prisoner);
+}
+
+// Where it goes is the server's own: his eyes and his feet as the server has them, its own traces; the client only says "down"
+void ARYInstrument::PutDown(const ACH_Prisoner* Who, bool bWish)
+{
+	UWorld* World = GetWorld();
+	if (Kind != ERYInstrument::Baglama || !World || World->bIsTearingDown)
+	{
+		return;
+	}
+	RestsOn = nullptr;
+	FHitResult Hit;
+	if (IsValid(Who))
+	{
+		const FVector Middle = Who->GetActorLocation();
+		const double Yaw = Who->GetActorRotation().Yaw;
+		if (bWish)
+		{
+			FVector From, To;
+			Who->GetInteractionTrace(From, To);
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(InstrumentWish), false, this);
+			Params.AddIgnoredActor(Who);
+			const bool bHit = World->LineTraceSingleByChannel(Hit, From, To, ECC_WorldStatic, Params);
+			if (bHit && Hit.ImpactNormal.Z > 0.7 && LayAt(Hit.ImpactPoint, Yaw, Who))
+			{
+				return;
+			}
+			if (bHit && FMath::Abs(Hit.ImpactNormal.Z) < 0.35 && LeanAt(Hit, Who))
+			{
+				return;
+			}
+			// before the thing he looks at, or below where he looks
+			const FVector Over = bHit ? Hit.ImpactPoint + Hit.ImpactNormal * 30.0 : From + (To - From).GetSafeNormal2D() * 120.0;
+			if (GroundBelow(Over, 300.0, Who, Hit) && LayAt(Hit.ImpactPoint, Yaw, Who))
+			{
+				return;
+			}
+		}
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(InstrumentFeet), false, this);
+		Params.AddIgnoredActor(Who);
+		for (const double Turn : { 0.0, 50.0, -50.0, 100.0, -100.0, 180.0 })
+		{
+			const FVector Over = Middle + FRotator(0.0, Yaw + Turn, 0.0).Vector() * 62.0;
+			if (!World->LineTraceTestByChannel(Middle, Over, ECC_WorldStatic, Params) && GroundBelow(Over, 260.0, Who, Hit) && LayAt(Hit.ImpactPoint, Yaw + Turn, Who))
+			{
+				return;
+			}
+		}
+		if (GroundBelow(Middle, 260.0, Who, Hit) && LayAt(Hit.ImpactPoint, Yaw, Who, true))
+		{
+			return;
+		}
+	}
+	if (bStood && GroundBelow(LastFeet + FVector(0.0, 0.0, 40.0), 120.0, Who, Hit) && LayAt(Hit.ImpactPoint, 0.0, Who, true))
+	{
+		return; // he fell into the sea with it
+	}
+	Rest(Home, nullptr, Who);
+}
+
+bool ARYInstrument::GroundBelow(const FVector& From, double Down, const AActor* Who, FHitResult& Out) const
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(InstrumentGround), false, this);
+	Params.AddIgnoredActor(Who);
+	return GetWorld()->LineTraceSingleByChannel(Out, From, From - FVector(0.0, 0.0, Down), ECC_WorldStatic, Params) && !Out.bStartPenetrating && Out.ImpactNormal.Z > 0.7
+		&& !Cast<APawn>(Out.GetActor()) && !USeaWaterLibrary::IsPointInWater(this, Out.ImpactPoint + FVector(0.0, 0.0, 3.0));
+}
+
+bool ARYInstrument::LayAt(const FVector& Ground, double LookYaw, const AActor* Who, bool bUnderHim)
+{
+	using namespace InstrumentLocal;
+	for (const double Turn : { -90.0, 90.0, -45.0, 45.0, 0.0, 180.0, 135.0, -135.0 }) // the neck to his left, as he had it
+	{
+		const FVector Along = FRotator(0.0, LookYaw + Turn, 0.0).Vector();
+		const FVector Up(0.0, 0.0, 45.0);
+		FHitResult Bowl, Head;
+		if (!GroundBelow(Ground + Along * (BowlAlong - MiddleAlong) + Up, 90.0, Who, Bowl) || !GroundBelow(Ground + Along * (HeadAlong - MiddleAlong) + Up, 90.0, Who, Head)
+			|| FMath::Abs(Bowl.ImpactPoint.Z - Head.ImpactPoint.Z) > 28.0)
+		{
+			continue;
+		}
+		const FVector A = Bowl.ImpactPoint + Bowl.ImpactNormal * BowlDeep, B = Head.ImpactPoint + Head.ImpactNormal * HeadDeep;
+		const FVector Neck = (B - A).GetSafeNormal();
+		if (Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, FVector::UpVector).ToQuat(), A - Neck * BowlAlong), Bowl.GetComponent(), bUnderHim ? Who : nullptr))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ARYInstrument::LeanAt(const FHitResult& Wall, const AActor* Who)
+{
+	using namespace InstrumentLocal;
+	constexpr double Slope = 0.2; // the sine of how far it leans
+	const FVector Out = Wall.ImpactNormal.GetSafeNormal2D();
+	const double Off = HeadAlong * Slope + HeadDeep + 0.4;
+	FHitResult Floor, Back;
+	if (Cast<APawn>(Wall.GetActor()) || !GroundBelow(Wall.ImpactPoint + Out * Off + FVector(0.0, 0.0, 5.0), 260.0, Who, Floor))
+	{
+		return false;
+	}
+	// The wall is there behind its head too, just as far away
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(InstrumentWall), false, this);
+	Params.AddIgnoredActor(Who);
+	const FVector High = Floor.ImpactPoint + FVector(0.0, 0.0, HeadAlong * 0.97);
+	if (!GetWorld()->LineTraceSingleByChannel(Back, High, High - Out * (Off + 6.0), ECC_WorldStatic, Params) || FMath::Abs(Back.Distance - Off) > 4.0)
+	{
+		return false;
+	}
+	const FVector Neck = (FVector::UpVector * FMath::Sqrt(1.0 - Slope * Slope) - Out * Slope).GetSafeNormal();
+	return Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, Out).ToQuat(), Floor.ImpactPoint + Out * (Off - Back.Distance) + FVector(0.0, 0.0, 1.5)), Floor.GetComponent(), nullptr);
+}
+
+bool ARYInstrument::Rest(const FTransform& At, UPrimitiveComponent* On, const AActor* Who)
+{
+	if (On) // home is always free
+	{
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(InstrumentRoom), false, this);
+		Params.AddIgnoredActor(Who);
+		const FVector Room = At.TransformPositionNoScale(FVector(4.0, 0.0, 58.0));
+		if (GetWorld()->OverlapBlockingTestByChannel(Room, At.GetRotation(), ECC_WorldStatic, FCollisionShape::MakeBox(FVector(3.0, 9.0, 50.0)), Params))
+		{
+			return false;
+		}
+	}
+	RestsOn = On;
+	RestsOnAt = On ? On->GetComponentLocation() : FVector::ZeroVector;
+	Resting.At = At.GetLocation();
+	Resting.Turn = At.Rotator();
+	Resting.bSet = true;
+	OnRep_Resting();
+	ForceNetUpdate();
+	return true;
+}
+
+void ARYInstrument::OnRep_Resting()
+{
+	if (Resting.bSet && Kind == ERYInstrument::Baglama)
+	{
+		SetActorLocationAndRotation(Resting.At, Resting.Turn);
+	}
+}
+
+void ARYInstrument::CheckRest()
+{
+	if (!RestsOnAt.IsZero() && (!RestsOn.IsValid() || !RestsOn->IsCollisionEnabled() || FVector::DistSquared(RestsOn->GetComponentLocation(), RestsOnAt) > 9.0))
+	{
+		FHitResult Hit;
+		RestsOnAt = FVector::ZeroVector;
+		if (!GroundBelow(GetActorLocation() + FVector(0.0, 0.0, 30.0), 1200.0, nullptr, Hit) || !LayAt(Hit.ImpactPoint, GetActorRotation().Yaw, nullptr))
+		{
+			Rest(Home, nullptr, nullptr);
+		}
+	}
 }
 
 void ARYInstrument::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
@@ -509,7 +683,19 @@ bool ARYInstrument::HandleKey(const APlayerController* PC, const FKey& Key, EInp
 	{
 		return false; // the mouse looks around, Esc ends it as everywhere; a key that was down before he began has to come up again
 	}
-	if (RYKeys::Meant(Key) == RYUseKeys::KeyOf(Played->Kind == ERYInstrument::Piano ? ERYUse::Ride : ERYUse::Take))
+	const FKey Meaning = RYKeys::Meant(Key);
+	const bool bPiano = Played->Kind == ERYInstrument::Piano;
+	if (!bPiano)
+	{
+		// G-358: with it in his arms he walks, looks about and opens doors; only what needs his hands stays shut
+		static const TSet<FKey> Hands = { EKeys::F, EKeys::G, EKeys::R, EKeys::X, EKeys::H, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Zero };
+		const bool bNote = InstrumentLocal::Notes().ContainsByPredicate([&Key](const InstrumentLocal::FNote& N) { return N.Key == Key; });
+		if (PC->bShowMouseCursor || (!bNote && Meaning != RYUseKeys::DropKey() && !Hands.Contains(Meaning)))
+		{
+			return false;
+		}
+	}
+	if (Meaning == (bPiano ? RYUseKeys::KeyOf(ERYUse::Ride) : RYUseKeys::DropKey()))
 	{
 		if (Event == IE_Pressed)
 		{
@@ -525,7 +711,7 @@ bool ARYInstrument::HandleKey(const APlayerController* PC, const FKey& Key, EInp
 			Played->LocalPlay(Note);
 		}
 	}
-	return true; // while he plays, no key does what it does elsewhere
+	return true; // the key does not do what it does elsewhere
 }
 
 void ARYInstrument::OnRep_Player()
@@ -554,6 +740,10 @@ void ARYInstrument::PlaceBody()
 	InView->SetVisibility(bBodyInView);
 	const FAttachmentTransformRules Snap(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false);
 	InView->AttachToComponent(Eyes ? Eyes : Root.Get(), Snap);
+	if (bNew)
+	{
+		Lean = FTransform::Identity;
+	}
 	if (!Holder)
 	{
 		Body->AttachToComponent(Root, Snap);
@@ -562,14 +752,43 @@ void ARYInstrument::PlaceBody()
 		return;
 	}
 	UseBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); // nobody takes it out of his arms
-	Body->AttachToComponent(Holder->GetRootComponent(), Snap);
+	Body->AttachToComponent(Holder->GetMesh(), Snap);
+	AddTickPrerequisiteComponent(Holder->GetMesh()); // it follows the chest of the same frame as his hands
+}
+
+FTransform ARYInstrument::HeldInMesh() const
+{
+	const FTransform Mesh(Player->GetBaseRotationOffset(), Player->GetBaseTranslationOffset());
+	return HeldAt(false).GetRelativeTransform(Mesh) * Lean;
+}
+
+void ARYInstrument::FollowBody(float DeltaSeconds)
+{
+	const USkeletalMeshComponent* Mesh = IsValid(Player) ? Player->GetMesh() : nullptr;
+	const int32 Chest = Mesh && Hands.IsValid() ? Mesh->GetBoneIndex(TEXT("Spine2")) : INDEX_NONE;
+	if (!Hands.Ref.IsValidIndex(Chest))
+	{
+		return;
+	}
+	FTransform Rests = Hands.Ref[Chest], Now = Mesh->GetSocketTransform(TEXT("Spine2"), RTS_Component);
+	Rests.SetScale3D(FVector::OneVector);
+	Now.SetScale3D(FVector::OneVector);
+	const FTransform Moved = Rests.Inverse() * Now;
+	const double Part = 1.0 - FMath::Exp(-22.0 * DeltaSeconds);
+	Lean = FTransform(FQuat::Slerp(Lean.GetRotation(), Moved.GetRotation(), Part).GetNormalized(), FMath::Lerp(Lean.GetLocation(), Moved.GetLocation(), Part));
+
+	// Own view: it swings a little with his steps, the hands with it
+	const double Speed = Player->GetVelocity().Size2D();
+	const double Much = FMath::Clamp(Speed / 400.0, 0.0, 1.5) * (Player->GetCharacterMovement()->IsMovingOnGround() ? 1.0 : 0.0);
+	StepPhase = FMath::Fmod(StepPhase + Speed * DeltaSeconds * UE_DOUBLE_TWO_PI / 170.0, UE_DOUBLE_TWO_PI);
+	Sway = FMath::VInterpTo(Sway, FVector(0.0, 0.9 * FMath::Sin(StepPhase), -0.7 + 0.7 * FMath::Cos(2.0 * StepPhase)) * Much, DeltaSeconds, 14.f);
 }
 
 FTransform ARYInstrument::HeldAt(bool bOwnView) const
 {
 	if (bOwnView)
 	{
-		return FTransform(FRotationMatrix::MakeFromZX(ViewNeck.GetSafeNormal(), ViewFace).ToQuat(), ViewAt);
+		return FTransform(FRotationMatrix::MakeFromZX(ViewNeck.GetSafeNormal(), ViewFace).ToQuat(), ViewAt + Sway);
 	}
 	FVector At = ArmsAt;
 	if (const UCOMP_Avatar* Avatar = IsValid(Player) ? Player->GetAvatarComponent() : nullptr)
@@ -623,7 +842,7 @@ bool ARYInstrument::FillHands(const FTransform& Space, bool bOwnView, FRYHandAt 
 	}
 	if (Kind == ERYInstrument::Baglama)
 	{
-		const FTransform In = bOwnView ? HeldAt(true) : (HeldAt(false) * Player->GetRootComponent()->GetComponentTransform()).GetRelativeTransform(Space);
+		const FTransform In = bOwnView ? HeldAt(true) : (HeldInMesh() * Player->GetMesh()->GetComponentTransform()).GetRelativeTransform(Space);
 		const FVector Neck = In.GetUnitAxis(EAxis::Z), Face = In.GetUnitAxis(EAxis::X), Up = In.GetUnitAxis(EAxis::Y);
 		// Left: the neck lies between the thumb and the four fingers; the one of the note presses its string down
 		FRYHandAt& Left = Out[FRYHandRig::Left];
@@ -676,7 +895,29 @@ void ARYInstrument::Tick(float DeltaSeconds)
 	}
 	if (HasAuthority() && Player && (!IsValid(Player) || PlayedBy(Player) != this))
 	{
+		PutDown(IsValid(Player) ? Player.Get() : nullptr, false);
 		Free(Player); // the session ended without telling (he left the game)
+	}
+	if (HasAuthority() && Kind == ERYInstrument::Baglama)
+	{
+		if (IsValid(Player))
+		{
+			const UCharacterMovementComponent* Move = Player->GetCharacterMovement();
+			if (Move->IsMovingOnGround())
+			{
+				LastFeet = Player->GetActorLocation() - FVector(0.0, 0.0, Player->GetSimpleCollisionHalfHeight());
+				bStood = true;
+			}
+			if (Player->IsHandsUp() || Player->IsGettingUp() || Player->IsSeated() || Move->IsSwimming())
+			{
+				Player->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Interrupted); // he needs his hands
+			}
+		}
+		else if ((RestTimer -= DeltaSeconds) <= 0.f)
+		{
+			RestTimer = 0.5f;
+			CheckRest();
+		}
 	}
 	if (HasAuthority() && IsValid(Player) && Kind == ERYInstrument::Piano && Voyage && !Voyage->IsDocked())
 	{
@@ -689,13 +930,14 @@ void ARYInstrument::Tick(float DeltaSeconds)
 	MoveHands(DeltaSeconds);
 	if (Kind == ERYInstrument::Baglama && BodyOn.IsValid())
 	{
-		const FTransform At = HeldAt(false);
+		const FTransform At = HeldInMesh();
 		Body->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation());
 		if (bBodyInView)
 		{
 			const FTransform View = HeldAt(true);
 			InView->SetRelativeLocationAndRotation(View.GetLocation(), View.GetRotation());
 		}
+		FollowBody(DeltaSeconds);
 	}
 	if (IsValid(Player) && Player->IsLocallyControlled() && !Player->IsThirdPerson())
 	{
@@ -781,6 +1023,6 @@ bool ARYInstrument::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 		Out.Controls.Add(FRYTactileHudControl(FText::AsNumber(i + 1), FText::FromString(InstrumentLocal::Notes()[i].Name)));
 	}
 	const bool bPiano = Kind == ERYInstrument::Piano;
-	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(bPiano ? ERYUse::Ride : ERYUse::Take).GetFName().ToString()), bPiano ? INVTEXT("Kalk") : INVTEXT("Bırak")));
+	Out.Controls.Add(FRYTactileHudControl(FText::FromString((bPiano ? RYUseKeys::KeyOf(ERYUse::Ride) : RYUseKeys::DropKey()).GetFName().ToString()), bPiano ? INVTEXT("Kalk") : INVTEXT("Bırak")));
 	return true;
 }
