@@ -4,6 +4,7 @@
 #include "Activities/DormFixture.h"
 #include "Activities/SeatedGameTable.h"
 #include "WorkStations/Tuktuk.h"
+#include "WorkStations/RollingLog.h"
 
 #include "Core/RYUseKeys.h"
 #include "Player/COMP_PrisonerCarry.h"
@@ -286,6 +287,11 @@ void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
 		{
 			Tuktuk->AddLocalWish(MovementVector); // G-79
 		}
+		return;
+	}
+	if (ARollingLog* Log = ARollingLog::RiddenBy(this))
+	{
+		Log->AddLocalWish(MovementVector); // G-361
 		return;
 	}
 	if (Controller)

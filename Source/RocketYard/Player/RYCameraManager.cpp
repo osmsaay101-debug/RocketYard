@@ -2,6 +2,7 @@
 #include "Audio/RYVolumes.h"
 #include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
+#include "WorkStations/RollingLog.h"
 
 void ARYCameraManager::ApplySavedVolume(const UWorld* World)
 {
@@ -32,6 +33,7 @@ void ARYCameraManager::HoldCloseUp(const FVector& Location, const FRotator& Rota
 void ARYCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, float DeltaTime)
 {
 	Super::UpdateViewTargetInternal(OutVT, DeltaTime);
+	OutVT.POV.Rotation.Roll += ARollingLog::ViewTilt(OutVT.Target); // G-361: his balance on a log
 
 	constexpr float SecondsThere = 0.5f, SecondsBack = 0.4f, FollowSpeed = 6.f;
 	constexpr double Farthest = 1500.0; // carried off or teleported: no flight across the island

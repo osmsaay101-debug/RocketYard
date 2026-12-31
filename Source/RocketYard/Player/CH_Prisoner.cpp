@@ -2,6 +2,7 @@
 #include "Audio/RYVolumes.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
+#include "WorkStations/RollingLog.h"
 #include "Activities/ClubStage.h"
 #include "Activities/Instrument.h"
 #include "Activities/ShipSeats.h"
@@ -497,6 +498,11 @@ void ACH_Prisoner::Jump()
 	if (ATuktuk::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveTuktuk(); // G-79
+		return;
+	}
+	if (ARollingLog::RiddenBy(this))
+	{
+		InteractionComponent->Server_LeaveLog(); // G-361
 		return;
 	}
 	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this) || AGymStation::SatOn(this) || AShipSeats::SatOn(this))
@@ -1259,6 +1265,10 @@ void ACH_Prisoner::ApplySeatState()
 				else if (const AGymStation* Gym = Cast<AGymStation>(Seat->GetOwner()))
 				{
 					View.Pitch += Gym->GetSeatViewPitch(); // G-124
+				}
+				else if (ARollingLog::RiddenBy(this))
+				{
+					View.Pitch = -22.f; // G-361: the log under his feet and the way ahead
 				}
 				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);

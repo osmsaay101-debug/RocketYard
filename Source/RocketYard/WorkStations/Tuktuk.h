@@ -261,6 +261,7 @@ private:
 	struct FCollisionQueryParams QueryParams() const;
 	/** G-174: a small plant that has a body (TuktukRules::GivesWay) */
 	static bool IsPlant(const UPrimitiveComponent* What);
+	friend class ARollingLog; // G-361: the same bushes give way to it
 	/** G-174: it ran into one it did not know yet: from now on it drives through this one too */
 	bool MeetsPlant(const FHitResult& Hit) const;
 	/** G-174: what the tyres throw up while it slides, and the leaves of a bush it goes through */
