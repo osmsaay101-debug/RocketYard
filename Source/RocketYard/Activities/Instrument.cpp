@@ -106,6 +106,14 @@ ARYInstrument::ARYInstrument()
 	Body->SetCanEverAffectNavigation(false);
 	Body->SetCullDistance(4000.f);
 
+	InView = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("InView"));
+	InView->SetupAttachment(Root);
+	InView->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	InView->SetCanEverAffectNavigation(false);
+	InView->SetCastShadow(false);
+	InView->SetVisibility(false);
+	InView->SetHiddenInSceneCapture(true);
+
 	UseBox = CreateDefaultSubobject<UBoxComponent>(TEXT("UseBox"));
 	UseBox->SetupAttachment(Root);
 	UseBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); // until it knows what it is
@@ -242,6 +250,7 @@ void ARYInstrument::Dress()
 	if (Kind == ERYInstrument::Baglama)
 	{
 		Body->SetStaticMesh(BaglamaMesh);
+		InView->SetStaticMesh(BaglamaMesh);
 		UseBox->SetRelativeLocation(InstrumentLocal::BaglamaBoxAt);
 		UseBox->SetBoxExtent(InstrumentLocal::BaglamaBox);
 		UseBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -539,8 +548,12 @@ void ARYInstrument::PlaceBody()
 		}
 		return;
 	}
-	bBodyInView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	USceneComponent* Eyes = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson() ? static_cast<USceneComponent*>(InstrumentLocal::EyesOf(Holder)) : nullptr;
+	bBodyInView = Eyes != nullptr;
+	Body->SetVisibleInSceneCaptureOnly(bBodyInView); // he himself sees the one before his eyes, the mirror the one in his arms
+	InView->SetVisibility(bBodyInView);
 	const FAttachmentTransformRules Snap(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false);
+	InView->AttachToComponent(Eyes ? Eyes : Root.Get(), Snap);
 	if (!Holder)
 	{
 		Body->AttachToComponent(Root, Snap);
@@ -549,9 +562,7 @@ void ARYInstrument::PlaceBody()
 		return;
 	}
 	UseBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); // nobody takes it out of his arms
-	USceneComponent* At = bBodyInView ? static_cast<USceneComponent*>(InstrumentLocal::EyesOf(Holder)) : nullptr;
-	bBodyInView = At != nullptr;
-	Body->AttachToComponent(At ? At : Holder->GetRootComponent(), Snap);
+	Body->AttachToComponent(Holder->GetRootComponent(), Snap);
 }
 
 FTransform ARYInstrument::HeldAt(bool bOwnView) const
@@ -564,7 +575,7 @@ FTransform ARYInstrument::HeldAt(bool bOwnView) const
 	if (const UCOMP_Avatar* Avatar = IsValid(Player) ? Player->GetAvatarComponent() : nullptr)
 	{
 		const FVector3f Shape = Avatar->GetBodyShape(); // it lies on a big belly, not in it
-		At.X += 8.5 * FMath::Max(0.f, Shape.X) + 8.0 * Shape.Y + 1.5 * Shape.Z;
+		At.X += 10.5 * FMath::Max(0.f, Shape.X) + 10.0 * Shape.Y + 1.5 * Shape.Z;
 	}
 	return FTransform(FRotationMatrix::MakeFromZX(ArmsNeck.GetSafeNormal(), ArmsFace).ToQuat(), At);
 }
@@ -678,8 +689,13 @@ void ARYInstrument::Tick(float DeltaSeconds)
 	MoveHands(DeltaSeconds);
 	if (Kind == ERYInstrument::Baglama && BodyOn.IsValid())
 	{
-		const FTransform At = HeldAt(bBodyInView);
+		const FTransform At = HeldAt(false);
 		Body->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation());
+		if (bBodyInView)
+		{
+			const FTransform View = HeldAt(true);
+			InView->SetRelativeLocationAndRotation(View.GetLocation(), View.GetRotation());
+		}
 	}
 	if (IsValid(Player) && Player->IsLocallyControlled() && !Player->IsThirdPerson())
 	{

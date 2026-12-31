@@ -108,16 +108,16 @@ public:
 
 	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look at him, so that he sees his fingers on the frets */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewAt = FVector(46.0, 36.0, -31.5);
+	FVector ViewAt = FVector(60.0, 33.0, -47.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewNeck = FVector(0.05, -0.93, 0.36);
+	FVector ViewNeck = FVector(0.05, -0.97, 0.2);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ViewFace = FVector(-0.65, 0.0, 0.75);
 	/** The same as the others see it, from the middle of his body: the bowl before the right half of his belly, the neck to the left and a little up */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsAt = FVector(24.0, 27.0, -11.0);
+	FVector ArmsAt = FVector(20.0, 25.0, -12.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsNeck = FVector(0.16, -0.92, 0.38);
+	FVector ArmsNeck = FVector(0.16, -0.96, 0.22);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ArmsFace = FVector(0.95, 0.0, 0.3);
 	/** Where the right hand strikes: above the bowl's end, off the strings (cm); how far it goes across them; which way its thumb leans to the neck */
@@ -175,6 +175,9 @@ private:
 	/** The bağlama itself: at home on Root, in the player's arms while he plays */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Instrument")
 	TObjectPtr<UStaticMeshComponent> Body;
+	/** G-356: the bağlama in his own view, low at the edge of the screen. No mirror shows it: there, as for the others, the Body in his arms is seen */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Instrument")
+	TObjectPtr<UStaticMeshComponent> InView;
 	/** What the look hits */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Instrument")
 	TObjectPtr<UBoxComponent> UseBox;
