@@ -1435,7 +1435,7 @@ void AClubRing::UpdateBodies(float DeltaSeconds)
 		}
 		else
 		{
-			PlayClip(0, Stage->DanceClips[0], static_cast<float>(FMath::Fmod(Clock, 3600.0)) * 0.5f / 0.6f, true, 0.35f);
+			PlayClip(0, Stage->ThanksClips[0], WalkTime[0], true, 0.35f); // cheers from beside the ring
 		}
 		const USkeletalMeshComponent* Body = Stage->Bodies[0];
 		CardMesh->SetVisibility(bHolds && Body->IsVisible());

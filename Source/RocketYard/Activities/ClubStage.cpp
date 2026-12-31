@@ -1254,7 +1254,8 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 	LastStep = Now.Step;
 
 	// The music starts where the server's clock has it, so that the steps fall on the beat on every machine
-	const int32 Wanted = Now.Step == FClubMoment::EStep::Dancing ? static_cast<int32>(Now.Who) : INDEX_NONE;
+	const AClubRing* Ring = AClubRing::Get(this); // G-363: no music while they box
+	const int32 Wanted = Now.Step == FClubMoment::EStep::Dancing && !(Ring && Ring->IsRunning()) ? static_cast<int32>(Now.Who) : INDEX_NONE;
 	if (Wanted != MusicOf || Act.Since != MusicSince)
 	{
 		MusicOf = Wanted;
