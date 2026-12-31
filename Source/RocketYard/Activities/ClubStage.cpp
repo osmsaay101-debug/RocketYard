@@ -1,5 +1,6 @@
 #include "Activities/ClubStage.h"
 #include "Activities/ClubGlass.h"
+#include "Activities/ClubRing.h"
 #include "Activities/DormCanteen.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
@@ -253,6 +254,7 @@ AClubStage* AClubStage::SpawnFor(APirateBoatBase* InBoat)
 		Stage->Boat = InBoat;
 		Stage->GoAboard();
 		Stage->ForceNetUpdate();
+		AClubRing::SpawnFor(Stage); // G-363
 	}
 	return Stage;
 }
@@ -567,6 +569,10 @@ void AClubStage::ServerWatch(float Seconds)
 			StandUp(*It); // the shock throws him out; nobody sails away on a sofa
 		}
 	}
+	if (const AClubRing* Ring = AClubRing::Get(this); Ring && Ring->IsRunning())
+	{
+		return; // G-363: they watch the match, nobody sulks
+	}
 	if (!bOpen || !ClubLocal::IsDancer(Act.Who) || GetMoment().Step != FClubMoment::EStep::Dancing || !AnyoneAboard())
 	{
 		return;
@@ -589,7 +595,7 @@ void AClubStage::ServerWatch(float Seconds)
 bool AClubStage::CanUseClub(const ACH_Prisoner* Prisoner) const
 {
 	const URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
-	return IsValid(Prisoner) && !Prisoner->IsTased() && !Prisoner->IsGettingUp() && !Prisoner->IsHandsUp() && !Prisoner->IsAdminSpectating() && !Prisoner->GetCarriedActor()
+	return IsValid(Prisoner) && !AClubRing::IsFighter(Prisoner) && !Prisoner->IsTased() && !Prisoner->IsGettingUp() && !Prisoner->IsHandsUp() && !Prisoner->IsAdminSpectating() && !Prisoner->GetCarriedActor()
 		&& !Prisoner->GetHeldFloppingFish() && !(Tactile && Tactile->GetActiveStation()) && (!Prisoner->IsSeated() || SatOn(Prisoner) == this);
 }
 
@@ -641,7 +647,11 @@ void AClubStage::ServerToss(ACH_Prisoner* Prisoner)
 	bWarned = false;
 	Multicast_Fx(Prisoner, EClubFx::Toss, 0, First);
 	OnRep_Bills();
-	if (!ClubLocal::IsDancer(Act.Who))
+	if (AClubRing* Ring = AClubRing::Get(this); Ring && Ring->IsRunning())
+	{
+		Ring->AddToPot(TossCost); // G-363: for the winner
+	}
+	else if (!ClubLocal::IsDancer(Act.Who))
 	{
 		PaidForReturn += TossCost;
 		if (PaidForReturn >= ReturnCost)
@@ -1049,7 +1059,11 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 			return FText::FromString(FString::Printf(TEXT("Atacak paran yok ($%d lazım)"), Stage->TossCost) + More);
 		}
 		FString Line = FString::Printf(TEXT("%s Para At ($%d)"), *Use, Stage->TossCost);
-		if (!ClubLocal::IsDancer(Stage->Act.Who))
+		if (const AClubRing* Ring = AClubRing::Get(Stage); Ring && Ring->IsRunning())
+		{
+			Line += FString::Printf(TEXT("   -   Kasede $%d"), Ring->GetPot());
+		}
+		else if (!ClubLocal::IsDancer(Stage->Act.Who))
 		{
 			OutProgress = FMath::Clamp(static_cast<float>(Stage->PaidForReturn) / Stage->ReturnCost, 0.02f, 1.f);
 			Line += FString::Printf(TEXT("   -   Dansöz için %d/%d"), Stage->PaidForReturn, Stage->ReturnCost);
@@ -1145,6 +1159,16 @@ void AClubStage::PlayAt(USoundBase* Sound, const FVector& At, float Volume, floa
 
 void AClubStage::UpdatePerformers(float DeltaSeconds)
 {
+	if (AClubRing* Ring = AClubRing::Get(this))
+	{
+		if (Ring->IsRunning())
+		{
+			Ring->UpdateBodies(DeltaSeconds); // G-363
+			UpdateShow(GetMoment(), DeltaSeconds);
+			return;
+		}
+		Ring->LeaveBodies();
+	}
 	const FClubMoment Now = GetMoment();
 	const int32 Shown = static_cast<int32>(Now.Who);
 	FVector Direction = FVector::ForwardVector;
@@ -1230,7 +1254,8 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 	LastStep = Now.Step;
 
 	// The music starts where the server's clock has it, so that the steps fall on the beat on every machine
-	const int32 Wanted = Now.Step == FClubMoment::EStep::Dancing ? static_cast<int32>(Now.Who) : INDEX_NONE;
+	const AClubRing* Ring = AClubRing::Get(this); // G-363: no music while they box
+	const int32 Wanted = Now.Step == FClubMoment::EStep::Dancing && !(Ring && Ring->IsRunning()) ? static_cast<int32>(Now.Who) : INDEX_NONE;
 	if (Wanted != MusicOf || Act.Since != MusicSince)
 	{
 		MusicOf = Wanted;
@@ -1266,6 +1291,10 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 
 FTransform AClubStage::BillAtRest(int32 Bill) const
 {
+	if (const AClubRing* Ring = AClubRing::Get(this); Ring && Ring->IsRunning())
+	{
+		return Ring->BowlBill(Bill); // G-363: into the bowl under the gong
+	}
 	FRandomStream R(Bill * 7919 + 13);
 	const double Far = FMath::Sqrt(R.FRandRange(0.03f, 1.f)) * (Fit->StageRadius - 14.f);
 	const double Round = R.FRandRange(0.f, UE_TWO_PI);

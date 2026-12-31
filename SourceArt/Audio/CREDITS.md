@@ -220,6 +220,7 @@ Betiklerimizin ürettiği 28 dosyanın ve oyunun çalışırken hesapladığı 1
 | `Cards/SFX_Card_Pisti_Swish.wav` | Whoosh_Swing_Fishing Pole_Full_Fienup_CLASSIC_001.wav — *Soundopolis - Gore Toolkit HD* (GDC 2015) |
 | `Club/SFX_Club_Boo.wav` | Crowd,Bar  Pub,Male,Boo,Aww,Friendly Disappointment.wav — *Airborne Sound - Half & Half Sound FX Pack 1* (GDC 2018) |
 | `Club/SFX_Club_Cheer.wav` | audience_cheers_13.wav — *Soundrangers - Audience Reactions* (GDC 2018) |
+| `Club/SFX_Club_Gong.wav` | 80,TheGong.wav — *Orbital Emitter - Cinematic Transitions for Editors Volume 2* (GDC 2024) |
 | `Dorm/SFX_Dorm_ToiletPlop_01.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Dorm/SFX_Dorm_ToiletPlop_02.wav` | plop_02.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org); plop_01.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Environment/SFX_Detector_Beep.wav` | BEEPMed_Thermometer_Beep11_InMotionAudio_MedicalThermometer.wav — *InMotionAudio - Medical Thermometer* (GDC 2026) |

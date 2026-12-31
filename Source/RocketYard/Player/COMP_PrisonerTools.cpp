@@ -1,6 +1,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "Activities/ClubRing.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
@@ -792,6 +793,10 @@ void UCOMP_PrisonerTools::HandleToggleFlashlight()
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
+	if (AClubRing::HandleGuard(Prisoner(), true))
+	{
+		return; // G-363
+	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && !Prisoner()->bIsTased)
 	{
 		if (Tactile->LocalHandleInput(ERYTactileAction::AltPress))
@@ -812,6 +817,7 @@ void UCOMP_PrisonerTools::HandleSecondaryUse()
 
 void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
 {
+	AClubRing::HandleGuard(Prisoner(), false); // G-363
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent())
 	{
 		Tactile->LocalHandleInput(ERYTactileAction::AltRelease);
@@ -821,6 +827,10 @@ void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
 
 void UCOMP_PrisonerTools::HandlePrimaryUse()
 {
+	if (AClubRing::HandleClick(Prisoner()))
+	{
+		return; // G-363: a punch, or up again: also from the ground
+	}
 	if (Prisoner()->bIsTased || Prisoner()->IsAdminSpectating())
 	{
 		return;

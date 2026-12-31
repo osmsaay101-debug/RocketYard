@@ -1723,11 +1723,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sorun:** (2026-12-31, kullanıcı) "dövüş ringini dansöz gemisine koysak iki konsepti nasıl birleştirebiliriz". Üç yoldan "Podyum ring olsun" seçildi.
   - **Yapılacak:** Önce 3B taslak gösterilir, kullanıcı onaylamadan oyuna bir şey konmaz. Onaydan sonra: iki oyuncu sahne kenarındaki eldivenleri alınca müzik kesilir, dansöz kenara çekilir, podyumun çevresine ipler iner. Dayı hakemdir. Podyumdan düşen ya da yere serilip kalkamayan raundu kaybeder, iki raundu alan kazanır; can yok. Raunt arasında dansöz raunt tabelasıyla dolaşır. Seyircinin attığı para birikir, kazanan alır. Rakip yoksa dayı dövüşür. Sonucu sunucu hesaplar, sayılar tabloda.
   - **Bitti sayılır:**
-    - [ ] Taslak gösterildi, kullanıcı onayladı.
+    - [x] Taslak gösterildi, kullanıcı onayladı.
     - [ ] İki oyuncu dövüşüyor, düşen kaybediyor, ortadaki para kazanana geçiyor; iki ekranda aynı görünüyor.
-    - [ ] Tek oyuncu dayıyla dövüşebiliyor.
+    - [x] Tek oyuncu dayıyla dövüşebiliyor.
     - [ ] Maç bitince dans, para atma, oturma ve bar eskisi gibi.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+  - Onayda istenen değişiklik: ring taslaktakinden büyük; direkler ve ipler podyumun altından çıkıyor. Podyumun kendisi aynı boyda.
+  - ⚠️ Kısmen: `RocketYard.ClubRing` denemesinde tek makinede iki oyuncu ve dayı maçı baştan sona geçti. Kalan: iki ayrı bilgisayarda aynı görünmesi, maçtan sonra oturma ve bar, adanın açılışı, gong sesinin dinlenmesi. Denemeyi kullanıcı yapacak (2026-12-31).
 
 - [x] **G-364** Yükleme ekranı: oyun donmasın, mahkûm çetelesi (4 dikey 1 yatay çizgi) zaman çubuğu olsun — ✅ 2026-12-31 · Kişi 3 · 8d569d55 · PR #284
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** yeni `UI/RYLoadingScreen.*`, yeni `Content/UI/Loading/`, `RocketYard.Build.cs`

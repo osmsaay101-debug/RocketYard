@@ -7,6 +7,7 @@
 
 class ACH_Prisoner;
 class UAnimSequence;
+enum class ERYRingKey : uint8;
 
 /** G-124: what the others see of it */
 UENUM()
@@ -140,6 +141,10 @@ public:
 	/** G-100: a sip from the glass in his hand, or puts it down */
 	UFUNCTION(Server, Reliable)
 	void Server_ClubSip(bool bPutDown);
+
+	/** G-363: a fist of the ring on the club ship, or his guard. Who, how far, how often: AClubRing::ServerKey */
+	UFUNCTION(Server, Reliable)
+	void Server_ClubRing(ERYRingKey Key);
 
 	/** G-115: buys the product with this number in DT_Canteen. The aim is the client's, everything else the server checks */
 	UFUNCTION(Server, Reliable)

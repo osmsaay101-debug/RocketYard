@@ -12,6 +12,7 @@
 #include "WorkStations/RollingLog.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "WorkStations/SeaCatch.h"
+#include "Activities/ClubRing.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
@@ -139,6 +140,14 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 				RawPrompt = RawPrompt.IsEmpty() ? ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn())) : RawPrompt;
 				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
+			// G-363: in the ring of the club ship
+			if (!bShowPrompt && !bIsInventoryOpen)
+			{
+				RawPrompt = AClubRing::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()), MatProgress);
+				bShowPrompt = !RawPrompt.IsEmpty();
+				bForceBarOnly = bForceBarOnly || (bShowPrompt && MatProgress > 0.f);
 			}
 
 			// G-100: the club ship: money for the stage, drinks, seats

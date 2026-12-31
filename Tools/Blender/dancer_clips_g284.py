@@ -1,7 +1,8 @@
 """
 G-284: the clips of the club's belly dancer on her own skeleton: Dance (16 s, 120 beats a minute), Bored (4 s), Walk (1.5 s, 110 cm/s), Thanks (2 s), Huff (1.6 s).
+G-363: Card (2 s) and CardWalk (Walk with the same arms): she holds the round card of the ring, 54 x 44 cm, over her head; CARD says where it is.
 
-  blender -b --factory-startup -P Tools/Blender/dancer_clips_g284.py -- [Dance Bored Walk Thanks Huff] [sheet=<folder>] [views=0,90] [frames=0,20,...]
+  blender -b --factory-startup -P Tools/Blender/dancer_clips_g284.py -- [Dance Bored Walk Thanks Huff Card CardWalk] [sheet=<folder>] [views=0,90] [frames=0,20,...]
     without sheet=: SourceArt/Art/Characters/G50/Anim_Club_Dancer_<clip>.fbx         with it: a sheet of pictures per clip, nothing exported
 
 Needs Saved/G284/dancer.blend (build_dancer_g284.py mesh). Poses are written as turns away from the rest pose in stage space. The hips speak, the ribs stay quiet over them;
@@ -137,6 +138,7 @@ HAND = dict(                                                                    
     heart=((.090, -.235, 1.215), (.9, -.1, -.7), (-1, .10, .25), (.10, .95, -.20), (6, 6, 8, 10, 10)),
     watch=((.040, -.330, 1.270), (1, -.1, -.5), (-1, -.10, .05), (-.05, -.35, -.95), (8, 14, 18, 20, 20)),
     shrug=((.440, -.210, 1.200), (.5, .8, -.8), (.85, -.50, .15), (-.10, -.05, 1), (4, 2, 10, 14, 14)),
+    card=((.266, -.030, 1.765), (1, .35, -.1), (-.26, -.04, .96), (-.22, -.97, -.05), (16, 5, 5, 6, 8)),           # behind the lower corner of the card, the thumb before it
     enough=((.300, -.380, 1.340), (1, .1, -.8), (.15, -.45, .90), (-.05, -.90, -.42), (0, 0, 0, 0, 0)),
 )
 
@@ -715,7 +717,7 @@ def bored():
     return m.settle(follow=.35, bend=-.016)
 
 
-def walk():
+def walk(card=False):
     """1.5 s, four quick steps of 41 cm: 110 cm/s. Hips first, arms low and open like the edge of the skirt. The foot on the floor runs back at exactly that speed."""
     n = 45
     m = Moves(n)
@@ -746,7 +748,29 @@ def walk():
         h[:, 8] += .30 * np.sin(a + (0 if s > 0 else math.pi))
         for k in range(4):
             h[:, 13 + k] += 6 * np.sin(a - .5 * k)
+        if card:
+            h[:] = hand("card")
+    if card:
+        m.chest *= .35                                                                               # the card stays quiet over the hips
+        m.head[:, 2] *= .4
     return m.settle(follow=0., arms=.8, bend=-.022)
+
+
+def card():
+    """2 s: stands with the card over her head, the hips sway from foot to foot, she looks to both sides."""
+    n = 60
+    m = Moves(n)
+    a = TAU * np.arange(n + 1) / n
+    m.HL[:], m.HR[:] = hand("card"), hand("card")
+    m.pel[:, 2], m.pel[:, 1], m.pel[:, 0] = 8 * np.sin(a), 6 * np.sin(a - .7), 1.5 * np.cos(2 * a)
+    m.hips[:, 0], m.hips[:, 2] = .030 * np.sin(a - .15), -.006 - .005 * np.cos(2 * a)
+    m.slide[:, 0] = -2.5 * np.sin(a)
+    m.chest[:, 2], m.chest[:, 0] = -1.5 * np.sin(a), -2
+    m.head[:, 1], m.head[:, 0] = 15 * np.sin(a - .4), -1
+    m.L[:], m.R[:] = [.012, -.020, 0, 8, 0], [-.012, .010, 0, -8, 0]
+    m.L[:, 4], m.R[:, 4] = 14 * np.clip(-np.sin(a), 0, 1) ** 1.5, 14 * np.clip(np.sin(a), 0, 1) ** 1.5       # the heel of the free foot comes up
+    m.lid[:] = blinks(n, [22, 50])
+    return m.settle(follow=.3, bend=-.018)
 
 
 def join(m, w=9):
@@ -799,7 +823,8 @@ def huff():
     return join(m.settle(arms=1.0))
 
 
-CLIPS = dict(Dance=dance, Bored=bored, Walk=walk, Thanks=thanks, Huff=huff)
+CLIPS = dict(Dance=dance, Bored=bored, Walk=walk, Thanks=thanks, Huff=huff, Card=card, CardWalk=lambda: walk(True))
+CARD = np.array([.54, .022, .44])                                                                    # width, thickness with its frame, height
 
 
 # ------------------------------------------------------------------------------------------------ out
@@ -835,6 +860,15 @@ def export(name, poses):
                              bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_simplify_factor=0., axis_forward="-Y", axis_up="Z", apply_scale_options="FBX_SCALE_ALL")
 
 
+def card_at(P):
+    """Middle of the card and its turn (columns: to her left, back, up) from her two hand bones, stage space."""
+    l, r_ = P["LeftHand"][1], P["RightHand"][1]
+    x = unit(l - r_)
+    z = unit(np.array([0, 0, 1]) - x * x[2])                                                         # upright, it only rolls with her hands
+    R = np.stack([x, np.cross(z, x), z], 1)
+    return (l + r_) / 2 + R @ np.array([0, -.040, .205]), R
+
+
 def sheet(name, poses, out, views, frames):
     """The clip as a row of pictures per view."""
     sc = bpy.context.scene
@@ -847,7 +881,16 @@ def sheet(name, poses, out, views, frames):
     for i, f in enumerate(frames):
         show(poses[f])
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg()))
+        if name.startswith("Card"):
+            c, R = card_at(poses[f])
+            k = bpy.data.meshes.new("card")
+            k.from_pydata([(c + R @ (CARD / 2 * [x, y, z])).tolist() for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
         for r, y in enumerate(views):
+            if name.startswith("Card"):
+                q = bpy.data.objects.new("k", k)
+                sc.collection.objects.link(q)
+                q.matrix_world = Matrix.Translation((i * 1.25, 0, -r * 2.15)) @ Matrix.Rotation(math.radians(y), 4, "Z")
+                made.append(q)
             o = bpy.data.objects.new("v", me)
             sc.collection.objects.link(o)
             o.matrix_world = Matrix.Translation((i * 1.25, 0, -r * 2.15)) @ Matrix.Rotation(math.radians(y), 4, "Z")
@@ -882,6 +925,13 @@ def facts(name, m, poses):
             if a > 32 and "Finger" not in b and not any(q in b for q in D.FINGERS + ("Lid",)):
                 print("[G284]   %s: %s turns %.0f degrees at frame %d" % (name, b, a, i), flush=True)
     print("[G284] %-7s %3d frames, wrist misses its place by %.1f cm at most, ankle %.1f cm, fastest bone %.0f degrees a frame" % (name, m.n, miss * 100, foot * 100, jump), flush=True)
+    if name.startswith("Card"):
+        C = [card_at(P) for P in poses]
+        c = np.array([q[0] for q in C]) * 100
+        G = [np.append(P["Head"][0] @ (globals()["TAIL"]["Head"] - H["Head"]) + P["Head"][1], 1) for P in poses]
+        print("[G363] %s: card's middle, cm (x to her left, y back, z up): mean %s, from %s to %s; hands %s apart; at frame 0 %s, hands' middle %s" % (
+            name, c.mean(0).round(1), c.min(0).round(1), c.max(0).round(1), round(100 * float(np.linalg.norm(poses[0]["LeftHand"][1] - poses[0]["RightHand"][1])), 1), c[0].round(1),
+            ((poses[0]["LeftHand"][1] + poses[0]["RightHand"][1]) * 50).round(1)), "tilt at most %.1f degrees" % max(math.degrees(math.acos(min(1, q[1][2, 2]))) for q in C), "head bone's end", (G[0][:3] * 100).round(1), flush=True)
 
 
 if __name__ == "__main__":

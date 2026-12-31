@@ -62,9 +62,9 @@ namespace XRaySearch
 const FTransform& AXRaySearch::DetectorInHand()
 {
 	// The fist of the guard's taser pose (AI_GuardPatrol.cpp): the handle runs through it, the paddle on the thumb's side, its flat side ahead
-	static const FTransform AimingHand(FQuat(0.64668f, -0.05960f, -0.75994f, -0.02729f), FVector(-8.77f, 42.10f, 107.14f), FVector(100.f));
+	static const FTransform ShownHand(FQuat(0.64668f, -0.05960f, -0.75994f, -0.02729f), FVector(-8.77f, 42.10f, 107.14f), FVector(100.f));
 	static const FTransform Held(FRotator(0.f, 90.f, 0.f), FVector(-5.8f, 52.5f, 105.5f));
-	static const FTransform InHand = Held.GetRelativeTransform(AimingHand);
+	static const FTransform InHand = Held.GetRelativeTransform(ShownHand);
 	return InHand;
 }
 
