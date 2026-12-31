@@ -1642,6 +1642,14 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
     - [ ] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
 
+- [ ] **G-355** Kumar gemisindeki kurpiyerler yenilensin, elleri düzgün olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-355-kurpiyer
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/avatar_*`, `Content/Art/Characters/`, `AI_And_Events/DockNpc.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisinde kurpiyerlerin elleri yamuk yumuk ve kurpiyer modeli de kötü eskiden kalmış yenile elleri de çarpık olmasın".
+  - **Yapılacak:** Kurpiyerin yüzü, saçı ve kıyafeti öteki karakterlerin yeni kalitesinde yeniden yapılır. Eller masada doğal durur, parmaklar birbirine ve kartlara girmez; bütün masalarda aynı.
+  - **Bitti sayılır:**
+    - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
