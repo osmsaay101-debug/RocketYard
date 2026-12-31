@@ -395,9 +395,21 @@
   },
   "Trader_Casino": {
    "title": "Krupiye",
-   "parts": ["Hat_Visor", "Hair_Bob", "Brows_Arched", "Top_Dealer", "Pants_Dealer", "Shoes_Dealer", "Extra_DealerFace", "Extra_DealerProp"],
-   "shapes": {"Weight": -0.4, "Jaw": -0.5, "NoseSize": -0.6, "EyeSize": 0.4, "LipThick": 0.5, "EarSize": -0.4, "Height": -0.3, "LidTop": -0.04, "LidLow": -0.25, "LidTilt": -0.08, "BrowUp": 0.8, "BrowTilt": -0.33, "MouthCurve": 0.35, "MouthSide": 0.5},
-   "colors": {"Hair": "Hair_DarkRed", "Brows": "Hair_DarkRed", "Beard": "Hair_DarkRed", "Moustache": "Hair_DarkRed", "Skin": "Skin_Tan", "Eyes": "Eyes_Green"}
+   "parts": ["Hair_Slick", "Moustache_Pencil", "Brows_Arched", "Top_Dealer", "Pants_Dealer", "Shoes_Dealer"],
+   "shapes": {"Weight": -0.35, "Jaw": -0.15, "HeadWide": -0.2, "NoseLong": 0.35, "NoseHook": 0.2, "LidTop": 0.2, "LidLow": 0.15, "BrowUp": 0.5, "BrowTilt": -0.45, "BrowOne": 0.6, "MouthCurve": 0.3, "MouthSide": 0.4},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Tan", "Eyes": "Eyes_Dark"}
+  },
+  "Trader_Casino_2": {
+   "title": "Krupiye",
+   "parts": ["Hair_SidePart", "Moustache_Handlebar", "Brows_Bushy", "Top_Dealer", "Pants_Dealer", "Shoes_Dealer"],
+   "shapes": {"Weight": 0.15, "Jaw": 0.2, "Cheeks": 0.25, "NoseSize": 0.25, "EarSize": 0.2, "LidTop": 0.15, "LidLow": 0.3, "LidTilt": -0.15, "BrowUp": 0.5, "BrowTilt": -0.35, "MouthCurve": 0.35},
+   "colors": {"Hair": "Hair_Grey", "Brows": "Hair_Grey", "Beard": "Hair_Grey", "Moustache": "Hair_Grey", "Skin": "Skin_Tan", "Eyes": "Eyes_Blue"}
+  },
+  "Trader_Casino_3": {
+   "title": "Krupiye",
+   "parts": ["Hair_Cropped", "Moustache_Chevron", "Brows_Straight", "Top_Dealer", "Pants_Dealer", "Shoes_Dealer"],
+   "shapes": {"Weight": -0.15, "Bulk": 0.15, "Jaw": 0.25, "NoseWide": 0.3, "LipThick": 0.3, "LidTop": 0.05, "LidLow": 0.1, "BrowUp": 0.5, "BrowTilt": -0.4, "BrowOne": 0.3, "MouthCurve": 0.5, "MouthSide": 0.3},
+   "colors": {"Hair": "Hair_Black", "Brows": "Hair_Black", "Beard": "Hair_Black", "Moustache": "Hair_Black", "Skin": "Skin_Deep", "Eyes": "Eyes_Brown"}
   },
   "Trader_Club": {
    "title": "DJ",

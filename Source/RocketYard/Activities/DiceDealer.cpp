@@ -93,9 +93,9 @@ ADiceDealer::ADiceDealer()
 
 	TableLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TableLight"));
 	TableLight->SetupAttachment(RootComponent);
-	TableLight->SetRelativeLocation(FVector(60.f, 40.f, 200.f));
+	TableLight->SetRelativeLocation(FVector(105.f, 40.f, 212.f)); // G-355: over the middle of the cloth, not before the croupier's face
 	TableLight->SetIntensityUnits(ELightUnits::Lumens);
-	TableLight->SetIntensity(300.f);
+	TableLight->SetIntensity(170.f);
 	TableLight->SetAttenuationRadius(450.f);
 	TableLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.42f));
 	TableLight->SetSpecularScale(0.05f); // G-117, G-168: no white spot on the cloth
@@ -158,7 +158,7 @@ void ADiceDealer::UseShipTable()
 
 void ADiceDealer::DressDealer(const FRYShipFitRow& Fit)
 {
-	FDockNpc::Dress(DealerMesh, Fit);
+	FDockNpc::DressCroupier(DealerMesh, Fit, 0, 99.5f); // the rim of dice_table in build_ship_casino_g50.py
 }
 
 const ACasinoShipBase* ADiceDealer::FindShip() const

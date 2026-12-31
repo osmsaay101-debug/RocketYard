@@ -22,6 +22,10 @@ struct FDockNpc
 	 *  False: the row has no trader */
 	static bool Dress(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit);
 
+	/** G-355: a croupier behind his table: one of three faces (Number 0..2) in the ship's dress, on a wooden step so high that his resting hands meet the
+	 *  table's edge. EdgeHeight: cm over the floor. Any time, more than once */
+	static void DressCroupier(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit, int32 Number, float EdgeHeight);
+
 	/** Starts the looping idle; safe to call again after the mesh was hidden */
 	static void PlayIdle(USkeletalMeshComponent* Mesh);
 };
