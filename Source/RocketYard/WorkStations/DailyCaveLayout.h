@@ -8,8 +8,9 @@
 #include "Math/RandomStream.h"
 
 /** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. Loot: rocks side by side. Old: chest and old cart.
- *  Treasure (G-227): every day one, in the soil behind the far end of the corridor: the big prize stands in it. */
-enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas, Treasure };
+ *  Treasure (G-227): every day one, in the soil behind the far end of the corridor: the big prize stands in it.
+ *  Bay (G-354): open to the corridor from the start, a hard stone for the drill stands in it. */
+enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas, Treasure, Bay };
 
 /** G-227: how far in a place is, not how much has been dug, decides what lies there */
 enum class ECaveZone : uint8 { Entrance, Middle, Deep };
@@ -31,6 +32,8 @@ struct FDailyCaveOrder
 	/** G-227: where the two deeper zones begin (part of the way from the elevator to the far end) */
 	float MiddleFrom = 0.25f;
 	float DeepFrom = 0.65f;
+	/** G-354: hard stones for the drill */
+	int32 HardStones = 2;
 	/** Rows of DT_CaveLuck */
 	TArray<FCaveBedOdds> Beds;
 	/** In a room full of stones finds are so much more likely */
@@ -143,10 +146,23 @@ struct FCaveColumn
 	bool IsSolid() const { return !bStation && Open.Num() == 0 && Dig > 120.f; }
 };
 
+/** G-354: a stone only the drill can split, and where the drill waits (the first bay only) */
+struct FCaveBay
+{
+	/** Foot of the stone, X = its front, towards the corridor */
+	FTransform Stone;
+	FTransform Drill;
+};
+
 class FDailyCaveLayout
 {
 public:
 	void Make(const FDailyCaveOrder& Order);
+
+	/** The rooms from 2 on, as many as there are of these, are the bays */
+	TArray<FCaveBay> Bays;
+	/** This place belongs to a bay, or is so near to one */
+	bool InBay(const FVector2D& At, float Beside) const;
 
 	bool bStationInRoom = false;
 	TArray<FCaveRoom> Rooms; // 0 = the elevator's hall, 1 = the end of the main corridor, then the hidden ones
@@ -233,6 +249,10 @@ private:
 	float DeepFrom = 0.65f;
 	FVector2D EdgeShift = FVector2D::ZeroVector;
 
+	/** Distance to the first corridors and rooms */
+	float DistanceTo(const FVector2D& At, int32 LastSegment, int32 LastRoom) const;
+	/** Along the corridor, on the side that is farther from the track */
+	void PlaceBays(const FDailyCaveOrder& Order);
 	int32 AddCorridor(const TArray<FVector2D>& Line, float HalfWidth, float Height, bool bMain);
 	void MakeTrack();
 	void PlaceTreasure(FRandomStream& Rand);
