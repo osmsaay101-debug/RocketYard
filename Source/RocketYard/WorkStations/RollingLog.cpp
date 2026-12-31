@@ -73,8 +73,6 @@ namespace LogLocal
 	}
 }
 
-using namespace LogLocal;
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Rules
 // ---------------------------------------------------------------------------------------------------------------------
@@ -286,15 +284,15 @@ void ARollingLog::BreakUp(ACH_Prisoner* Taker)
 	Multicast_Fx(ERYLogFx::Break, Now_.At, 1.f);
 	Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	const FTransform Frame(FRotator(0.f, Now_.Yaw, 0.f), Now_.At);
-	const bool bIntoHands = HandsAreFree(Taker);
+	const bool bIntoHands = LogLocal::HandsAreFree(Taker);
 	for (int32 i = 0; i < Count; ++i)
 	{
 		if (i == 0 && bIntoHands)
 		{
-			ACaveOddity::GiveGoods(Taker, OneWood(), true);
+			ACaveOddity::GiveGoods(Taker, LogLocal::OneWood(), true);
 			continue;
 		}
-		FVector At = Frame.TransformPosition(PieceAt(i));
+		FVector At = Frame.TransformPosition(LogLocal::PieceAt(i));
 		FVector Up = FVector::UpVector;
 		FHitResult Hit;
 		if (ARYTreeDebris::FindGround(GetWorld(), At, 60.f, 400.f, Hit, this) && FMath::Abs(Hit.ImpactPoint.Z - Now_.At.Z) < 150.0)
@@ -307,7 +305,7 @@ void ARollingLog::BreakUp(ACH_Prisoner* Taker)
 			At = Now_.At - FVector(0.0, 0.0, Radius); // no ground beside it: all on one heap
 		}
 		const FQuat Lie = FRotationMatrix::MakeFromZY(Up, Frame.TransformVectorNoScale(FRotator(0.f, FMath::FRandRange(-9.f, 9.f), 0.f).RotateVector(FVector::RightVector))).ToQuat();
-		if (ACaveOddity* Piece = ACaveOddity::PopGoods(GetWorld(), OneWood(), At + Up * 15.5, FVector::ZeroVector))
+		if (ACaveOddity* Piece = ACaveOddity::PopGoods(GetWorld(), LogLocal::OneWood(), At + Up * 15.5, FVector::ZeroVector))
 		{
 			Piece->LayDown(FTransform(Lie, At + Up * 15.5), nullptr);
 		}
@@ -335,8 +333,8 @@ void ARollingLog::AddToSave(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		for (int32 i = 0; i < It->Wood && !It->bSunk; ++i)
 		{
 			FRYSavedGoods Saved;
-			Saved.Item = OneWood();
-			Saved.At = FTransform(Frame.GetRotation(), Frame.TransformPosition(PieceAt(i)));
+			Saved.Item = LogLocal::OneWood();
+			Saved.At = FTransform(Frame.GetRotation(), Frame.TransformPosition(LogLocal::PieceAt(i)));
 			Out.Add(Saved);
 		}
 	}
@@ -402,7 +400,7 @@ bool ARollingLog::LooksAt(const ACH_Prisoner* Who) const
 
 ARollingLog* ARollingLog::ToMount(const ACH_Prisoner* Who)
 {
-	if (!HandsAreFree(Who))
+	if (!LogLocal::HandsAreFree(Who))
 	{
 		return nullptr;
 	}
@@ -426,7 +424,7 @@ void ARollingLog::Mount(ACH_Prisoner* Who)
 void ARollingLog::Debug_Mount(ACH_Prisoner* Who)
 {
 	const int32 Before = CountRiders();
-	if (!HasAuthority() || !HandsAreFree(Who) || Before >= NumSeats)
+	if (!HasAuthority() || !LogLocal::HandsAreFree(Who) || Before >= NumSeats)
 	{
 		return;
 	}
@@ -517,7 +515,7 @@ void ARollingLog::Interact_Implementation(AController* Interactor)
 {
 	// Who: the pawn's own controller. How far: the server's own trace. How often: WasUsedNow, and it is gone afterwards
 	ACH_Prisoner* Who = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
-	if (!HasAuthority() || !HandsAreFree(Who) || !LooksAt(Who) || CountRiders() > 0 || FMath::Abs(Now_.Speed) > 60.f || WasUsedNow(Interactor))
+	if (!HasAuthority() || !LogLocal::HandsAreFree(Who) || !LooksAt(Who) || CountRiders() > 0 || FMath::Abs(Now_.Speed) > 60.f || WasUsedNow(Interactor))
 	{
 		return;
 	}
@@ -582,13 +580,13 @@ bool ARollingLog::Ground(const FVector& At, float Yaw, const FCollisionQueryPara
 	int32 Found = 0;
 	for (int32 i = 0; i < 3; ++i)
 	{
-		const FVector P = At + Along * (Span * (i - 1));
+		const FVector P = At + Along * (LogLocal::Span * (i - 1));
 		FCollisionQueryParams Mine = Params;
 		FHitResult Hit;
 		bool bHit = false;
 		for (int32 Try = 0; Try < 5; ++Try)
 		{
-			bHit = GetWorld()->SweepSingleByChannel(Hit, P + FVector(0.0, 0.0, MostStep + 14.0), P - FVector(0.0, 0.0, 400.0), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(static_cast<float>(Radius)), Mine, NoPawns);
+			bHit = GetWorld()->SweepSingleByChannel(Hit, P + FVector(0.0, 0.0, LogLocal::MostStep + 14.0), P - FVector(0.0, 0.0, 400.0), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(static_cast<float>(Radius)), Mine, NoPawns);
 			if (!bHit || !(ATuktuk::IsPlant(Hit.GetComponent()) || Hit.bStartPenetrating))
 			{
 				break;
@@ -607,7 +605,7 @@ bool ARollingLog::Ground(const FVector& At, float Yaw, const FCollisionQueryPara
 	if (Z[0] < At.Z - 390.0) { Z[0] = 2.0 * Z[1] - Z[2]; }
 	if (Z[2] < At.Z - 390.0) { Z[2] = 2.0 * Z[1] - Z[0]; }
 	OutZ = FMath::Max(Z[1], (Z[0] + Z[2]) * 0.5);
-	OutTilt = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Z[2] - Z[0], 2.0 * Span))), -35.f, 35.f);
+	OutTilt = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Z[2] - Z[0], 2.0 * LogLocal::Span))), -35.f, 35.f);
 	return true;
 }
 
@@ -859,7 +857,7 @@ void ARollingLog::ServerTick(float Dt)
 	{
 		Slope = FMath::FInterpTo(Slope, 0.f, Dt, 6.f);
 	}
-	Dt = FMath::Min(Dt, LongestStep);
+	Dt = FMath::Min(Dt, LogLocal::LongestStep);
 	const int32 Parts = FMath::Clamp(FMath::CeilToInt(Dt / 0.02f), 1, 6);
 	for (int32 i = 0; i < Parts; ++i)
 	{
@@ -918,7 +916,7 @@ void ARollingLog::ServerHits()
 			Now_.Speed = Now_.Turn = 0.f;
 			bResting = true;
 			Multicast_Fx(ERYLogFx::Stop, FVector(Now_.At) + Way * Radius, FMath::Clamp(Fast / 260.f, 0.3f, 1.f));
-			Tell(Prisoner, FString::Printf(TEXT("Kütüğü durdurdun. %s ile üstüne çık."), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Success);
+			LogLocal::Tell(Prisoner, FString::Printf(TEXT("Kütüğü durdurdun. %s ile üstüne çık."), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Success);
 			Send(true);
 			return;
 		}
@@ -1075,7 +1073,7 @@ void ARollingLog::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		if (const ACH_Prisoner* Me = LocalPrisoner(this); Me && RiddenBy(Me) == this && GetWorld()->GetTimeSeconds() >= NextWish)
+		if (const ACH_Prisoner* Me = LogLocal::LocalPrisoner(this); Me && RiddenBy(Me) == this && GetWorld()->GetTimeSeconds() >= NextWish)
 		{
 			NextWish = GetWorld()->GetTimeSeconds() + 1.0 / 25.0;
 			Me->GetInteractionComponent()->Server_LogWish(static_cast<float>(LocalWish.Y), static_cast<float>(LocalWish.X));
@@ -1109,7 +1107,7 @@ void ARollingLog::Show(float Dt)
 	const bool bLeft = InSeat(0) != nullptr, bRight = InSeat(1) != nullptr;
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
-		const float Goal = bLeft && bRight ? (i == 0 ? -Apart : Apart) : (i == 0 ? bLeft : bRight) ? 0.f : (i == 0 ? -Apart : Apart);
+		const float Goal = bLeft && bRight ? (i == 0 ? -LogLocal::Apart : LogLocal::Apart) : (i == 0 ? bLeft : bRight) ? 0.f : (i == 0 ? -LogLocal::Apart : LogLocal::Apart);
 		SeatAt[i] = Dt > 0.f ? FMath::FInterpTo(SeatAt[i], Goal, Dt, 4.f) : SeatAt[i];
 		// Upright whatever the log lies on, but for his own lean
 		const FQuat Stand = FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-Shown.Tilt)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-GetLean(i) * Rules.BodyDegrees));
@@ -1123,7 +1121,7 @@ void ARollingLog::Show(float Dt)
 		return;
 	}
 
-	ACH_Prisoner* Me = LocalPrisoner(this);
+	ACH_Prisoner* Me = LogLocal::LocalPrisoner(this);
 	const bool bMine = Me && RiddenBy(Me) == this;
 	if (const float Turned = FRotator::NormalizeAxis(Shown.Yaw - LastYaw); bMine && FMath::Abs(Turned) < 20.f && Turned != 0.f)
 	{
@@ -1174,7 +1172,7 @@ void ARollingLog::Multicast_Fx_Implementation(ERYLogFx What, FVector_NetQuantize
 	default:
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Where, FMath::Clamp(0.35f + 0.6f * Strength, 0.f, 1.f), What == ERYLogFx::Stop ? 0.95f : FMath::FRandRange(0.62f, 0.78f));
 		URYTactileFX::Burst(this, Where, FVector::UpVector, What == ERYLogFx::Stop ? FRYBurstParams::Dust() : FRYBurstParams::Chips(Bark, 6));
-		if (ACH_Prisoner* Me = LocalPrisoner(this); Me && RiddenBy(Me) == this)
+		if (ACH_Prisoner* Me = LogLocal::LocalPrisoner(this); Me && RiddenBy(Me) == this)
 		{
 			URYTactileFX::CameraKick(Me, FVector(0.0, 0.0, What == ERYLogFx::Hop ? 5.0 * Strength : -4.0 * Strength), FRotator(What == ERYLogFx::Hop ? 1.6f * Strength : -2.f * Strength, 0.f, 0.f));
 		}
@@ -1245,8 +1243,8 @@ bool ARollingLog::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
 
 FText ARollingLog::GetInteractPrompt_Implementation() const
 {
-	const ACH_Prisoner* Me = LocalPrisoner(this);
-	if (!HandsAreFree(Me) || bSunk || Wood <= 0 || FMath::Abs(Shown.Speed) > 130.f)
+	const ACH_Prisoner* Me = LogLocal::LocalPrisoner(this);
+	if (!LogLocal::HandsAreFree(Me) || bSunk || Wood <= 0 || FMath::Abs(Shown.Speed) > 130.f)
 	{
 		return FText::GetEmpty();
 	}
