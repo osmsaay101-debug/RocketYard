@@ -110,7 +110,7 @@ void AAI_GuardPatrol::SkipWorkPlaces()
 
 void AAI_GuardPatrol::LookRound()
 {
-	WaypointPauseTimer = FMath::FRandRange(2.f, 4.f);
+	WaypointPauseTimer = FMath::FRandRange(4.f, 7.f);
 	PauseLookBaseYaw = ((TurnFor.IsValid() ? TurnFor->GetActorLocation() : TurnPlace) - GetActorLocation()).Rotation().Yaw;
 	PauseLookElapsed = 0.f;
 }
@@ -171,6 +171,21 @@ void AAI_GuardPatrol::PickNextStand(bool bStrolls)
 			}
 		}
 	}
+	const TArray<FVector> All = Stands;
+	if (bStrolls)
+	{
+		// G-348: not back to where he has just stood, else he goes to and fro between two places
+		Stood.Add(TurnStand);
+		if (Stood.Num() > 3)
+		{
+			Stood.RemoveAt(0);
+		}
+		Stands.RemoveAll([this](const FVector& P) { return Stood.ContainsByPredicate([&P](const FVector& Was) { return FVector::Dist(P, Was) < 420.0; }); }); // he stops up to 120 cm short of each
+	}
+	else
+	{
+		Stood.Reset();
+	}
 	const ACH_Prisoner* For = TurnFor.Get();
 	TArray<FVector> Others;
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
@@ -181,8 +196,22 @@ void AAI_GuardPatrol::PickNextStand(bool bStrolls)
 		}
 	}
 	const double Wanted = For ? Rules.PassDistance : 0.0;
-	const int32 Now = bStrolls ? GuardTurnsLocal::NearestOf(Stands, TurnStand) : INDEX_NONE;
-	const int32 Next = RYGuardTurn::PickStand(Stands, GetActorLocation(), For ? For->GetActorLocation() : TurnPlace, Others, Wanted, Now);
+	const FVector Here = GetActorLocation(), Aim = For ? For->GetActorLocation() : TurnPlace;
+	int32 Next = RYGuardTurn::PickStand(Stands, Here, Aim, Others, Wanted, INDEX_NONE);
+	if (bStrolls && For)
+	{
+		// ... nor past the one he watches: then he rather stays where he is
+		const auto PassesHim = [&](const FVector& To) { return FMath::PointDistToSegment(FVector(Aim.X, Aim.Y, 0.0), FVector(Here.X, Here.Y, 0.0), FVector(To.X, To.Y, 0.0)) < 0.65 * Wanted; };
+		if (FVector::Dist2D(Here, Aim) < 0.65 * Wanted)
+		{
+			Stands = All; // he has come up to him: away, wherever that is
+			Next = RYGuardTurn::PickStand(Stands, Here, Aim, Others, Wanted, INDEX_NONE);
+		}
+		else if (Next != INDEX_NONE && PassesHim(Stands[Next]))
+		{
+			Next = INDEX_NONE;
+		}
+	}
 	if (Next != INDEX_NONE)
 	{
 		TurnStand = Stands[Next];
