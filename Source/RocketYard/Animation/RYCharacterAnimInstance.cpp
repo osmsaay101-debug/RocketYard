@@ -2035,8 +2035,34 @@ void FAnimNode_RYCharacter::ApplyPlay(FPoseContext& Out) const
 		const FQuat Turn = FRYHandRig::TurnHolding(H, PlayAt[H].Fingers.Pose, PlayAt[H].Thing.GetRotation());
 		const FVector Wrist = PlayAt[H].Thing.GetLocation() - Turn.RotateVector(FRYHandRig::HoldCentre(H, PlayAt[H].Fingers));
 		const FTransform Hand = RYAnim::ComponentSpace(Out.Pose, HandIndex[H]);
-		const FVector Pole = H == FRYHandRig::Left ? FVector(0.45, -0.35, -0.82) : FVector(-0.75, -0.55, -0.35); // the body looks along +Y, its left is +X
+		// G-358: the elbow goes where the wrist stays straight: behind the hand, as far as the arm lets it. A little of it stays below and beside him, so that it is never in his ribs
+		const FVector Elbow = Wrist - Turn.RotateVector(Side.Fingers) * Side.LowerLength;
+		const FVector Upper = RYAnim::ComponentSpace(Out.Pose, ArmIndex[H]).GetLocation();
+		const FVector Beside = H == FRYHandRig::Left ? FVector(0.45, -0.35, -0.82) : FVector(-0.75, -0.55, -0.35); // the body looks along +Y, its left is +X
+		const FVector Way = (Wrist - Upper).GetSafeNormal();
+		const FVector Pole = FVector::VectorPlaneProject(Elbow - Upper, Way).GetSafeNormal() + FVector::VectorPlaneProject(Beside, Way).GetSafeNormal() * 0.35;
 		PutHand(Out, H, FMath::Lerp(Hand.GetLocation(), Wrist, static_cast<double>(A)), FQuat::Slerp(Hand.GetRotation(), (Turn * Rig.Ref[Side.Hand].GetRotation()).GetNormalized(), A), false, &Pole);
+		// .. and the forearm rolls with the hand, the upper arm half as much: the skin of the wrist is not wrung out
+		{
+			const FTransform Parent = RYAnim::ComponentSpace(Out.Pose, Out.Pose.GetParentBoneIndex(ArmIndex[H]));
+			FTransform Arm = Out.Pose[ArmIndex[H]] * Parent, Fore = Out.Pose[ElbowIndex[H]] * Arm;
+			const FTransform Palm = Out.Pose[HandIndex[H]] * Fore;
+			const FVector Along = (Palm.GetLocation() - Fore.GetLocation()).GetSafeNormal();
+			const FVector Rests = (Rig.Ref[Side.Hand].GetLocation() - Rig.Ref[Side.ForeArm].GetLocation()).GetSafeNormal();
+			const FQuat OnePiece = FQuat::FindBetweenNormals(Turn.RotateVector(Rests), Along) * Turn; // as if hand and forearm were one bone
+			const FQuat Is = Fore.GetRotation() * Rig.Ref[Side.ForeArm].GetRotation().Inverse();
+			const double Roll = FMath::UnwindRadians((OnePiece * Is.Inverse()).GetTwistAngle(Along));
+			const FQuat ForeBy(Along, Roll * 0.7 * A);
+			const FQuat ArmBy((Fore.GetLocation() - Arm.GetLocation()).GetSafeNormal(), Roll * 0.3 * A);
+			Arm.SetRotation((ArmBy * Arm.GetRotation()).GetNormalized());
+			Fore.SetRotation((ForeBy * Fore.GetRotation()).GetNormalized());
+			Out.Pose[ArmIndex[H]] = Arm.GetRelativeTransform(Parent);
+			Out.Pose[ElbowIndex[H]] = Fore.GetRelativeTransform(Arm);
+			Out.Pose[HandIndex[H]] = Palm.GetRelativeTransform(Fore);
+			Out.Pose[ArmIndex[H]].NormalizeRotation();
+			Out.Pose[ElbowIndex[H]].NormalizeRotation();
+			Out.Pose[HandIndex[H]].NormalizeRotation();
+		}
 		for (int32 F = 0; F < FRYHandRig::NumFingers; ++F)
 		{
 			for (int32 J = 0; J < 3; ++J)
