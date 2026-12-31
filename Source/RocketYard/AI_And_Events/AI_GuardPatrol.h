@@ -137,6 +137,10 @@ public:
 	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look. Returns how many go */
 	static int32 CallToNoise(UWorld* World, const FVector& Where, float Range, int32 Most);
 
+	/** G-366, server: the light of a watchtower is on him; the nearest guard within Reach with nothing better to do hurries there. Before is who came
+	 *  the last time: he is told where the prisoner is now. Null when nobody can come, or somebody is after him already */
+	static AAI_GuardPatrol* CallToLight(ACH_Prisoner* Prisoner, float Reach, AAI_GuardPatrol* Before);
+
 	/** G-106, server: assigns this guard to patrol inside the mine (exempt from evening bridge duty & Z < -100 respawn). */
 	void ConfigureAsMineGuard(const TArray<FVector>& InWaypoints);
 

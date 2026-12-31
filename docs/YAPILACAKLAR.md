@@ -1755,9 +1755,10 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sorun:** (2026-12-31, kullanıcı) "adadaki kulelerin ışıkları ormana saçma sapan yerlere bakıyor açıklık ve oyuncuların olduğu yerlere baksın ve o ışık oyuncunun üstüne gelirse gardiyan onun orada olduğunu farketsin".
   - **Yapılacak:** Işık sabit bir yönde sallanmak yerine yolları, iş yerlerini ve açıklıkları sırayla tarar. Gece ışığın içinde kalan oyuncuyu sunucu belirler ve en yakın gardiyan oraya gelir.
   - **Bitti sayılır:**
-    - [ ] İki kulenin ışığı ağaçlara değil açık yerlere ve yollara düşüyor, bütün oyuncular aynı yerde görüyor.
+    - [x] İki kulenin ışığı ağaçlara değil açık yerlere ve yollara düşüyor, bütün oyuncular aynı yerde görüyor.
     - [ ] Gece ışığa yakalanan oyuncuya bir gardiyan geliyor; duvar ya da ağaç arkasındaki yakalanmıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+  - ⚠️ Kısmen: ışığa yakalanana gardiyan geldi (39 m uzaktan 7,5 saniyede). Duvar ya da ağaç arkasında saklananın yakalanmadığı oyunda denenmedi.
 
 ##### Bunlar bitince hatırlatılacak
 

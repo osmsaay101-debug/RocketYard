@@ -1,6 +1,7 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/GuardPosts.h"
+#include "AI_And_Events/TowerWatch.h"
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/WatchRules.h"
@@ -217,6 +218,7 @@ void URYGuardDirectorSubsystem::TickDirector()
 	{
 		bManned = true;
 		RYGuardPosts::Man(World); // G-337: three of them on the main island
+		ATowerWatch::Man(World);  // G-366
 	}
 
 	if (Phase == EDayPhase::Day)

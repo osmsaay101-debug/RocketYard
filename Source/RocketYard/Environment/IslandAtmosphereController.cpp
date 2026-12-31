@@ -119,13 +119,11 @@ void AIslandAtmosphereController::CacheLevelActors()
 	}
 
 	WatchtowerSpotLights.Reset();
-	SearchlightBaseRots.Reset();
 	for (TActorIterator<ASpotLight> It(World); It; ++It)
 	{
 		if (It->ActorHasTag(FName("WatchtowerSearchlight")))
 		{
 			WatchtowerSpotLights.Add(*It);
-			SearchlightBaseRots.Add(It->GetActorRotation());
 		}
 	}
 
@@ -606,10 +604,10 @@ void AIslandAtmosphereController::UpdateNightLamps(float NightAlpha)
 	}
 }
 
+// How bright they are; where they point is ATowerWatch's (G-366)
 void AIslandAtmosphereController::UpdateSearchlights(float DeltaTime, float NightAlpha)
 {
 	UpdateNightLamps(NightAlpha);
-	SweepClock += DeltaTime * SearchlightSweepSpeed;
 	const bool bActive = NightAlpha > 0.45f;
 	const float SpotScale = FMath::Clamp((NightAlpha - 0.40f) / 0.60f, 0.0f, 1.0f);
 
@@ -622,14 +620,5 @@ void AIslandAtmosphereController::UpdateSearchlights(float DeltaTime, float Nigh
 		}
 		SL->SpotLightComponent->SetVisibility(bActive);
 		SL->SpotLightComponent->SetIntensity(SearchlightNightIntensity * SpotScale);
-
-		if (bActive && SearchlightBaseRots.IsValidIndex(i))
-		{
-			const float PhaseOffset = static_cast<float>(i) * 1.9f;
-			const float YawOffset = FMath::Sin(SweepClock + PhaseOffset) * SearchlightSweepAngle;
-			FRotator NewRot = SearchlightBaseRots[i];
-			NewRot.Yaw += YawOffset;
-			SL->SetActorRotation(NewRot);
-		}
 	}
 }
