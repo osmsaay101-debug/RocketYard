@@ -8,6 +8,7 @@ Same kit and material slots as the ships, real size (scale 1), pivots exact. Bui
   SM_Casino_SlotReel        origin in its middle, turns round Unreal Y; symbol k looks to (cos 45k, 0, sin 45k), k = 0 looks to +X
   SM_Casino_SlotLever       origin = pivot, stands up +Z, is pulled towards +X, its pin to -Y
   SM_Casino_SlotSiren       origin in the middle of its underside
+  SM_Casino_SlotStool       G-365: the stool of the machine in the cash room, as the others in SM_Boat_Casino_Games; origin on the floor
   SM_Casino_WheelRotor      origin in the hub, looks to +X, turns round X; segment i in the direction (0, sin 22.5i, cos 22.5i)
   SM_Casino_WheelFlap       origin = hinge, hangs down, swings round X
   SM_Casino_RouletteRotor   origin at the height of the felt, turns round Z; pocket k at yaw k * 360 / 37
@@ -357,7 +358,7 @@ def die(k, body, pip):
             k.poly([c + (u * math.cos(2 * PI * i / 14) + v * math.sin(2 * PI * i / 14)) * big for i in range(14)], FABRIC, pip, n)
 
 
-PARTS = {"SlotReel": slot_reel, "SlotLever": slot_lever, "SlotSiren": slot_siren, "WheelRotor": wheel_rotor, "WheelFlap": wheel_flap, "RouletteRotor": roulette_rotor, "Ball": ball,
+PARTS = {"SlotReel": slot_reel, "SlotLever": slot_lever, "SlotSiren": slot_siren, "SlotStool": lambda k: stool(k, 0, 0, 0, 0.60, RED, seg=14), "WheelRotor": wheel_rotor, "WheelFlap": wheel_flap, "RouletteRotor": roulette_rotor, "Ball": ball,
          "Dolly": dolly, "Die": lambda k: die(k, lin("#F6EBD0", 0.3), lin("#1A1512", 0.5)), "DieHouse": lambda k: die(k, lin("#B3161C", 0.9), lin("#FBF4E2", 0.3)), **{"Chip_%d" % v: (lambda k, v=v: chip(k, v)) for v in CHIPS}}
 
 
