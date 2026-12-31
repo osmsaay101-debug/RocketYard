@@ -6,7 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
-#include "Core/SG_RocketYardSave.h"
+#include "Core/RY_PersistTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -119,6 +119,10 @@ float FRYLogBalance::NextSpeed(const FRYLogRules& Rules, float Speed, int32 Ride
 		return FMath::FInterpConstantTo(Speed + Pull * Dt, 0.f, Dt, Rules.DragAlone);
 	}
 	Walk = FMath::Clamp(Walk, -1.f, 1.f);
+	if (Walk == 0.f && FMath::Abs(Speed) < 25.f && FMath::Abs(Pull) < Rules.HoldPull)
+	{
+		return FMath::FInterpConstantTo(Speed, 0.f, Dt, Rules.Brake); // whoever stands still on it holds it, also on a slope that is not too steep
+	}
 	Speed += Pull * (Walk != 0.f && Pull * Walk < 0.f ? Rules.UphillShare : 1.f) * Dt;
 	if (Walk > 0.05f)
 	{
@@ -550,6 +554,21 @@ bool ARollingLog::Blocked(const FVector& From, const FVector& To, float Yaw, flo
 	{
 		Mine.AddIgnoredComponent(Out.GetComponent()); // bushes give way, as they do for the tuktuk
 		bHit = GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, Body, Mine);
+	}
+	// Nor does whoever stands on it go through what hangs over it; what he is in already does not hold him
+	for (int32 i = 0; i < NumSeats && !bHit; ++i)
+	{
+		if (!InSeat(i))
+		{
+			continue;
+		}
+		const FVector Man = Rot.RotateVector(FVector(0.0, SeatAt[i], 0.0)) + FVector(0.0, 0.0, Radius + 95.0);
+		FHitResult Hit;
+		if (GetWorld()->SweepSingleByChannel(Hit, From + Man, To + Man, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(20.f, 60.f), Mine) && !Hit.bStartPenetrating && !ATuktuk::IsPlant(Hit.GetComponent()))
+		{
+			Out = Hit;
+			bHit = true;
+		}
 	}
 	return bHit;
 }
@@ -1048,6 +1067,7 @@ void ARollingLog::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	LocalWish += DebugHeld;
 	if (HasAuthority())
 	{
 		ServerTick(DeltaSeconds);
@@ -1202,7 +1222,7 @@ void ARollingLog::FillGrips(const ACH_Prisoner* Who, FRYSeatGrips& Out) const
 		const double Side = H == 0 ? -1.0 : 1.0;
 		const double Beat = T * (3.0 + 9.0 * Wild) + H * 2.2;
 		// Nearer together than they really are, or nobody would see his own arms wave
-		Out.FreeAt[H] = Out.Seat.TransformPosition(FVector(50.0 + 5.0 * FMath::Cos(Beat) * (0.3 + Wild), Side * 45.0, 128.0 - 17.0 * Side * Lean + FMath::Sin(Beat) * (1.2 + 9.0 * Wild)));
+		Out.FreeAt[H] = Out.Seat.TransformPosition(FVector(-24.0 + 5.0 * FMath::Cos(Beat) * (0.3 + Wild), Side * 47.0, 128.0 - 17.0 * Side * Lean + FMath::Sin(Beat) * (1.2 + 9.0 * Wild)));
 		Out.Shoulder[H] = FVector(-6.0, Side * 21.0, -26.0);
 		Out.Pole[H] = FVector(-0.1, Side * 0.7, -0.7);
 	}
@@ -1245,5 +1265,5 @@ FText ARollingLog::HandsPrompt(const ACH_Prisoner* Who)
 	{
 		return FText::GetEmpty(); // the view stays free on the way
 	}
-	return FText::FromString(FString::Printf(TEXT("[W] YÜRÜ   -   [S] YAVAŞLA   -   [A] [D] DENGELEN   -   %s İN"), *RYUseKeys::Tag(ERYUse::Ride)));
+	return FText::FromString(FString::Printf(TEXT("[W] YÜRÜ   -   [S] YAVAŞLA   -   [A] SOLA YASLAN   -   [D] SAĞA YASLAN   -   %s İN"), *RYUseKeys::Tag(ERYUse::Ride)));
 }

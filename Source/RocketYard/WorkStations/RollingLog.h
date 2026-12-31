@@ -36,6 +36,8 @@ struct ROCKETYARD_API FRYLogRules : public FTableRowBase
 	/** Pull of a slope straight down; uphill only this share of it works against somebody who walks */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Walk") float SlopePull = 700.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Walk") float UphillShare = 0.35f;
+	/** A slope that pulls less than this he holds with his feet until he walks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Walk") float HoldPull = 230.f;
 	/** Faster than this the feet do not keep up: it runs away from under him, sooner the faster it is */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Walk") float FeetSpeed = 440.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Walk") float PairFeetSpeed = 640.f;
@@ -47,9 +49,9 @@ struct ROCKETYARD_API FRYLogRules : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float ToppleSlow = 1.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float ToppleFast = 3.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float Steadiness = 2.2f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float LeanPush = 4.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float LeanPush = 4.2f;
 	/** The log's own wobble at TopSpeed */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float Wobble = 0.75f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float Wobble = 1.3f;
 	/** The ankles hold this much lean without a key */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Balance") float AnkleLean = 0.12f;
 	/** Degrees a second it turns at a full lean */
@@ -164,6 +166,8 @@ public:
 
 	/** What the screen says while he is on it and it hardly moves */
 	static FText HandsPrompt(const ACH_Prisoner* Who);
+	/** Where his eyes are, from the soles */
+	static FVector GetSeatEye() { return FVector(-82.0, 0.0, 168.0); }
 	/** Degrees the view of somebody on it is tilted by */
 	static float ViewTilt(const AActor* Who);
 	/** How fast his feet go, forwards: he walks backwards on a log that rolls ahead, or he would go over it */
@@ -189,6 +193,8 @@ public:
 	/** Server: somebody steady walks there by himself (0 = off); he steers towards Goal */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Walker(bool bOn, FVector Goal) { bDebugWalker = bOn; DebugGoal = Goal; }
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Roll(float Speed);
+	/** Any machine: these keys are held here until it is called again */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Hold(float Walk, float Side) { DebugHeld = FVector2D(Side, Walk); }
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Log") TObjectPtr<USceneComponent> RootScene;
@@ -232,6 +238,7 @@ private:
 	/** Drawing */
 	float Spin = 0.f, LastYaw = 0.f, TurnedSince = 0.f, SeatAt[NumSeats] = { -50.f, 50.f };
 	bool bDebugWalker = false;
+	FVector2D DebugHeld = FVector2D::ZeroVector;
 	FVector DebugGoal = FVector::ZeroVector;
 
 	ACH_Prisoner* InSeat(int32 Seat) const;
