@@ -1668,6 +1668,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Kamera hareket ediyor, başa sararken atlama yok.
     - [x] Yeni kayıt oyunun açılış ekranında oynuyor, resme bakıldı.
 
+- [ ] **G-358** Bağlamanın telleri karşıya baksın, bilek bükülmesin; eldeyken yürünsün, istenen yere bırakılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-358-baglama-yuru
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/Instrument.*`, `Animation/RYCharacterAnimInstance.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerInteraction.*`, `docs/TUSLAR.md`
+  - **Sorun:** (2026-12-31, kullanıcı) Bağlama eldeyken klavye yukarı bakıyor, bilek bu yüzden defalarca bükülüyor. Bağlamayı alınca yürünmüyor, yalnız alındığı yere dönüyor.
+  - **Yapılacak:** Klavye ve teller karşıya bakar, ön kol, bilek ve el tek çizgiye yakın durur (kendi görüşü, ayna, dışarısı). Bağlama eldeyken yürünür. [Q] bağlamayı bakılan yere yatırır ya da duvara dayar; yeri sunucu seçer.
+  - **Bitti sayılır:**
+    - [ ] Kendi görüşünde, aynada ve dışarıdan teller karşıya bakıyor, bilek doğal; resimlerle bakıldı.
+    - [ ] Bağlama eldeyken yürünüyor; başka oyuncuda da kucakta kalıyor.
+    - [ ] Yere ve duvara bırakılıyor, oradan yeniden alınıyor; iki makinede de aynı yerde.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
