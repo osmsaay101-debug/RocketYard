@@ -1749,6 +1749,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Dışarıdan bakan onu taburede oturur görüyor, kol çekilirken eli kolda.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-366** Kule ışıkları açıklıkları tarasın, ışığa yakalananı gardiyan fark etsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-366-kule-isigi
+  - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Environment/IslandAtmosphereController.*`, yeni `AI_And_Events/TowerWatch.*`, `AI_And_Events/AI_GuardPatrol*`, yeni `Content/Data/DT_TowerWatch`
+  - **Sorun:** (2026-12-31, kullanıcı) "adadaki kulelerin ışıkları ormana saçma sapan yerlere bakıyor açıklık ve oyuncuların olduğu yerlere baksın ve o ışık oyuncunun üstüne gelirse gardiyan onun orada olduğunu farketsin".
+  - **Yapılacak:** Işık sabit bir yönde sallanmak yerine yolları, iş yerlerini ve açıklıkları sırayla tarar. Gece ışığın içinde kalan oyuncuyu sunucu belirler ve en yakın gardiyan oraya gelir.
+  - **Bitti sayılır:**
+    - [ ] İki kulenin ışığı ağaçlara değil açık yerlere ve yollara düşüyor, bütün oyuncular aynı yerde görüyor.
+    - [ ] Gece ışığa yakalanan oyuncuya bir gardiyan geliyor; duvar ya da ağaç arkasındaki yakalanmıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
