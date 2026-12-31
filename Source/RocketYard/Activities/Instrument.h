@@ -1,6 +1,7 @@
-// Rocket Yard - G-323, G-333: an instrument a prisoner plays by hand: the bağlama of the dorm (taken with [E], played standing where he is)
-// and the piano of the casino ship (he sits down at it with [F]). One way of playing for both: while he plays, the number keys are the
-// notes: 1 .. 8 are Do Re Mi Fa Sol La Si Do (G-353), [E] puts the bağlama back, [F] gets him up from the piano, [Esc] ends both.
+// Rocket Yard - G-323, G-333: an instrument a prisoner plays by hand: the bağlama of the dorm (taken with [E]) and the piano of the
+// casino ship (he sits down at it with [F]). One way of playing for both: while he has it, the number keys are the notes: 1 .. 8 are
+// Do Re Mi Fa Sol La Si Do (G-353). [F] or [Esc] gets him up from the piano.
+// G-358: with the bağlama in his arms he walks about and opens doors; [Q] lays it down where he looks, or leans it against the wall there.
 // The player hears his own note at once; everybody else gets it from the server.
 #pragma once
 
@@ -30,6 +31,21 @@ enum class ERYInstrument : uint8
 	Piano
 };
 
+/** G-358: where the bağlama lies while nobody has it */
+USTRUCT()
+struct FRYRestPlace
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FVector At = FVector::ZeroVector;
+	UPROPERTY()
+	FRotator Turn = FRotator::ZeroRotator;
+	/** False: still where it was made */
+	UPROPERTY()
+	bool bSet = false;
+};
+
 /**
  * Made by the server. Who plays is Player (replicated); a note is the player's key, checked by the server (who: the one who has the
  * session; how far: the session's own range check; how often: the session's input budget) and told to everybody, unreliably.
@@ -54,6 +70,8 @@ public:
 	static ARYInstrument* SatOn(const ACH_Prisoner* Prisoner);
 	/** The instrument he plays right now (null: none) */
 	static ARYInstrument* PlayedBy(const ACH_Prisoner* Prisoner);
+	/** G-358: the bağlama is in his arms: he walks, but his hands take nothing else */
+	static bool InArms(const ACH_Prisoner* Prisoner);
 	/** Where the eyes of who sits at the piano are, from the seat point */
 	static FVector GetSeatEye();
 	/** His own machine, before any binding sees the key (URYPlayerInput): true = he plays and the key was a note, the end, or nothing */
@@ -80,7 +98,7 @@ public:
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual float TactileRange() const override { return 260.f; }
 	virtual FVector TactileAnchor() const override;
-	virtual bool TactileLocksMovement() const override { return true; }
+	virtual bool TactileLocksMovement() const override { return Kind == ERYInstrument::Piano; }
 	virtual bool TactilePutsToolAway() const override { return true; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
@@ -106,20 +124,20 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
 	float KeyDownDegrees = 3.5f;
 
-	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look at him, so that he sees his fingers on the frets */
+	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look away from him, as in his arms (G-358) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewAt = FVector(60.0, 33.0, -47.0);
+	FVector ViewAt = FVector(50.0, 42.0, -44.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewNeck = FVector(0.05, -0.97, 0.2);
+	FVector ViewNeck = FVector(0.1, -0.94, 0.3);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewFace = FVector(-0.65, 0.0, 0.75);
+	FVector ViewFace = FVector(1.0, 0.0, 0.1);
 	/** The same as the others see it, from the middle of his body: the bowl before the right half of his belly, the neck to the left and a little up */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsAt = FVector(20.0, 25.0, -12.0);
+	FVector ArmsAt = FVector(22.0, 38.0, -4.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsNeck = FVector(0.16, -0.96, 0.22);
+	FVector ArmsNeck = FVector(0.1, -0.93, 0.34);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsFace = FVector(0.95, 0.0, 0.3);
+	FVector ArmsFace = FVector(1.0, 0.0, 0.05);
 	/** Where the right hand strikes: above the bowl's end, off the strings (cm); how far it goes across them; which way its thumb leans to the neck */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector2D StrikeAt = FVector2D(25.0, 2.6);
@@ -145,6 +163,37 @@ private:
 	void MoveHands(float DeltaSeconds);
 	/** Where the bağlama is, from his eyes or from the middle of his body */
 	FTransform HeldAt(bool bOwnView) const;
+	/** The same in the space of his mesh, and it goes along with his chest: he walks, leans and ducks with it (G-358) */
+	FTransform HeldInMesh() const;
+	/** What his chest has moved from its place in the rest pose (space of the mesh), eased */
+	FTransform Lean = FTransform::Identity;
+	/** Own view: the steps, seen in it (cm) */
+	FVector Sway = FVector::ZeroVector;
+	double StepPhase = 0.0;
+	void FollowBody(float DeltaSeconds);
+
+	// ---- G-358, server: it stays where he puts it
+	/** Puts it down for him: where he looks (bWish), before his feet, where he last stood; in no place at all, where it came from */
+	void PutDown(const ACH_Prisoner* Who, bool bWish);
+	/** Flat on its back on this ground, the strings up, whichever way it fits */
+	bool LayAt(const FVector& Ground, double LookYaw, const AActor* Who);
+	/** Upright against this wall */
+	bool LeanAt(const FHitResult& Wall, const AActor* Who);
+	bool Rest(const FTransform& At, class UPrimitiveComponent* On, const AActor* Who);
+	bool GroundBelow(const FVector& From, double Down, const AActor* Who, FHitResult& Out) const;
+	/** What it lies on has gone (a ship sailed, a cart drove off): down to the ground, or home */
+	void CheckRest();
+	FTransform Home;
+	FVector LastFeet = FVector::ZeroVector;
+	bool bStood = false;
+	TWeakObjectPtr<class UPrimitiveComponent> RestsOn;
+	FVector RestsOnAt = FVector::ZeroVector;
+	float RestTimer = 0.f;
+	UPROPERTY(ReplicatedUsing = OnRep_Resting)
+	FRYRestPlace Resting;
+	UFUNCTION()
+	void OnRep_Resting();
+
 	int32 LastNote = 0;
 	double LastNoteAt = -100.0;
 	/** Bağlama, eased: how far along the neck the left hand is and across which string, on which side of the strings the right one */

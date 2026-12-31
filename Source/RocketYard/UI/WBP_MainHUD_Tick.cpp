@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Activities/Instrument.h"
 #include "UI/RYKit.h"
 #include "UI/WBP_Guide.h"
 #include "UI/RYScrapStyle.h"
@@ -173,6 +174,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const ACH_Prisoner* TactilePrisoner = Cast<ACH_Prisoner>(PC->GetPawn());
 			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
 			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
+			const bool bInstrument = bWorkingStation && ARYInstrument::InArms(TactilePrisoner); // G-358: he walks about with it; of what he looks at he may only use a door, a switch ..
 			const IRYTactileStation* Worked = bWorkingStation ? Cast<IRYTactileStation>(LocalTactile->GetActiveStation()) : nullptr;
 			const auto Show = [](UWidget* Widget, bool bShown)
 			{
@@ -194,7 +196,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			Show(CashBox, Screen != ERYStationScreen::Nothing);
 			bAtGameTable = Screen != ERYStationScreen::Whole; // G-174: the tool dock hides itself
 
-			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
+			if (!bShowPrompt && !bIsInventoryOpen && (!bWorkingStation || bInstrument) && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
 				if (UWorld* World = GetWorld())
 				{
@@ -222,7 +224,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					{
 						if (AActor* HitActor = Hit.GetActor())
 						{
-							if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass()))
+							if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass())
+								&& (!bInstrument || IInteractableInterface::Execute_GetUseKind(HitActor, PC->GetPawn(), Hit) == ERYUse::Use))
 							{
 								if (const ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
 								{
@@ -330,7 +333,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			// G-114: at a station and with the bag open its place belongs to their panel
 			const APC_PrisonerController_K2* MyPC = Cast<APC_PrisonerController_K2>(PC);
 			const bool bFind = MyPC && MyPC->IsFindChoiceOpen(); // G-174: [E] answers that first
-			const bool bKeys = bShowPrompt && !bWorkingStation && !bIsInventoryOpen && !bFind;
+			const bool bKeys = bShowPrompt && (!bWorkingStation || bInstrument) && !bIsInventoryOpen && !bFind;
 			InteractCardRoot->SetVisibility(bKeys ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 			const float Ring = bShowMatRow || bForceBarOnly ? MatProgress : 0.f;
 			const FVector2D HudSize = MyGeometry.GetLocalSize();
