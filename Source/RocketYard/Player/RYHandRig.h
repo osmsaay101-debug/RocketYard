@@ -12,11 +12,21 @@ struct FRYFingers
 	ERYHandPose Pose = static_cast<ERYHandPose>(0);
 	ERYHandPose Next = static_cast<ERYHandPose>(0);
 	float Mix = 0.f; // 0 = Pose, 1 = Next
+	/** G-353: only this finger goes to Next (1 the index .. 4 the little one), the others keep Pose; below 0: all of them */
+	int32 Only = INDEX_NONE;
 
 	FRYFingers() = default;
 	FRYFingers(ERYHandPose Only) : Pose(Only), Next(Only) {}
 	FRYFingers(ERYHandPose From, ERYHandPose To, float InMix) : Pose(From), Next(To), Mix(InMix) {}
-	bool IsSameKind(const FRYFingers& Other) const { return Pose == Other.Pose && Next == Other.Next; }
+	bool IsSameKind(const FRYFingers& Other) const { return Pose == Other.Pose && Next == Other.Next && Only == Other.Only; }
+};
+
+/** G-353: a hand at something it plays: the thing's own frame where the hand has it (+Z towards the thumb, +X its front) and the fingers. The own view
+ *  (URYFirstPersonHands::HoldSmall) and the body everybody sees (FRYAnimInputs::PlayAt) lay the same hand */
+struct FRYHandAt
+{
+	FTransform Thing;
+	FRYFingers Fingers;
 };
 
 /**
@@ -75,6 +85,9 @@ struct ROCKETYARD_API FRYHandRig
 	/** The fist closes round a shaft: Shaft runs towards the thumb, the fingers point as much as possible along Fingers.
 	 *  When the two are nearly the same direction the fingers lead, so that the hand never spins. */
 	FQuat TurnOnShaft(int32 Side, const FRYFingers& Hold, const FVector& Shaft, const FVector& Fingers) const;
+
+	/** G-353: how far the tip of a finger lies from the middle of the held thing, along its axis to the thumb (cm) */
+	double TipAlong(int32 Side, const FRYFingers& Hold, int32 Finger) const;
 
 	/** G-126: the turn of the hand that holds a small thing in Pose, when the thing itself is turned like this (+Z its axis, +X its front) */
 	static FQuat TurnHolding(int32 Side, ERYHandPose Pose, const FQuat& Thing);

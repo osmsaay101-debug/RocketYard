@@ -216,6 +216,7 @@ namespace RYAnim
 		// G-102: the fist's own frame in the bone of the hand (+Z towards the thumb, +X along the fingers)
 		FTransform Fist[2];
 		bool bFist = false;
+		FRYHandRig HandRig; // G-353; not valid: a body with the old hands
 		float KneeDrop = 0.f;
 	};
 
@@ -431,6 +432,11 @@ private:
 		float Slide = 0.f;
 		float Steer = 0.f;
 	} SeatHold;
+	// G-353, the hands at an instrument; kept while they go back
+	TArray<FCompactPoseBoneIndex, TInlineAllocator<FRYHandRig::NumTurns>> FingerIndex[2]; // five fingers, three each
+	FRYHandAt PlayAt[2];
+	FQuat PlayTurns[2][FRYHandRig::NumTurns];
+	float PlayWeight = 0.f;
 	/** G-124: kept while the pose fades out */
 	float SeatScrub = 0.f;
 	static bool IsGym(ERYAnimState State) { return State == ERYAnimState::GymPullUp || State == ERYAnimState::GymDips || State == ERYAnimState::GymBench; }
@@ -453,7 +459,7 @@ private:
 	void ApplyHold(FPoseContext& Out) const;
 	void ApplyToolPlace(FPoseContext& Out) const;
 	/** Two-bone arm: the wrist goes to WristCS, the elbow stays on the side where the pose has it */
-	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const;
+	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp, const FVector* Pole = nullptr) const;
 	void ApplyAim(FPoseContext& Out) const;
 	void ApplyHeadYaw(FPoseContext& Out) const;
 	void UpdatePush(float DeltaTime);
@@ -464,6 +470,9 @@ private:
 	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
 	void UpdateSeatHold();
 	void ApplySeatHold(FPoseContext& Out) const;
+	void UpdatePlay(float DeltaTime, bool bAllowed);
+	/** G-353: both hands on what he plays, with the fingers the note wants */
+	void ApplyPlay(FPoseContext& Out) const;
 	/** G-126: the clip has the hand at the lips of a man who stands still: it goes along with the head */
 	void ApplySmokeDraw(FPoseContext& Out) const;
 	/** G-161: a big belly pushes the hanging arms aside */
@@ -617,6 +626,15 @@ void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesConte
 		for (int32 R = 0; R < 3; ++R)
 		{
 			PalmIndex[H][R] = CompactOf(FName(*(Config.Hands[H].ToString() + Roots[R])));
+		}
+		static const TCHAR* const Fingers[FRYHandRig::NumFingers] = { TEXT("Thumb"), TEXT("Index"), TEXT("Middle"), TEXT("Ring"), TEXT("Pinky") };
+		FingerIndex[H].Reset();
+		for (int32 F = 0; F < FRYHandRig::NumFingers; ++F)
+		{
+			for (int32 J = 0; J < 3; ++J)
+			{
+				FingerIndex[H].Add(CompactOf(FName(*FString::Printf(TEXT("%s%s%d"), *Config.Hands[H].ToString(), Fingers[F], J + 1))));
+			}
 		}
 		if (HandIndex[H].IsValid())
 		{
@@ -1160,6 +1178,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	}
 	OverlayTime += DeltaTime;
 	HoldWeight = FMath::FInterpConstantTo(HoldWeight, In.bHold && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 6.f);
+	UpdatePlay(DeltaTime, bOverlayAllowed || Current == ERYAnimState::SitStool); // G-353
 	if (In.bToolPlaced)
 	{
 		ToolPlace = In.ToolPlace; // kept while the arms come back
@@ -1514,7 +1533,7 @@ void FAnimNode_RYCharacter::KeepHandsAboveGround(FPoseContext& Out) const
 	}
 }
 
-void FAnimNode_RYCharacter::PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const
+void FAnimNode_RYCharacter::PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp, const FVector* Pole) const
 {
 	const FCompactPoseBoneIndex ArmParent = Out.Pose.GetParentBoneIndex(ArmIndex[H]);
 	const FTransform ParentCS = ArmParent.IsValid() ? RYAnim::ComponentSpace(Out.Pose, ArmParent) : FTransform::Identity;
@@ -1530,6 +1549,10 @@ void FAnimNode_RYCharacter::PutHand(FPoseContext& Out, int32 H, const FVector& W
 	if (Bend.SizeSquared() < 1.0)
 	{
 		Bend = bElbowUp ? FVector::UpVector : FVector::DownVector;
+	}
+	if (Pole)
+	{
+		Bend = *Pole;
 	}
 	AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Elbow.GetLocation() + Bend.GetSafeNormal() * 40.0, WristCS, false, 1.0, 1.0);
 	Hand.SetRotation(TurnCS);
@@ -1977,6 +2000,58 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 	}
 }
 
+void FAnimNode_RYCharacter::UpdatePlay(float DeltaTime, bool bAllowed)
+{
+	const FRYAnimInputs& In = Proxy->Inputs;
+	const bool bPlays = In.bPlays && bAllowed && Proxy->Config.HandRig.IsValid();
+	const bool bFresh = PlayWeight <= 0.001f;
+	PlayWeight = FMath::FInterpConstantTo(PlayWeight, bPlays ? 1.f : 0.f, DeltaTime, 4.f);
+	if (!bPlays)
+	{
+		return;
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		PlayAt[H] = In.PlayAt[H];
+		for (int32 I = 0; I < FRYHandRig::NumTurns; ++I)
+		{
+			const FQuat Goal = FRYHandRig::PoseTurn(H, PlayAt[H].Fingers, I);
+			PlayTurns[H][I] = bFresh ? Goal : FQuat::Slerp(PlayTurns[H][I], Goal, 1.f - FMath::Exp(-30.f * DeltaTime)).GetNormalized();
+		}
+	}
+}
+
+void FAnimNode_RYCharacter::ApplyPlay(FPoseContext& Out) const
+{
+	const FRYHandRig& Rig = Proxy->Config.HandRig;
+	const float A = FMath::SmoothStep(0.f, 1.f, PlayWeight) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	if (A <= 0.001f || !Rig.IsValid() || !HandIndex[0].IsValid() || !HandIndex[1].IsValid() || !ElbowIndex[0].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		const FRYHandRig::FSide& Side = Rig.Sides[H];
+		const FQuat Turn = FRYHandRig::TurnHolding(H, PlayAt[H].Fingers.Pose, PlayAt[H].Thing.GetRotation());
+		const FVector Wrist = PlayAt[H].Thing.GetLocation() - Turn.RotateVector(FRYHandRig::HoldCentre(H, PlayAt[H].Fingers));
+		const FTransform Hand = RYAnim::ComponentSpace(Out.Pose, HandIndex[H]);
+		const FVector Pole = H == FRYHandRig::Left ? FVector(0.45, -0.35, -0.82) : FVector(-0.75, -0.55, -0.35); // the body looks along +Y, its left is +X
+		PutHand(Out, H, FMath::Lerp(Hand.GetLocation(), Wrist, static_cast<double>(A)), FQuat::Slerp(Hand.GetRotation(), (Turn * Rig.Ref[Side.Hand].GetRotation()).GetNormalized(), A), false, &Pole);
+		for (int32 F = 0; F < FRYHandRig::NumFingers; ++F)
+		{
+			for (int32 J = 0; J < 3; ++J)
+			{
+				if (const FCompactPoseBoneIndex Bone = FingerIndex[H][F * 3 + J]; Bone.IsValid())
+				{
+					const FQuat Up = Rig.Ref[J == 0 ? Side.Hand : Side.Finger[F][J - 1]].GetRotation();
+					const FQuat Bent = (Up.Inverse() * PlayTurns[H][F * 3 + J] * Rig.Ref[Side.Finger[F][J]].GetRotation()).GetNormalized();
+					Out.Pose[Bone].SetRotation(FQuat::Slerp(Out.Pose[Bone].GetRotation(), Bent, A).GetNormalized());
+				}
+			}
+		}
+	}
+}
+
 void FAnimNode_RYCharacter::ApplySmokeDraw(FPoseContext& Out) const
 {
 	constexpr int32 Draw = static_cast<int32>(ERYAnimOverlay::SmokeDraw);
@@ -2333,6 +2408,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
 	ApplySeatHold(Output);
+	ApplyPlay(Output);
 	ApplySmokeDraw(Output);
 	KeepHandsAboveGround(Output);
 }
@@ -2447,6 +2523,10 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	if (const USkeletalMesh* Body = SitDrive.Anim ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr)
 	{
 		Config.bFist = FRYHandRig::BodyGrip(Body, Config.Fist[0], FRYHandRig::Left) && FRYHandRig::BodyGrip(Body, Config.Fist[1], FRYHandRig::Right);
+		if (Config.bFist)
+		{
+			Config.HandRig.Init(Body->GetRefSkeleton());
+		}
 		// The clip's hand lies on Koca's knee; Zargana's and the shared body's are thinner
 		Config.KneeDrop = Body->GetFName() == TEXT("SK_Zargana") || Body->GetFName() == TEXT("SK_Av_Body") ? 5.f : 0.f;
 	}

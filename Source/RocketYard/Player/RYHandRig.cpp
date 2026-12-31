@@ -119,7 +119,7 @@ FQuat FRYHandRig::PoseTurn(int32 Side, const FRYFingers& Fingers, int32 Index)
 {
 	const float (&Q)[4] = Data(Side, Fingers.Pose).Finger[Index];
 	const FQuat Turn = FQuat(Q[0], Q[1], Q[2], Q[3]).GetNormalized();
-	if (Fingers.Mix <= 0.f || Fingers.Next == Fingers.Pose)
+	if (Fingers.Mix <= 0.f || Fingers.Next == Fingers.Pose || (Fingers.Only >= 0 && Fingers.Only != Index / 3))
 	{
 		return Turn;
 	}
@@ -178,6 +178,19 @@ FQuat FRYHandRig::TurnLying(int32 Side, const FRYFingers& Hold, const FVector& P
 {
 	const FVector Along = FVector::VectorPlaneProject(Fingers, Palm).GetSafeNormal();
 	return TurnHolding(Side, Hold.Pose, BasisZX(Side == Right ? FVector::CrossProduct(Palm, Along) : FVector::CrossProduct(Along, Palm), Along));
+}
+
+double FRYHandRig::TipAlong(int32 Side, const FRYFingers& Hold, int32 Finger) const
+{
+	const FSide& S = Sides[Side];
+	FQuat Chain = FQuat::Identity;
+	FVector At = Ref[S.Finger[Finger][0]].GetLocation() - Ref[S.Hand].GetLocation();
+	for (int32 i = 1; i < 4 && S.Finger[Finger][i] != INDEX_NONE; ++i)
+	{
+		Chain = Chain * PoseTurn(Side, Hold, Finger * 3 + i - 1);
+		At += Chain.RotateVector(Ref[S.Finger[Finger][i]].GetLocation() - Ref[S.Finger[Finger][i - 1]].GetLocation());
+	}
+	return (At - HoldCentre(Side, Hold)) | HoldAxis(Side, Hold);
 }
 
 FQuat FRYHandRig::TurnHolding(int32 Side, ERYHandPose Pose, const FQuat& Thing)
