@@ -36,6 +36,7 @@
 #include "Activities/DormFixture.h"
 #include "Activities/GymBag.h"
 #include "Activities/GymStation.h"
+#include "Activities/Instrument.h"
 #include "Activities/SeatedGameTable.h"
 #include "Activities/ArmWrestleTable.h"
 #include "TimerManager.h"
@@ -101,6 +102,14 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{
 		return; // both hands hold it; G-177: it is slapped with the left button only (UCOMP_PrisonerTools::HandlePrimaryUse)
+	}
+	if (ARYInstrument::InArms(Prisoner()))
+	{
+		if (ERYUse Use; !IsWindowOpen() && FindUse(Use) && Use == ERYUse::Use)
+		{
+			Server_TryInteract(false); // G-358: a door, a switch: the bağlama stays in his arms
+		}
+		return;
 	}
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
 	{
@@ -1025,9 +1034,15 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	// G-94. Who: only the caller's own body. How far: the server's own trace, seat and hands (FindUse), nothing from the client but
 	// the key. How often: every thing below keeps its own clock.
 	ERYUse Use;
-	if (FindUse(Use) && RYUseKeys::IsHoldKey(Use) != bHoldKey)
+	const bool bFound = FindUse(Use);
+	if (bFound && RYUseKeys::IsHoldKey(Use) != bHoldKey)
 	{
 		return; // the wrong key for it
+	}
+	const bool bInstrument = ARYInstrument::InArms(Prisoner());
+	if (bInstrument && (!bFound || Use != ERYUse::Use))
+	{
+		return; // G-358: his arms are full
 	}
 
 	if (ACaveHopper* Hopper = Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
@@ -1123,7 +1138,7 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 			// finds both itself. How far: the server's own trace above (InteractRange). How often: ReachAnimInterval on the
 			// server's clock; unreliable, because a lost one costs nothing.
 			const double Now = GetWorld()->GetTimeSeconds();
-			if (Now >= NextReachTime && !Prisoner()->IsSeated() && !Prisoner()->GetCarriedActor())
+			if (Now >= NextReachTime && !Prisoner()->IsSeated() && !Prisoner()->GetCarriedActor() && !bInstrument)
 			{
 				const ERYHandGesture Gesture = IInteractableInterface::Execute_GetHandGesture(HitActor, Prisoner(), HitResult);
 				if (Gesture != ERYHandGesture::None)

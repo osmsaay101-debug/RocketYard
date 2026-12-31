@@ -1,5 +1,6 @@
 // ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
 #include "Player/CH_Prisoner.h"
+#include "Activities/Instrument.h"
 #include "Camera/CameraComponent.h"
 #include "Activities/DormFixture.h"
 #include "Activities/SeatedGameTable.h"
@@ -436,7 +437,7 @@ void ACH_Prisoner::HandleGuideKey()
 
 void ACH_Prisoner::HandleTogglePauseMenu()
 {
-	if (TactileComponent && TactileComponent->GetActiveStation())
+	if (TactileComponent && TactileComponent->GetActiveStation() && !ARYInstrument::InArms(this)) // G-358: the bağlama is something he carries
 	{
 		TactileComponent->LocalRequestEnd(); // G-15: [Esc] steps back from the station first
 		return;

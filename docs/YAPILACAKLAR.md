@@ -1668,23 +1668,23 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Kamera hareket ediyor, başa sararken atlama yok.
     - [x] Yeni kayıt oyunun açılış ekranında oynuyor, resme bakıldı.
 
-- [ ] **G-358** Bağlamanın telleri karşıya baksın, bilek bükülmesin; eldeyken yürünsün, istenen yere bırakılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-358-baglama-yuru
+- [x] **G-358** Bağlamanın telleri karşıya baksın, bilek bükülmesin; eldeyken yürünsün, istenen yere bırakılsın — ✅ 2026-12-31 · Kişi 3 · e38c09d2 · PR #282
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/Instrument.*`, `Animation/RYCharacterAnimInstance.*`, `Player/RYFirstPersonHands.*`, `Player/COMP_PrisonerInteraction.*`, `docs/TUSLAR.md`
   - **Sorun:** (2026-12-31, kullanıcı) Bağlama eldeyken klavye yukarı bakıyor, bilek bu yüzden defalarca bükülüyor. Bağlamayı alınca yürünmüyor, yalnız alındığı yere dönüyor.
   - **Yapılacak:** Klavye ve teller karşıya bakar, ön kol, bilek ve el tek çizgiye yakın durur (kendi görüşü, ayna, dışarısı). Bağlama eldeyken yürünür. [Q] bağlamayı bakılan yere yatırır ya da duvara dayar; yeri sunucu seçer.
   - **Bitti sayılır:**
-    - [ ] Kendi görüşünde, aynada ve dışarıdan teller karşıya bakıyor, bilek doğal; resimlerle bakıldı.
-    - [ ] Bağlama eldeyken yürünüyor; başka oyuncuda da kucakta kalıyor.
-    - [ ] Yere ve duvara bırakılıyor, oradan yeniden alınıyor; iki makinede de aynı yerde.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Kendi görüşünde, aynada ve dışarıdan teller karşıya bakıyor, bilek doğal; resimlerle bakıldı.
+    - [x] Bağlama eldeyken yürünüyor; başka oyuncuda da kucakta kalıyor.
+    - [x] Yere ve duvara bırakılıyor, oradan yeniden alınıyor; iki makinede de aynı yerde.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-359** Maden gardiyanı asansörün arkasında sıkışmasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-359-maden-gardiyani
+- [x] **G-359** Maden gardiyanı asansörün arkasında sıkışmasın — ✅ 2026-12-31 · Kişi 3 · eeba4b98 · PR #281
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol_Turns.cpp`, `WorkStations/DailyCave.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "madendeki gardiyan asansörün arkasında hapsoluyor hareket edemiyor". Oyun kaydında da görünüyor: gürültüye gidince kabinin arkasına geçiyor, oradan tünele ve mola yerine dönemiyor.
   - **Yapılacak:** Salondayken kabinin çevresinden dolaşan bir yol izler. Yine de ilerleyemezse kimse bakmazken yoluna geri konur.
   - **Bitti sayılır:**
-    - [ ] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-360** Azgın matkap "Darbeli Matkap" olsun, delerken ucu taşın içine ilerlesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-360-darbeli-matkap
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_CaveOddities.*`, `WorkStations/RockDrill.*`
@@ -1704,6 +1704,37 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Düşünce kütük yuvarlanıp duruyor ya da denize gidiyor; duran kütüğe yeniden çıkılıyor.
     - [ ] İki kişi birlikte yürüyor, iki ekranda aynı görünüyor.
     - [ ] Elde taşıma eskisi gibi.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-362-misir-arabasi
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** yeni mısır arabası kuralları ve modeli, `WorkStations/FarmCropPlot.*`
+  - **Sorun:** (2026-12-31, kullanıcı) Mısır toplama hep aynı. Önerilen mısır arabasını beğendi, ama biçilen mısırın ertesi gün yeniden boy atması saçma olurdu: "Böyle yap. Koçan sıyıran arabayı yapar, dener ve ana koda alırım".
+  - **Yapılacak:** Tarlanın kenarında itmeli bir araba durur. Mısır biçmez, yalnızca koçan sıyırır; saplar eğilip yeniden doğrulur. Koçanlar tel kafeste birikir, sol tıkla namludan püskürtülür. Sepete ya da tuktuka giren sayılır, ıskalayan yerde kalır. Kafes fazla dolarsa patlar. Köstebek yutulup fırlatılır, taş sıkışırsa tekmelenir, altın koçan parlayarak uçar, vurulan gardiyan peşe düşer. Sıyrılan sıra ertesi güne kadar koçan vermez. Elle toplama aynen kalır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Araba sürülüyor, koçan sıyırıyor; püskürtülen koçan sepete ve tuktuka giriyor.
+    - [ ] Kafes dolunca patlıyor; sıyrılan yer o gün boş, ertesi gün yeniden dolu.
+    - [ ] İki oyuncuda da aynı görünüyor.
+    - [ ] Elle mısır toplama eskisi gibi çalışıyor.
+
+- [ ] **G-363** Dansöz gemisi: podyum ring olsun, dans ve dövüş sırayla gelsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-363-podyum-ring
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/ClubStage.*`, yeni maç kuralları ve tablosu, `Tools/Blender/build_ship_club_g50.py`
+  - **Sorun:** (2026-12-31, kullanıcı) "dövüş ringini dansöz gemisine koysak iki konsepti nasıl birleştirebiliriz". Üç yoldan "Podyum ring olsun" seçildi.
+  - **Yapılacak:** Önce 3B taslak gösterilir, kullanıcı onaylamadan oyuna bir şey konmaz. Onaydan sonra: iki oyuncu sahne kenarındaki eldivenleri alınca müzik kesilir, dansöz kenara çekilir, podyumun çevresine ipler iner. Dayı hakemdir. Podyumdan düşen ya da yere serilip kalkamayan raundu kaybeder, iki raundu alan kazanır; can yok. Raunt arasında dansöz raunt tabelasıyla dolaşır. Seyircinin attığı para birikir, kazanan alır. Rakip yoksa dayı dövüşür. Sonucu sunucu hesaplar, sayılar tabloda.
+  - **Bitti sayılır:**
+    - [ ] Taslak gösterildi, kullanıcı onayladı.
+    - [ ] İki oyuncu dövüşüyor, düşen kaybediyor, ortadaki para kazanana geçiyor; iki ekranda aynı görünüyor.
+    - [ ] Tek oyuncu dayıyla dövüşebiliyor.
+    - [ ] Maç bitince dans, para atma, oturma ve bar eskisi gibi.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-364** Yükleme ekranı: oyun donmasın, mahkûm çetelesi (4 dikey 1 yatay çizgi) zaman çubuğu olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-364-yukleme-ekrani
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** yeni `UI/RYLoadingScreen.*`, yeni `Content/UI/Loading/`, `RocketYard.Build.cs`
+  - **Sorun:** (2026-12-31, kullanıcı) "şu anda bir yükleme ekranı yok, tuşlara basınca donuyor. Donmasın, yükleme ekranına geçsin; yükleme ekranında da zaman çubuğu olarak 4 dikey 1 yatay çizgi animasyonu olsun". Mahkûmların gün sayarken çizdiği çetele eskiden mini oyun aşamalarında kullanılmıştı.
+  - **Yapılacak:** Harita değişirken hücre duvarı görünür, çentikler duvara kazınır. Dört dikey çizgi yükleme süresince ilerler, yatay çizgi ancak yükleme gerçekten bitince çekilir, sonra ekran açılır. Süre her haritanın bir önceki yüklemesinden öğrenilir. Yeni oyun, kayıtlı oyun, odaya katılma, menüye dönüş ve yeniden oynamada çalışır.
+  - **Bitti sayılır:**
+    - [ ] Menüden oyuna girerken ve menüye dönerken ekran donmuyor, çentikler yükleme sürerken ilerliyor.
+    - [ ] Yatay çizgi yükleme bitince çekiliyor, ekran yumuşakça açılıyor.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
