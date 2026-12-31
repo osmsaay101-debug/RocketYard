@@ -10,6 +10,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/CornCart.h"
 #include "Player/COMP_Stamina.h"
 #include "Animation/RYRagdoll.h"
 
@@ -72,8 +73,8 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 		// G-45: the hopper of the mine cart is heavy
 		const ACaveHopper* Hopper = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
-		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner) // G-52: heavy finds
-			* ARocketChair::PaceOf(Prisoner) * ARocketCargo::PaceOf(Prisoner); // G-53, G-218
+		return FMath::Min(ACornCart::SpeedCap(Prisoner), Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner) // G-52: heavy finds
+			* ARocketChair::PaceOf(Prisoner) * ARocketCargo::PaceOf(Prisoner)); // G-53, G-218; G-362: with the corn cart
 	}
 	return Base;
 }

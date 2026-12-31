@@ -502,6 +502,9 @@ public:
 
 	const ACH_Prisoner* GetPuller() const { return Puller; }
 
+	/** G-362, server: the corn cart takes the cob, and none grows here again before the next day. False: there is none, or it is in a hand */
+	bool StripUntilTomorrow();
+
 	/** G-341: a mole hangs on: what it does, and how far the cob is his (0..1) */
 	ERYTugBeat GetTug() const { return static_cast<ERYTugBeat>(Tug); }
 	float GetRope() const { return Bend / 255.f; }
@@ -537,6 +540,8 @@ private:
 	/** Server: the cob is gone until it has grown again */
 	void PickCob();
 	float RegrowTimer = 0.f;
+	/** G-362, server: the day on which the cart stripped it */
+	int32 StrippedOn = INDEX_NONE;
 	/** G-06: the cob state last shown, so a picked cob shakes the corn around it once */
 	bool bShownRipe = true;
 
@@ -837,4 +842,7 @@ private:
 	/** G-159: the others see where somebody runs through the corn (every machine with a screen) */
 	void ShakeFor(const ACH_Prisoner* Prisoner);
 	double NextShake = 0.0;
+
+	/** G-362: the corn bends before the cart too */
+	TWeakObjectPtr<const class ACornCart> CartHere;
 };

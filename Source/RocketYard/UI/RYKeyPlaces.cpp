@@ -35,6 +35,7 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/CornCart.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishScale.h"
@@ -194,6 +195,7 @@ bool AFishScale::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { r
 bool AQuotaDropoffActor::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::InReach(DropoffMesh, OutPlace); }
 bool ACornStalkHarvestActor::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(DroopingCobMesh, OutPlace); }
 
+bool ACornCart::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { OutPlace = GetActorTransform().TransformPosition(FVector(-100.0, 0.0, 98.0)); return true; } // between its grips
 bool ATuktuk::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
 {
 	if (Now_.Stand != ETuktukStand::Wheels)
