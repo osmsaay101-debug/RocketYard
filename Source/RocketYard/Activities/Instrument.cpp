@@ -491,12 +491,12 @@ void ARYInstrument::PutDown(const ACH_Prisoner* Who, bool bWish)
 				return;
 			}
 		}
-		if (GroundBelow(Middle, 260.0, Who, Hit) && LayAt(Hit.ImpactPoint, Yaw, Who))
+		if (GroundBelow(Middle, 260.0, Who, Hit) && LayAt(Hit.ImpactPoint, Yaw, Who, true))
 		{
 			return;
 		}
 	}
-	if (bStood && GroundBelow(LastFeet + FVector(0.0, 0.0, 40.0), 120.0, Who, Hit) && LayAt(Hit.ImpactPoint, 0.0, Who))
+	if (bStood && GroundBelow(LastFeet + FVector(0.0, 0.0, 40.0), 120.0, Who, Hit) && LayAt(Hit.ImpactPoint, 0.0, Who, true))
 	{
 		return; // he fell into the sea with it
 	}
@@ -511,7 +511,7 @@ bool ARYInstrument::GroundBelow(const FVector& From, double Down, const AActor* 
 		&& !Cast<APawn>(Out.GetActor()) && !USeaWaterLibrary::IsPointInWater(this, Out.ImpactPoint + FVector(0.0, 0.0, 3.0));
 }
 
-bool ARYInstrument::LayAt(const FVector& Ground, double LookYaw, const AActor* Who)
+bool ARYInstrument::LayAt(const FVector& Ground, double LookYaw, const AActor* Who, bool bUnderHim)
 {
 	using namespace InstrumentLocal;
 	for (const double Turn : { -90.0, 90.0, -45.0, 45.0, 0.0, 180.0, 135.0, -135.0 }) // the neck to his left, as he had it
@@ -526,7 +526,7 @@ bool ARYInstrument::LayAt(const FVector& Ground, double LookYaw, const AActor* W
 		}
 		const FVector A = Bowl.ImpactPoint + Bowl.ImpactNormal * BowlDeep, B = Head.ImpactPoint + Head.ImpactNormal * HeadDeep;
 		const FVector Neck = (B - A).GetSafeNormal();
-		if (Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, FVector::UpVector).ToQuat(), A - Neck * BowlAlong), Bowl.GetComponent(), Who))
+		if (Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, FVector::UpVector).ToQuat(), A - Neck * BowlAlong), Bowl.GetComponent(), bUnderHim ? Who : nullptr))
 		{
 			return true;
 		}
@@ -541,7 +541,7 @@ bool ARYInstrument::LeanAt(const FHitResult& Wall, const AActor* Who)
 	const FVector Out = Wall.ImpactNormal.GetSafeNormal2D();
 	const double Off = HeadAlong * Slope + HeadDeep + 0.4;
 	FHitResult Floor, Back;
-	if (!GroundBelow(Wall.ImpactPoint + Out * Off + FVector(0.0, 0.0, 5.0), 260.0, Who, Floor))
+	if (Cast<APawn>(Wall.GetActor()) || !GroundBelow(Wall.ImpactPoint + Out * Off + FVector(0.0, 0.0, 5.0), 260.0, Who, Floor))
 	{
 		return false;
 	}
@@ -554,7 +554,7 @@ bool ARYInstrument::LeanAt(const FHitResult& Wall, const AActor* Who)
 		return false;
 	}
 	const FVector Neck = (FVector::UpVector * FMath::Sqrt(1.0 - Slope * Slope) - Out * Slope).GetSafeNormal();
-	return Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, Out).ToQuat(), Floor.ImpactPoint + Out * (Off - Back.Distance) + FVector(0.0, 0.0, 1.5)), Floor.GetComponent(), Who);
+	return Rest(FTransform(FRotationMatrix::MakeFromZX(Neck, Out).ToQuat(), Floor.ImpactPoint + Out * (Off - Back.Distance) + FVector(0.0, 0.0, 1.5)), Floor.GetComponent(), nullptr);
 }
 
 bool ARYInstrument::Rest(const FTransform& At, UPrimitiveComponent* On, const AActor* Who)

@@ -175,8 +175,8 @@ private:
 	// ---- G-358, server: it stays where he puts it
 	/** Puts it down for him: where he looks (bWish), before his feet, where he last stood; in no place at all, where it came from */
 	void PutDown(const ACH_Prisoner* Who, bool bWish);
-	/** Flat on its back on this ground, the strings up, whichever way it fits */
-	bool LayAt(const FVector& Ground, double LookYaw, const AActor* Who);
+	/** Flat on its back on this ground, the strings up, whichever way it fits; bUnderHim: even between his feet */
+	bool LayAt(const FVector& Ground, double LookYaw, const AActor* Who, bool bUnderHim = false);
 	/** Upright against this wall */
 	bool LeanAt(const FHitResult& Wall, const AActor* Who);
 	bool Rest(const FTransform& At, class UPrimitiveComponent* On, const AActor* Who);
