@@ -1631,6 +1631,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-354** Maden: azgın matkap; sert taşı delerken zapt edilsin, kaçarsa yakalansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-354-azgin-matkap
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/DailyCave.*`, yeni matkap kuralları ve modeli
+  - **Sorun:** (2026-12-31, kullanıcı) Maden balık kadar eğlenceli değil. "Balık gibi mücadele" istedi, önerilen matkabı seçti: "Matkabı yap".
+  - **Yapılacak:** Madende eski, ağır, iki kollu bir kaya matkabı durur. Kazmanın zor kırdığı bazı büyük taşlar onunla delinir. Matkap teper ve kayar, oyuncu fareyle ters yöne bastırıp ucu parlayan çatlakta tutar. Arada azar: gaz kesilip sıkı tutulur, sakinleşince yeniden yüklenilir. Ekranda çubuk olmaz, hepsi titremeden, dumandan ve sesten anlaşılır. Kazanınca taş yarılır, fazladan maden çıkar. Kaybedince matkap elden kurtulur, tünelde zıplayarak kaçar, üstüne gidilip yakalanır. İki kişi tutunca kolaylaşır, tek başına da kazanılır. Kimsenin canı yanmaz, vagon raylarına girmez, kota kazmayla eskisi gibi dolar. Sayılar tabloda, sonucu sunucu hesaplar. Ses yalnız gerçek kayıttan olur (G-345).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca taş yarılıp fazladan maden veriyor.
+    - [ ] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
+    - [ ] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
