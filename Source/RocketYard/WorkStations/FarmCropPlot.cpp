@@ -2,6 +2,7 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "WorkStations/CaughtMole.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/CornCart.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_PrisonerWatch.h"
 #include "Player/RYFirstPersonHands.h"
@@ -1572,9 +1573,18 @@ void ACornStalkHarvestActor::Tick(float DeltaTime)
 	if (HasAuthority() && !bHasRipeCob)
 	{
 		RegrowTimer += DeltaTime;
+		if (RegrowTimer >= RegrowSeconds && StrippedOn != INDEX_NONE)
+		{
+			const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+			if (Island && Island->CurrentDay == StrippedOn)
+			{
+				RegrowTimer = 0.f; // G-362: only tomorrow
+			}
+		}
 		if (RegrowTimer >= RegrowSeconds)
 		{
 			RegrowTimer = 0.f;
+			StrippedOn = INDEX_NONE;
 			bHasRipeCob = true;
 			bYanked = false;
 			RefreshCobVisual();
@@ -1606,6 +1616,18 @@ void ACornStalkHarvestActor::PickCob()
 	SetGolden(false);
 	RefreshCobVisual();
 	ForceNetUpdate();
+}
+
+bool ACornStalkHarvestActor::StripUntilTomorrow()
+{
+	if (!HasAuthority() || !bHasRipeCob || bGripped)
+	{
+		return false;
+	}
+	PickCob();
+	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+	StrippedOn = Island ? Island->CurrentDay : INDEX_NONE;
+	return true;
 }
 
 // G-159: the pull, server ---------------------------------------------------------------------------------------------
@@ -2631,7 +2653,9 @@ bool ADenseCornfieldManager::IsInsideAvoidZone(float WorldX, float WorldY) const
 			return true;
 		}
 	}
-	return false;
+	// G-362: round the place of the corn cart
+	const FRYCornCartRules& Cart = FRYCornCartRules::Get();
+	return !Cart.Park.IsZero() && FMath::Square(WorldX - Cart.Park.X) + FMath::Square(WorldY - Cart.Park.Y) < FMath::Square(Cart.ParkClear);
 }
 
 ADenseCornfieldManager* ADenseCornfieldManager::Find(const UWorld* World)
@@ -2671,6 +2695,17 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(P.X, P.Y, P.Z, 1.f));
 		ShakeFor(*It);
 		++Slot;
+	}
+	// G-362: so does the corn cart, as far as there is room: its mouth and the middle of it
+	if (const ACornCart* Cart = CartHere.IsValid() ? CartHere.Get() : (CartHere = ACornCart::Find(World)).Get())
+	{
+		for (const FVector& P : { Cart->GetMouth(), Cart->GetActorLocation() })
+		{
+			if (Slot < MaxPushers)
+			{
+				Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot++), FLinearColor(P.X, P.Y, P.Z + 90.f, 1.f));
+			}
+		}
 	}
 	for (; Slot < MaxPushers; ++Slot)
 	{
@@ -2974,6 +3009,7 @@ void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
 		return;
 	}
 
+	ACornCart::Make(this); // G-362
 	const FVector Center = GetActorLocation();
 	FRandomStream Rng(FieldSeed + 31337);
 	FActorSpawnParameters Params;
