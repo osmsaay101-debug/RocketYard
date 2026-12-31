@@ -1650,6 +1650,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-356-baglama-ayna
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/Instrument.*`
+  - **Sorun:** (2026-12-31, kullanıcı) G-353'ten sonra: aynada bağlama yüzün önünde, havada duruyor; sapı yukarı bakıyor; kendi görüşünde ekranı kaplıyor. "Biraz gözükse yeter".
+  - **Yapılacak:** Ayna gövdedeki bağlamayı gösterir, göz önündeki yalnız oyuncunun kendi görüşünde çizilir. Sap daha yatık. Kendi görüşünde bağlama ekranın altında, az görünür.
+  - **Bitti sayılır:**
+    - [ ] Aynada ve dışarıdan bağlama kucakta, eller üstünde; resimlerle bakıldı.
+    - [ ] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
