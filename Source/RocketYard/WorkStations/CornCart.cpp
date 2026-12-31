@@ -1416,10 +1416,10 @@ void ACornCart::ShowHands()
 	const FTransform View = (*Eyes)->GetComponentTransform();
 	for (int32 Hand = 0; Hand < 2; ++Hand)
 	{
-		// The grips run along the cart: thumbs forward, palms from above
+		// As with a wheelbarrow: thumbs forward, palms inward, so that the hand goes on where the arm comes from
 		const double Side = Hand == FRYHandRig::Left ? -1.0 : 1.0;
-		const FVector Thumb = View.InverseTransformVectorNoScale(Seen.TransformVectorNoScale(FVector(1.0, 0.0, 0.0)));
-		const FVector Palm = View.InverseTransformVectorNoScale(Seen.TransformVectorNoScale(FVector(0.0, -0.35 * Side, -0.94)));
+		const FVector Thumb = View.InverseTransformVectorNoScale(Seen.TransformVectorNoScale(FVector(0.93, 0.0, 0.36)));
+		const FVector Palm = View.InverseTransformVectorNoScale(Seen.TransformVectorNoScale(FVector(0.0, -Side, 0.0)));
 		Hands->HoldSmall(Hand, ERYHandPose::Grip, FTransform(FRotationMatrix::MakeFromZX(Thumb, Palm).ToQuat(), View.InverseTransformPositionNoScale(Seen.TransformPosition(Grips * FVector(1.0, Side, 1.0)))), true);
 	}
 }

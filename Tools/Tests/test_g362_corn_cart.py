@@ -81,7 +81,8 @@ def walk(k, far, yaw=None):
 
 def side_pic(k, name, d=260, up=150):
     p, f, r = cart(k).get_actor_location(), fwd(k), cart(k).get_actor_right_vector()
-    T.capture(k, p + r * d + f * 120 + V(0, 0, up), p + V(0, 0, 70), name)
+    corn = list(T.actors(k, unreal.DenseCornfieldManager)) + list(T.actors(k, unreal.CornStalkHarvestActor))
+    T.capture(k, p + r * d + f * 120 + V(0, 0, up), p + V(0, 0, 70), name, corn)  # without the corn: it would stand before the lens
 
 
 def c_row():
@@ -152,7 +153,7 @@ def bring_guard():
 
 def c_guard():
     T.check("the guard's hat flies on both machines", cart(0).debug_count_hats() == 1 and cart(1).debug_count_hats() == 1, "%d / %d" % (cart(0).debug_count_hats(), cart(1).debug_count_hats()))
-    T.check("... and he is after him", S["guard"].get_editor_property("b_is_alerted"))
+    T.check("... and he is after him", S["guard"].get_editor_property("is_alerted"))
 
 
 def guard_away():
@@ -176,11 +177,33 @@ def corn_on_ground():
     return len([o for o in T.actors(0, unreal.CaveOddity) if (o.get_actor_location() - p).length() < 1500 and o != S.get("basket")])
 
 
+def ripe():
+    p = cart().get_actor_location()
+    a = [s for s in T.actors(0, unreal.CornStalkHarvestActor) if s.get_editor_property("has_ripe_cob")]
+    return sorted(a, key=lambda s: -(s.get_actor_location() - p).length())
+
+
+def pick_by_hand():
+    s = S["stalk"] = ripe()[0]
+    me = srv(1)
+    me.set_actor_location(s.get_actor_location() + V(95, 0, 110), False, True)
+    look(1, M.find_look_at_rotation(me.get_actor_location() + V(0, 0, 60), s.get_actor_location() + V(0, 0, 110)))
+
+
+def client_comes():
+    L.call_later(T.pawn(1).get_component_by_class(unreal.COMP_PrisonerCarry), "Server_DropHeld", 0.0)  # the cob he pulled off
+    srv(1).set_actor_location(cart().get_actor_location() - fwd() * 170 + cart().get_actor_right_vector() * 130 + V(0, 0, 110), False, True)
+
+
 steps = [
     (9.0, s_setup), (0.6, lambda: T.shot(0, "before_it")), (0.1, pics_park),
     (0.3, lambda: take(0)), ("until", 3, lambda: cart(1).get_pusher() is not None, "the host has it, the client sees it"),
     (0.8, lambda: T.shot(0, "own_view_empty")), (0.1, start_way), ("until", 14, lambda: walk(0, 1700), "seventeen metres through the corn"),
     (0.05, lambda: T.shot(0, "own_view_row")), (0.3, c_row), (0.3, lambda: T.shot(0, "own_view_after")),
+    (0.1, lambda: look(0, unreal.Rotator(0, -42, cart().get_actor_rotation().yaw))), (0.4, lambda: T.shot(0, "own_view_down")),
+    # by hand, as before
+    (0.1, lambda: T.check("stalks beside its way still have cobs", len(ripe()) > 10, len(ripe()))), (0.1, pick_by_hand), (0.6, lambda: S["stalk"].grip_for_test(srv(1), 0.6)),
+    ("until", 6, lambda: not S["stalk"].get_editor_property("has_ripe_cob"), "a cob is pulled off by hand"),
     # the basket, the bed, the guard
     (0.2, lambda: basket_before(560)), (0.8, lambda: throw_at(0, S["basket"], 45)), (0.42, lambda: (T.shot(0, "throws_own_view"), side_pic(1, "throws_client"))), (2.2, c_basket),
     (0.1, lambda: S["basket"].destroy_actor()), (0.1, put_tuktuk), (1.2, lambda: throw_at(0, tuktuk(), 105)), (0.5, lambda: T.shot(0, "tuktuk_own_view")),
@@ -198,7 +221,7 @@ steps = [
     (0.1, lambda: basket_before(560)), (0.7, lambda: throw_at(0, S["basket"], 45, 1)), (0.0, lambda: cart().debug_fill(1, 1)), (0.35, lambda: T.shot(0, "gold_own_view")),
     (2.0, lambda: T.check("a golden cob in the air counts four", cart().debug_inside(S["basket"]) == 4, cart().debug_inside(S["basket"]))),
     # the client
-    (0.1, lambda: click(0, 4)), (0.6, lambda: T.check("he lets go", cart(1).get_pusher() is None)), (0.1, lambda: take(1)),
+    (0.1, lambda: click(0, 4)), (0.6, lambda: T.check("he lets go", cart(1).get_pusher() is None)), (0.1, client_comes), (0.8, lambda: take(1)),
     ("until", 3, lambda: cart(1).get_pusher() is not None, "the client has it"), (0.8, lambda: look(1, unreal.Rotator(0, -6, cart().get_actor_rotation().yaw + 70))), (0.1, start_way),
     ("until", 9, lambda: walk(1, 700), "the client pushes it round"), (0.2, lambda: T.check("the machines agree with the client too", S["apart"] < 90, "%.0f cm" % S["apart"])),
     (0.2, lambda: (side_pic(0, "client_pushes"), side_pic(1, "client_pushes_seen_by_himself", 240, 170))),
