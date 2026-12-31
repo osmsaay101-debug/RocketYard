@@ -12,7 +12,7 @@ import soundfile as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from build_chosen_sounds_g318 import G, L, P, cut, load, loudness
+from build_chosen_sounds_g318 import G, L, P, cut, load, loudness, ride
 from g07_audiolib import RATE, resample, write_wav
 
 OUT = os.path.join(HERE, "..", "..", "SourceArt", "Audio")
@@ -25,6 +25,15 @@ def S(*parts):  # several cuts laid one after the other: (job, at this second, d
 
 def shaped(job, up, down):  # comes and goes softly
     return dict(job, up=up, down=down)
+
+
+def soft(job, hz):  # takes the edge off what lies above so many Hz
+    return dict(job, soft=hz)
+
+
+def sand(foot, thud, start, pitch):  # G-352: the grains of a clean recording and the weight of a foot under them
+    return S((shaped(soft(P("FS Ground Civilian Walk N0%d" % thud, start, start + 0.3, 0.8, 0.15), 260), 0.012, 0.16), 0.0, 0),
+             (dict(shaped(soft(P("Fantozzi-Sand%s.flac" % foot, 0.0, 0.5, pitch, 0.1, low=250), 3800), 0.035, 0.26), calm=0.03), 0.012, -8))
 
 
 VOICE = "EMOTE Robert, Man, Curiosity 09, Mic A.wav"
@@ -41,7 +50,7 @@ BURGER = "Pressing Down Sizzling Burger.wav"
 SNAP = "WOODBrk_Snap09"
 IMPACT = "Impacts Soft - Short, Crack.wav"
 CHICKEN = "TOYS Squeaky Chicken"
-CORN = "VEGELeaf_CornLeafMovements02"
+LEAVES = "SON_The_Rustle_004"
 BELLOWS = "MEDIEVAL, Smithy - 24 - Bellows"
 CREAK = "Bluezone_BC0254_wood_creaking_tree_005.wav"
 CRANK = "VSCO2 - Ratchet1-Crank_v1_rr%d_Sum.wav"
@@ -78,6 +87,11 @@ JOBS = {
     "Okey/SFX_Okey_Tile_02": tile(0.9),
     "Okey/SFX_Okey_Tile_03": tile(1.09),
     "Player/SFX_SoilVacuum_Soil_Loop": dict(G("VEHCnst_Bucket Pour Earth", 0.3, 2.2, 4.0), hum=250),
+    "Player/Footsteps/SFX_Step_Sand_01": sand("L1", 3, 0.0, 0.88),
+    "Player/Footsteps/SFX_Step_Sand_02": sand("R1", 5, 0.0, 0.90),
+    "Player/Footsteps/SFX_Step_Sand_03": sand("L2", 3, 0.0, 0.82),
+    "Player/Footsteps/SFX_Step_Sand_04": sand("R2", 5, 0.0, 0.80),
+    "Player/Footsteps/SFX_Step_Sand_05": sand("R3", 3, 0.0, 0.84),
     "Radio/SFX_Prop_RustyAirhorn": P("narrowboat_t23_var_sfx_horn", 0.03, 1.25, 1.0, 0.12),
     # a short roll, then ba - dum - tiss
     "Radio/SFX_Prop_SnareDrum": S((P("VSCO2 - Snare2-rollSN_v5_rr1_Sum.wav", 0.5, 0.82, 1.0, 0.05), 0.0, -9), (P(SNARE % "v9_rr1", 0, 0.3, 1.0, 0.1), 0.32, 0),
@@ -105,8 +119,8 @@ JOBS = {
     "Tactile/SFX_Tactile_Thud_03": P("cc100 - hit_03.ogg", 0.01, 0.3, 0.85, 0.1),
     "Tactile/SFX_Tactile_Squeak_01": shaped(P(CHICKEN, 0.43, 0.74, 1.4, 0.05), 0.02, 0.06),
     "Tactile/SFX_Tactile_Squeak_02": shaped(P(CHICKEN, 0.66, 0.97, 1.5, 0.05), 0.03, 0.06),
-    "Tactile/SFX_Tactile_Rustle_01": shaped(P(CORN, 0.45, 1.05, low=150), 0.12, 0.2),
-    "Tactile/SFX_Tactile_Rustle_02": shaped(P(CORN, 1.0, 1.6, low=150), 0.12, 0.2),
+    "Tactile/SFX_Tactile_Rustle_01": shaped(soft(P(LEAVES, 1.5, 2.15, low=150), 3500), 0.12, 0.25),
+    "Tactile/SFX_Tactile_Rustle_02": shaped(soft(P(LEAVES, 14.6, 15.25, low=150), 3500), 0.12, 0.25),
     "Tactile/SFX_Tactile_Splash_01": P("water - splash_12.ogg", 0.02, 0.55, 0.95, 0.2),
     "Tactile/SFX_Tactile_Splash_02": P("water - splash_03.ogg", 0.0, 0.5, 1.0, 0.2),
     "Tactile/SFX_Tactile_Pump_01": shaped(P(BELLOWS, 2.0, 2.55), 0.2, 0.25),
@@ -134,6 +148,11 @@ def make(job, folder, used):
         f = np.fft.rfft(x, axis=0)
         x = np.fft.irfft(f * np.clip(np.fft.rfftfreq(len(x), 1 / RATE) / job["hum"] - 0.5, 0, 1)[:, None], len(x), axis=0)
     y, _ = cut(job, x)
+    if "calm" in job:  # no single grain sticks out
+        y = ride(y, job["calm"])
+    if "soft" in job:
+        f = np.fft.rfft(np.pad(y, ((0, RATE), (0, 0))), axis=0)
+        y = np.fft.irfft(f / (1 + (np.fft.rfftfreq(len(y) + RATE, 1 / RATE) / job["soft"]) ** 2)[:, None], len(y) + RATE, axis=0)[:len(y)]
     if "up" in job:
         t = np.arange(len(y)) / RATE
         w = np.clip(t / job["up"], 0, 1) * np.clip((t[-1] - t) / job["down"], 0, 1)

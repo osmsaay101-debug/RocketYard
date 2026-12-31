@@ -29,6 +29,8 @@ namespace
 	/** The wall with the plans in the hidden workshop (SM_Shop_MapWall, place_workshop_g267.py), and the empty sea of its big map */
 	const FTransform PlanWall(FRotator(0.f, -22.f, 0.f), FVector(-2395.0, 7690.0, 120.0));
 	const FVector OnPlanWall(4.0, 17.0, 180.0);
+	/** G-350: the journal on the big bench (SM_Shop_Bench), before the small tin rocket; its pages are read from where one stands at the bench */
+	const FTransform OnBench(FRotator(0.f, -7.f, 0.f), FVector(-1218.0, 7242.0, 212.2));
 }
 
 bool ACellLetter::LockWantsSkill()
@@ -40,7 +42,7 @@ bool ACellLetter::LockWantsSkill()
 FString ACellLetter::TextOf(ERYLetter Kind)
 {
 	return Kind == ERYLetter::Cell
-		? TEXT("merhaba\n\nbunu okuyosan çok kötü bi yerdesin demektir. burada gardiyanlar insanlara hiç iyi davranmaz (tatlı olsan bile)\n\ngünlük kotanızı doldurmaya bak yoksa hücrende uyumak zorunda kalırsın. kotayı doldurursan avluda arkadaşlarınla vakit geçirebilirsin.\n\nbir de mağaraya iyi bak :)")
+		? TEXT("bu yatak benimdi, artık senin.\n\nburada gardiyanlar insanlara hiç iyi davranmaz (tatlı olsan bile). günlük kotayı doldurun yoksa gece hücrede kalırsınız. dolarsa geceleri avluya çıkabiliyosunuz.\n\nbi de şunu bil: madenin ilk salonunda düşmüş taşlar var. arkasında gizli bi oda yaptık.\n\ngünlüğümü oradaki tezgaha bıraktım. buradan nasıl çıkılır hepsi onda yazıyo.\n\nkimseye söyleme :)")
 		: TEXT("gece gemiler geliyo.\n\nağır balıklar hazine yutmuş olabilir.\ntarlada şifalı otlar var.\nmadende elmaslar var.\n\nbunları xrayden gizlice geçirin, gece orada satın ve roketi yapın.");
 }
 
@@ -66,6 +68,7 @@ void ACellLetter::SpawnAll(UWorld* World, const TArray<TObjectPtr<ASolitaryCell>
 	if (Cells.Num() > 0)
 	{
 		Lay(ERYLetter::Workshop, FTransform(FRotator(0.f, 0.f, 3.f), OnPlanWall) * PlanWall);
+		Lay(ERYLetter::Journal, OnBench);
 	}
 }
 
@@ -109,10 +112,11 @@ void ACellLetter::BeginPlay()
 {
 	Super::BeginPlay();
 	const bool bCell = Kind == ERYLetter::Cell;
-	Sheet->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, bCell ? TEXT("/Game/Art/Props/Letter/SM_CellLetter.SM_CellLetter") : TEXT("/Game/Art/Props/Letter/SM_WorkshopNote.SM_WorkshopNote")));
+	Sheet->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, bCell ? TEXT("/Game/Art/Props/Letter/SM_CellLetter.SM_CellLetter")
+		: Kind == ERYLetter::Journal ? TEXT("/Game/Art/Props/Letter/SM_RocketJournal.SM_RocketJournal") : TEXT("/Game/Art/Props/Letter/SM_WorkshopNote.SM_WorkshopNote")));
 	Pick->SetVisibility(bCell);
 	// Larger than the paper: it is small and lies low
-	InteractBox->SetBoxExtent(bCell ? FVector(16.0, 18.0, 5.0) : FVector(3.0, 15.0, 18.0));
+	InteractBox->SetBoxExtent(bCell ? FVector(16.0, 18.0, 5.0) : Kind == ERYLetter::Journal ? FVector(13.0, 18.0, 6.0) : FVector(3.0, 15.0, 18.0));
 	SetActorTickEnabled(bCell && GetNetMode() != NM_DedicatedServer);
 }
 
@@ -145,11 +149,11 @@ void ACellLetter::Interact_Implementation(AController* Interactor)
 
 FText ACellLetter::GetInteractPrompt_Implementation() const
 {
-	return Kind == ERYLetter::Cell ? INVTEXT("[E] Mektubu Oku") : INVTEXT("[E] Notu Oku");
+	return Kind == ERYLetter::Cell ? INVTEXT("[E] Mektubu Oku") : Kind == ERYLetter::Journal ? INVTEXT("[E] Günlüğü Oku") : INVTEXT("[E] Notu Oku");
 }
 
 bool ACellLetter::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const
 {
-	OutPlace = GetActorLocation() + (Kind == ERYLetter::Cell ? FVector(0.0, 0.0, 6.0) : GetActorForwardVector() * 2.0);
+	OutPlace = GetActorLocation() + (Kind != ERYLetter::Workshop ? FVector(0.0, 0.0, 6.0) : GetActorForwardVector() * 2.0);
 	return true;
 }
