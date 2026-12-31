@@ -74,7 +74,9 @@ enum class ECaveOddity : uint8
 	/** Wound up it rings after a while, and guards come to look */
 	AlarmClock,
 	/** G-342: from a tree. Thrown it breaks where it comes down, and its bees run after whoever is there: ABeeSwarm */
-	Beehive
+	Beehive,
+	/** G-354: the drill of the mine, one of it, a class of its own: ARockDrill */
+	RockDrill
 };
 
 /** One absurd find (DT_CaveOddities) */
@@ -154,6 +156,7 @@ UCLASS()
 class ROCKETYARD_API ACaveOddity : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
+	friend class ARockDrill;
 
 public:
 	ACaveOddity(const FObjectInitializer& ObjectInitializer);
@@ -388,6 +391,14 @@ public:
 	static bool HandleUse(ACH_Prisoner* Prisoner, float Charge);
 
 protected:
+	// ---- G-354: a thing with a class of its own ----
+	/** Server, every tick, first of all; true = it needs nothing else */
+	virtual bool TickOwn(float DeltaSeconds, ACH_Prisoner* Holder) { return false; }
+	/** Server: the use key with it in his hands */
+	virtual void UseOwn(ACH_Prisoner* Prisoner) {}
+	/** What the use key does, for the line below the crosshair */
+	virtual const TCHAR* UseWords(const ACH_Prisoner* Prisoner) const { return TEXT(""); }
+
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UShapeComponent> Body;
 	/** Where a seated prisoner is attached (the toilet) */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<USceneComponent> SeatPoint;

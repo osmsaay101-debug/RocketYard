@@ -39,6 +39,7 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
+#include "WorkStations/RockDrill.h"
 #include "WorkStations/ToolBench.h"
 #include "Cave/CaveRubbleBlocker.h" // G-268
 #include "WorkStations/ToolStand.h" // G-150
@@ -910,7 +911,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 
 bool UCOMP_PrisonerTools::IsRock(const AActor* Actor)
 {
-	return Cast<ADailyCave>(Actor) || Cast<ACaveRubbleBlocker>(Actor);
+	return Cast<ADailyCave>(Actor) || Cast<ACaveRubbleBlocker>(Actor) || Cast<AHardStone>(Actor);
 }
 
 void UCOMP_PrisonerTools::HintMissingTool()
@@ -1258,6 +1259,10 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		else if (ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
 		{
 			DailyCave->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+		}
+		else if (AHardStone* Hard = Cast<AHardStone>(HitActor)) // G-354
+		{
+			Hard->HandlePickaxeHit(Prisoner(), Hit.ImpactPoint);
 		}
 		else if (ACaveRubbleBlocker* Rubble = Cast<ACaveRubbleBlocker>(HitActor)) // G-268
 		{
