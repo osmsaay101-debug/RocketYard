@@ -2,6 +2,7 @@
 #include "Audio/RYVolumes.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
+#include "WorkStations/RollingLog.h"
 #include "Activities/ClubStage.h"
 #include "Activities/Instrument.h"
 #include "Activities/ShipSeats.h"
@@ -348,10 +349,11 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		const bool bAtClub = AClubStage::SatOn(this) != nullptr; // G-100
 		const bool bOnShipSeat = AShipSeats::SatOn(this) != nullptr; // G-330
 		const bool bAtPiano = ARYInstrument::SatOn(this) != nullptr; // G-333
-		if ((Fixture || bInTuktuk || GameTable || bAtClub || bOnShipSeat || bAtPiano) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		const bool bOnLog = ARollingLog::RiddenBy(this) != nullptr; // G-361: from a little behind, or he would not see it turn below him
+		if ((Fixture || bInTuktuk || GameTable || bAtClub || bOnShipSeat || bAtPiano || bOnLog) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : bOnShipSeat ? AShipSeats::GetSeatEye(this) : bAtPiano ? ARYInstrument::GetSeatEye() : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bOnLog ? ARollingLog::GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : bOnShipSeat ? AShipSeats::GetSeatEye(this) : bAtPiano ? ARYInstrument::GetSeatEye() : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 		const AGymStation* Gym = AGymStation::SatOn(this); // G-124
@@ -399,7 +401,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && !AGymStation::SatOn(this) && !AShipSeats::SatOn(this) && !ARYInstrument::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && !AGymStation::SatOn(this) && !AShipSeats::SatOn(this) && !ARYInstrument::SatOn(this) && !ARollingLog::RiddenBy(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = bGymEye = false;
 		if (FirstPersonCamera)
@@ -497,6 +499,11 @@ void ACH_Prisoner::Jump()
 	if (ATuktuk::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveTuktuk(); // G-79
+		return;
+	}
+	if (ARollingLog::RiddenBy(this))
+	{
+		InteractionComponent->Server_LeaveLog(); // G-361
 		return;
 	}
 	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this) || AGymStation::SatOn(this) || AShipSeats::SatOn(this))
@@ -1259,6 +1266,10 @@ void ACH_Prisoner::ApplySeatState()
 				else if (const AGymStation* Gym = Cast<AGymStation>(Seat->GetOwner()))
 				{
 					View.Pitch += Gym->GetSeatViewPitch(); // G-124
+				}
+				else if (ARollingLog::RiddenBy(this))
+				{
+					View.Pitch = -36.f; // G-361: the log under his feet and the way ahead
 				}
 				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);

@@ -1,0 +1,2 @@
+---,TopSpeed,PairTopSpeed,BackSpeed,Faster,Brake,Drag,DragAlone,SlopePull,UphillShare,HoldPull,FeetSpeed,PairFeetSpeed,FeetReach,ToppleSlow,ToppleFast,Steadiness,LeanPush,Wobble,AnkleLean,SteerDegrees,BodyDegrees,ViewDegrees,HopFrom,HopUp,HopKnock,WallThrow,OutOfStepSeconds,InStepSeconds,StopSpeed,HitSpeed,DownSeconds,MostLogs
+Default,330,540,90,170,260,60,55,700,0.35,230,440,640,130,1.2,3.2,2.2,4.2,1.3,0.12,105,24,11,110,190,1.1,300,1.7,1,260,140,1.8,10
