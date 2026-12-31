@@ -259,6 +259,8 @@ private:
 	int32 NumCrew() const;
 	/** Where he stands at that handle; alone he has both of them */
 	FVector StandAt(int32 Side) const;
+	/** Server: who works it goes along as the bit eats its way in */
+	void FollowIn();
 	/** The point between the feet of the model, in the body's space */
 	FVector Underside() const { return FVector(16.7, 0.0, -GetHalfSize().Z); }
 
@@ -268,6 +270,7 @@ private:
 	float PushLeft[2] = { 0.f, 0.f };
 	double NextPull = 0.0;
 	FTransform Bay;
+	double StoodAt = 0.0;
 	FVector HopFrom = FVector::ZeroVector, HopTo = FVector::ZeroVector;
 	float HopTime = 0.f;
 	float HopYaw = 0.f;
@@ -281,9 +284,15 @@ private:
 	void ShowSound(float DeltaSeconds);
 	void ShowHands();
 	FTransform MachineAt() const;
+	/** The part of its swing that the hole still allows */
+	float SwingLeft() const { return 1.f - 0.6f * FMath::Clamp(ShownDeep / 18.f, 0.f, 1.f); }
 	float ShownSlip = 0.f;
 	float Turning = 0.f;
 	float BitAngle = 0.f;
+	/** The blows of the bit (part of one there and back), how far it strikes and how deep it sits in the hole (cm) */
+	float Blow = 0.f;
+	float Stroke = 0.f;
+	float ShownDeep = 0.f;
 	float CordOut = 0.f;
 	float Rev = 0.f;
 	uint8 ShownPulls = 0;

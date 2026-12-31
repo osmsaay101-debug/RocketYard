@@ -239,4 +239,29 @@ steps = [
     (0.1, lambda: cart().debug_new_day()), (1.0, lambda: T.check("the next day the field is whole, on both machines", cart(0).debug_count_shown() == 0 and cart(1).debug_count_shown() == 0)),
     (0.3, lambda: T.check("... and it stands at its place", (cart(1).get_actor_location() - V(-4890, -9660, cart(1).get_actor_location().z)).length() < 15, cart(1).get_actor_location())),
 ]
-T.run("g362_corn_cart", steps)
+
+
+def bare():
+    """The stalks that had a cob before the row and have none now"""
+    return [s for s in S["had"] if not s.get_editor_property("has_ripe_cob")]
+
+
+def to_stalks(count):
+    """Steers to the nearest stalk with a cob until so many are bare"""
+    if S.get("to") is None or not S["to"].get_editor_property("has_ripe_cob"):
+        S["to"] = ripe()[-1]
+    p, q = T.pawn(0).get_actor_location(), S["to"].get_actor_location()
+    walk(0, 1e9, M.find_look_at_rotation(V(p.x, p.y, 0), V(q.x, q.y, 0)).yaw)
+    return len(bare()) >= count
+
+
+# The real change of the day (RY_G362_DAY=1, about three minutes): a stripped stalk stays bare the whole day and has its cob again the next one
+day = [
+    (9.0, s_setup), (0.3, lambda: take(0)), ("until", 3, lambda: cart(1).get_pusher() is not None, "the host has it"), (0.1, lambda: S.update(had=ripe())), (0.5, start_way),
+    ("until", 40, lambda: to_stalks(3), "three stalks are stripped"), (0.5, lambda: S.update(bare=len(bare()))),
+    (62.0, lambda: T.check("longer than a cob needs to grow: they are still bare", len(bare()) == S["bare"] > 0, "%d / %d" % (len(bare()), S["bare"]))),
+    (0.1, lambda: click(0, 4)), (0.3, lambda: L.call_later(T.gm(), "StartNewDay", 0.0)),
+    ("until", 5, lambda: cart(0).debug_count_shown() == 0 and cart(1).debug_count_shown() == 0, "the squares are whole on both machines"),
+    ("until", 58, lambda: not bare(), "the stalks have their cobs again"),
+]
+T.run("g362_corn_cart", day if os.environ.get("RY_G362_DAY") else steps)
