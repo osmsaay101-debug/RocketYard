@@ -205,7 +205,7 @@ THINGS = {
                                                          [[584.4, -269, 358.5], [300, 16, 16], -111.8, 57.4])]                                                   # jib of the crane, without its tip: that is a step
     + [("SM_Boat_BlackMarket", [p], dict(one=1)) for p in ((-50, 290, 88), (-140, 230, 108), (50, 220, 109), (70, 310, 93), (542, -368, 375))]       # crates in the net and at the hook
     + [("SM_Ship_BlackMarket_Interior", [(15, -425, 431)], dict(one=1)), ("SM_Ship_BlackMarket_Interior", [(-660, -75, 173), (-660, -55, 149), (-655, -95, 148)], dict(down=134)),
-       ("SM_Ship_BlackMarket_Interior", [(-595, -245, 471)], dict(down=409, **SEAT)), ("SM_Ship_BlackMarket_Interior", [(-475, -355, 181)], dict(down=134, **SEAT))],
+       ("SM_Ship_BlackMarket_Interior", [(-590, -245, 471)], dict(down=409, **SEAT)), ("SM_Ship_BlackMarket_Interior", [(-475, -355, 181)], dict(down=134, **SEAT))],
     "Mafia": [("SM_Boat_Rich", [(705, 0, 169)], dict(one=1)), ("SM_Boat_Rich", [[75, 0, 770], [18, 18, 220], 0, 0]),                      # capstan, mast
               ("SM_Ship_Rich_Interior", [(-262, -45, 162), (-246, -72, 185), (-257, -42, 179), (-287, -60, 209), (-277, -18, 185)], dict(down=144)),
               ("SM_Ship_Rich_Interior", [(286, -216, 180), (286, -216, 198), (286, -216, 157)], dict(down=144)), ("SM_Ship_Rich_Interior", [(-255, 120, 166)], dict(down=144, one=1)),

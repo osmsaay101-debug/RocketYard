@@ -958,6 +958,65 @@ def flat_text(k, body, size, c, right, up, n, slot, tint, thick=0.0, res=3, wide
     bpy.data.curves.remove(cu)
 
 
+# ---------------------------------------------------------------- G-333: the piano's keys are meshes of their own (SM_Casino_PianoKeyWhite, _Black),
+# put on the piano by the game, so that they can go down. All 88 of a real keyboard fit its width: 52 white ones of 23.5 mm are 1.222 m.
+PIANO_AT, PIANO_FIRST = (-9.35, 0.0, 90), 21                        # where the piano stands (x, y, yaw); its lowest key is A0 = MIDI 21
+KEY_STEP, KEY_REAR = 0.0235, -0.095                                 # width of a white key with its gap; the hinges, in the piano's own space (its player sits at -y)
+KEY_WHITE, KEY_BLACK = (0.165, 0.0225, 0.018, 0.737), (0.100, 0.0115, 0.014, 0.750)      # length, width, height, top over the floor
+STOOL_Y, STOOL_TOP = -0.62, 0.53
+
+
+def piano_layout():
+    """[(x, black)...] of the 88 keys from A0 to C8 in rising pitch; x: the middle of the key along the keyboard, metres from the piano's middle."""
+    out, w, x0 = [], 0, -26 * KEY_STEP
+    shift = {1: -0.0025, 3: 0.0025, 6: -0.0035, 8: 0.0, 10: 0.0035}  # the black ones do not sit exactly over the gaps
+    for note in range(PIANO_FIRST, PIANO_FIRST + 88):
+        if note % 12 in shift:
+            out.append((x0 + w * KEY_STEP + shift[note % 12], True))
+        else:
+            out.append((x0 + (w + 0.5) * KEY_STEP, False))
+            w += 1
+    return out
+
+
+def piano_key(k, black):
+    """One key in its own space: the origin is its hinge, the rear edge of its top; +x runs along it to the player, z up."""
+    L, W, H, _ = KEY_BLACK if black else KEY_WHITE
+    if not black:
+        return k.box((L / 2, 0, -H / 2), (L, W, H), FABRIC, IVORY, bevel=0, skip="z")
+    a, b, f = W / 2, W / 2 - 0.0012, L - 0.006                       # narrower on top, its front slopes
+    lo, hi = [(0, -a, -H), (L, -a, -H), (L, a, -H), (0, a, -H)], [(0, -b, 0), (f, -b, 0), (f, b, 0), (0, b, 0)]
+    k.poly(hi, VARNISH, DARK, (0, 0, 1))
+    for q, n in enumerate(((0, -1, 0.1), (1, 0, 0.4), (0, 1, 0.1), (-1, 0, 0))):
+        w = (q + 1) % 4
+        k.poly([lo[q], lo[w], hi[w], hi[q]], VARNISH, DARK, n)
+
+
+def small_parts(parts):
+    """Small things of their own beside the ship, made like those of build_casino_games_g09.py: real size, the pivot exact, cloth so fine that it
+    looks like enamel, wood so wide that it looks like lacquer, no occlusion (they move). parts: {name: function(kit)}"""
+    for name, build in parts.items():
+        k = ShipKit(name, None)
+        k.true_sides = True
+        build(k)
+        tidy(k)
+        g = {}
+        for f, sl in zip(k.f, k.slot):
+            for q in f:
+                g[q] = {FABRIC: 6.0, VARNISH: 0.08}.get(SLOTS[sl], 1.0)
+        k.uv = [(u * g.get(q, 1.0), v * g.get(q, 1.0)) for q, (u, v) in enumerate(k.uv)]
+        for o in list(bpy.context.selected_objects):
+            o.select_set(False)
+        ob = k.mesh_object(1.0)
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=os.path.join(kit.OUT, name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z",
+                                 mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=False, colors_type="LINEAR", use_triangles=True)
+        bpy.data.objects.remove(ob)
+        lo, hi = ([round(fn(v[a] for v in k.v), 4) for a in range(3)] for fn in (min, max))
+        print("[SHIP] %s %d tris, box %s %s" % (name, k.tris(), lo, hi))
+
+
 def bar_front(k, L, h=1.05, depth=0.55, body=MAHOG, top=WALNUT, pad=RED, solid=True):
     """Bar from -L/2 to L/2 along x; the guests stand at -y. Front face at y = 0, back at y = depth."""
     k.box((0, depth / 2, h / 2 - 0.03), (L, depth - 0.06, h - 0.06), VARNISH, shade(body, 0.8), bevel=0.01, skip="z")
@@ -1065,6 +1124,7 @@ def casino():
     i = s.mesh("SM_Boat_Casino_Games", cull=9000)
     h.true_sides = i.true_sides = True
     HULLC, STRIPE, BOOT = lin("#1E1A1E", 1.3), WINE, lin("#5B1B18", 1.2)
+    seats = Seats()                                                    # G-332: where one can sit. Not here: the stools of the slot machines and of the piano
 
     # ------------------------------------------------ hull
     mid = [(0, .05), (2.55, .08), (3.1, .5), (3.3, 1.1), (3.34, 1.5), (3.34, 1.74)]
@@ -1333,6 +1393,8 @@ def casino():
         drape(i, (H0 + 0.02, sg * 1.16), (H0 + 0.02, sg * 0.66), D0 + 0.03, D0 + 2.36, (1, 0), shade(RED, 0.9))
     i.pipe([(H0 + 0.06, -1.24, D0 + 2.36), (H0 + 0.06, 1.24, D0 + 2.36)], 0.018, BRASS, GOLD, 6, caps=True)
     borne(i, 4.72, 2.20, D0)
+    seats.add(4.72 - 0.47, 2.20, D0, 180, 0.44)                        # G-332: the two sides of it that are not at a wall
+    seats.add(4.72, 2.20 - 0.47, D0, -90, 0.44)
     chandelier(i, (2.1, 0, CEIL), 0.52, 8, drop=0.10)
     chandelier(i, (-2.2, 0, CEIL), 0.52, 8, drop=0.10)
     rug(i, -5.2, 5.35, -0.95, 0.95, D0, WINE, GOLD, 0.44)
@@ -1370,6 +1432,7 @@ def casino():
             i.pipe([(0.85 + x, 0.27, 1.37), (0.85 + x, 0.27, 1.50)], 0.016, VARNISH, RED, 6)
         for q in range(4):
             stool(i, -1.0 + q * 0.62, -0.42, 0, 0.74, (RED, WINE)[q % 2])
+            seats.on((-3.75, 1.78, D0), 0, -1.0 + q * 0.62, -0.42, 90, 0.79, "Bar")
         i.box((-0.35, 1.16, 0.45), (3.1, 0.10, 0.9), VARNISH, WALNUT, bevel=0.01)
         for z in (0.92, 1.28, 1.64):                                     # shelves before the windows
             i.box((-0.1, 1.06, z), (2.6, 0.26, 0.03), VARNISH, MAHOG, bevel=0.006)
@@ -1458,6 +1521,8 @@ def casino():
     i.lathe([(0, 0), (0.06, 0), (0.05, 0.04), (0, 0.045)], (-9.27, -2.6, D0 + 0.62), BRASS, GOLD, 10, rot=R)
     with at(i, -6.62, 2.93, D0, 0):
         sofa(i, 1.7, WINE)
+    for q in (-0.6, 0, 0.6):
+        seats.on((-6.62, 2.93, D0), 0, q, -0.50, -90, 0.44)
     with at(i, -6.6, -2.93, D0, 0):
         slot_cabinet(i, GOLD, "#FFE070", "777")
         i.text("BÜYÜK ÖDÜL", 0.16, (0, 0.10, 2.02), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.02, GLOW, lin("#FF5A3A"), 0.008)
@@ -1491,6 +1556,7 @@ def casino():
     i.lathe([(0.03, 0), (0.03, 0.02), (0, 0.022)], (3.05, -0.95, D1 + 0.806), BRASS, GOLD, 8)
     with at(i, 2.9, 1.18, D1, 0):
         sofa(i, 0.95, GREEN, depth=0.5)
+    seats.on((2.9, 1.18, D1), 0, 0, -0.42, -90, 0.44)                   # a narrow bench: one place
     i.lathe([(0.24, 0), (0.24, -0.04), (0.20, -0.05)], (3.4, 0, PH - 0.01), BRASS, GOLD, 16)                    # lamps, no light of their own in the engine
     i.lathe([(0, -0.15), (0.12, -0.13), (0.20, -0.05)], (3.4, 0, PH - 0.01), GLOW, lin("#FFD9A0"), 16)
     for sg in (1, -1):
@@ -1525,20 +1591,18 @@ def casino():
         round_table(i, x, y, D1, 0.40, 0.74, cloth=(IVORY, lin("#C23A34", 1.2))[q % 2])
         for a in (0, 180):
             w = math.radians(a + 0)
-            chair(i, x + 0.72 * math.cos(w), y + 0.72 * math.sin(w), D1, a + 180 + i.r.uniform(-12, 12), OAK, (RED, GREEN, NAVY, WINE)[(q + a // 180) % 4])
+            turn = a + 180 + i.r.uniform(-12, 12)
+            chair(i, x + 0.72 * math.cos(w), y + 0.72 * math.sin(w), D1, turn, OAK, (RED, GREEN, NAVY, WINE)[(q + a // 180) % 4])
+            seats.on((x + 0.72 * math.cos(w), y + 0.72 * math.sin(w), D1), turn, 0.03, 0, 0, 0.495)
         glass_cup(i, (x + 0.12, y - 0.1, D1 + 0.745))
         glass_cup(i, (x - 0.15, y + 0.12, D1 + 0.745), drink=lin("#A82A3A", 1.3))
         i.bottle((x, y + 0.02, D1 + 0.745), 0.30, lin("#2F5A33", 1.3), label=IVORY)
         if q % 2:
             chips(i, (x + 0.2, y + 0.15, D1 + 0.747), 4)
-    # upright piano, its player looks aft
-    with at(i, -9.35, 0, D1, 90):
+    # upright piano, its player looks aft. G-333: its keys are not in this mesh: the game puts SM_Casino_PianoKeyWhite / _Black on it ("piano" of the json)
+    with at(i, *PIANO_AT[:2], D1, PIANO_AT[2]):
         i.box((0, 0.12, 0.62), (1.45, 0.30, 1.24), VARNISH, DARK, bevel=0.02)
         i.box((0, -0.14, 0.66), (1.40, 0.30, 0.12), VARNISH, DARK, bevel=0.02)
-        i.box((0, -0.18, 0.728), (1.24, 0.17, 0.018), FABRIC, IVORY, bevel=0.003)
-        for q in range(34):
-            if q % 7 not in (2, 6):
-                i.box((-0.595 + q * 0.0358, -0.145, 0.745), (0.018, 0.10, 0.018), VARNISH, DARK, bevel=0)
         i.box((0, 0.12, 1.255), (1.50, 0.36, 0.03), VARNISH, DARK, bevel=0.01)
         i.box((0, -0.05, 1.0), (0.5, 0.02, 0.26), FABRIC, IVORY, rot=(0.2, 0, 0), bevel=0)
         for sg in (1, -1):
@@ -1546,9 +1610,11 @@ def casino():
             i.pipe([(sg * 0.5, -0.04, 1.10), (sg * 0.5, -0.12, 1.12), (sg * 0.5, -0.12, 1.16)], 0.010, BRASS, GOLD, 5)
             i.lathe([(0.02, 0), (0.02, 0.10), (0, 0.13)], (sg * 0.5, -0.12, 1.16), GLOW, lin("#FFD48A"), 6)
         i.solid((0, 0.05, 0.62), (1.5, 0.6, 1.25))
-        stool(i, 0, -0.62, 0, 0.48, WINE)
+        stool(i, 0, STOOL_Y, 0, STOOL_TOP - 0.05, WINE)
     with at(i, -7.3, 3.14, D1, 0):
         sofa(i, 2.2, GREEN)
+    for q in (-0.7, 0, 0.7):
+        seats.on((-7.3, 3.14, D1), 0, q, -0.50, -90, 0.44)
     with at(i, -5.2, 3.14, D1, 0):
         i.box((0, -0.25, 0.42), (0.8, 0.42, 0.84), VARNISH, MAHOG, bevel=0.02)
         i.box((0, -0.25, 0.86), (0.9, 0.5, 0.04), VARNISH, WALNUT, bevel=0.012)
@@ -1571,6 +1637,7 @@ def casino():
     for x, yaw, t in ((2.8, 3, RED), (4.3, -4, NAVY)):                 # in the sun at the rail beside the pilot house
         with at(i, x, 2.78, D1, yaw):
             deck_chair(i, (IVORY, t))
+        seats.on((x, 2.78, D1), yaw, -0.13, 0, 0, 0.38)                # where its cloth is 38 cm high
     for x in (2.9, 4.4):
         flower_box(i, x, -3.03, D1, 1.0)
     with at(i, 5.72, 1.6, D1, 0):                                      # telescope at the front rail
@@ -1610,13 +1677,22 @@ def casino():
     s.walk("shut_side", [(10.3, 0.8), (10.3, -4.0)], must_fail=True)
     s.extra(games=[dict(name=n, kind=t, pos=[round(p[0] * 100, 1), round(-p[1] * 100, 1), round(p[2] * 100, 1)], yaw=-yaw) for n, t, p, yaw in GAMES])
     s.extra(deck_z=163, opening=dict(x=830, side=-1, width=144), decks=[163, 430])
+    # G-332, G-333: seats, the telescope (it looks 14 degrees up), the piano; all in the hull's space of the game (cm, y to the right)
+    pc, ps = math.cos(math.radians(PIANO_AT[2])), math.sin(math.radians(PIANO_AT[2]))
+    spot = lambda x, y, z: [round((PIANO_AT[0] + x * pc - y * ps) * 100, 2), round(-(PIANO_AT[1] + x * ps + y * pc) * 100, 2) + 0.0, round((D1 + z) * 100, 2)]
+    stool_ = Seats()
+    stool_.on((*PIANO_AT[:2], D1), PIANO_AT[2], 0, STOOL_Y, 90, STOOL_TOP)
+    way = -(PIANO_AT[2] - 90) % 360                                    # a key's +x: from its hinge to the player
+    s.extra(seats=seats.check(), scopes=[scope(5.72 - 0.249, 1.6, D1 + 1.113, 0, 14.0)],
+            piano=dict(seat=dict(at=stool_[0]["at"], yaw=stool_[0]["yaw"]), keys_yaw=way if way <= 180 else way - 360, first_midi=PIANO_FIRST,
+                       keys=[dict(at=spot(x, KEY_REAR, (KEY_BLACK if b else KEY_WHITE)[3]), black=b) for x, b in piano_layout()]))
     s.boxes["_plank"] = [[[830, -267, 192], [124, 90, 12], 0, 0], [[830, -206, 174], [124, 32, 12], 0, 0], [[830, -456, 156], [124, 298, 10], 90, 0]]
     s.boxes["_plank"][2] = [[830, -456, 154.5], [298, 124, 10], 90, 14.6]
     return s
 
 
 VIEWS = [("out", (17, 14, 6.5), (0.2, 0, 3.2), 38), ("out2", (-19, -12, 7.5), (-1, 0, 3.0), 38), ("bow", (13.2, 6.8, 3.9), (6.5, 0, 3.2), 26), ("hall", (5.2, 0.0, D0 + 1.62), (-3, 0.0, D0 + 1.05), 19), ("hall2", (-5.1, 0.6, D0 + 1.62), (3, -0.4, D0 + 1.0), 19),
-         ("dealer", (2.55, 0.42, D0 + 1.62), (2.55, 2.4, D0 + 1.05), 20), ("cash", (-5.8, 0.2, D0 + 1.62), (-9.4, -0.1, D0 + 1.15), 18), ("upper", (1.5, 0.9, D1 + 1.62), (-8, -0.6, D1 + 0.9), 20), ("pilot", (2.35, 0.2, D1 + 1.62), (5, 0, D1 + 1.1), 17),
+         ("dealer", (2.55, 0.42, D0 + 1.62), (2.55, 2.4, D0 + 1.05), 20), ("cash", (-5.8, 0.2, D0 + 1.62), (-9.4, -0.1, D0 + 1.15), 18), ("upper", (1.5, 0.9, D1 + 1.62), (-8, -0.6, D1 + 0.9), 20), ("pilot", (2.35, 0.2, D1 + 1.62), (5, 0, D1 + 1.1), 17), ("piano", (-7.6, 0.9, D1 + 1.5), (-9.3, 0.0, D1 + 0.75), 24),
          ("blackjack", (-0.9, 1.5, D0 + 1.9), (-2.4, -2.0, D0 + 0.8), 19), ("blackjack_top", (-2.3, -1.6, D0 + 2.4), (-2.3, -1.95, D0), 13),
          ("stern", (-16, 7, 4.4), (-10, 0, 2.6), 30), ("side", (0, 24, 4.2), (0, 0, 3.6), 36)]
 MAN = [(8.9, 0.6, D0), (2.55, 2.62, D0), (-2.3, -2.62, D0), (-1.2, 0.0, D1)] + [(-2.30 - side, -2.62 + fwd, D0) for fwd, side in (bj_place(a, 0.20, 1.52, 2.14) for a in BJ_ANGLES[::2])]
@@ -1633,3 +1709,5 @@ if __name__ == "__main__":
         return fin(*a, **k)
     ship.finish = finish
     out(ship, "casino", VIEWS, MAN, 1.17, night=("out", "hall", "upper"))
+    if not args()[0]:                                                   # G-333: the two keys of the piano, each a mesh of its own
+        small_parts({"SM_Casino_PianoKeyWhite": lambda k: piano_key(k, False), "SM_Casino_PianoKeyBlack": lambda k: piano_key(k, True)})

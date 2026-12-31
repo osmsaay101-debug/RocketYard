@@ -553,9 +553,11 @@ bool FRYGuardThrowTest::RunTest(const FString& Parameters)
 		Feet->SetComponentTickEnabled(false);
 		const double Sneaks = TurnsTo(true);
 		const bool bHeardSneaking = bListened;
+		Feet->Velocity = FVector::ZeroVector; // else he hears him meanwhile, looks, and then rests from looking
 		Tick(World, 4.f);
 		const double Walks = TurnsTo(false);
-		AddInfo(FString::Printf(TEXT("he turns to feet behind him: sneaking %.2f, walking %.2f"), Sneaks, Walks));
+		AddInfo(FString::Printf(TEXT("he turns to feet behind him: sneaking %.2f, walking %.2f (listened %d, head %.0f, turn step %d, trick %.1f, line %d, heard %d, moves %.0f)"), Sneaks, Walks,
+			bListened, Guard->GetHeadYaw(), Guard->GetTurnStep(), Guard->GetTrickSeconds(), Guard->HasClearLine(Friend), static_cast<int32>(Guard->HearStepsOf(Friend)), Guard->GetVelocity().Size2D()));
 		TestTrue(TEXT("walking behind him makes him turn round"), Walks > 0.6 && bListened);
 		TestTrue(TEXT("sneaking does not"), !bHeardSneaking);
 	}

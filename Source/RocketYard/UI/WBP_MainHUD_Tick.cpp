@@ -14,6 +14,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
+#include "Activities/ShipSeats.h"
 #include "Escape/RocketCargo.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -142,6 +143,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					WorldMark.Follow(nullptr, Place);
 				}
 				bForceBarOnly = bForceBarOnly || (bShowPrompt && MatProgress > 0.f);
+			}
+
+			// G-330: on a chair of a ship, or at its binoculars
+			if (!bShowPrompt)
+			{
+				RawPrompt = AShipSeats::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
 			// G-47: on a dorm bed or toilet

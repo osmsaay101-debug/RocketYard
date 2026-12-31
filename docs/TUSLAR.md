@@ -9,8 +9,8 @@ Kural kodda `Core/RYUseKeys.h` içinde durur; bir şeyin hangi işe girdiğini k
 | Yerine koymak, vermek | **E** | kota kutusu, tuktuk kasası, tartı, vagon, tezgâh, roket (parça tak, sandalye bağla) |
 | Yere bırakmak | **Q** | elde ne varsa; basılı tut: fırlat |
 | Kullanmak | **E** | kapı, düğme, fren, lamba, musluk, satıcı, skor tahtası, poster |
-| Ayakta oynanan oyunun başına geçmek, bırakmak | **E** | zar, rulet, blackjack, kollu makine, iş yerleri |
-| Oturmak | **F** | oyun masası, bilek güreşi taburesi, tuvalet, altın klozet, roket sandalyesi, yatak |
+| Ayakta oynanan oyunun başına geçmek, bırakmak | **E** | zar, rulet, blackjack, kollu makine, dart, dürbün, iş yerleri |
+| Oturmak | **F** | oyun masası, bilek güreşi taburesi, tuvalet, altın klozet, roket sandalyesi, yatak, gemilerdeki koltuklar, piyano |
 | Masadan, sandalyeden kalkmak | **F** | oturulan her yer |
 | Binmek, inmek | **F** | tuktuk, vagon |
 | İtmek, doğrultmak | **F** | devrilen vagon ve tuktuk, maden arabası, boş elle itme |
@@ -18,6 +18,8 @@ Kural kodda `Core/RYUseKeys.h` içinde durur; bir şeyin hangi işe girdiğini k
 | Roket sandalyesini çözmek | **G** | |
 | Eldekiyle iş yapmak | **SOL TIK** | vur, at, iç, çal, bastır |
 | İkinci iş | **SAĞ TIK** | sektir, pas, diren, sırtına as |
+| Bağlamayı almak | **E** | bırakmak **F**: çalarken E bir notadır |
+| Çalgı çalmak | **harf tuşları** | bağlama, piyano: Z–M kalın, Q–P ince, üst sıralar ara sesler; bu sırada başka tuş işi yoktur |
 | Çanta | **TAB** | |
 | Kafa lambası | **T** | |
 | Öğreticiyi kapatmak | **CAPS** | |
