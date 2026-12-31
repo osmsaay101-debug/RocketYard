@@ -1230,9 +1230,9 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 	const ADailyCave* Cave = ADailyCave::Get(World);
 	EachPiece(World, [&](ACaveOddity* O)
 	{
-		if (O->bSunk)
+		if (O->bSunk || O->Info.Kind == ECaveOddity::RockDrill)
 		{
-			return; // G-236
+			return; // G-236; G-354: the mine puts its drill there itself
 		}
 		FRYSavedGoods Saved;
 		Saved.bBasket = O->IsBasket(); // an empty one too

@@ -46,6 +46,7 @@
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/FishScale.h"
 #include "WorkStations/OddityLocal.h"
+#include "WorkStations/RockDrill.h"
 #include "WorkStations/Tuktuk.h"
 
 namespace OddLocal
@@ -229,7 +230,7 @@ ACaveOddity* ACaveOddity::Make(UWorld* World, FName Row, uint8 Stone, uint8 Luck
 		return nullptr;
 	}
 	const FTransform At(FRotator(0.f, FMath::FRandRange(-180.f, 180.f), 0.f), Where);
-	ACaveOddity* Find = World->SpawnActorDeferred<ACaveOddity>(Found->bBall ? ACaveOddityBall::StaticClass() : ACaveOddity::StaticClass(), At, nullptr, nullptr,
+	ACaveOddity* Find = World->SpawnActorDeferred<ACaveOddity>(Found->Kind == ECaveOddity::RockDrill ? ARockDrill::StaticClass() : (Found->bBall ? ACaveOddityBall::StaticClass() : ACaveOddity::StaticClass()), At, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Find)
 	{
@@ -1411,6 +1412,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		case ECaveOddity::Undies:
 		case ECaveOddity::DiverHelmet:
 		case ECaveOddity::SwimRing:   More = TEXT("   [SOL TIK] BİRİNE GEÇİR"); break;
+		case ECaveOddity::RockDrill:  More = O->UseWords(Prisoner); break;
 		default: break;
 		}
 		const TCHAR* Bag = TEXT("");
@@ -1928,6 +1930,10 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 	{
 		return; // G-236
 	}
+	if (TickOwn(DeltaSeconds, Holder))
+	{
+		return; // G-354
+	}
 	if (Info.Kind == ECaveOddity::Disco)
 	{
 		TickLamp();
@@ -2397,6 +2403,9 @@ void ACaveOddity::Use(ACH_Prisoner* Prisoner, float Charge)
 	case ECaveOddity::SwimRing:
 		PutOnAimed(Prisoner);
 		break;
+	case ECaveOddity::RockDrill:
+		UseOwn(Prisoner);
+		break;
 	default:
 		break;
 	}
@@ -2639,6 +2648,10 @@ bool ACaveOddity::IsFlying(FVector& OutVelocity) const
 
 ACaveOddity* ACaveOddity::CatchInReach(const ACH_Prisoner* Prisoner)
 {
+	if (ACaveOddity* Wild = ARockDrill::WildInReach(Prisoner))
+	{
+		return Wild; // G-354: whatever he has in his hand, he throws himself on it
+	}
 	// With a tool in the hand nobody catches: the pieces that jump out of the rock would be in the miner's way
 	if (OddLocal::All.Num() == 0 || !OddLocal::HandsFree(Prisoner) || Prisoner->GetEquippedToolSlot() != 0)
 	{

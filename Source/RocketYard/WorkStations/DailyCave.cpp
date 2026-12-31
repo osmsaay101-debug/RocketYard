@@ -16,6 +16,7 @@
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/RYRockChips.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/RockDrill.h"
 #include "Async/ParallelFor.h"
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -388,6 +389,7 @@ FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed, int32 Team, int32 En
 	Order.TimberEveryCm = Kind.TimberEveryCm;
 	Order.LooseStones = FMath::Clamp(FMath::RoundToInt(Kind.LooseStones * Size.Stones), 0, 60);
 	Order.bStationInRoom = bStationInRoom;
+	Order.HardStones = Team > 2 ? 3 : 2; // G-354
 	const FDailyCaveRow& Set = Settings();
 	Order.MiddleFrom = FMath::Clamp(Set.MiddleFrom, 0.1f, 0.5f);
 	Order.DeepFrom = FMath::Clamp(Set.DeepFrom, Order.MiddleFrom + 0.1f, 0.85f);
@@ -528,7 +530,47 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 			}
 		}
 	}
+	PutHardStones();
 	UE_LOG(LogTemp, Log, TEXT("[G-52] day %d seed %d for %d: %d hidden places, %d stones, %d finds, %.0f m2 of soil"), State.Day, State.Seed, State.Team, Layout->Places.Num(), Layout->Rocks.Num(), Layout->Finds.Num(), SoilTotal * FMath::Square(DigCell / 100.f));
+}
+
+void ADailyCave::PutHardStones()
+{
+	for (TActorIterator<AHardStone> It(GetWorld()); It; ++It)
+	{
+		It->Destroy();
+	}
+	for (const FCaveBay& Bay : Layout->Bays)
+	{
+		GetWorld()->SpawnActor<AHardStone>(AHardStone::StaticClass(), Bay.Stone * GetActorTransform());
+	}
+	if (Layout->Bays.Num() > 0)
+	{
+		ARockDrill::PutInBay(this, Layout->Bays[0].Drill * GetActorTransform());
+	}
+}
+
+void ADailyCave::DropHardStone(const FTransform& Stone, ACH_Prisoner* Who, int32 Count, int32 Finds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const FVector Where = Stone.TransformPosition(FVector(52.0, 0.0, 70.0)), Out = Stone.GetRotation().GetForwardVector();
+	const FVector Home = Stone.TransformPosition(FVector(190.0, 0.0, 40.0));
+	const FVector Toss = Out * 150.0 + FVector(0.0, 0.0, 210.0);
+	DropPieces(Where, Toss, Home, FMath::Max(0, Count), NoFind);
+	const FVector2D At(GetActorTransform().InverseTransformPosition(Stone.GetLocation()));
+	for (int32 i = 0; i < Finds; ++i)
+	{
+		uint8 Luck = NoFind;
+		for (int32 Try = 0; Try < 40 && Luck == NoFind; ++Try)
+		{
+			Luck = DrawLuck(At); // there is something in it for certain
+		}
+		DropPieces(Where + FVector(0.0, 0.0, 34.0 * (i + 1)), Toss, Home, 0, Luck);
+	}
+	RYStats::Add(Who, ERYStat::Stone, Count);
 }
 
 bool ADailyCave::IsAboveMine(const AActor* Thing)

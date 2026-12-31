@@ -1632,15 +1632,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-354** Maden: azgın matkap; sert taşı delerken zapt edilsin, kaçarsa yakalansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-354-azgin-matkap
+- [x] **G-354** Maden: azgın matkap; sert taşı delerken zapt edilsin, kaçarsa yakalansın — ✅ 2026-12-31 · Kişi 3 · e0383310 · PR #278
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/DailyCave.*`, yeni matkap kuralları ve modeli
   - **Sorun:** (2026-12-31, kullanıcı) Maden balık kadar eğlenceli değil. "Balık gibi mücadele" istedi, önerilen matkabı seçti: "Matkabı yap".
   - **Yapılacak:** Madende eski, ağır, iki kollu bir kaya matkabı durur. Kazmanın zor kırdığı bazı büyük taşlar onunla delinir. Matkap teper ve kayar, oyuncu fareyle ters yöne bastırıp ucu parlayan çatlakta tutar. Arada azar: gaz kesilip sıkı tutulur, sakinleşince yeniden yüklenilir. Ekranda çubuk olmaz, hepsi titremeden, dumandan ve sesten anlaşılır. Kazanınca taş yarılır, fazladan maden çıkar. Kaybedince matkap elden kurtulur, tünelde zıplayarak kaçar, üstüne gidilip yakalanır. İki kişi tutunca kolaylaşır, tek başına da kazanılır. Kimsenin canı yanmaz, vagon raylarına girmez, kota kazmayla eskisi gibi dolar. Sayılar tabloda, sonucu sunucu hesaplar. Ses yalnız gerçek kayıttan olur (G-345).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca taş yarılıp fazladan maden veriyor.
-    - [ ] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
-    - [ ] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Çekişme kazanılıyor ve kaybediliyor; kazanınca taş yarılıp fazladan maden veriyor.
+    - [x] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
+    - [x] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
 
 - [ ] **G-355** Kumar gemisindeki kurpiyerler yenilensin, elleri düzgün olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-355-kurpiyer
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/avatar_*`, `Content/Art/Characters/`, `AI_And_Events/DockNpc.*`
@@ -1649,6 +1649,24 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Bitti sayılır:**
     - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [x] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — ✅ 2026-12-31 · Kişi 3 · 2e6e1db1 · PR #277
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/Instrument.*`
+  - **Sorun:** (2026-12-31, kullanıcı) G-353'ten sonra: aynada bağlama yüzün önünde, havada duruyor; sapı yukarı bakıyor; kendi görüşünde ekranı kaplıyor. "Biraz gözükse yeter".
+  - **Yapılacak:** Ayna gövdedeki bağlamayı gösterir, göz önündeki yalnız oyuncunun kendi görüşünde çizilir. Sap daha yatık. Kendi görüşünde bağlama ekranın altında, az görünür.
+  - **Bitti sayılır:**
+    - [x] Aynada ve dışarıdan bağlama kucakta, eller üstünde; resimlerle bakıldı.
+    - [x] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [x] **G-357** Açılış ekranı: roket görüntüsü yeni mağarayla yeniden çekilsin, kamera hareket etsin — ✅ 2026-12-31 · Kişi 3 · 6462a33d · PR #279
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Movies/Menu_Rocket.mp4`, `Content/UI/MainMenu/T_MenuScene_Rocket.*`, `Tools/Menu/`
+  - **Sorun:** (2026-12-31, kullanıcı) Roket mağarasının duvarları yenilendi ama açılış ekranında hâlâ eski kayıt var. Görüntü de sabit duruyor: "biraz hareket ekle görüntü sabit olmasın".
+  - **Yapılacak:** Sahne bugünkü mağarada yeniden çekilir. Kamera roketin önünde yavaşça süzülür ve başladığı yere döner, böylece kayıt başa sararken atlama olmaz. İlk kare resmi de yenilenir.
+  - **Bitti sayılır:**
+    - [x] Kayıtta yeni duvarlar görünüyor, roket bütünüyle görünüyor.
+    - [x] Kamera hareket ediyor, başa sararken atlama yok.
+    - [x] Yeni kayıt oyunun açılış ekranında oynuyor, resme bakıldı.
 
 ##### Bunlar bitince hatırlatılacak
 

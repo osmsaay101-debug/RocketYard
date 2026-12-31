@@ -163,6 +163,7 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	}
 
 	MakeTrack();
+	PlaceBays(Order); // before everything else: the other places keep away from what is open
 	PlaceTreasure(Rand);
 	PlaceHidden(Rand, Order);
 	PlaceRocks(Rand, Order);
@@ -394,7 +395,7 @@ float FDailyCaveLayout::SoilEdge(const FVector2D& At) const
 	// A band along the main corridor and round its end, with an uneven border
 	const float Uneven = 32.f * FMath::Sin(static_cast<float>(At.X) / 430.f + static_cast<float>(EdgeShift.X)) + 32.f * FMath::Sin(static_cast<float>(At.Y) / 370.f + static_cast<float>(EdgeShift.Y));
 	const float Depth = FMath::Lerp(SoilDepth, BottomDepth, FMath::SmoothStep(BottomX - 400.f, BottomX + 400.f, static_cast<float>(At.X)));
-	return FMath::Max(OpenDistance(At, false) - Depth - Uneven, SoilFrom + Uneven - static_cast<float>(At.X));
+	return FMath::Max(DistanceTo(At, SegmentsOf[1], FMath::Min(2, Rooms.Num())) - Depth - Uneven, SoilFrom + Uneven - static_cast<float>(At.X));
 }
 
 float FDailyCaveLayout::PlaceDistance(int32 Place, const FVector2D& At) const
@@ -420,8 +421,12 @@ FVector FDailyCaveLayout::PlaceMiddle(int32 Place) const
 
 float FDailyCaveLayout::OpenDistance(const FVector2D& At, bool bHiddenToo) const
 {
+	return bHiddenToo ? DistanceTo(At, Segments.Num(), Rooms.Num()) : DistanceTo(At, SegmentsOf[1], FMath::Min(2 + Bays.Num(), Rooms.Num()));
+}
+
+float FDailyCaveLayout::DistanceTo(const FVector2D& At, int32 LastSegment, int32 LastRoom) const
+{
 	float Near = 1.0e6f;
-	const int32 LastSegment = bHiddenToo ? Segments.Num() : SegmentsOf[1];
 	for (int32 i = 0; i < LastSegment; ++i)
 	{
 		const FCaveSegment& S = Segments[i];
@@ -431,12 +436,67 @@ float FDailyCaveLayout::OpenDistance(const FVector2D& At, bool bHiddenToo) const
 			Near = FMath::Min(Near, ToSegment(At, S) - S.HalfWidth);
 		}
 	}
-	const int32 LastRoom = bHiddenToo ? Rooms.Num() : FMath::Min(2, Rooms.Num());
 	for (int32 i = 0; i < LastRoom; ++i)
 	{
 		Near = FMath::Min(Near, static_cast<float>(FVector2D::Distance(At, FVector2D(Rooms[i].At))) - Rooms[i].Radius);
 	}
 	return Near;
+}
+
+bool FDailyCaveLayout::InBay(const FVector2D& At, float Beside) const
+{
+	for (int32 i = 2; i < 2 + Bays.Num(); ++i)
+	{
+		if (FVector2D::Distance(At, FVector2D(Rooms[i].At)) < Rooms[i].Radius + Beside)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void FDailyCaveLayout::PlaceBays(const FDailyCaveOrder& Order)
+{
+	constexpr float Radius = 230.f;
+	constexpr double Off = 312.0;      // its middle from the middle of the corridor
+	constexpr double StoneOff = 452.0; // the stone's
+	FRandomStream Rand(Order.Seed ^ 0x354354); // of its own: the rest of the day's plan has its own numbers
+	const TArray<FVector>& Line = Corridors[0].Points;
+	const float Length = LengthOf(Line);
+	const int32 Count = FMath::Clamp(Order.HardStones, 0, 4);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float Middle = Count == 1 ? 0.45f : FMath::Lerp(0.30f, 0.78f, static_cast<float>(i) / (Count - 1));
+		for (int32 Try = 0; Try < 40; ++Try)
+		{
+			const float Along = Length * FMath::Clamp(Middle + Rand.FRandRange(-0.05f, 0.05f) * (1.f + Try * 0.08f), 0.24f, 0.86f);
+			FVector Way;
+			const FVector2D On(WalkAlong(Line, Along, &Way));
+			FVector2D Across = FVector2D(-Way.Y, Way.X).GetSafeNormal();
+			if (FVector2D::Distance(On + Across * Off, FVector2D(NearestOnTrack(On + Across * Off))) < FVector2D::Distance(On - Across * Off, FVector2D(NearestOnTrack(On - Across * Off))))
+			{
+				Across = -Across;
+			}
+			const FVector2D At = On + Across * Off, Foot = On + Across * StoneOff;
+			if (At.Size() < HallRadius + Radius + 150.0 || FVector2D::Distance(At, FVector2D(Rooms[1].At)) < Rooms[1].Radius + Radius + 120.0
+				|| InBay(At, Radius + 200.f) || DistanceTo(Foot, SegmentsOf[1], 2) < 190.f || NearTrack(At, 235.f))
+			{
+				continue; // in a bend the corridor comes round again
+			}
+			FCaveRoom Bay;
+			Bay.Kind = ECaveRoom::Bay;
+			Bay.At = FVector(At, FloorZ(At));
+			Bay.Radius = Radius;
+			Bay.Height = 325.f;
+			Bay.Yaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-Across.Y, -Across.X)));
+			const FQuat Out = FRotator(0.f, Bay.Yaw, 0.f).Quaternion();
+			const FVector2D Aside(-Across.Y, Across.X);
+			const FVector2D Waits = On + Across * 330.0 + Aside * 135.0;
+			Rooms.Insert(Bay, 2 + Bays.Num());
+			Bays.Add({ FTransform(Out, FVector(Foot, FloorZ(Foot) - 3.f)), FTransform(FRotator(0.f, Bay.Yaw + 155.f, 0.f), FVector(Waits, FloorZ(Waits))) });
+			break;
+		}
+	}
 }
 
 void FDailyCaveLayout::Gather(const FBox2D& Area, TArray<int32>& OutSegments, TArray<int32>& OutRooms) const
@@ -750,7 +810,7 @@ void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Or
 		Rock.Scale = Scale;
 		Rock.Size = Size;
 		const float Radius = Rock.Radius();
-		if (At.Size() < HallRadius + 60.f + Radius || RockNear(At, Radius + Gap) || NearTrack(At, BesideTrack + Radius))
+		if (At.Size() < HallRadius + 60.f + Radius || RockNear(At, Radius + Gap) || NearTrack(At, BesideTrack + Radius) || InBay(At, Radius + 30.f))
 		{
 			return false; // the hall and the track stay free
 		}
@@ -954,6 +1014,10 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 		{
 			continue; // the frames fit the corridor only
 		}
+		if (const FVector2D Post = FVector2D(-Way.Y, Way.X).GetSafeNormal() * 187.0; InBay(FVector2D(P) + Post, 25.f) || InBay(FVector2D(P) - Post, 25.f))
+		{
+			continue; // G-354: a post would stand in the mouth of a bay
+		}
 		AddProp(ECaveProp::Arch, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P, FVector(0.8f, 0.63f, 0.80f)));
 		++Frame;
 		if (ZoneAt(FVector2D(P)) == ECaveZone::Entrance)
@@ -1033,6 +1097,16 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 				AddProp(Angle < 0.f ? ECaveProp::Crates : ECaveProp::Sacks, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(0.9f)));
 			}
 		}
+	}
+
+	// ---- G-354: a lantern beside each hard stone ----
+	for (const FCaveBay& Bay : Bays)
+	{
+		const FTransform Post(FRotator(0.f, 60.f, 0.f), FVector(62.0, -172.0, 0.0));
+		FTransform At = Post * Bay.Stone;
+		At.SetLocation(FVector(FVector2D(At.GetLocation()), FloorZ(FVector2D(At.GetLocation())) - 3.f));
+		AddProp(ECaveProp::LanternPost, At);
+		Lights.Add({ At.TransformPosition(FVector(46.0, 0.0, 180.0)), ELight::Lantern, INDEX_NONE });
 	}
 
 	// ---- hidden places ----

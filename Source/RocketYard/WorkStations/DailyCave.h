@@ -274,6 +274,8 @@ class ROCKETYARD_API ADailyCave : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
+	friend class ARockDrill;
+
 public:
 	ADailyCave();
 
@@ -338,6 +340,8 @@ public:
 	ABrakeCart* GetCart() const { return MineCart; }
 	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to. Returns the find */
 	ACaveOddity* DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck);
+	/** G-354, server: what was in a hard stone, falling out before it; no part of the day's ordinary stones */
+	void DropHardStone(const FTransform& Stone, ACH_Prisoner* Who, int32 Count, int32 Finds);
 	int32 NumFinds() const { return LuckRows().Num(); }
 	FInventoryItemData MakeStone(int32 Count) const;
 	bool MakeFind(uint8 Luck, FInventoryItemData& Out) const;
@@ -668,6 +672,8 @@ private:
 	void ServerLift();
 	void PullLever(AController* Who);
 	void BringEverybodyToHall();
+	/** G-354: the day's hard stones, and the drill back in the first bay */
+	void PutHardStones();
 	/** For a cart or a chest: by the odds of the part of the mine it stands in, never a crystal */
 	uint8 DrawLuck(const FVector2D& At) const;
 	/** G-75: what came out falls to the floor at Where; nothing goes into the cart or a bag by itself */
