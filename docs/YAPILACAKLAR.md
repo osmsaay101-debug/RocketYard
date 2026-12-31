@@ -1626,10 +1626,10 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sorun:** (2026-12-31, kullanıcı) Bağlama elde acayip duruyor, dışarıdan da öyle; parmaklar perdelere basmıyor. İki çalgıda da 29 nota tuşu var, karışık: "temel notalar olsa, basit şeyler çalınabilecek kadar yeter".
   - **Yapılacak:** Gövde sağ kalçanın önünde, sap sola ve hafif yukarı; sol el sapı arkadan kavrar, çalınan notanın parmağı kendi perdesine basar, sağ el tellere vurur; aynısı öteki oyuncularda da görünür. İki çalgıda sekiz nota: 1–8 = Do Re Mi Fa Sol La Si Do.
   - **Bitti sayılır:**
-    - [ ] Bağlama kendi görüşünde ve dışarıdan düzgün tutuluyor, resimlerle bakıldı.
-    - [ ] Her notada bir parmak kendi perdesine basıyor, sağ el tele vuruyor.
-    - [ ] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Bağlama kendi görüşünde ve dışarıdan düzgün tutuluyor, resimlerle bakıldı.
+    - [x] Her notada bir parmak kendi perdesine basıyor, sağ el tele vuruyor.
+    - [x] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
 
