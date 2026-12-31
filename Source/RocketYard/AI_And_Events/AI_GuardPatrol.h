@@ -198,6 +198,8 @@ public:
 
 	/** G-171, server: like ConfigureAsMineGuard. Way: from the hall into the tunnel, a place every few metres; Spot: where he has his break */
 	void GiveMineTour(const TArray<FVector>& Way, const FVector& Spot, const FVector& LookAt);
+	/** G-359, server: the way round the elevator, from its far side to the mouth of the tunnel; without it he does not find out from behind the cage */
+	void GiveHallWay(const TArray<FVector>& Way) { HallWay = Way; }
 	/** G-171, server: he goes to look round there, then he leaves again */
 	void StartVisit(const FVector& Where, double Radius);
 	/** G-171, server: something draws his eyes away for a while. False: he has no ear for it now, or knows the trick by now */
@@ -459,6 +461,10 @@ private:
 	FVector BreakSpot = FVector::ZeroVector;
 	FVector BreakLook = FVector::ZeroVector;
 	TArray<FVector> Route;
+	/** G-359: the mine's guard: round the elevator */
+	TArray<FVector> HallWay;
+	/** The place of Line he can walk to from Here, the nearest one; the nearest of all if there is none */
+	int32 NearestWithWay(TConstArrayView<FVector> Line, const FVector& Here) const;
 	int32 RouteAt = 0;
 	FVector RouteGoal = FVector::ZeroVector;
 

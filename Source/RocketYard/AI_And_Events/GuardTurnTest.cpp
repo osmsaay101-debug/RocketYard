@@ -628,7 +628,7 @@ bool FRYGuardMineTest::RunTest(const FString& Parameters)
 		// Two of them: he stands before the miner, a friend throws something behind his back
 		ACH_Prisoner* Friend = Put(World, Cave->GetActorTransform().TransformPosition(Plan.OnTrack(FMath::Max(700.f, Along - 1300.f)) + FVector(0.0, 0.0, 100.0)));
 		const FVector Before = Cave->GetActorTransform().TransformPosition(Plan.OnTrack(Along - 500.f) + FVector(0.0, 0.0, 96.0));
-		Guard->GiveMineTour(TArray<FVector>(Guard->PatrolWaypoints), Hall + FVector(-40.0, -395.0, 96.0), Hall + FVector(-40.0, -900.0, 96.0));
+		Guard->GiveMineTour(TArray<FVector>(Guard->PatrolWaypoints), Hall + FVector(300.0, -355.0, 96.0), Hall + FVector(0.0, -900.0, 96.0));
 		Guard->TeleportTo(Before, (Miner->GetActorLocation() - Before).Rotation(), false, true);
 		TestTrue(TEXT("he sees the miner"), Guard->CanSeePrisoner(Miner)); // at once: his tour begins with the next tick, and he turns to walk off
 		Tick(World, 0.1f);

@@ -328,7 +328,7 @@ void AAI_GuardPatrol::OnTurnStep()
 		{
 			Turn.Left = static_cast<float>(FMath::FRandRange(Row->BreakSeconds.X, Row->BreakSeconds.Y));
 		}
-		if (FVector::Dist2D(GetActorLocation(), BreakSpot) > 600.0 && !IsWatched(BreakSpot))
+		if (FVector::Dist2D(GetActorLocation(), BreakSpot) > (Post == EGuardPost::Mine ? 250.0 : 600.0) && !IsWatched(BreakSpot))
 		{
 			Reappear(BreakSpot + FVector(0.0, 0.0, 95.0)); // something was in his way; he still has to be gone
 		}
@@ -370,9 +370,16 @@ bool AAI_GuardPatrol::TickTurn(float DeltaSeconds)
 		return true;
 
 	case EStep::Resting:
-		if (NoProgressTimer < 5.f && FVector::Dist2D(GetActorLocation(), BreakSpot) > 250.0)
+		if (NoProgressTimer < 5.f && FVector::Dist2D(GetActorLocation(), BreakSpot) > (Post == EGuardPost::Mine ? 150.0 : 250.0))
 		{
 			WalkFar(BreakSpot, PatrolMoveSpeed, 110.f, DeltaSeconds); // something had drawn him away
+			return true;
+		}
+		if (Post == EGuardPost::Mine)
+		{
+			// G-359: he looks about in the hall, never into the tunnel; standing stock-still he seemed to be stuck
+			const float Side = 40.f * FMath::Sin(Turn.Spent * 0.7f);
+			FaceTowards(GetActorLocation() + (BreakLook - BreakSpot).RotateAngleAxis(Side, FVector::UpVector), DeltaSeconds);
 			return true;
 		}
 		FaceTowards(BreakLook, DeltaSeconds); // his back to the work
@@ -381,6 +388,27 @@ bool AAI_GuardPatrol::TickTurn(float DeltaSeconds)
 	default:
 		return false; // his own round
 	}
+}
+
+int32 AAI_GuardPatrol::NearestWithWay(TConstArrayView<FVector> Line, const FVector& Here) const
+{
+	TArray<int32> Near;
+	for (int32 i = 0; i < Line.Num(); ++i)
+	{
+		if (FVector::DistSquared2D(Line[i], Here) < FMath::Square(900.0))
+		{
+			Near.Add(i);
+		}
+	}
+	Near.Sort([&Line, &Here](int32 A, int32 B) { return FVector::DistSquared2D(Line[A], Here) < FVector::DistSquared2D(Line[B], Here); });
+	for (const int32 i : Near)
+	{
+		if (CanWalkStraight(Here, Line[i]))
+		{
+			return i;
+		}
+	}
+	return GuardTurnsLocal::NearestOf(Line, Here);
 }
 
 bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds)
@@ -397,16 +425,18 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 		Route.Reset();
 		if (Post == EGuardPost::Mine)
 		{
-			// The tunnel winds: along his tour, there or back
-			const int32 From = GuardTurnsLocal::NearestOf(PatrolWaypoints, Here);
-			const int32 To = GuardTurnsLocal::NearestOf(PatrolWaypoints, Goal);
-			if (From != INDEX_NONE && FVector::Dist2D(Here, Goal) > 300.0)
+			// The tunnel winds: along his tour, there or back; in the hall round the elevator (G-359)
+			TArray<FVector> Line = HallWay;
+			Line.Append(PatrolWaypoints);
+			if (Line.Num() > 0 && (FVector::Dist2D(Here, Goal) > 300.0 || !CanWalkStraight(Here, Goal)))
 			{
+				const int32 From = NearestWithWay(Line, Here);
+				const int32 To = NearestWithWay(Line, Goal);
 				for (int32 i = From; i != To; i += To > From ? 1 : -1)
 				{
-					Route.Add(PatrolWaypoints[i]);
+					Route.Add(Line[i]);
 				}
-				Route.Add(PatrolWaypoints[To]);
+				Route.Add(Line[To]);
 			}
 		}
 		else if (Post == EGuardPost::Road && (FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay || !CanWalkStraight(Here, Goal)))
@@ -433,7 +463,8 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 			RYGuardWays::FindWay(Start, Goal, Route);
 		}
 	}
-	while (RouteAt < Route.Num() && FVector::Dist2D(Here, Route[RouteAt]) < 140.0)
+	const auto IsNarrow = [this](const FVector& At) { return HallWay.Contains(At); }; // round the cage he cuts no corner
+	while (RouteAt < Route.Num() && FVector::Dist2D(Here, Route[RouteAt]) < (IsNarrow(Route[RouteAt]) ? 60.0 : 140.0))
 	{
 		++RouteAt;
 		Missed = 0;
@@ -442,7 +473,7 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 	{
 		return WalkTo(Goal, Speed, AcceptRadius, DeltaSeconds);
 	}
-	WalkTo(Route[RouteAt], Speed, 100.f, DeltaSeconds);
+	WalkTo(Route[RouteAt], Speed, IsNarrow(Route[RouteAt]) ? 40.f : 100.f, DeltaSeconds);
 	if (NoProgressTimer > 6.f)
 	{
 		// Something stands there now: another way from where he is; if that does not help, on to the next place
