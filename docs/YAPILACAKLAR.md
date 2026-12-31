@@ -1650,14 +1650,14 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-356-baglama-ayna
+- [x] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — ✅ 2026-12-31 · Kişi 3 · 2e6e1db1 · PR #277
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/Instrument.*`
   - **Sorun:** (2026-12-31, kullanıcı) G-353'ten sonra: aynada bağlama yüzün önünde, havada duruyor; sapı yukarı bakıyor; kendi görüşünde ekranı kaplıyor. "Biraz gözükse yeter".
   - **Yapılacak:** Ayna gövdedeki bağlamayı gösterir, göz önündeki yalnız oyuncunun kendi görüşünde çizilir. Sap daha yatık. Kendi görüşünde bağlama ekranın altında, az görünür.
   - **Bitti sayılır:**
-    - [ ] Aynada ve dışarıdan bağlama kucakta, eller üstünde; resimlerle bakıldı.
-    - [ ] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Aynada ve dışarıdan bağlama kucakta, eller üstünde; resimlerle bakıldı.
+    - [x] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-357** Açılış ekranı: roket görüntüsü yeni mağarayla yeniden çekilsin, kamera hareket etsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-357-menu-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Movies/Menu_Rocket.mp4`, `Content/UI/MainMenu/T_MenuScene_Rocket.*`, `Tools/Menu/`
