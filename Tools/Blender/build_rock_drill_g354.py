@@ -34,6 +34,7 @@ style("rd_paint", like="paint_red", a="#C9871E", b="#9C6212", under="#8E9194", w
 style("rd_red", like="paint_red", a="#9E2B1F", b="#75190F", under="#8E9194", wear=0.7, rough=0.45, metal=0.0, rust=0.3, bump=0.2, grime=0.6, **NEAR)
 style("rd_iron", like="iron_cast", a="#54504C", b="#3A3735", under="#A39E97", wear=0.65, rough=0.62, metal=0.7, rust=0.35, bump=0.35, **NEAR)
 style("rd_steel", like="steel_dark", a="#7A8084", b="#5D6367", under="#C9CFD2", wear=0.65, rough=0.36, metal=0.88, rust=0.08, bump=0.14, **NEAR)
+style("rd_bright", like="steel_dark", a="#C4C9CB", b="#A3A9AC", under="#F0F3F4", wear=0.6, rough=0.42, metal=0.35, rust=0.04, bump=0.12, **NEAR)
 style("rd_soot", like="steel_rusty", a="#4A3A30", b="#2E241E", under="#8A6E58", wear=0.5, rough=0.86, metal=0.35, rust=0.6, bump=0.4, **NEAR)
 style("rd_rubber", kind="plain", a="#2A2826", b="#1B1A19", under="#5B5651", wear=0.5, rough=0.8, bump=0.25, grime=0.5, **NEAR)
 style("rd_tape", kind="plain", a="#B9AE93", b="#94896E", under="#DDD3BA", wear=0.5, rough=0.9, bump=0.35, grime=0.8, **NEAR)
@@ -151,11 +152,12 @@ def RockDrill_Bit():
     """Its hexagonal rod with a cutting head; the origin is that of the machine"""
     a = Made("SM_Drill_RockDrill_Bit", 355)
     at = Vector((0, -0.300, AXIS))
-    a.lathe([(0.0, 0.0), (0.0165, 0.001), (0.0165, 0.375), (0.020, 0.385), (0.030, 0.402), (0.031, 0.428), (0.024, 0.437), (0.0, 0.434)], at, "rd_steel", FRONT, segs=6)
+    # G-360: pale and with a bold thread: it has to be seen turning and going in, in the dark of the mine
+    a.lathe([(0.0, 0.0), (0.0185, 0.001), (0.0185, 0.372), (0.024, 0.382), (0.037, 0.400), (0.039, 0.426), (0.030, 0.437), (0.0, 0.434)], at, "rd_bright", FRONT, segs=8)
     for g in (0, PI / 2, PI, 1.5 * PI):
-        a.box((0.0085, 0.032, 0.021), at + Vector((cos(g) * 0.0185, -0.434, sin(g) * 0.0185)), "rd_iron", rot=Rot(-g + PI / 2, 4, "Y"), bevel=0.0025)
-    P = [at + Vector((0.0155 * cos(t * 14), -0.03 - 0.33 * t, 0.0155 * sin(t * 14))) for t in np.linspace(0, 1, 50)]
-    a.tube(P, 0.0052, "rd_steel", segs=5)
+        a.box((0.010, 0.036, 0.026), at + Vector((cos(g) * 0.0235, -0.434, sin(g) * 0.0235)), "rd_iron", rot=Rot(-g + PI / 2, 4, "Y"), bevel=0.0025)
+    P = [at + Vector((0.0205 * cos(t * 30), -0.02 - 0.35 * t, 0.0205 * sin(t * 30))) for t in np.linspace(0, 1, 76)]
+    a.tube(P, 0.0080, "rd_steel", segs=5)
     return a
 
 
