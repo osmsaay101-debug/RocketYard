@@ -18,7 +18,7 @@ import hand_grasp_g167 as G  # noqa: E402
 
 FING = ("Index", "Middle", "Ring", "Pinky")
 HALF = (1.7, 1.3)                                                            # half the width, half the thickness
-LIFT = 1.5                                                                   # so far from the strings are the fingers that rest
+LIFT = 3.6                                                                   # so far from the strings are the fingers that rest
 
 
 def frame(deg):

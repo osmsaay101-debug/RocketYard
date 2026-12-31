@@ -526,12 +526,19 @@ void ARYInstrument::OnRep_Player()
 
 void ARYInstrument::PlaceBody()
 {
+	ACH_Prisoner* Holder = IsValid(Player) ? Player.Get() : nullptr;
+	const bool bNew = BodyOn.Get() != Holder;
+	BodyOn = Holder;
 	if (Kind != ERYInstrument::Baglama)
 	{
+		if (bNew && Holder && Holder->IsLocallyControlled() && Holder->GetController())
+		{
+			FRotator View = Holder->GetController()->GetControlRotation(); // at the keys and his hands
+			View.Pitch = PianoLook;
+			Holder->GetController()->SetControlRotation(View);
+		}
 		return;
 	}
-	ACH_Prisoner* Holder = IsValid(Player) ? Player.Get() : nullptr;
-	BodyOn = Holder;
 	bBodyInView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
 	const FAttachmentTransformRules Snap(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false);
 	if (!Holder)

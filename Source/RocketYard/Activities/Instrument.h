@@ -106,18 +106,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
 	float KeyDownDegrees = 3.5f;
 
-	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm) */
+	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look at him, so that he sees his fingers on the frets */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewAt = FVector(42.0, 34.0, -24.0);
+	FVector ViewAt = FVector(46.0, 36.0, -31.5);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewNeck = FVector(0.1, -0.95, 0.25);
+	FVector ViewNeck = FVector(0.05, -0.93, 0.36);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewFace = FVector(0.35, 0.0, 0.93);
+	FVector ViewFace = FVector(-0.65, 0.0, 0.75);
 	/** The same as the others see it, from the middle of his body: the bowl before the right half of his belly, the neck to the left and a little up */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsAt = FVector(29.0, 26.0, 0.0);
+	FVector ArmsAt = FVector(24.0, 27.0, -11.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsNeck = FVector(0.12, -0.92, 0.36);
+	FVector ArmsNeck = FVector(0.16, -0.92, 0.38);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ArmsFace = FVector(0.95, 0.0, 0.3);
 	/** Where the right hand strikes: above the bowl's end, off the strings (cm); how far it goes across them; which way its thumb leans to the neck */
@@ -127,6 +127,9 @@ public:
 	double StrikeAcross = 3.2;
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	double StrikeLean = 0.6;
+	/** So far down he looks when he sits down at the piano: at the keys (degrees) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	double PianoLook = -50.0;
 	/** A finger stays down this long after its note (s) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	float FingerDownSeconds = 0.55f;
