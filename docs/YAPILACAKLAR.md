@@ -1706,6 +1706,17 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Elde taşıma eskisi gibi.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-362-misir-arabasi
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** yeni mısır arabası kuralları ve modeli, `WorkStations/FarmCropPlot.*`
+  - **Sorun:** (2026-12-31, kullanıcı) Mısır toplama hep aynı. Önerilen mısır arabasını beğendi, ama biçilen mısırın ertesi gün yeniden boy atması saçma olurdu: "Böyle yap. Koçan sıyıran arabayı yapar, dener ve ana koda alırım".
+  - **Yapılacak:** Tarlanın kenarında itmeli bir araba durur. Mısır biçmez, yalnızca koçan sıyırır; saplar eğilip yeniden doğrulur. Koçanlar tel kafeste birikir, sol tıkla namludan püskürtülür. Sepete ya da tuktuka giren sayılır, ıskalayan yerde kalır. Kafes fazla dolarsa patlar. Köstebek yutulup fırlatılır, taş sıkışırsa tekmelenir, altın koçan parlayarak uçar, vurulan gardiyan peşe düşer. Sıyrılan sıra ertesi güne kadar koçan vermez. Elle toplama aynen kalır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Araba sürülüyor, koçan sıyırıyor; püskürtülen koçan sepete ve tuktuka giriyor.
+    - [ ] Kafes dolunca patlıyor; sıyrılan yer o gün boş, ertesi gün yeniden dolu.
+    - [ ] İki oyuncuda da aynı görünüyor.
+    - [ ] Elle mısır toplama eskisi gibi çalışıyor.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
