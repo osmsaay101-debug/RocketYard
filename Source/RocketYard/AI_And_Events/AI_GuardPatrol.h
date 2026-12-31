@@ -363,6 +363,8 @@ private:
 	int32 Missed = 0;
 	/** Where the one he goes to was when he chose his stand */
 	FVector TurnForAt = FVector::ZeroVector;
+	/** Where he has stood last while he looks round (G-348) */
+	TArray<FVector> Stood;
 	float ProbeTimer = 0.f;
 	float ProbeAngle = 0.f;
 	float ProbeSide = 0.f;
