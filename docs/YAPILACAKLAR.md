@@ -1579,13 +1579,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Hattın hiçbir yeri ağaca, kayaya ya da binaya girmiyor.
     - [x] Direkler yolu kapatmıyor, ada hatasız açılıyor.
 
-- [ ] **G-348** Maden gardiyanı bakınırken iki nokta arasında gidip gelmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-348-maden-gardiyani
+- [x] **G-348** Maden gardiyanı bakınırken iki nokta arasında gidip gelmesin — ✅ 2026-12-31 · Kişi 3 · PR #274
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol_Turns.cpp`
   - **Sorun:** (2026-12-31, öteki oturumun ölçümü, G-337'den kalan) Gardiyan bir yere bakmaya gelince 1,5 m aralıklı iki nokta arasında gidip geliyor; bir gün ve gecede 71 kez.
   - **Yapılacak:** Az önce durduğu yere hemen dönmesin, durduğu yerde daha uzun baksın.
   - **Bitti sayılır:**
-    - [ ] Bir tam gün ve gece ölçüldü, iki nokta arasında gidip gelmiyor.
-    - [ ] Derleme geçiyor, gardiyan testleri geçiyor.
+    - [x] Bir tam gün ve gece ölçüldü, iki nokta arasında gidip gelmiyor.
+    - [x] Derleme geçiyor, gardiyan testleri geçiyor.
 
 ##### Bunlar bitince hatırlatılacak
 
