@@ -33,7 +33,7 @@ TArray<FRYSaveSummary> URY_SaveSubsystem::ListSaves(const FString& InPrefix)
 	}
 	for (const FString& Name : Names)
 	{
-		if (Name == InPrefix || Name.StartsWith(InPrefix + TEXT("_")))
+		if (IsSaveName(Name, InPrefix))
 		{
 			const FRYSaveSummary Summary = Summarize(Name);
 			if (Summary.bValid)
@@ -121,6 +121,11 @@ void URY_SaveSubsystem::DeleteSave()
 	{
 		UGameplayStatics::DeleteGameInSlot(ActiveSlot, 0);
 	}
+}
+
+bool URY_SaveSubsystem::DeleteSavedGame(const FString& Slot) const
+{
+	return IsSaveName(Slot, Prefix) && UGameplayStatics::DeleteGameInSlot(Slot, 0);
 }
 
 bool URY_SaveSubsystem::ConsumeLoadOnNextHost()

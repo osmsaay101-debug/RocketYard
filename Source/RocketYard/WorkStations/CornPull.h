@@ -66,11 +66,6 @@ struct ROCKETYARD_API FCornPullRow : public FTableRowBase
 	/** Never this near to a prisoner (cm): nobody gets it for standing there */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Gold") float GoldClear = 800.f;
 
-	/** How loud the corn is round somebody who runs, walks or creeps through it (volume) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rustle") float RustleRun = 1.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rustle") float RustleWalk = 0.35f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rustle") float RustleCrouch = 0.1f;
-
 	static const FCornPullRow& Get();
 };
 

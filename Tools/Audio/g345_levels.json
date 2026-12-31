@@ -152,7 +152,7 @@
 0.32
 ],
 "Tactile/SFX_Tactile_Rustle": [
--21.5,
+-23.5,
 0.55
 ],
 "Tactile/SFX_Tactile_Sizzle": [
@@ -174,5 +174,25 @@
 "Tactile/SFX_Tactile_Thud": [
 -12.5,
 0.3
+],
+"Player/Footsteps/SFX_Step_Sand_01": [
+-21.0,
+0.55
+],
+"Player/Footsteps/SFX_Step_Sand_02": [
+-21.0,
+0.55
+],
+"Player/Footsteps/SFX_Step_Sand_03": [
+-21.0,
+0.55
+],
+"Player/Footsteps/SFX_Step_Sand_04": [
+-21.0,
+0.55
+],
+"Player/Footsteps/SFX_Step_Sand_05": [
+-21.0,
+0.55
 ]
 }

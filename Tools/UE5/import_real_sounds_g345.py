@@ -13,7 +13,7 @@ EAL = unreal.EditorAssetLibrary
 
 names = []
 for key in sorted(json.load(open(os.path.join(ROOT, "Tools", "Audio", "g345_levels.json")))):
-    folder, base = key.split("/")
+    folder, base = key.rsplit("/", 1)
     names += sorted("%s/%s" % (folder, f[:-4]) for f in os.listdir(os.path.join(ROOT, "SourceArt", "Audio", folder)) if re.fullmatch(re.escape(base) + (r"_\d\d" if folder == "Tactile" else "") + r"\.wav", f))
 tasks, kept, new = [], {}, []
 like = {k: EAL.load_asset("/Game/Audio/Environment/SFX_Mine_CrystalCrack").get_editor_property(k) for k in KEEP}

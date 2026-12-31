@@ -1587,39 +1587,40 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Bir tam gün ve gece ölçüldü, iki nokta arasında gidip gelmiyor.
     - [x] Derleme geçiyor, gardiyan testleri geçiyor.
 
-- [ ] **G-349** Kayıtlı oyunlar listesinden istenen oyun silinsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-349** Kayıtlı oyunlar listesinden istenen oyun silinsin — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_SavedGames.*`, `Core/RY_SaveSubsystem.*`, `UI/WBP_MainMenuBase.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "Hâlâ kayıtlı oyunlarda istediğim oyunları silemiyorum." Pencerede yalnız OYNA tuşu var.
   - **Yapılacak:** Her satıra SİL tuşu. İlk basışta emin misin diye sorar, ikincisinde o kaydın dosyasını siler; öteki kayıtlara dokunmaz.
   - **Bitti sayılır:**
-    - [ ] Seçilen kayıt siliniyor, ötekiler duruyor, menüdeki liste yenileniyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Seçilen kayıt siliniyor, ötekiler duruyor, menüdeki liste yenileniyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-350** Mancave'de roket günlüğü, koğuştaki ilk mektup yeniden yazılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-350** Mancave'de roket günlüğü, koğuştaki ilk mektup yeniden yazılsın — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Intro/CellLetter.*`, `UI/WBP_Letter.*`, yeni günlük
   - **Sorun:** (2026-12-31, kullanıcı) Roketin nasıl yapılacağı ve neyin nereden alınacağı oyunda bir arada yazmıyor. İlk mektup, özellikle baştaki cümlesi, beğenilmiyor.
   - **Yapılacak:** Mancave'de masada duran, sayfaları çevrilen bir günlük: para nereden, parça nereden, nasıl taşınır ve takılır, 12 parça ve fiyatları (tablodan, takılanlar işaretli), sandalye ve kalkış. Mektubun metni yenilenir.
   - **Bitti sayılır:**
-    - [ ] Günlük mancave'de okunuyor, sayfaları dönüyor, yazanlar oyunun kurallarıyla aynı.
-    - [ ] Mektubun yeni metni kâğıda sığıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Günlük mancave'de okunuyor, sayfaları dönüyor, yazanlar oyunun kurallarıyla aynı.
+    - [x] Mektubun yeni metni kâğıda sığıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-351** Mısırların arasında yürürken çıkan rahatsız edici ses kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-351** Mısırların arasında yürürken çıkan rahatsız edici ses kalksın — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.cpp`, `Content/Audio/Tactile/`
   - **Sorun:** (2026-12-31, kullanıcı) Tarlada gezerken "Minecraft örümceği" gibi bir ses çıkıyor. Yürüyen oyuncunun çevresinde yarım saniyede bir çalan kısa yaprak hışırtısı.
   - **Yapılacak:** Yürürken çalan hışırtı kalkar. Köstebeğin ve ötekilerin kullandığı hışırtı daha yumuşak bir gerçek kayıtla değişir.
   - **Bitti sayılır:**
-    - [ ] Tarlada yürürken ve koşarken hışırtı çalmıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Tarlada yürürken ve koşarken hışırtı çalmıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-352** Kum adımı temiz bir kayıttan yeniden yapılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/build_real_sounds_g345.py`, `Content/Audio/Player/Footsteps/`
   - **Sorun:** (2026-12-31, kullanıcı) "Kum sesi hâlâ kötü" (G-322'den sonra). Ölçüldü: gönderilen kayıt çok kısık (−52 dB), 30 dB yükseltilince dip gürültüsü adıma karışıyor; tok kısmı da yok.
   - **Yapılacak:** Temiz, gerçek kum adımı kayıtlarından beş yeni adım; tizleri yumuşak, çim adımından yüksek değil.
   - **Bitti sayılır:**
-    - [ ] Yeni adımlar oyunda çalıyor, dip gürültüsü ve ses düzeyi ölçüldü.
+    - [x] Yeni adımlar oyunda çalıyor, dip gürültüsü ve ses düzeyi ölçüldü.
     - [ ] Kullanıcı oyunda dinledi, tamam dedi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+  - ⚠️ Kısmen: PR #275 ile oyunda; kullanıcının dinlemesi kaldı.
 
 - [ ] **G-353** Bağlama düzgün tutulsun, parmaklar perdeye bassın; çalgılar az tuşla çalınsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-353-calgi-tutus
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/Instrument.*`, `Animation/`, `Player/RYHandRig.*`, `docs/TUSLAR.md`

@@ -55,7 +55,7 @@ TSharedRef<SWidget> UWBP_Letter::RebuildWidget()
 			News->SetJustification(ETextJustify::Center);
 			Put(News, Middle, FVector2D(0.5f, 0.f), FVector2D(0.f, 398.f), FVector2D(1000.f, 34.f));
 		}
-		UTextBlock* Hint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Hint"), RYKeys::InText(TEXT("[E] Kapat")), 15, RYStyle::TextDim);
+		UTextBlock* Hint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Hint"), TEXT("[E] Kapat"), 15, RYStyle::TextDim);
 		Hint->SetJustification(ETextJustify::Center);
 		Put(Hint, Middle, FVector2D(0.5f, 0.f), FVector2D(0.f, 438.f), FVector2D(400.f, 30.f));
 	}

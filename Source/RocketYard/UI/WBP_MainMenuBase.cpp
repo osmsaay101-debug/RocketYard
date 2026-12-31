@@ -739,9 +739,16 @@ void UWBP_MainMenuBase::HandleLoadSaveClicked()
 	if (ActiveSavedGames)
 	{
 		ActiveSavedGames->OnPlay = [this](const FString& SaveSlot) { PlaySavedGame(SaveSlot); };
+		ActiveSavedGames->OnDelete = [this](const FString& SaveSlot)
+		{
+			const URY_SaveSubsystem* SaveSub = GetSaveSubsystem();
+			return SaveSub && SaveSub->DeleteSavedGame(SaveSlot);
+		};
 		ActiveSavedGames->OnClosed = [this]()
 		{
 			ActiveSavedGames = nullptr;
+			ReadSaves(); // some may be gone (G-349)
+			RefreshLobbyStateUI(false);
 			SetKeyboardFocus();
 		};
 	}
