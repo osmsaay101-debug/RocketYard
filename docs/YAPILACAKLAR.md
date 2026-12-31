@@ -1678,13 +1678,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Yere ve duvara bırakılıyor, oradan yeniden alınıyor; iki makinede de aynı yerde.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-359** Maden gardiyanı asansörün arkasında sıkışmasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-359-maden-gardiyani
+- [x] **G-359** Maden gardiyanı asansörün arkasında sıkışmasın — ✅ 2026-12-31 · Kişi 3 · eeba4b98 · PR #281
   - **Sahip rolü:** Kişi 1 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol_Turns.cpp`, `WorkStations/DailyCave.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "madendeki gardiyan asansörün arkasında hapsoluyor hareket edemiyor". Oyun kaydında da görünüyor: gürültüye gidince kabinin arkasına geçiyor, oradan tünele ve mola yerine dönemiyor.
   - **Yapılacak:** Salondayken kabinin çevresinden dolaşan bir yol izler. Yine de ilerleyemezse kimse bakmazken yoluna geri konur.
   - **Bitti sayılır:**
-    - [ ] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
 
