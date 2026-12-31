@@ -674,7 +674,7 @@ bool FRYClubRingTest::RunTest(const FString& Parameters)
 	};
 	const auto Overview = [&](const TCHAR* Name) { if (bPictures) { for (int32 i = 0; i < 2; ++i) { if (!P[i]->IsThirdPerson()) { P[i]->ToggleCameraPerspective(); } } Wait(0.05f); Pictures.Shoot(Name, nullptr, OnShip(FVector(20.f, 320.f, 185.f)), OnShip(FVector(0.f, 0.f, 70.f)), 80.f); } };
 	double PunchAge = 10.0;
-	const auto Own = [&](const TCHAR* Name, int32 i) { if (bPictures) { if (P[i]->IsThirdPerson()) { P[i]->ToggleCameraPerspective(); } Wait(0.6f); Ring->PunchAt[0] = World->GetTimeSeconds() - PunchAge; Wait(0.02f); Pictures.Shoot(Name, P[i]); } };
+	const auto Own = [&](const TCHAR* Name, int32 i) { if (bPictures) { if (P[i]->IsThirdPerson()) { P[i]->ToggleCameraPerspective(); } Wait(0.6f); Ring->PunchAt[0] = World->GetTimeSeconds() - PunchAge; P[i]->FindComponentByClass<UCameraComponent>()->SetWorldRotation(P[i]->GetControlRotation()); Wait(0.03f); Pictures.Shoot(Name, P[i]); } };
 	const auto Use = [&](int32 i) { Wait(0.6f); IInteractableInterface::Execute_Interact(Ring, PC[i]); };
 	const auto PhaseIs = [&](ERYRingPhase Phase) { return Ring->Match.Phase == Phase; };
 	const auto Until = [&](ERYRingPhase Phase, float Most) { for (float t = 0.f; t < Most && !PhaseIs(Phase); t += 0.1f) { Wait(0.1f); } return PhaseIs(Phase); };

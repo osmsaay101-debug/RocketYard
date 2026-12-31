@@ -88,7 +88,9 @@ namespace RingLocal
 	{
 		const FVector Fingers = (Middle - Wrist).GetSafeNormal();
 		const FVector Thumb = (Index - Pinky) * (Hand == FRYHandRig::Left ? -1.0 : 1.0);
-		return FTransform(FRotationMatrix::MakeFromZX(Fingers, Thumb).ToQuat(), Wrist, FVector(Hand == FRYHandRig::Left ? -Size : Size, Size, Size));
+		const FQuat Turn = FRotationMatrix::MakeFromZX(Fingers, Thumb).ToQuat();
+		// The bones run along the back of the hand: the glove's middle lies a little towards the palm, over the closed fingers
+		return FTransform(Turn, Wrist + Turn.GetAxisY() * (3.5 * Size), FVector(Hand == FRYHandRig::Left ? -Size : Size, Size, Size));
 	}
 }
 
@@ -1588,7 +1590,7 @@ void AClubRing::HoldOwnGuard(ACH_Prisoner* Prisoner, int32 Side) const
 		const double Out = Hand == FRYHandRig::Left ? -1.0 : 1.0;
 		const bool bPunches = T < 0.34f && bPunchLeft[Side] == (Hand == FRYHandRig::Left);
 		const float Far = bPunches ? FMath::SmoothStep(0.f, 0.11f, T) * (1.f - FMath::SmoothStep(0.15f, 0.34f, T)) : 0.f;
-		FVector At = FMath::Lerp(FVector(36.0, 16.5 * Out, -17.0 + 0.7 * Bob * Out), FVector(31.0, 10.0 * Out, -7.0), static_cast<double>(Guard));
+		FVector At = FMath::Lerp(FVector(38.0, 19.0 * Out, -20.0 + 0.7 * Bob * Out), FVector(31.0, 10.0 * Out, -7.0), static_cast<double>(Guard));
 		At = FMath::Lerp(At, FVector(72.0, 3.0 * Out, -6.0), static_cast<double>(Far));
 		// The thumb's side up in the guard, turned in as the fist flies; the palm looks at the other one
 		const FVector Thumb = FMath::Lerp(FVector(-0.45, -0.15 * Out, 1.0), FVector(0.0, -1.0 * Out, 0.35), static_cast<double>(Far));

@@ -123,6 +123,20 @@ def lay(k, me, tint_of, M=Matrix(), smooth=True):
     """A Blender mesh into the kit; tint_of: material index -> (slot, tint)."""
     me.calc_loop_triangles()
     N = [(M.to_3x3() @ v.normal).normalized() for v in me.vertices]
+    if smooth:                                                 # shared corners, or the light breaks at every face
+        slot, tint = tint_of[0]
+        b = len(k.v)
+        for v in me.vertices:
+            p = M @ v.co
+            k.v.append(p)
+            k.uv.append((p.x, p.z))
+            k.uv1.append((0.0, 0.0))
+            k.col.append((*tint, 1.0))
+        for p in me.polygons:
+            k.f.append(tuple(b + i for i in p.vertices))
+            k.slot.append(kit.SLOTS.index(slot))
+            k.smooth.append(True)
+        return
     for p in me.polygons:
         slot, tint = tint_of[p.material_index]
         q = [M @ me.vertices[i].co for i in p.vertices]
@@ -188,4 +202,5 @@ PARTS = {"SM_ClubRing_Base": base, "SM_ClubRing_Posts": posts, "SM_ClubRing_Rope
          "SM_ClubRing_Card_3": card(3), "SM_ClubRing_Star": star}
 
 if __name__ == "__main__":
-    small_parts(PARTS)
+    only = [a[5:] for a in sys.argv if a.startswith("only=")]   # only=Glove: just those
+    small_parts({n: f for n, f in PARTS.items() if not only or any(o in n for o in only)})
