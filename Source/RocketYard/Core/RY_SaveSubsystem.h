@@ -38,6 +38,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Save")
 	void StartNewGame();
 
+	/** G-349: the menu throws one saved game away for good, the others stay. False if it is none of this game's or the file stays */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Save")
+	bool DeleteSavedGame(const FString& Slot) const;
+
 	/** Before hosting: goes on with this saved game (FRYSaveSummary::Slot) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Save")
 	void StartSavedGame(const FString& Slot);
@@ -69,6 +73,7 @@ public:
 
 private:
 	static URY_SaveGame* ReadSlot(const FString& Slot);
+	static bool IsSaveName(const FString& Name, const FString& InPrefix) { return Name == InPrefix || Name.StartsWith(InPrefix + TEXT("_")); }
 	static FRYSaveSummary Summarize(const FString& Slot);
 	void SetPrefix(const FString& InPrefix);
 

@@ -84,12 +84,48 @@ void UWBP_SavedGames::Bind(UButton* Btn, TFunction<void()> Fn)
 	Btn->OnClicked.AddDynamic(Click, &USettingsPanelClick::HandleClicked);
 }
 
+void UWBP_SavedGames::Ask(UButton* Btn)
+{
+	const auto Label = [](UButton* Of, const TCHAR* Text)
+	{
+		if (UTextBlock* T = Of ? Cast<UTextBlock>(Of->GetContent()) : nullptr)
+		{
+			T->SetText(FText::FromString(Text));
+		}
+	};
+	Label(Asking, TEXT("SİL"));
+	Label(Btn, TEXT("EMİN MİSİN?"));
+	Asking = Btn;
+	AskedAt = FPlatformTime::Seconds();
+}
+
+void UWBP_SavedGames::PressDelete(UButton* Btn, UWidget* Card, const FString& SaveSlot)
+{
+	if (Asking != Btn)
+	{
+		Ask(Btn);
+		return;
+	}
+	if (FPlatformTime::Seconds() - AskedAt < 0.35)
+	{
+		return;
+	}
+	Ask(nullptr);
+	if (OnDelete && OnDelete(SaveSlot))
+	{
+		const FString Gone = SaveSlot;
+		Saves.RemoveAll([&Gone](const FRYSaveSummary& S) { return S.Slot == Gone; });
+		Card->SetVisibility(ESlateVisibility::Collapsed); // not removed: this very click still runs in it
+		NoSaves->SetVisibility(Saves.Num() == 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
 void UWBP_SavedGames::BuildLayout()
 {
 	using B = FRocketYardUIBuilder;
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SavesRoot"));
 	WidgetTree->RootWidget = Root;
-	const FRYWindow Window = B::AddWindow(WidgetTree, Root, TEXT("Saves"), TEXT("KAYITLI OYUNLAR"), FVector2D(860.f, 640.f));
+	const FRYWindow Window = B::AddWindow(WidgetTree, Root, TEXT("Saves"), TEXT("KAYITLI OYUNLAR"), FVector2D(940.f, 640.f));
 	Bind(Window.CloseX, [this]() { Close(); });
 
 	UScrollBox* List = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("SavesList"));
@@ -97,10 +133,9 @@ void UWBP_SavedGames::BuildLayout()
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
-	if (Saves.Num() == 0)
-	{
-		List->AddChild(B::MakeText(WidgetTree, TEXT("Txt_NoSaves"), TEXT("Kayıtlı oyun yok."), 16, RYStyle::TextDim));
-	}
+	NoSaves = B::MakeText(WidgetTree, TEXT("Txt_NoSaves"), TEXT("Kayıtlı oyun yok."), 16, RYStyle::TextDim);
+	NoSaves->SetVisibility(Saves.Num() == 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	List->AddChild(NoSaves);
 	for (int32 i = 0; i < Saves.Num(); ++i)
 	{
 		const FRYSaveSummary& Save = Saves[i];
@@ -137,6 +172,17 @@ void UWBP_SavedGames::BuildLayout()
 		{
 			S->SetVerticalAlignment(VAlign_Center);
 		}
+		USizeBox* DeleteSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT("DeleteSize")));
+		DeleteSize->SetWidthOverride(150.f); // wide enough for the question
+		DeleteSize->SetHeightOverride(44.f);
+		UButton* Delete = B::MakeFlatButton(WidgetTree, Named(TEXT("Delete")), TEXT("SİL"), 16, RYStyle::BadFill);
+		DeleteSize->AddChild(Delete);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(DeleteSize))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+			S->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+		}
+		Bind(Delete, [this, Delete, Card, SaveSlot = Save.Slot]() { PressDelete(Delete, Card, SaveSlot); });
 		Bind(Play, [this, SaveSlot = Save.Slot]()
 		{
 			const FString Chosen = SaveSlot; // closing lets go of this very click
