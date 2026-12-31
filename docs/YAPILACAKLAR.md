@@ -1695,6 +1695,17 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Delerken ucun deliğe ilerlediği kendi görüşünde ve dışarıdan görülüyor; resimlerle bakıldı.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-361** Kütüğün üstünde yürüyerek odun taşıma — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-361-kutuk-yurume
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `WorkStations/RollingLog.*`, `WorkStations/ChoppableTree.*`, `WorkStations/QuotaDropoffActor.*`, yeni `Content/Data/DT_RollingLog`
+  - **Sorun:** (2026-12-31, kullanıcı) "kütüğün üstünde yürüme fikri hoşuma gitti, bu mekaniği elde taşımaya eğlenceli bir alternatif olarak oyuna koyalım". Bugün odun yalnız elde ve tuktukla taşınıyor.
+  - **Yapılacak:** Kesilen ağacın odunu istenirse elde, istenirse tek kütük hâlinde yuvarlanarak gider. Oyuncu kütüğün üstüne çıkar, yürüyüşü kütüğü döndürür, yana yatması yön verir. Yokuş hızlandırır, taş zıplatır; düşülürse kütük kendi başına yuvarlanır. İki kişi aynı adımla daha hızlı gider. Sonucu sunucu hesaplar, sayılar tabloda.
+  - **Bitti sayılır:**
+    - [ ] Tek kişi kütüğü ormandan teslim yerine götürüyor, odun sayılıyor.
+    - [ ] Düşünce kütük yuvarlanıp duruyor ya da denize gidiyor; duran kütüğe yeniden çıkılıyor.
+    - [ ] İki kişi birlikte yürüyor, iki ekranda aynı görünüyor.
+    - [ ] Elde taşıma eskisi gibi.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
