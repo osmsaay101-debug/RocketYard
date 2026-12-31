@@ -120,9 +120,14 @@ def wires(s):
     spot = sum((l[lay].uv for l in side.loops), Vector((0, 0))) / len(side.loops)
 
     def point(p, y):                                                               # Unreal cm -> mesh metres
-        x0, y0, z0, yaw, lx, high = PLAN["ends"][p] if p in PLAN["ends"] else PLAN["poles"][p] + [16.5, WIRE_Z * 100]
-        c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         ly = y * 100
+        if p in PLAN["ends"]:                                                      # G-347: round the mast, three bushings in a fan: how far out, middle and step in degrees
+            x0, y0, z0, yaw, lx, high, far, mid, step = PLAN["ends"][p]
+            a_ = math.radians(mid + step * ((y > 0) - (y < 0)))
+            lx, ly = lx + far * math.cos(a_), far * math.sin(a_)
+        else:
+            x0, y0, z0, yaw, lx, high = PLAN["poles"][p] + [16.5, WIRE_Z * 100]
+        c, n = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         w = (x0 + lx * c - ly * n, y0 + lx * n + ly * c, z0 + high)
         return Vector(((w[0] - org[0]) / 100, -(w[1] - org[1]) / 100, (w[2] - org[2]) / 100))
     bm_pts = []
@@ -284,7 +289,7 @@ def turbine(q):
         a = 2 * PI * k / 3
         s.tube([(-1.35, 0, z0 + 1.13), (-1.35 + 0.17 * math.cos(a), 0.17 * math.sin(a), z0 + 1.13)], 0.007, "galv", segs=5)
         s.lathe([(0.0, 0.045), (0.035, 0.025), (0.045, 0.0), (0.0, 0.0)], (-1.35 + 0.18 * math.cos(a), 0.18 * math.sin(a), z0 + 1.13), "tip_red", rot=(PI / 2, 0, a), segs=8)
-    s.begin("works")                                                               # what makes it a power line: cabinet, pipe, the arm the wires leave from (towards +X)
+    s.begin("works")                                                               # what makes it a power line: cabinet, cable pipe, the bushings the wires leave from (towards +X)
     s.density = 0.7
     s.box((0.80, 1.30, 0.20), (0.25, -1.95, 0.02), "stone", bevel=0.03)
     s.box((0.80, 1.30, 0.9), (0.25, -1.95, -0.50), "stone", bevel=0.0)
@@ -296,18 +301,22 @@ def turbine(q):
             s.box((0.02, 0.30, 0.022), (0.556, -1.95 + sy, 1.05 + 0.05 * k), "black_rubber", bevel=0)
         s.box((0.03, 0.03, 0.16), (0.56, -1.95 + sy * 0.25, 0.75), "lantern_iron", bevel=0.004)
     s.prism([(-0.13, -0.11), (0.13, -0.11), (0.0, 0.12)], 0.006, "danger", (0.557, -1.69, 0.88), rot=(PI / 2, 0, PI / 2))
-    for y in (-2.25, -1.95, -1.65):                                                # insulators on its roof
-        s.lathe([(0.0, 0.0), (0.04, 0.0), (0.075, 0.03), (0.045, 0.05), (0.07, 0.08), (0.042, 0.10), (0.06, 0.13), (0.03, 0.15), (0.0, 0.16)], (0.15, y, 1.46), "porcelain", segs=12)
-    s.tube([(0.25, -1.30, 0.35), (0.25, -0.98, 0.30), (0.22, -0.68, 0.62), (0.20, -0.62, 1.2), (0.20, -0.58, 3.5), (0.22, -0.50, 5.9)], 0.045, "galv", segs=8, smooth_path=2)
-    for z in (1.4, 2.7, 4.0, 5.3):
-        s.box((0.13, 0.05, 0.05), (0.20, -rad(z) - 0.0, z), "lantern_iron", bevel=0.003)
-    s.box((0.10, 1.90, 0.12), (rad(6.3) + 0.09, 0, 6.3), "steel_paint_dark", bevel=0.008)
-    for sy in (1, -1):
-        s.beam((rad(6.3) + 0.09, sy * 0.80, 6.26), (rad(5.6) + 0.02, sy * 0.10, 5.6), 0.05, 0.012, "lantern_iron", up=(1, 0, 0), bevel=0)
-        s.lathe([(rad(6.3) + 0.005, -0.05), (rad(6.3) + 0.03, -0.05), (rad(6.3) + 0.03, 0.05), (rad(6.3) + 0.005, 0.05)], (0, 0, 6.3), "steel_paint_dark", segs=20) if sy > 0 else None
-    for y in INSUL:
-        s.lathe([(0.0, 0.0), (0.028, 0.0), (0.056, 0.022), (0.032, 0.05), (0.050, 0.062), (0.046, 0.085), (0.026, 0.094), (0.036, 0.125), (0.026, 0.145), (0.0, 0.15)], (rad(6.3) + 0.14, y, 6.36), "porcelain", segs=12)
-        s.tube([(0.24, -0.50, 5.85), (0.55, -0.45 + y * 0.3, 6.05), (rad(6.3) + 0.14, y, 6.47)], 0.012, "black_rubber", segs=5, smooth_path=2)
+    s.tube([(0.25, -1.45, 0.42), (0.25, -1.10, 0.42), (0.10, -0.30, 0.55)], 0.06, "galv", segs=10, smooth_path=2)      # the cable runs up inside the mast
+    s.lathe([(0.061, 0.0), (0.115, 0.0), (0.115, 0.03), (0.061, 0.04)], (0.25, -1.43, 0.42), "lantern_iron", rot=(PI / 2, 0, 0), segs=12)
+    _, _, _, _, _, high, far, mid, step = PLAN["ends"]["T"]                        # G-347: three bushings in the mast's own wall, towards the last pole; the wires begin there
+    zc = high / 100
+    s.lathe([(rad(zc) - 0.01, -0.24), (rad(zc) + 0.035, -0.24), (rad(zc) + 0.035, 0.24), (rad(zc) - 0.01, 0.24)], (0, 0, zc), "steel_paint_dark", segs=26)
+    for z in (-0.19, 0.19):
+        for k in range(16):
+            a = 2 * PI * k / 16
+            s.rivet(((rad(zc) + 0.035) * math.cos(a), (rad(zc) + 0.035) * math.sin(a), zc + z), (math.cos(a), math.sin(a), 0), 0.018, "bolt")
+    for k in (-1, 0, 1):
+        with s.at((0, 0, zc), (0, 0, -math.radians(mid + step * k))):
+            x = rad(zc)
+            s.lathe([(0.0, x), (0.135, x + 0.0), (0.135, x + 0.06), (0.075, x + 0.075), (0.0, x + 0.075)], (0, 0, 0), "lantern_iron", rot=(0, PI / 2, 0), segs=16)
+            s.lathe([(0.0, x + 0.07), (0.060, x + 0.07), (0.105, x + 0.095), (0.062, x + 0.115), (0.060, x + 0.14), (0.098, x + 0.165), (0.056, x + 0.185), (0.054, x + 0.21), (0.088, x + 0.235), (0.048, x + 0.255), (0.040, x + 0.29), (0.0, x + 0.295)],
+                    (0, 0, 0), "porcelain", rot=(0, PI / 2, 0), segs=16)
+            s.lathe([(0.0, x + 0.28), (0.026, x + 0.28), (0.026, far / 100 + 0.02), (0.0, far / 100 + 0.03)], (0, 0, 0), "lantern_iron", rot=(0, PI / 2, 0), segs=8)
     for k in range(9):
         a = 0.7 * k
         s.lump(s.u(0.14, 0.26), (1.42 * math.cos(a), 1.42 * math.sin(a), -0.05), "stone", (1, 1, 0.7), sub=1, rough=0.3)
@@ -355,7 +364,7 @@ def turbine(q):
     s.solid(m, (0, 0, -0.6), (2.2, 2.2, 1.84))
     s.solid(m, (0, 0, -0.6), (2.2, 2.2, 1.84), PI / 4)
     s.solid(m, (0.25, -1.95, 0.25), (0.75, 1.25, 2.4))
-    s.export("SM_WindTurbine", [("mast", None), ("nacelle", None), ("works", None)], cam=(1.0, -0.9, 0.15), shots=[("foot", (1, -0.9, 0.3), (0.2, -0.9, 1.1), 1.8), ("top", (1, -0.9, 0.1), (0, 0, 13.7), 1.8), ("arm", (1, -0.6, 0.1), (0.5, 0, 6.2), 1.2)])
+    s.export("SM_WindTurbine", [("mast", None), ("nacelle", None), ("works", None)], cam=(1.0, -0.9, 0.15), shots=[("foot", (1, -0.9, 0.3), (0.2, -0.9, 1.1), 1.8), ("top", (1, -0.9, 0.1), (0, 0, 13.7), 1.8), ("arm", (1, 0.6, 0.25), (0.45, 0.1, 6.3), 0.9)])
     s.export("SM_WindTurbine_Rotor", [("spinner", None)] + [("blade", R(2 * PI * k / 3, "X")) for k in range(3)], cam=(1.0, -0.6, 0.1))
 
 

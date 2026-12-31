@@ -61,7 +61,7 @@ def do_map():
         a.set_editor_property("tags", list(tags))
         return a
     like = acts["MapV2_PowerPole_06"].static_mesh_component
-    for k in ("9", "10", "11"):
+    for k in ("9", "10"):
         x, y, z, yaw = road.PLAN["poles"][k]
         a = put(ART + "SM_PowerPole", "MapV2_PowerPole_%02d" % int(k), V(x, y, z), R(yaw=yaw)) if "MapV2_PowerPole_%02d" % int(k) not in acts else acts["MapV2_PowerPole_%02d" % int(k)]
         a.set_actor_location_and_rotation(V(x, y, z), R(yaw=yaw), False, True)

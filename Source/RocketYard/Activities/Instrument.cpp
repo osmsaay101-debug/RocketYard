@@ -220,7 +220,7 @@ void ARYInstrument::OnRep_Kind()
 void ARYInstrument::LoadSamples(const TCHAR* Name, int32 From, int32 To)
 {
 	Samples.Reset();
-	for (int32 Note = (From / 3) * 3; Note <= To + 2; Note += 3)
+	for (int32 Note = From - 4; Note <= To + 4; ++Note) // whichever notes were recorded
 	{
 		const FString Asset = FString::Printf(TEXT("SFX_%s_%03d"), Name, Note);
 		if (!FPackageName::DoesPackageExist(TEXT("/Game/Audio/Instruments/") + Asset))
@@ -453,7 +453,14 @@ void ARYInstrument::Sound(int32 Note)
 	}
 	++NotesHeard;
 	const int32 Midi = FirstNote() + Note;
-	const int32 Near = FMath::RoundToInt(Midi / 3.f) * 3;
+	int32 Near = MIN_int32 / 2;
+	for (const TPair<int32, TObjectPtr<USoundBase>>& Recorded : Samples)
+	{
+		if (FMath::Abs(Recorded.Key - Midi) < FMath::Abs(Near - Midi))
+		{
+			Near = Recorded.Key; // the nearest recording, played a little faster or slower
+		}
+	}
 	const TObjectPtr<USoundBase>* Sample = Samples.Find(Near);
 	const FVector At = Kind == ERYInstrument::Piano ? UseBox->GetComponentLocation() : Body->GetComponentLocation();
 	if (Sample && *Sample)

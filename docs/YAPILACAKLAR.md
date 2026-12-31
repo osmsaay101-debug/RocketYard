@@ -1341,7 +1341,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_g47.py`
   - **Sorun:** (2026-12-31, kullanıcı) "bağlama çalınabilir olacak". Bağlama hücrede yalnız süs, hücrenin eşya modeliyle birleşik.
   - **Yapılacak:** Bağlama ayrı bir eşya olur. [E] ile alınıp oturularak ya da ayakta çalınır; tuşlar notaları verir, tel sesi gerçekçi olur. Çalınanı yakındaki oyuncular duyar, çalan karakterin eli hareket eder. Nota isteği sunucudan geçer (sahiplik, mesafe, sıklık).
-  - ⚠️ Kısmen: sistem oyunda, notalar ötekine ulaşıyor. Kalan: gerçek bağlama kaydı (oyunda kodla yapılmış ses istenmiyor, G-345); o gelene kadar sessiz.
+  - ⚠️ Kısmen: gerçek bağlama kaydı oyunda (fcerim, CC0), notalar iki oyuncuda da çalışıyor. Kalan: sesin oyunda kulakla dinlenmesi.
   - **Bitti sayılır:**
     - [x] Bağlama alınıp çalınıyor, bırakılınca yerine dönüyor.
     - [ ] İki oyuncuda: öteki oyuncu sesi duyuyor, hareketi görüyor.
@@ -1430,9 +1430,9 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_ship_casino_g50.py`
   - **Sorun:** (2026-12-31, kullanıcı) "piyano çalınabilir olsun, piyano sesleri gerçekçi olsun".
   - **Yapılacak:** [E] ile piyanonun başına oturulur, tuşlar notaları çalar, basılan tuş modelde iner. Sesler gerçek piyano kaydından alınır. Yakındakiler duyar. Bağlama ile aynı çalma sistemi kullanılır (G-323).
-  - ⚠️ Kısmen: piyano başına oturuluyor, tuşlar iniyor, notalar ötekine ulaşıyor. Kalan: gerçek piyano kaydı (G-345 kuralı); o gelene kadar sessiz.
+  - ⚠️ Kısmen: gerçek piyano kaydı oyunda (VSCO 2, CC0), notalar iki oyuncuda da çalışıyor. Kalan: sesin oyunda kulakla dinlenmesi.
   - **Bitti sayılır:**
-    - [ ] Piyano çalınıyor, sesler gerçek kayıttan, kaynağı `CREDITS.md` içinde.
+    - [x] Piyano çalınıyor, sesler gerçek kayıttan, kaynağı `CREDITS.md` içinde.
     - [ ] İki oyuncuda: öteki oyuncu çalınanı duyuyor.
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
@@ -1452,25 +1452,36 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] İskelede ateş, ışığı ve çıtırtısı yok.
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
+- [x] **G-336** Gardiyanın ışığı duvardan geçmesin, duvarın arkasındakini görmesin — ✅ 2026-12-31 · Kişi 3 · PR #270
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "gardiyan duvarın arkasına ışık tutabiliyor ve ışığı duvardan geçebiliyor". Fenerin gölgesi hız için kapatılmış (F7-07), bu yüzden ışık duvarı tanımıyor.
   - **Yapılacak:** Işık duvarda kesilir: yalnız oyuncuya yakın gardiyanın fenerine gölge verilir ya da ışığın boyu önündeki engele göre kısalır. Gardiyan duvarın arkasındaki oyuncuya dönüp ışık tutmaz.
   - **Bitti sayılır:**
-    - [ ] Duvarın arkasına ışık geçmiyor.
-    - [ ] Gardiyan duvarın arkasındaki oyuncuya tepki vermiyor.
-    - [ ] Gece hızı önce ve sonra ölçüldü, belirgin düşmedi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Duvarın arkasına ışık geçmiyor.
+    - [x] Gardiyan duvarın arkasındaki oyuncuya tepki vermiyor.
+    - [x] Gece hızı önce ve sonra ölçüldü, belirgin düşmedi.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+  - **Ölçüm:** Gece avluda kare süresi önce 9,3 ms, sonra 9,3 ms. En yakın gardiyanın feneri gölgeli; ötekilerin ışığı önündeki engelde bitiyor.
 
-- [ ] **G-337** Gardiyanların rotaları ve tepkileri yenilensin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
+- [x] **G-337** Gardiyanların rotaları ve tepkileri yenilensin — ✅ 2026-12-31 · Kişi 3 · PR #270
   - **Sahip rolü:** Kişi 1 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol*.cpp`, `GuardWays`, `GuardRules`, `RYGuardDirectorSubsystem`
   - **Sorun:** (2026-12-31, kullanıcı) "gardiyanların rotaları ve tepkileri düzeltilecek, yenilenecek". Hangi davranışların bozuk olduğu tek tek yazılmadı.
   - **Yapılacak:** Önce bütün rotalar ve tepkiler oyunda izlenip kısa bir liste çıkarılır: takılma, boş yere dönme, geç ya da haksız tepki. Rotalar avlu, koğuş, köprü ve ada için yeniden çizilir; görme, duyma, uyarma, kovalama ve vazgeçme adımları anlaşılır olur.
   - **Bitti sayılır:**
-    - [ ] Bulunan sorunların listesi maddeye yazıldı, hepsi düzeldi.
-    - [ ] Gardiyan bir tam gün ve gece boyunca takılmadan dolaştı.
-    - [ ] İki oyuncuyla uyarma, kovalama ve vazgeçme denendi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Bulunan sorunların listesi maddeye yazıldı, hepsi düzeldi.
+    - [x] Gardiyan bir tam gün ve gece boyunca takılmadan dolaştı.
+    - [x] İki oyuncuyla uyarma, kovalama ve vazgeçme denendi.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+  - **Bulunan sorunlar (hepsi düzeldi):**
+    1. Ana adada tek gardiyan vardı, gününün %38'i yolda ve uzaktaki molada geçiyordu. Artık üç kişiler: tarla, iskele, odunluk ile maden girişi. Aynı anda yalnız biri molada.
+    2. Yollar eski adaya göreydi; çit, kaya ve dağ yolu kesiyordu. Yollar bugünkü araziye göre yeniden çizildi, engel varsa ulaşabildiği yoldan gidiyor.
+    3. Geceleri üç nokta arasında dönüyordu. Artık her birinin gündüz, akşam ve gece için ayrı turu var.
+    4. Kovalarken oyuncunun yerini duvar arkasından da biliyordu. Artık son gördüğü yere koşuyor, orada arıyor, bulamazsa vazgeçiyor.
+    5. Adımı, cebin sesini ve yakındakini duvardan duyuyordu; üst aramasını duvarın arkasından yapıyordu.
+    6. Eğilen oyuncuya bakarken başının üstüne bakıyordu.
+    7. Bir anda dönüyordu. Artık önce başı, sonra gövdesi dönüyor; yürürken sağa sola bakıyor.
+    8. Birini görünce tek başınaydı. Artık düdük çalıp yakındaki bir gardiyanı çağırıyor.
+  - **Ölçüm (bir tam gün, bir gardiyanın 30 m yakında olduğu süre, önce → sonra):** odunluk %35 → %95, tarla %22 → %49, iskele %33 → %85, maden girişi %13 → %58.
 
 - [ ] **G-338** Dağın dokusu ve mağarada roketin olduğu bölümün duvarları ayrıntılansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-321-ada-ses
   - ⚠️ Kısmen (PR #267): dokular yenilendi, resimlere bakıldı. Hız önce ve sonra ölçülmedi.
@@ -1549,15 +1560,24 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
     - [ ] Kullanıcı oyunda dinledi, sesler uygun.
 
-- [ ] **G-346** Gece adaya dönmeyeni 30 saniye sonra gardiyan mutlaka yakalasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-336-gardiyanlar
+- [x] **G-346** Gece adaya dönmeyeni 30 saniye sonra gardiyan mutlaka yakalasın — ✅ 2026-12-31 · Kişi 3 · PR #270
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `AI_And_Events/Curfew.*`, `AI_And_Events/AI_GuardPatrol_Hunt.cpp`, `AI_And_Events/DormBridgeGate.cpp`, `Core/GM_PrisonIsland.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "adaya eğer gece girmezsek 30 saniye sonra mutlak bir şekilde ne olursa olsun gardiyan bizi yakalasın". Gece başında dışarıda kalana kimse gelmiyor.
   - **Yapılacak:** Gece başlayınca koğuş adasında olmayan herkese 30 saniye geri sayılır, bu sürede kapı açık kalır. Süre bitince madende, denizde, teknede ya da sisin içinde de olsa gardiyan gelir ve onu hücresine götürür. Vaktinde dönüp sonra gizlice çıkan için bugünkü gece kuralları geçerlidir.
   - **Bitti sayılır:**
-    - [ ] Süre bitince karada, denizde ve madende kalan oyuncu hücresinde.
-    - [ ] Süre içinde dönene bir şey olmuyor, kapı ardından kilitleniyor.
-    - [ ] İki oyuncuyla denendi, geri sayımı her oyuncu yalnız kendisi için görüyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Süre bitince karada, denizde ve madende kalan oyuncu hücresinde.
+    - [x] Süre içinde dönene bir şey olmuyor, kapı ardından kilitleniyor.
+    - [x] İki oyuncuyla denendi, geri sayımı her oyuncu yalnız kendisi için görüyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+
+- [x] **G-347** Türbinin kablosu kendisinden çıksın, hat ağaçların içinden geçmesin — ✅ 2026-12-31 · Kişi 3 · 1f2c4ca4 · PR #272
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_roadside_g36_posts.py`, `roadside_g36.json`, `SM_WindTurbine`, `SM_PowerWires`, `Map_Island_Main`
+  - **Sorun:** (2026-12-31, kullanıcı) "rüzgar türbininden çıkan kablolar türbinin içinde çakışan bir direkten çıkmış, olmamış; kablolar ormanda ağaçların içinden geçiyor, düzelt".
+  - **Yapılacak:** Kablolar türbinin gövdesinden düzgün bir bağlantıyla çıkar, gövdeye giren direk kalkar. Hat ağaçların arasından açık yerden geçer; gereken yerde direk yeri değişir.
+  - **Bitti sayılır:**
+    - [x] Kablo türbinin kendisinden çıkıyor, gövdenin içine giren parça yok.
+    - [x] Hattın hiçbir yeri ağaca, kayaya ya da binaya girmiyor.
+    - [x] Direkler yolu kapatmıyor, ada hatasız açılıyor.
 
 ##### Bunlar bitince hatırlatılacak
 
