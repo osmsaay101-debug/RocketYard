@@ -1621,6 +1621,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kullanıcı oyunda dinledi, tamam dedi.
     - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-353** Bağlama düzgün tutulsun, parmaklar perdeye bassın; çalgılar az tuşla çalınsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-353-calgi-tutus
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/Instrument.*`, `Animation/`, `Player/RYHandRig.*`, `docs/TUSLAR.md`
+  - **Sorun:** (2026-12-31, kullanıcı) Bağlama elde acayip duruyor, dışarıdan da öyle; parmaklar perdelere basmıyor. İki çalgıda da 29 nota tuşu var, karışık: "temel notalar olsa, basit şeyler çalınabilecek kadar yeter".
+  - **Yapılacak:** Gövde sağ kalçanın önünde, sap sola ve hafif yukarı; sol el sapı arkadan kavrar, çalınan notanın parmağı kendi perdesine basar, sağ el tellere vurur; aynısı öteki oyuncularda da görünür. İki çalgıda sekiz nota: 1–8 = Do Re Mi Fa Sol La Si Do.
+  - **Bitti sayılır:**
+    - [ ] Bağlama kendi görüşünde ve dışarıdan düzgün tutuluyor, resimlerle bakıldı.
+    - [ ] Her notada bir parmak kendi perdesine basıyor, sağ el tele vuruyor.
+    - [ ] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
