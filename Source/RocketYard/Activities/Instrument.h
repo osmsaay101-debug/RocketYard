@@ -126,16 +126,16 @@ public:
 
 	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look away from him, as in his arms (G-358) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewAt = FVector(50.0, 42.0, -44.0);
+	FVector ViewAt = FVector(50.0, 36.0, -46.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ViewNeck = FVector(0.1, -0.94, 0.3);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ViewFace = FVector(1.0, 0.0, 0.1);
 	/** The same as the others see it, from the middle of his body: the bowl before the right half of his belly, the neck to the left and a little up */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsAt = FVector(22.0, 38.0, -4.0);
+	FVector ArmsAt = FVector(16.0, 32.0, -3.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ArmsNeck = FVector(0.1, -0.93, 0.34);
+	FVector ArmsNeck = FVector(0.04, -0.93, 0.38);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector ArmsFace = FVector(1.0, 0.0, 0.05);
 	/** Where the right hand strikes: above the bowl's end, off the strings (cm); how far it goes across them; which way its thumb leans to the neck */
@@ -144,7 +144,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	double StrikeAcross = 3.2;
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	double StrikeLean = 0.6;
+	double StrikeLean = 1.0;
 	/** So far down he looks when he sits down at the piano: at the keys (degrees) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	double PianoLook = -50.0;
