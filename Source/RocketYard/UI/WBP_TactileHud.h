@@ -125,7 +125,7 @@ public:
 
 	/** Max meters and controls the panel has room for */
 	static constexpr int32 MaxMeters = 3;
-	static constexpr int32 MaxControls = 6;
+	static constexpr int32 MaxControls = 9;
 
 	/** Seconds between two reads of the station's state (bars still move every frame) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|TactileHud")

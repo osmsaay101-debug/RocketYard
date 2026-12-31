@@ -367,6 +367,9 @@ POSES = {
     "board2": P_(Index=(3.4, 13.8, 7.6, 2.2), Middle=(3.3, 14.1, 8.1, -0.1), Ring=(3.5, 13.1, 6.9, -2.4), Pinky=(3.6, 12.5, 6.9, -4.9), Thumb=(-19.3, 24.1, -8.6, 65.8, 38.2)),
     "cards": P_(Index=(6.6, 16, 9.2, 2.9), Middle=(5.9, 17, 9.8, -0.1), Ring=(6.2, 16, 8.7, -2.2), Pinky=(7.1, 16, 9, -4.3), Thumb=(18.1, 7.3, -32.4, 54.9, 31.2)),
     "knob": P_(Index=(50, 50, 24, -3), Middle=(58.7, 56.8, 27.5, -0.9), Ring=(72, 70, 34, 3), Pinky=(76, 74, 34, 7), Thumb=(2.3, -7.6, 17.6, 20.5, -10.1)),
+    # G-353, by hand_neck_g353.py: the left hand on the neck of the bağlama, the fingers a little above the strings and down on them
+    "fret": P_(Index=(35, 77.9, 38.9, 0), Middle=(35.5, 87, 43.5, 0), Ring=(31.4, 80.5, 40.2, 0), Pinky=(35.9, 51.3, 25.6, 0), Thumb=(34, 22.6, 33.2, 7.9, 3.5)),
+    "fretDown": P_(Index=(46.7, 66, 33, 0), Middle=(45.7, 76.4, 38.2, 0), Ring=(42.8, 69.6, 34.8, 0), Pinky=(52, 35, 17.5, 0), Thumb=(34, 22.6, 33.2, 7.9, 3.5)),
 }
 # Poses that hold one certain thing: where it is in the hand (cigarette: 3 cm above the filter's end; lighter: its origin; pack: the middle of
 # its bottom, its origin), its own up (cigarette: from the filter to the tip), its own front; local
@@ -393,6 +396,9 @@ HOLDS = {
     "board2": ((0.0729, 0.0319, -0.025), (0.0, 1.0, 0.0), (1, 0, 0), 6),
     "cards": ((0.1167, 0.0, -0.0326), (0.0, 1.0, 0.0), (1, 0, 0), 0),
     "knob": ((0.1021, 0.0347, -0.0627), (0.0, 1.0, 0.0), (1, 0, 0), 1.05),
+    # G-353: the middle of the neck, along it to the pegs, out of the strings
+    "fret": ((0.0972, 0.0, -0.0858), (0.0, 1.0, 0.0), (0.5358, 0.0, 0.8443), 0),
+    "fretDown": ((0.0972, 0.0, -0.0858), (0.0, 1.0, 0.0), (0.5358, 0.0, 0.8443), 0),
 }
 
 

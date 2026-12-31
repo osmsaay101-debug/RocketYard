@@ -18,8 +18,8 @@ Kural kodda `Core/RYUseKeys.h` içinde durur; bir şeyin hangi işe girdiğini k
 | Roket sandalyesini çözmek | **G** | |
 | Eldekiyle iş yapmak | **SOL TIK** | vur, at, iç, çal, bastır |
 | İkinci iş | **SAĞ TIK** | sektir, pas, diren, sırtına as |
-| Bağlamayı almak | **E** | bırakmak **F**: çalarken E bir notadır |
-| Çalgı çalmak | **harf tuşları** | bağlama, piyano: Z–M kalın, Q–P ince, üst sıralar ara sesler; bu sırada başka tuş işi yoktur |
+| Bağlamayı almak, bırakmak | **E** | |
+| Çalgı çalmak | **1–8** | bağlama, piyano: Do Re Mi Fa Sol La Si Do; bu sırada başka tuş işi yoktur |
 | Çanta | **TAB** | |
 | Kafa lambası | **T** | |
 | Öğreticiyi kapatmak | **CAPS** | |

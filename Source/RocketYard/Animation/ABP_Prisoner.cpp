@@ -168,6 +168,16 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 		Out.Steer = Grips.Steer;
 	}
 
+	if (const ARYInstrument* Played = ARYInstrument::PlayedBy(Prisoner)) // G-353
+	{
+		Out.bPlays = Played->FillHands(GetSkelMeshComponent()->GetComponentTransform(), false, Out.PlayAt);
+		if (Out.bPlays && Played->GetKind() == ERYInstrument::Baglama)
+		{
+			Out.AimPitch = FMath::Clamp(Out.AimPitch * 0.3f, -12.f, 4.f); // it hangs before his chest: the back stays where it is
+			Out.HeadYaw = -14.f; // his eyes are on the neck
+		}
+	}
+
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
 	if (const AHoopFlight* Flight = AHoopFlight::Of(Prisoner))
@@ -181,10 +191,6 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	else if (bHold || Prisoner->GetCarriedActor())
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
-	}
-	else if (const ARYInstrument* Played = ARYInstrument::PlayedBy(Prisoner); Played && Played->GetKind() == ERYInstrument::Baglama) // G-323
-	{
-		Out.Overlay = ERYAnimOverlay::VacuumHold; // the right hand at the hip, the left one before him
 	}
 	else if (AClubStage::DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner)) // G-100, G-115
 	{

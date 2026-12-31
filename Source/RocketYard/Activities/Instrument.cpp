@@ -18,7 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
-#include "Player/COMP_PrisonerInteraction.h"
+#include "Player/COMP_Avatar.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/RYHandPoses.h"
@@ -37,25 +37,28 @@ namespace InstrumentLocal
 	const FVector BaglamaBoxAt(0.0, 0.0, 52.0);
 	const FVector BaglamaBox(14.0, 14.0, 56.0);
 
-	/** In the arms as the others see it, from the middle of his body: the bowl before the right hip, the neck up to the left */
-	const FVector ArmsAt(27.0, 24.0, -30.0);
-	const FVector ArmsNeck(0.12, -0.93, 0.34);
 	const FVector PianoEye(6.0, 0.0, 128.0);
 
-	/** The keys of the keyboard and how many semitones over the lowest each one is: two rows, each with its sharps above */
-	struct FNoteKey
+	/** G-353: the eight notes: the key, half tones over the lower Do. On the bağlama two strings a fifth apart: the same four frets, a finger each */
+	struct FNote
 	{
 		FKey Key;
-		int32 Note;
+		int32 Step;
+		const TCHAR* Name;
 	};
-	const TArray<FNoteKey>& NoteKeys()
+	const TArray<FNote>& Notes()
 	{
-		static const TArray<FNoteKey> Keys = {
-			{ EKeys::Z, 0 }, { EKeys::S, 1 }, { EKeys::X, 2 }, { EKeys::D, 3 }, { EKeys::C, 4 }, { EKeys::V, 5 }, { EKeys::G, 6 }, { EKeys::B, 7 }, { EKeys::H, 8 }, { EKeys::N, 9 },
-			{ EKeys::J, 10 }, { EKeys::M, 11 }, { EKeys::Comma, 12 }, { EKeys::L, 13 }, { EKeys::Period, 14 }, { EKeys::Semicolon, 15 }, { EKeys::Slash, 16 },
-			{ EKeys::Q, 12 }, { EKeys::Two, 13 }, { EKeys::W, 14 }, { EKeys::Three, 15 }, { EKeys::E, 16 }, { EKeys::R, 17 }, { EKeys::Five, 18 }, { EKeys::T, 19 }, { EKeys::Six, 20 },
-			{ EKeys::Y, 21 }, { EKeys::Seven, 22 }, { EKeys::U, 23 }, { EKeys::I, 24 }, { EKeys::Nine, 25 }, { EKeys::O, 26 }, { EKeys::Zero, 27 }, { EKeys::P, 28 } };
-		return Keys;
+		static const TArray<FNote> All = { { EKeys::One, 0, TEXT("Do") }, { EKeys::Two, 2, TEXT("Re") }, { EKeys::Three, 4, TEXT("Mi") }, { EKeys::Four, 5, TEXT("Fa") },
+			{ EKeys::Five, 7, TEXT("Sol") }, { EKeys::Six, 9, TEXT("La") }, { EKeys::Seven, 11, TEXT("Si") }, { EKeys::Eight, 12, TEXT("Do") } };
+		return All;
+	}
+
+	/** The bağlama's neck in its own space (Tools/Blender/build_dorm_games_g323.py): the frets the four fingers press, the middle of the wood, the two strings (+Y is up) */
+	constexpr int32 Frets[4] = { 5, 7, 9, 10 };
+	constexpr double Nut = 100.0, Bridge = 10.0, NeckMiddle = -0.1, StringY = 0.7;
+	double FretAt(int32 Fret)
+	{
+		return Nut - (Nut - Bridge) * (1.0 - FMath::Pow(2.0, -Fret / 12.0)) + 1.2; // the finger lies just behind the fret, on the side of the pegs
 	}
 
 	template <typename T>
@@ -244,7 +247,7 @@ void ARYInstrument::Dress()
 		UseBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		WhiteKeys->SetVisibility(false);
 		BlackKeys->SetVisibility(false);
-		LoadSamples(TEXT("Baglama"), BaglamaFirstNote, BaglamaFirstNote + NumNotes - 1);
+		LoadSamples(TEXT("Baglama"), BaglamaFirstNote, BaglamaFirstNote + Octave);
 	}
 	else
 	{
@@ -294,14 +297,14 @@ bool ARYInstrument::GoAboard()
 	// The keyboard's keys go onto the middle of the piano's own: the lowest one is a C
 	const int32 Lowest = Fit->PianoFirstNote;
 	const int32 Highest = Lowest + Fit->PianoKeys.Num() - 1;
-	int32 First = FMath::Clamp(PianoFirstNote, Lowest, FMath::Max(Lowest, Highest - NumNotes + 1));
+	int32 First = FMath::Clamp(PianoFirstNote, Lowest, FMath::Max(Lowest, Highest - Octave));
 	First += (12 - First % 12) % 12;
-	while (First + NumNotes - 1 > Highest && First - 12 >= Lowest)
+	while (First + Octave > Highest && First - 12 >= Lowest)
 	{
 		First -= 12;
 	}
 	PianoFirstNote = First;
-	LoadSamples(TEXT("Piano"), First, First + NumNotes - 1);
+	LoadSamples(TEXT("Piano"), First, First + Octave);
 	Voyage->AddPassenger(this, FTransform::Identity); // its origin is the hull's
 	return true;
 }
@@ -423,12 +426,6 @@ void ARYInstrument::TactileServerChoice(APC_PrisonerController* PC, int32 Choice
 		return;
 	}
 	Multicast_Note(static_cast<uint8>(Choice));
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (Kind == ERYInstrument::Baglama && Now >= NextGesture)
-	{
-		NextGesture = Now + 0.45;
-		Prisoner->GetInteractionComponent()->Multicast_PlayReachAnim(ERYHandGesture::Push, true); // the hand that strums
-	}
 }
 
 // =====================================================================================================================
@@ -452,7 +449,7 @@ void ARYInstrument::Sound(int32 Note)
 		return;
 	}
 	++NotesHeard;
-	const int32 Midi = FirstNote() + Note;
+	const int32 Midi = FirstNote() + InstrumentLocal::Notes()[Note].Step;
 	int32 Near = MIN_int32 / 2;
 	for (const TPair<int32, TObjectPtr<USoundBase>>& Recorded : Samples)
 	{
@@ -467,7 +464,10 @@ void ARYInstrument::Sound(int32 Note)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, *Sample, At, Volume, FMath::Pow(2.f, (Midi - Near) / 12.f), 0.f, Reach);
 	}
-	Strum = 1.f;
+	LastNote = Note;
+	LastNoteAt = GetWorld()->GetTimeSeconds();
+	StrikeWants = -StrikeWants; // down, up, down ..
+	HandDown[Note < NumNotes / 2 ? FRYHandRig::Left : FRYHandRig::Right] = 1.f;
 	if (Kind == ERYInstrument::Piano && Fit)
 	{
 		const int32 Key = Midi - Fit->PianoFirstNote;
@@ -488,9 +488,6 @@ void ARYInstrument::LocalPlay(int32 Note)
 	}
 	Sound(Note);
 	Tactile->LocalSendChoice(this, Note);
-	const int32 Side = Note < 12 ? FRYHandRig::Left : FRYHandRig::Right;
-	HandNote[Side] = Note;
-	HandDown[Side] = 1.f;
 }
 
 bool ARYInstrument::HandleKey(const APlayerController* PC, const FKey& Key, EInputEvent Event)
@@ -503,7 +500,7 @@ bool ARYInstrument::HandleKey(const APlayerController* PC, const FKey& Key, EInp
 	{
 		return false; // the mouse looks around, Esc ends it as everywhere; a key that was down before he began has to come up again
 	}
-	if (RYKeys::Meant(Key) == RYUseKeys::KeyOf(ERYUse::Ride))
+	if (RYKeys::Meant(Key) == RYUseKeys::KeyOf(Played->Kind == ERYInstrument::Piano ? ERYUse::Ride : ERYUse::Take))
 	{
 		if (Event == IE_Pressed)
 		{
@@ -513,13 +510,10 @@ bool ARYInstrument::HandleKey(const APlayerController* PC, const FKey& Key, EInp
 	}
 	if (Event == IE_Pressed)
 	{
-		for (const InstrumentLocal::FNoteKey& NoteKey : InstrumentLocal::NoteKeys())
+		const int32 Note = InstrumentLocal::Notes().IndexOfByPredicate([&Key](const InstrumentLocal::FNote& N) { return N.Key == Key; });
+		if (Note != INDEX_NONE)
 		{
-			if (NoteKey.Key == Key)
-			{
-				Played->LocalPlay(NoteKey.Note);
-				break;
-			}
+			Played->LocalPlay(Note);
 		}
 	}
 	return true; // while he plays, no key does what it does elsewhere
@@ -538,6 +532,7 @@ void ARYInstrument::PlaceBody()
 	}
 	ACH_Prisoner* Holder = IsValid(Player) ? Player.Get() : nullptr;
 	BodyOn = Holder;
+	bBodyInView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
 	const FAttachmentTransformRules Snap(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false);
 	if (!Holder)
 	{
@@ -547,63 +542,110 @@ void ARYInstrument::PlaceBody()
 		return;
 	}
 	UseBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); // nobody takes it out of his arms
-	UCameraComponent* Camera = Holder->IsLocallyControlled() ? InstrumentLocal::EyesOf(Holder) : nullptr;
-	if (Camera)
-	{
-		Body->AttachToComponent(Camera, Snap);
-		Body->SetRelativeLocationAndRotation(ViewAt, FRotationMatrix::MakeFromZX(ViewNeck.GetSafeNormal(), ViewFace).Rotator());
-	}
-	else
-	{
-		Body->AttachToComponent(Holder->GetRootComponent(), Snap);
-		Body->SetRelativeLocationAndRotation(InstrumentLocal::ArmsAt, FRotationMatrix::MakeFromZX(InstrumentLocal::ArmsNeck.GetSafeNormal(), FVector::ForwardVector).Rotator());
-	}
+	USceneComponent* At = bBodyInView ? static_cast<USceneComponent*>(InstrumentLocal::EyesOf(Holder)) : nullptr;
+	bBodyInView = At != nullptr;
+	Body->AttachToComponent(At ? At : Holder->GetRootComponent(), Snap);
 }
 
-void ARYInstrument::ShowHands(float DeltaSeconds)
+FTransform ARYInstrument::HeldAt(bool bOwnView) const
 {
-	const ACH_Prisoner* Prisoner = IsValid(Player) && Player->IsLocallyControlled() && !Player->IsThirdPerson() ? Player.Get() : nullptr;
-	URYFirstPersonHands* Hands = Prisoner ? Prisoner->GetFirstPersonHands() : nullptr;
-	const UCameraComponent* Eyes = Prisoner ? InstrumentLocal::EyesOf(Prisoner) : nullptr;
-	if (!Hands || !Eyes)
+	if (bOwnView)
+	{
+		return FTransform(FRotationMatrix::MakeFromZX(ViewNeck.GetSafeNormal(), ViewFace).ToQuat(), ViewAt);
+	}
+	FVector At = ArmsAt;
+	if (const UCOMP_Avatar* Avatar = IsValid(Player) ? Player->GetAvatarComponent() : nullptr)
+	{
+		const FVector3f Shape = Avatar->GetBodyShape(); // it lies on a big belly, not in it
+		At.X += 8.5 * FMath::Max(0.f, Shape.X) + 8.0 * Shape.Y + 1.5 * Shape.Z;
+	}
+	return FTransform(FRotationMatrix::MakeFromZX(ArmsNeck.GetSafeNormal(), ArmsFace).ToQuat(), At);
+}
+
+void ARYInstrument::MoveHands(float DeltaSeconds)
+{
+	if (!IsValid(Player))
 	{
 		return;
+	}
+	if (!Hands.IsValid() && Player->GetMesh() && Player->GetMesh()->GetSkeletalMeshAsset())
+	{
+		Hands.Init(Player->GetMesh()->GetSkeletalMeshAsset()->GetRefSkeleton());
 	}
 	if (Kind == ERYInstrument::Baglama)
 	{
-		// The neck lies in the left hand, its thumb towards the pegs; the right one goes over the strings and back with every note
-		const FTransform In(FRotationMatrix::MakeFromZX(ViewNeck.GetSafeNormal(), ViewFace).ToQuat(), ViewAt);
-		const FVector Neck = In.GetUnitAxis(EAxis::Z), Face = In.GetUnitAxis(EAxis::X);
-		const FVector Fret(0.0, 0.0, 1.1 * (HandNote[FRYHandRig::Right] % 12 - 6)); // higher notes nearer to the bowl
-		Hands->HoldSmall(FRYHandRig::Left, ERYHandPose::Bar3, FTransform(FRotationMatrix::MakeFromZX(Neck, Face).ToQuat(), In.TransformPosition(NeckHand - Fret)), true);
-		Hands->HoldSmall(FRYHandRig::Right, ERYHandPose::Pinch, FTransform(FRotationMatrix::MakeFromZX(Neck, -Face).ToQuat(),
-			In.TransformPosition(StringHand + FVector(0.0, 5.0 * FMath::Sin(Strum * PI), 0.0))), true);
+		if (Hands.IsValid())
+		{
+			// The finger of the note lies on its fret, whichever finger it is
+			const int32 Finger = LastNote % 4;
+			const double Wants = InstrumentLocal::FretAt(InstrumentLocal::Frets[Finger]) - Hands.TipAlong(FRYHandRig::Left, ERYHandPose::FretDown, Finger + 1);
+			const double String = LastNote < 4 ? InstrumentLocal::StringY : -InstrumentLocal::StringY;
+			NeckAt = NeckAt > 1.0 ? FMath::FInterpTo(NeckAt, Wants, static_cast<double>(DeltaSeconds), 26.0) : Wants;
+			StringAt = FMath::FInterpTo(StringAt, String, static_cast<double>(DeltaSeconds), 26.0);
+		}
+		StrikeSide = FMath::FInterpTo(StrikeSide, StrikeWants, static_cast<double>(DeltaSeconds), 20.0);
 		return;
 	}
-	if (!Fit || KeysShown.Num() == 0)
-	{
-		return;
-	}
-	const FTransform View = Eyes->GetComponentTransform();
-	const FTransform Hull = GetActorTransform();
+	// The hand that does not play waits further out, so that the two are never in each other's way
+	const bool bLeft = LastNote < NumNotes / 2;
+	const double Step = InstrumentLocal::Notes()[LastNote].Step;
+	const double Wants[2] = { bLeft ? Step : -3.0, bLeft ? 15.0 : Step };
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		HandDown[Side] = FMath::Max(0.f, HandDown[Side] - DeltaSeconds * 6.f);
-		HandKey[Side] = FMath::FInterpTo(HandKey[Side], static_cast<double>(HandNote[Side]), DeltaSeconds, 14.f);
+		HandKey[Side] = FMath::FInterpTo(HandKey[Side], Wants[Side], static_cast<double>(DeltaSeconds), 18.0);
+	}
+}
+
+bool ARYInstrument::FillHands(const FTransform& Space, bool bOwnView, FRYHandAt (&Out)[2]) const
+{
+	if (!IsValid(Player))
+	{
+		return false;
+	}
+	if (Kind == ERYInstrument::Baglama)
+	{
+		const FTransform In = bOwnView ? HeldAt(true) : (HeldAt(false) * Player->GetRootComponent()->GetComponentTransform()).GetRelativeTransform(Space);
+		const FVector Neck = In.GetUnitAxis(EAxis::Z), Face = In.GetUnitAxis(EAxis::X), Up = In.GetUnitAxis(EAxis::Y);
+		// Left: the neck lies between the thumb and the four fingers; the one of the note presses its string down
+		FRYHandAt& Left = Out[FRYHandRig::Left];
+		Left.Thing = FTransform(FRotationMatrix::MakeFromZX(Neck, Face).ToQuat(), In.TransformPositionNoScale(FVector(InstrumentLocal::NeckMiddle, StringAt, NeckAt)));
+		Left.Fingers = ERYHandPose::Fret;
+		if (GetWorld()->GetTimeSeconds() - LastNoteAt < FingerDownSeconds)
+		{
+			Left.Fingers = FRYFingers(ERYHandPose::Fret, ERYHandPose::FretDown, 1.f);
+			Left.Fingers.Only = LastNote % 4 + 1;
+		}
+		// Right: from the outside over the bowl, the fingertips on the strings, once down and once up
+		FRYHandAt& Right = Out[FRYHandRig::Right];
+		const FVector Thumb = (Up + Neck * (StrikeLean + 0.18 * StrikeSide)).GetSafeNormal();
+		Right.Thing = FTransform(FRotationMatrix::MakeFromZX(Thumb, -Face).ToQuat(), In.TransformPositionNoScale(FVector(StrikeAt.Y, StrikeAcross * StrikeSide, StrikeAt.X)));
+		Right.Fingers = ERYHandPose::Pinch;
+		return true;
+	}
+	if (!Fit || KeysShown.Num() == 0)
+	{
+		return false;
+	}
+	const FTransform Hull = GetActorTransform();
+	const FVector ToHim = FRotator(0.f, Fit->PianoKeysYaw, 0.f).RotateVector(FVector::ForwardVector);
+	const FVector HisRight = FRotator(0.f, Fit->PianoSeat.W, 0.f).RotateVector(FVector::RightVector);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
 		const double Key = FMath::Clamp(HandKey[Side] + PianoFirstNote - Fit->PianoFirstNote, 0.0, KeysShown.Num() - 1.0);
 		const int32 Low = FMath::FloorToInt(Key);
 		FVector At = FMath::Lerp(KeysShown[Low].Up.GetLocation(), KeysShown[FMath::Min(Low + 1, KeysShown.Num() - 1)].Up.GetLocation(), Key - Low);
-		const FVector ToHim = FRotator(0.f, Fit->PianoKeysYaw, 0.f).RotateVector(FVector::ForwardVector);
-		const FVector HisRight = FRotator(0.f, Fit->PianoSeat.W, 0.f).RotateVector(FVector::RightVector);
 		At.Z = KeysShown[Low].bBlack ? At.Z - 1.3 : At.Z;
 		At += HisRight * (Side == FRYHandRig::Left ? -4.0 : 4.0); // the thumbs do not go through each other
 		At += ToHim * KeyHand.X + FVector(0.0, 0.0, KeyHand.Y - 1.5 * HandDown[Side]);
-		const FVector Thumb = View.InverseTransformVectorNoScale(Hull.TransformVectorNoScale(Side == FRYHandRig::Left ? HisRight : -HisRight));
-		const FVector Palm = View.InverseTransformVectorNoScale(FVector::DownVector);
+		const FVector Thumb = Space.InverseTransformVectorNoScale(Hull.TransformVectorNoScale(Side == FRYHandRig::Left ? HisRight : -HisRight));
+		const FVector Palm = Space.InverseTransformVectorNoScale(FVector::DownVector);
 		const double Mirror = Side == FRYHandRig::Left ? 1.0 : -1.0;
 		const FRotator Own(KeyHandTurn.Pitch, KeyHandTurn.Yaw * Mirror, KeyHandTurn.Roll * Mirror);
-		Hands->HoldSmall(Side, ERYHandPose::Claw, FTransform(FRotationMatrix::MakeFromXZ(Palm, Thumb).ToQuat() * Own.Quaternion(), View.InverseTransformPositionNoScale(Hull.TransformPositionNoScale(At))), true);
+		Out[Side].Thing = FTransform(FRotationMatrix::MakeFromXZ(Palm, Thumb).ToQuat() * Own.Quaternion(), Space.InverseTransformPosition(Hull.TransformPositionNoScale(At)));
+		Out[Side].Fingers = ERYHandPose::Claw;
 	}
+	return true;
 }
 
 void ARYInstrument::Tick(float DeltaSeconds)
@@ -622,18 +664,26 @@ void ARYInstrument::Tick(float DeltaSeconds)
 	{
 		Player->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Interrupted); // nobody sails away at the piano
 	}
-	if (BodyOn.Get() != (IsValid(Player) ? Player.Get() : nullptr))
+	if (BodyOn.Get() != (IsValid(Player) ? Player.Get() : nullptr) || (BodyOn.IsValid() && bBodyInView != (Player->IsLocallyControlled() && !Player->IsThirdPerson())))
 	{
 		PlaceBody();
 	}
-	Strum = FMath::Max(0.f, Strum - DeltaSeconds * 5.f);
-	ShowHands(DeltaSeconds);
+	MoveHands(DeltaSeconds);
 	if (Kind == ERYInstrument::Baglama && BodyOn.IsValid())
 	{
-		// A nod with every note, so that who watches sees it is played
-		const bool bOwnView = Body->GetAttachParent() && Body->GetAttachParent()->IsA<UCameraComponent>();
-		const FVector At = bOwnView ? ViewAt : InstrumentLocal::ArmsAt;
-		Body->SetRelativeLocation(At + FVector(0.0, 0.0, -1.2 * FMath::Sin(Strum * PI)));
+		const FTransform At = HeldAt(bBodyInView);
+		Body->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation());
+	}
+	if (IsValid(Player) && Player->IsLocallyControlled() && !Player->IsThirdPerson())
+	{
+		URYFirstPersonHands* Own = Player->GetFirstPersonHands();
+		const UCameraComponent* Eyes = InstrumentLocal::EyesOf(Player);
+		FRYHandAt At[2];
+		if (Own && Eyes && FillHands(Eyes->GetComponentTransform(), true, At))
+		{
+			Own->HoldSmall(FRYHandRig::Left, At[0].Fingers, At[0].Thing, true);
+			Own->HoldSmall(FRYHandRig::Right, At[1].Fingers, At[1].Thing, true);
+		}
 	}
 	if (Kind == ERYInstrument::Piano)
 	{
@@ -703,10 +753,11 @@ bool ARYInstrument::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 {
 	Out.Title = Kind == ERYInstrument::Piano ? INVTEXT("PİYANO") : INVTEXT("BAĞLAMA");
 	Out.bThin = true;
-	Out.Status = INVTEXT("Harf tuşları notalardır");
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("Z X C V B N M"), INVTEXT("Kalın sesler")));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("Q W E R T Y U I O P"), INVTEXT("İnce sesler")));
-	Out.Controls.Add(FRYTactileHudControl(INVTEXT("S D G H J · 2 3 5 6 7 9 0"), INVTEXT("Ara sesler")));
-	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(ERYUse::Ride).GetFName().ToString()), Kind == ERYInstrument::Piano ? INVTEXT("Kalk") : INVTEXT("Bırak")));
+	for (int32 i = 0; i < NumNotes; ++i)
+	{
+		Out.Controls.Add(FRYTactileHudControl(FText::AsNumber(i + 1), FText::FromString(InstrumentLocal::Notes()[i].Name)));
+	}
+	const bool bPiano = Kind == ERYInstrument::Piano;
+	Out.Controls.Add(FRYTactileHudControl(FText::FromString(RYUseKeys::KeyOf(bPiano ? ERYUse::Ride : ERYUse::Take).GetFName().ToString()), bPiano ? INVTEXT("Kalk") : INVTEXT("Bırak")));
 	return true;
 }

@@ -391,9 +391,9 @@ void URYFirstPersonHands::HoldInFist(const FTransform& InView, float Size, bool 
 	FistFrame = GFrameCounter;
 }
 
-void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView, bool bAlone)
+void URYFirstPersonHands::HoldSmall(int32 Side, const FRYFingers& Fingers, const FTransform& InView, bool bAlone)
 {
-	Small[Side] = { InView, Pose, GFrameCounter, bAlone };
+	Small[Side] = { InView, Fingers, GFrameCounter, bAlone };
 }
 
 void URYFirstPersonHands::HoldFish(const FRYFishGrip& Holds)
@@ -569,10 +569,10 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SmallGoal(int32 Side) const
 	const FSmall& Its = Small[Side];
 	FGoal Goal;
 	Goal.Mode = EMode::Prop;
-	Goal.Fingers = Its.Pose;
+	Goal.Fingers = Its.Fingers;
 	Goal.Anchor = Mirror(ShoulderAnchor, Side);
 	const FVector At = Its.InView.GetLocation();
-	Goal.Turn = FRYHandRig::TurnHolding(Side, Its.Pose, Its.InView.GetRotation());
+	Goal.Turn = FRYHandRig::TurnHolding(Side, Its.Fingers.Pose, Its.InView.GetRotation());
 	Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Fingers));
 	return Goal;
 }
