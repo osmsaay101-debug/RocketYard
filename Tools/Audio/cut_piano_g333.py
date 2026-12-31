@@ -56,20 +56,21 @@ def db(x):
     return 20 * np.log10(np.sqrt(np.mean(x * x)) + 1e-12)
 
 
-os.makedirs(OUT, exist_ok=True)
-for note in NOTES:
-    x, sr = read(os.path.join(sys.argv[1], "Player_dyn2_rr1_%03d.wav" % ((note - 21) // 2)))
-    x -= x.mean()
-    first = max(0, int(np.argmax(np.abs(x) > np.abs(x).max() * 0.05)) - int(0.002 * sr))
-    x = x[first:]
-    cents, seen = off(x, sr, note)
-    x = np.interp(np.arange(int(LENGTH * sr)) * 2 ** (-cents / 1200), np.arange(len(x)), x)      # an old piano: neighbours were up to 30 cents apart
-    n = int(FADE * sr)
-    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
-    x[:32] *= np.linspace(0, 1, 32)
-    gain = min(LOUD - db(ear(x[:sr], sr)), 20 * np.log10(PEAK / np.abs(x).max()))
-    x *= 10 ** (gain / 20)
-    print("%03d gain %5.1f dB  loud %.1f  peak %.2f  end before the fade %.1f dB  tuned by %+.1f cents (overtones %s)" % (note, gain, db(ear(x[:sr], sr)), np.abs(x).max(), db(ear(x[-n - sr // 2:-n], sr)), -cents, seen))
-    with wave.open(os.path.join(OUT, "SFX_Piano_%03d.wav" % note), "wb") as w:
-        w.setnchannels(1), w.setsampwidth(2), w.setframerate(sr)
-        w.writeframes(np.round(x * 32767).astype("<i2").tobytes())
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    for note in NOTES:
+        x, sr = read(os.path.join(sys.argv[1], "Player_dyn2_rr1_%03d.wav" % ((note - 21) // 2)))
+        x -= x.mean()
+        first = max(0, int(np.argmax(np.abs(x) > np.abs(x).max() * 0.05)) - int(0.002 * sr))
+        x = x[first:]
+        cents, seen = off(x, sr, note)
+        x = np.interp(np.arange(int(LENGTH * sr)) * 2 ** (-cents / 1200), np.arange(len(x)), x)      # an old piano: neighbours were up to 30 cents apart
+        n = int(FADE * sr)
+        x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
+        x[:32] *= np.linspace(0, 1, 32)
+        gain = min(LOUD - db(ear(x[:sr], sr)), 20 * np.log10(PEAK / np.abs(x).max()))
+        x *= 10 ** (gain / 20)
+        print("%03d gain %5.1f dB  loud %.1f  peak %.2f  end before the fade %.1f dB  tuned by %+.1f cents (overtones %s)" % (note, gain, db(ear(x[:sr], sr)), np.abs(x).max(), db(ear(x[-n - sr // 2:-n], sr)), -cents, seen))
+        with wave.open(os.path.join(OUT, "SFX_Piano_%03d.wav" % note), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(sr)
+            w.writeframes(np.round(x * 32767).astype("<i2").tobytes())

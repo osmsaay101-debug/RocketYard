@@ -292,3 +292,11 @@ Kesen betik: `Tools/Audio/cut_piano_g333.py`, oyuna alan: `Tools/UE5/import_inst
 | Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* |
 | :--- | :--- |
 | `Instruments/SFX_Piano_041…085.wav` (12 nota) | Keys/Upright Piano/Player_dyn2_rr1_010…032.wav, kaydeden Simon Dalzell (Ivy Audio) — *Versilian Studios, VSCO 2 Community Edition* (CC0, github.com/sgossner/VSCO-2-CE) |
+
+## G-323: koğuştaki bağlama
+
+Kesen betik: `Tools/Audio/cut_baglama_g323.py`, oyuna alan: `Tools/UE5/import_instrument_sounds_g323.py`.
+
+| Dosya | Kaynak kayıt — *Sağlayıcı - Kütüphane* |
+| :--- | :--- |
+| `Instruments/SFX_Baglama_043…064.wav` (22 nota) | baglama_gl.mp3 … baglama_eh.mp3 — *fcerim, Baglama Notes* (CC0, freesound.org/people/fcerim/packs/40093) |

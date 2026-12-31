@@ -88,9 +88,9 @@ public:
 	int32 GetNotesHeard() const { return NotesHeard; }
 
 	// ---- settings
-	/** The MIDI number of the lowest key of the bağlama (48: the C below middle C) */
+	/** The MIDI number of the lowest key of the bağlama; the recordings go from 43 to 64, so no key is more than four half tones away from one */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
-	int32 BaglamaFirstNote = 48;
+	int32 BaglamaFirstNote = 40;
 	/** The lowest key of the keyboard on the piano, as a MIDI number; it is moved onto the piano's own keys */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
 	int32 PianoFirstNote = 48;

@@ -1341,7 +1341,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Activities/`, `Tools/Blender/build_dorm_cell_decor_g47.py`
   - **Sorun:** (2026-12-31, kullanıcı) "bağlama çalınabilir olacak". Bağlama hücrede yalnız süs, hücrenin eşya modeliyle birleşik.
   - **Yapılacak:** Bağlama ayrı bir eşya olur. [E] ile alınıp oturularak ya da ayakta çalınır; tuşlar notaları verir, tel sesi gerçekçi olur. Çalınanı yakındaki oyuncular duyar, çalan karakterin eli hareket eder. Nota isteği sunucudan geçer (sahiplik, mesafe, sıklık).
-  - ⚠️ Kısmen: sistem oyunda, notalar ötekine ulaşıyor. Kalan: gerçek bağlama kaydı (oyunda kodla yapılmış ses istenmiyor, G-345); o gelene kadar sessiz.
+  - ⚠️ Kısmen: gerçek bağlama kaydı oyunda (fcerim, CC0), notalar iki oyuncuda da çalışıyor. Kalan: sesin oyunda kulakla dinlenmesi.
   - **Bitti sayılır:**
     - [x] Bağlama alınıp çalınıyor, bırakılınca yerine dönüyor.
     - [ ] İki oyuncuda: öteki oyuncu sesi duyuyor, hareketi görüyor.
