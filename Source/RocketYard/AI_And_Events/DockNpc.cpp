@@ -2,8 +2,10 @@
 #include "Animation/AnimSequence.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/RYLookTypes.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Player/COMP_Avatar.h"
 #include "UObject/ConstructorHelpers.h"
@@ -81,6 +83,47 @@ bool FDockNpc::Dress(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit)
 		}
 	}
 	return bAvatar || Fit.TraderMesh != nullptr;
+}
+
+void FDockNpc::DressCroupier(USkeletalMeshComponent* Mesh, const FRYShipFitRow& Fit, int32 Number, float EdgeHeight)
+{
+	constexpr float HandsHeight = 71.f; // CASINO_TOP of Tools/Blender/fix_clips_g167.py: where the palms of Trader_Casino_Idle rest, over his feet
+	constexpr float StepHeight = 26.f;  // STEP of Tools/Blender/build_dealer_step_g355.py
+	if (!Mesh || !Mesh->GetOwner())
+	{
+		return;
+	}
+	FRYShipFitRow Own = Fit;
+	if (Number > 0 && !Fit.TraderLook.IsNone())
+	{
+		Own.TraderLook = FName(*FString::Printf(TEXT("%s_%d"), *Fit.TraderLook.ToString(), Number + 1));
+	}
+	Dress(Mesh, Own);
+
+	const float Rise = FMath::Max(EdgeHeight - HandsHeight, 0.f);
+	FVector Feet = Mesh->GetRelativeLocation();
+	Feet.Z = Rise;
+	Mesh->SetRelativeLocation(Feet);
+	static const FName StepName(TEXT("CroupierStep"));
+	AActor* Owner = Mesh->GetOwner();
+	UStaticMeshComponent* Step = FindObjectFast<UStaticMeshComponent>(Owner, StepName);
+	UStaticMesh* StepMesh = Step ? nullptr : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Ships/Casino/SM_Casino_DealerStep.SM_Casino_DealerStep"));
+	if (!Step && StepMesh)
+	{
+		Step = NewObject<UStaticMeshComponent>(Owner, StepName);
+		Step->SetStaticMesh(StepMesh);
+		Step->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Step->SetCanEverAffectNavigation(false);
+		Step->SetCullDistance(2500.f);
+		Step->SetupAttachment(Mesh->GetAttachParent());
+		Step->RegisterComponent();
+		Owner->AddInstanceComponent(Step);
+	}
+	if (Step)
+	{
+		Step->SetRelativeLocationAndRotation(Feet, FRotator::ZeroRotator);
+		Step->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Max(Rise / StepHeight, 0.01f)));
+	}
 }
 
 void FDockNpc::PlayIdle(USkeletalMeshComponent* Mesh)

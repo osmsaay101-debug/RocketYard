@@ -888,16 +888,35 @@ def keeper(name):
     return take(name)
 
 
+CASINO_TOP = .710                                                                                    # G-355: the edge of the table over the croupier's feet; FDockNpc::StandAtTable puts him that high
+
+
 @recipe("Trader_Casino_Idle")
 def casino(name):
-    """The deck and the packet stay as they are to each other: both hands turn as one piece, so that the left palm need not look straight up."""
-    k = take(name)
-    T = k.heading()
-    G = T @ rot("z", 20.) @ rot("y", -20.) @ rot("x", 30.) @ tr(T)
-    W, D = {s: k.p(s + "Hand") for s in BOTH}, {s: k.D(s + "Hand") for s in BOTH}
-    m = (W["Left"] + W["Right"]) / 2
+    """G-355: both palms rest on the edge of the table. He breathes, looks at the guests one after the other, and once his right hand shows the open table: place your bets."""
+    k = Take.new(name, 301, True)
+    u = k.u
+    look = lambda a, b: ease((u - a) / .06) * ease((b - u) / .06)
+    l1, l2, show = look(.08, .30), look(.36, .52), ease((u - .60) / .075) * ease((.86 - u) / .085)
+    br = wave(u, 3, .05)
+    stand(k, shift=.010 - .012 * show + .002 * wave(u, 1), tilt=2 - 2.0 * show, low=.010 + .002 * (.5 - .5 * wave(u, 3, .3)))
+    k.spine(rot("z", 3 * l1 - 4 * l2 + 4 * show) @ rot("x", 8.5 - .9 * br - .5 * show),
+            rot("z", 20 * l1 - 22 * l2 - 5 * show + 1.5 * wave(u, 1, .3)) @ rot("y", 1.5 * wave(u, 1, .1) - 2. * l1 + 2. * l2) @ rot("x", 3 + 1. * wave(u, 3, .2) - 2 * show))
     for s in BOTH:
-        k.arm(s, m + ap(G, W[s] - m), G @ D[s], pole=(.6 * SG[s], .3, -.8))
+        sg = SG[s]
+        rest_ = A(sg * .425, -.255, CASINO_TOP + .055)
+        flat = k.aim(s, unit(A(-sg * .10, -1, -.10)), unit(A(-.04 * sg, -.10, -1)))
+        W, D = np.repeat(rest_[None], k.n, 0), np.broadcast_to(flat, (k.n, 3, 3))
+        if s == "Right":
+            k.hand(s, [(0, "table"), (.59, "table"), (.68, "open*.45+cup"), (.80, "open*.45+cup"), (.88, "table"), (1, "table")])
+            sweep = ease((u - .66) / .12)
+            up_ = np.stack([-.250 - .120 * sweep, -.330 - .015 * sweep, CASINO_TOP + .175 + .012 * np.sin(np.pi * sweep)], 1)
+            open_ = k.aim(s, unit(A(-.30, -1, .06)), unit(A(.42, .10, .90)))
+            W = W + (up_ - W) * show[:, None] + A(0, 0, .03) * (4 * show * (1 - show))[:, None]
+            D = blend(D, np.broadcast_to(open_, (k.n, 3, 3)), show)
+        else:
+            k.hand(s, "table")
+        k.arm(s, W, D, pole=(.75 * sg, .60, -.55))
     return k
 
 

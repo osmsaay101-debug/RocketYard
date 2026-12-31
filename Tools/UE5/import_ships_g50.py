@@ -190,10 +190,10 @@ def do_mesh(names):
 
 
 def do_keys(_=()):
-    """G-333: the keys of the casino's piano, beside the other small parts of the casino and made like them (import_casino_games_g09.py):
+    """G-333: the keys of the casino's piano (G-355: and the croupiers' step), beside the other small parts of the casino and made like them (import_casino_games_g09.py):
     real size, the kit's materials, no far versions, nothing to bump into."""
     sm, dest = old.subsystem(), SHIPS + "/Casino"
-    for n in ("SM_Casino_PianoKeyWhite", "SM_Casino_PianoKeyBlack"):
+    for n in ("SM_Casino_PianoKeyWhite", "SM_Casino_PianoKeyBlack", "SM_Casino_DealerStep"):
         if not os.path.exists(SRC + n + ".fbx"):
             log("no file %s.fbx" % n)
             continue
