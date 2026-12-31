@@ -1587,49 +1587,50 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Bir tam gün ve gece ölçüldü, iki nokta arasında gidip gelmiyor.
     - [x] Derleme geçiyor, gardiyan testleri geçiyor.
 
-- [ ] **G-349** Kayıtlı oyunlar listesinden istenen oyun silinsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-349** Kayıtlı oyunlar listesinden istenen oyun silinsin — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `UI/WBP_SavedGames.*`, `Core/RY_SaveSubsystem.*`, `UI/WBP_MainMenuBase.cpp`
   - **Sorun:** (2026-12-31, kullanıcı) "Hâlâ kayıtlı oyunlarda istediğim oyunları silemiyorum." Pencerede yalnız OYNA tuşu var.
   - **Yapılacak:** Her satıra SİL tuşu. İlk basışta emin misin diye sorar, ikincisinde o kaydın dosyasını siler; öteki kayıtlara dokunmaz.
   - **Bitti sayılır:**
-    - [ ] Seçilen kayıt siliniyor, ötekiler duruyor, menüdeki liste yenileniyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Seçilen kayıt siliniyor, ötekiler duruyor, menüdeki liste yenileniyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-350** Mancave'de roket günlüğü, koğuştaki ilk mektup yeniden yazılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-350** Mancave'de roket günlüğü, koğuştaki ilk mektup yeniden yazılsın — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** `Intro/CellLetter.*`, `UI/WBP_Letter.*`, yeni günlük
   - **Sorun:** (2026-12-31, kullanıcı) Roketin nasıl yapılacağı ve neyin nereden alınacağı oyunda bir arada yazmıyor. İlk mektup, özellikle baştaki cümlesi, beğenilmiyor.
   - **Yapılacak:** Mancave'de masada duran, sayfaları çevrilen bir günlük: para nereden, parça nereden, nasıl taşınır ve takılır, 12 parça ve fiyatları (tablodan, takılanlar işaretli), sandalye ve kalkış. Mektubun metni yenilenir.
   - **Bitti sayılır:**
-    - [ ] Günlük mancave'de okunuyor, sayfaları dönüyor, yazanlar oyunun kurallarıyla aynı.
-    - [ ] Mektubun yeni metni kâğıda sığıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Günlük mancave'de okunuyor, sayfaları dönüyor, yazanlar oyunun kurallarıyla aynı.
+    - [x] Mektubun yeni metni kâğıda sığıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-351** Mısırların arasında yürürken çıkan rahatsız edici ses kalksın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
+- [x] **G-351** Mısırların arasında yürürken çıkan rahatsız edici ses kalksın — ✅ 2026-12-31 · Kişi 3 · PR #275
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.cpp`, `Content/Audio/Tactile/`
   - **Sorun:** (2026-12-31, kullanıcı) Tarlada gezerken "Minecraft örümceği" gibi bir ses çıkıyor. Yürüyen oyuncunun çevresinde yarım saniyede bir çalan kısa yaprak hışırtısı.
   - **Yapılacak:** Yürürken çalan hışırtı kalkar. Köstebeğin ve ötekilerin kullandığı hışırtı daha yumuşak bir gerçek kayıtla değişir.
   - **Bitti sayılır:**
-    - [ ] Tarlada yürürken ve koşarken hışırtı çalmıyor.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Tarlada yürürken ve koşarken hışırtı çalmıyor.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-352** Kum adımı temiz bir kayıttan yeniden yapılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-349-kayit-gunluk-ses
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/build_real_sounds_g345.py`, `Content/Audio/Player/Footsteps/`
   - **Sorun:** (2026-12-31, kullanıcı) "Kum sesi hâlâ kötü" (G-322'den sonra). Ölçüldü: gönderilen kayıt çok kısık (−52 dB), 30 dB yükseltilince dip gürültüsü adıma karışıyor; tok kısmı da yok.
   - **Yapılacak:** Temiz, gerçek kum adımı kayıtlarından beş yeni adım; tizleri yumuşak, çim adımından yüksek değil.
   - **Bitti sayılır:**
-    - [ ] Yeni adımlar oyunda çalıyor, dip gürültüsü ve ses düzeyi ölçüldü.
+    - [x] Yeni adımlar oyunda çalıyor, dip gürültüsü ve ses düzeyi ölçüldü.
     - [ ] Kullanıcı oyunda dinledi, tamam dedi.
-    - [ ] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+    - [x] Derleme geçiyor, ada ekransız açılıyor, günlükte yeni hata yok.
+  - ⚠️ Kısmen: PR #275 ile oyunda; kullanıcının dinlemesi kaldı.
 
-- [ ] **G-353** Bağlama düzgün tutulsun, parmaklar perdeye bassın; çalgılar az tuşla çalınsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-353-calgi-tutus
+- [x] **G-353** Bağlama düzgün tutulsun, parmaklar perdeye bassın; çalgılar az tuşla çalınsın — ✅ 2026-12-31 · Kişi 3 · db72e785 · PR #276
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/Instrument.*`, `Animation/`, `Player/RYHandRig.*`, `docs/TUSLAR.md`
   - **Sorun:** (2026-12-31, kullanıcı) Bağlama elde acayip duruyor, dışarıdan da öyle; parmaklar perdelere basmıyor. İki çalgıda da 29 nota tuşu var, karışık: "temel notalar olsa, basit şeyler çalınabilecek kadar yeter".
   - **Yapılacak:** Gövde sağ kalçanın önünde, sap sola ve hafif yukarı; sol el sapı arkadan kavrar, çalınan notanın parmağı kendi perdesine basar, sağ el tellere vurur; aynısı öteki oyuncularda da görünür. İki çalgıda sekiz nota: 1–8 = Do Re Mi Fa Sol La Si Do.
   - **Bitti sayılır:**
-    - [ ] Bağlama kendi görüşünde ve dışarıdan düzgün tutuluyor, resimlerle bakıldı.
-    - [ ] Her notada bir parmak kendi perdesine basıyor, sağ el tele vuruyor.
-    - [ ] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Bağlama kendi görüşünde ve dışarıdan düzgün tutuluyor, resimlerle bakıldı.
+    - [x] Her notada bir parmak kendi perdesine basıyor, sağ el tele vuruyor.
+    - [x] Bağlama ve piyano 1–8 ile çalınıyor, ekrandaki yazı bunu anlatıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-354** Maden: azgın matkap; sert taşı delerken zapt edilsin, kaçarsa yakalansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-354-azgin-matkap
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/DailyCave.*`, yeni matkap kuralları ve modeli
@@ -1640,6 +1641,32 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Çekişme kazanılıyor ve kaybediliyor; kazanınca taş yarılıp fazladan maden veriyor.
     - [ ] Kaybedince matkap kaçıyor, yakalanıyor, raylara girmiyor.
     - [ ] İki oyuncu birlikte tutabiliyor, ikisinde de aynı görünüyor.
+
+- [ ] **G-355** Kumar gemisindeki kurpiyerler yenilensin, elleri düzgün olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-355-kurpiyer
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/avatar_*`, `Content/Art/Characters/`, `AI_And_Events/DockNpc.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "kumar gemisinde kurpiyerlerin elleri yamuk yumuk ve kurpiyer modeli de kötü eskiden kalmış yenile elleri de çarpık olmasın".
+  - **Yapılacak:** Kurpiyerin yüzü, saçı ve kıyafeti öteki karakterlerin yeni kalitesinde yeniden yapılır. Eller masada doğal durur, parmaklar birbirine ve kartlara girmez; bütün masalarda aynı.
+  - **Bitti sayılır:**
+    - [ ] Üç masadaki kurpiyere oyunda yakından bakıldı: model yeni, eller düzgün.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-356** Bağlama aynada havada durmasın, kendi görüşünde ekranı kaplamasın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-356-baglama-ayna
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/Instrument.*`
+  - **Sorun:** (2026-12-31, kullanıcı) G-353'ten sonra: aynada bağlama yüzün önünde, havada duruyor; sapı yukarı bakıyor; kendi görüşünde ekranı kaplıyor. "Biraz gözükse yeter".
+  - **Yapılacak:** Ayna gövdedeki bağlamayı gösterir, göz önündeki yalnız oyuncunun kendi görüşünde çizilir. Sap daha yatık. Kendi görüşünde bağlama ekranın altında, az görünür.
+  - **Bitti sayılır:**
+    - [ ] Aynada ve dışarıdan bağlama kucakta, eller üstünde; resimlerle bakıldı.
+    - [ ] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
+- [ ] **G-357** Açılış ekranı: roket görüntüsü yeni mağarayla yeniden çekilsin, kamera hareket etsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-357-menu-roket
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Movies/Menu_Rocket.mp4`, `Content/UI/MainMenu/T_MenuScene_Rocket.*`, `Tools/Menu/`
+  - **Sorun:** (2026-12-31, kullanıcı) Roket mağarasının duvarları yenilendi ama açılış ekranında hâlâ eski kayıt var. Görüntü de sabit duruyor: "biraz hareket ekle görüntü sabit olmasın".
+  - **Yapılacak:** Sahne bugünkü mağarada yeniden çekilir. Kamera roketin önünde yavaşça süzülür ve başladığı yere döner, böylece kayıt başa sararken atlama olmaz. İlk kare resmi de yenilenir.
+  - **Bitti sayılır:**
+    - [ ] Kayıtta yeni duvarlar görünüyor, roket bütünüyle görünüyor.
+    - [ ] Kamera hareket ediyor, başa sararken atlama yok.
+    - [ ] Yeni kayıt oyunun açılış ekranında oynuyor, resme bakıldı.
 
 ##### Bunlar bitince hatırlatılacak
 

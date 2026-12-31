@@ -14,6 +14,7 @@
 #include "Animation/AnimInstance.h"
 #include "Core/RYAvatarTypes.h"
 #include "Engine/DataAsset.h"
+#include "Player/RYHandRig.h"
 #include "RYCharacterAnimInstance.generated.h"
 
 class UAnimSequence;
@@ -252,6 +253,9 @@ struct FRYAnimInputs
 	float SeatScrub = 0.f;
 	/** G-161: degrees the upper arms stay away from a big body at least */
 	float ArmSpread = 0.f;
+	/** G-353: both hands play something: where they are (the mesh component's space, left then right) */
+	bool bPlays = false;
+	FRYHandAt PlayAt[2];
 	/** G-167: fat, belly and bulk of the look (0 .. 1 each); X below 0: not the shared body */
 	FVector3f BodyShape = FVector3f(-1.f, 0.f, 0.f);
 	/** G-167: what is on his mind, when his body says nothing else (a guard who hunts somebody) */

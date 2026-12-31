@@ -834,8 +834,7 @@ private:
 	double GoldUntil = 0.0;
 	double NextGold = 0.0;
 
-	/** G-159: whoever goes through the corn is heard (every machine with a screen) */
-	void RustleFor(const ACH_Prisoner* Prisoner, int32 Slot);
-	double NextRustle[MaxPushers] = {};
+	/** G-159: the others see where somebody runs through the corn (every machine with a screen) */
+	void ShakeFor(const ACH_Prisoner* Prisoner);
 	double NextShake = 0.0;
 };

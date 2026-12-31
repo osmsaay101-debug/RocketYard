@@ -1,6 +1,6 @@
 // Rocket Yard - G-323, G-333: an instrument a prisoner plays by hand: the bağlama of the dorm (taken with [E], played standing where he is)
-// and the piano of the casino ship (he sits down at it with [F]). One way of playing for both: while he plays, the letter keys are the
-// notes (two rows like a keyboard: Z X C V B N M and Q W E R T Y U I O P, the keys above each row the sharps), [F] or [Esc] ends it.
+// and the piano of the casino ship (he sits down at it with [F]). One way of playing for both: while he plays, the number keys are the
+// notes: 1 .. 8 are Do Re Mi Fa Sol La Si Do (G-353), [E] puts the bağlama back, [F] gets him up from the piano, [Esc] ends both.
 // The player hears his own note at once; everybody else gets it from the server.
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "Core/InteractableInterface.h"
 #include "GameFramework/Actor.h"
 #include "InputCoreTypes.h"
+#include "Player/RYHandRig.h"
 #include "Tactile/RYTactileStation.h"
 #include "Instrument.generated.h"
 
@@ -41,8 +42,9 @@ class ROCKETYARD_API ARYInstrument : public AActor, public IInteractableInterfac
 public:
 	ARYInstrument();
 
-	/** How many semitones the keys reach from the lowest one */
-	static constexpr int32 NumNotes = 29;
+	/** Do Re Mi Fa Sol La Si Do, and how many half tones the last one is over the first */
+	static constexpr int32 NumNotes = 8;
+	static constexpr int32 Octave = 12;
 
 	/** Server: the bağlama of the dorm, leaning where the cell decoration had it */
 	static void SpawnBaglama(UWorld* World);
@@ -59,6 +61,8 @@ public:
 
 	ERYInstrument GetKind() const { return Kind; }
 	ACH_Prisoner* GetPlayer() const { return Player; }
+	/** G-353: where his two hands lie on it right now, in the axes of Space: his own view (bOwnView, Space = the camera) or the body the others see. false: not yet */
+	bool FillHands(const FTransform& Space, bool bOwnView, FRYHandAt (&Out)[2]) const;
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -88,12 +92,12 @@ public:
 	int32 GetNotesHeard() const { return NotesHeard; }
 
 	// ---- settings
-	/** The MIDI number of the lowest key of the bağlama; the recordings go from 43 to 64, so no key is more than four half tones away from one */
+	/** The MIDI number of the bağlama's lower Do; every note from 43 to 64 is recorded */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
-	int32 BaglamaFirstNote = 40;
-	/** The lowest key of the keyboard on the piano, as a MIDI number; it is moved onto the piano's own keys */
+	int32 BaglamaFirstNote = 48;
+	/** The lower Do on the piano, as a MIDI number; it is moved onto the piano's own keys */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
-	int32 PianoFirstNote = 48;
+	int32 PianoFirstNote = 60;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument", meta = (ClampMin = "0.0"))
 	float Volume = 1.f;
 	/** A piano key stays down this long (s) and goes this deep (degrees) */
@@ -102,17 +106,33 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Instrument")
 	float KeyDownDegrees = 3.5f;
 
-	/** In his own view, from the eyes: where the bowl lies, where the neck goes, where the strings look; and how far from the bowl's end the two hands lie (cm) */
+	/** The bağlama in his own view, from the eyes: where the bowl's end lies, where the neck goes, where the strings look (cm). They look at him, so that he sees his fingers on the frets */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewAt = FVector(40.0, 17.0, -31.0);
+	FVector ViewAt = FVector(46.0, 36.0, -31.5);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewNeck = FVector(0.22, -0.82, 0.42);
+	FVector ViewNeck = FVector(0.05, -0.93, 0.36);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector ViewFace = FVector(-0.45, 0.0, 0.9);
+	FVector ViewFace = FVector(-0.65, 0.0, 0.75);
+	/** The same as the others see it, from the middle of his body: the bowl before the right half of his belly, the neck to the left and a little up */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector NeckHand = FVector(0.0, 0.0, 70.0);
+	FVector ArmsAt = FVector(24.0, 27.0, -11.0);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
-	FVector StringHand = FVector(7.0, 0.0, 24.0);
+	FVector ArmsNeck = FVector(0.16, -0.92, 0.38);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector ArmsFace = FVector(0.95, 0.0, 0.3);
+	/** Where the right hand strikes: above the bowl's end, off the strings (cm); how far it goes across them; which way its thumb leans to the neck */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	FVector2D StrikeAt = FVector2D(25.0, 2.6);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	double StrikeAcross = 3.2;
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	double StrikeLean = 0.6;
+	/** So far down he looks when he sits down at the piano: at the keys (degrees) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	double PianoLook = -50.0;
+	/** A finger stays down this long after its note (s) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
+	float FingerDownSeconds = 0.55f;
 	/** The hands over the piano's keys, from the key that was struck last: towards him, up (cm) */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Instrument")
 	FVector2D KeyHand = FVector2D(14.0, 4.0);
@@ -121,12 +141,22 @@ public:
 	FRotator KeyHandTurn = FRotator(0.0, 0.0, 0.0);
 
 private:
-	/** His own hands: at the neck and the strings, over the keys */
-	void ShowHands(float DeltaSeconds);
-	/** The key each hand lies over, eased */
-	double HandKey[2] = { 7.0, 19.0 };
-	int32 HandNote[2] = { 7, 19 };
+	/** Every machine: the hands go to the note that was played last */
+	void MoveHands(float DeltaSeconds);
+	/** Where the bağlama is, from his eyes or from the middle of his body */
+	FTransform HeldAt(bool bOwnView) const;
+	int32 LastNote = 0;
+	double LastNoteAt = -100.0;
+	/** Bağlama, eased: how far along the neck the left hand is and across which string, on which side of the strings the right one */
+	double NeckAt = 0.0;
+	double StringAt = 0.0;
+	double StrikeSide = 1.0;
+	double StrikeWants = 1.0;
+	/** Piano: the key each hand lies over (half tones over the lower Do), eased, and how deep it presses */
+	double HandKey[2] = { 0.0, 12.0 };
 	float HandDown[2] = { 0.f, 0.f };
+	/** The hands of the prisoners' body, for the length of the fingers */
+	FRYHandRig Hands;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Kind)
 	ERYInstrument Kind = ERYInstrument::Baglama;
@@ -160,7 +190,7 @@ private:
 	TObjectPtr<USoundAttenuation> Reach;
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> BaglamaMesh;
-	/** One recording every third semitone; the notes between are the nearest one, tuned */
+	/** The recordings; a note without one is the nearest one, tuned */
 	UPROPERTY()
 	TMap<int32, TObjectPtr<USoundBase>> Samples;
 
@@ -199,9 +229,7 @@ private:
 		bool bDown = false;
 	};
 	TArray<FKeyShown> KeysShown;
-	/** The strum: the bağlama nods after a note */
-	float Strum = 0.f;
 	int32 NotesHeard = 0;
-	double NextGesture = 0.0;
 	TWeakObjectPtr<ACH_Prisoner> BodyOn;
+	bool bBodyInView = false;
 };
