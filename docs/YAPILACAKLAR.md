@@ -1740,6 +1740,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Yatay çizgi yükleme bitince çekiliyor, ekran yumuşakça açılıyor.
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-365** Slot makineleri oturarak oynansın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-365-slotta-oturma
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Activities/SlotMachine.*`, `Animation/SeatGrips.cpp`, `Player/CH_Prisoner.cpp`, yeni `SM_Casino_SlotStool`
+  - **Sorun:** (2026-12-31, kullanıcı) "slot makinelerini oynarken oturulsun dışardan da oturulur gözüksün". Makinelerin önünde tabure var ama oyuncu ayakta oynuyor.
+  - **Yapılacak:** [E] ile oyuncu makinenin taburesine oturur, bırakınca kalkar. Diğer oyuncular onu oturur ve kolu çekerken görür. Kasa odasındaki makineye de tabure konur.
+  - **Bitti sayılır:**
+    - [ ] Oynayan oturuyor, bırakınca taburenin yanında ayağa kalkıyor.
+    - [ ] Dışarıdan bakan onu taburede oturur görüyor, kol çekilirken eli kolda.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
