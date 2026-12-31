@@ -51,7 +51,6 @@ BOLT, LATCH = "hotel_door_metal_deadbolt_unlock_02.wav", "Closing Latches 4.wav"
 RUBBLE = ("Bluezone_BC0275_building_collapse_debris_falling_rock_rubble_0", "Bluezone_BC0271_debris_falling_rock_dust_002.wav")
 BALL = "Basketball street game - Multiple middle paced dribbles on cem"
 PUNCH = "FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wa"
-SAND = "kum adımı.mp3"
 SWISH = "SWSH_Woodstick Swish 03_JSE_TW1.wav"
 
 JOBS = {
@@ -119,7 +118,6 @@ JOBS = {
     "Gym/SFX_Gym_Rack": P(PLATE, 0.0, 0.5, out=0.2), "Gym/SFX_Gym_Thud_01": P(PLATE, 0.0, 0.7, 0.8, 0.3), "Gym/SFX_Gym_Thud_02": P(PLATE, 3.1, 3.8, 0.78, 0.3),
     # second round: files the user looked for and sent (the fish came as m4a and was turned into wav first)
     # G-322: whole steps out of the even walk, the nearest to the recording's average step (the first cut had its five loudest scrapes, cut short)
-    **{"Player/Footsteps/SFX_Step_Sand_%02d" % (n + 1): P(SAND, a - 0.13, a + 0.42, out=0.18, gain=-2) for n, a in enumerate((77.25, 98.28, 92.32, 82.98, 90.01))},
     "Environment/SFX_Mine_ElevatorBell": P("asansör zili.mp3", 2.29, 4.2, out=0.8, low=300),
     "Environment/SFX_Mine_TimberHammer": P("çekiç vuruşu.mp3", 0.2, 0.68, out=0.1),
     "Environment/SFX_Fish_Bite": P("balık vurması.wav", 2.15, 2.92, out=0.12),

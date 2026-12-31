@@ -2669,7 +2669,7 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 	{
 		const FVector P = It->GetActorLocation();
 		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(P.X, P.Y, P.Z, 1.f));
-		RustleFor(*It, Slot);
+		ShakeFor(*It);
 		++Slot;
 	}
 	for (; Slot < MaxPushers; ++Slot)
@@ -2684,21 +2684,13 @@ bool ADenseCornfieldManager::IsSeeThrough(const AActor* Actor)
 	return Actor && (Actor->IsA<ACornStalkHarvestActor>() || Actor->IsA<AContrabandWeedPickup>());
 }
 
-void ADenseCornfieldManager::RustleFor(const ACH_Prisoner* Prisoner, int32 Slot)
+void ADenseCornfieldManager::ShakeFor(const ACH_Prisoner* Prisoner)
 {
+	// Walking through the corn has no sound of its own (G-351): the same rustle again and again was a nuisance
 	const double Now = GetWorld()->GetTimeSeconds();
-	const double Speed = Prisoner->GetVelocity().Size2D();
 	const FVector P = Prisoner->GetActorLocation();
-	if (Now < NextRustle[Slot] || Speed < 60.0 || Prisoner->IsSeated() || !IsInsideField(P.X, P.Y) || IsInsideAvoidZone(P.X, P.Y))
-	{
-		return;
-	}
-	const FCornPullRow& Rules = FCornPullRow::Get();
-	const bool bRun = Speed > FWatchRulesRow::Get().HideSpeed; // the pace at which the corn gives him away to the guards too
-	const bool bCreep = !bRun && Prisoner->bIsCrouched;
-	NextRustle[Slot] = Now + (bRun ? 0.32 : bCreep ? 0.75 : 0.5) * FMath::FRandRange(0.9, 1.1);
-	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, P, bRun ? Rules.RustleRun : bCreep ? Rules.RustleCrouch : Rules.RustleWalk, FMath::FRandRange(0.85f, 1.15f));
-	if (bRun && !Prisoner->IsLocallyControlled() && Now >= NextShake)
+	if (Now >= NextShake && !Prisoner->IsLocallyControlled() && !Prisoner->IsSeated() && Prisoner->GetVelocity().Size2D() > FWatchRulesRow::Get().HideSpeed // the pace that gives him away to the guards too
+		&& IsInsideField(P.X, P.Y) && !IsInsideAvoidZone(P.X, P.Y))
 	{
 		NextShake = Now + 0.6;
 		NotifyHarvestPulse(P); // the others see the corn shake where he runs; round his own eyes it would only be in the way

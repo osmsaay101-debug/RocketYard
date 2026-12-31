@@ -184,11 +184,6 @@ Aşağıdaki dosyalar hazır paketlerdeki kayıtlardan kesildi: `Tools/Audio/bui
 
 | Dosya | Gönderilen dosya |
 | :--- | :--- |
-| `Player/Footsteps/SFX_Step_Sand_01.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
-| `Player/Footsteps/SFX_Step_Sand_02.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
-| `Player/Footsteps/SFX_Step_Sand_03.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
-| `Player/Footsteps/SFX_Step_Sand_04.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
-| `Player/Footsteps/SFX_Step_Sand_05.wav` | kum adımı.mp3 — kaynak sayfası bekleniyor |
 | `Environment/SFX_Mine_ElevatorBell.wav` | asansör zili.mp3 — kaynak sayfası bekleniyor |
 | `Environment/SFX_Mine_TimberHammer.wav` | çekiç vuruşu.mp3 — kaynak sayfası bekleniyor |
 | `Environment/SFX_Fish_Bite.wav` | balık vurması.m4a — kaynak sayfası bekleniyor |
@@ -265,8 +260,13 @@ Betiklerimizin ürettiği 28 dosyanın ve oyunun çalışırken hesapladığı 1
 | `Tactile/SFX_Tactile_Thud_03.wav` | hit_03.ogg — *rubberduck, 100 CC0 SFX* (CC0, opengameart.org) |
 | `Tactile/SFX_Tactile_Squeak_01.wav` | TOYS Squeaky Chicken, Noise, One Long Squeal, High 07.wav — *Articulated Sounds - Squeaky Chicken Toys Vocalizations* (GDC 2020) |
 | `Tactile/SFX_Tactile_Squeak_02.wav` | TOYS Squeaky Chicken, Noise, One Long Squeal, High 07.wav — *Articulated Sounds - Squeaky Chicken Toys Vocalizations* (GDC 2020) |
-| `Tactile/SFX_Tactile_Rustle_01.wav` | VEGELeaf_CornLeafMovements02_InMotionAudio_SoundoftheCorn.wav — *InMotionAudio - Sound of the Corn* (GDC 2024) |
-| `Tactile/SFX_Tactile_Rustle_02.wav` | VEGELeaf_CornLeafMovements02_InMotionAudio_SoundoftheCorn.wav — *InMotionAudio - Sound of the Corn* (GDC 2024) |
+| `Player/Footsteps/SFX_Step_Sand_01.wav` | Fantozzi-SandL1.flac — *Fantozzi, Footsteps (Grass/Sand & Stone)* (CC0, opengameart.org) + FS Ground Civilian Walk N03.wav — *Levan Nadashvili - Civilian Footsteps* (GDC 2016) |
+| `Player/Footsteps/SFX_Step_Sand_02.wav` | Fantozzi-SandR1.flac — *Fantozzi, Footsteps (Grass/Sand & Stone)* (CC0, opengameart.org) + FS Ground Civilian Walk N05.wav — *Levan Nadashvili - Civilian Footsteps* (GDC 2016) |
+| `Player/Footsteps/SFX_Step_Sand_03.wav` | Fantozzi-SandL2.flac — *Fantozzi, Footsteps (Grass/Sand & Stone)* (CC0, opengameart.org) + FS Ground Civilian Walk N03.wav — *Levan Nadashvili - Civilian Footsteps* (GDC 2016) |
+| `Player/Footsteps/SFX_Step_Sand_04.wav` | Fantozzi-SandR2.flac — *Fantozzi, Footsteps (Grass/Sand & Stone)* (CC0, opengameart.org) + FS Ground Civilian Walk N05.wav — *Levan Nadashvili - Civilian Footsteps* (GDC 2016) |
+| `Player/Footsteps/SFX_Step_Sand_05.wav` | Fantozzi-SandR3.flac — *Fantozzi, Footsteps (Grass/Sand & Stone)* (CC0, opengameart.org) + FS Ground Civilian Walk N03.wav — *Levan Nadashvili - Civilian Footsteps* (GDC 2016) |
+| `Tactile/SFX_Tactile_Rustle_01.wav` | SON_The_Rustle_004 - Grass Rustling Heavy.wav — *Sonocaine - The Rustle* (GDC 2016) |
+| `Tactile/SFX_Tactile_Rustle_02.wav` | SON_The_Rustle_004 - Grass Rustling Heavy.wav — *Sonocaine - The Rustle* (GDC 2016) |
 | `Tactile/SFX_Tactile_Splash_01.wav` | splash_12.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Tactile/SFX_Tactile_Splash_02.wav` | splash_03.ogg — *rubberduck, 40 CC0 water / splash / slime SFX* (CC0, opengameart.org) |
 | `Tactile/SFX_Tactile_Pump_01.wav` | MEDIEVAL, Smithy - 24 - Bellows - Fire, oven accent.wav — *Mononeshot - MEDIEVAL, Smithy* (GDC 2017) |

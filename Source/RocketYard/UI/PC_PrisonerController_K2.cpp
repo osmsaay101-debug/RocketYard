@@ -13,6 +13,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "Intro/IntroScene.h"
 #include "Tactile/RYTactileFX.h"
+#include "UI/WBP_Journal.h"
 #include "UI/WBP_Letter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
@@ -277,9 +278,18 @@ void APC_PrisonerController_K2::Client_OpenLetter_Implementation(ERYLetter Lette
 	{
 		return;
 	}
-	if (UWBP_Letter* Page = CreateWidget<UWBP_Letter>(this, UWBP_Letter::StaticClass()))
+	UUserWidget* Page = nullptr;
+	if (Letter == ERYLetter::Journal)
 	{
-		Page->Init(Letter, bLearnt);
+		Page = CreateWidget<UWBP_Journal>(this, UWBP_Journal::StaticClass());
+	}
+	else if (UWBP_Letter* Sheet = CreateWidget<UWBP_Letter>(this, UWBP_Letter::StaticClass()))
+	{
+		Sheet->Init(Letter, bLearnt);
+		Page = Sheet;
+	}
+	if (Page)
+	{
 		URYTactileFX::Sound(this, URYTactileFX::FindSound(TEXT("/Game/Audio/Dorm/SFX_Dorm_PaperRoll.SFX_Dorm_PaperRoll")), ERYProcSfx::Click, GetPawn() ? GetPawn()->GetActorLocation() : FVector::ZeroVector, 0.5f, 1.3f);
 		OpenWindow(Page, 20, false, 0.f);
 	}

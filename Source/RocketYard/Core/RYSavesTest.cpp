@@ -77,6 +77,12 @@ bool FRYSavesTest::RunTest(const FString& Parameters)
 	Saves->WriteSave(Island(4)); // the map opened without the menu
 	TestEqual(TEXT("a game without the menu writes over none of them"), Days(Saves), FString(TEXT("4 3 2")));
 
+	// G-349: the menu throws one away
+	TestTrue(TEXT("the chosen save is deleted"), Saves->DeleteSavedGame(Prefix + TEXT("_1")));
+	TestEqual(TEXT("the others stay"), Days(Saves), FString(TEXT("4 3")));
+	TestFalse(TEXT("deleting it twice does nothing"), Saves->DeleteSavedGame(Prefix + TEXT("_1")));
+	TestFalse(TEXT("nothing that is no saved game of this game"), Saves->DeleteSavedGame(TEXT("RYSettings")));
+
 	// G-218: a save of version 3 with five parts on and the sixth bought, one of version 1 with two of the five old stages done
 	URY_SaveGame* Old = Island(5);
 	Old->SaveVersion = 3;
