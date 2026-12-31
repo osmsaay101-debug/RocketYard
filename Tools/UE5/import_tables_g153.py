@@ -14,6 +14,8 @@ TABLES = {
     "DT_Watch": "WatchRulesRow",
     "DT_GuardRules": "GuardRulesRow",
     "DT_GuardWays": "GuardPlaceRow",      # its CSV comes from plan_guard_ways_g171.py
+    "DT_GuardPosts": "GuardBeatRow",      # ... and this one too
+    "DT_GuardHunt": "GuardHuntRow",
     "DT_DailyCave": "DailyCaveRow",
     "DT_CasinoRules": "CasinoRulesRow",
     "DT_WorkDrops": "WorkDropRow",        # names with Turkish letters

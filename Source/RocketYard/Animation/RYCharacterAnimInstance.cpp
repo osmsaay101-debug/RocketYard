@@ -390,6 +390,7 @@ private:
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
 	float AimPitch = 0.f;
+	float HeadYaw = 0.f;
 	float AimWeight = 0.f;
 
 	// Crouch (F3-09): crossfade weight, idle-to-walk blend and the walk cycle's own phase
@@ -454,6 +455,7 @@ private:
 	/** Two-bone arm: the wrist goes to WristCS, the elbow stays on the side where the pose has it */
 	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const;
 	void ApplyAim(FPoseContext& Out) const;
+	void ApplyHeadYaw(FPoseContext& Out) const;
 	void UpdatePush(float DeltaTime);
 	void EvaluatePush(const FLayer& Layer, FPoseContext& Out) const;
 	void ApplyPushBody(FPoseContext& Out, FPushHands& Hands) const;
@@ -1137,6 +1139,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	const float AimShare = In.Overlay == ERYAnimOverlay::SawCut ? 0.3f : 1.f; // he already bends over it
 	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright * AimShare, DeltaTime, 4.f);
 	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(In.AimPitch, -Config.MaxAimPitch, Config.MaxAimPitch), DeltaTime, 15.f);
+	HeadYaw = FMath::FInterpTo(HeadYaw, In.HeadYaw * Upright, DeltaTime, 14.f); // G-337
 
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
 	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
@@ -1626,6 +1629,32 @@ void FAnimNode_RYCharacter::ApplyAim(FPoseContext& Out) const
 		const float Share = (1.f + I * 0.25f) / Total;
 		// Looking up (+ pitch) leans the chest and head back
 		BoneCS.SetRotation(FQuat(Axis, FMath::DegreesToRadians(-Pitch * Share)) * BoneCS.GetRotation());
+		Pose[Bone] = BoneCS.GetRelativeTransform(ParentCS);
+		Pose[Bone].NormalizeRotation();
+	}
+}
+
+void FAnimNode_RYCharacter::ApplyHeadYaw(FPoseContext& Out) const
+{
+	const int32 N = AimIndices.Num();
+	if (FMath::Abs(HeadYaw) < 0.3f || N == 0)
+	{
+		return;
+	}
+	// G-337: the head takes the most, the neck its part, and the chest follows a little
+	FCompactPose& Pose = Out.Pose;
+	float Total = 0.f;
+	for (int32 I = 0; I < N; ++I)
+	{
+		Total += FMath::Square(I + 1.f);
+	}
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FCompactPoseBoneIndex Bone = AimIndices[I];
+		const FCompactPoseBoneIndex Parent = Pose.GetParentBoneIndex(Bone);
+		const FTransform ParentCS = Parent.IsValid() ? RYAnim::ComponentSpace(Pose, Parent) : FTransform::Identity;
+		FTransform BoneCS = Pose[Bone] * ParentCS;
+		BoneCS.SetRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(HeadYaw * FMath::Square(I + 1.f) / Total)) * BoneCS.GetRotation());
 		Pose[Bone] = BoneCS.GetRelativeTransform(ParentCS);
 		Pose[Bone].NormalizeRotation();
 	}
@@ -2295,6 +2324,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyUpperBodySlot(Output);
 	ApplyArmSpread(Output); // before everything that puts a hand somewhere
 	ApplyAim(Output);
+	ApplyHeadYaw(Output);
 	ApplyLean(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);

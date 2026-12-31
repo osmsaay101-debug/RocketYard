@@ -2,6 +2,7 @@
 // the torch and the boots of the mine's guard at the end.
 
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardPosts.h"
 #include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/GuardWays.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
@@ -221,6 +222,11 @@ void AAI_GuardPatrol::PassTurn(float DeltaSeconds)
 		PickNextStand(false);
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	if (Turn.Step == EStep::Looking && !Beat.IsNone() && Turn.Left <= DeltaSeconds && IsAnotherOnBreak(this))
+	{
+		Turn.Begin(EStep::Duty, 0.f); // G-337: one break at a time; he goes on with his round
+		return;
+	}
 	bool bThere = false;
 	if (Turn.Step == EStep::Going)
 	{
@@ -251,6 +257,10 @@ void AAI_GuardPatrol::OnTurnStep()
 			PickNextStand(false); // once he has had a look at where it came from he keeps his distance, like on any visit
 		}
 		LookRound();
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			Turn.Left = static_cast<float>(FMath::FRandRange(Row->VisitSeconds.X, Row->VisitSeconds.Y));
+		}
 	}
 	else if (Turn.Step == EStep::Leaving)
 	{
@@ -258,7 +268,12 @@ void AAI_GuardPatrol::OnTurnStep()
 		{
 			DirectedTravelTimer = 0.f;
 		}
-		if (Post == EGuardPost::Road)
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			BreakSpot = Row->Break; // G-337: he stays near what he looks after
+			BreakLook = BreakSpot + (BreakSpot - TurnPlace).GetSafeNormal2D() * 1000.0;
+		}
+		else if (Post == EGuardPost::Road)
 		{
 			TArray<FVector> Spots, People;
 			for (const int32 i : RYGuardWays::Breaks())
@@ -278,9 +293,16 @@ void AAI_GuardPatrol::OnTurnStep()
 		}
 		Turn.Left = PatienceTo(BreakSpot);
 	}
-	else if (Turn.Step == EStep::Resting && FVector::Dist2D(GetActorLocation(), BreakSpot) > 600.0 && !IsWatched(BreakSpot))
+	else if (Turn.Step == EStep::Resting)
 	{
-		Reappear(BreakSpot + FVector(0.0, 0.0, 95.0)); // something was in his way; he still has to be gone
+		if (const FGuardBeatRow* Row = RYGuardPosts::Find(Beat))
+		{
+			Turn.Left = static_cast<float>(FMath::FRandRange(Row->BreakSeconds.X, Row->BreakSeconds.Y));
+		}
+		if (FVector::Dist2D(GetActorLocation(), BreakSpot) > 600.0 && !IsWatched(BreakSpot))
+		{
+			Reappear(BreakSpot + FVector(0.0, 0.0, 95.0)); // something was in his way; he still has to be gone
+		}
 	}
 }
 
@@ -293,8 +315,13 @@ bool AAI_GuardPatrol::TickTurn(float DeltaSeconds)
 		if (Turn.Spent > NextStandAt)
 		{
 			NextStandAt = Turn.Spent + 3.f; // whoever he came for walks about too
-			TurnFor = PickWorst();
-			PickNextStand(false);
+			ACH_Prisoner* Worst = PickWorst();
+			if (Worst != TurnFor || !Worst || FVector::Dist2D(Worst->GetActorLocation(), TurnForAt) > 700.0) // else he would turn back and forth between two ways
+			{
+				TurnFor = Worst;
+				PickNextStand(false);
+				TurnForAt = Worst ? Worst->GetActorLocation() : FVector::ZeroVector;
+			}
 		}
 		WalkFar(TurnStand, PatrolMoveSpeed * 1.15f, 120.f, DeltaSeconds);
 		return true;
@@ -353,14 +380,34 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 				Route.Add(PatrolWaypoints[To]);
 			}
 		}
-		else if (Post == EGuardPost::Road && FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay)
+		else if (Post == EGuardPost::Road && (FVector::Dist2D(Here, Goal) > GuardTurnsLocal::StraightWay || !CanWalkStraight(Here, Goal)))
 		{
-			RYGuardWays::FindWay(Here, Goal, Route);
+			// G-337: from the nearest place he can really get to: not the one behind the fence
+			TArray<FVector> Near;
+			for (const FVector& P : RYGuardWays::Places())
+			{
+				if (FVector::DistSquared2D(P, Here) < FMath::Square(1800.0) && FMath::Abs(P.Z + 90.0 - Here.Z) < 500.0)
+				{
+					Near.Add(P);
+				}
+			}
+			Near.Sort([&Here, &Goal](const FVector& A, const FVector& B) { return FVector::Dist2D(A, Here) + 0.5 * FVector::Dist2D(A, Goal) < FVector::Dist2D(B, Here) + 0.5 * FVector::Dist2D(B, Goal); });
+			FVector Start = Here;
+			for (int32 i = 0; i < FMath::Min(8, Near.Num()); ++i)
+			{
+				if (CanWalkStraight(Here, Near[i] + FVector(0.0, 0.0, 92.0)))
+				{
+					Start = Near[i];
+					break;
+				}
+			}
+			RYGuardWays::FindWay(Start, Goal, Route);
 		}
 	}
 	while (RouteAt < Route.Num() && FVector::Dist2D(Here, Route[RouteAt]) < 140.0)
 	{
 		++RouteAt;
+		Missed = 0;
 	}
 	if (RouteAt >= Route.Num())
 	{
@@ -369,7 +416,15 @@ bool AAI_GuardPatrol::WalkFar(const FVector& Goal, float Speed, float AcceptRadi
 	WalkTo(Route[RouteAt], Speed, 100.f, DeltaSeconds);
 	if (NoProgressTimer > 6.f)
 	{
-		++RouteAt; // something stands there now: on to the next one
+		// Something stands there now: another way from where he is; if that does not help, on to the next place
+		if (++Missed % 2 == 1)
+		{
+			RouteGoal = FVector::ZeroVector;
+		}
+		else
+		{
+			++RouteAt;
+		}
 		NoProgressTimer = 0.f;
 	}
 	return FVector::Dist2D(Here, Goal) <= AcceptRadius;
@@ -511,7 +566,8 @@ void AAI_GuardPatrol::OnRep_ShowsEarly()
 		return;
 	}
 	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
-	ChestLamp->SetAttenuationRadius(Rules.TorchReach);
+	LampReach = Rules.TorchReach;
+	ChestLamp->SetAttenuationRadius(LampReach);
 	ChestLamp->SetIntensity(7500.f);
 	ChestLamp->SetVisibility(true);
 	if (FootstepsComponent && !FootstepsComponent->StepAttenuation)
@@ -563,7 +619,7 @@ void AAI_GuardPatrol::HoldTorch()
 	if (GetMesh()->WasRecentlyRendered(0.3f))
 	{
 		// In his left fist, and wherever that swings it points ahead
-		const FVector Ahead = FRotator(-9.f, GetActorRotation().Yaw, 0.f).Vector();
+		const FVector Ahead = FRotator(-9.f, GetActorRotation().Yaw + ShownHead, 0.f).Vector();
 		TorchMesh->SetWorldLocationAndRotation(GetMesh()->GetSocketLocation(TEXT("LeftHand")) - Ahead * 9.0, FRotationMatrix::MakeFromZX(Ahead, FVector::UpVector).ToQuat());
 	}
 }

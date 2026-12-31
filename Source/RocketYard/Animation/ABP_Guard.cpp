@@ -83,5 +83,6 @@ void UABP_Guard::GatherInputs(FRYAnimInputs& Out) const
 			Out.ToolInHand = AXRaySearch::DetectorInHand();
 		}
 	}
+	Out.HeadYaw = Guard->GetHeadYaw(); // G-337
 	Out.Mood = Guard->bIsAlerted ? ERYAvatarMood::Angry : ERYAvatarMood::Calm; // G-167
 }
