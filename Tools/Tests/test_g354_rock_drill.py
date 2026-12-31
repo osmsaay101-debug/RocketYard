@@ -103,6 +103,20 @@ def fight(k, good=True):
     S["crack"] = max(S["crack"], S["stone"].get_crack())
 
 
+def fight_deep():
+    """G-360: the host drills on alone; how the bit goes in, from his own eyes and from beside"""
+    fight(0)
+    d, s = drill(), S["stone"]
+    part = int(s.get_crack() * 10)
+    if part in (0, 2, 5) and part != S.get("part") and abs(d.get_slip()) < 0.3 and d.get_phase() == 0:
+        S["part"] = part
+        p, f, r = s.get_actor_location(), s.get_actor_forward_vector(), s.get_actor_right_vector()
+        T.shot(0, "deep%d_own_view" % part)
+        T.capture(0, p + f * 125 + r * 205 + V(0, 0, 115), p + f * 95 + V(0, 0, 80), "deep%d_beside" % part)
+        S.setdefault("stood", []).append((srv(0).get_actor_location() - p).dot(f))
+    return S.get("part") == 5
+
+
 def pull(k):
     click(k, 0)
     click(k, 1, 0.1)
@@ -199,7 +213,7 @@ steps = [
     (0.8, lambda: T.check("it is in the crack", mode().endswith("SET"), mode())), (0.4, lambda: T.shot(0, "set_own_view")),
     (0.6, lambda: pull(0)), (0.2, lambda: T.shot(0, "pull_own_view")), (0.6, lambda: pull(0)), (0.6, lambda: pull(0)),
     (0.4, lambda: T.check("three pulls start it", drill().is_motor_on())),
-    ("until", 14, lambda: (fight(0), S["crack"] > 0.12)[1], "the crack grows"), (0.05, lambda: T.shot(0, "works_own_view")), (0.05, lambda: working_pics("one")),
+    ("until", 45, fight_deep, "the crack grows"), (0.05, lambda: T.check("he goes along with the drill", 9 < S["stood"][0] - S["stood"][-1] < 30, S["stood"])), (0.05, lambda: T.shot(0, "works_own_view")), (0.05, lambda: working_pics("one")),
     ("until", 25, lambda: (fight(0), drill().get_phase() == 2)[1], "it rages"), (0.35, lambda: T.shot(0, "rage_own_view")),
     ("until", 6, lambda: (fight(0), drill().get_phase() == 0)[1], "it calms down again"),
     (0.1, lambda: put_before(1, S["stone"], 330, -60)), (0.6, lambda: None), (0.1, lambda: L.call_later(drill(), "Interact %s" % srv(1).get_controller().get_path_name(), 0.0)),

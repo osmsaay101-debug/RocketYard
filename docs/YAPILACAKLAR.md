@@ -1686,14 +1686,14 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-360** Azgın matkap "Darbeli Matkap" olsun, delerken ucu taşın içine ilerlesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-360-darbeli-matkap
+- [x] **G-360** Azgın matkap "Darbeli Matkap" olsun, delerken ucu taşın içine ilerlesin — ✅ 2026-12-31 · Kişi 3 · PR #283
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_CaveOddities.*`, `WorkStations/RockDrill.*`
   - **Sorun:** (2026-12-31, kullanıcı) "azgın matkap güzel ama ismi darbeli matkap olsun ve taşı delerken matkabın ucu da delinen yere doğru hareket etsin bir taraftan". Uç taşa giriyor ama göz matkapla birlikte ilerlediği için görünmüyor.
   - **Yapılacak:** Ad değişir. Çatlak büyüdükçe uç gözle görülür biçimde deliğe girer; gaz varken uç ileri geri vurur.
   - **Bitti sayılır:**
-    - [ ] Matkabın adı her yerde "Darbeli Matkap".
-    - [ ] Delerken ucun deliğe ilerlediği kendi görüşünde ve dışarıdan görülüyor; resimlerle bakıldı.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Matkabın adı her yerde "Darbeli Matkap".
+    - [x] Delerken ucun deliğe ilerlediği kendi görüşünde ve dışarıdan görülüyor; resimlerle bakıldı.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 - [ ] **G-361** Kütüğün üstünde yürüyerek odun taşıma — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-361-kutuk-yurume
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `WorkStations/RollingLog.*`, `WorkStations/ChoppableTree.*`, `WorkStations/QuotaDropoffActor.*`, yeni `Content/Data/DT_RollingLog`
@@ -1706,16 +1706,16 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Elde taşıma eskisi gibi.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-362-misir-arabasi
+- [x] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — ✅ 2026-12-31 · Kişi 3 · 7c5ec1e2 · PR #285
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** yeni mısır arabası kuralları ve modeli, `WorkStations/FarmCropPlot.*`
   - **Sorun:** (2026-12-31, kullanıcı) Mısır toplama hep aynı. Önerilen mısır arabasını beğendi, ama biçilen mısırın ertesi gün yeniden boy atması saçma olurdu: "Böyle yap. Koçan sıyıran arabayı yapar, dener ve ana koda alırım".
   - **Yapılacak:** Tarlanın kenarında itmeli bir araba durur. Mısır biçmez, yalnızca koçan sıyırır; saplar eğilip yeniden doğrulur. Koçanlar tel kafeste birikir, sol tıkla namludan püskürtülür. Sepete ya da tuktuka giren sayılır, ıskalayan yerde kalır. Kafes fazla dolarsa patlar. Köstebek yutulup fırlatılır, taş sıkışırsa tekmelenir, altın koçan parlayarak uçar, vurulan gardiyan peşe düşer. Sıyrılan sıra ertesi güne kadar koçan vermez. Elle toplama aynen kalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Araba sürülüyor, koçan sıyırıyor; püskürtülen koçan sepete ve tuktuka giriyor.
-    - [ ] Kafes dolunca patlıyor; sıyrılan yer o gün boş, ertesi gün yeniden dolu.
-    - [ ] İki oyuncuda da aynı görünüyor.
-    - [ ] Elle mısır toplama eskisi gibi çalışıyor.
+    - [x] Derleme geçiyor.
+    - [x] Araba sürülüyor, koçan sıyırıyor; püskürtülen koçan sepete ve tuktuka giriyor.
+    - [x] Kafes dolunca patlıyor; sıyrılan yer o gün boş, ertesi gün yeniden dolu.
+    - [x] İki oyuncuda da aynı görünüyor.
+    - [x] Elle mısır toplama eskisi gibi çalışıyor.
 
 - [ ] **G-363** Dansöz gemisi: podyum ring olsun, dans ve dövüş sırayla gelsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-363-podyum-ring
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/ClubStage.*`, yeni maç kuralları ve tablosu, `Tools/Blender/build_ship_club_g50.py`
@@ -1728,14 +1728,14 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Maç bitince dans, para atma, oturma ve bar eskisi gibi.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
-- [ ] **G-364** Yükleme ekranı: oyun donmasın, mahkûm çetelesi (4 dikey 1 yatay çizgi) zaman çubuğu olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-364-yukleme-ekrani
+- [x] **G-364** Yükleme ekranı: oyun donmasın, mahkûm çetelesi (4 dikey 1 yatay çizgi) zaman çubuğu olsun — ✅ 2026-12-31 · Kişi 3 · 8d569d55 · PR #284
   - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** yeni `UI/RYLoadingScreen.*`, yeni `Content/UI/Loading/`, `RocketYard.Build.cs`
   - **Sorun:** (2026-12-31, kullanıcı) "şu anda bir yükleme ekranı yok, tuşlara basınca donuyor. Donmasın, yükleme ekranına geçsin; yükleme ekranında da zaman çubuğu olarak 4 dikey 1 yatay çizgi animasyonu olsun". Mahkûmların gün sayarken çizdiği çetele eskiden mini oyun aşamalarında kullanılmıştı.
   - **Yapılacak:** Harita değişirken hücre duvarı görünür, çentikler duvara kazınır. Dört dikey çizgi yükleme süresince ilerler, yatay çizgi ancak yükleme gerçekten bitince çekilir, sonra ekran açılır. Süre her haritanın bir önceki yüklemesinden öğrenilir. Yeni oyun, kayıtlı oyun, odaya katılma, menüye dönüş ve yeniden oynamada çalışır.
   - **Bitti sayılır:**
-    - [ ] Menüden oyuna girerken ve menüye dönerken ekran donmuyor, çentikler yükleme sürerken ilerliyor.
-    - [ ] Yatay çizgi yükleme bitince çekiliyor, ekran yumuşakça açılıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Menüden oyuna girerken ve menüye dönerken ekran donmuyor, çentikler yükleme sürerken ilerliyor.
+    - [x] Yatay çizgi yükleme bitince çekiliyor, ekran yumuşakça açılıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
 

@@ -39,7 +39,10 @@ namespace DrillLocal
 	/** How far behind the bar they stand, and how far apart */
 	constexpr double StandBack = 38.0, StandSide = 38.0;
 	/** The bit is so deep in the stone at the start, and goes so much deeper */
-	constexpr double DeepAtFirst = 7.0, Deeper = 16.0;
+	constexpr double DeepAtFirst = 2.0, Deeper = 33.0;
+	double DeepIn(const AHardStone* Stone) { return DeepAtFirst + Deeper * Stone->GetCrack(); }
+	/** The eyes go along only so far: the machine is seen moving away from him, into the stone. Of two both go along, or the head of one is in the way */
+	constexpr double EyesFollow = 0.4;
 	constexpr double SetReach = 270.0;
 	constexpr float SlipSteps = 80.f;
 	/** What one unit of the look turns the view (the engine's own scale) */
@@ -435,7 +438,7 @@ FTransform ARockDrill::MachineAt() const
 	{
 		// Straight into the hole; it goes in deeper with the crack
 		const FVector Out = Stone->GetActorForwardVector();
-		const double Tip = BitTip - DeepAtFirst - Deeper * Stone->GetCrack();
+		const double Tip = BitTip - DeepIn(Stone);
 		return FTransform((-Out).Rotation(), Stone->GetHole() + Out * Tip - FVector(0.0, 0.0, BitHeight));
 	}
 	return FTransform(Underside()) * GetActorTransform();
@@ -466,7 +469,11 @@ void ARockDrill::ShowMachine(float DeltaSeconds)
 	// ---- the turning bit and the cord
 	Turning = FMath::FInterpTo(Turning, bMotor ? (bGas || bWild ? 1.f : 0.25f) : 0.f, DeltaSeconds, 4.f);
 	BitAngle = FMath::Fmod(BitAngle + Turning * 1500.f * DeltaSeconds, 360.f);
-	Bit->SetRelativeTransform(FTransform(FVector(0.0, 0.0, -BitHeight)) * FTransform(FRotator(0.f, 0.f, BitAngle).Quaternion(), FVector(0.0, 0.0, BitHeight)));
+	// It strikes as it turns: back slowly, forward at once
+	Stroke = FMath::FInterpTo(Stroke, !bMotor ? 0.f : (bWild || bRage ? 4.f : (bGas ? 3.4f : 0.5f)), DeltaSeconds, 9.f);
+	Blow = FMath::Fmod(Blow + DeltaSeconds * (bRage || bWild ? 11.f : 7.5f), 1.f);
+	const float Back = Stroke * (Blow < 0.7f ? FMath::Sin(Blow / 0.7f * HALF_PI) : FMath::Cos((Blow - 0.7f) / 0.3f * HALF_PI));
+	Bit->SetRelativeTransform(FTransform(FVector(0.0, 0.0, -BitHeight)) * FTransform(FRotator(0.f, 0.f, BitAngle).Quaternion(), FVector(-Back, 0.0, BitHeight)));
 	CordOut = FMath::Max(0.f, CordOut - DeltaSeconds / 0.38f);
 	const float Out = FMath::Sin(CordOut * PI);
 	Cord->SetRelativeLocation(FMath::Lerp(CordMouth, CordPulled, Out));
@@ -478,7 +485,7 @@ void ARockDrill::ShowMachine(float DeltaSeconds)
 		if (bMoved)
 		{
 			bMoved = false;
-			ShownSlip = 0.f;
+			ShownSlip = ShownDeep = 0.f;
 			Visual->SetRelativeTransform(VisualRest);
 		}
 		return;
@@ -495,9 +502,15 @@ void ARockDrill::ShowMachine(float DeltaSeconds)
 	}
 	else
 	{
-		// It swings round the bar in their hands: the tip leaves the crack
-		const FRotator Aside(static_cast<float>(Shake.Z * 0.35), ShownSlip * 9.f + static_cast<float>(Shake.Y * 0.4), ShownSlip * 13.f);
-		Visual->SetWorldTransform(FTransform(-Bar) * FTransform(Aside.Quaternion(), Bar + Shake * 0.5) * Here);
+		// Deeper with the crack; torn aside it climbs out of the hole and skids over the skin of the stone
+		const double Deep = IsValid(Stone) ? DeepIn(Stone) : 0.0;
+		const double Holds = 1.0 - FMath::SmoothStep(0.55, 1.05, static_cast<double>(FMath::Abs(ShownSlip)));
+		ShownDeep = FMath::FInterpTo(ShownDeep, static_cast<float>(FMath::Lerp(FMath::Min(Deep, DeepAtFirst), Deep, Holds)), DeltaSeconds, 7.f);
+		// It swings round the bar in their hands: the tip leaves the crack. The hole itself keeps the bit straight
+		const FRotator Aside(static_cast<float>(Shake.Z * 0.35), ShownSlip * 9.f * SwingLeft() + static_cast<float>(Shake.Y * 0.4), ShownSlip * 13.f);
+		// The blows push it back into their arms
+		const FVector Recoil(ShownDeep - Deep - 0.22 * (Stroke - Back), 0.0, 0.0);
+		Visual->SetWorldTransform(FTransform(-Bar) * FTransform(Aside.Quaternion(), Bar + Shake * 0.5 + Recoil) * Here);
 	}
 	if (!bMotor)
 	{
@@ -523,7 +536,7 @@ void ARockDrill::ShowMachine(float DeltaSeconds)
 		if (Now >= NextChips)
 		{
 			NextChips = Now + 0.09;
-			const FVector Tip = Stone->GetHole() + Stone->GetActorRightVector() * (-22.0 * ShownSlip); // his right is the stone's left
+			const FVector Tip = Stone->GetHole() + Stone->GetActorRightVector() * (-22.0 * ShownSlip * SwingLeft()); // his right is the stone's left
 			if (Bite > 0.1f && !bRage)
 			{
 				FRYBurstParams Bits = FRYBurstParams::Chips(StoneDust, 2);
@@ -652,7 +665,7 @@ void ARockDrill::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	Pending = Unsent = 0.f;
 	LocalSince = GetWorld()->GetTimeSeconds();
-	CrossView = 0.f;
+	CrossView = SideOf(Prisoner) == 1 ? 1.f : -1.f;
 }
 
 bool ARockDrill::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
@@ -684,20 +697,22 @@ void ARockDrill::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, co
 		Tactile->LocalSendChoice(this, FMath::RoundToInt(Unsent * 1000.f));
 		Unsent = 0.f;
 	}
-	const FTransform Here = MachineAt();
+	FTransform Here = MachineAt();
+	Here.AddToTranslation(Stone->GetActorForwardVector() * ((NumCrew() > 1 ? 0.0 : 1.0 - EyesFollow) * (DeepIn(Stone) - DeepAtFirst)));
 	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
 	{
 		PC->SetControlRotation(FRotator(-24.f, Here.Rotator().Yaw, 0.f)); // his arms hang on it
 	}
-	CrossView = FMath::FInterpTo(CrossView, NumCrew() > 1 ? (Side == 0 ? -1.f : 1.f) : 0.f, DeltaSeconds, 4.f);
+	CrossView = FMath::FInterpTo(CrossView, Side == 0 ? -1.f : 1.f, DeltaSeconds, 4.f);
 	const bool bRage = Phase == static_cast<uint8>(ERYDrillPhase::Rage);
 	const float Time = static_cast<float>(FMath::Fmod(Now, 1000.0));
 	const float Shakes = !bMotor ? 0.f : (bRage ? (bGas ? 1.7f : 0.9f) : (bGas ? 0.32f : 0.08f));
-	const FVector From = Here.TransformPosition(FVector(-140.0, 24.0 * CrossView, 122.0) + URYTactileFX::Tremor(Time, Shakes, 11.f));
-	const FVector To = Here.TransformPosition(FVector(42.0, 6.0 * CrossView, 25.0));
+	// High and beside it, so that the bit is seen going into the stone before the motor
+	const FVector From = Here.TransformPosition(FVector(-106.0, 56.0 * CrossView, 130.0) + URYTactileFX::Tremor(Time, Shakes, 11.f));
+	const FVector To = Here.TransformPosition(FVector(28.0, 3.0 * CrossView, 26.0));
 	FRotator Way = (To - From).Rotation();
 	Way.Roll = ShownSlip * 2.5f;
-	Tactile->LocalHoldCloseUp(From, Way, 88.f);
+	Tactile->LocalHoldCloseUp(From, Way, 92.f);
 }
 
 bool ARockDrill::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
@@ -801,6 +816,7 @@ bool ARockDrill::TakeHandle(ACH_Prisoner* Who, int32 Side)
 		return false;
 	}
 	(Side == 0 ? CrewLeft : CrewRight) = Who;
+	StoodAt = DeepIn(Stone);
 	bHolds[Side] = false;
 	Pushed[Side] = 0.f;
 	PushLeft[Side] = 0.5f;
@@ -820,6 +836,24 @@ bool ARockDrill::TakeHandle(ACH_Prisoner* Who, int32 Side)
 	}
 	ForceNetUpdate();
 	return true;
+}
+
+void ARockDrill::FollowIn()
+{
+	const double Step = DeepIn(Stone) - StoodAt;
+	if (Step < 5.0)
+	{
+		return;
+	}
+	StoodAt += Step;
+	SetActorTransform(FTransform(-Underside()) * MachineAt(), false, nullptr, ETeleportType::TeleportPhysics); // its body is in their way otherwise
+	for (ACH_Prisoner* One : { CrewLeft.Get(), CrewRight.Get() })
+	{
+		if (IsValid(One))
+		{
+			One->SetActorLocation(One->GetActorLocation() - Stone->GetActorForwardVector() * Step, false);
+		}
+	}
 }
 
 void ARockDrill::Interact_Implementation(AController* Interactor)
@@ -1017,6 +1051,7 @@ void ARockDrill::TickFight(float DeltaSeconds)
 	Slip = static_cast<int8>(FMath::RoundToInt(Fight.Slip * SlipSteps));
 	Phase = static_cast<uint8>(Fight.Phase);
 	Stone->SetCrack(FMath::Min(Fight.Crack, 0.996f));
+	FollowIn();
 	if (End == ERYDrillEnd::Torn)
 	{
 		Stone->SetCrack(Fight.Crack * Rules.LossKeeps);
@@ -1054,6 +1089,11 @@ void ARockDrill::GoWild(bool bThrowCrew)
 	const FRYDrillRules& Rules = FRYDrillRules::Get();
 	ACH_Prisoner* Crew[2] = { CrewLeft, CrewRight };
 	const FVector Back = IsValid(Stone) ? Stone->GetActorForwardVector() : -GetActorForwardVector();
+	if (IsValid(Stone))
+	{
+		// It jumps out of the hole: from in there it would find no way
+		SetActorLocation((FTransform(-Underside()) * MachineAt()).GetLocation() + Back * (DeepIn(Stone) - DeepAtFirst), false, nullptr, ETeleportType::TeleportPhysics);
+	}
 	Mode = ERYDrillMode::Wild;
 	Stone = nullptr;
 	Slip = 0;
