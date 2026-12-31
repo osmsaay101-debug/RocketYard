@@ -10,9 +10,11 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "MoviePlayer.h"
+#include "RenderingThread.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "UObject/UObjectGlobals.h"
+#include "UnrealClient.h"
 #include "Widgets/SLeafWidget.h"
 
 namespace
@@ -35,7 +37,7 @@ FRYLoadingClock::FRYLoadingClock(double Now, float InExpected)
 
 float FRYLoadingClock::ShareAt(float TimeShare)
 {
-	constexpr float Even = 0.85f;
+	constexpr float Even = 0.6f;
 	return TimeShare < Even ? FMath::Max(0.f, TimeShare) : 1.f - (1.f - Even) * FMath::Exp(-(TimeShare - Even) / (1.f - Even));
 }
 
@@ -102,9 +104,11 @@ public:
 		const FVector2f Size(Geometry.GetLocalSize());
 		FSlateDrawElement::MakeBox(Out, Layer, Geometry.ToPaintGeometry(), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, Opacity));
 
+		// the lamp is not quite steady: something moves even when a load takes much longer than the last one
+		const float Lamp = 0.93f + 0.07f * FMath::PerlinNoise1D(static_cast<float>(FMath::Fmod(FPlatformTime::Seconds(), 1000.0)) * 1.6f);
 		const float Cover = FMath::Max(Size.X / 1920.f, Size.Y / 1080.f);
 		const FVector2f WallSize(1920.f * Cover, 1080.f * Cover);
-		FSlateDrawElement::MakeBox(Out, Layer + 1, Geometry.ToPaintGeometry(WallSize, FSlateLayoutTransform((Size - WallSize) * 0.5f)), &WallBrush, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, Opacity));
+		FSlateDrawElement::MakeBox(Out, Layer + 1, Geometry.ToPaintGeometry(WallSize, FSlateLayoutTransform((Size - WallSize) * 0.5f)), &WallBrush, ESlateDrawEffect::None, FLinearColor(Lamp, Lamp, Lamp, Opacity));
 
 		const float Unit = FMath::Min(Size.X / 1920.f, Size.Y / 1080.f);
 		for (int32 Mark = 0; Mark < FRYLoadingClock::AllMarks && Shown > Mark; ++Mark)
@@ -177,6 +181,7 @@ void URYLoadingScreen::Initialize(FSubsystemCollectionBase& Collection)
 		FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &URYLoadingScreen::OnPreLoadMapInEditor);
 	}
 	FWorldDelegates::OnSeamlessTravelStart.AddUObject(this, &URYLoadingScreen::OnSeamlessTravel);
+	FWorldDelegates::OnPostWorldInitialization.AddUObject(this, &URYLoadingScreen::OnWorldMade);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &URYLoadingScreen::OnPostLoadMap);
 }
 
@@ -186,6 +191,7 @@ void URYLoadingScreen::Deinitialize()
 	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 	FWorldDelegates::OnSeamlessTravelStart.RemoveAll(this);
+	FWorldDelegates::OnPostWorldInitialization.RemoveAll(this);
 	Uncover();
 	Super::Deinitialize();
 }
@@ -204,6 +210,7 @@ void URYLoadingScreen::Begin(const FString& MapName)
 	ArrivedAt = 0.0;
 	CalmFrames = 0;
 	bLoaded = false;
+	bSeamless = false;
 	Clock = MakeShared<FRYLoadingClock>(StartedAt, Expected);
 }
 
@@ -214,7 +221,16 @@ TSharedRef<SRYLoadingWall> URYLoadingScreen::MakeWall() const
 
 void URYLoadingScreen::OnPreLoadMap(const FString& MapName)
 {
+	if (!GIsRunning)
+	{
+		return; // the game itself is starting: nobody has pressed anything yet, and the engine is not ready to draw for long
+	}
 	Begin(MapName);
+	SetUpMovie();
+}
+
+void URYLoadingScreen::SetUpMovie() const
+{
 	FLoadingScreenAttributes Screen;
 	Screen.WidgetLoadingScreen = MakeWall();
 	Screen.bAutoCompleteWhenLoadingCompletes = true;
@@ -243,7 +259,24 @@ void URYLoadingScreen::OnSeamlessTravel(UWorld* World, const FString& MapName)
 	if (World && World->GetGameInstance() == GetGameInstance())
 	{
 		Begin(MapName); // the game goes on drawing on this way
+		bSeamless = true;
 		Cover();
+	}
+}
+
+void URYLoadingScreen::OnWorldMade(UWorld* World, const FWorldInitializationValues)
+{
+	// The movie player stops at the same call as OnPostLoadMap and asked for it after this did; asked for again now, this comes before it
+	if (Clock && !bLoaded && World && World->IsGameWorld())
+	{
+		if (bSeamless && IsMoviePlayerEnabled() && !GetMoviePlayer()->IsMovieCurrentlyPlaying() && FPackageName::GetShortName(World->GetOutermost()->GetName()) == Loading)
+		{
+			// the way there went by smoothly, but bringing the island to life takes a few seconds in one go
+			SetUpMovie();
+			GetMoviePlayer()->PlayMovie();
+		}
+		FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
+		FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &URYLoadingScreen::OnPostLoadMap);
 	}
 }
 
@@ -253,7 +286,23 @@ void URYLoadingScreen::OnPostLoadMap(UWorld* World)
 	{
 		return;
 	}
+	const double Before = FPlatformTime::Seconds();
+	UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient();
+	if (IsMoviePlayerEnabled() && GetMoviePlayer()->IsMovieCurrentlyPlaying() && Viewport && Viewport->Viewport)
+	{
+		// the first picture of a map takes long: it is drawn now, unseen, as long as the marks still move
+		for (int32 i = 0; i < 2; ++i)
+		{
+			Viewport->Viewport->Draw(false);
+			FlushRenderingCommands();
+		}
+		if (bSeamless)
+		{
+			GetMoviePlayer()->WaitForMovieToFinish(); // started here, so nobody else ends it
+		}
+	}
 	ArrivedAt = FPlatformTime::Seconds();
+	UE_LOG(LogTemp, Log, TEXT("[Loading] first picture %.1f s"), ArrivedAt - Before);
 	Cover();
 }
 

@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "Engine/World.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RYLoadingScreen.generated.h"
 
@@ -58,9 +59,11 @@ private:
 	void OnPreLoadMap(const FString& MapName);
 	void OnPreLoadMapInEditor(const FWorldContext& Context, const FString& MapName);
 	void OnSeamlessTravel(UWorld* World, const FString& MapName);
+	void OnWorldMade(UWorld* World, const FWorldInitializationValues Values);
 	void OnPostLoadMap(UWorld* World);
 
 	void Begin(const FString& MapName);
+	void SetUpMovie() const;
 	TSharedRef<SRYLoadingWall> MakeWall() const;
 	/** The same screen over the game itself, while its frames come again */
 	void Cover();
@@ -80,4 +83,6 @@ private:
 	double ArrivedAt = 0.0;
 	int32 CalmFrames = 0;
 	bool bLoaded = false;
+	/** On the way of "play again": from island to island without leaving the game */
+	bool bSeamless = false;
 };
