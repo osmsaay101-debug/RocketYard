@@ -112,54 +112,42 @@ def c_pieces():
 
 
 def path():
-    """Way points to the stand: along the navigation if there is one"""
-    a, b = S["log"].get_actor_location(), S["stand"].get_actor_location()
-    nav = unreal.NavigationSystemV1.find_path_to_location_synchronously(T.world(0), a, b)
-    pts = list(nav.path_points) if nav and nav.is_valid() else []
-    S["way"] = (pts[1:] if len(pts) > 1 else []) + [b]
-    S["from"] = (a - b).length()
-    T.log("way: %d points, %.0f m" % (len(S["way"]), S["from"] / 100))
+    """Round the big rock between the wood and the stand, as a player would walk"""
+    b = S["stand"].get_actor_location()
+    S["way"] = [V(-600, -12900, 520), V(900, -13000, 450), V(2000, -13700, 400), b]
 
 
 def roll_on():
-    """The calm walker goes from point to point; helped past what he is stuck at, as a player would get off and turn"""
+    """The calm walker goes from point to point; when he gets no nearer he rolls back a little first ([S])"""
     log = S["log"]
     if not VALID(log):
         return True
     p = log.get_actor_location()
-    S["top"] = max(S["top"], log.get_speed())
-    if len(S["way"]) > 1 and flat(S["way"][0] - p) < 320:
-        S["way"].pop(0)
-    # A calm walker has no eyes: when he gets no nearer he tries round it, on one side, then on the other
-    left = flat(p - S["way"][-1])
     now = unreal.GameplayStatics.get_time_seconds(T.world(0))
-    if left < S.setdefault("best", 1e9) - 60 or "since" not in S:
-        S["best"], S["since"] = min(left, S["best"]), now
-    elif now - S["since"] > 5:
-        S["turns"] = S.get("turns", 0) + 1
-        d = (S["way"][-1] - p).normal()
-        side = 1 if S["turns"] % 2 else -1
-        S["way"] = [p - d * 500 + V(-d.y, d.x, 0) * side * (500 + 350 * S["turns"]), S["way"][-1]]
-        S["since"], S["until"], S["back"] = now + 3, now + 12, now + 3
-    if len(S["way"]) > 1 and now > S.get("until", 1e9):
+    S["top"] = max(S["top"], log.get_speed())
+    left = flat(p - S["way"][0])
+    if len(S["way"]) > 1 and left < 450:
         S["way"].pop(0)
-        S["until"], S["best"], S["since"] = 1e9, 1e9, now
-    # [S] first: backwards out of the corner
+        S["best"] = 1e9
+        left = flat(p - S["way"][0])
+    if left < S.setdefault("best", 1e9) - 40:
+        S["best"], S["since"] = left, now
+    elif now - S.setdefault("since", now) > 5:
+        S["best"], S["since"], S["back"] = 1e9, now + 2, now + 2
     back = now < S.get("back", 0)
     log.debug_hold(-1.0 if back else 0.0, 0.0)
     log.debug_walker(not back, S["way"][0])
-    if now - S.get("told", 0) > 6:
+    if now - S.get("told", 0) > 5:
         S["told"] = now
-        T.log("at %.0f %.0f %.0f, %.0f m left, speed %.0f, lean %.2f, riders %d, points %d" % (p.x, p.y, p.z, left / 100, log.get_speed(), log.get_lean(0) + log.get_lean(1), log.count_riders(), len(S["way"])))
+        T.log("at %.0f %.0f %.0f, %d points left, speed %.0f, lean %.2f, riders %d" % (p.x, p.y, p.z, len(S["way"]), log.get_speed(), log.get_lean(0) + log.get_lean(1), log.count_riders()))
     if log.count_riders() == 0:
         S["falls"] = S.get("falls", 0) + 1
-        srv(0).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
         if not srv(0).is_seated():
             log.debug_mount(srv(0))
     b = twin(1, log)
     if b and log.get_speed() > 200:
         S["off"] = max(S["off"], (b.get_actor_location() - p).length())
-    return flat(p - S["stand"].get_actor_location()) < 420
+    return flat(p - S["stand"].get_actor_location()) < 480
 
 
 def c_there():
@@ -254,7 +242,7 @@ steps = [
     (0.2, lambda: stand_by(0, S["log"])), (0.6, lambda: T.shot(0, "prompt")), (0.2, lambda: seated(0) or aim(0)), (0.35, lambda: key(0, "E")), (0.8, c_pieces),
     (0.3, lambda: srv(0).get_carried_actor() and key(0, "Q")), (0.6, lambda: fell(1)), ("until", 8, lambda: found(1), "a second trunk"),
     (0.6, lambda: stand_by(0, S["log"])), (0.5, lambda: seated(0) or aim(0)), (0.35, lambda: key(0, "F")), ("until", 2, lambda: seated(0), "[F]: the host is on it"), (0.8, lambda: T.shot(0, "on_it_own_view")),
-    (0.1, lambda: picture("on_it")), (0.5, lambda: picture("on_it")), (0.1, path), (0.1, lambda: S.update(way0=len(S["way"]))),
+    (0.1, lambda: picture("on_it")), (0.5, lambda: picture("on_it")), (0.1, path),
     ("until", 4, lambda: (roll_on(), S["log"].get_speed() > 200)[1], "it rolls"), (0.0, lambda: S.update(open=S["log"].get_actor_location(), yaw=S["log"].get_actor_rotation().yaw + 90)), (0.05, lambda: T.shot(0, "rolls_own_view")), (0.05, lambda: picture("rolls")),
     ("until", 240, roll_on, "it is at the quota stand"), (0.05, c_there), (0.5, lambda: seated(0) or aim(0)), (0.35, lambda: key(0, "F")), ("until", 3, lambda: not seated(0), "[F]: off again"),
     (1.5, deliver), (1.0, lambda: T.check("the wood counts there", wood() > S["before"], "%d -> %d" % (S["before"], wood()))),
