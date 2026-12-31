@@ -248,6 +248,9 @@ ARollingLog* ARollingLog::Lay(UWorld* World, const FTransform& Where, int32 InWo
 		return nullptr;
 	}
 	Log->bPlaced = true;
+	Log->FreeAt = Log->Now_.At;
+	Log->FreeYaw = Log->Now_.Yaw;
+	Log->FreeTilt = Log->Now_.Tilt;
 	Log->Shown = Log->Now_;
 	Log->LastYaw = Log->Now_.Yaw;
 	Log->Send(true);
@@ -435,6 +438,8 @@ void ARollingLog::Debug_Mount(ACH_Prisoner* Who)
 		Now_.Yaw = FRotator::NormalizeAxis(Now_.Yaw + 180.f);
 		Now_.Speed = -Now_.Speed;
 		Now_.Tilt = -Now_.Tilt;
+		FreeYaw = FRotator::NormalizeAxis(FreeYaw + 180.f);
+		FreeTilt = -FreeTilt;
 		Shown = Now_;
 		LastYaw = Now_.Yaw;
 		Spin = -Spin;
@@ -678,10 +683,18 @@ void ARollingLog::SubStep(float Dt, const FCollisionQueryParams& Params)
 	Now_.Turn = bAir ? Now_.Turn : (Lean * Rules.SteerDegrees + Twist * (On == 2 ? 22.f : 0.f)) * Pace;
 	if (FMath::Abs(Now_.Speed) > 0.5f)
 	{
-		const float NewYaw = FRotator::NormalizeAxis(Now_.Yaw + Now_.Turn * Dt);
-		const FVector Goal = FVector(Now_.At) + Ahead(NewYaw) * (Now_.Speed * Dt);
+		float NewYaw = FRotator::NormalizeAxis(Now_.Yaw + Now_.Turn * Dt);
+		FVector Goal = FVector(Now_.At) + Ahead(NewYaw) * (Now_.Speed * Dt);
 		FHitResult Hit;
-		if (!Blocked(Now_.At, Goal, NewYaw, Now_.Tilt, Params, Hit))
+		bool bHit = Blocked(Now_.At, Goal, NewYaw, Now_.Tilt, Params, Hit);
+		if (bHit && Hit.bStartPenetrating)
+		{
+			// No room to turn here: straight on or straight back
+			NewYaw = Now_.Yaw;
+			Goal = FVector(Now_.At) + Ahead(NewYaw) * (Now_.Speed * Dt);
+			bHit = Blocked(Now_.At, Goal, NewYaw, Now_.Tilt, Params, Hit);
+		}
+		if (!bHit)
 		{
 			Now_.At = Goal;
 			Now_.Yaw = NewYaw;
@@ -784,6 +797,32 @@ void ARollingLog::SubStep(float Dt, const FCollisionQueryParams& Params)
 		Now_.At.Z = Z;
 	}
 	Now_.Tilt = FMath::FInterpTo(Now_.Tilt, Tilt, Dt, 12.f);
+
+	// It never stays in a rock: where it has room is remembered, and it goes back there when the ground has lifted or tilted it into something
+	FHitResult In;
+	if (!Blocked(Now_.At, FVector(Now_.At) + FVector(0.0, 0.0, 0.5), Now_.Yaw, Now_.Tilt, Params, In))
+	{
+		FreeAt = Now_.At;
+		FreeYaw = Now_.Yaw;
+		FreeTilt = Now_.Tilt;
+	}
+	else if (FallSpeed == 0.f && !FreeAt.IsZero())
+	{
+		if (FMath::Abs(Now_.Speed) > 70.f && Time >= NextThud)
+		{
+			NextThud = Time + 0.25;
+			Multicast_Fx(ERYLogFx::Bump, FVector(Now_.At), FMath::Clamp(FMath::Abs(Now_.Speed) / 400.f, 0.2f, 1.f));
+		}
+		Now_.At = FreeAt;
+		Now_.Yaw = FreeYaw;
+		Now_.Tilt = FreeTilt;
+		Now_.Speed *= -0.22f;
+		if (CountRiders() == 0 && FMath::Abs(Now_.Speed) < 25.f)
+		{
+			Now_.Speed = 0.f;
+			bResting = true;
+		}
+	}
 }
 
 void ARollingLog::DebugWalk(int32 Seat, float Dt)

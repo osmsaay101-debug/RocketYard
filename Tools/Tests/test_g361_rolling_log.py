@@ -140,11 +140,17 @@ def roll_on():
         d = (S["way"][-1] - p).normal()
         side = 1 if S["turns"] % 2 else -1
         S["way"] = [p - d * 500 + V(-d.y, d.x, 0) * side * (500 + 350 * S["turns"]), S["way"][-1]]
-        S["since"], S["until"] = now, now + 7
+        S["since"], S["until"], S["back"] = now + 3, now + 12, now + 3
     if len(S["way"]) > 1 and now > S.get("until", 1e9):
         S["way"].pop(0)
         S["until"], S["best"], S["since"] = 1e9, 1e9, now
-    log.debug_walker(True, S["way"][0])
+    # [S] first: backwards out of the corner
+    back = now < S.get("back", 0)
+    log.debug_hold(-1.0 if back else 0.0, 0.0)
+    log.debug_walker(not back, S["way"][0])
+    if now - S.get("told", 0) > 6:
+        S["told"] = now
+        T.log("at %.0f %.0f %.0f, %.0f m left, speed %.0f, lean %.2f, riders %d, points %d" % (p.x, p.y, p.z, left / 100, log.get_speed(), log.get_lean(0) + log.get_lean(1), log.count_riders(), len(S["way"])))
     if log.count_riders() == 0:
         S["falls"] = S.get("falls", 0) + 1
         srv(0).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)

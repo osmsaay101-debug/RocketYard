@@ -235,6 +235,9 @@ private:
 	double NextWish = 0.0, NextThud = 0.0, NextHop = 0.0, NextSea = 0.0, BornAt = 0.0;
 	float FallSpeed = 0.f, Slope = 0.f, OutOfStep = 0.f, StillFor = 0.f;
 	bool bResting = true;
+	/** Where it last had room */
+	FVector FreeAt = FVector::ZeroVector;
+	float FreeYaw = 0.f, FreeTilt = 0.f;
 	/** Drawing */
 	float Spin = 0.f, LastYaw = 0.f, TurnedSince = 0.f, SeatAt[NumSeats] = { -50.f, 50.f };
 	bool bDebugWalker = false;
