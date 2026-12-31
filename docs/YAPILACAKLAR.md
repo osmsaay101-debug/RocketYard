@@ -1728,6 +1728,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Maç bitince dans, para atma, oturma ve bar eskisi gibi.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-364** Yükleme ekranı: oyun donmasın, mahkûm çetelesi (4 dikey 1 yatay çizgi) zaman çubuğu olsun — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-364-yukleme-ekrani
+  - **Sahip rolü:** Kişi 2 · **Boyut:** M · **Dosyalar:** yeni `UI/RYLoadingScreen.*`, yeni `Content/UI/Loading/`, `RocketYard.Build.cs`
+  - **Sorun:** (2026-12-31, kullanıcı) "şu anda bir yükleme ekranı yok, tuşlara basınca donuyor. Donmasın, yükleme ekranına geçsin; yükleme ekranında da zaman çubuğu olarak 4 dikey 1 yatay çizgi animasyonu olsun". Mahkûmların gün sayarken çizdiği çetele eskiden mini oyun aşamalarında kullanılmıştı.
+  - **Yapılacak:** Harita değişirken hücre duvarı görünür, çentikler duvara kazınır. Dört dikey çizgi yükleme süresince ilerler, yatay çizgi ancak yükleme gerçekten bitince çekilir, sonra ekran açılır. Süre her haritanın bir önceki yüklemesinden öğrenilir. Yeni oyun, kayıtlı oyun, odaya katılma, menüye dönüş ve yeniden oynamada çalışır.
+  - **Bitti sayılır:**
+    - [ ] Menüden oyuna girerken ve menüye dönerken ekran donmuyor, çentikler yükleme sürerken ilerliyor.
+    - [ ] Yatay çizgi yükleme bitince çekiliyor, ekran yumuşakça açılıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
