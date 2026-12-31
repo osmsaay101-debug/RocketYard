@@ -7,12 +7,14 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Activities/ClubStage.h"
+#include "Activities/ClubRing.h"
 #include "Activities/ClubGlass.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -590,6 +592,229 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 	SetCoins(0, 50);
 	Stage->ServerToss(P[0]);
 	TestEqual(TEXT("no show, no money"), Coins(0), 50);
+	return Close();
+}
+
+// G-363: the podium as a ring: gloves, two players, the bowl, falling and getting up, then Dayi. Pictures as above.
+//   -ExecCmds="Automation RunTests RocketYard.ClubRing; Quit"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYClubRingTest, "RocketYard.ClubRing", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYClubRingTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RYClubRingTestWorld"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	FURL Url;
+	Url.Port = 17895;
+	Url.AddOption(TEXT("listen"));
+	World->InitializeActorsForPlay(Url);
+	World->Listen(Url);
+	World->BeginPlay();
+	World->GetWorldSettings()->NotifyBeginPlay();
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto Wait = [World](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 1.f / 60.f)
+		{
+			++GFrameCounter;
+			World->Tick(LEVELTICK_All, 1.f / 60.f);
+		}
+	};
+	auto Close = [World]()
+	{
+		World->EndPlay(EEndPlayReason::Quit);
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		return true;
+	};
+	const FTransform Berth(FRotator::ZeroRotator, FVector(22050.f, -15600.f, -120.f));
+	for (const TCHAR* Path : { TEXT("/Game/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Hull.SM_Boat_StripClub_Hull"), TEXT("/Game/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Interior.SM_Boat_StripClub_Interior") })
+	{
+		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Berth, Always);
+		A->SetMobility(EComponentMobility::Movable);
+		A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Path));
+		A->SetActorTransform(Berth);
+		A->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	APirateBoatBase* Boat = World->SpawnActor<APirateBoatBase>(APirateBoatBase::StaticClass(), FTransform::Identity, Always);
+	Boat->AssignBoat(1);
+	Boat->Voyage->ArriveSeconds = Boat->Voyage->LeaveSeconds = 0.5f;
+	Boat->Voyage->BobHeight = 0.f;
+	AClubStage* Stage = AClubStage::SpawnFor(Boat);
+	AClubRing* Ring = AClubRing::Get(World);
+	if (!TestTrue(TEXT("the stage has a ring"), Stage && Stage->HasShip() && Ring && Ring->bAboard))
+	{
+		return Close();
+	}
+	APC_PrisonerController* PC[3] = {};
+	ACH_Prisoner* P[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		PC[i] = World->SpawnActor<APC_PrisonerController>(APC_PrisonerController::StaticClass(), FTransform::Identity, Always);
+		P[i] = World->SpawnActor<ACH_Prisoner>(ACH_Prisoner::StaticClass(), FTransform(FVector(22050.f + i * 100.f, -9000.f, 300.f)), Always);
+		if (i < 2) { PC[i]->SetAsLocalPlayerController(); } // they move by themselves here
+		PC[i]->Possess(P[i]);
+	}
+	Boat->SetPresentTonight(true);
+	Wait(1.f);
+	ClubStageTestLocal::FPictures Pictures;
+	const bool bPictures = Pictures.Open(World);
+	const auto OnShip = [&](const FVector& At) { return Stage->GetActorTransform().TransformPosition(Stage->Podium + At); };
+	const auto Put = [&](int32 i, float Yaw, float Far)
+	{
+		P[i]->TeleportTo(OnShip(FRotator(0.f, Yaw, 0.f).Vector() * Far + FVector(0.f, 0.f, -30.f)) + FVector(0.f, 0.f, P[i]->GetDefaultHalfHeight() + 4.f), FRotator::ZeroRotator, false, true);
+		Wait(0.2f);
+	};
+	const auto LookAt = [&](int32 i, const FVector& At)
+	{
+		FVector Eye, End;
+		P[i]->GetInteractionTrace(Eye, End);
+		PC[i]->SetControlRotation((At - Eye).Rotation());
+	};
+	const auto Overview = [&](const TCHAR* Name) { if (bPictures) { for (int32 i = 0; i < 2; ++i) { if (!P[i]->IsThirdPerson()) { P[i]->ToggleCameraPerspective(); } } Wait(0.05f); Pictures.Shoot(Name, nullptr, OnShip(FVector(20.f, 320.f, 185.f)), OnShip(FVector(0.f, 0.f, 70.f)), 80.f); } };
+	double PunchAge = 10.0;
+	const auto Own = [&](const TCHAR* Name, int32 i) { if (bPictures) { if (P[i]->IsThirdPerson()) { P[i]->ToggleCameraPerspective(); } Wait(0.6f); Ring->PunchAt[0] = World->GetTimeSeconds() - PunchAge; Wait(0.02f); Pictures.Shoot(Name, P[i]); } };
+	const auto Use = [&](int32 i) { Wait(0.6f); IInteractableInterface::Execute_Interact(Ring, PC[i]); };
+	const auto PhaseIs = [&](ERYRingPhase Phase) { return Ring->Match.Phase == Phase; };
+	const auto Until = [&](ERYRingPhase Phase, float Most) { for (float t = 0.f; t < Most && !PhaseIs(Phase); t += 0.1f) { Wait(0.1f); } return PhaseIs(Phase); };
+
+	Put(0, 66.f, 262.f);
+	Put(1, 45.f, 270.f);
+	Put(2, 0.f, 330.f);
+	for (int32 i = 0; i < 3; ++i) { P[i]->GetStashComponent()->PersonalBlackMarketCoins = 100; }
+	LookAt(0, Ring->StandBox->GetComponentLocation());
+	{
+		FVector Eye, End;
+		P[0]->GetInteractionTrace(Eye, End);
+		FHitResult Hit;
+		FCollisionQueryParams Params(NAME_None, false, P[0]);
+		World->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Params);
+		TestTrue(TEXT("he looks at the stand"), Hit.GetActor() == Ring);
+	}
+	Own(TEXT("ring_01_stand"), 0);
+	Use(0);
+	TestTrue(TEXT("the first one waits"), PhaseIs(ERYRingPhase::Waiting) && AClubRing::IsFighter(P[0]) && !Ring->IsRunning());
+	Use(1);
+	TestTrue(TEXT("the second one starts the match"), PhaseIs(ERYRingPhase::Ready));
+	Wait(2.6f);
+	Overview(TEXT("ring_02_rising"));
+	TestTrue(TEXT("round one"), Until(ERYRingPhase::Fight, 6.f) && Ring->IsUpAndClosed());
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector At = Ring->PlaceOf(i) - Stage->Podium;
+		TestTrue(TEXT("he stands on the podium"), At.Size2D() < 135.0 && FMath::Abs(At.Z) < 20.0);
+	}
+	LookAt(0, P[1]->GetActorLocation() + FVector(0.f, 0.f, 50.f));
+	LookAt(1, P[0]->GetActorLocation() + FVector(0.f, 0.f, 50.f));
+	Wait(0.6f);
+	Overview(TEXT("ring_03_fight"));
+	Own(TEXT("ring_04_own"), 0);
+	TestTrue(TEXT("the ropes hold him"), [&]() { for (int32 k = 0; k < 90; ++k) { P[0]->AddMovementInput(FVector(1.f, 0.2f, 0.f)); Wait(0.016f); } return (Ring->PlaceOf(0) - Stage->Podium).Size2D() < 140.0; }());
+
+	LookAt(2, OnShip(FVector(0.f, 0.f, 110.f)));
+	Stage->ServerToss(P[2]);
+	TestEqual(TEXT("the audience fills the bowl"), Ring->GetPot(), Stage->TossCost);
+	TestEqual(TEXT("from its own pocket"), P[2]->GetStashComponent()->PersonalBlackMarketCoins, 100 - Stage->TossCost);
+
+	// He hits, the other one does not defend himself: he falls or flies, gets up once, and loses the match
+	bool bGotUp = false, bFell = false, bPictured = false, bCard = false;
+	int32 Punches = 0;
+	// The last hit in the middle of the ring: he falls
+	P[1]->TeleportTo(OnShip(FVector::ZeroVector) + FVector(0.f, 0.f, P[1]->GetDefaultHalfHeight() + 4.f), FRotator::ZeroRotator, false, true);
+	Ring->DizzyNow[1] = 0.99f;
+	Ring->HitSide(1, FVector::ForwardVector, 1.f);
+	TestTrue(TEXT("he is down and is counted"), PhaseIs(ERYRingPhase::Count) && P[1]->IsTased() && Ring->Match.Loser == 1);
+	for (int32 k = 0; k < 1500 && !PhaseIs(ERYRingPhase::Win) && !PhaseIs(ERYRingPhase::Idle); ++k)
+	{
+		if (PhaseIs(ERYRingPhase::Fight))
+		{
+			const FVector To = P[1]->GetActorLocation() - P[0]->GetActorLocation();
+			PC[0]->SetControlRotation(To.Rotation());
+			if (To.Size2D() > 85.0) { P[0]->AddMovementInput(To.GetSafeNormal2D()); }
+			if (To.Size2D() < 120.0)
+			{
+				Ring->ServerKey(P[0], k % 2 ? ERYRingKey::PunchLeft : ERYRingKey::PunchRight);
+				++Punches;
+				if (!bPictured && Ring->Match.Blue.Dizzy > 45)
+				{
+					bPictured = true;
+					PunchAge = 0.1;
+					Ring->bPunchLeft[0] = false;
+					Own(TEXT("ring_05_punch"), 0);
+					PunchAge = 10.0;
+					Overview(TEXT("ring_06_dizzy"));
+				}
+			}
+		}
+		else if (PhaseIs(ERYRingPhase::Count))
+		{
+			if (!bFell) { Wait(1.2f); Overview(TEXT("ring_07_count")); }
+			bFell = true;
+			if (!bGotUp)
+			{
+				for (int32 c = 0; c < 60 && PhaseIs(ERYRingPhase::Count); ++c) { Ring->ServerKey(P[1], ERYRingKey::PunchLeft); Wait(0.1f); }
+				bGotUp = PhaseIs(ERYRingPhase::Fight);
+				TestTrue(TEXT("he presses himself up"), bGotUp);
+			}
+		}
+		else if (PhaseIs(ERYRingPhase::Card) && !bCard && Ring->PhaseAge() > 3.f)
+		{
+			bCard = true;
+			Overview(TEXT("ring_08_card"));
+		}
+		Wait(0.05f);
+	}
+	AddInfo(FString::Printf(TEXT("%d punches, fell %d, got up %d, wins %d:%d, round %d"), Punches, bFell, bGotUp, Ring->Match.Red.Wins, Ring->Match.Blue.Wins, Ring->Match.Round));
+	TestTrue(TEXT("he fell and got up"), bFell && bGotUp);
+	TestTrue(TEXT("he wins the match"), PhaseIs(ERYRingPhase::Win) && Ring->Match.Red.Wins == 2);
+	TestEqual(TEXT("the bowl is his"), P[0]->GetStashComponent()->PersonalBlackMarketCoins, 100 + Stage->TossCost);
+	Wait(1.f);
+	Overview(TEXT("ring_09_won"));
+	TestTrue(TEXT("it ends"), Until(ERYRingPhase::Idle, 8.f));
+	Wait(0.3f);
+	TestTrue(TEXT("she dances again on a free stage"), Stage->GetMoment().Step == FClubMoment::EStep::Dancing && Stage->StageBlock->GetCollisionEnabled() != ECollisionEnabled::NoCollision
+		&& (P[0]->GetActorLocation() - OnShip(FVector::ZeroVector)).Size2D() > 140.0 && Ring->RingUp() == 0.f);
+	Overview(TEXT("ring_10_after"));
+
+	// Dayi: first he gets it, then he is left alone and has to win
+	Wait(2.f);
+	Put(0, 66.f, 262.f);
+	Use(0);
+	Use(0);
+	TestTrue(TEXT("against Dayi"), Ring->Match.bDayi && Until(ERYRingPhase::Fight, 8.f));
+	int32 Taken = 0;
+	bPictured = false;
+	for (int32 k = 0; k < 4500 && !PhaseIs(ERYRingPhase::Win) && !PhaseIs(ERYRingPhase::Idle); ++k)
+	{
+		const FVector To = Stage->GetActorTransform().TransformPosition(FVector(Ring->Dayi.At)) - P[0]->GetActorLocation();
+		if (PhaseIs(ERYRingPhase::Fight) && !P[0]->IsTased())
+		{
+			PC[0]->SetControlRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+			if (Ring->Match.Round == 1 && To.Size2D() < 120.0) { Ring->ServerKey(P[0], k % 2 ? ERYRingKey::PunchLeft : ERYRingKey::PunchRight); }
+			if (Ring->Match.Round == 1 && To.Size2D() > 90.0) { P[0]->AddMovementInput(To.GetSafeNormal2D()); }
+			if (!bPictured && Ring->Dayi.Move == ERYRingMove::PunchRight)
+			{
+				bPictured = true;
+				Wait(0.3f);
+				Overview(TEXT("ring_11_dayi"));
+				Own(TEXT("ring_12_dayi_own"), 0);
+			}
+		}
+		Taken = FMath::Max(Taken, static_cast<int32>(Ring->Match.Red.Dizzy));
+		Wait(0.05f);
+	}
+	AddInfo(FString::Printf(TEXT("Dayi: wins %d:%d, most dizzy %d, coins %d"), Ring->Match.Red.Wins, Ring->Match.Blue.Wins, Taken, P[0]->GetStashComponent()->PersonalBlackMarketCoins));
+	TestTrue(TEXT("Dayi hits back"), Taken > 10);
+	TestTrue(TEXT("the match against him ends"), PhaseIs(ERYRingPhase::Win));
+	Until(ERYRingPhase::Idle, 8.f);
+
+	// Whoever walks away gives the gloves back
+	Put(0, 66.f, 262.f);
+	Use(0);
+	P[0]->TeleportTo(FVector(22050.f, -9000.f, 300.f), FRotator::ZeroRotator, false, true);
+	Wait(0.3f);
+	TestTrue(TEXT("gloves back"), PhaseIs(ERYRingPhase::Idle) && !AClubRing::IsFighter(P[0]));
 	return Close();
 }
 

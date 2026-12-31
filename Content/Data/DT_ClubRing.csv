@@ -1,0 +1,2 @@
+Name,WinsNeeded,ReadySeconds,RoundSeconds,CountSeconds,RoundEndSeconds,CardSeconds,WinSeconds,PotToss,DayiPrize,PunchReach,PunchCone,PunchDelay,PunchCooldown,PunchEnergy,HitDizzy,GuardDizzy,DizzyFades,Push,PushDizzy,OverRopesDizzy,GetUpPresses,GetUpMore,DizzyAfter,DayiWindup,DayiRest,DayiSpeed,DayiGuards,DayiStrength,DayiGetsUp
+Ring,2,6,75,8,3.2,6.4,6.5,10,50,125,38,0.13,0.38,1.5,0.15,0.03,0.05,170,260,0.8,14,9,0.35,0.45,"(X=0.7,Y=1.7)",95,0.3,1.05,0.7

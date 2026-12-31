@@ -29,6 +29,7 @@
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/SeaShark.h"
 #include "WorkStations/Tuktuk.h"
+#include "Activities/ClubRing.h"
 #include "Activities/ClubStage.h"
 #include "Activities/ShipSeats.h"
 #include "Activities/DormCanteen.h"
@@ -713,6 +714,14 @@ FText UCOMP_PrisonerInteraction::GetGymPrompt() const
 		: Weight->IsDumbbell() ? TEXT("[SOL TIK] Dambıl Kaldır   -   Basılı Tut: At") : TEXT("[SOL TIK] Basılı Tut: At"));
 }
 
+void UCOMP_PrisonerInteraction::Server_ClubRing_Implementation(ERYRingKey Key)
+{
+	if (AClubRing* Ring = AClubRing::Get(this))
+	{
+		Ring->ServerKey(Prisoner(), Key);
+	}
+}
+
 void UCOMP_PrisonerInteraction::Server_GymPunch_Implementation(bool bLeft)
 {
 	// Who: the owner, on his feet with empty hands (AGymBag::InFrontOf) and energy left. How far: the server's own trace, now and again
@@ -1157,6 +1166,10 @@ void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 	{
 		return; // G-21: no shoving from a seat; G-317: nor with the hands up
 	}
+	if (AClubRing::IsFighter(Prisoner()))
+	{
+		return; // G-363: gloves box, they do not shove
+	}
 	NextShoveTime = Now + 0.9;
 	Multicast_PlayShoveAnim();
 
@@ -1180,7 +1193,7 @@ void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 		else if (ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(HitResult.GetActor()))
 		{
 			// F2-10: Never shove or steal cash from a tased / getting-up prisoner on the ground.
-			if (TargetPrisoner->IsTased() || TargetPrisoner->IsGettingUp())
+			if (TargetPrisoner->IsTased() || TargetPrisoner->IsGettingUp() || AClubRing::IsFighter(TargetPrisoner)) // G-363: nobody meddles with a match
 			{
 				return;
 			}

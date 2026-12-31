@@ -445,6 +445,7 @@ protected:
 	friend class UCOMP_ProximityVoice;
 	friend class ASeatedGameTable; // G-08, G-109: a seated player puts a card or a tile down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
+	friend class AClubRing; // G-363: knocked down and up again (StartKnockdown), punches (PlayOneShot)
 	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 	friend class ASeaShark; // G-164: its tail knocks him down (StartKnockdown)
 	friend class AOpenSeaShark; // G-169: takes his eyes into its mouth, and he wakes up in the dorm (WakeUpInDorm)

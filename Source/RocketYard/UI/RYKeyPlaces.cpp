@@ -4,6 +4,7 @@
 #include "UI/RYKeyMark.h"
 #include "Activities/ArmWrestleTable.h"
 #include "Activities/CasinoGame.h"
+#include "Activities/ClubRing.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DiceDealer.h"
 #include "Activities/DormCanteen.h"
@@ -151,6 +152,7 @@ bool ADormBridgeGate::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) cons
 
 bool ACasinoGame::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(InteractBox, OutPlace); }
 bool ASlotMachine::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(Lever, OutPlace); }
+bool AClubRing::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(StandBox, OutPlace); }
 bool APrizeWheel::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::Middle(Rotor, OutPlace); }
 bool ADiceDealer::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OnTop(TableMesh, OutPlace); }
 bool ABlackMarketShipBase::GetKeyPlace(const FHitResult& Hit, FVector& OutPlace) const { return KeyPlaces::OnChest(SmugglerMesh, OutPlace); }

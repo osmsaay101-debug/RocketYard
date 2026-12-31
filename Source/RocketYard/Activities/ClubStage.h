@@ -158,6 +158,8 @@ class ROCKETYARD_API AClubStage : public AActor, public IInteractableInterface
 	GENERATED_BODY()
 	friend class FRYClubStageTest;
 	friend class AClubGlass;
+	friend class AClubRing; // G-363: the podium is hers while a match is on
+	friend class FRYClubRingTest;
 
 public:
 	AClubStage();
