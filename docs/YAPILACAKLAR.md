@@ -1700,11 +1700,12 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sorun:** (2026-12-31, kullanıcı) "kütüğün üstünde yürüme fikri hoşuma gitti, bu mekaniği elde taşımaya eğlenceli bir alternatif olarak oyuna koyalım". Bugün odun yalnız elde ve tuktukla taşınıyor.
   - **Yapılacak:** Kesilen ağacın odunu istenirse elde, istenirse tek kütük hâlinde yuvarlanarak gider. Oyuncu kütüğün üstüne çıkar, yürüyüşü kütüğü döndürür, yana yatması yön verir. Yokuş hızlandırır, taş zıplatır; düşülürse kütük kendi başına yuvarlanır. İki kişi aynı adımla daha hızlı gider. Sonucu sunucu hesaplar, sayılar tabloda.
   - **Bitti sayılır:**
-    - [ ] Tek kişi kütüğü ormandan teslim yerine götürüyor, odun sayılıyor.
+    - [x] Tek kişi kütüğü ormandan teslim yerine götürüyor, odun sayılıyor.
     - [ ] Düşünce kütük yuvarlanıp duruyor ya da denize gidiyor; duran kütüğe yeniden çıkılıyor.
-    - [ ] İki kişi birlikte yürüyor, iki ekranda aynı görünüyor.
-    - [ ] Elde taşıma eskisi gibi.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] İki kişi birlikte yürüyor, iki ekranda aynı görünüyor.
+    - [x] Elde taşıma eskisi gibi.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+  - ⚠️ Kısmen: düşünce kütük yuvarlanıp duruyor ve üstüne yeniden çıkılıyor (denendi); denize gitmesi tek denemede görülmedi, nedeni bakılmadı. Tuşla uzun yolculuk ve sesler oyuncuyla denenmedi. Sayılar `DT_RollingLog`.
 
 - [x] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — ✅ 2026-12-31 · Kişi 3 · 7c5ec1e2 · PR #285
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** yeni mısır arabası kuralları ve modeli, `WorkStations/FarmCropPlot.*`

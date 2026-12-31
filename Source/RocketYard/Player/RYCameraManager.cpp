@@ -2,6 +2,8 @@
 #include "Audio/RYVolumes.h"
 #include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Player/CH_Prisoner.h"
+#include "WorkStations/RollingLog.h"
 
 void ARYCameraManager::ApplySavedVolume(const UWorld* World)
 {
@@ -32,6 +34,10 @@ void ARYCameraManager::HoldCloseUp(const FVector& Location, const FRotator& Rota
 void ARYCameraManager::UpdateViewTargetInternal(FTViewTarget& OutVT, float DeltaTime)
 {
 	Super::UpdateViewTargetInternal(OutVT, DeltaTime);
+	// G-361: on a log his balance tilts the view, and it is wider: the log turning below him and the way ahead at once
+	OutVT.POV.Rotation.Roll += ARollingLog::ViewTilt(OutVT.Target);
+	LogWiden = FMath::FInterpTo(LogWiden, ARollingLog::RiddenBy(Cast<ACH_Prisoner>(OutVT.Target)) ? 1.f : 0.f, DeltaTime, 5.f);
+	OutVT.POV.FOV = FMath::Min(OutVT.POV.FOV + 14.f * LogWiden, 120.f);
 
 	constexpr float SecondsThere = 0.5f, SecondsBack = 0.4f, FollowSpeed = 6.f;
 	constexpr double Farthest = 1500.0; // carried off or teleported: no flight across the island

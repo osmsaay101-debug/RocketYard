@@ -30,6 +30,7 @@
 #include "WorkStations/SeaShark.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubRing.h"
+#include "WorkStations/RollingLog.h"
 #include "Activities/ClubStage.h"
 #include "Activities/ShipSeats.h"
 #include "Activities/DormCanteen.h"
@@ -129,6 +130,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_TuktukKey(); // G-79
 		return;
 	}
+	if (ARollingLog::RiddenBy(Prisoner()))
+	{
+		return; // G-361: his hands keep the balance
+	}
 	if (ADormFixture::PaperLookedAtFromSeat(Prisoner()))
 	{
 		Server_UseSeatPaper(); // G-56
@@ -198,7 +203,7 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 	{
 		return true;
 	}
-	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P) || AGymStation::SatOn(P) || AShipSeats::SatOn(P))
+	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARollingLog::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P) || AGymStation::SatOn(P) || AShipSeats::SatOn(P))
 	{
 		OutUse = ERYUse::Ride;
 		return true;
@@ -343,6 +348,33 @@ void UCOMP_PrisonerInteraction::Server_TuktukGate_Implementation()
 	}
 }
 
+void UCOMP_PrisonerInteraction::Server_MountLog_Implementation()
+{
+	// Who and how far: ARollingLog::ToMount - free hands, the server's own trace from his eyes. How often: the log's own clock
+	if (ARollingLog* Log = ARollingLog::ToMount(Prisoner()))
+	{
+		Log->Mount(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_LeaveLog_Implementation()
+{
+	// Who, where and how often: LeaveKey
+	if (ARollingLog* Log = ARollingLog::RiddenBy(Prisoner()))
+	{
+		Log->LeaveKey(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_LogWish_Implementation(float Walk, float Side)
+{
+	// Who, where and how often: ARollingLog::ServerWish - only somebody on it, a limited number of wishes a second
+	if (ARollingLog* Log = ARollingLog::RiddenBy(Prisoner()))
+	{
+		Log->ServerWish(Prisoner(), Walk, Side);
+	}
+}
+
 void UCOMP_PrisonerInteraction::Server_LeaveTuktuk_Implementation()
 {
 	// Who, where and how often: LeaveKey
@@ -442,7 +474,17 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 		Server_LeaveTuktuk();
 		return;
 	}
+	if (ARollingLog::RiddenBy(Prisoner()))
+	{
+		Server_LeaveLog();
+		return;
+	}
 	URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	if (!(Tactile && Tactile->GetActiveStation()) && !IsWindowOpen() && ARollingLog::ToMount(Prisoner()))
+	{
+		Server_MountLog(); // G-361: [E] takes wood from it
+		return;
+	}
 	if (Tactile && SitsAtGame(Tactile->GetActiveStation()))
 	{
 		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again

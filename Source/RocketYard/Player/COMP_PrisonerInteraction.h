@@ -97,6 +97,16 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_TuktukGate();
 
+	/** G-361: [F] at a felled trunk gets up on it; [Space] or [F] jumps off again */
+	UFUNCTION(Server, Reliable)
+	void Server_MountLog();
+	UFUNCTION(Server, Reliable)
+	void Server_LeaveLog();
+
+	/** G-361: the keys of somebody on it, about 25 times a second: walking and leaning, -1..1 */
+	UFUNCTION(Server, Unreliable)
+	void Server_LogWish(float Walk, float Side);
+
 	/** G-79: [Space] or [F] gets off the tuktuk */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveTuktuk();
