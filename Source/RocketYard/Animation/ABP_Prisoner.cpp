@@ -5,6 +5,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
+#include "Activities/SlotMachine.h"
 #include "Props/GymWeight.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
@@ -182,6 +183,15 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 		}
 		Out.GripSlide = Grips.Slide;
 		Out.Steer = Grips.Steer;
+	}
+
+	FVector PullAt, PullThumb;
+	if (const ASlotMachine* Slot = ASlotMachine::SatOn(Prisoner); Slot && Slot->GetPull(PullAt, PullThumb)) // G-365
+	{
+		const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
+		Out.bGrip[1] = Out.bPulls = true;
+		Out.GripAt[1] = Body.InverseTransformPosition(PullAt);
+		Out.GripThumb[1] = Body.InverseTransformVectorNoScale(PullThumb);
 	}
 
 	if (const ARYInstrument* Played = ARYInstrument::PlayedBy(Prisoner)) // G-353

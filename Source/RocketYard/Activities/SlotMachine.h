@@ -1,5 +1,5 @@
-// Rocket Yard - G-09: one slot machine on the casino ship. [E] steps up to it, the left button pulls the lever, the right one
-// changes the stake. The server takes the stake and draws the reels; the money comes when they stand still.
+// Rocket Yard - G-09: one slot machine on the casino ship. [E] sits down on its stool (G-365), the left button pulls the lever, the right one
+// changes the stake, [E] again gets up. The server takes the stake and draws the reels; the money comes when they stand still.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -32,6 +32,15 @@ class ROCKETYARD_API ASlotMachine : public ACasinoGame
 public:
 	ASlotMachine();
 
+	// ---- G-365: he plays sitting (ACH_Prisoner::SitInSeat), everybody sees him on the stool
+	/** The machine on whose stool he sits (null: none) */
+	static ASlotMachine* SatOn(const ACH_Prisoner* Prisoner);
+	/** His eyes from the seat point (X the way he faces) and how far they look down at first (degrees) */
+	static FVector GetSeatEye();
+	static float GetSeatViewPitch();
+	/** Every machine: the ball of the lever, in the world, and which way the thumb of the right hand on it points; false: he does not pull */
+	bool GetPull(FVector& OutAt, FVector& OutThumb) const;
+
 	/** DT_SlotPays */
 	static TArray<const FSlotPayRow*> Pays();
 
@@ -50,6 +59,7 @@ public:
 	FString GetTestState() const;
 
 protected:
+	friend class FRYSlotSeatTest;
 	virtual void ServerUse(APC_PrisonerController* Player, ACH_Prisoner* Prisoner) override;
 	virtual bool TickGame(float DeltaSeconds) override;
 	virtual void ServerCutShort() override;
@@ -65,6 +75,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TArray<TObjectPtr<UStaticMeshComponent>> Reels;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<UStaticMeshComponent> Lever;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<UStaticMeshComponent> Siren;
+	/** On the stool, the way he faces. Made in the constructor: a seat is replicated by name */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<USceneComponent> SeatPoint;
+	/** Only at the machine in the cash room: the others have theirs in SM_Boat_Casino_Games */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components") TObjectPtr<UStaticMeshComponent> OwnStool;
 
 	UPROPERTY() TObjectPtr<USoundBase> LeverSound;
 	UPROPERTY() TObjectPtr<USoundBase> TickSound;
@@ -75,6 +89,8 @@ protected:
 private:
 	/** Seconds after the pull at which a reel stands still; the last one takes its time when the first two promise something */
 	static double StopTime(const FSlotSpin& Of, int32 Reel);
+	/** Server: the machine is free again, he stands beside the stool */
+	void Release();
 	/** Server: settles the spin that is still going on, once */
 	void ServerPay();
 	void SetReel(int32 Reel, float Pitch);

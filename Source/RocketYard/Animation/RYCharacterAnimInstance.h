@@ -247,6 +247,8 @@ struct FRYAnimInputs
 	FVector GripAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FVector GripThumb[2] = { FVector::UpVector, FVector::UpVector };
 	float GripSlide = 0.f;
+	/** G-365: on a bar stool, the right hand pulls the lever at Grip..[1] */
+	bool bPulls = false;
 	/** The steering wheel, -1 .. 1: his shoulders go along */
 	float Steer = 0.f;
 	/** G-124: how far the repetition is, 0 .. 1 */

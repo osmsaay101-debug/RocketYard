@@ -1,11 +1,14 @@
 #include "Activities/SlotMachine.h"
 
 #include "Activities/CasinoRules.h"
+#include "Animation/RYRagdoll.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/RYFirstPersonHands.h"
@@ -19,6 +22,15 @@ namespace RYSlot
 	const FVector LeverPlace(25.f, -36.5f, 95.f);
 	const FVector SirenPlace(21.f, 0.f, 183.6f);
 	const FVector TrayPlace(52.f, 0.f, 62.f);
+
+	// G-365. The stool of the model stands 91 cm before the machine's back and its top is 65 cm high; the clip (Sit_Bar) sits 79 cm over its floor
+	const FVector StoolPlace(91.f, 0.f, 0.f);
+	const FVector SeatPlace(93.f, 0.f, -14.f);
+	const FVector SeatEye(-8.0, 0.0, 146.0);
+	constexpr float SeatPitch = -14.f;
+	const FVector BallOnLever(0.f, -2.85f, 35.5f);
+	/** Seconds after the pull at which the hand lets the lever go up again by itself */
+	constexpr double LetGo = 0.42;
 
 	constexpr double LeverDown = 0.20, LeverHold = 0.10, LeverUp = 0.55;
 	constexpr double SpinStart = 0.16; // the reels let go when the lever is nearly down
@@ -56,6 +68,11 @@ ASlotMachine::ASlotMachine()
 	Lever = AddPart(TEXT("Lever"), TEXT("SM_Casino_SlotLever"), RYSlot::LeverPlace);
 	Siren = AddPart(TEXT("Siren"), TEXT("SM_Casino_SlotSiren"), RYSlot::SirenPlace);
 	Siren->SetVisibility(false);
+	SeatPoint = CreateDefaultSubobject<USceneComponent>(TEXT("SeatPoint"));
+	SeatPoint->SetupAttachment(RootComponent);
+	SeatPoint->SetRelativeLocationAndRotation(RYSlot::SeatPlace, FRotator(0.f, 180.f, 0.f));
+	OwnStool = AddPart(TEXT("OwnStool"), TEXT("SM_Casino_SlotStool"), RYSlot::StoolPlace);
+	OwnStool->SetVisibility(false);
 
 	LeverSound = CasinoSound(TEXT("SFX_Casino_SlotLever"));
 	TickSound = CasinoSound(TEXT("SFX_Casino_SlotTick"));
@@ -88,10 +105,35 @@ void ASlotMachine::BeginPlay()
 {
 	Super::BeginPlay();
 	SeenCount = Spin.Count;
+	OwnStool->SetVisibility(Row == TEXT("slot_cash"));
 	for (int32 i = 0; i < 3; ++i)
 	{
 		SetReel(i, RYSlot::PitchOf(Spin.Stops[i]));
 	}
+}
+
+ASlotMachine* ASlotMachine::SatOn(const ACH_Prisoner* Prisoner)
+{
+	const USceneComponent* Seat = Prisoner ? Prisoner->GetSeat() : nullptr;
+	return Seat ? Cast<ASlotMachine>(Seat->GetOwner()) : nullptr;
+}
+
+FVector ASlotMachine::GetSeatEye()
+{
+	return RYSlot::SeatEye;
+}
+
+float ASlotMachine::GetSeatViewPitch()
+{
+	return RYSlot::SeatPitch;
+}
+
+bool ASlotMachine::GetPull(FVector& OutAt, FVector& OutThumb) const
+{
+	const double Age = ServerNow() - Spin.At;
+	OutAt = Lever->GetComponentTransform().TransformPosition(RYSlot::BallOnLever);
+	OutThumb = GetActorRightVector(); // he faces the machine: that is to his left
+	return Spin.Count > 0 && Age >= 0.0 && Age < RYSlot::LetGo;
 }
 
 FText ASlotMachine::GetInteractPrompt_Implementation() const
@@ -115,22 +157,75 @@ void ASlotMachine::ServerUse(APC_PrisonerController* PC, ACH_Prisoner* Prisoner)
 		return;
 	}
 	ServerPay();
+	Release(); // whoever is left of the last one
+	Prisoner->SitInSeat(SeatPoint, ERYSeatPose::BarStool); // G-365
+	if (Prisoner->GetSeat() != SeatPoint)
+	{
+		return;
+	}
 	Player = Prisoner;
 	LastAct = ServerNow();
 	if (!Prisoner->GetTactileComponent()->ServerBeginSession(this))
 	{
-		Player = nullptr;
+		Release();
 	}
 	StartWatch();
 	ForceNetUpdate();
+}
+
+void ASlotMachine::Release()
+{
+	ACH_Prisoner* Prisoner = Player;
+	Player = nullptr;
+	ForceNetUpdate();
+	if (!IsValid(Prisoner) || Prisoner->GetSeat() != SeatPoint)
+	{
+		return;
+	}
+	const FTransform Seat = SeatPoint->GetComponentTransform();
+	Prisoner->LeaveSeat();
+	if (RYRagdoll::IsActive(Prisoner))
+	{
+		return; // its own recovery puts the body back on its feet
+	}
+	// Behind the stool, where he came from; beside it when somebody stands there
+	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	const double Floor = GetActorLocation().Z;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(SlotStandUp), false, Prisoner);
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Prisoner->GetCapsuleComponent()->GetScaledCapsuleRadius(), HalfHeight);
+	auto PutAt = [&](const FVector& Loc) { return Prisoner->TeleportTo(Loc, FRotator(0.f, Seat.Rotator().Yaw, 0.f), false, true); };
+	bool bStands = false;
+	for (const FVector2D& Spot : { FVector2D(-62.0, 0.0), FVector2D(-58.0, 42.0), FVector2D(-58.0, -42.0), FVector2D(-95.0, 0.0), FVector2D(-85.0, 70.0), FVector2D(-85.0, -70.0), FVector2D(-130.0, 0.0) })
+	{
+		FVector Loc = Seat.TransformPositionNoScale(FVector(Spot.X, Spot.Y, 0.0));
+		Loc.Z = Floor + HalfHeight + 4.0;
+		if (!GetWorld()->OverlapBlockingTestByChannel(Loc, FQuat::Identity, ECC_Pawn, Shape, Params) && PutAt(Loc))
+		{
+			bStands = true;
+			break;
+		}
+	}
+	if (!bStands) // people all round him: up on the stool
+	{
+		PutAt(GetActorTransform().TransformPositionNoScale(RYSlot::StoolPlace) + FVector(0.f, 0.f, 66.f + HalfHeight));
+	}
+	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+	}
+	Prisoner->ForceNetUpdate();
 }
 
 bool ASlotMachine::ServerWatch()
 {
 	if (Player && !IsAt(Player))
 	{
-		Player = nullptr;
-		ForceNetUpdate();
+		Release();
+	}
+	else if (Player && !IsOpen()) // G-365: nobody sails away on the stool
+	{
+		TellPrisoner(Player, TEXT("Gemi kalkıyor, makineler kapandı."));
+		Player->GetTactileComponent()->ServerEndSession(ERYTactileEndReason::Finished);
 	}
 	else if (Player && !bOpenSpin && ServerNow() - LastAct > Rules().IdleSeconds)
 	{
@@ -206,8 +301,7 @@ void ASlotMachine::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndR
 	ServerPay();
 	if (!IsAt(Player))
 	{
-		Player = nullptr;
-		ForceNetUpdate();
+		Release();
 	}
 }
 
