@@ -1686,6 +1686,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kabinin arkasına konan gardiyan her yerden kendi yürüyerek tünele dönüyor.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-360** Azgın matkap "Darbeli Matkap" olsun, delerken ucu taşın içine ilerlesin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-360-darbeli-matkap
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_CaveOddities.*`, `WorkStations/RockDrill.*`
+  - **Sorun:** (2026-12-31, kullanıcı) "azgın matkap güzel ama ismi darbeli matkap olsun ve taşı delerken matkabın ucu da delinen yere doğru hareket etsin bir taraftan". Uç taşa giriyor ama göz matkapla birlikte ilerlediği için görünmüyor.
+  - **Yapılacak:** Ad değişir. Çatlak büyüdükçe uç gözle görülür biçimde deliğe girer; gaz varken uç ileri geri vurur.
+  - **Bitti sayılır:**
+    - [ ] Matkabın adı her yerde "Darbeli Matkap".
+    - [ ] Delerken ucun deliğe ilerlediği kendi görüşünde ve dışarıdan görülüyor; resimlerle bakıldı.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
