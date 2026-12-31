@@ -666,11 +666,19 @@ void ADailyCave::EnsureMineGuard()
 		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(FMath::Max(800.f, Layout->TrackLength * 0.5f)) + FVector(0.f, 0.f, 96.f)));
 	}
 
-	// G-171: his break is in the hall, beside the cage where nobody has to pass, his face to the wall
-	const FVector BreakSpot = Xf.TransformPosition(FVector(-40.0, -395.0, 96.0));
-	const FVector BreakLook = Xf.TransformPosition(FVector(-40.0, -900.0, 96.0));
+	// G-171: his break is in the hall, his back to the tunnel; G-359: in the open corner before the cage, not squeezed in between it and the rock
+	const FVector BreakSpot = Xf.TransformPosition(FVector(300.0, -355.0, 96.0));
+	const FVector BreakLook = Xf.TransformPosition(FVector(0.0, -900.0, 96.0));
+	// G-359: round the cage, from the lever over the freight's side and his break to the mouth of the tunnel; between the lever and the wall he does not fit
+	TArray<FVector> HallWay;
+	for (const FVector2D& P : { FVector2D(130.0, 435.0), FVector2D(0.0, 420.0), FVector2D(-240.0, 385.0), FVector2D(-243.0, 200.0), FVector2D(-243.0, 0.0), FVector2D(-243.0, -250.0),
+		FVector2D(-240.0, -395.0), FVector2D(-40.0, -410.0), FVector2D(255.0, -385.0), FVector2D(420.0, -150.0) })
+	{
+		HallWay.Add(Xf.TransformPosition(FVector(P, 96.0)));
+	}
 	if (AAI_GuardPatrol* Existing = MineGuard.Get())
 	{
+		Existing->GiveHallWay(HallWay);
 		Existing->GiveMineTour(Waypoints, BreakSpot, BreakLook);
 		return;
 	}
@@ -679,6 +687,7 @@ void ADailyCave::EnsureMineGuard()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	if (AAI_GuardPatrol* Guard = GetWorld()->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FTransform(Waypoints[0]), Params))
 	{
+		Guard->GiveHallWay(HallWay);
 		Guard->GiveMineTour(Waypoints, BreakSpot, BreakLook);
 		MineGuard = Guard;
 	}
@@ -2714,6 +2723,14 @@ void ADailyCave::ServerLift()
 		{
 			const FVector Out = GetActorTransform().TransformVectorNoScale(FVector(P.X < -60.0 ? -1.0 : 1.0, 0.0, 0.0));
 			It->LaunchCharacter(Out * 620.0 + FVector(0.0, 0.0, 60.0), true, true);
+		}
+	}
+	if (AAI_GuardPatrol* Guard = MineGuard.Get()) // G-359
+	{
+		const FVector P = GetActorTransform().InverseTransformPosition(Guard->GetActorLocation());
+		if (FMath::Abs(P.X) < 205.0 && FMath::Abs(P.Y) < 340.0 && P.Z < Floor && Floor - P.Z < 230.f && P.Z < 330.0)
+		{
+			Guard->LaunchCharacter(GetActorTransform().TransformVectorNoScale(FVector(620.0, 0.0, 60.0)), true, true);
 		}
 	}
 }
