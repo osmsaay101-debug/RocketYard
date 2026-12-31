@@ -1659,6 +1659,15 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [ ] Kendi görüşünde ekranın alt kısmında kalıyor, ortayı kapatmıyor.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
+- [ ] **G-357** Açılış ekranı: roket görüntüsü yeni mağarayla yeniden çekilsin, kamera hareket etsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-357-menu-roket
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Movies/Menu_Rocket.mp4`, `Content/UI/MainMenu/T_MenuScene_Rocket.*`, `Tools/Menu/`
+  - **Sorun:** (2026-12-31, kullanıcı) Roket mağarasının duvarları yenilendi ama açılış ekranında hâlâ eski kayıt var. Görüntü de sabit duruyor: "biraz hareket ekle görüntü sabit olmasın".
+  - **Yapılacak:** Sahne bugünkü mağarada yeniden çekilir. Kamera roketin önünde yavaşça süzülür ve başladığı yere döner, böylece kayıt başa sararken atlama olmaz. İlk kare resmi de yenilenir.
+  - **Bitti sayılır:**
+    - [ ] Kayıtta yeni duvarlar görünüyor, roket bütünüyle görünüyor.
+    - [ ] Kamera hareket ediyor, başa sararken atlama yok.
+    - [ ] Yeni kayıt oyunun açılış ekranında oynuyor, resme bakıldı.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
