@@ -1,5 +1,6 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/SmokeCloud.h"
+#include "AI_And_Events/TowerWatch.h"
 #include "AI_And_Events/WatchRules.h"
 #include "AI_And_Events/XRaySearchMinigame.h"
 #include "WorkStations/FarmCropPlot.h"
@@ -1781,7 +1782,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 				Tell(Prisoner, TEXT("Fener ışığı üstünde! Saklan, yoksa yakalanırsın."), ENotifySeverity::Warning);
 			}
 			// G-130: faster spotting when the prisoner is close to the guard
-			const float Mult = Dist < 450.f ? 3.5f : (Dist < 850.f ? 1.8f : 1.0f);
+			const float Mult = FMath::Max(Dist < 450.f ? 3.5f : (Dist < 850.f ? 1.8f : 1.0f), ATowerWatch::IsLit(Prisoner) ? 3.f : 0.f); // G-366
 			if (Spot(Prisoner, Mult * DeltaSeconds))
 			{
 				Tell(Prisoner, TEXT("GARDİYAN SENİ GÖRDÜ! Koğuşa kaç!"), ENotifySeverity::Danger);

@@ -55,13 +55,7 @@ public:
 	float CelestialOrbitDistance = 38000.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
-	float SearchlightSweepAngle = 42.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
-	float SearchlightSweepSpeed = 0.48f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
-	float SearchlightNightIntensity = 9000.0f;
+	float SearchlightNightIntensity = 3500.0f;
 
 	/** Degrees per second of the wind turbine */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Wind")
@@ -148,7 +142,6 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASpotLight>> WatchtowerSpotLights;
-	TArray<FRotator> SearchlightBaseRots;
 
 	/** G-325: the wheel of the wind turbine (actor tag "WindRotor"), turns round its own X */
 	TWeakObjectPtr<AActor> WindRotor;
@@ -175,6 +168,5 @@ private:
 	float StarLight = 0.0f;
 
 	bool bMoonOnSea = true;
-	float SweepClock = 0.0f;
 	float FastForwardClock = 0.0f;
 };

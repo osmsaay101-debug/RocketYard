@@ -116,6 +116,44 @@ void AAI_GuardPatrol::JoinHunt(ACH_Prisoner* Target, const FVector& Where)
 	RefreshTaserVisuals();
 }
 
+AAI_GuardPatrol* AAI_GuardPatrol::CallToLight(ACH_Prisoner* Prisoner, float Reach, AAI_GuardPatrol* Before)
+{
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() == NM_Client || IsAnyoneAfter(Prisoner))
+	{
+		return nullptr;
+	}
+	const FVector At = Prisoner->GetActorLocation();
+	auto CanCome = [&](const AAI_GuardPatrol* Guard)
+	{
+		return Guard->Post == EGuardPost::Road && !Guard->bIsAlerted && !Guard->bBlind && Guard->GetDownPhase() == 0 && !Guard->FriskTarget.IsValid() && !Guard->XRaySearch.IsValid()
+			&& !Guard->RefereeOf.IsValid() && !Guard->SeizeTarget.IsValid() && (Guard->DirectedTravelTimer <= 0.f || Guard->bDirectedByNoise) && !Guard->IsShutOff(At);
+	};
+	if (Before && CanCome(Before) && Before->DirectedTravelTimer > 0.f)
+	{
+		Before->DirectedTargetLocation = Before->DirectedLookAt = At;
+		return Before;
+	}
+	AAI_GuardPatrol* Best = nullptr;
+	double Least = Reach;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		const double Away = FVector::Dist(It->GetActorLocation(), At);
+		if (Away < Least && CanCome(*It))
+		{
+			Least = Away;
+			Best = *It;
+		}
+	}
+	if (!Best || !Best->GoAndCheck(At))
+	{
+		return nullptr;
+	}
+	Best->bDirectedInHaste = true;
+	Best->VisitNoise(At); // and then he goes back to his round
+	return Best;
+}
+
 bool AAI_GuardPatrol::KeepsInSight(const ACH_Prisoner* Target) const
 {
 	const FVector To = Target->GetActorLocation() - GetActorLocation();
