@@ -7,6 +7,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Activities/ClubStage.h"
+#include "Activities/SlotMachine.h"
 #include "Activities/ClubRing.h"
 #include "Activities/ClubGlass.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
@@ -40,6 +41,9 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "ShaderCompiler.h"
+#include "Player/COMP_Avatar.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/PointLight.h"
 
 namespace ClubStageTestLocal
 {
@@ -816,6 +820,104 @@ bool FRYClubRingTest::RunTest(const FString& Parameters)
 	Wait(0.3f);
 	TestTrue(TEXT("gloves back"), PhaseIs(ERYRingPhase::Idle) && !AClubRing::IsFighter(P[0]));
 	return Close();
+}
+
+// G-365: he sits on the stool of a slot machine and pulls its lever; the machine alone, without ship and night. Pictures as above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYSlotSeatTest, "RocketYard.SlotSeat", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYSlotSeatTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RYSlotSeatTestWorld"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	FURL Url;
+	Url.Port = 17896;
+	Url.AddOption(TEXT("listen"));
+	World->InitializeActorsForPlay(Url);
+	World->Listen(Url);
+	World->BeginPlay();
+	World->GetWorldSettings()->NotifyBeginPlay();
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto Wait = [World](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 1.f / 60.f)
+		{
+			++GFrameCounter;
+			World->Tick(LEVELTICK_All, 1.f / 60.f);
+		}
+	};
+	const FTransform Hull(FRotator::ZeroRotator, FVector(0.f, 0.f, 500.f), FVector(3.2f));
+	for (const TCHAR* Path : { TEXT("/Game/Art/Ships/Boat_Casino/SM_Boat_Casino.SM_Boat_Casino"), TEXT("/Game/Art/Ships/Boat_Casino/SM_Boat_Casino_Games.SM_Boat_Casino_Games") })
+	{
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Path);
+		TestNotNull(Path, Mesh);
+		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Hull, Always);
+		A->SetMobility(EComponentMobility::Movable);
+		A->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+		A->SetActorTransform(Hull);
+		A->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	ClubStageTestLocal::FPictures Pictures;
+	const bool bPictures = Pictures.Open(World);
+	APC_PrisonerController* PC = World->SpawnActor<APC_PrisonerController>(APC_PrisonerController::StaticClass(), FTransform::Identity, Always);
+	PC->SetAsLocalPlayerController();
+	for (const TCHAR* Name : { TEXT("slot_2"), TEXT("slot_cash") })
+	{
+		ASlotMachine* Slot = World->SpawnActorDeferred<ASlotMachine>(ASlotMachine::StaticClass(), FTransform::Identity, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Slot->Row = Name;
+		const FCasinoGameRow* Row = Slot->GetRow();
+		if (!TestTrue(TEXT("the machine has a place"), Row != nullptr)) { break; }
+		const FTransform At(FRotator(0.f, Row->Yaw, 0.f), Hull.TransformPosition(Row->Place));
+		Slot->FinishSpawning(At);
+		ACH_Prisoner* P = World->SpawnActor<ACH_Prisoner>(ACH_Prisoner::StaticClass(), FTransform(FRotator::ZeroRotator, At.TransformPosition(FVector(150.f, 0.f, 96.f))), Always);
+		PC->Possess(P);
+		P->SetAvatar(FRYAvatarTables::Preset(TEXT("Prisoner_1"))); // his real body, as with a game mode
+		FlushAsyncLoading();
+		P->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		for (const FVector& Lamp : { FVector(230.f, -120.f, 220.f), FVector(200.f, 130.f, 200.f) }) // the ship's own ones are not here
+		{
+			APointLight* Light = World->SpawnActor<APointLight>(APointLight::StaticClass(), FTransform(At.TransformPosition(Lamp)), Always);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->PointLightComponent->SetIntensityUnits(ELightUnits::Candelas);
+			Light->PointLightComponent->SetIntensity(12.f);
+		}
+		Wait(0.3f);
+		Slot->ServerUse(PC, P);
+		TestTrue(TEXT("he sits on its stool and plays"), ASlotMachine::SatOn(P) == Slot && Slot->Player == P && Slot->IsAt(P));
+		Wait(0.6f);
+		const FVector Before = P->GetMesh()->GetSocketLocation(TEXT("RightHand"));
+		const auto Look = [&](const FString& What, const FVector& From)
+		{
+			if (bPictures)
+			{
+				if (!P->IsThirdPerson()) { P->ToggleCameraPerspective(); }
+				Wait(0.01f);
+				Pictures.Shoot(*(FString(Name) + What), nullptr, At.TransformPosition(From), At.TransformPosition(FVector(70.f, 0.f, 95.f)), 70.f);
+			}
+		};
+		if (bPictures) { Pictures.Shoot(*(FString(Name) + TEXT("_own")), P); }
+		Look(TEXT("_side"), FVector(110.f, -210.f, 130.f));
+		Slot->Spin.At = Slot->ServerNow();
+		++Slot->Spin.Count;
+		Slot->OnRep_Spin();
+		Wait(0.1f);
+		Look(TEXT("_pull1"), FVector(110.f, -210.f, 130.f));
+		Wait(0.12f);
+		FVector Ball, Thumb;
+		TestTrue(TEXT("his hand is at the lever"), Slot->GetPull(Ball, Thumb));
+		AddInfo(FString::Printf(TEXT("%s: hand to ball %.1f cm, hand moved %.1f cm"), Name, FVector::Dist(P->GetMesh()->GetSocketLocation(TEXT("RightHand")), Ball), FVector::Dist(P->GetMesh()->GetSocketLocation(TEXT("RightHand")), Before)));
+		Look(TEXT("_pull2"), FVector(180.f, -170.f, 150.f));
+		Slot->Release();
+		Wait(0.4f);
+		TestTrue(TEXT("he stands beside it again"), !P->IsSeated() && !Slot->Player && FMath::Abs(P->GetActorLocation().Z - P->GetSimpleCollisionHalfHeight() - At.GetLocation().Z) < 15.0);
+		P->Destroy();
+		Slot->Destroy();
+	}
+	World->EndPlay(EEndPlayReason::Quit);
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
 }
 
 #endif

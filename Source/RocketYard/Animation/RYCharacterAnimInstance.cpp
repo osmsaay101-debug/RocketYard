@@ -431,6 +431,7 @@ private:
 		FVector Thumb[2] = { FVector::UpVector, FVector::UpVector };
 		float Slide = 0.f;
 		float Steer = 0.f;
+		float Pulls = 0.f;
 	} SeatHold;
 	// G-353, the hands at an instrument; kept while they go back
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<FRYHandRig::NumTurns>> FingerIndex[2]; // five fingers, three each
@@ -468,7 +469,7 @@ private:
 	void ApplyPushHands(FPoseContext& Out, const FPushHands& Hands) const;
 	/** G-102: turns a bone and all below it about its own joint (component space) */
 	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
-	void UpdateSeatHold();
+	void UpdateSeatHold(float DeltaTime);
 	void ApplySeatHold(FPoseContext& Out) const;
 	/** G-361 */
 	void ApplyArmsOut(FPoseContext& Out) const;
@@ -1153,7 +1154,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	UpdateLocomotion(DeltaTime);
 	UpdateCrouch(DeltaTime);
 	UpdatePush(DeltaTime);
-	UpdateSeatHold();
+	UpdateSeatHold(DeltaTime);
 	ArmsOut = FMath::FInterpTo(ArmsOut, Proxy->Inputs.bArmsOut && !Proxy->Inputs.bKnockedDown ? 1.f : 0.f, DeltaTime, 7.f);
 	for (int32 H = 0; H < 2 && Proxy->Inputs.bArmsOut; ++H)
 	{
@@ -1898,9 +1899,10 @@ void FAnimNode_RYCharacter::TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex B
 	Pose[Bone].NormalizeRotation();
 }
 
-void FAnimNode_RYCharacter::UpdateSeatHold()
+void FAnimNode_RYCharacter::UpdateSeatHold(float DeltaTime)
 {
 	const FRYAnimInputs& In = Proxy->Inputs;
+	SeatHold.Pulls = FMath::FInterpConstantTo(SeatHold.Pulls, In.bPulls && !In.bKnockedDown ? 1.f : 0.f, DeltaTime, In.bPulls ? 9.f : 3.5f); // G-365
 	if (In.SeatPose >= 14)
 	{
 		SeatScrub = FMath::Clamp(In.SeatScrub, 0.f, 1.f);
@@ -1947,7 +1949,8 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 	const float Drives = LayerWeight(ERYAnimState::SitDrive);
 	const float Beside = LayerWeight(ERYAnimState::SitRideFront);
 	// Any other gesture of the arms takes them off
-	const float Weight = (Drives + Beside + LayerWeight(ERYAnimState::SitRideBack) + LayerWeight(ERYAnimState::GymPullUp) + LayerWeight(ERYAnimState::GymDips) + LayerWeight(ERYAnimState::GymBench)) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	const float Pulls = FMath::SmoothStep(0.f, 1.f, SeatHold.Pulls) * LayerWeight(ERYAnimState::SitBar); // G-365
+	const float Weight = (Pulls + Drives + Beside + LayerWeight(ERYAnimState::SitRideBack) + LayerWeight(ERYAnimState::GymPullUp) + LayerWeight(ERYAnimState::GymDips) + LayerWeight(ERYAnimState::GymBench)) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
 	if (Weight <= 0.001f || !Config.bFist || !HandIndex[0].IsValid() || !HandIndex[1].IsValid() || !ElbowIndex[0].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
 	{
 		return;
@@ -1968,6 +1971,20 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 			{
 				TurnBone(Pose, Blade, FQuat(FVector::UpVector, FMath::DegreesToRadians(18.0 * Steer)));
 			}
+		}
+	}
+
+	// G-365: his arms are short, so he leans over to a lever that is too far; the head stays up
+	if (Pulls > 0.003f && AimIndices.Num() == 5)
+	{
+		const FVector Shoulder = RYAnim::ComponentSpace(Pose, ArmIndex[1]).GetLocation(), Elbow = RYAnim::ComponentSpace(Pose, ElbowIndex[1]).GetLocation();
+		const double Reach = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, RYAnim::ComponentSpace(Pose, HandIndex[1]).GetLocation());
+		const double Lean = FMath::Clamp((FVector::Dist(Shoulder, SeatHold.At[1]) - 0.95 * Reach) * 1.6, 0.0, 30.0) * Pulls;
+		const FVector Axis = Proxy->Inputs.AimAxis.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::ForwardVector);
+		static constexpr double Share[5] = { 0.4, 0.35, 0.25, -0.35, -0.35 };
+		for (int32 I = 0; I < 5; ++I)
+		{
+			TurnBone(Pose, AimIndices[I], FQuat(Axis, FMath::DegreesToRadians(Share[I] * Lean)));
 		}
 	}
 

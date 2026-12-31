@@ -1745,9 +1745,10 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
   - **Sorun:** (2026-12-31, kullanıcı) "slot makinelerini oynarken oturulsun dışardan da oturulur gözüksün". Makinelerin önünde tabure var ama oyuncu ayakta oynuyor.
   - **Yapılacak:** [E] ile oyuncu makinenin taburesine oturur, bırakınca kalkar. Diğer oyuncular onu oturur ve kolu çekerken görür. Kasa odasındaki makineye de tabure konur.
   - **Bitti sayılır:**
-    - [ ] Oynayan oturuyor, bırakınca taburenin yanında ayağa kalkıyor.
-    - [ ] Dışarıdan bakan onu taburede oturur görüyor, kol çekilirken eli kolda.
+    - [x] Oynayan oturuyor, bırakınca taburenin yanında ayağa kalkıyor.
+    - [x] Dışarıdan bakan onu taburede oturur görüyor, kol çekilirken eli kolda.
     - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+  - ⚠️ Kısmen: `RocketYard.SlotSeat` denemesi ve resimleriyle tek makinede bakıldı, derleme geçiyor. Kalan: adanın açılışı, ikinci bilgisayardan görünüş, gemi kalkarken otomatik kalkma.
 
 - [ ] **G-366** Kule ışıkları açıklıkları tarasın, ışığa yakalananı gardiyan fark etsin — 🚧 Kişi 3 · 2026-12-31 · feat/k3-g-366-kule-isigi
   - **Sahip rolü:** Kişi 1 · **Boyut:** M · **Dosyalar:** `Environment/IslandAtmosphereController.*`, yeni `AI_And_Events/TowerWatch.*`, `AI_And_Events/AI_GuardPatrol*`, yeni `Content/Data/DT_TowerWatch`

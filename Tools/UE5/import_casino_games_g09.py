@@ -1,7 +1,7 @@
 """
 G-09: the casino ship with its playable games.
 
-  parts    SM_Casino_* (build_casino_games_g09.py) -> /Game/Art/Ships/Casino: the ships' materials, far versions, no collision; dice: only the dice
+  parts    SM_Casino_* (build_casino_games_g09.py) -> /Game/Art/Ships/Casino: the ships' materials, far versions, no collision; dice, stool: only those
   ship     SM_Boat_Casino and SM_Boat_Casino_Games over the old assets, with their collision boxes (the map is not touched)
   table    DT_ShipFits (all rows are written again; row "Casino" has three croupiers: dice, blackjack, roulette)
 
@@ -72,6 +72,6 @@ def do_parts(only="SM_Casino_"):
 
 
 if __name__ == "__main__":
-    steps = {"parts": do_parts, "dice": lambda: do_parts("SM_Casino_Die"), "ship": lambda: ships.do_mesh(["Casino"]), "table": lambda: ships.do_table([])}
+    steps = {"parts": do_parts, "dice": lambda: do_parts("SM_Casino_Die"), "stool": lambda: do_parts("SM_Casino_SlotStool"), "ship": lambda: ships.do_mesh(["Casino"]), "table": lambda: ships.do_table([])}
     for w in sys.argv[1:] or ["parts", "ship", "table"]:
         steps[w]()
