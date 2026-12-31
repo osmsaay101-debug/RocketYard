@@ -262,6 +262,7 @@ void ACornCart::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		LetGo(ERYTactileEndReason::Interrupted);
 	}
+	HoldBody(nullptr);
 	for (const FHat& Hat : Hats)
 	{
 		if (Hat.Worn.IsValid())
@@ -476,7 +477,7 @@ bool ACornCart::MayStand(const FVector& At) const
 	return bNear;
 }
 
-bool ACornCart::Follow(const ACH_Prisoner& Who, float DeltaSeconds)
+bool ACornCart::Follow(ACH_Prisoner& Who, float DeltaSeconds)
 {
 	const FRYCornCartRules& Rules = FRYCornCartRules::Get();
 	const FVector Him(Who.GetActorLocation().X, Who.GetActorLocation().Y, Feet(Who));
@@ -489,9 +490,11 @@ bool ACornCart::Follow(const ACH_Prisoner& Who, float DeltaSeconds)
 		if ((bStuck || Fits(To, Yaw)) && MayStand(To))
 		{
 			Stand(To, Yaw);
+			Who.SetActorRotation(FRotator(0.f, SeenYaw, 0.f));
 			return true;
 		}
 	}
+	Who.SetActorRotation(FRotator(0.f, SeenYaw, 0.f));
 	return FVector::Dist2D(Before(SeenYaw), SeenAt) < Rules.SlipsAt;
 }
 
@@ -513,6 +516,24 @@ void ACornCart::OnRep_Pusher()
 {
 	// Pushed, it goes through people (they are shoved aside); standing it is in their way
 	CartBody->SetCollisionResponseToChannel(ECC_Pawn, Pusher ? ECR_Ignore : ECR_Block);
+	HoldBody(Pusher);
+}
+
+void ACornCart::HoldBody(ACH_Prisoner* Who)
+{
+	// W pushes along the cart, A and D turn it, the mouse only aims: so he can throw aside while he pushes straight on
+	if (BodyHeld.Get() != Who)
+	{
+		if (BodyHeld.IsValid())
+		{
+			BodyHeld->bUseControllerRotationYaw = true;
+		}
+		BodyHeld = Who;
+		if (Who)
+		{
+			Who->bUseControllerRotationYaw = false;
+		}
+	}
 }
 
 // =====================================================================================================================

@@ -164,7 +164,7 @@ private:
 
 	// ---- where it is: the server, and the machine of who pushes it
 	/** It hangs before his hands. False: it is stuck and he has walked on */
-	bool Follow(const ACH_Prisoner& Who, float DeltaSeconds);
+	bool Follow(ACH_Prisoner& Who, float DeltaSeconds);
 	bool Fits(const FVector& At, float Yaw) const;
 	bool GroundAt(const FVector& At, double& OutZ) const;
 	FTransform StandingAt(const FVector& At, float Yaw) const;
@@ -217,6 +217,9 @@ private:
 	/** Cobs of the moles that still come out behind the one it has swallowed */
 	int32 StolenInside = 0;
 	TWeakObjectPtr<ACH_Prisoner> LastPusher;
+	/** Every machine: whose body looks where the cart goes, and only his eyes (and the pipe) where the mouse points */
+	TWeakObjectPtr<ACH_Prisoner> BodyHeld;
+	void HoldBody(ACH_Prisoner* Who);
 	bool bNoSurprises = false;
 	TMap<TWeakObjectPtr<const AActor>, double> HitAt;
 

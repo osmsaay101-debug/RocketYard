@@ -94,8 +94,8 @@ def c_row():
     T.capture(0, p - f * 420 + V(0, 0, 260), p - f * 60 + V(0, 0, 20), "row_behind")
 
 
-def basket_before(far):
-    me = srv(0)
+def basket_before(far, k=0):
+    me = srv(k)  # the one who pushes
     f = fwd()
     S["basket"] = L.pop_basket_for_test(me, 0, me.get_actor_location() + f * far + V(0, 0, 10), 1)
 
@@ -212,7 +212,7 @@ steps = [
     (0.5, c_guard), (0.1, guard_away),
     # a stone, a mole
     (0.4, lambda: cart().debug_swallow(False)), (0.5, lambda: T.check("a stone jams it, the client knows", mode(1).endswith("JAMMED"), mode(1))), (0.1, lambda: T.shot(0, "jammed_own_view")),
-    (0.2, start_way), ("until", 1.0, lambda: walk(0, 1e9) or S.setdefault("j", 0) > 20 or S.update(j=S["j"] + 1), "he pushes against it"),
+    (0.2, start_way), ("until", 5.0, lambda: walk(0, 1e9) or S.setdefault("j", 0) > 20 or S.update(j=S["j"] + 1), "he pushes against it"),
     (0.1, lambda: T.check("it does not move", (cart().get_actor_location() - S["from"]).length() < 25)),
     (0.2, lambda: kick(0)), (0.6, lambda: kick(0)), (0.6, lambda: kick(0)), (0.5, lambda: T.check("three kicks free it", mode().endswith("GOOD"), mode())),
     (0.6, lambda: look(0, unreal.Rotator(0, 14, cart().get_actor_rotation().yaw))), (0.1, lambda: cart().debug_swallow(True)), (0.4, lambda: T.check("it has a mole inside", mode(1).endswith("MOLE"), mode(1))),
@@ -224,8 +224,13 @@ steps = [
     (0.1, lambda: click(0, 4)), (0.6, lambda: T.check("he lets go", cart(1).get_pusher() is None)), (0.1, client_comes), (0.8, lambda: take(1)),
     ("until", 3, lambda: cart(1).get_pusher() is not None, "the client has it"), (0.8, lambda: look(1, unreal.Rotator(0, -6, cart().get_actor_rotation().yaw + 70))), (0.1, start_way),
     ("until", 9, lambda: walk(1, 700), "the client pushes it round"), (0.2, lambda: T.check("the machines agree with the client too", S["apart"] < 90, "%.0f cm" % S["apart"])),
+    # he aims aside and pushes straight on
+    (0.2, lambda: S.update(yaw=cart().get_actor_rotation().yaw)), (0.1, lambda: look(1, unreal.Rotator(0, -4, S["yaw"] + 90))), (0.1, start_way),
+    ("until", 6, lambda: walk(1, 400, S["yaw"]), "straight on while he looks aside"),
+    (0.0, lambda: T.check("the cart keeps its way, the pipe looks aside, his body faces the cart", abs(M.normalize_axis(cart().get_actor_rotation().yaw - S["yaw"])) < 12 and abs(M.normalize_axis(srv(1).get_actor_rotation().yaw - cart().get_actor_rotation().yaw)) < 12, "%.0f, %.0f" % (cart().get_actor_rotation().yaw - S["yaw"], srv(1).get_actor_rotation().yaw - S["yaw"]))),
+    (0.1, lambda: (side_pic(0, "aims_aside"), T.shot(1, "aims_aside_own_view"))),
     (0.2, lambda: (side_pic(0, "client_pushes"), side_pic(1, "client_pushes_seen_by_himself", 240, 170))),
-    (0.1, lambda: S["basket"].destroy_actor()), (0.1, lambda: basket_before(560)), (0.9, lambda: throw_at(1, S["basket"], 45)), (2.4, lambda: c_basket("the client's cobs land in the basket")),
+    (0.1, lambda: S["basket"].destroy_actor()), (0.1, lambda: basket_before(560, 1)), (0.9, lambda: throw_at(1, S["basket"], 45)), (0.42, lambda: (T.shot(1, "client_throws"), side_pic(0, "client_throws_beside"))), (0.1, lambda: T.log("cart %s basket %s aim %s / %s" % (cart().get_actor_transform(), S["basket"].get_actor_location(), srv(1).get_control_rotation(), T.pawn(1).get_control_rotation()))), (1.9, lambda: c_basket("the client's cobs land in the basket")),
     # too much
     (0.1, lambda: S.update(lie=corn_on_ground())), (0.1, lambda: cart().debug_fill(20, 0)), (1.6, lambda: T.shot(1, "strain")), (0.1, lambda: side_pic(0, "too_full")),
     ("until", 14, lambda: mode().endswith("BURST"), "the cage bursts"), (0.45, lambda: side_pic(0, "burst", 420, 200)), (0.1, lambda: T.check("nobody holds it, it is empty", cart(1).get_pusher() is None and cart().get_cobs() == 0)),
