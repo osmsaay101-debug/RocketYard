@@ -67,9 +67,7 @@ enum class ERYSeatPose : uint8
 	/** G-124: hangs from the pull-up bar / leans on the parallel bars / lies under the barbell */
 	GymPullUp,
 	GymDips,
-	GymBench,
-	/** G-361: walks on a rolling log, the arms out */
-	LogWalk
+	GymBench
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */

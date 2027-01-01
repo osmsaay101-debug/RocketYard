@@ -255,10 +255,6 @@ struct FRYAnimInputs
 	float SeatScrub = 0.f;
 	/** G-161: degrees the upper arms stay away from a big body at least */
 	float ArmSpread = 0.f;
-	/** G-361: both arms out for the balance, where they point (the mesh component's space, left then right) */
-	bool bArmsOut = false;
-	FVector ArmWay[2] = { FVector::ZeroVector, FVector::ZeroVector };
-	FVector ForearmWay[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	/** G-353: both hands play something: where they are (the mesh component's space, left then right) */
 	bool bPlays = false;
 	FRYHandAt PlayAt[2];

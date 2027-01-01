@@ -3,7 +3,6 @@
 #include "Activities/GymStation.h"
 #include "Components/SceneComponent.h"
 #include "Player/CH_Prisoner.h"
-#include "WorkStations/RollingLog.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/TuktukShape.h"
 
@@ -22,11 +21,6 @@ bool FRYSeatGrips::Find(const ACH_Prisoner* Who, FRYSeatGrips& Out)
 	if (const AGymStation* Gym = AGymStation::SatOn(Who))
 	{
 		return Gym->FillGrips(Who, Out); // G-124
-	}
-	if (const ARollingLog* Log = ARollingLog::RiddenBy(Who))
-	{
-		Log->FillGrips(Who, Out); // G-361
-		return true;
 	}
 	const ATuktuk* Tuktuk = ATuktuk::RiddenBy(Who);
 	const int32 Seat = Tuktuk ? Tuktuk->SeatOf(Who) : INDEX_NONE;

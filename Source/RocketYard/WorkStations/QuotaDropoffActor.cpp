@@ -14,7 +14,6 @@
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/SeaCatch.h"
 #include "WorkStations/Tuktuk.h"
-#include "WorkStations/RollingLog.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
@@ -135,7 +134,6 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 
 	// G-89: the piece in his hands, and what was put down round the box. A piece counts with its own quota worth (F4-09)
 	TArray<ACaveOddity*> Brought;
-	ARollingLog::BreakNear(GetWorld(), GetActorLocation(), 520.0); // G-361: a trunk somebody rolled here
 	ACaveOddity::GoodsNear(GetWorld(), GetActorLocation(), 400.f, Brought);
 	if (ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner))
 	{

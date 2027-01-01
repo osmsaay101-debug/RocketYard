@@ -37,6 +37,4 @@ private:
 	FVector CloseUpLocation = FVector::ZeroVector, WantedLocation = FVector::ZeroVector;
 	FQuat CloseUpRotation = FQuat::Identity, WantedRotation = FQuat::Identity;
 	float CloseUpFov = 60.f, WantedFov = 60.f;
-	/** G-361: 0 .. 1 while he walks on a log */
-	float LogWiden = 0.f;
 };

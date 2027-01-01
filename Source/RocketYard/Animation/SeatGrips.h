@@ -32,9 +32,5 @@ struct FRYSeatGrips
 	/** G-148: which way the forearms come to the bar. It stays the same during the whole movement: a fist does not roll on the steel */
 	FVector Forearm[2] = { FVector::UpVector, FVector::UpVector };
 
-	/** G-361: he keeps his balance: both arms are out, the empty hands are here */
-	bool bArmsOut = false;
-	FVector FreeAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
-
 	static bool Find(const ACH_Prisoner* Who, FRYSeatGrips& Out);
 };

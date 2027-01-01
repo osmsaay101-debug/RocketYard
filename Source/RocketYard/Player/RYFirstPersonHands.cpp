@@ -633,14 +633,6 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SeatGoal(int32 Side, const FRYSe
 		Goal.Anchor = Way(Grips.Shoulder[Side]);
 		Goal.Pole = Way(Grips.Pole[Side]).GetSafeNormal();
 	}
-	if (Grips.bArmsOut)
-	{
-		// G-361: open hands that feel for something to hold on to
-		Goal.Fingers = ERYHandPose::Flat;
-		Goal.Wrist = Eye.InverseTransformPosition(Grips.FreeAt[Side]);
-		Goal.Turn = Rig.TurnByFingers(Side, Way(FVector(0.75, S * 0.62, 0.22)), Way(FVector(0.2, S * 0.1, -0.97)));
-		return Goal;
-	}
 	if (!Grips.bOn[Side])
 	{
 		Goal.Fingers = ERYHandPose::Relaxed;

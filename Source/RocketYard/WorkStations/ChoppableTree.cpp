@@ -1,7 +1,6 @@
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/BeeSwarm.h"
 #include "WorkStations/TreeDebris.h"
-#include "WorkStations/RollingLog.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -546,21 +545,12 @@ void AChoppableTree::SpawnFallenLogs()
 			if (APC_PrisonerController* WhoPC = Who.IsValid() ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
 			{
 				WhoPC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("Ağacı birlikte devirdiniz! %d odun çıktı [CO-OP BONUSU! +%d odun]"), Count, Extra)), ENotifySeverity::Success);
+					TEXT("Ağacı birlikte devirdiniz! %d kütük düştü [CO-OP BONUSU! +%d kütük]"), Count, Extra)), ENotifySeverity::Success);
 			}
 		}
 	}
 	bCoopFell = false;
 	CoopChoppers.Reset();
-
-	// G-361: the trunk lies there in one piece: [E] takes wood from it and it falls apart, [F] gets up on it. Where it has no room the wood lies loose
-	for (const int32 At : { 1, 0, 2 })
-	{
-		if (ARollingLog::Lay(GetWorld(), LogPlace(FallDirWorld, At, 40.f, 0.f), Count))
-		{
-			return;
-		}
-	}
 
 	// G-03: the logs lie apart, along the fallen trunk and a little to either side of it in turn
 	for (int32 i = 0; i < Count; ++i)
