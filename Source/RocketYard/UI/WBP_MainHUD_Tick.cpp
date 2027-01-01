@@ -9,7 +9,6 @@
 #include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
-#include "WorkStations/RollingLog.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "WorkStations/SeaCatch.h"
 #include "Activities/ClubRing.h"
@@ -100,13 +99,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (!bShowPrompt)
 			{
 				RawPrompt = ATuktuk::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
-				bShowPrompt = !RawPrompt.IsEmpty();
-			}
-
-			// G-361: on a rolling log
-			if (!bShowPrompt)
-			{
-				RawPrompt = ARollingLog::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
@@ -213,7 +205,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			Show(CashBox, Screen != ERYStationScreen::Nothing);
 			bAtGameTable = Screen != ERYStationScreen::Whole; // G-174: the tool dock hides itself
 
-			if (!bShowPrompt && !bIsInventoryOpen && (!bWorkingStation || bInstrument) && !ATuktuk::RiddenBy(TactilePrisoner) && !ARollingLog::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
+			if (!bShowPrompt && !bIsInventoryOpen && (!bWorkingStation || bInstrument) && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
 				if (UWorld* World = GetWorld())
 				{

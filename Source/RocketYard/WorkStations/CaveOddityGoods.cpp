@@ -31,7 +31,6 @@
 #include "WorkStations/FishScale.h"
 #include "WorkStations/FishSurgery.h"
 #include "WorkStations/QuotaDropoffActor.h"
-#include "WorkStations/RollingLog.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/OddityLocal.h"
 #include "Environment/SeaWaterVolume.h"
@@ -1263,7 +1262,6 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		Saved.At.SetScale3D(FVector::OneVector);
 		Out.Add(Saved);
 	});
-	ARollingLog::AddToSave(World, Out); // G-361: the wood of the trunks, loose
 	// G-175: a fish that is no goods at the moment. It lies there as goods afterwards
 	auto AddFish = [&Out](const FInventoryItemData& Fish, const FVector& Where)
 	{

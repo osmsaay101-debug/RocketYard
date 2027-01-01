@@ -9,7 +9,6 @@
 #include "Props/GymWeight.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
-#include "WorkStations/RollingLog.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
@@ -143,21 +142,6 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 		Out.SeatScrub = Gym->Phase(); // G-124
 	}
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
-	if (const ARollingLog* Log = ARollingLog::RiddenBy(Prisoner)) // G-361
-	{
-		Out.SeatPose = static_cast<uint8>(ERYSeatPose::Stand); // the ordinary walk, as fast as the log turns
-		Out.LocalVelocity = FVector(Log->GetFeetSpeed(), 0.0, 0.0);
-		Out.bInAir = false;
-		Out.bArmsOut = true;
-		FVector Upper[2], Fore[2];
-		Log->GetArms(Prisoner, Upper, Fore);
-		const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
-		for (int32 H = 0; H < 2; ++H)
-		{
-			Out.ArmWay[H] = Body.InverseTransformVectorNoScale(Upper[H]);
-			Out.ForearmWay[H] = Body.InverseTransformVectorNoScale(Fore[H]);
-		}
-	}
 
 	// G-73: turned further away than this he only happens to stand there
 	FRYPushHold Hold;

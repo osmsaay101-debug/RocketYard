@@ -39,7 +39,6 @@
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/Tuktuk.h"
-#include "WorkStations/RollingLog.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/RockDrill.h"
 #include "WorkStations/ToolBench.h"
@@ -1304,9 +1303,9 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return; // G-53
 	}
-	if (NewSlot != 0 && (ATuktuk::RiddenBy(Prisoner()) || ARollingLog::RiddenBy(Prisoner())))
+	if (NewSlot != 0 && ATuktuk::RiddenBy(Prisoner()))
 	{
-		return; // G-79, G-361
+		return; // G-79
 	}
 	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
 	{

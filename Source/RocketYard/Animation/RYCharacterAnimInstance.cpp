@@ -471,11 +471,6 @@ private:
 	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
 	void UpdateSeatHold(float DeltaTime);
 	void ApplySeatHold(FPoseContext& Out) const;
-	/** G-361 */
-	void ApplyArmsOut(FPoseContext& Out) const;
-	float ArmsOut = 0.f;
-	FVector ArmWay[2] = { FVector::ZeroVector, FVector::ZeroVector };
-	FVector ForearmWay[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	void UpdatePlay(float DeltaTime, bool bAllowed);
 	/** G-353: both hands on what he plays, with the fingers the note wants */
 	void ApplyPlay(FPoseContext& Out) const;
@@ -1155,12 +1150,6 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	UpdateCrouch(DeltaTime);
 	UpdatePush(DeltaTime);
 	UpdateSeatHold(DeltaTime);
-	ArmsOut = FMath::FInterpTo(ArmsOut, Proxy->Inputs.bArmsOut && !Proxy->Inputs.bKnockedDown ? 1.f : 0.f, DeltaTime, 7.f);
-	for (int32 H = 0; H < 2 && Proxy->Inputs.bArmsOut; ++H)
-	{
-		ArmWay[H] = Proxy->Inputs.ArmWay[H];
-		ForearmWay[H] = Proxy->Inputs.ForearmWay[H];
-	}
 	UpdateFootIK(DeltaTime);
 
 	// Aim pitch shows while upright (not lying, falling over or getting up)
@@ -1921,28 +1910,6 @@ void FAnimNode_RYCharacter::UpdateSeatHold(float DeltaTime)
 	SeatHold.Steer = In.Steer;
 }
 
-void FAnimNode_RYCharacter::ApplyArmsOut(FPoseContext& Out) const
-{
-	if (ArmsOut <= 0.002f || ArmWay[0].IsZero())
-	{
-		return;
-	}
-	for (int32 H = 0; H < 2; ++H)
-	{
-		if (!HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid())
-		{
-			return;
-		}
-		auto Point = [&](FCompactPoseBoneIndex Bone, FCompactPoseBoneIndex Next, const FVector& To)
-		{
-			const FVector Is = (RYAnim::ComponentSpace(Out.Pose, Next).GetLocation() - RYAnim::ComponentSpace(Out.Pose, Bone).GetLocation()).GetSafeNormal();
-			TurnBone(Out.Pose, Bone, FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Is, To.GetSafeNormal()), ArmsOut));
-		};
-		Point(ArmIndex[H], ElbowIndex[H], ArmWay[H]);
-		Point(ElbowIndex[H], HandIndex[H], ForearmWay[H]);
-	}
-}
-
 void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 {
 	const RYAnim::FConfig& Config = Proxy->Config;
@@ -2484,7 +2451,6 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
 	ApplySeatHold(Output);
-	ApplyArmsOut(Output);
 	ApplyPlay(Output);
 	ApplySmokeDraw(Output);
 	KeepHandsAboveGround(Output);
@@ -2773,7 +2739,7 @@ void URYCharacterAnimInstance::TraceFeet(FRYAnimInputs& Inputs) const
 	const ACharacter* Character = Cast<ACharacter>(TryGetPawnOwner());
 	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
 	UWorld* World = GetWorld();
-	if (!bFootIK || !Character || !Mesh || !World || FootIKBones.Num() < 2 || Inputs.bInAir || Inputs.bArmsOut || !Character->GetCapsuleComponent())
+	if (!bFootIK || !Character || !Mesh || !World || FootIKBones.Num() < 2 || Inputs.bInAir || !Character->GetCapsuleComponent())
 	{
 		return;
 	}
