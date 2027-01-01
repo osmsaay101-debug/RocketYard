@@ -1706,6 +1706,7 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Elde taşıma eskisi gibi.
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
   - ⚠️ Kısmen: düşünce kütük yuvarlanıp duruyor ve üstüne yeniden çıkılıyor (denendi); denize gitmesi tek denemede görülmedi, nedeni bakılmadı. Tuşla uzun yolculuk ve sesler oyuncuyla denenmedi. Sayılar `DT_RollingLog`.
+  - ⚠️ 2027-01-01: kullanıcının isteğiyle oyundan çıkarıldı (G-367); kalan kutu artık yapılmayacak.
 
 - [x] **G-362** Tarla: koçan sıyıran araba; mısırı püskürtsün, sepete ve tuktuka atılsın — ✅ 2026-12-31 · Kişi 3 · 7c5ec1e2 · PR #285
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** yeni mısır arabası kuralları ve modeli, `WorkStations/FarmCropPlot.*`
@@ -1760,13 +1761,13 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
   - ⚠️ Kısmen: ışığa yakalanana gardiyan geldi (39 m uzaktan 7,5 saniyede). Duvar ya da ağaç arkasında saklananın yakalanmadığı oyunda denenmedi.
 
-- [ ] **G-367** Kütüğün üstüne çıkıp döndürme oyundan çıksın — 🚧 Kişi 3 · 2027-01-01 · feat/k3-g-367-kutuk-kaldir
+- [x] **G-367** Kütüğün üstüne çıkıp döndürme oyundan çıksın — ✅ 2027-01-01 · Kişi 3 · 830bef2a · PR #291
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/RollingLog.*`, `WorkStations/ChoppableTree.cpp`, `Player/*`, `docs/TUSLAR.md`
   - **Sorun:** (2027-01-01, kullanıcı) "kütüğün üstüne çıkıp döndürmeyi kaldır".
   - **Yapılacak:** G-361 ile gelen her şey geri alınır. Devrilen ağaç eskisi gibi odunlarını yere bırakır.
   - **Bitti sayılır:**
-    - [ ] Oyunda ve kodda üstüne çıkılan kütük kalmadı, devrilen ağaç odunlarını yere bırakıyor.
-    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+    - [x] Oyunda ve kodda üstüne çıkılan kütük kalmadı, devrilen ağaç odunlarını yere bırakıyor.
+    - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
 
 ##### Bunlar bitince hatırlatılacak
 
