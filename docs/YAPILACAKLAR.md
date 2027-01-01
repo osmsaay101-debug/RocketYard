@@ -1760,6 +1760,14 @@ Sesler, yerler, gemiler ve gardiyanlar üzerine istekler. Hiçbirine henüz baş
     - [x] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
   - ⚠️ Kısmen: ışığa yakalanana gardiyan geldi (39 m uzaktan 7,5 saniyede). Duvar ya da ağaç arkasında saklananın yakalanmadığı oyunda denenmedi.
 
+- [ ] **G-367** Kütüğün üstüne çıkıp döndürme oyundan çıksın — 🚧 Kişi 3 · 2027-01-01 · feat/k3-g-367-kutuk-kaldir
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `WorkStations/RollingLog.*`, `WorkStations/ChoppableTree.cpp`, `Player/*`, `docs/TUSLAR.md`
+  - **Sorun:** (2027-01-01, kullanıcı) "kütüğün üstüne çıkıp döndürmeyi kaldır".
+  - **Yapılacak:** G-361 ile gelen her şey geri alınır. Devrilen ağaç eskisi gibi odunlarını yere bırakır.
+  - **Bitti sayılır:**
+    - [ ] Oyunda ve kodda üstüne çıkılan kütük kalmadı, devrilen ağaç odunlarını yere bırakıyor.
+    - [ ] Derleme geçiyor, ada açılıyor, günlükte yeni hata yok.
+
 ##### Bunlar bitince hatırlatılacak
 
 - [ ] **G-304** Odun ve mısır toplama daha eğlenceli olsun — ⏸ ertelendi (2026-12-29, kullanıcı: "şimdilik değişim olmayacak")
